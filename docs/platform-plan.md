@@ -22,6 +22,8 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 | 2026-11-12 | The composer (user input) is an EMCN component, shared by Home and Chat. |
 | 2026-11-12 | People: delete all of its UI and keep the logic; the page renders empty until Emir specs it. |
 | 2026-11-12 | Licensing boundary: the admin side of each enterprise feature lives in `ee/`; recording audit events and evaluating permissions stay Apache-2.0, so open source runs without a key. Workspace forks are free; organization usage stays enterprise. |
+| 2026-11-12 | Components are replaced in place: one Button, Menu and Dialog for the whole app with the brief's variants; out-of-scope pages (workflow editor, table page, org Settings) are codemodded onto them, and old components are deleted once unused. |
+| 2026-11-12 | Sidebar: only Home is fixed. The scroll area runs from Connect to the bottom of Chats, above the fixed Settings and help footer. At rest the spacing matches the unscrolled layout and only the bottom fade shows; the top fade appears once scrolled. |
 | 2026-11-12 | Desktop keeps every native capability. Only styling is aligned: one shared system, shifted for the traffic lights and for the desktop-only browser and terminal. Duplicate styling goes. |
 
 ## Phase 1 — Repo cleanup (brief L25–66)
@@ -130,6 +132,20 @@ The table below is the design intent; `system.css` is authoritative where they d
 | `Spinner` | — | L197 | one two-tone ring |
 | `Icon` | — | L111, L295 | one icon set, one stroke |
 | `Composer` | — | L275–305, L497 | EMCN (decided); exactly two lines tall; chips, @ and / menus, attachments row |
+
+#### Button API (`@sim/emcn/button`)
+One component replaces `Button`, `IconButton`, `Chip` and `ControlRow` (L121–127, L137, L143, L157, L195, L207–209, L249, L309–313, L531, L535):
+- `children: string` (visible label) or `label: string` with an `iconLeft` (icon-only; the label is the accessible name).
+- `variant`: `default` (quiet; hover paints `--color-hover`) · `outline` (shadow-border; never `full`, never in a dialog footer) · `primary` · `destructive` (red text, red-tint hover; solid red only in a dialog's primary slot) · `accent` (the blue twin of destructive).
+- `size`: `sm` · `default` · `lg`. Icon and text sizes follow the size; callers never size icons.
+- `width`: `wrap` (content width, fixed max) · `full` (fills the row; `default` only).
+- `iconLeft` (an icon, a provider mark, or `sim` for the logo case), `iconRight`.
+- `href` makes it a link; `selected` marks the current page; `disabled` shows only the not-allowed cursor (no opacity, except a disabled primary send or submit).
+- `options`: menu entries; a "…" button replaces the right edge on hover and opens the shared menu.
+- `indicator`: `pinned` · `loading` · `unread` in the same slot; priority options-on-hover > loading/unread > pinned > none.
+- `onRemove`: the left icon becomes a × on hover (recents, attachments); `removeAt: 'end'` keeps the × at the right edge, always visible (panel tabs).
+- `shape: 'round'` for the composer's buttons.
+- No `className`, `style` or `render`. Code-mapping from the old API: secondary → outline, quiet and muted → default, regular → default, compact and small and inline → sm, row → default, `icon` → `iconLeft`, `trailingIcon` → `iconRight`, `render={<Link href>}` → `href`.
 
 Product (not EMCN): control bar (L367), organization menu (L143), chat messages and tool calls (L505–531), the chat panel (L533–559).
 
