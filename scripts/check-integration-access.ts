@@ -45,7 +45,6 @@ const FAIL_OPEN_READER = 'hooks/use-permission-config.ts'
 
 /** Each module that exports a whole integration catalog, and the exports that are one. */
 const RAW_CATALOGS: Readonly<Record<string, readonly string[]>> = {
-  '@/lib/integrations': ['INTEGRATIONS'],
   '@/blocks/integration-matcher': ['listIntegrations', 'listIntegrationsByPopularity'],
   '@sim/deployment-config/integration-metadata': ['INTEGRATION_METADATA'],
   '@/platform/lib/integrations/catalog.generated': ['integrationCatalog'],
@@ -53,8 +52,6 @@ const RAW_CATALOGS: Readonly<Record<string, readonly string[]>> = {
 
 /** Modules, or directories ending in `/`, allowed every integration, relative to `apps/sim`. */
 const EXEMPT: Readonly<Record<string, string>> = {
-  'app/(landing)/': 'public marketing site: lists the catalog to visitors, who have no policy',
-  'app/sitemap.ts': 'public sitemap of the marketing integration pages',
   'platform/fixtures/': 'design fixtures: seeded demo data rendered without a viewer policy',
 }
 

@@ -6,7 +6,6 @@ paths:
   - "apps/sim/app/_shell/**/*.tsx"
   - "apps/sim/app/(interfaces)/**/*.tsx"
   - "apps/sim/app/(site)/**/*.tsx"
-  - "apps/sim/app/(landing)/**/*.tsx"
   - "apps/sim/components/**/*.css"
   - "apps/sim/app/_styles/**/*.css"
   - "packages/emcn-legacy/**/*.tsx"
@@ -81,7 +80,7 @@ A scroll region that can hide rows past an edge uses `useScrollEdges` with `scro
 
 Three steps, Tailwind's stock scale, nothing else: **`font-normal` (400)**, **`font-medium` (500)**, **`font-semibold` (600)**. 400 is the document default, so body text, chip labels, sidebar items, and headings carry **no weight class at all** — they inherit. Reach for a class only to step *up* from body.
 
-Never write an arbitrary weight (`font-[380]`, `font-[450]`, …) or a `--font-weight-*` variable, and never set `fontWeight` in an inline `style`: values clustered between the three steps do not read as hierarchy. Off-scale values are acceptable only where the design system cannot reach — react-email templates and the static `apps/sim/emails/broadcasts/*.html`, which email clients render without CSS variables.
+Never write an arbitrary weight (`font-[380]`, `font-[450]`, …) or a `--font-weight-*` variable, and never set `fontWeight` in an inline `style`: values clustered between the three steps do not read as hierarchy. Off-scale values are acceptable only where the design system cannot reach — react-email templates, which email clients render without CSS variables.
 
 Headings inherit their weight. Tailwind preflight resets `h1`–`h6` to `font-weight: inherit`, so an `<h1>` is 400 unless you say otherwise — that is the intended look, not a bug to patch.
 
@@ -109,7 +108,7 @@ The chip family is the canonical chrome: `ChipInput`, `ChipTextarea`, `ChipModal
 - **Leading icon** → `icon` prop (rendered 14px in `--text-icon`).
 - **Trailing buttons** (reveal/copy/fetch) → `endAdornment`.
 - **Inner-input styling** (e.g. `font-mono`, number-spinner reset) → `inputClassName` (ChipInput only). See `components/integrations/connect-slack-bot-modal/connect-slack-bot-modal.tsx`.
-- **`ChipModalField` controls take NO className.** Pass `title`/`value`/`onChange`/`error`/`hint`/`required`/`flush`. The field owns label, control, and error/hint rendering. See `app/(landing)/integrations/components/request-integration-modal.tsx`.
+- **`ChipModalField` controls take NO className.** Pass `title`/`value`/`onChange`/`error`/`hint`/`required`/`flush`. The field owns label, control, and error/hint rendering.
 
 ### What className MAY carry
 

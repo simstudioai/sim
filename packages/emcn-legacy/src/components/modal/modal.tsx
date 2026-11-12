@@ -920,7 +920,6 @@ export {
   ModalTrigger,
   ModalContent,
   ModalHeader,
-  ModalTitle,
   ModalDescription,
   ModalBody,
   ModalTabs,

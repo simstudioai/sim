@@ -44,9 +44,7 @@
         // Bundled by build:xlsx-worker and spawned as a worker thread by filename.
         "lib/file-parsers/xlsx-worker-entry.ts",
         // Compile-time fixture compatibility assertion, included by tsconfig.
-        "lib/table/fixture-contract.ts",
-        // scripts/generate-docs.ts imports this through pathToFileURL.
-        "app/(landing)/integrations/data/landing-content.ts"
+        "lib/table/fixture-contract.ts"
       ],
       // Required/discoverable barrels whose children have direct live imports.
       // Ignore only the barrel file finding, so it cannot keep dead children alive.
@@ -77,11 +75,7 @@
         "lib/api/contracts/tools/communication/index.ts": ["files"],
         "lib/api/contracts/tools/databases/index.ts": ["files"],
         "lib/api/contracts/tools/media/index.ts": ["files"],
-        "lib/api/contracts/v1/index.ts": ["files"],
-        "app/(landing)/components/shared/two-block-workflow-preview/index.ts": ["files"],
-        "app/(landing)/customers/components/customer-story-card/index.ts": ["files"],
-        "app/(landing)/customers/components/customer-story-media/index.ts": ["files"],
-        "app/(landing)/customers/components/customer-story-page/index.ts": ["files"]
+        "lib/api/contracts/v1/index.ts": ["files"]
       },
       "ignoreDependencies": [
         // Holds the hoisted copy at the version zustand/traditional resolved to before @base-ui/react

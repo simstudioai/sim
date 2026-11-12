@@ -1,4 +1,5 @@
 import { AuthLegal } from '@sim/emcn-auth/legal'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface AuthLegalFooterProps {
@@ -9,8 +10,8 @@ export function AuthLegalFooter({ action }: AuthLegalFooterProps) {
   return (
     <AuthLegal
       action={action}
-      termsHref={brand.termsUrl || '/terms'}
-      privacyHref={brand.privacyUrl || '/privacy'}
+      termsHref={brand.termsUrl || `${SIM_SITE_URL}/terms`}
+      privacyHref={brand.privacyUrl || `${SIM_SITE_URL}/privacy`}
     />
   )
 }

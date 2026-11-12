@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import fs from 'fs'
 import path from 'path'
-import { fileURLToPath, pathToFileURL } from 'url'
+import { fileURLToPath } from 'url'
 import { isVersionedType, stripVersionSuffix } from '@sim/utils/string'
 import ts from '@typescript/typescript6'
 import { glob } from 'glob'
@@ -44,10 +44,6 @@ const ICONS_PATH = path.join(rootDir, 'apps/sim/components/icons.tsx')
 const DOCS_ICONS_PATH = path.join(rootDir, 'apps/docs/components/icons/icons.tsx')
 const INTEGRATIONS_DATA_PATH = path.join(rootDir, 'apps/sim/lib/integrations')
 const INTEGRATIONS_CATALOG_PATH = path.join(rootDir, 'packages/deployment-config/src')
-const LANDING_INTEGRATIONS_DATA_PATH = path.join(
-  rootDir,
-  'apps/sim/app/(landing)/integrations/data'
-)
 const TRIGGERS_PATH = path.join(rootDir, 'apps/sim/triggers')
 const sourceFileCache = new Map<string, string>()
 const sourceGlobCache = new Map<string, Promise<string[]>>()
@@ -503,7 +499,6 @@ interface IntegrationEntry {
   category: BlockCategory
   integrationType: IntegrationType
   tags?: string[]
-  landingContent?: Record<string, unknown>
 }
 
 /** A block icon component together with the module it must be imported from. */
@@ -638,7 +633,7 @@ async function addTriggerProviderIcons(
 /**
  * Generate icon mapping from block definitions.
  * Docs need hidden historical version keys so older integration pages and
- * versioned docs links still render icons, while landing only needs visible blocks.
+ * versioned docs links still render icons, while the app only needs visible blocks.
  */
 export async function generateIconMappings(): Promise<{
   docs: Record<string, IconRef>
@@ -2040,18 +2035,6 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
     const { desc: toolDescMap, name: toolNameMap } = await buildToolDescriptionMap()
     const toolMetadataById = await loadToolMetadata()
 
-    // Hand-authored, integration-specific landing content (install walkthrough,
-    // privacy blurb), keyed by slug. Imported as pure data — its only import is
-    // type-only and erased at runtime — and baked into the entries below so the
-    // landing page reads a single source instead of augmenting at render time.
-    const landingContentModule = await import(
-      pathToFileURL(path.join(LANDING_INTEGRATIONS_DATA_PATH, 'landing-content.ts')).href
-    )
-    const landingContentMap = (landingContentModule.INTEGRATION_LANDING_CONTENT ?? {}) as Record<
-      string,
-      Record<string, unknown>
-    >
-
     const integrations: IntegrationEntry[] = []
     const seenBaseTypes = new Set<string>()
     const blockFiles = (await sourceGlob(`${BLOCKS_PATH}/*.ts`)).sort()
@@ -2185,7 +2168,6 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
           category: 'tools',
           integrationType,
           ...(config.tags ? { tags: config.tags } : {}),
-          ...(landingContentMap[slug] ? { landingContent: landingContentMap[slug] } : {}),
         })
       }
     }
@@ -2336,8 +2318,8 @@ export function extractAllBlockConfigs(fileContent: string): BlockConfig[] {
       }
 
       // Unreleased preview blocks stay out of every generated surface: docs
-      // .mdx pages, integrations.json (landing + workspace catalog + sitemap +
-      // OG images), and the icon mapping.
+      // .mdx pages, integrations.json (the workspace catalog),
+      // and the icon mapping.
       if (isPreviewSource(blockContent)) {
         console.log(`Skipping ${blockName}Block - preview is true`)
         continue

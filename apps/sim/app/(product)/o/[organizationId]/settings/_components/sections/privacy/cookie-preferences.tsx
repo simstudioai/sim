@@ -1,13 +1,14 @@
 'use client'
 
 import { SettingsSection } from '@sim/emcn/settings-section'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/privacy/cookie-preferences.module.css'
 import { cookieChoices, useCookieCategories } from '@/platform/shared/cookie-consent'
 
-const COOKIE_POLICY_HREF = '/cookie-policy'
+const COOKIE_POLICY_HREF = `${SIM_SITE_URL}/cookie-policy`
 
 interface CookieListProps<Name extends string> {
   categories: {

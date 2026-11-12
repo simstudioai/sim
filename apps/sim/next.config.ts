@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
 import { env, isTruthy } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
@@ -9,21 +8,6 @@ import {
   getMainCSPPolicy,
   getWorkflowExecutionCSPPolicy,
 } from './lib/core/security/csp'
-import { LANDING_ROUTES } from './lib/landing/routes'
-import { LIBRARY_MERGED_SLUGS, LIBRARY_MOVED_BLOG_SLUGS } from './lib/library/retired-slugs'
-
-/**
- * `Accept` header patterns for Markdown negotiation. `text/markdown` must be one of the listed
- * media ranges, and `q=0` (RFC 9110 §12.4.2: not acceptable) keeps the HTML page. Next anchors
- * both patterns to the whole header.
- */
-const ACCEPTS_MARKDOWN = '(.*,)?\\s*text/markdown\\s*([;,].*)?'
-const REFUSES_MARKDOWN =
-  '(.*,)?\\s*text/markdown(\\s*;[^,]*?)?\\s*;\\s*q\\s*=\\s*0(\\.0{0,3})?\\s*(,.*)?'
-const MARKDOWN_REQUEST = {
-  has: [{ type: 'header' as const, key: 'accept', value: ACCEPTS_MARKDOWN }],
-  missing: [{ type: 'header' as const, key: 'accept', value: REFUSES_MARKDOWN }],
-}
 
 /**
  * The value every bundle inlines as `process.env.SIM_PLATFORM_FIXTURES`: `'1'` makes a fixture build,
@@ -55,12 +39,8 @@ const nextConfig: NextConfig = {
   },
   images: {
     formats: ['image/avif', 'image/webp'],
-    /**
-     * Allowed `quality` values for next/image. 75 is the app-wide default;
-     * 90 exists for large photographic marketing assets (the landing hero
-     * backdrop) where the default visibly softens texture.
-     */
-    qualities: [75, 90],
+    /** Allowed `quality` values for next/image: the app-wide default only. */
+    qualities: [75],
     remotePatterns: [
       {
         protocol: 'https',
@@ -300,16 +280,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        /** `/` answers in HTML or Markdown by `Accept` (see the `beforeFiles` rewrite). */
-        source: '/',
-        headers: [{ key: 'Vary', value: 'Accept' }],
-      },
-      {
-        /** A library article answers in HTML or Markdown by `Accept` (see the `afterFiles` rewrites). */
-        source: '/library/:slug',
-        headers: [{ key: 'Vary', value: 'Accept' }],
-      },
-      {
         // `/public`-served assets keep their path across deploys (no content
         // hash), so a shorter TTL + revalidation window bounds how long a
         // changed asset can serve stale.
@@ -321,16 +291,6 @@ const nextConfig: NextConfig = {
             value: 'public, max-age=86400, stale-while-revalidate=604800',
           },
         ],
-      },
-      {
-        /** Generated footer artwork uses content hashes, so URLs are immutable. */
-        source: '/landing/footer-artwork/:path*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
-      },
-      {
-        /** Generated hero artwork uses content hashes, so URLs are immutable. */
-        source: '/landing/hero-artwork/:path*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
         source: '/.well-known/:path*',
@@ -381,10 +341,9 @@ const nextConfig: NextConfig = {
       {
         // COEP stays on by default - a new route is cross-origin isolated unless
         // it is named here. The exemptions are the app surfaces that embed
-        // credentialed third parties (Drive Picker, Vercel resources) and the
-        // marketing surface, which must opt out wholesale: see LANDING_ROUTES.
-        // The trailing `|$` exempts the root path.
-        source: `/((?!_next|_vercel|api|favicon.ico|w/.*|workspace/.*|api/tools/drive|${LANDING_ROUTES.join('|')}|$).*)`,
+        // credentialed third parties (Drive Picker, Vercel resources). The
+        // trailing `|$` exempts the root path, which serves the public homepage.
+        source: '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace/.*|api/tools/drive|$).*)',
         headers: [
           {
             key: 'Cross-Origin-Embedder-Policy',
@@ -393,11 +352,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // For main app routes, Google Drive Picker, the /demo Cal.com embed, the OAuth popup pages,
+        // For main app routes, Google Drive Picker, the OAuth popup pages,
         // and Vercel resources - use permissive policies. The popup pages match their opener's
         // value so the two stay in one browsing-context group.
         source:
-          '/(w/.*|workspace.*|api/tools/drive|demo.*|oauth-error|oauth/chat-complete|_next/.*|_vercel/.*)',
+          '/(w/.*|workspace.*|api/tools/drive|oauth-error|oauth/chat-complete|_next/.*|_vercel/.*)',
         headers: [
           {
             key: 'Cross-Origin-Embedder-Policy',
@@ -526,35 +485,6 @@ const nextConfig: NextConfig = {
       }
     )
 
-    /**
-     * Legacy `/building` and `/studio` URLs map to `/blog`. Posts since moved to
-     * `/library` get their own rules ahead of the wildcard (first match wins)
-     * so they land there in one hop instead of chaining through `/blog`.
-     */
-    for (const legacyPrefix of ['building', 'studio']) {
-      for (const slug of LIBRARY_MOVED_BLOG_SLUGS) {
-        redirects.push({
-          source: `/${legacyPrefix}/${slug}`,
-          destination: `${SIM_SITE_URL}/library/${slug}`,
-          permanent: true,
-        })
-      }
-      redirects.push({
-        source: `/${legacyPrefix}/:path*`,
-        destination: `${SIM_SITE_URL}/blog/:path*`,
-        permanent: true,
-      })
-    }
-
-    // The scheduled-tasks marketing page is retired with the feature. The URL is
-    // indexed, so send it to the surface that still carries scheduled execution
-    // (the workflow Schedule trigger) instead of letting it 404.
-    redirects.push({
-      source: '/scheduled-tasks',
-      destination: '/workflows',
-      permanent: true,
-    })
-
     redirects.push(
       {
         source: '/docs',
@@ -573,20 +503,6 @@ const nextConfig: NextConfig = {
       destination: 'https://docs.sim.ai/introduction',
       permanent: true,
     })
-
-    // Move root feeds to blog namespace
-    redirects.push(
-      {
-        source: '/rss.xml',
-        destination: '/blog/rss.xml',
-        permanent: true,
-      },
-      {
-        source: '/sitemap-images.xml',
-        destination: '/blog/sitemap-images.xml',
-        permanent: true,
-      }
-    )
 
     /**
      * Workspace and organization URLs that moved with the product surface. Saved links, emails,
@@ -632,8 +548,8 @@ const nextConfig: NextConfig = {
     redirects.push({ source: '/o', destination: '/home', permanent: false })
 
     // Legacy integration slug: the incident.io block's display name was fixed
-    // from `incidentio` to `incident.io`, which moved its catalog slug.
-    // Preserve the previously indexed landing URL.
+    // from `incidentio` to `incident.io`, which moved its catalog slug. The
+    // proxy then sends the catalog slug on to its docs page.
     redirects.push({
       source: '/integrations/incidentio',
       destination: '/integrations/incident-io',
@@ -642,8 +558,7 @@ const nextConfig: NextConfig = {
 
     /**
      * Legacy integration slug: the SAP block's display name was fixed from
-     * `SAP S/4HANA` to `SAP S4HANA`, which moved its catalog slug. Preserves
-     * the previously indexed landing URL.
+     * `SAP S/4HANA` to `SAP S4HANA`, which moved its catalog slug.
      */
     redirects.push({
       source: '/integrations/sap-s-4hana',
@@ -663,68 +578,10 @@ const nextConfig: NextConfig = {
     })
 
     /**
-     * The partner program page was removed; routes existing links/bookmarks
-     * to contact instead of leaving a dead, previously-indexed URL.
-     */
-    redirects.push({
-      source: '/partners',
-      destination: '/contact',
-      permanent: true,
-    })
-
-    for (const slug of LIBRARY_MOVED_BLOG_SLUGS) {
-      redirects.push({
-        source: `/blog/${slug}`,
-        destination: `/library/${slug}`,
-        permanent: true,
-      })
-    }
-
-    for (const [retired, kept] of Object.entries(LIBRARY_MERGED_SLUGS)) {
-      redirects.push({
-        source: `/library/${retired}`,
-        destination: `/library/${kept}`,
-        permanent: true,
-      })
-    }
-
-    /**
-     * The comparison route was renamed from `/comparison` to `/comparisons`
-     * for naming consistency with `/integrations/[slug]` (plural category,
-     * singular item). Preserve previously indexed URLs for the hub page and
-     * every competitor detail page.
-     */
-    redirects.push(
-      {
-        source: '/comparison',
-        destination: '/comparisons',
-        permanent: true,
-      },
-      {
-        source: '/comparison/:path*',
-        destination: '/comparisons/:path*',
-        permanent: true,
-      }
-    )
-
-    /** Readers and agents guess the product's full name; the page's slug is `microsoft-copilot`. */
-    redirects.push(
-      {
-        source: '/comparisons/microsoft-copilot-studio',
-        destination: '/comparisons/microsoft-copilot',
-        permanent: true,
-      },
-      {
-        source: '/comparisons/copilot-studio',
-        destination: '/comparisons/microsoft-copilot',
-        permanent: true,
-      }
-    )
-
-    /**
      * Stray crawler/artifact URLs picked up in an external SEO audit — no
      * page ever existed at these paths, but they were indexed or linked
      * somewhere with junk characters/casing. Send them home instead of 404.
+     * The public site's own retired URLs live in its redirect ledger.
      */
     redirects.push(
       {
@@ -779,37 +636,16 @@ const nextConfig: NextConfig = {
     return redirects
   },
   async rewrites() {
-    return {
-      /** `beforeFiles` so a Markdown client's `/` reaches `/index.md` ahead of the HTML page. */
-      beforeFiles: [{ source: '/', ...MARKDOWN_REQUEST, destination: '/index.md' }],
-      /**
-       * `afterFiles` so `/library/tags`, the feeds, and every other static library route keep
-       * their own responses; only the dynamic article route is shadowed.
-       */
-      afterFiles: [
-        { source: '/library/:slug.md', destination: '/library.md/:slug' },
-        { source: '/library/:slug', ...MARKDOWN_REQUEST, destination: '/library.md/:slug' },
-        {
-          source: '/favicon.ico',
-          destination: '/icon.svg',
-        },
-        {
-          source: '/r/:shortCode',
-          destination: 'https://go.trybeluga.ai/:shortCode',
-        },
-      ],
-      /**
-       * Fallback rewrites run only after every page and dynamic route has failed to match, so
-       * this answers a Markdown client's 404 in Markdown without shadowing any real route.
-       */
-      fallback: [
-        {
-          source: '/:path*',
-          ...MARKDOWN_REQUEST,
-          destination: '/markdown-not-found',
-        },
-      ],
-    }
+    return [
+      {
+        source: '/favicon.ico',
+        destination: '/icon.svg',
+      },
+      {
+        source: '/r/:shortCode',
+        destination: 'https://go.trybeluga.ai/:shortCode',
+      },
+    ]
   },
 }
 

@@ -228,11 +228,6 @@ export function getBlockMeta(type: string): BlockMeta | undefined {
   )
 }
 
-/** All block metas keyed by block type. */
-export function getAllBlockMeta(): Record<string, BlockMeta> {
-  return BLOCK_META_REGISTRY
-}
-
 /**
  * A template scoped to a viewing block, enriched with `otherBlockTypes` —
  * the integrations to render alongside the viewer in the icon cluster.

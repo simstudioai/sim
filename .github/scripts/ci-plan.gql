@@ -25,7 +25,6 @@ query ($base: String!, $head: String!) {
       "ci:e2e-browser-extension"
       "ci:e2e-project-files"
       "ci:e2e-mobile"
-      "ci:e2e-seo"
     ]
   ) {
     items {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
+import { LogoShell } from '@/app/_shell/logo-shell'
 import { InterfacesSupportFooter } from '@/app/(interfaces)/components/interfaces-shell/interfaces-support-footer'
-import { LogoShell } from '@/app/(landing)/components/logo-shell'
 
 /**
  * Existing interface chrome for resume and chat availability states.

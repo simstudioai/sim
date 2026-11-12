@@ -73,7 +73,7 @@ export type ComboboxOption = {
 /**
  * Represents a group of options with an optional section header
  */
-export type ComboboxOptionGroup = {
+type ComboboxOptionGroup = {
   /** Optional section header label */
   section?: string
   /** Optional custom section header element (overrides section label) */

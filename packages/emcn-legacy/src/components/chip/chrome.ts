@@ -19,15 +19,7 @@ export const chipPrimaryFillTokens =
 export const chipRadiusClass = 'rounded-lg'
 /** Filled surface shared by the chip text fields ({@link ChipInput}, {@link ChipTextarea}) — aligned with `Chip` / `ChipDropdown`. */
 export const chipFieldSurfaceClass = `${chipRadiusClass} ${chipFilledSurfaceTokens} transition-colors`
-/**
- * The raised "border + drop shadow" ring of the `border-shadow` chip variant: a
- * 1px hairline ring plus a soft drop shadow, in both light and dark. Single
- * source for the variant ({@link chipVariants}) and for any non-chip surface
- * that must read as the same raised card (e.g. a landing media panel) — compose
- * it with `rounded-lg` + a fill rather than re-deriving the shadow literal.
- */
-export const chipBorderShadowRing =
-  'shadow-[0_0_0_1px_rgba(28,40,64,0.08),0_1px_3px_0_rgba(28,40,64,0.1)] dark:shadow-[0_0_0_1px_var(--border-1),0_1px_3px_0_rgba(0,0,0,0.3)]'
+
 /**
  * Typography shared by the chip text fields — normal weight, `--text-body`, muted
  * placeholder, no focus outline.
@@ -97,19 +89,3 @@ export const disclosureChevronClass =
   'size-[14px] shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150'
 /** The 16px square a chip-row icon or chevron centers in, so every row's label starts on the same baseline. */
 export const chipIconSlotClass = 'inline-flex size-[16px] shrink-0 items-center justify-center'
-/**
- * Force-sizes a PRE-RENDERED icon node (`<svg>`/`<img>`/`<span>` avatar) to the
- * 14px resource-row standard + `--text-icon` color — regardless of the size the
- * consumer passed — so every table-row icon across every consumer matches (the
- * resource rows run the app's default 14px icons, not the 16px chip-pill icon).
- * Element-type child selectors out-specify the node's own `size-*`, so it wins
- * without editing any consumer cell builder.
- *
- * This token serves resource-table ROW CELLS, not chip content itself. It lives
- * in this module deliberately: the same cell builders compose it with
- * {@link chipContentGap} to keep table cells visually aligned with chip
- * content, and this module is the single home for that shared icon/label
- * chrome — do not relocate it to a table-specific module.
- */
-export const cellIconNodeClass =
-  'inline-flex shrink-0 items-center text-[var(--text-icon)] [&>svg]:size-[14px] [&>img]:size-[14px] [&>span]:size-[14px]'

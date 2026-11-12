@@ -1,20 +1,14 @@
 ---
 description: Sim product language, positioning, and tone guidelines
 paths:
-  - "apps/sim/app/(landing)/**"
-  - "apps/sim/lib/landing/**"
-  - "apps/sim/content/**"
-  - "apps/sim/emails/broadcasts/**"
   - "apps/sim/app/_shell/site-root-layout.tsx"
   - "apps/sim/app/manifest.ts"
-  - "apps/sim/app/llms*.txt/**"
-  - "apps/sim/app/changelog.xml/**"
   - "apps/docs/**"
 ---
 
 # Sim — Language & Positioning
 
-When editing user-facing copy (landing pages, docs, metadata, marketing), follow these rules.
+When editing user-facing copy (docs, metadata, product copy), follow these rules.
 
 ## Identity
 

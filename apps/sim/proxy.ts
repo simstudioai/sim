@@ -1,14 +1,11 @@
-import {
-  LANDING_INTEGRATION_SLUGS,
-  LANDING_SLUG_BY_DOCS_SLUG,
-} from '@sim/deployment-config/integration-docs'
+import { LANDING_SLUG_BY_DOCS_SLUG } from '@sim/deployment-config/integration-docs'
 import { createLogger } from '@sim/logger'
+import { SIM_DOCS_URL } from '@sim/utils/site'
 import { getSessionCookie } from 'better-auth/cookies'
 import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
-import { isMarketingPath } from '@/lib/landing/routes'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath, loginHref } from '@/lib/navigation/paths'
 import {
@@ -18,7 +15,7 @@ import {
 } from '@/lib/navigation/shell-scope'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
-import { isAuthDisabled, isDev, isHosted } from './lib/core/config/env-flags'
+import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
 import { generateRuntimeCSP } from './lib/core/security/csp'
 import { getClientIp } from './lib/core/utils/request'
 import { isNonCanonicalSimHost } from './lib/core/utils/urls'
@@ -260,7 +257,7 @@ function handleRootPathRedirects(
     return NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url))
   }
 
-  if (!isHosted && !isDev) {
+  if (!isHosted) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
@@ -347,19 +344,25 @@ function handleSecurityFiltering(request: NextRequest): NextResponse | null {
   return null
 }
 
+/** Docs slug for each old public catalog slug (`azure-ad` → `microsoft_ad`). */
+const DOCS_SLUG_BY_CATALOG_SLUG: ReadonlyMap<string, string> = new Map(
+  [...LANDING_SLUG_BY_DOCS_SLUG].map(([docsSlug, catalogSlug]) => [catalogSlug, docsSlug])
+)
+
 /**
- * Docs integration slugs (`google_drive`, `microsoft_ad`) are not landing slugs (`google-drive`,
- * `azure-ad`), yet reach the landing site through hand-written and search-indexed links. Redirect a
- * known docs slug to its landing page through the catalog mapping instead of serving a 404.
+ * The integrations catalog lives in the docs now. Old `/integrations` links, by catalog slug
+ * (`google-drive`) or docs slug (`google_drive`), redirect to the matching docs page; an unknown
+ * slug falls through to a 404.
  */
-function handleIntegrationSlugRedirect(request: NextRequest): NextResponse | null {
-  const slug = /^\/integrations\/([^/]+)\/?$/.exec(request.nextUrl.pathname)?.[1]
-  if (!slug || LANDING_INTEGRATION_SLUGS.has(slug)) return null
-  const landingSlug = LANDING_SLUG_BY_DOCS_SLUG.get(slug)
-  if (!landingSlug) return null
-  const url = request.nextUrl.clone()
-  url.pathname = `/integrations/${landingSlug}`
-  return NextResponse.redirect(url, 308)
+function handleIntegrationCatalogRedirect(request: NextRequest): NextResponse | null {
+  const match = /^\/integrations(?:\/([^/]+))?\/?$/.exec(request.nextUrl.pathname)
+  if (!match) return null
+  const slug = match[1]
+  if (!slug) return NextResponse.redirect(`${SIM_DOCS_URL}/integrations`, 308)
+  const docsSlug =
+    DOCS_SLUG_BY_CATALOG_SLUG.get(slug) ?? (LANDING_SLUG_BY_DOCS_SLUG.has(slug) ? slug : null)
+  if (!docsSlug) return null
+  return NextResponse.redirect(`${SIM_DOCS_URL}/integrations/${docsSlug}`, 308)
 }
 
 export function proxy(request: NextRequest) {
@@ -391,7 +394,12 @@ export function proxy(request: NextRequest) {
   const hasActiveSession = isAuthDisabled || !!sessionCookie
 
   const redirect = handleRootPathRedirects(request, hasActiveSession)
-  if (redirect) return applyIndexingPolicy(request, redirect)
+  if (redirect) {
+    // `/` answers differently per session cookie, so no shared cache may keep it.
+    redirect.headers.set('Cache-Control', 'private, no-store')
+    redirect.headers.set('Vary', 'Cookie')
+    return applyIndexingPolicy(request, redirect)
+  }
 
   if (url.pathname === '/login' || url.pathname === '/signup') {
     const { rawCallbackUrl } = resolveAuthRedirect({
@@ -452,8 +460,8 @@ export function proxy(request: NextRequest) {
     return applyIndexingPolicy(request, response)
   }
 
-  const integrationSlugRedirect = handleIntegrationSlugRedirect(request)
-  if (integrationSlugRedirect) return applyIndexingPolicy(request, integrationSlugRedirect)
+  const catalogRedirect = handleIntegrationCatalogRedirect(request)
+  if (catalogRedirect) return applyIndexingPolicy(request, catalogRedirect)
 
   const invitationRedirect = handleInvitationRedirects(request, hasActiveSession)
   if (invitationRedirect) return applyIndexingPolicy(request, invitationRedirect)
@@ -490,12 +498,7 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
     request.nextUrl.host
 
   const { pathname } = request.nextUrl
-  if (
-    isNonCanonicalSimHost(host) ||
-    isNoindexPath(pathname) ||
-    isAuthSurfacePath(pathname) ||
-    (!isHosted && isMarketingPath(pathname))
-  ) {
+  if (isNonCanonicalSimHost(host) || isNoindexPath(pathname) || isAuthSurfacePath(pathname)) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow')
   }
 
@@ -504,9 +507,7 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
 
 export const config = {
   matcher: [
-    '/', // Root path for self-hosted redirect logic
-    '/terms', // Whitelabel terms redirect
-    '/privacy', // Whitelabel privacy redirect
+    '/', // Root path: session redirect, or the public homepage
     '/w', // Legacy /w redirect
     '/w/:path*', // Legacy /w/* redirects
     '/workspace/:path*', // New workspace routes
@@ -520,7 +521,6 @@ export const config = {
     // left out: running the proxy makes Next buffer the body, cutting it off at its 10 MB proxy
     // limit, and those bodies are whole files or document snapshots.
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$).*)',
-    // Next's image optimizer fetches public editorial images without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|(?:blog|changelog)/.*\\.(?:avif|gif|jpe?g|png|svg|webp)$|ingest|favicon.ico|logo/|landing/|static/|footer/|social/|enterprise/|favicon/|twitter/|robots.txt|sitemap.xml).*)',
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|logo/|static/|social/|enterprise/|favicon/|twitter/|robots.txt).*)',
   ],
 }

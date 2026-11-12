@@ -294,7 +294,6 @@ describe('CI task attribution through real Turborepo', () => {
       'mobile',
       'org-redesign',
       'organization-search',
-      'seo',
     ])
     expect(plan.flags).toMatchObject({
       desktop_live: true,
@@ -303,64 +302,6 @@ describe('CI task attribution through real Turborepo', () => {
       build: true,
       e2e_build: true,
     })
-  })
-  it('selects SEO and rendering checks for content without database or Electron suites', () => {
-    const plan = classifyFiles(['apps/sim/content/library/example/index.mdx'])
-    expect(plan.fallback).toBeUndefined()
-    expect(groups(plan)).toEqual(['seo'])
-    expect(plan.flags).toMatchObject({
-      integration: false,
-      desktop_live: false,
-      test_app: true,
-      build: true,
-    })
-  })
-  it.each([
-    ['apps/sim/public/library/example/cover.jpg'],
-    ['apps/sim/content/library/example/index.mdx', 'apps/sim/public/library/example/cover.jpg'],
-  ])('keeps library media on the rendering and SEO path: %j', (...files) => {
-    const plan = classifyFiles(files)
-    expect(plan.fallback).toBeUndefined()
-    expect(groups(plan)).toEqual(['seo'])
-    expect(plan.docsGroups).toEqual([])
-    expect(plan.flags).toMatchObject({
-      integration: false,
-      desktop_live: false,
-      production: false,
-      test_app: true,
-      build: true,
-      e2e_build: true,
-    })
-  })
-  it.each(['delete', 'move'])('keeps SEO coverage when library media is removed: %s', (change) => {
-    const { repo } = fixture()
-    const media = 'apps/sim/public/library/example/cover.jpg'
-    write(repo, media, 'fixture media')
-    git(repo, 'add', '-A')
-    git(repo, 'commit', '--quiet', '-m', 'media base')
-    const base = git(repo, 'rev-parse', 'HEAD')
-    if (change === 'delete') git(repo, 'rm', media)
-    else git(repo, 'mv', media, 'apps/sim/public/library/example/renamed.jpg')
-    git(repo, 'commit', '--quiet', '-m', change)
-    const plan = classify(repo, base)
-    expect(plan.fallback).toBeUndefined()
-    expect(groups(plan)).toEqual(['seo'])
-    expect(plan.flags).toMatchObject({
-      build: true,
-      e2e_build: true,
-      integration: false,
-      desktop_live: false,
-      docs: false,
-    })
-  })
-  it.each([
-    'apps/sim/components/billing/upgrade/billing-period-toggle/billing-period-toggle.tsx',
-    'apps/sim/providers/models.ts',
-    'apps/sim/blocks/registry.ts',
-  ])('runs SEO when landing pages consume changed workspace or backend code: %s', (file) => {
-    const plan = classifyFiles([file])
-    expect(plan.fallback).toBeUndefined()
-    expect(groups(plan)).toContain('seo')
   })
   it('preserves the implicit app test dependency on docs content', () => {
     const plan = classifyFiles(['apps/docs/content/docs/integrations/netsuite.mdx'])
@@ -524,7 +465,6 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-mobile-e2e.ts', 'mobile'],
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
-    ['test-landing-seo-e2e.ts', 'seo'],
   ])('runs the affected acceptance boundary for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -570,7 +510,6 @@ describe('CI task attribution through real Turborepo', () => {
       'organization-search',
       'project-files',
       'scim',
-      'seo',
       'stop-after',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')

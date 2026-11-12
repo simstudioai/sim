@@ -41,10 +41,6 @@
       "task": "ci:e2e-browser-extension"
     },
     {
-      "group": "seo",
-      "task": "ci:e2e-seo"
-    },
-    {
       "group": "project-files",
       "task": "ci:e2e-project-files"
     }

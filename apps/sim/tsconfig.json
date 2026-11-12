@@ -22,13 +22,7 @@
       "@/executor/*": ["./executor/*"]
     }
   },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    "../next-env.d.ts",
-    "telemetry.config.js",
-    "trigger.config.ts"
-  ],
+  "include": ["**/*.ts", "**/*.tsx"],
   "exclude": [
     "node_modules",
     ".next",

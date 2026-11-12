@@ -1,25 +1,17 @@
 export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
-export { Badge, type BadgeProps } from './badge/badge'
+export { Badge } from './badge/badge'
 export { Button } from './button/button'
 export { Checkbox, checkboxIconVariants, checkboxVariants } from './checkbox/checkbox'
-export { ChipChevronDown } from './chip/chevron'
 export {
   Chip,
   ChipLink,
-  type ChipLinkProps,
   type ChipProps,
   chipVariants,
-  TRIGGER_BORDER_CLASS,
 } from './chip/chip'
 export {
-  cellIconNodeClass,
-  chipActiveSurfaceClass,
-  chipBorderShadowRing,
-  chipContentGap,
   chipContentIconClass,
   chipContentLabelClass,
   chipFieldSurfaceClass,
-  chipFieldTextClass,
   chipFilledFillTokens,
   chipGeometryClass,
   chipHoverSurfaceClass,
@@ -49,7 +41,7 @@ export {
   ChipModalTabs,
   focusChipModalContent,
 } from './chip-modal/chip-modal'
-export { ChipSelect, type ChipSelectOption } from './chip-select/chip-select'
+export { ChipSelect } from './chip-select/chip-select'
 export { ChipSwitch } from './chip-switch/chip-switch'
 export { ChipTag, chipTagVariants } from './chip-tag/chip-tag'
 export { ChipTextarea } from './chip-textarea/chip-textarea'
@@ -58,11 +50,9 @@ export { ChipTimePicker } from './chip-time-picker/chip-time-picker'
 export { Code } from './code/code'
 export { CopyCodeButton } from './code/copy-code-button'
 export { highlight, languages } from './code/prism'
-export { CollapsibleCard } from './collapsible-card/collapsible-card'
 export {
   Combobox,
   type ComboboxOption,
-  type ComboboxOptionGroup,
 } from './combobox/combobox'
 export { ComposerActionButton } from './composer-action-button/composer-action-button'
 export {
@@ -82,7 +72,6 @@ export {
   dropdownMenuRowClass,
 } from './dropdown-menu/dropdown-menu'
 export { Expandable, ExpandableContent } from './expandable/expandable'
-export { FieldDivider } from './field-divider/field-divider'
 export { Info } from './info/info'
 export { Input } from './input/input'
 export { Label } from './label/label'
@@ -99,7 +88,6 @@ export {
   ModalTabsContent,
   ModalTabsList,
   ModalTabsTrigger,
-  ModalTitle,
   ModalTrigger,
   useNativeSurfaceOcclusionReady,
 } from './modal/modal'
@@ -126,14 +114,10 @@ export { Skeleton } from './skeleton/skeleton'
 export { Slider } from './slider/slider'
 export {
   LogoPage,
-  PAGE_CONTENT_WIDTH,
-  PAGE_GUTTER,
   StatusPageContent,
-  type StatusPageContentProps,
 } from './status-page/status-page'
 export { Switch } from './switch/switch'
-export { TabStripAction } from './tab-strip/action'
-export { TabStrip, type TabStripItem } from './tab-strip/tab-strip'
+export { TabStrip } from './tab-strip/tab-strip'
 export {
   Table,
   TableBody,
@@ -149,9 +133,7 @@ export { Textarea } from './textarea/textarea'
 export { TimePicker } from './time-picker/time-picker'
 export { ToastProvider, toast, useToast } from './toast/toast'
 export {
-  FloatingTooltip,
   isTextClipped,
   Tooltip,
-  useFloatingTooltip,
 } from './tooltip/tooltip'
 export { Wizard } from './wizard/wizard'

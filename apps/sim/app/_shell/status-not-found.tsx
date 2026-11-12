@@ -1,7 +1,7 @@
 import { StatusPageContent } from '@sim/emcn-legacy'
 import type { Metadata } from 'next'
 import { ReturnHomeLink } from '@/components/status-page/return-home-link'
-import { LogoShell } from '@/app/(landing)/components/logo-shell'
+import { LogoShell } from '@/app/_shell/logo-shell'
 import { generateBrandedMetadata, getBrandConfig } from '@/ee/whitelabeling'
 
 const SITE_NOT_FOUND_TITLE = 'Page Not Found'

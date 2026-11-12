@@ -1,5 +1,3 @@
-export const RESOURCE_TAB_ICON_CLASS = 'size-[16px] text-[var(--text-icon)]'
-
 /** Shared geometry for the resource header and controls positioned over it. */
 export const RESOURCE_HEADER_CLASSES = {
   layout:

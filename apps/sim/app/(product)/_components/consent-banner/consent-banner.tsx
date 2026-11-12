@@ -2,7 +2,7 @@
 
 import { Button } from '@sim/emcn/button'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
-import Link from 'next/link'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import styles from '@/app/(product)/_components/consent-banner/consent-banner.module.css'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { useConsentBanner } from '@/platform/shared/cookie-consent'
@@ -29,8 +29,8 @@ export function ConsentBanner() {
           <p className={styles.description} data-type='T052'>
             Necessary cookies keep Sim working. Optional cookies help us understand usage, measure
             campaigns, and personalize ads on other sites. You can change or withdraw consent at any
-            time in Privacy settings or through our <Link href='/cookie-policy'>Cookie Policy</Link>
-            .
+            time in Privacy settings or through our{' '}
+            <a href={`${SIM_SITE_URL}/cookie-policy`}>Cookie Policy</a>.
           </p>
         </div>
         {expanded && (

@@ -6,12 +6,6 @@ import {
   getServiceAccountConnectNoun,
   getServiceAccountGatingBlockType,
 } from '@/lib/credentials/service-account-provider-ids'
-/**
- * Imported from the module rather than the `@/lib/integrations` barrel: the
- * barrel builds `POPULAR_WORKFLOWS` by calling `getAllBlockMeta()` at module
- * load, so importing it from a leaf component drags the whole block registry
- * into that component's graph.
- */
 import {
   getServiceAccountFamilyIcon,
   getServiceAccountFamilyName,

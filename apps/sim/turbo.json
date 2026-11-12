@@ -16,10 +16,7 @@
         "!platform/docs/**",
         "!platform/README.md",
         "!scripts/platform-live-*",
-        "!app/[(]landing[)]/**",
         "!app/api/**",
-        "!content/**",
-        "!public/library/**",
         "!tools/**",
         "!providers/**",
         "!blocks/**",
@@ -44,7 +41,6 @@
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
-        "!scripts/test-landing-seo-e2e.ts",
         "!scripts/test-mcp-host-e2e.ts",
         "!scripts/test-mobile-e2e.ts",
         "!scripts/test-project-file*-e2e.ts",
@@ -185,16 +181,6 @@
       "inputs": ["scripts/test-mobile-e2e.ts"],
       "cache": false
     },
-    "ci:e2e-seo": {
-      "dependsOn": ["ci:server", "ci:ui"],
-      "inputs": [
-        "app/[(]landing[)]/**",
-        "content/**",
-        "public/library/**",
-        "scripts/test-landing-seo-e2e.ts"
-      ],
-      "cache": false
-    },
     "ci:desktop-live": {
       "dependsOn": ["ci:server", "ci:ui", "@sim/desktop#ci:runtime", "@sim/realtime#ci:runtime"],
       "inputs": [
@@ -218,7 +204,6 @@
         "!scripts/test-gitlab-csv-permissions-e2e.ts",
         "!scripts/test-docs-search-provider-e2e.ts",
         "!scripts/test-file-*-e2e.ts",
-        "!scripts/test-landing-seo-e2e.ts",
         "!scripts/test-mcp-host-e2e.ts",
         "!scripts/test-mobile-e2e.ts",
         "!scripts/test-project-file*-e2e.ts",

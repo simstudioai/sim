@@ -119,7 +119,6 @@ const DEPLOYMENT_SHAPE_BASELINE: ReadonlySet<string> = new Set([
   'app/(auth)/components/sso-login-button.tsx:isSsoEnabled',
   'app/(auth)/login/login-form.tsx:isSsoEnabled',
   'app/(auth)/signup/signup-form.tsx:isSsoEnabled',
-  'app/(landing)/components/auth-modal/auth-modal.tsx:isSsoEnabled',
 ])
 
 /** Splits found `file:flag` reads into those the baseline does not hold and its stale entries. */

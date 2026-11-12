@@ -296,4 +296,4 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
 export const TRIGGER_BORDER_CLASS = 'border border-[var(--border-1)]'
 
 export { Chip, ChipLink, chipVariants }
-export type { ChipLinkProps, ChipProps }
+export type { ChipProps }

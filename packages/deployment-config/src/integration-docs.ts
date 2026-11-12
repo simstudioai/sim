@@ -12,8 +12,3 @@ export const LANDING_SLUG_BY_DOCS_SLUG: ReadonlyMap<string, string> = new Map(
     integration.slug,
   ])
 )
-
-/** Every landing integration slug, i.e. every `/integrations/<slug>` page on the landing site. */
-export const LANDING_INTEGRATION_SLUGS: ReadonlySet<string> = new Set(
-  INTEGRATION_METADATA.map((integration) => integration.slug)
-)

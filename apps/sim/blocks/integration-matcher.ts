@@ -135,10 +135,9 @@ function listIntegrations(): readonly IntegrationDescriptor[] {
  * the entry would stop matching and the integration would drop out of the preview
  * with nothing failing.
  *
- * Hand-curated, not derived. The landing page's `POPULAR_WORKFLOWS` is the other
- * popularity signal in the app, but it is built from `getAllBlockMeta()` at module
- * scope and so drags the entire block registry into whatever imports it — which is
- * exactly what a client chat surface must not do.
+ * Hand-curated, not derived: deriving it from block metadata would drag the
+ * entire block registry into whatever imports it, which a client chat surface
+ * must not do.
  */
 export const POPULAR_INTEGRATION_NAMES: readonly string[] = [
   'Slack',

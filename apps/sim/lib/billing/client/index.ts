@@ -1,8 +1,5 @@
-export {
-  type CtaIntent,
-  type CtaVariant,
-  getUpgradeCardCta,
-  type PlanTier,
-  type UpgradeCardId,
+export type {
+  CtaIntent,
+  CtaVariant,
 } from './plan-view'
 export { getSubscriptionAccessState } from './utils'

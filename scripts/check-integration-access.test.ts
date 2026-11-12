@@ -22,10 +22,10 @@ describe('findIntegrationAccessViolations', () => {
   it('flags a renamed or multi-line raw import', () => {
     const source = `import {
   blockTypeToIconMap,
-  INTEGRATIONS as ALL_INTEGRATIONS,
-} from '@/lib/integrations'`
+  INTEGRATION_METADATA as ALL_INTEGRATIONS,
+} from '@sim/deployment-config/integration-metadata'`
     expect(check({ 'app/list.tsx': source })).toEqual([
-      expect.objectContaining({ path: 'app/list.tsx', names: ['INTEGRATIONS'] }),
+      expect.objectContaining({ path: 'app/list.tsx', names: ['INTEGRATION_METADATA'] }),
     ])
   })
 
@@ -65,10 +65,10 @@ import { listIntegrations } from '@/blocks/integration-matcher'`
 
   it('accepts the gate called through a namespace or a renamed binding', () => {
     const namespaced = `import * as access from '@/hooks/use-integration-access'
-import { INTEGRATIONS } from '@/lib/integrations'
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 const { getAccess } = access.useIntegrationAccess(workspaceId)`
     const renamed = `import { useIntegrationAccess as useAccess } from '@/hooks/use-integration-access'
-import { INTEGRATIONS } from '@/lib/integrations'
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 const { getAccess } = useAccess(workspaceId)`
     expect(check({ 'app/a.tsx': namespaced, 'app/b.tsx': renamed })).toEqual([])
   })
@@ -88,23 +88,24 @@ integrationCatalog.filter((entry) => resolveIntegrationAccess(entry.type, policy
   })
 
   it('accepts a raw catalog read alongside the access gate', () => {
-    const source = `${GATE}\nimport { INTEGRATIONS } from '@/lib/integrations'`
+    const source = `${GATE}\nimport { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'`
     expect(check({ 'app/catalog.tsx': source })).toEqual([])
   })
 
   it('ignores type-only imports and non-catalog names from the same module', () => {
-    const source = `import type { INTEGRATIONS } from '@/lib/integrations'
-import { blockTypeToIconMap, type Integration } from '@/lib/integrations'
+    const source = `import type { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
+import { blockTypeToIconMap, type Integration } from '@sim/deployment-config/integration-metadata'
 import { type listIntegrations } from '@/blocks/integration-matcher'`
     expect(check({ 'app/icons.tsx': source })).toEqual([])
   })
 
   it('accepts an exempt file or directory', () => {
-    const source = "import { INTEGRATIONS } from '@/lib/integrations'"
+    const source =
+      "import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'"
     expect(
       check(
-        { 'app/sitemap.ts': source, 'app/(landing)/integrations/page.tsx': source },
-        { 'app/sitemap.ts': 'public', 'app/(landing)/': 'public' }
+        { 'app/catalog.ts': source, 'app/public/integrations/page.tsx': source },
+        { 'app/catalog.ts': 'public', 'app/public/': 'public' }
       )
     ).toEqual([])
   })

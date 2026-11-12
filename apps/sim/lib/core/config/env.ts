@@ -107,6 +107,7 @@ export const env = createEnv({
   skipValidation: true,
 
   server: {
+    LANDING_INTERNAL_ORIGIN: z.string().url().optional(), // Private origin of the public website service; hosted `/` serves its static homepage to signed-out visitors
     OUTBOUND_ROUTING_SOURCE: z.enum(['env', 'appconfig']).optional(),
     OUTBOUND_ROUTING_CONFIG: z.string().optional(),
     OUTBOUND_GATEWAYS: z.string().optional(),

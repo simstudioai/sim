@@ -11,8 +11,8 @@ import {
 } from '@/lib/sim-links/application/use-cases'
 import { serializeSimLinkView } from '@/lib/sim-links/search-params'
 import { parseTypedSimLink, simLinkNameSchema } from '@/lib/sim-links/validation'
+import { LogoShell } from '@/app/_shell/logo-shell'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
-import { LogoShell } from '@/app/(landing)/components/logo-shell'
 
 export const metadata: Metadata = {
   title: 'Link',

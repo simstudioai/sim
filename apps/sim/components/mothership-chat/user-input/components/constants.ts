@@ -65,7 +65,7 @@ const PROMPT_TEXT_CLASSES =
  * (transparent) textarea text. The task modal inherits the same responsive
  * prompt scale so its editor and the chat input wrap identically.
  */
-export const PROMPT_FIELD_CLASSES = cn(
+const PROMPT_FIELD_CLASSES = cn(
   'm-0 box-border min-h-[24px] w-full [overflow-wrap:anywhere] border-0 bg-transparent',
   'px-1 py-[var(--prompt-padding-block,0.25rem)]',
   PROMPT_TEXT_CLASSES
