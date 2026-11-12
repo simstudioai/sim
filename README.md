@@ -54,7 +54,7 @@ macOS 12+, Apple Silicon and Intel. See the [desktop docs](https://docs.sim.ai/d
 - [SCIM directory provisioning](https://docs.sim.ai/platform/enterprise/scim) from Microsoft Entra ID or Okta
 - [Audit logs](https://docs.sim.ai/platform/enterprise/audit-logs) and [permission groups](https://docs.sim.ai/platform/enterprise/access-control) that restrict models, blocks, and tools by workspace and member
 
-These controls are part of the Enterprise plan on Sim Cloud. See the [enterprise docs](https://docs.sim.ai/platform/enterprise) for self-hosted setup.
+These controls are part of the Enterprise plan on Sim Cloud. Self-hosted, they need a Sim Enterprise license key: see [Editions](#editions).
 
 ## One workspace, every surface
 
@@ -139,9 +139,17 @@ The setup package detects how you're running and acts accordingly. Use `--dir <p
 
 Sim also supports local models via [Ollama](https://ollama.ai) and [vLLM](https://docs.vllm.ai/). See the [self-hosting docs](https://docs.sim.ai/self-hosting/docker) for details.
 
-## Chat API Keys
+## Editions
 
-Chat is a Sim-managed service. `npx sim-setup` connects a Chat API key for you — sign in when it opens your browser and the key is stored automatically. To view, create, or revoke keys later, go to [sim.ai/selfhost/settings/chat-keys](https://sim.ai/selfhost/settings/chat-keys).
+| Edition | What it is | How to get it |
+|---|---|---|
+| **Open source** | Everything in this repository outside `ee/` directories: workflows, Chat's interface, tables, files, knowledge, logs, organizations, roles and workspace forks. Apache-2.0. | Clone it and self-host; no key needed. |
+| **Enterprise** | SSO and SCIM, audit logs, permission controls, data retention and PII redaction, data drains, security policies, whitelabeling and usage monitoring. Source-available under the [Sim Enterprise License](apps/sim/ee/LICENSE): free for development and testing, licensed for production. | Email [ee@sim.ai](mailto:ee@sim.ai) for a license key and set it as `SIM_LICENSE_KEY` ([details](apps/sim/ee/README.md)). On Sim Cloud it comes with the Enterprise plan. |
+| **Sim Chat** | The agent behind Chat runs on Sim's hosted API. It is closed source and not in this repository. | Mint an API key in Sim (sign in at [sim.ai](https://sim.ai), then Settings › Sim Chat), or let `bun run setup` mint one in your browser, and set it as `COPILOT_API_KEY`. |
+
+### Sim Chat API key
+
+`bun run setup` (or `npx sim-setup`) opens your browser, you sign in, and the key is stored for you. To view, create or revoke keys later, open Settings › Sim Chat in Sim, currently at [sim.ai/selfhost/settings/chat-keys](https://sim.ai/selfhost/settings/chat-keys). An agent setting up Sim for you can run `npx sim-setup` the same way.
 
 ## Environment Variables
 
@@ -176,7 +184,7 @@ We welcome contributions! Please see our [Contributing Guide](.github/CONTRIBUTI
 
 ## License
 
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
+Sim is open source under the Apache License 2.0, except the enterprise features in `ee/` directories, which are under the [Sim Enterprise License](apps/sim/ee/LICENSE). See [LICENSE](LICENSE) and [Editions](#editions).
 
 <p align="center">
   <img src="apps/sim/public/static/readme-built-by-sim-team.png" alt="Built by the Sim team in San Francisco" width="100%"/>

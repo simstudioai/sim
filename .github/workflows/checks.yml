@@ -301,6 +301,8 @@ jobs:
       # short of writing its report.
       - name: Run end-to-end suites
         working-directory: apps/sim
+        env:
+          SIM_CI_LICENSE_KEY: ${{ secrets.SIM_CI_LICENSE_KEY }}
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
       - name: Upload acceptance timing and coverage reports

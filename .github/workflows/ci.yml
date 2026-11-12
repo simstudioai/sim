@@ -35,6 +35,8 @@ jobs:
     name: checks
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/checks.yml
+    # The e2e suites read the CI license key that self-hosted enterprise features need.
+    secrets: inherit
 
   push-checks:
     name: push-checks

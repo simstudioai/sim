@@ -4,6 +4,12 @@
  */
 
 import {
+  LICENSED_FEATURES,
+  type LicensedFeature,
+  verifyLicenseKey,
+} from '@sim/deployment-config/ee/license-key'
+import { LICENSE_PUBLIC_KEYS } from '@sim/deployment-config/ee/license-public-keys'
+import {
   hasEnvCapabilityValue,
   inspectCapability,
   SANDBOX_CAPABILITY,
@@ -290,6 +296,30 @@ const isEnterpriseEnabled =
     : isTruthy(getEnv('NEXT_PUBLIC_ENTERPRISE_ENABLED'))
 
 /**
+ * The deployment's Sim Enterprise license, checked once at load on the server
+ * (see `@sim/deployment-config/ee/license-key`). Self-hosted, a licensed feature runs only when
+ * this key grants it; its own flag can then switch it off but never on, and
+ * `ENTERPRISE_ENABLED` no longer reaches it. The browser cannot check the key:
+ * it learns the result through the deployment shape.
+ */
+export const deploymentLicense =
+  typeof window === 'undefined' && env.SIM_LICENSE_KEY
+    ? verifyLicenseKey(env.SIM_LICENSE_KEY, LICENSE_PUBLIC_KEYS, new Date())
+    : null
+
+const licensedFeatures: ReadonlySet<string> = new Set(
+  deploymentLicense?.valid ? deploymentLicense.claims.features : []
+)
+
+const LICENSED_ENTERPRISE_FEATURES: ReadonlySet<string> = new Set(LICENSED_FEATURES)
+
+function isLicensedFeature(
+  feature: EnterpriseFeature
+): feature is EnterpriseFeature & LicensedFeature {
+  return LICENSED_ENTERPRISE_FEATURES.has(feature)
+}
+
+/**
  * Reads a feature's own flag as a tri-state, picking the server var or its
  * browser twin for the current runtime. `undefined` means the operator left it
  * unset, which is what lets the master switch and legacy default apply. A
@@ -308,9 +338,10 @@ function explicitEnterpriseFlag(
  *
  * When billing runs, subscription plans decide entitlement and these flags are
  * only explicit overrides — so an unset flag stays `false` and never widens
- * access on Sim Cloud. When billing is off there is no plan to consult, so
- * resolution falls through the master switch to the feature's legacy default
- * (see {@link ENTERPRISE_FEATURE_LEGACY_DEFAULTS}).
+ * access on Sim Cloud. When billing is off there is no plan to consult: a
+ * licensed feature needs {@link deploymentLicense} to grant it, and every other
+ * feature falls through the master switch to its legacy default (see
+ * {@link ENTERPRISE_FEATURE_LEGACY_DEFAULTS}).
  */
 function enterpriseFeatureEnabled(
   feature: EnterpriseFeature,
@@ -319,6 +350,9 @@ function enterpriseFeatureEnabled(
 ): boolean {
   const explicit = explicitEnterpriseFlag(serverValue, clientKey)
   if (isBillingEnabled) return explicit ?? false
+  if (typeof window === 'undefined' && isLicensedFeature(feature)) {
+    return licensedFeatures.has(feature) && (explicit ?? true)
+  }
   return resolveEnterpriseEntitlement({
     explicit,
     masterEnabled: isEnterpriseEnabled,

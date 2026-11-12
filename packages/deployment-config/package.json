@@ -6,6 +6,14 @@
   "type": "module",
   "license": "Apache-2.0",
   "exports": {
+    "./ee/license-key": {
+      "types": "./src/ee/license-key.ts",
+      "default": "./src/ee/license-key.ts"
+    },
+    "./ee/license-public-keys": {
+      "types": "./src/ee/license-public-keys.ts",
+      "default": "./src/ee/license-public-keys.ts"
+    },
     "./env-capabilities": {
       "types": "./src/env-capabilities.ts",
       "default": "./src/env-capabilities.ts"
@@ -37,6 +45,7 @@
     }
   },
   "scripts": {
+    "test": "vitest run",
     "type-check": "tsc --noEmit",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",
@@ -44,10 +53,12 @@
     "format:check": "biome format ."
   },
   "dependencies": {
+    "@noble/curves": "2.4.0",
     "@sim/utils": "workspace:*"
   },
   "devDependencies": {
     "@sim/tsconfig": "workspace:*",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
   }
 }

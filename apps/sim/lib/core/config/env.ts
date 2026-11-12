@@ -655,6 +655,7 @@ export const env = createEnv({
     ACCESS_CONTROL_ENABLED:                z.boolean().optional(),                 // Enable access control on self-hosted (bypasses plan requirements)
 
     // Enterprise master switch - for self-hosted deployments
+    SIM_LICENSE_KEY:                       z.string().optional(),                  // Sim Enterprise license key (from ee@sim.ai); unlocks the licensed enterprise features on self-hosted
     ENTERPRISE_ENABLED:                    z.boolean().optional(),                 // Enable the whole enterprise suite on self-hosted; individual flags below override it per feature
 
     // Enterprise Feature Overrides - for self-hosted deployments

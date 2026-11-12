@@ -23,13 +23,12 @@ Sim Enterprise adds controls for organization access, member provisioning, secur
 
 ## Self-hosted setup
 
-On a self-hosted deployment with billing disabled, enable enterprise features through environment variables:
+On a self-hosted deployment with billing disabled, the licensed features need a Sim Enterprise license key from [ee@sim.ai](mailto:ee@sim.ai):
 
 ```bash
-ENTERPRISE_ENABLED=true
-NEXT_PUBLIC_ENTERPRISE_ENABLED=true
+SIM_LICENSE_KEY=sim_ee_v1.…
 ```
 
-Individual feature flags override the master switch. Most enterprise settings also need an organization that owns the workspace. Choose one instance-wide organization or provision separate organizations through the Admin API.
+Custom blocks, workspace forks and organizations are open source and turn on with `ENTERPRISE_ENABLED=true` and `NEXT_PUBLIC_ENTERPRISE_ENABLED=true`. Most enterprise settings also need an organization that owns the workspace. Choose one instance-wide organization or provision separate organizations through the Admin API.
 
 See [Self-hosted enterprise](/platform/enterprise/self-hosted) for flags, organization setup, background schedules, and Admin API examples. Once enabled, configure features through the same Settings UI as Sim Cloud.

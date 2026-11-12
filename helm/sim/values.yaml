@@ -221,11 +221,14 @@ app:
     # Admin API Configuration
     ADMIN_API_KEY: ""                                    # Admin API key for organization/user management (generate with: openssl rand -hex 32)
 
-    # Enterprise feature set (defaults to "false" via envDefaults — set "true" here to enable)
-    # ENTERPRISE_ENABLED turns on every enterprise feature; the per-feature flags
-    # below override it either way. See docs: /platform/enterprise/self-hosted
-    ENTERPRISE_ENABLED: ""                               # Enable all enterprise features ("true" to enable)
-    NEXT_PUBLIC_ENTERPRISE_ENABLED: ""                   # Show all enterprise UI ("true" to enable)
+    # Sim Enterprise license (from ee@sim.ai). Unlocks SSO, SCIM, audit logs, permission
+    # groups, retention, drains, session policies, whitelabeling and usage monitoring; without
+    # it those stay off. See apps/sim/ee/README.md and docs: /platform/enterprise/self-hosted
+    SIM_LICENSE_KEY: ""                                  # sim_ee_v1.… license key
+    # ENTERPRISE_ENABLED turns on the free organization features (organizations, custom blocks,
+    # workspace forks, credential groups); per-feature flags below override it either way.
+    ENTERPRISE_ENABLED: ""                               # Enable the free enterprise features ("true" to enable)
+    NEXT_PUBLIC_ENTERPRISE_ENABLED: ""                   # Show their UI ("true" to enable)
 
     # Instance-tier organization — every user auto-joins this one org at signup
     INSTANCE_ORG_NAME: ""                                # Organization name; setting it turns instance-org mode on
