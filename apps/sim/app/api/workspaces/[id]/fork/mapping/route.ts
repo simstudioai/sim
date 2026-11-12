@@ -7,10 +7,10 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { internalForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
-import { getWorkspaceForkMappingDetails } from '@/ee/workspace-forking/application/mapping-details'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
-import { updateWorkspaceForkMappings } from '@/ee/workspace-forking/application/recovery-and-mappings'
+import { internalForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { getWorkspaceForkMappingDetails } from '@/lib/workspace-forking/application/mapping-details'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
+import { updateWorkspaceForkMappings } from '@/lib/workspace-forking/application/recovery-and-mappings'
 
 export const GET = defineInternalJsonRoute({
   contract: getForkMappingContract,

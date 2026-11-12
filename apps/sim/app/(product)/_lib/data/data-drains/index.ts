@@ -1,5 +1,4 @@
 export type { CreateDataDrainBody, DataDrain, DataDrainRun } from '@/lib/api/contracts/data-drains'
-export { CADENCE_TYPES, DESTINATION_TYPES, SOURCE_TYPES } from '@/lib/data-drains/types'
 export { formatFileSize } from '@/lib/uploads/utils/file-size'
 export {
   DESTINATION_SPECS,
@@ -23,4 +22,5 @@ export {
   SOURCE_LABELS,
   SOURCE_OPTIONS,
 } from '@/ee/data-drains/labels'
+export { CADENCE_TYPES, DESTINATION_TYPES, SOURCE_TYPES } from '@/ee/data-drains/lib/types'
 export { useSettingsSearch } from '@/hooks/use-settings-search'

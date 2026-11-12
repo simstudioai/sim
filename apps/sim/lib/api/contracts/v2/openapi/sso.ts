@@ -18,8 +18,8 @@ import {
   v2VerifyOrganizationDomainContract,
 } from '@/lib/api/contracts/v2/sso'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
-import { ssoProviderOperations, ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
 import { organizationSecurityOperations } from '@/lib/organizations/application/operations'
+import { ssoProviderOperations, ssoSettingsOperations } from '@/ee/sso/lib/application/operations'
 export const ssoOpenApiRoutes = [
   defineOpenApiRoute(
     v2ListSsoProvidersContract,

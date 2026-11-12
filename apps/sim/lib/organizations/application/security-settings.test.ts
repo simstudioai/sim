@@ -29,8 +29,8 @@ vi.mock(
   '@/lib/core/application/authorized-workspace-use-case',
   () => authorizedWorkspaceUseCaseMock
 )
-vi.mock('@/lib/auth/sso/domain-verification', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/auth/sso/domain-verification')>()),
+vi.mock('@/ee/sso/lib/domain-verification', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/ee/sso/lib/domain-verification')>()),
   checkDomainTxtRecord: hoisted.dns,
 }))
 vi.mock('@/lib/auth/sso-policy', () => ({ invalidateSsoPolicyCache: hoisted.invalidateSso }))

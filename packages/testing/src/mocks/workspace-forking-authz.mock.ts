@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 /**
- * Mirrors `ForkError` from `@/ee/workspace-forking/lib/lineage/authz`: same `name` (`'ForkError'`),
+ * Mirrors `ForkError` from `@/lib/workspace-forking/lineage/authz`: same `name` (`'ForkError'`),
  * constructor `(message, statusCode = 400)` and `statusCode` field. It does NOT extend the real
  * `HttpError` (the mock cannot import app code), so `withRouteHandler`'s `instanceof HttpError`
  * projection treats it as an unknown error; `instanceof ForkError` against the mocked module works.
@@ -17,7 +17,7 @@ export class MockForkError extends Error {
 }
 
 /**
- * Controllable mock functions for `@/ee/workspace-forking/lib/lineage/authz`.
+ * Controllable mock functions for `@/lib/workspace-forking/lineage/authz`.
  *
  * Every function is a bare `vi.fn()` (resolves `undefined` when awaited): `assertForkingEnabled`
  * therefore passes the gate by default, and `isForkingAvailableForWorkspace` must be set when a
@@ -42,12 +42,12 @@ export const workspaceForkingAuthzMockFns = {
 }
 
 /**
- * Static mock module for `@/ee/workspace-forking/lib/lineage/authz`. Covers every runtime export;
+ * Static mock module for `@/lib/workspace-forking/lineage/authz`. Covers every runtime export;
  * `ForkError` is {@link MockForkError}.
  *
  * @example
  * ```ts
- * vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+ * vi.mock('@/lib/workspace-forking/lineage/authz', () => workspaceForkingAuthzMock)
  * ```
  */
 export const workspaceForkingAuthzMock = {

@@ -60,14 +60,14 @@ import {
 import { getAccountDeletionPlan } from '@/lib/users/account-deletion'
 import { disableUserResources, restoreWorkflow } from '@/lib/workflows/lifecycle'
 import { buildNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
+import { createFork } from '@/lib/workspace-forking/create-fork'
+import { unlinkForkEdge } from '@/lib/workspace-forking/lineage/unlink'
 import { createWorkspaceInTransaction } from '@/lib/workspaces/create'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceCreationPolicy } from '@/lib/workspaces/policy'
 import { POST as importAdminWorkflow } from '@/app/api/v1/admin/workflows/import/route'
-import { createFork } from '@/ee/workspace-forking/lib/create-fork'
-import { unlinkForkEdge } from '@/ee/workspace-forking/lib/lineage/unlink'
 
 const isolated = await vi.hoisted(async () => {
   process.env.ADMIN_API_KEY = 'project-fixture-admin-key'

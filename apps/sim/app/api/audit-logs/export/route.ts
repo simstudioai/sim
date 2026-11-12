@@ -5,8 +5,8 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { exportAuditLogs } from '@/lib/audit-logs/application/export-audit-logs'
-import { auditLogOperations } from '@/lib/audit-logs/application/operations'
+import { exportAuditLogs } from '@/ee/audit-logs/lib/application/export-audit-logs'
+import { auditLogOperations } from '@/ee/audit-logs/lib/application/operations'
 
 export const GET = defineInternalBinaryRoute({
   contract: exportAuditLogsContract,

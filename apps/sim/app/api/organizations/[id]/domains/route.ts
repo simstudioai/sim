@@ -9,11 +9,11 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { toDomainResponse } from '@/lib/auth/sso/domain-verification'
 import {
   addOrganizationDomain,
   listOrganizationDomains,
 } from '@/lib/organizations/application/domain-settings'
+import { toDomainResponse } from '@/ee/sso/lib/domain-verification'
 
 export const GET = defineInternalJsonRoute({
   contract: listOrganizationDomainsContract,

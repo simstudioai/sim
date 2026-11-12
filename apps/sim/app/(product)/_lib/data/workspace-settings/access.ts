@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import { useForkingAvailability } from '@/components/workspace-forking/hooks/use-forking-available'
 import { getSubscriptionAccessState } from '@/lib/billing/client/utils'
 import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
 import {
@@ -10,7 +11,6 @@ import {
   workspaceSettingRestriction,
 } from '@/app/(product)/_lib/data/workspace-settings/navigation'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
-import { useForkingAvailability } from '@/ee/workspace-forking/hooks/use-forking-available'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useInboxConfig } from '@/hooks/queries/inbox'
 import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-request-keys'

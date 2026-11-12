@@ -19,8 +19,8 @@ vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
 vi.mock('@sim/audit', () => auditMock)
 
-vi.mock('@/lib/auth/sso/domain-verification', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/auth/sso/domain-verification')>()),
+vi.mock('@/ee/sso/lib/domain-verification', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/ee/sso/lib/domain-verification')>()),
   checkDomainTxtRecord: mockCheckDomainTxtRecord,
 }))
 

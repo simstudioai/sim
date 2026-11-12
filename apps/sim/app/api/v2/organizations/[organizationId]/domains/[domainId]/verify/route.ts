@@ -1,9 +1,9 @@
 import { v2VerifyOrganizationDomainContract } from '@/lib/api/contracts/v2/sso'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2SsoErrorPolicy } from '@/lib/api/server/routes/sso'
-import { toDomainResponse } from '@/lib/auth/sso/domain-verification'
 import { verifyOrganizationDomain } from '@/lib/organizations/application/domain-settings'
 import { organizationSecurityOperations } from '@/lib/organizations/application/operations'
+import { toDomainResponse } from '@/ee/sso/lib/domain-verification'
 
 export const POST = defineV2JsonRoute({
   contract: v2VerifyOrganizationDomainContract,

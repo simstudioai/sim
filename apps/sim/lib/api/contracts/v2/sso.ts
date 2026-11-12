@@ -12,8 +12,8 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
-import { ssoRegistrationInputSchema } from '@/lib/auth/sso/registration-input'
 import { addOrganizationDomainBodySchema } from '@/lib/organizations/domain-validation'
+import { ssoRegistrationInputSchema } from '@/ee/sso/lib/registration-input'
 
 const v2SsoOrganizationParamsSchema = z
   .object({

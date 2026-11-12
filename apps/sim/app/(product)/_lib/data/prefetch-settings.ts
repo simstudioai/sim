@@ -12,7 +12,6 @@ import {
 } from '@/lib/api/contracts/permission-groups'
 import { presentPermissionGroup } from '@/lib/api/server/permission-group-presenters'
 import { presentSsoProviderSettings } from '@/lib/api/server/sso-presenters'
-import { listSsoProviders } from '@/lib/auth/sso/application/provider-settings'
 import { readOrganizationNetwork } from '@/lib/core/network/application/read-organization-network'
 import {
   getOrganizationDataRetention,
@@ -32,6 +31,7 @@ import {
   type LiveSettingsKey,
   resolveLiveSetting,
 } from '@/app/(product)/_lib/data/settings-navigation'
+import { listSsoProviders } from '@/ee/sso/lib/application/provider-settings'
 import {
   ORGANIZATION_NETWORK_STALE_TIME,
   organizationNetworkKeys,

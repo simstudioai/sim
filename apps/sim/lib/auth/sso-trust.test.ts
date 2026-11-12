@@ -18,7 +18,7 @@ vi.mock('@better-auth/sso', () => ({
   },
 }))
 
-import '@/lib/auth/sso/plugin'
+import '@/ee/sso/lib/plugin'
 
 it('never trusts the IdP-supplied email_verified claim for SSO linking', () => {
   expect(ssoOptions.current).toBeDefined()

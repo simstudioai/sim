@@ -5,8 +5,8 @@ import { parseRequest } from '@/lib/api/server'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { listSurfacedBackgroundWork } from '@/ee/workspace-forking/lib/background-work/store'
-import { assertWorkspaceAdminAccess } from '@/ee/workspace-forking/lib/lineage/authz'
+import { listSurfacedBackgroundWork } from '@/lib/workspace-forking/background-work/store'
+import { assertWorkspaceAdminAccess } from '@/lib/workspace-forking/lineage/authz'
 
 export const GET = withRouteHandler(
   async (req: NextRequest, context: { params: Promise<{ id: string }> }) => {

@@ -6,11 +6,11 @@ import {
 } from '@/lib/api/server/routes/internal-json-route'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import type { V2ErrorPolicy } from '@/lib/api/server/routes/v2-json-route'
-import { SsoProviderSettingsError } from '@/lib/auth/sso/application/provider-registration'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { DomainVerificationLookupError } from '@/lib/organizations/application/domain-settings'
 import { v2Error } from '@/app/api/v2/lib/response'
+import { SsoProviderSettingsError } from '@/ee/sso/lib/application/provider-registration'
 
 /** Preserves actionable domain verification and identity-provider validation failures. */
 export const v2SsoErrorPolicy: V2ErrorPolicy = {

@@ -20,7 +20,7 @@ vi.mock('@/app/api/v1/audit-logs/auth', () => ({
   validateV1EnterpriseAuditAccess: mockValidateV1EnterpriseAuditAccess,
 }))
 
-vi.mock('@/lib/audit-logs/query', () => ({
+vi.mock('@/ee/audit-logs/lib/query', () => ({
   buildOrgScopeCondition: mockBuildOrgScopeCondition,
   getOrgWorkspaceIds: mockGetOrgWorkspaceIds,
 }))

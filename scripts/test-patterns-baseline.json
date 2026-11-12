@@ -71,7 +71,7 @@
   "real-wait\tapps/sim/app/(interfaces)/chat/hooks/use-chat-streaming.test.tsx\tsetTimeout promise #1",
   "real-wait\tapps/sim/app/api/v2/chat/route.test.ts\tsleep() #1",
   "real-wait\tapps/sim/components/file-viewer/rich-markdown-editor/dirty-on-open.test.ts\tsleep() #1",
-  "real-wait\tapps/sim/ee/workspace-forking/lib/copy/copy-resources.test.ts\tsleep() #1",
+  "real-wait\tapps/sim/lib/workspace-forking/copy/resources.test.ts\tsleep() #1",
   "real-wait\tapps/sim/executor/execution/engine.test.ts\tsleep() #1",
   "real-wait\tapps/sim/executor/execution/engine.test.ts\tsleep() #2",
   "real-wait\tapps/sim/executor/execution/engine.test.ts\tsleep() #3",

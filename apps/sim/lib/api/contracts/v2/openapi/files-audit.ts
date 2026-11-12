@@ -63,10 +63,10 @@ import {
   type OpenApiOperationMetadata,
   type OpenApiSuccessMetadata,
 } from '@/lib/api/openapi/types'
-import { auditLogOperations } from '@/lib/audit-logs/application/operations'
 import { fileCopyOperation } from '@/lib/workspace-files/application/copy-operation'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
 import { MAX_ZIP_DOWNLOAD_FILES } from '@/lib/workspace-files/limits'
+import { auditLogOperations } from '@/ee/audit-logs/lib/application/operations'
 
 const FILE_EXAMPLE = {
   id: 'wf_V1StGXR8z5jdHi6BmyT91',

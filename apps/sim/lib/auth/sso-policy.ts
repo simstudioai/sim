@@ -5,11 +5,11 @@ import { APIError } from 'better-auth/api'
 import { eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { SSO_REQUIRED_ERROR_CODE, SSO_REQUIRED_MESSAGE } from '@/lib/auth/constants'
-import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
-import { hasSignInCapableSsoProvider } from '@/lib/auth/sso/verified-provider'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { isSsoEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
+import { isSsoCallbackPath } from '@/ee/sso/lib/callback-provider'
+import { hasSignInCapableSsoProvider } from '@/ee/sso/lib/verified-provider'
 
 const logger = createLogger('SsoPolicy')
 

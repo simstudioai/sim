@@ -8,8 +8,8 @@ import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { DeploymentOperationStatus } from '@/lib/workflows/deployment-lifecycle'
 import type { ImportedWorkflowBlock } from '@/lib/workflows/operations/import-workflow'
-import type { CreateForkResult } from '@/ee/workspace-forking/lib/create-fork'
-import type { PromoteForkResult } from '@/ee/workspace-forking/lib/promote/promote'
+import type { CreateForkResult } from '@/lib/workspace-forking/create-fork'
+import type { PromoteForkResult } from '@/lib/workspace-forking/promote/promote'
 
 export type WorkspaceOperationKind =
   | 'workflow_import'

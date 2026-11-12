@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
 import { DISPOSABLE_EMAIL_ERROR_CODE, DISPOSABLE_EMAIL_MESSAGE } from '@/lib/auth/constants'
-import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { emailDomain, isDisposableEmail } from '@/lib/messaging/email/disposable'
+import { isSsoCallbackPath } from '@/ee/sso/lib/callback-provider'
 
 const logger = createLogger('DisposableEmailGate')
 

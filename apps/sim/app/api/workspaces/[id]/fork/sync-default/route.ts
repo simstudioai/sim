@@ -4,9 +4,9 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { internalForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
-import { setForkSyncDefault } from '@/ee/workspace-forking/application/sync-default'
+import { internalForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
+import { setForkSyncDefault } from '@/lib/workspace-forking/application/sync-default'
 
 export const PUT = defineInternalJsonRoute({
   contract: updateForkSyncDefaultContract,

@@ -1,5 +1,5 @@
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
-import type { DestinationType } from '@/lib/data-drains/types'
+import type { DestinationType } from '@/ee/data-drains/lib/types'
 
 type DestinationBranch = Pick<
   CreateDataDrainBody,

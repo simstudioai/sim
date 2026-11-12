@@ -2,8 +2,8 @@ import { v2DeleteSsoProviderContract, v2GetSsoProviderContract } from '@/lib/api
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2SsoErrorPolicy } from '@/lib/api/server/routes/sso'
 import { presentSsoProvider } from '@/lib/api/server/sso-presenters'
-import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
-import { deleteSsoProvider, getSsoProvider } from '@/lib/auth/sso/application/provider-settings'
+import { ssoProviderOperations } from '@/ee/sso/lib/application/operations'
+import { deleteSsoProvider, getSsoProvider } from '@/ee/sso/lib/application/provider-settings'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetSsoProviderContract,

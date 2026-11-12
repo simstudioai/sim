@@ -56,7 +56,7 @@ import {
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
 import { readWorkspaceFileText } from '@/lib/workspace-files/application/read-workspace-file-text'
-import { executeForkFileBlobCopies } from '@/ee/workspace-forking/lib/copy/copy-files'
+import { executeForkFileBlobCopies } from '@/lib/workspace-forking/copy/files'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 

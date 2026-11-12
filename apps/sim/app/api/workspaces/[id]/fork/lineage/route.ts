@@ -4,9 +4,9 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { internalForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
-import { getWorkspaceForkLineageDetails } from '@/ee/workspace-forking/application/lineage-details'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
+import { internalForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { getWorkspaceForkLineageDetails } from '@/lib/workspace-forking/application/lineage-details'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 
 export const GET = defineInternalJsonRoute({
   contract: getForkLineageContract,

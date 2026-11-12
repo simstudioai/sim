@@ -4,9 +4,9 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { internalForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
-import { unlinkWorkspaceFork } from '@/ee/workspace-forking/application/recovery-and-mappings'
+import { internalForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
+import { unlinkWorkspaceFork } from '@/lib/workspace-forking/application/recovery-and-mappings'
 
 export const POST = defineInternalJsonRoute({
   contract: unlinkForkContract,

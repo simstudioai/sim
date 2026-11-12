@@ -5,7 +5,7 @@ import { createLogger } from '@sim/logger'
 import { isAPIError } from 'better-auth/api'
 import { and, count, eq, gt, ne } from 'drizzle-orm'
 import { isSignInProviderAllowed } from '@/lib/auth/constants'
-import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
+import { isSsoCallbackPath } from '@/ee/sso/lib/callback-provider'
 
 const logger = createLogger('AuthenticationAudit')
 

@@ -11,7 +11,7 @@ import { type ProcessOutboxResult, processOutboxEvents } from '@/lib/core/outbox
 import { DeadlineExceededError } from '@/lib/core/utils/deadline'
 import { getConnectorFailureDiagnostic } from '@/lib/knowledge/connectors/error'
 import { recoverKnowledgeDocumentProcessing } from '@/lib/knowledge/documents/processing-recovery'
-import { reapStaleBackgroundWork } from '@/ee/workspace-forking/lib/background-work/store'
+import { reapStaleBackgroundWork } from '@/lib/workspace-forking/background-work/store'
 
 const logger = createLogger('OutboxProcessor')
 

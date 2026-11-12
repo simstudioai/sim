@@ -2,8 +2,8 @@ import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import type { SsoProviderView } from '@/lib/api/contracts/auth'
 import type { V2SsoProvider } from '@/lib/api/contracts/v2/sso'
-import type { SsoProviderSettings } from '@/lib/auth/sso/application/provider-settings'
 import { REDACTED_MARKER } from '@/lib/core/security/redaction'
+import type { SsoProviderSettings } from '@/ee/sso/lib/application/provider-settings'
 
 const OIDC_FIELDS = [
   'issuer',

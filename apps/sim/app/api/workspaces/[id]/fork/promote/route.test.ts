@@ -28,12 +28,12 @@ const { mockPromoteFork } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/audit', () => auditMock)
-vi.mock('@/ee/workspace-forking/lib/promote/promote', () => ({ promoteFork: mockPromoteFork }))
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/promote/promote', () => ({ promoteFork: mockPromoteFork }))
+vi.mock('@/lib/workspace-forking/lineage/authz', () => workspaceForkingAuthzMock)
 
 vi.mock('@/lib/core/application/workspace-authorization', () => workspaceAuthorizationMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
-vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLineageMock)
+vi.mock('@/lib/workspace-forking/lineage/lineage', () => workspaceForkingLineageMock)
 
 import { POST } from '@/app/api/workspaces/[id]/fork/promote/route'
 

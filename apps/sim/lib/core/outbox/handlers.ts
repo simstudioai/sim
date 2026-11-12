@@ -61,6 +61,7 @@ import {
   ACCOUNT_WORKSPACE_STORAGE_SWEEP_EVENT,
 } from '@/lib/users/storage-sweep-events'
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
+import { FORK_CONTENT_COPY_EVENT } from '@/lib/workspace-forking/application/content-outbox-event'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
   WORKSPACE_MCP_CHANGED_EVENT,
@@ -72,7 +73,6 @@ import {
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
-import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
 /**
  * Every handler module the outbox processor serves, with the event types its handler map
@@ -335,7 +335,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     events: [FORK_CONTENT_COPY_EVENT],
     load: async () => {
       const { forkContentOutboxHandlers } = await import(
-        '@/ee/workspace-forking/application/content-outbox'
+        '@/lib/workspace-forking/application/content-outbox'
       )
       return forkContentOutboxHandlers
     },

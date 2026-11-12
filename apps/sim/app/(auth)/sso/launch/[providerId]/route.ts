@@ -2,12 +2,12 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { auth, getSession } from '@/lib/auth'
-import { isIdpInitiatedLoginAllowed } from '@/lib/auth/sso/idp-initiated-login'
 import { isSsoEnabled } from '@/lib/core/config/env-flags'
 import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { DEFAULT_POST_AUTH_ROUTE } from '@/app/(auth)/auth-redirect'
+import { isIdpInitiatedLoginAllowed } from '@/ee/sso/lib/idp-initiated-login'
 
 const logger = createLogger('SSOLaunchRoute')
 

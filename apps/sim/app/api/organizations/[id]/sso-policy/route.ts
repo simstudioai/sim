@@ -8,12 +8,12 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
+import { ssoSettingsOperations } from '@/ee/sso/lib/application/operations'
 import {
   readSsoRequirement,
   type SsoRequirement,
   setSsoRequirement,
-} from '@/lib/auth/sso/application/requirement'
+} from '@/ee/sso/lib/application/requirement'
 
 const present = (requirement: SsoRequirement) => ({ success: true as const, data: requirement })
 

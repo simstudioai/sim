@@ -16,11 +16,6 @@ import {
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
-import {
-  buildChallengeHost,
-  checkDomainTxtRecord,
-  generateVerificationToken,
-} from '@/lib/auth/sso/domain-verification'
 import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
@@ -37,6 +32,11 @@ import {
   addOrganizationDomainBodySchema,
   MAX_ORGANIZATION_DOMAINS,
 } from '@/lib/organizations/domain-validation'
+import {
+  buildChallengeHost,
+  checkDomainTxtRecord,
+  generateVerificationToken,
+} from '@/ee/sso/lib/domain-verification'
 
 type DomainRow = typeof ssoDomain.$inferSelect
 export type DomainSettingsValue = Omit<DomainRow, 'verificationToken'> & {

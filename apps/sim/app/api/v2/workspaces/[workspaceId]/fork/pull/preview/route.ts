@@ -1,8 +1,8 @@
 import { v2PreviewWorkspacePullContract } from '@/lib/api/contracts/v2/workspace-fork'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
-import { v2ForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
-import { previewWorkspaceSync } from '@/ee/workspace-forking/application/create-and-sync'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
+import { v2ForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { previewWorkspaceSync } from '@/lib/workspace-forking/application/create-and-sync'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 
 export const POST = defineV2JsonRoute({
   contract: v2PreviewWorkspacePullContract,

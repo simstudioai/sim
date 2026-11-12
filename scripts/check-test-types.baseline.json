@@ -660,28 +660,28 @@
   "apps/sim/ee/scim/lib/reconcile/job.test.ts": {
     "TS2345": 6
   },
-  "apps/sim/ee/workspace-forking/components/fork-sync/copy-reconciliation.test.ts": {
+  "apps/sim/components/workspace-forking/fork-sync/copy-reconciliation.test.ts": {
     "TS2322": 1
   },
-  "apps/sim/ee/workspace-forking/components/fork-sync/use-fork-sync.test.tsx": {
+  "apps/sim/components/workspace-forking/fork-sync/use-fork-sync.test.tsx": {
     "TS2322": 1
   },
-  "apps/sim/ee/workspace-forking/lib/copy/copy-files.test.ts": {
+  "apps/sim/lib/workspace-forking/copy/files.test.ts": {
     "TS2345": 1,
     "TS2554": 1
   },
-  "apps/sim/ee/workspace-forking/lib/copy/copy-workflows.test.ts": {
+  "apps/sim/lib/workspace-forking/copy/workflows.test.ts": {
     "TS2322": 1,
     "TS2345": 1,
     "TS2739": 1
   },
-  "apps/sim/ee/workspace-forking/lib/copy/workflow-mcp-attachments.test.ts": {
+  "apps/sim/lib/workspace-forking/copy/workflow-mcp-attachments.test.ts": {
     "TS2322": 4
   },
-  "apps/sim/ee/workspace-forking/lib/promote/promote.test.ts": {
+  "apps/sim/lib/workspace-forking/promote/promote.test.ts": {
     "TS2322": 2
   },
-  "apps/sim/ee/workspace-forking/lib/promote/rollback.test.ts": {
+  "apps/sim/lib/workspace-forking/promote/rollback.test.ts": {
     "TS2345": 1
   },
   "apps/sim/executor/dag/construction/edges.test.ts": {
@@ -1152,34 +1152,34 @@
   "apps/sim/lib/custom-tools/application/use-cases.test.ts": {
     "TS2322": 3
   },
-  "apps/sim/lib/data-drains/destinations/azure-blob.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/azure-blob.test.ts": {
     "TS2345": 2,
     "TS2352": 1
   },
-  "apps/sim/lib/data-drains/destinations/bigquery.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/bigquery.test.ts": {
     "TS2345": 1,
     "TS2352": 3
   },
-  "apps/sim/lib/data-drains/destinations/datadog.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/datadog.test.ts": {
     "TS2352": 3,
     "TS2493": 2
   },
-  "apps/sim/lib/data-drains/destinations/gcs.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/gcs.test.ts": {
     "TS2345": 1,
     "TS2352": 3
   },
-  "apps/sim/lib/data-drains/destinations/s3-transport.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/s3-transport.test.ts": {
     "TS2322": 1,
     "TS2739": 3
   },
-  "apps/sim/lib/data-drains/destinations/s3.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/s3.test.ts": {
     "TS2345": 3
   },
-  "apps/sim/lib/data-drains/destinations/snowflake.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/snowflake.test.ts": {
     "TS2352": 2,
     "TS2493": 2
   },
-  "apps/sim/lib/data-drains/destinations/webhook.test.ts": {
+  "apps/sim/ee/data-drains/lib/destinations/webhook.test.ts": {
     "TS2741": 7
   },
   "apps/sim/lib/desktop/preferences-loading.test.ts": {

@@ -85,7 +85,6 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
-import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import {
   acceptInvitation,
   getInvitationById,
@@ -104,6 +103,7 @@ import { authorizeOrganizationChatAttachment } from '@/lib/uploads/contexts/orga
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { createWorkspaceInTransaction } from '@/lib/workspaces/create'
+import { copilotChatsSource } from '@/ee/data-drains/lib/sources/copilot-chats'
 
 const userIds: string[] = []
 const LONG_AGO = new Date('2026-01-01T00:00:00.000Z')

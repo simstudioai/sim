@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
 import {
-  type EnterpriseAuditContext,
-  resolveEnterpriseAuditAccess,
-} from '@/lib/audit-logs/authorization'
-import {
   capabilityGovernedUserId,
   checkOrganizationPersonalKeyRefusal,
   type RateLimitResult,
 } from '@/app/api/v1/middleware'
+import {
+  type EnterpriseAuditContext,
+  resolveEnterpriseAuditAccess,
+} from '@/ee/audit-logs/lib/authorization'
 
 type AuthResult =
   | { success: true; context: EnterpriseAuditContext }

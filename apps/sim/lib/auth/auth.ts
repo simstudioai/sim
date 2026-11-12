@@ -75,9 +75,6 @@ import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
-import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
-import { resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
-import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
 import {
   assertPersonalCheckoutAllowed,
   authorizeSubscriptionReference,
@@ -180,6 +177,9 @@ import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
+import { admitSsoUser } from '@/ee/sso/lib/application/admit-sso-user'
+import { resolveSsoCallbackProviderId } from '@/ee/sso/lib/callback-provider'
+import { configuredSsoPlugin } from '@/ee/sso/lib/plugin'
 
 const logger = createLogger('Auth')
 

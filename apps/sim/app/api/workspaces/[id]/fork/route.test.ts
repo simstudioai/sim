@@ -28,8 +28,8 @@ const { mockCreateFork } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/audit', () => auditMock)
-vi.mock('@/ee/workspace-forking/lib/create-fork', () => ({ createFork: mockCreateFork }))
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/create-fork', () => ({ createFork: mockCreateFork }))
+vi.mock('@/lib/workspace-forking/lineage/authz', () => workspaceForkingAuthzMock)
 vi.mock('@/lib/core/application/workspace-authorization', () => workspaceAuthorizationMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)

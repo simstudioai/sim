@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { ssoRegistrationInputSchema } from '@/lib/auth/sso/registration-input'
+import { ssoRegistrationInputSchema } from '@/ee/sso/lib/registration-input'
 
 export const ssoProvidersQuerySchema = z.object({
   organizationId: z.string().min(1).optional(),

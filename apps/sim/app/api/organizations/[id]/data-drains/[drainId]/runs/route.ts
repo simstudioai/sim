@@ -4,13 +4,13 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { dataDrainOperations } from '@/lib/data-drains/application/operations'
+import { dataDrainOperations } from '@/ee/data-drains/lib/application/operations'
 import {
   authorizeDataDrainOperation,
   listDataDrainRuns,
-} from '@/lib/data-drains/application/use-cases'
-import { dataDrainRouteErrorPolicy } from '@/lib/data-drains/route-policy'
-import { serializeDrainRun } from '@/lib/data-drains/serializers'
+} from '@/ee/data-drains/lib/application/use-cases'
+import { dataDrainRouteErrorPolicy } from '@/ee/data-drains/lib/route-policy'
+import { serializeDrainRun } from '@/ee/data-drains/lib/serializers'
 
 export const GET = defineInternalJsonRoute({
   contract: listDataDrainRunsContract,

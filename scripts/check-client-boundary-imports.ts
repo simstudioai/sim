@@ -131,7 +131,7 @@ export function ratchetDeploymentShape(found: readonly string[], baseline: Reado
 
 /** Surfaces whose shell seeds the server-resolved deployment shape (paths relative to apps/sim). */
 export function isDeploymentShapeSurface(rel: string): boolean {
-  return /^(?:app\/(?!api\/)|(?:platform\/(?:lib|shared)|components\/settings|ee)\/)/.test(rel)
+  return /^(?:app\/(?!api\/)|(?:components\/settings|ee)\/)/.test(rel)
 }
 
 /**
@@ -142,7 +142,8 @@ async function isDeploymentShapeClient(rel: string, absFile: string): Promise<bo
   if (/\.(?:test|spec|integration)\.tsx?$/.test(rel)) return false
   if (/^(?:stores|hooks|blocks)\//.test(rel)) return true
   if (!isDeploymentShapeSurface(rel)) return false
-  return /(?:^|\/)(?:hooks\/|use-[^/]+\.tsx?$)/.test(rel) || isUseClientModule(absFile)
+  // `use-cases.ts` names an application layer, not a hook.
+  return /(?:^|\/)(?:hooks\/|use-(?!cases?\.)[^/]+\.tsx?$)/.test(rel) || isUseClientModule(absFile)
 }
 
 /**

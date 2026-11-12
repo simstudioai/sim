@@ -39,8 +39,8 @@ import {
   remapToolBlockResources,
   scanWorkflowReferences,
 } from '@/lib/workflows/references/remap-references'
+import { createForkBootstrapTransform } from '@/lib/workspace-forking/remap/fork-bootstrap'
 import { getBlock } from '@/blocks/registry'
-import { createForkBootstrapTransform } from '@/ee/workspace-forking/lib/remap/fork-bootstrap'
 
 const blockConfigs: Record<string, { subBlocks: SubBlockConfig[] }> = {
   testblock: {

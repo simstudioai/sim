@@ -40,29 +40,29 @@ import {
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
-import { getWorkspaceOperation } from '@/lib/workspaces/operations/application'
-import { workspaceOperationOutboxHandlers } from '@/lib/workspaces/operations/outbox'
-import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
 import {
   forkWorkspace,
   previewWorkspaceFork,
   previewWorkspaceSync,
   syncWorkspace,
-} from '@/ee/workspace-forking/application/create-and-sync'
+} from '@/lib/workspace-forking/application/create-and-sync'
 import {
   rollbackWorkspaceFork,
   unlinkWorkspaceFork,
-} from '@/ee/workspace-forking/application/recovery-and-mappings'
-import { assertForkSourceVersions } from '@/ee/workspace-forking/application/revision'
-import { setForkSyncDefault } from '@/ee/workspace-forking/application/sync-default'
-import { getWorkspaceSyncDetails } from '@/ee/workspace-forking/application/sync-details'
+} from '@/lib/workspace-forking/application/recovery-and-mappings'
+import { assertForkSourceVersions } from '@/lib/workspace-forking/application/revision'
+import { setForkSyncDefault } from '@/lib/workspace-forking/application/sync-default'
+import { getWorkspaceSyncDetails } from '@/lib/workspace-forking/application/sync-details'
+import { loadSourceDeployedStates } from '@/lib/workspace-forking/copy/deploy-bridge'
+import type { ForkCopyProgress } from '@/lib/workspace-forking/copy/progress'
 import {
   copyForkResourceContainers,
   copyForkResourceContent,
   planForkMappedKbDocumentCopies,
-} from '@/ee/workspace-forking/lib/copy/copy-resources'
-import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
-import type { ForkCopyProgress } from '@/ee/workspace-forking/lib/copy/progress'
+} from '@/lib/workspace-forking/copy/resources'
+import { getWorkspaceOperation } from '@/lib/workspaces/operations/application'
+import { workspaceOperationOutboxHandlers } from '@/lib/workspaces/operations/outbox'
+import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const userId = generateId()
