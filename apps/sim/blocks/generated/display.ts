@@ -4022,6 +4022,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     icon: EyeIcon,
     hideFromToolbar: true,
   },
+  voyageai: {
+    type: 'voyageai',
+    name: 'Voyage AI',
+    category: 'tools',
+    bgColor: '#7B4DFF',
+    icon: EmbeddingsIcon,
+  },
   wait: { type: 'wait', name: 'Wait', category: 'blocks', bgColor: '#F59E0B', icon: CirclePause },
   wealthbox: {
     type: 'wealthbox',

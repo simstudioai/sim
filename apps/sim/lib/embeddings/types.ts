@@ -11,6 +11,7 @@ export type EmbeddingProviderKind =
   | 'gemini'
   | 'cohere'
   | 'mistral'
+  | 'voyage'
   | 'ollama'
   | 'bedrock'
 
@@ -29,7 +30,14 @@ export type EmbeddingCatalogProvider = Exclude<EmbeddingProviderKind, 'azure-ope
 export type KeyedEmbeddingProvider = Exclude<EmbeddingCatalogProvider, 'ollama' | 'bedrock'>
 
 /** Provider id for `estimateTokenCount` so token counts match the embedding provider's tokenization. */
-export type TokenizerProviderId = 'openai' | 'google' | 'cohere' | 'mistral' | 'ollama' | 'bedrock'
+export type TokenizerProviderId =
+  | 'openai'
+  | 'google'
+  | 'cohere'
+  | 'mistral'
+  | 'voyage'
+  | 'ollama'
+  | 'bedrock'
 
 /**
  * What the embedding will be used for. Providers that support task-conditioned

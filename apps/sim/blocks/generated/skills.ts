@@ -8516,6 +8516,27 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Audit Vercel Domains and DNS\n\nTrack domains and DNS so changes never go unnoticed.\n\n## Steps\n1. Use List Domains for the account inventory, and List DNS Records with a Domain to see its records.\n2. To add a record, use Create DNS Record with the Domain, Record Name, Record Type (A, CNAME, TXT, etc.), and Value.\n3. To remove one, use Delete DNS Record with the Domain and Record ID.\n4. Use Get Domain Config to verify a domain is correctly configured.\n\n## Output\nReturn the domain and DNS record inventory, or confirmation of any record change, for the tracking log.',
     },
   ],
+  voyageai: [
+    {
+      name: 'rerank-search-results',
+      description: 'Reorder retrieved texts by relevance to a query so the best ones come first.',
+      content:
+        '# Rerank Search Results\n\nImprove retrieval quality by reranking candidates against the query.\n\n## Steps\n1. Take the user query and the candidate texts from a vector search or keyword search.\n2. Run the Rerank operation with the query and the candidates as a JSON array of strings. Set Top K to the number of results you need.\n3. Use the returned index to map each ranked entry back to its source record.\n\n## Output\nReturn the top results in relevance order with their relevance scores and source identifiers.',
+    },
+    {
+      name: 'embed-documents-with-context',
+      description: 'Embed whole documents so each chunk vector carries its document context.',
+      content:
+        '# Embed Documents With Context\n\nCreate chunk vectors that stay aware of the document they belong to.\n\n## Steps\n1. Take the full text of each document. Do not split it: Voyage cuts the chunks itself.\n2. Run Contextualized Embeddings with the texts as a JSON array of strings and Input Type set to Document.\n3. Pair each returned vector with its chunk text from the chunks output and with the document identifier.\n\n## Output\nReturn the vectors and chunk texts grouped by document, the model, the dimensions, and the tokens billed.',
+    },
+    {
+      name: 'embed-search-queries',
+      description:
+        'Embed search queries with the same contextualized model used to index documents.',
+      content:
+        '# Embed Search Queries\n\nCreate query vectors that match a contextualized document index.\n\n## Steps\n1. Take the user query as a JSON array with one string, for example ["how do I reset my password"].\n2. Run Contextualized Embeddings with Input Type set to Query and the same model and dimensions the documents were indexed with.\n3. Use the returned vector to search the vector store.\n\n## Output\nReturn the query vector, the model, and the dimensions. Vectors from different models or dimensions are not comparable.',
+    },
+  ],
   wealthbox: [
     {
       name: 'log-client-note',

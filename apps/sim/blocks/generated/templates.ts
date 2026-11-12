@@ -19570,6 +19570,74 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       alsoIntegrations: ['slack'],
     },
   ],
+  voyageai: [
+    {
+      icon: EmbeddingsIcon,
+      title: 'Contextual document indexer',
+      prompt:
+        'Build a workflow that reads each new document from a files folder, embeds it with Voyage AI contextualized embeddings so each chunk keeps its document context, and upserts the chunk vectors and text into Pinecone.',
+      modules: ['files', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['automation', 'vector-search'],
+      alsoIntegrations: ['pinecone'],
+    },
+    {
+      icon: EmbeddingsIcon,
+      title: 'Search result reranker',
+      prompt:
+        'Create a workflow that runs a Pinecone query for a user question, reranks the top 50 matches with Voyage AI, and passes only the best five to an agent that answers with citations.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['automation', 'vector-search'],
+      alsoIntegrations: ['pinecone'],
+    },
+    {
+      icon: EmbeddingsIcon,
+      title: 'Support answer retriever',
+      prompt:
+        'Build a workflow that takes an incoming support question, searches the help-center knowledge base, reranks the candidate articles with Voyage AI, and drafts a reply from the top result.',
+      modules: ['knowledge-base', 'agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+    {
+      icon: EmbeddingsIcon,
+      title: 'Contract clause finder',
+      prompt:
+        'Create a workflow that embeds each contract with Voyage AI contextualized embeddings, stores the chunk vectors and chunk text in a table, and finds the clauses closest to a legal question.',
+      modules: ['files', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['analysis', 'vector-search'],
+    },
+    {
+      icon: EmbeddingsIcon,
+      title: 'Candidate shortlist ranker',
+      prompt:
+        'Build a workflow that takes a job description and a table of candidate summaries, reranks the summaries against the description with Voyage AI, and writes the top ten to a shortlist table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['analysis', 'automation'],
+    },
+    {
+      icon: EmbeddingsIcon,
+      title: 'Research paper retriever',
+      prompt:
+        'Create a workflow that embeds papers with Voyage AI contextualized embeddings, then answers research questions by retrieving and reranking the most relevant chunks.',
+      modules: ['files', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['analysis', 'vector-search'],
+    },
+    {
+      icon: EmbeddingsIcon,
+      title: 'Meeting notes relevance filter',
+      prompt:
+        'Build a workflow that takes a topic, reranks recent meeting notes against it with Voyage AI, and posts the three most relevant notes to Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['automation', 'research'],
+      alsoIntegrations: ['slack'],
+    },
+  ],
   wealthbox: [
     {
       icon: WealthboxIcon,

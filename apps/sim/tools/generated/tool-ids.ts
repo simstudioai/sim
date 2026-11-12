@@ -2928,6 +2928,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "embeddings_openrouter"\
 ,\
+"embeddings_voyage"\
+,\
 "enrich_check_credits"\
 ,\
 "enrich_company_funding"\
@@ -12673,6 +12675,10 @@ const toolIds: string[] = JSON.parse(
 "vision_tool"\
 ,\
 "vision_tool_v2"\
+,\
+"voyageai_contextualized_embeddings"\
+,\
+"voyageai_rerank"\
 ,\
 "wealthbox_read_contact"\
 ,\
