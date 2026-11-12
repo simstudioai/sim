@@ -21,6 +21,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 | 2026-11-12 | Enterprise covers all governance: SSO + SCIM, Audit Logs, Permission Controls, Data Retention, PII Redaction, Data Drains, Security Policies, Whitelabeling. That code moves into `ee/` directories under the Sim Enterprise License, unlocked by a signed offline license key; contact `ee@sim.ai`. Organizations, members, invites and basic roles stay Apache-2.0. |
 | 2026-11-12 | The composer (user input) is an EMCN component, shared by Home and Chat. |
 | 2026-11-12 | People: delete all of its UI and keep the logic; the page renders empty until Emir specs it. |
+| 2026-11-12 | Licensing boundary: the admin side of each enterprise feature lives in `ee/`; recording audit events and evaluating permissions stay Apache-2.0, so open source runs without a key. Workspace forks are free; organization usage stays enterprise. |
 | 2026-11-12 | Desktop keeps every native capability. Only styling is aligned: one shared system, shifted for the traffic lights and for the desktop-only browser and terminal. Duplicate styling goes. |
 
 ## Phase 1 — Repo cleanup (brief L25–66)
@@ -33,7 +34,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 - Deleted untracked leftovers `packages/cli/` and `packages/ts-sdk/` (only caches), and 22 empty local folders.
 
 ### 1.2 `apps/sim` structure (L29, L45–51)
-- Fold `apps/sim/platform/` into the app: `lib/` → `app/(product)/_lib/`, `shared/` → `app/(product)/_lib/shared/`, `fixtures/` → `app/(product)/_fixtures/`, `styles/` → `app/(product)/_styles/`, `checks/` → `scripts/platform-e2e/` (beside the other e2e suites), docs → `app/(product)/`. In progress.
+- Done: `apps/sim/platform/` folded into the app: `lib/` → `app/(product)/_lib/`, `shared/` → `app/(product)/_lib/shared/`, `fixtures/` → `app/(product)/_fixtures/`, `styles/` → `app/(product)/_styles/`, `checks/` → `scripts/platform-e2e/` (beside the other e2e suites), docs → `app/(product)/` and `_docs/`.
 - Done: deleted `emails/` (static broadcast HTML; the transactional emails in `components/emails/` stay), `auth-migration/` snapshots, the unused shadcn `components.json`, two finished one-off repairs and the analysis harnesses in `scripts/`. `dist/` is a gitignored build output. `enrichments/` stays (L47).
 - Kept on purpose: the September–October backfills and the GitLab token migration in `scripts/` (not provably run in production), the live test harnesses, and the November ops tools.
 - Done: `.env.example` regrouped (required first, then services, sign-in, Sim Chat, models, email, storage, sandboxes, Search, enterprise, limits, flags), with the missing self-host variables added and Sim Cloud internals removed.
@@ -51,10 +52,13 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 - Already on 16.4.5 with `proxy.ts`. Adopt: thin route folders with private `_components`; Server Components by default and `'use client'` on leaves; `server-only` on data modules; auth checked in every Server Function, not just `proxy.ts`.
 - Cache Components (recommended in 16.4, default in 17) is a runtime migration across the app: plan it as its own step, not part of the UI rebuild.
 
-### 1.6 Licensing, `ee`, Sim Chat key (L33–43, L99)
-- Today the root `LICENSE` is plain Apache-2.0 with no carve-out, so `apps/sim/ee/` is ambiguously licensed; `ee/LICENSE` bans modification and points to `sales@sim.ai`; enterprise features are gated by env flags only, with no key.
-- Decided: root `LICENSE` preamble "Portions of this software are licensed as follows" (any `ee` directory under the Sim Enterprise License, everything else Apache-2.0); a root `ee/` with `LICENSE` and `README.md` (feature list, how to get a key, `ee@sim.ai`); an Ed25519-signed offline license key (`SIM_LICENSE_KEY`) checked at boot; a README "Editions" table (Open source, Enterprise, Sim Chat).
-- Sim Chat: Settings › Sim Chat mints the API key; the repo README and docs link straight to it and give the CLI command for agents.
+### 1.6 Licensing, `ee`, Sim Chat key (L33–43, L99) — done
+- Root `LICENSE`: "Portions of this software are licensed as follows": `ee/` directories under the Sim Enterprise License, everything else Apache-2.0, Sim Chat a separate hosted service.
+- `apps/sim/ee/LICENSE` rewritten (dev and test free, production needs a key, patches allowed, no circumvention, `ee@sim.ai`); `apps/sim/ee/README.md` lists what the license unlocks and how to get and install a key. Have counsel review the texts and the company name ("Sim Studio, Inc." here, "Sim, Inc." in the CLA).
+- License key: an Ed25519-signed offline token (`@sim/deployment-config/ee/license-key`), set as `SIM_LICENSE_KEY`, checked at load with a 14-day grace. Self-hosted, SSO, SCIM, audit logs, permission groups, retention and PII redaction, drains, session policies, whitelabeling and usage monitoring need it; their flags can only switch them off. Minted with `apps/sim/scripts/mint-license-key.ts`; the signing key is at `~/.cache/sim-local/license-signing-key.json` on Emir's machine (move it to Sim's secret manager), its public half in `license-public-keys.ts`.
+- Code moved: `lib/audit-logs`, `lib/data-drains`, `lib/auth/sso` → `ee/<feature>/lib`; `ee/workspace-forking` → `lib/workspace-forking` and `components/workspace-forking`.
+- Follow-ups: add a `SIM_CI_LICENSE_KEY` GitHub secret (a key minted for CI) before merging, or the self-hosted e2e groups that use permission groups lose them; build the Settings › Sim Chat page (today `sim.ai/selfhost/settings/chat-keys`) when organization Settings is rebuilt.
+- README "Editions" table (Open source, Enterprise, Sim Chat) and the Sim Chat key instructions; docs pages updated.
 
 ### 1.7 Feature flags (L53–64)
 - Keep a flag only for: access-gated features (Sim Search, Sim links), rollout safety across pods, or approval-pending integrations. Remove the rest once every user has an organization.
