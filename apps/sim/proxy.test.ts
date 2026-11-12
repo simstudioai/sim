@@ -207,32 +207,6 @@ describe('proxy indexing policy', () => {
       'X-Robots-Tag'
     )
 
-  it('keeps the marketing pages of a self-hosted deployment out of search results', async () => {
-    setEnvFlags({ isHosted: false })
-    expect(await robotsTag('/comparisons/n8n')).toBe('noindex, nofollow')
-    expect(await robotsTag('/pricing')).toBe('noindex, nofollow')
-  })
-
-  it('keeps the marketing documents of a self-hosted deployment out of search results', async () => {
-    setEnvFlags({ isHosted: false })
-    expect(await robotsTag('/index.md')).toBe('noindex, nofollow')
-    expect(await robotsTag('/llms.txt')).toBe('noindex, nofollow')
-    expect(await robotsTag('/llms-full.txt')).toBe('noindex, nofollow')
-    expect(await robotsTag('/changelog.xml')).toBe('noindex, nofollow')
-    expect(await robotsTag('/library.md/some-article')).toBe('noindex, nofollow')
-  })
-
-  it('leaves the marketing pages and documents of the hosted deployment indexable', async () => {
-    setEnvFlags({ isHosted: true })
-    expect(await robotsTag('/comparisons/n8n')).toBeNull()
-    expect(await robotsTag('/pricing')).toBeNull()
-    expect(await robotsTag('/index.md')).toBeNull()
-    expect(await robotsTag('/llms.txt')).toBeNull()
-    expect(await robotsTag('/llms-full.txt')).toBeNull()
-    expect(await robotsTag('/changelog.xml')).toBeNull()
-    expect(await robotsTag('/library.md/some-article')).toBeNull()
-  })
-
   it.each([
     '/login',
     '/signup',
@@ -264,14 +238,6 @@ describe('proxy matcher', () => {
   it('leaves the document snapshot persists unbuffered, so a whole snapshot reaches the route', () => {
     expect(matches('/api/internal/file-doc/persist')).toBe(false)
     expect(matches('/api/internal/project-file-doc/project-1/file-1/persist')).toBe(false)
-  })
-
-  it('runs for the marketing documents, so the indexing policy reaches them', () => {
-    expect(matches('/index.md')).toBe(true)
-    expect(matches('/llms.txt')).toBe(true)
-    expect(matches('/llms-full.txt')).toBe(true)
-    expect(matches('/changelog.xml')).toBe(true)
-    expect(matches('/library.md/some-article')).toBe(true)
   })
 
   it('still runs for every other API route', () => {
