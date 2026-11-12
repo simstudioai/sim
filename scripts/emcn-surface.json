@@ -8266,6 +8266,7 @@
           "@import \"./fonts.css\"",
           "@import \"./generated/tokens.css\"",
           "@import \"./generated/typography.css\"",
+          "@import \"./system.css\"",
           "@media(prefers-reduced-motion:reduce)",
           "@media(prefers-reduced-motion:reduce) [data-emcn]",
           "[data-emcn]"
@@ -8968,7 +8969,8 @@
       "src/styles/fonts.css": "774daa03402e",
       "src/styles/generated/tokens.css": "e1780fff1bb0",
       "src/styles/generated/typography.css": "4cf1459129a1",
-      "src/styles/global.css": "354f63ecacea",
+      "src/styles/global.css": "33eef59c09b8",
+      "src/styles/system.css": "fac321ab85b4",
       "src/styles/theme.css": "addb06207618"
     }
   },

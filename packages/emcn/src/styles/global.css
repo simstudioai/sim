@@ -2,6 +2,7 @@
 @import "./generated/tokens.css";
 @import "./generated/typography.css";
 @import "./component-roles.css";
+@import "./system.css";
 
 /** Shared primitives only; product entries own resets, theme selection and component paint. */
 [data-emcn] {

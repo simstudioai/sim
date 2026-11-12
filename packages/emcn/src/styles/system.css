@@ -1,0 +1,112 @@
+/*
+ * The Sim design system's token registry: the one place every padding, gap, size, color, radius,
+ * fade, shadow and motion value is defined. Components and pages reference these names; they never
+ * write a literal value. Each category has at most six members, and every name records where the
+ * Platform brief (docs/platform-brief.md) defines it.
+ *
+ * Light is the reference theme; dark keeps each light step's relationship.
+ */
+
+[data-emcn] {
+  /* Padding — around a surface's content. */
+  --padding-sidebar: 0.5rem; /* the sidebar on every side; chat header and panel (brief L107, L495, L503) */
+  --padding-page-inline: 3rem; /* page-x (L253) */
+  --padding-page-block: 4rem; /* page-y: above the page header and below the last block (L253) */
+  --padding-dialog: 1rem; /* modal spacing (L235) */
+  --padding-composer: 0.75rem; /* user input, top/bottom and sides (L301) */
+
+  /* Gaps — between siblings. */
+  --gap-item: 2px; /* div-gap: items in a list or group, buttons in a row (L149) */
+  --gap-text: 2px; /* text gap: a title and its description; an activity row's two lines (L231–233) */
+  --gap-heading: 0.5rem; /* section header spacing: a header or label and what it heads (L229) */
+  --gap-form: 0.75rem; /* form spacing: between fields, 1.5 × the heading gap (L237) */
+  --gap-section: 1.5rem; /* between sections and page blocks (L131, L269) */
+
+  /* Type — one family, four sizes, two weights. */
+  --font-sans: "EMCN Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "EMCN Geist Mono", ui-monospace, monospace;
+  --text-sm: 0.75rem; /* section and menu headers, timestamps (L259) */
+  --text-base: 0.875rem; /* buttons, body, labels (L261) */
+  --text-lg: 1.125rem; /* dialog titles (L263) */
+  --text-xl: 1.5rem; /* page headers, the Sim logo, widget figures (L265–267) */
+  --leading-sm: 1.125rem;
+  --leading-base: 1.25rem;
+  --leading-lg: 1.75rem;
+  --leading-xl: 2rem;
+  --tracking-tight: -0.02em; /* lg and xl only */
+  --font-weight-regular: 450; /* the default for everything (L113) */
+  --font-weight-medium: 500; /* headers (L225) */
+
+  /* Sizes — controls and icons. */
+  --size-control-sm: 1.75rem; /* small buttons: section header actions, command palette footer (L137, L157) */
+  --size-control: 1.875rem; /* every default button and row (L121) */
+  --size-control-lg: 2.25rem; /* command palette search (L155) */
+  --size-icon: 1rem;
+  --size-icon-sm: 0.875rem;
+  --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
+
+  /* Color — neutral surfaces and text. */
+  --color-background: #fff;
+  --color-surface: #ffffffe0; /* glass: menus, dialogs, panels (L245) */
+  --color-text: #0a0a0acc;
+  --color-text-muted: #0a0a0a99; /* placeholders, descriptions, "(optional)", section and menu headers, icons (L293) */
+  --color-border: #0000001f;
+  --color-hover: #0a0a0a0f; /* hover, and the selected row (L125) */
+
+  /* Color — intents. */
+  --color-primary: #3b3b3b; /* the primary button (L243) */
+  --color-primary-hover: #0a0a0a;
+  --color-on-primary: #fff;
+  --color-destructive: #c83232; /* text and icon; solid only in a dialog's primary slot (L123, L475) */
+  --color-destructive-hover: #c832321a;
+  --color-accent: #06c; /* Sim blue: unread, the accent button, Search, resize (L192, L209, L283, L648) */
+  --color-accent-hover: #0066cc1a;
+
+  /* Radius. */
+  --radius-control: 0.5rem; /* buttons, rows, inputs (L145) */
+  --radius-logo: 0.375rem; /* organization and app logos (L145) */
+  --radius-field: 1.25rem; /* the user input and the switch (L145) */
+  --radius-popup: 0.75rem; /* menus and tooltips */
+  --radius-dialog: 1rem;
+  --radius-full: 9999px; /* avatars, round buttons, email chips (L145, L309) */
+
+  /* Elevation. */
+  --shadow-popup: 0 10px 15px -3px #0000000f, 0 0 0 1px #0000000a;
+  --shadow-dialog: 0 24px 48px -12px #0000001f, 0 0 0 1px #0000000a;
+  --shadow-outline: 0 0 0 1px #0000001f, 0 1px 2px #0000000a; /* shadow-border buttons (L143) */
+  --shadow-field: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a; /* the user input */
+
+  /* Overflow and motion. */
+  --fade-size: 1rem; /* the one overflow fade: clipped text and every scroll edge (L117, L139) */
+  --duration-fast: 120ms; /* hover and state colors */
+  --duration-fade: 240ms; /* the resize line fading in and out (L648) */
+  --duration-spin: 800ms; /* the loading ring (L197) */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-emcn][data-theme="dark"] {
+  --color-background: #141414;
+  --color-surface: #242424eb;
+  --color-text: #e6e6e6;
+  --color-text-muted: #a8a8a8;
+  --color-border: #383838;
+  --color-hover: #ffffff0f;
+  --color-primary: #e6e6e6;
+  --color-primary-hover: #fff;
+  --color-on-primary: #141414;
+  --color-destructive: #f09a9a;
+  --color-destructive-hover: #f09a9a1f;
+  --color-accent: #8abeff;
+  --color-accent-hover: #8abeff1f;
+  --shadow-popup: 0 10px 15px -3px #0006, 0 0 0 1px #383838;
+  --shadow-dialog: 0 24px 48px -12px #0009, 0 0 0 1px #383838;
+  --shadow-outline: 0 0 0 1px #383838;
+  --shadow-field: 0 0 0 1px #383838;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-emcn] {
+    --duration-fast: 0ms;
+    --duration-fade: 0ms;
+  }
+}

@@ -82,7 +82,9 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 Packages: `emcn` (main), `emcn-docs`, `emcn-auth` (each independent, sharing ideas), `emcn-legacy` (old UI being migrated). `emcn-platform` folds into `emcn` or the product. Components wrap Base UI (`@base-ui/react` 1.9.0) where a primitive exists and take its exact name; everything else is from scratch. No `className`/`style`; required props over optional ones; the fewest variants that cover the brief.
 
 ### 3.1 Token registry
-Emir's working names map to conventional names (Primer/Atlassian/shadcn vocabulary). Values are measured from today's UI in phase 3; no category exceeds six members.
+Lives in `packages/emcn/src/styles/system.css`, loaded last by `global.css` so it wins over the generated tokens. Values were measured from today's UI (sidebar padding 8px, section gap 24px, the dialog Emir approved: 16px padding, 2px title→description, 8px label→field, 12px between fields, 18px medium title). The default weight is now 450 everywhere. Next: move components and pages onto these names, then delete the generated and role tokens nothing reads (`tokens.css`, `component-roles.css`, `platform.css` roles) and make `check:platform-design` accept only registry tokens in product CSS.
+
+The table below is the design intent; `system.css` is authoritative where they differ.
 
 | Category | Token (proposed) | Emir's name | Used by (brief) |
 |---|---|---|---|
