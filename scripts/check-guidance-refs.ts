@@ -96,8 +96,8 @@ function guidanceFiles(files: string[]): string[] {
       /^apps\/sim\/platform\/docs\/.+\.md$/.test(rel) ||
       /^apps\/sim\/scripts\/[^/]+\.md$/.test(rel) ||
       ['apps/sim/platform/README.md', 'packages/emcn/README.md'].includes(rel)
-    // `.claude/skills` and `.cursor` are generated projections of `.agents/skills`.
-    if (!isGuidance || rel.startsWith('.claude/skills/') || rel.startsWith('.cursor/')) continue
+    // `.claude/skills` holds generated links to `.agents/skills`.
+    if (!isGuidance || rel.startsWith('.claude/skills/')) continue
     const full = path.join(ROOT, rel)
     if (!existsSync(full)) continue
     const real = realpathSync(full)

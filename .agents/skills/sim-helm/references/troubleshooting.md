@@ -69,7 +69,7 @@ Match the error:
 
 ---
 
-## Image pull errors (`ErrImagePull` / `ImagePullBackOff`)
+## Image pull errors (ErrImagePull / `ImagePullBackOff`)
 
 ```bash
 kubectl describe pod -l app.kubernetes.io/name=sim -n sim | grep -A5 "Failed\|Warning"
@@ -96,7 +96,7 @@ Always one of:
 | `no persistent volumes available for this claim and no storage class is set` | No default StorageClass | Set `global.storageClass: <your-class>` or annotate one as default |
 | `Failed to provision volume with StorageClass "X"` | No PV provisioner installed | Install one (`local-path-provisioner` for kind, EBS CSI for EKS, PD CSI for GKE, Azure Disk CSI for AKS) |
 | `only ReadWriteOnce access modes are supported` | StorageClass doesn't support RWO | Pick a different `global.storageClass` |
-| `pod has unbound immediate PersistentVolumeClaims` and no events | StorageClass uses `WaitForFirstConsumer` and pod isn't schedulable | Check pod's `nodeSelector` / `tolerations` against your nodes |
+| `pod has unbound immediate PersistentVolumeClaims` and no events | StorageClass binds on WaitForFirstConsumer and pod isn't schedulable | Check pod's `nodeSelector` / `tolerations` against your nodes |
 
 ---
 

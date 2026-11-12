@@ -86,7 +86,7 @@ try {
   const workspacePaths = result.data.packages.items
     .filter((pkg) => pkg.name !== '//')
     .map((pkg) => `${pkg.path}/`)
-  const guidance = /^(\.agents|\.claude|\.cursor)\/|(^|\/)(AGENTS|CLAUDE)\.md$|^README\.md$/
+  const guidance = /^(\.agents|\.claude)\/|(^|\/)(AGENTS|CLAUDE)\.md$|^README\.md$/
   const unowned = files.find(
     (file) => !guidance.test(file) && !workspacePaths.some((path) => file.startsWith(path))
   )

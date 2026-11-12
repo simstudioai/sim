@@ -136,7 +136,7 @@ Use Layer 4:
 
 ```yaml
 extraEnvVars:
-  - name: SOME_VALUE
+  - name: <ENV_VAR_NAME>
     valueFrom:
       configMapKeyRef:
         name: my-config
