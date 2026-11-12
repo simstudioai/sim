@@ -1,11 +1,11 @@
-import { type InputFormatField, normalizeInputFormatValue } from '@/platform/lib/data/tables'
+import { type InputFormatField, normalizeInputFormatValue } from '@/app/(product)/_lib/data/tables'
 import {
   flattenWorkflowOutputs,
   getBlockExecutionOrder,
   isAnnotationOnlyBlock,
   TriggerUtils,
   type WorkflowState,
-} from '@/platform/lib/data/workflows/records'
+} from '@/app/(product)/_lib/data/workflows/records'
 
 const OUTPUT_VALUE_SEPARATOR = '::'
 

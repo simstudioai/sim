@@ -7,15 +7,11 @@ import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { Select } from '@sim/emcn/picker/select'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
-import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/variables/variables-panel.module.css'
 import {
   type Variable,
   type VariableType,
   validateName,
-} from '@/platform/lib/data/workflow-deploy/variables'
+} from '@/app/(product)/_lib/data/workflow-deploy/variables'
 import {
   isWorkflowEffectivelyLocked,
   useCollaborativeWorkflow,
@@ -25,7 +21,11 @@ import {
   useWorkflowMap,
   useWorkflowRegistry,
   useWorkflowScope,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
+import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
+import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
+import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/variables/variables-panel.module.css'
 
 type EditableVariableType = Exclude<VariableType, 'string'>
 

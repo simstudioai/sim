@@ -2,7 +2,7 @@
 
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
-import { type ColumnDefinition, LOCK_TOOLTIPS } from '@/platform/lib/data/tables'
+import { type ColumnDefinition, LOCK_TOOLTIPS } from '@/app/(product)/_lib/data/tables'
 
 interface ColumnDropdownProps {
   /** The control bar's is the page's create action; the one after the last header stays quiet. */

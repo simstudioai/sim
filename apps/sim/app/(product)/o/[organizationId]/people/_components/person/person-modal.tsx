@@ -5,8 +5,8 @@ import { TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { usePeoplePicker } from '@/platform/lib/data/people'
-import { type Person, type PersonDraft, useEditPerson } from '@/platform/shared/people'
+import { usePeoplePicker } from '@/app/(product)/_lib/data/people'
+import { type Person, type PersonDraft, useEditPerson } from '@/app/(product)/_lib/shared/people'
 
 /** Profile text's server bound; a longer draft would only come back refused. */
 const PROFILE_TEXT_MAX_LENGTH = 200

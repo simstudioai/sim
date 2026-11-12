@@ -6,17 +6,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
 import {
-  DeployModal,
-  type DeployTab,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-modal/deploy-modal'
-import {
   apiKeysQueryOptions,
   useDeployment,
   useDeploymentViewState,
   useDeployReadiness,
   workflowMcpServersQueryOptions,
   workspaceSettingsQueryOptions,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
 import {
   isWorkflowEffectivelyLocked,
   useCurrentWorkflow,
@@ -24,7 +20,11 @@ import {
   useUserPermissionsContext,
   useWorkflowMap,
   useWorkflowRegistry,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
+import {
+  DeployModal,
+  type DeployTab,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-modal/deploy-modal'
 
 interface DeployButtonProps {
   workspaceId: string

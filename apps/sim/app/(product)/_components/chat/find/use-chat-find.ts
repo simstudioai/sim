@@ -9,8 +9,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useFindShortcut } from '@/platform/lib/data/find-shortcut'
-import { locateOccurrences, type TextPiece } from '@/platform/shared/text-occurrences'
+import { useFindShortcut } from '@/app/(product)/_lib/data/find-shortcut'
+import { locateOccurrences, type TextPiece } from '@/app/(product)/_lib/shared/text-occurrences'
 
 /**
  * The thread's searchable text: a person's message and an assistant's prose. Activity, cards and

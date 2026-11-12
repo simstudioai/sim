@@ -14,13 +14,13 @@ import {
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ResourceList } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
+import { useBillingSection, useUsageLimitField } from '@/app/(product)/_lib/data/billing'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import { AwsMarketplaceSubscription } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/aws-marketplace'
 import {
   CreditUsage,
   CreditUsageGlance,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/credit-usage'
-import { useBillingSection, useUsageLimitField } from '@/platform/lib/data/billing'
 
 const ON_DEMAND_LABEL = 'Allow usage to go past included usage'
 const ON_DEMAND_LOCKED =

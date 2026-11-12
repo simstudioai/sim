@@ -1,4 +1,7 @@
-import type { WorkspaceChange, WorkspacePerson } from '@/platform/shared/workspace-records'
+import type {
+  WorkspaceChange,
+  WorkspacePerson,
+} from '@/app/(product)/_lib/shared/workspace-records'
 
 /**
  * The Dashboard and Issues shapes, filled by the server-gated fixtures, and the read every workspace

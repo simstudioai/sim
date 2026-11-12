@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import { readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 export const metadata: Metadata = { title: 'Issues' }
 
@@ -19,7 +19,7 @@ export default async function Page({
       import(
         '@/app/(product)/workspace/[workspaceId]/issues/_components/issues-route/issues-route'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const data = await loadWorkspaceIssues(readScenario(query.state), workspaceId)
     if (data) return <IssuesRoute data={data} />

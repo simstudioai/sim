@@ -14,7 +14,7 @@ export async function ProductShell({
 }) {
   // Inlined at build time, so a normal build carries neither this branch nor the example data.
   if (process.env.SIM_PLATFORM_FIXTURES === '1') {
-    const { FIXTURE_ROUTE_PREFIX, loadShellScenarios } = await import('@/platform/fixtures')
+    const { FIXTURE_ROUTE_PREFIX, loadShellScenarios } = await import('@/app/(product)/_fixtures')
     const { FixtureProductSession } = await import(
       '@/app/(product)/_components/fixture-product-session'
     )

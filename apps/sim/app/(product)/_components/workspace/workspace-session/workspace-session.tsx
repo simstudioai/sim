@@ -12,8 +12,8 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { IssueState } from '@/app/(product)/_components/workspace/workspace-session/model'
-import type { PlatformMode } from '@/platform/lib/data/mode'
-import type { WorkspaceTabFlags } from '@/platform/lib/workspace-navigation'
+import type { PlatformMode } from '@/app/(product)/_lib/data/mode'
+import type { WorkspaceTabFlags } from '@/app/(product)/_lib/workspace-navigation'
 
 /**
  * What a reader changes in a workspace during one product session: example decisions on issues and

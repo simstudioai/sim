@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
 
 export const metadata: Metadata = { title: 'Files' }
 

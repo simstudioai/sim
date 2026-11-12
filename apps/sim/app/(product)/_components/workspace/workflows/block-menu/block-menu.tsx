@@ -2,7 +2,7 @@
 
 import type { RefObject } from 'react'
 import { type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
-import { TriggerUtils } from '@/platform/lib/data/workflows'
+import { TriggerUtils } from '@/app/(product)/_lib/data/workflows'
 
 /**
  * Block information for context menu actions

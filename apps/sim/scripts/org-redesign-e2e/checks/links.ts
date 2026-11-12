@@ -372,7 +372,7 @@ export async function linksChecks() {
         await entry.hover()
         await prefetched()
         await entry.click()
-        // Loading paints nothing (platform/AGENTS.md): General stays on screen until Links' read lands.
+        // Loading paints nothing (app/(product)/AGENTS.md): General stays on screen until Links' read lands.
         await requested.promise
         await pageTurn(page)
         const linksHeading = page.getByRole('heading', { level: 1, name: 'Links', exact: true })

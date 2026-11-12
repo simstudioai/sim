@@ -1,6 +1,6 @@
 import { FailureNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/sidebar/sidebar-collections.module.css'
-import type { ShellQueryStatus } from '@/platform/shared/shell'
+import type { ShellQueryStatus } from '@/app/(product)/_lib/shared/shell'
 
 interface SectionStatusProps {
   /** Absent means the rows are simply there, so nothing here applies. */

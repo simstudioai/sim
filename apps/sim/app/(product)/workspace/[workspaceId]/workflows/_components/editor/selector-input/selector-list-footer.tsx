@@ -2,8 +2,8 @@
 
 import { Button } from '@sim/emcn/button'
 import type { PickerServerSearch } from '@sim/emcn/picker/search-popup'
+import type { SelectorSearch } from '@/app/(product)/_lib/data/workflow-editor/selectors'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-input.module.css'
-import type { SelectorSearch } from '@/platform/lib/data/workflow-editor/selectors'
 
 /** A provider-backed list's progress, as `useSelectorOptions` and `useFetchedOptions` report it. */
 interface SelectorListState {

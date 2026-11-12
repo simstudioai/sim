@@ -8,8 +8,6 @@ import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { getPreviewBlockDimensions } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/preview-dimensions'
 import { WorkflowPreview } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview'
-import { ChangeList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/change-list'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
 import {
   buildWorkflowDiffOverlay,
   type ComparePair,
@@ -20,8 +18,10 @@ import {
   useDeploymentVersionState,
   useDraftWorkflowState,
   type WorkflowDiffSummary,
-} from '@/platform/lib/data/workflow-deploy'
-import type { WorkflowState } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import type { WorkflowState } from '@/app/(product)/_lib/data/workflows'
+import { ChangeList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/change-list'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
 
 type CompareSide = ComparePair['base']
 

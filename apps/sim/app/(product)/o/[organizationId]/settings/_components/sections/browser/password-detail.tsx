@@ -7,12 +7,12 @@ import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { toast } from '@/lib/toast/sink'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { CredentialIcon } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/credential-icon'
 import {
   type BrowserCredential,
   getDesktopBridge,
   useDeleteBrowserCredentials,
-} from '@/platform/lib/data/desktop'
+} from '@/app/(product)/_lib/data/desktop'
+import { CredentialIcon } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/credential-icon'
 
 const MASK_PLACEHOLDER = '•'.repeat(12)
 

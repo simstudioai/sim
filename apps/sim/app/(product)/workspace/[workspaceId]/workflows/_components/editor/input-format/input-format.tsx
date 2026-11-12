@@ -5,21 +5,12 @@ import { Button, IconButton } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
-import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
-import { FileUpload } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-upload'
-import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/input-format/input-format.module.css'
-import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 import {
   type SubBlockConfig,
   useAccessibleReferencePrefixes,
   useSubBlockInput,
   useSubBlockValue,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   controlValueToFiles,
   createDefaultInputFormatField,
@@ -29,7 +20,16 @@ import {
   isFileFieldType,
   parseInputFormatFiles,
   serializeInputFormatFiles,
-} from '@/platform/lib/data/workflow-editor/structured'
+} from '@/app/(product)/_lib/data/workflow-editor/structured'
+import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
+import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
+import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
+import { FileUpload } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-upload'
+import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/input-format/input-format.module.css'
+import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 
 type Field = Pick<InputFormatFieldState, 'id' | 'name'> &
   Partial<Omit<InputFormatFieldState, 'id' | 'name'>>

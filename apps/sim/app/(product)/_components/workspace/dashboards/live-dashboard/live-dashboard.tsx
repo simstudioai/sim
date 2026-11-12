@@ -34,9 +34,12 @@ import {
   useDashboardTime,
   useWorkspaceDashboard,
   zonedWallClock,
-} from '@/platform/lib/data/dashboards'
-import { useWorkspaceFilesRoom } from '@/platform/lib/data/files'
-import { DASHBOARD_RANGE_LABELS, getBrowserTimezone } from '@/platform/lib/data/files/dashboards'
+} from '@/app/(product)/_lib/data/dashboards'
+import { useWorkspaceFilesRoom } from '@/app/(product)/_lib/data/files'
+import {
+  DASHBOARD_RANGE_LABELS,
+  getBrowserTimezone,
+} from '@/app/(product)/_lib/data/files/dashboards'
 
 interface DashboardContext {
   workspaceId: string

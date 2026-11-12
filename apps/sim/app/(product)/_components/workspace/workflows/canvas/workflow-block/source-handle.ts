@@ -3,7 +3,7 @@ import {
   WORKFLOW_SOURCE_HANDLE_ID,
   type WorkflowCardSide,
   type WorkflowConnectionSide,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const CURSOR_SOURCE_HANDLE_ID = 'source-cursor'
 const CURSOR_BRANCH_SOURCE_HANDLE_PREFIX = `${CURSOR_SOURCE_HANDLE_ID}-branch-`

@@ -2,20 +2,20 @@
 
 import { Button } from '@sim/emcn/button'
 import { toArray } from '@sim/utils/object'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { FilterRuleRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/filter-rule-row'
-import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
 import {
   useAccessibleReferencePrefixes,
   useCanonicalSubBlockValue,
   useSubBlockInput,
   useSubBlockValue,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type FilterRule,
   useFilterBuilder,
   useTableColumns,
-} from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { FilterRuleRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/filter-rule-row'
+import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
 
 interface FilterBuilderProps {
   blockId: string

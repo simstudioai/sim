@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import { readScenario } from '@/app/(product)/_lib/navigation'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import { LiveAdminPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/live-admin-panel'
-import { readScenario } from '@/platform/lib/navigation'
 
 export default async function AdminSection({ organization, query }: SettingsSectionProps) {
   if (!organization.navFlags.platformAdmin) notFound()
@@ -12,7 +12,7 @@ export default async function AdminSection({ organization, query }: SettingsSect
       import(
         '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/fixture-admin-panel'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const example = await loadAdminExample(readScenario(query.state))
     return (

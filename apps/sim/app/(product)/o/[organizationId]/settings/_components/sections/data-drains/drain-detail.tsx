@@ -27,8 +27,8 @@ import {
   useRunDataDrainNow,
   useTestDataDrain,
   useUpdateDataDrain,
-} from '@/platform/lib/data/data-drains'
-import { formatTimestamp, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/data-drains'
+import { formatTimestamp, LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const RECENT_RUN_LIMIT = 10
 

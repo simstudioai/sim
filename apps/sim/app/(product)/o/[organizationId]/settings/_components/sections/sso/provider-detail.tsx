@@ -9,9 +9,13 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import {
+  getBaseUrl,
+  type SsoProviderView,
+  ssoFormFromProvider,
+} from '@/app/(product)/_lib/data/sso'
 import { ProviderForm } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/provider-form'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { getBaseUrl, type SsoProviderView, ssoFormFromProvider } from '@/platform/lib/data/sso'
 
 interface ProviderDetailProps {
   organizationId: string

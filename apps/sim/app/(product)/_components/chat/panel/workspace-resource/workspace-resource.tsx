@@ -6,11 +6,11 @@ import styles from '@/app/(product)/_components/chat/panel/workspace-resource/wo
 import { AccessBoundary } from '@/app/(product)/_components/workspace/access-required/access-boundary'
 import { EmbeddedWorkspacePages } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { WorkspaceSession } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import type { PlatformResource } from '@/platform/lib/data/models/chat'
+import type { PlatformResource } from '@/app/(product)/_lib/data/models/chat'
 
 /** The workspace's realtime socket, only for the pages that show presence or edit together. */
 const WorkspaceRealtime = dynamic(
-  () => import('@/platform/lib/data/realtime').then((module) => module.WorkspaceRealtime),
+  () => import('@/app/(product)/_lib/data/realtime').then((module) => module.WorkspaceRealtime),
   { ssr: false }
 )
 

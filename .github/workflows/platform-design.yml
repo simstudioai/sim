@@ -10,10 +10,10 @@ on:
     # ledger follows the docs exclusion so an edit to it still meets the report-based parity check.
     paths:
       - 'apps/sim/app/(product)/**'
-      - 'apps/sim/platform/**'
-      - '!apps/sim/platform/docs/**'
-      - '!apps/sim/platform/README.md'
-      - 'apps/sim/platform/docs/org-parity.md'
+      - '!apps/sim/app/(product)/_docs/**'
+      - '!apps/sim/app/(product)/README.md'
+      - 'apps/sim/app/(product)/_docs/org-parity.md'
+      - 'apps/sim/scripts/platform-e2e/**'
       - 'apps/sim/proxy.ts'
       - 'apps/sim/next.config.ts'
       - 'apps/sim/turbo.json'
@@ -142,7 +142,7 @@ jobs:
 
   # The main app as a fixture build, built once here for the browser and desktop jobs below.
   # SIM_PLATFORM_FIXTURES=1 at build time inlines example data with no sign-in
-  # (`platform/lib/data/mode.ts`); the live build above, like every normal build, carries
+  # (`app/(product)/_lib/data/mode.ts`); the live build above, like every normal build, carries
   # none. Its own Turbo cache, and turbo.json keys the build on the variable, so neither build can
   # restore as the other.
   fixture-build:

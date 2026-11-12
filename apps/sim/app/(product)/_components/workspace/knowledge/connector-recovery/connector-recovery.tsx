@@ -19,7 +19,7 @@ import {
   useOAuthCredentials,
   useStartConnectorMemberEnrollment,
   type ViewerConnectorMembership,
-} from '@/platform/lib/data/knowledge/connectors'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 
 interface NoticeProps {
   title: string

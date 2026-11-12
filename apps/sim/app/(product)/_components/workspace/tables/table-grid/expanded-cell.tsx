@@ -23,7 +23,7 @@ import {
   storageToDisplay,
   type TableRow,
   useTimezone,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 interface ExpandedCellProps {
   expandedCell: EditingCell | null

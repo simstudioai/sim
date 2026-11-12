@@ -1,7 +1,7 @@
 import 'server-only'
 import { notFound } from 'next/navigation'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
 
 /**
  * The page gate, on the rule the navigation uses (`canBrowsePeople`), so a member withheld the

@@ -10,7 +10,7 @@ import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { ResourceContent } from '@/app/(product)/_components/chat/panel/resource-content'
 import { referenceOptions } from '@/app/(product)/_components/composer/reference-options'
 import { ResourceMenu } from '@/app/(product)/_components/composer/resource-menu'
-import type { PanelResources } from '@/platform/lib/data/models/chat-panel'
+import type { PanelResources } from '@/app/(product)/_lib/data/models/chat-panel'
 
 interface ResourcePanelsProps {
   panel: PanelResources

@@ -9,7 +9,7 @@ import {
   type ColumnDefinition,
   getColumnId,
   type InputFormatField,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 interface InputMappingFieldsProps {
   /** The input fields of the workflow's Start block; each takes one column. */

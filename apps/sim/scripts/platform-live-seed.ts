@@ -27,7 +27,7 @@ import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provi
 import { encryptManagedOAuthTokenSet } from '@/lib/credentials/managed-oauth'
 
 /**
- * Seeds the one organization `platform/checks/live/**` runs against, from the `PLATFORM_LIVE_*`
+ * Seeds the one organization `scripts/platform-e2e/live/**` runs against, from the `PLATFORM_LIVE_*`
  * environment `.github/scripts/http-e2e.sh` exports. Ids are stable and a rerun starts over, so a
  * failed run can be repeated against the same database.
  */

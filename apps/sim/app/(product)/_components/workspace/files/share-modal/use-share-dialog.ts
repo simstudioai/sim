@@ -11,7 +11,7 @@ import {
   useFileShare,
   useUpsertFileShare,
   validateAllowlistEntry,
-} from '@/platform/lib/data/files'
+} from '@/app/(product)/_lib/data/files'
 
 export interface ShareDialogProps {
   open: boolean

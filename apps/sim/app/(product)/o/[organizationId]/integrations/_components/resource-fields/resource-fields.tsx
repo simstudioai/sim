@@ -1,11 +1,11 @@
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import type { useResourceDraft } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-fields/use-resource-draft'
 import type {
   IntegrationCenterData,
   IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
+} from '@/app/(product)/_lib/integrations/center-model'
+import type { useResourceDraft } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-fields/use-resource-draft'
 
 interface ResourceFieldsProps {
   kind: 'skill' | 'mcp'

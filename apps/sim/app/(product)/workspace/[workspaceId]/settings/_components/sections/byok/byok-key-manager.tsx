@@ -17,13 +17,13 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/app/(product)/_lib/data/byok'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/byok.module.css'
 import {
   PROVIDER_SECTIONS,
   PROVIDERS,
 } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/providers'
-import { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/platform/lib/data/byok'
-import { plural } from '@/platform/shared/plural'
 
 /** A stored key, in rotation order within its provider. */
 export interface ByokManagerKey {

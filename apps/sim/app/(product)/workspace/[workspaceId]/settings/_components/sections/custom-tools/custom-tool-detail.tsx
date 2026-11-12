@@ -12,6 +12,24 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  type CustomToolDefinition,
+  createLogger,
+  useCreateCustomTool,
+  useDeleteCustomTool,
+  useUpdateCustomTool,
+} from '@/app/(product)/_lib/data/custom-tools'
+import {
+  requestSettingsLeave,
+  useSettingsUnsavedGuard,
+} from '@/app/(product)/_lib/data/settings-guard'
+import {
+  extractSchemaParameters,
+  FUNCTION_NAME_LOCKED,
+  useCodeGeneration,
+  useSchemaGeneration,
+  validateCustomToolSchema,
+} from '@/app/(product)/_lib/data/workflow-editor/custom-tool'
 import { CustomToolCodeField } from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-code-field'
 import {
   CUSTOM_TOOL_DELETE_DESCRIPTION,
@@ -19,21 +37,6 @@ import {
   CustomToolSchemaField,
 } from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-editor'
 import { GeneratePrompt } from '@/app/(product)/workspace/[workspaceId]/_components/generate-prompt/generate-prompt'
-import {
-  type CustomToolDefinition,
-  createLogger,
-  useCreateCustomTool,
-  useDeleteCustomTool,
-  useUpdateCustomTool,
-} from '@/platform/lib/data/custom-tools'
-import { requestSettingsLeave, useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
-import {
-  extractSchemaParameters,
-  FUNCTION_NAME_LOCKED,
-  useCodeGeneration,
-  useSchemaGeneration,
-  validateCustomToolSchema,
-} from '@/platform/lib/data/workflow-editor/custom-tool'
 
 const logger = createLogger('CustomToolDetail')
 

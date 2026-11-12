@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 /** The Platform design contract, where every `check:platform-design` rule is documented. */
-export const PLATFORM_CONTRACT = 'apps/sim/platform/AGENTS.md'
+export const PLATFORM_CONTRACT = 'apps/sim/app/(product)/AGENTS.md'
 
 /** Guidance that may name a rule id in backticks, in the order a reader should look. */
 const RULE_DOCUMENTS = [

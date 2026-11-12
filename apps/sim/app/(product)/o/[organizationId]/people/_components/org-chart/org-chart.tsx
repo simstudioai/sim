@@ -9,6 +9,9 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn } from '@sim/emcn-platform/page-column'
+import { usePeoplePicker, usePeopleViewer } from '@/app/(product)/_lib/data/people'
+import { type SyncSource, useOrgChart } from '@/app/(product)/_lib/shared/people'
+import { isRefusal } from '@/app/(product)/_lib/shared/query-view'
 import {
   DirectorySources,
   ImportPrompt,
@@ -17,9 +20,6 @@ import { ChartCanvas } from '@/app/(product)/o/[organizationId]/people/_componen
 import { ChartEmptyState } from '@/app/(product)/o/[organizationId]/people/_components/org-chart/chart-empty-state'
 import styles from '@/app/(product)/o/[organizationId]/people/_components/org-chart/org-chart.module.css'
 import { ProfileUnavailable } from '@/app/(product)/o/[organizationId]/people/_components/people-page/profile-unavailable'
-import { usePeoplePicker, usePeopleViewer } from '@/platform/lib/data/people'
-import { type SyncSource, useOrgChart } from '@/platform/shared/people'
-import { isRefusal } from '@/platform/shared/query-view'
 
 function ReportingLinesGraphic() {
   return (

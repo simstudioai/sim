@@ -11,17 +11,17 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   INBOX_STATUS_FILTERS,
   type InboxTaskItem,
   useInboxTaskFilters,
   useInboxTasks,
-} from '@/platform/lib/data/inbox'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/inbox'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'All statuses' },

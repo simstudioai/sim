@@ -17,12 +17,12 @@ import {
   useWorkspaceDataMode,
   useWorkspaceTabFlags,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useLiveWorkspace } from '@/platform/lib/data/workspace-summary'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { type WorkspaceTab, workspaceTabs } from '@/platform/lib/workspace-navigation'
-import type { TabWorkspace } from '@/platform/shared/workspace-records'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useLiveWorkspace } from '@/app/(product)/_lib/data/workspace-summary'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import type { TabWorkspace } from '@/app/(product)/_lib/shared/workspace-records'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { type WorkspaceTab, workspaceTabs } from '@/app/(product)/_lib/workspace-navigation'
 
 const READY: WorkspaceRead = { status: 'ready' }
 

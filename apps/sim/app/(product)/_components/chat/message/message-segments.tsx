@@ -12,7 +12,7 @@ import type {
   PlatformCredentialRequest,
   PlatformCredentialSubmission,
   PlatformSegment,
-} from '@/platform/lib/data/models/chat'
+} from '@/app/(product)/_lib/data/models/chat'
 
 export interface CredentialCardProps {
   items: readonly PlatformCredentialRequest[]

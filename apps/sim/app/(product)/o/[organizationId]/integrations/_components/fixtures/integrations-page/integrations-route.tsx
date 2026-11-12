@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation'
-import { IntegrationsPage } from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/integrations-page/integrations-page'
 import {
   loadIntegrationCatalogEntry,
   loadIntegrationCenterData,
   loadIntegrationsData,
-} from '@/platform/fixtures'
-import { readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+} from '@/app/(product)/_fixtures'
+import { readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { IntegrationsPage } from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/integrations-page/integrations-page'
 
 interface IntegrationsRouteProps {
   section?: string

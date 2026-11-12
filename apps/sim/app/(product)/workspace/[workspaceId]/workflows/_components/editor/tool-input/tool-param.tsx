@@ -2,15 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
-  type CanonicalToggle,
-  SubBlock,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import {
   DependencyBlockTypeProvider,
   type SubBlockConfig,
   useSubBlockStore,
   useWorkflowRegistry,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   buildToolSubBlockId,
   decodeToolParamValue,
@@ -18,7 +14,11 @@ import {
   isUserSuppliedToolParam,
   parseStoredToolInputValue,
   resolveToolParamSync,
-} from '@/platform/lib/data/workflow-editor/tool-input'
+} from '@/app/(product)/_lib/data/workflow-editor/tool-input'
+import {
+  type CanonicalToggle,
+  SubBlock,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
 
 interface ToolParamProps {
   blockId: string

@@ -21,11 +21,11 @@ import { orderSidebarItems } from '@/app/(product)/_components/sidebar/collectio
 import { Sidebar } from '@/app/(product)/_components/sidebar/sidebar'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import { SidebarToolbar } from '@/app/(product)/_components/sidebar/sidebar-toolbar'
-import type { ShellData } from '@/platform/lib/data/models/shell'
-import { useLiveShellActions } from '@/platform/lib/data/shell-context'
-import { platformHref } from '@/platform/lib/navigation'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { workspaceLocation } from '@/platform/lib/workspace-navigation'
+import type { ShellData } from '@/app/(product)/_lib/data/models/shell'
+import { useLiveShellActions } from '@/app/(product)/_lib/data/shell-context'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
 
 interface PlatformShellProps {
   data: ShellData | null

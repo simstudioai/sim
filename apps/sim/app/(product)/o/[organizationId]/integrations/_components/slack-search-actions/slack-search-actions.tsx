@@ -3,8 +3,8 @@
 import { Button } from '@sim/emcn/button'
 import { InlineNotice } from '@sim/emcn/status'
 import Link from 'next/link'
+import { useSlackSearchHandoff } from '@/app/(product)/_lib/data/integration-handoff'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/slack-search-actions/slack-search-actions.module.css'
-import { useSlackSearchHandoff } from '@/platform/lib/data/integration-handoff'
 
 interface SlackSearchActionsProps {
   organizationId: string

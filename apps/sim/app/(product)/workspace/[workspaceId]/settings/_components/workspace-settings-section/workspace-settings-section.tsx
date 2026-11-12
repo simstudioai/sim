@@ -2,8 +2,8 @@
 
 import { type ComponentType, Suspense } from 'react'
 import dynamic from 'next/dynamic'
+import type { WorkspaceSettingsKey } from '@/app/(product)/_lib/data/workspace-settings'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import type { WorkspaceSettingsKey } from '@/platform/lib/data/workspace-settings'
 
 /**
  * One lazily loaded folder per section, so a section's owner edits only that folder and a section's

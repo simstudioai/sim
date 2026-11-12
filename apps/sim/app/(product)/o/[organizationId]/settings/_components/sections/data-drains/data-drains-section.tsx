@@ -12,18 +12,18 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import { DrainCreate } from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-drains/drain-create'
-import { DrainDetail } from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-drains/drain-detail'
 import {
   CADENCE_LABELS,
   DESTINATION_LABELS,
   SOURCE_LABELS,
   useDataDrains,
   useSettingsSearch,
-} from '@/platform/lib/data/data-drains'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { formatTimestamp } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/data-drains'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import { DrainCreate } from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-drains/drain-create'
+import { DrainDetail } from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-drains/drain-detail'
 
 export default function DataDrainsSection({ organization }: SettingsSectionProps) {
   const organizationId = organization.organization.id

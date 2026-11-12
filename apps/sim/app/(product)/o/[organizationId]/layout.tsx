@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { SurfaceUnavailable } from '@/app/(product)/_components/shell-gate/shell-gate'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
 
 interface OrganizationLayoutProps {
   children: ReactNode
@@ -21,8 +21,8 @@ export default async function OrganizationLayout({ children, params }: Organizat
     { deniedSurfaceHref, readDocumentLocation, resolveOrganizationGate },
   ] = await Promise.all([
     params,
-    import('@/platform/lib/data/surface'),
-    import('@/platform/lib/data/route-resolution'),
+    import('@/app/(product)/_lib/data/surface'),
+    import('@/app/(product)/_lib/data/route-resolution'),
   ])
   const [surface, location] = await Promise.all([
     readOrganizationSurface(organizationId),

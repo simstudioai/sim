@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const inbox = vi.hoisted(() => ({ removeSender: vi.fn(async () => undefined) }))
-vi.mock('@/platform/lib/data/inbox', () => {
+vi.mock('@/app/(product)/_lib/data/inbox', () => {
   const idle = { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, error: null }
   return {
     useAddInboxSender: () => idle,

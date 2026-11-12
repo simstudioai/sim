@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
-import { checkEnvVarTrigger } from '@/platform/lib/data/credentials'
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 
 interface ConnectorApiKeyFieldProps {
   /** The workspace whose secrets are offered beside the viewer's; an organization's source has none. */

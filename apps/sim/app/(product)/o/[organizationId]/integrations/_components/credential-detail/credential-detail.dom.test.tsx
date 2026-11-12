@@ -18,9 +18,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
+import {
+  requestSettingsLeave,
+  useSettingsDirtyStore,
+} from '@/app/(product)/_lib/data/settings-guard'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
-import { requestSettingsLeave, useSettingsDirtyStore } from '@/platform/lib/data/settings-guard'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
 
 const VIEWER = { id: 'viewer', name: 'Viewer', email: 'viewer@sim.test' }
 

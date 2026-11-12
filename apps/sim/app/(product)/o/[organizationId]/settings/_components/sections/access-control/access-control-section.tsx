@@ -17,17 +17,17 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import {
-  GroupDetail,
-  groupSummary,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/group-detail'
 import {
   useAccessControlParams,
   useCreatePermissionGroup,
   useOrganizationWorkspaces,
   usePermissionGroups,
-} from '@/platform/lib/data/access-control'
+} from '@/app/(product)/_lib/data/access-control'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import {
+  GroupDetail,
+  groupSummary,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/group-detail'
 
 interface CreateGroupModalProps {
   organizationId: string

@@ -19,7 +19,7 @@ import {
   type EnrichmentConfig as EnrichmentDefinition,
   getEnrichment,
   type WorkflowGroup,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 function EnrichmentMark({ id }: { id: string }) {
   const glyph = enrichmentMark(id)

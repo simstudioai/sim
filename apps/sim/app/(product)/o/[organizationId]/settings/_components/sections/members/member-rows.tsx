@@ -8,15 +8,18 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { SettingsRow } from '@sim/emcn/settings-section'
 import { StatusTag } from '@sim/emcn/status'
-import type { MembersActions } from '@/platform/lib/data/members'
+import type { MembersActions } from '@/app/(product)/_lib/data/members'
 import type {
   InvitationRowModel,
   MemberRowModel,
   WorkspaceInvitationRowModel,
   WorkspaceMemberRowModel,
   WorkspacePermission,
-} from '@/platform/shared/members'
-import { ORGANIZATION_ROLE_LABELS, ORGANIZATION_ROLE_OPTIONS } from '@/platform/shared/members'
+} from '@/app/(product)/_lib/shared/members'
+import {
+  ORGANIZATION_ROLE_LABELS,
+  ORGANIZATION_ROLE_OPTIONS,
+} from '@/app/(product)/_lib/shared/members'
 
 const WORKSPACE_ROLES = [
   { value: 'read', label: 'Read' },

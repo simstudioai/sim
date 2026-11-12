@@ -19,9 +19,7 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import { InviteTeammatesModal } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/teammates/invite-teammates-modal'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   useCancelWorkspaceInvitation,
   useDeploymentShape,
@@ -35,12 +33,14 @@ import {
   useWorkspacesQuery,
   type WorkspacePermission,
   workspaceRoleLockReason,
-} from '@/platform/lib/data/teammates'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { reportFailure } from '@/platform/shared/report-failure'
-import { formatInstantDate } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/teammates'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { reportFailure } from '@/app/(product)/_lib/shared/report-failure'
+import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
+import { InviteTeammatesModal } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/teammates/invite-teammates-modal'
 
 const ROLE_OPTIONS = [
   { value: 'read', label: 'Read' },

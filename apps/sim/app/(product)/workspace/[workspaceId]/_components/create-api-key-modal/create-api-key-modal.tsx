@@ -13,7 +13,7 @@ import {
   createLogger,
   DAY_MS,
   useCreateApiKey,
-} from '@/platform/lib/data/api-keys'
+} from '@/app/(product)/_lib/data/api-keys'
 
 const logger = createLogger('CreateApiKeyModal')
 

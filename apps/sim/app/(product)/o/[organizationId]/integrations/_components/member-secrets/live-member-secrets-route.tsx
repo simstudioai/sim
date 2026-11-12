@@ -1,12 +1,12 @@
 import { notFound, redirect } from 'next/navigation'
 import { canReadMemberIntegrations } from '@/lib/credential-groups/member-integrations-access'
-import { MemberSecretsEditor } from '@/app/(product)/o/[organizationId]/integrations/_components/member-secrets/member-secrets-editor'
 import {
   integrationsListHref,
   readGenericSecretSourceMode,
-} from '@/platform/lib/data/generic-secrets-source'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
+} from '@/app/(product)/_lib/data/generic-secrets-source'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
+import { MemberSecretsEditor } from '@/app/(product)/o/[organizationId]/integrations/_components/member-secrets/member-secrets-editor'
 
 interface LiveMemberSecretsRouteProps {
   searchParams: Record<string, string | string[] | undefined>

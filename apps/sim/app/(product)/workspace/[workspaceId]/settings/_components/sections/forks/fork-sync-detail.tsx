@@ -10,8 +10,6 @@ import {
   RowStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { ForkSyncView } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-sync-view'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
 import {
   ARCHIVED_PREVIEW_LIMIT,
   buildWebhookTriggerUrl,
@@ -19,8 +17,13 @@ import {
   type ForkLineageNodeApi,
   useForkSync,
   useForkSyncDirectionParam,
-} from '@/platform/lib/data/forks'
-import { requestSettingsLeave, useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
+} from '@/app/(product)/_lib/data/forks'
+import {
+  requestSettingsLeave,
+  useSettingsUnsavedGuard,
+} from '@/app/(product)/_lib/data/settings-guard'
+import { ForkSyncView } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-sync-view'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
 
 /** Explains a disabled action on a workspace the viewer cannot open. */
 const NO_ACCESS_REASON = "You don't have access to this workspace"

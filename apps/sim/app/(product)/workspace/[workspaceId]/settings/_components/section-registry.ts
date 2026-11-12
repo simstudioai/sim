@@ -1,4 +1,4 @@
-import type { WorkspaceSettingsKey } from '@/platform/lib/data/workspace-settings'
+import type { WorkspaceSettingsKey } from '@/app/(product)/_lib/data/workspace-settings'
 
 /**
  * What a workspace Settings section receives. Its navigation gate has already passed; its own API

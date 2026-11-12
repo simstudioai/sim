@@ -1,7 +1,7 @@
 'use client'
 
 import { SwitchField } from '@sim/emcn/field'
-import { useSubBlockValue } from '@/platform/lib/data/workflow-editor'
+import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 
 interface SwitchInputProps {
   blockId: string

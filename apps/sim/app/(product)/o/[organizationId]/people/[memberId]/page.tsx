@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 import { PersonProfile } from '@/app/(product)/o/[organizationId]/people/_components/person/person'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import type { ProductPageProps } from '@/platform/lib/route-props'
 
 export const metadata: Metadata = { title: 'People' }
 

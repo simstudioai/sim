@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 export const metadata: Metadata = { title: 'Assistant Search' }
 

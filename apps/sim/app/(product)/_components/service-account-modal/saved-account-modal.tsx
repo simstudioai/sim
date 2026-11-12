@@ -4,7 +4,7 @@ import { ServiceAccountModal } from '@/app/(product)/_components/service-account
 import {
   type SavedSearchConnection,
   useSavedSearchCredential,
-} from '@/platform/lib/data/integration-handoff'
+} from '@/app/(product)/_lib/data/integration-handoff'
 
 interface SavedAccountModalProps {
   organizationId: string

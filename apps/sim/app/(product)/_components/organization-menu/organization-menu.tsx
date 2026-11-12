@@ -12,8 +12,8 @@ import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
 import styles from '@/app/(product)/_components/organization-menu/organization-menu.module.css'
-import type { ShellData, ShellOrganizationActions } from '@/platform/lib/data/models/shell'
-import { plural } from '@/platform/shared/plural'
+import type { ShellData, ShellOrganizationActions } from '@/app/(product)/_lib/data/models/shell'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 /** Lazy because its form reads real data, which a fixture session never loads. */
 const InviteModal = dynamic(

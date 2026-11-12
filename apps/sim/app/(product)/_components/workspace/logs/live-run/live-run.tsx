@@ -15,9 +15,9 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { useRevealOnReturn } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { useLiveRun, useRunCommands, useRunNeighbors } from '@/platform/lib/data/logs'
-import { platformHref } from '@/platform/lib/navigation'
-import { runListParams, withRunListView } from '@/platform/lib/workspace-views'
+import { useLiveRun, useRunCommands, useRunNeighbors } from '@/app/(product)/_lib/data/logs'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { runListParams, withRunListView } from '@/app/(product)/_lib/workspace-views'
 
 /**
  * Whether the focused element moves its own selection with the arrow keys, as a field, a menu or the

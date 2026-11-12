@@ -16,6 +16,12 @@ import { ControlRow } from '@sim/emcn/button/control-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { ActionMenu, type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
 import { FindBar } from '@/components/find-bar/find-bar'
+import {
+  type ConsoleEntry,
+  safeConsoleStringify,
+  useCodeViewerFeatures,
+  useTerminalStore,
+} from '@/app/(product)/_lib/data/workflow-deploy/terminal'
 import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
 import { AgentThinking } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/agent-thinking/agent-thinking'
 import {
@@ -28,12 +34,6 @@ import {
   ToggleButton,
   toggleFromHeader,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/toggle-button/toggle-button'
-import {
-  type ConsoleEntry,
-  safeConsoleStringify,
-  useCodeViewerFeatures,
-  useTerminalStore,
-} from '@/platform/lib/data/workflow-deploy/terminal'
 
 function codeLanguage(language: unknown): CodeViewerLanguage {
   if (language === 'shell') return 'bash'

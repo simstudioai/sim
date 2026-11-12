@@ -5,7 +5,7 @@ import {
   calculateWorkflowBlockDimensions,
   getDisplayValue,
   getDynamicHandleRows,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /** The CSS border and measured preview box use the same width. */
 export const PREVIEW_CARD_BORDER_WIDTH = 1.5

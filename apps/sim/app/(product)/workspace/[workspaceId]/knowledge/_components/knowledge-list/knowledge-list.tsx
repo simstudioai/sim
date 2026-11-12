@@ -59,10 +59,7 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
-import { CreateBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal'
-import { DeleteBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/delete-base-modal/delete-base-modal'
-import { EditBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/edit-base-modal/edit-base-modal'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type ResourceFolder,
   SEARCH_DEBOUNCE_MS,
@@ -78,7 +75,7 @@ import {
   useUpdateFolder,
   useUrlSort,
   useWorkspaceMembersQuery,
-} from '@/platform/lib/data/folders'
+} from '@/app/(product)/_lib/data/folders'
 import {
   connectorDisplayName,
   downloadKnowledgeBaseExport,
@@ -92,11 +89,14 @@ import {
   useBulkMoveKnowledgeBases,
   useKnowledgeBasesQuery,
   useUpdateKnowledgeBase,
-} from '@/platform/lib/data/knowledge'
-import { usePinItem, usePinnedIds, useUnpinItem } from '@/platform/lib/data/pins'
-import { platformHref } from '@/platform/lib/navigation'
-import { openInNewTabAction } from '@/platform/shared/row-links'
-import { formatRelativeTime, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge'
+import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
+import { formatRelativeTime, LOCALE } from '@/app/(product)/_lib/shared/time'
+import { CreateBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal'
+import { DeleteBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/delete-base-modal/delete-base-modal'
+import { EditBaseModal } from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/edit-base-modal/edit-base-modal'
 
 const ROOT_LABEL = 'Knowledge bases'
 const ROW_MIME = 'application/x-sim-workspace-knowledge-rows'

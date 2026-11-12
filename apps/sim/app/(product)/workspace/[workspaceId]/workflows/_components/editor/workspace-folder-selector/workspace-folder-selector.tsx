@@ -3,19 +3,19 @@
 import { useMemo } from 'react'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workspace-folder-selector/workspace-folder-selector.module.css'
 import {
   type SubBlockConfig,
   useResourceFolders,
   useSubBlockValue,
   useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type FolderResourceType,
   parseFolderPath,
   readFolderPath,
   readFolderPaths,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workspace-folder-selector/workspace-folder-selector.module.css'
 
 /** The multi-select row standing for no folder filter at all. */
 const ANYWHERE = '__anywhere__'

@@ -40,7 +40,7 @@ import {
   useWorkflowScope,
   type VersionEdgeDiffStatus,
   type WorkflowState,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const logger = createLogger('PreviewWorkflow')
 

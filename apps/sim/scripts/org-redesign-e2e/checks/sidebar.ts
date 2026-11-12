@@ -55,7 +55,7 @@ import {
 
 export async function sidebarChecks() {
   section('2 Sidebar: nav')
-  // Links is a Settings section on the product, not a nav row (platform/docs/org-parity.md:289).
+  // Links is a Settings section on the product, not a nav row (app/(product)/_docs/org-parity.md:289).
   // Home is for everyone who may chat, whatever their role (org-parity.md, "Home page gate").
   // The live suite's landing spec checks the seeded owner, admin and member with People on; only
   // this suite has a member of a narrower group, and People off.
@@ -115,7 +115,7 @@ export async function sidebarChecks() {
 
   section('2 Sidebar: rail chrome')
   // The collapsed icon rail, its flyouts and tooltips, drag and arrow-key resizing, saved widths and
-  // the desktop hover peek are gone by product decision (platform/docs/org-parity.md:278-280): the
+  // the desktop hover peek are gone by product decision (app/(product)/_docs/org-parity.md:278-280): the
   // sidebar has one width and collapses to its opener control.
   await check(
     'collapse button and Mod+B toggle the sidebar, kept by cookie with no flash',

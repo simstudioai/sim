@@ -6,12 +6,12 @@ import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { SearchField } from '@sim/emcn/search-field'
 import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
 import styles from '@/app/(product)/_components/settings-navigation/settings-navigation.module.css'
-import type { SettingsNavGroup } from '@/platform/lib/data/models/shell'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { plural } from '@/platform/shared/plural'
-import { searchSettings } from '@/platform/shared/settings-search'
+import type { SettingsNavGroup } from '@/app/(product)/_lib/data/models/shell'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { searchSettings } from '@/app/(product)/_lib/shared/settings-search'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 interface SettingsNavigationProps {
   section?: string

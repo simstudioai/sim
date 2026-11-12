@@ -8,8 +8,8 @@ import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useDeletedChats, useRestoreChat } from '@/app/(product)/_lib/shared/recently-deleted'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import { useDeletedChats, useRestoreChat } from '@/platform/shared/recently-deleted'
 
 const TITLE = 'Deleted chats'
 

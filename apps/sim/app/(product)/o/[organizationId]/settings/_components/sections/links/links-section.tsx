@@ -13,7 +13,7 @@ export default async function LinksSection({ organization, query, fixture }: Set
         <LinksPage organizationId={organizationId} />
       </>
     )
-  const { prefetchSimLinks } = await import('@/platform/lib/data/prefetch-sim-links')
+  const { prefetchSimLinks } = await import('@/app/(product)/_lib/data/prefetch-sim-links')
   return (
     <>
       <SettingsPageHeader />

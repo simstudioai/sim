@@ -6,8 +6,7 @@ import { Input, TextArea } from '@sim/emcn/field/inputs'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
-import { checkEnvVarTrigger } from '@/platform/lib/data/credentials'
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   applyDependentRepick,
   CUSTOM_BLOCK_UNSUPPORTED_HINT,
@@ -19,14 +18,15 @@ import {
   effectiveDependentValue,
   type ForkDependentReconfig,
   forkDependentControl,
-} from '@/platform/lib/data/forks'
+} from '@/app/(product)/_lib/data/forks'
 import {
   type SelectorClientContext,
   type SelectorKey,
   useSelectorOptionDetail,
   useSelectorOptions,
   useSelectorSearch,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
 
 /** The dependent fields of one block in one workflow, as a mapping entry groups them. */
 export interface DependentBlock {

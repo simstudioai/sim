@@ -9,8 +9,12 @@ import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
 import { HomeSection } from '@/app/(product)/_components/home-section/home-section'
+import type {
+  HomeAccountView,
+  HomeWidgetActions,
+  HomeWidgetState,
+} from '@/app/(product)/_lib/shared/home'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/connected-widget/connected-widget.module.css'
-import type { HomeAccountView, HomeWidgetActions, HomeWidgetState } from '@/platform/shared/home'
 
 const DISCONNECT_NOTICE =
   'Sim will stop reading this account everywhere it is used, including Integrations. You can reconnect anytime.'

@@ -17,7 +17,7 @@ package-lock.json
 /apps/**/coverage
 .vitest/
 /apps/*/test-results
-/apps/sim/platform/checks/test-results/
+/apps/sim/scripts/platform-e2e/test-results/
 /packages/*/test-results
 
 # next.js

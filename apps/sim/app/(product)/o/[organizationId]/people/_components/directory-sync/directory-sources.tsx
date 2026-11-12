@@ -1,6 +1,6 @@
 import { Icon } from '@sim/emcn/icon'
+import { SYNC_SOURCE_NAMES, type SyncSource } from '@/app/(product)/_lib/shared/people'
 import styles from '@/app/(product)/o/[organizationId]/people/_components/directory-sync/directory-sync.module.css'
-import { SYNC_SOURCE_NAMES, type SyncSource } from '@/platform/shared/people'
 
 export const SOURCE_MARKS: Record<SyncSource, string> = { okta: 'O', entra: 'E', scim: 'S' }
 

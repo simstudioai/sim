@@ -5,6 +5,25 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { useIntegrationCenterResources } from '@/app/(product)/_components/session/integration-center-changes'
 import { useOrganizationIntegrations } from '@/app/(product)/_components/session/integration-changes'
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
+import type {
+  AppSummary,
+  IntegrationCenterData,
+} from '@/app/(product)/_lib/integrations/center-model'
+import {
+  credentialDescription,
+  credentialSharing,
+} from '@/app/(product)/_lib/integrations/credential-display'
+import {
+  clearCredentialView,
+  serializeCredential,
+} from '@/app/(product)/_lib/integrations/credential-navigation'
+import {
+  type IntegrationsData,
+  memberIntegrationHref,
+} from '@/app/(product)/_lib/integrations/fixture-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { IntegrationDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/integration-details/integration-details'
 import { MemberSecrets } from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/member-secrets/member-secrets'
 import { IntegrationCenter } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-center/integration-center'
@@ -13,22 +32,6 @@ import {
   IntegrationsPage as PageFrame,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/integrations-page/integrations-page'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import type { IntegrationCatalogEntry } from '@/platform/lib/integrations/catalog-model'
-import type { AppSummary, IntegrationCenterData } from '@/platform/lib/integrations/center-model'
-import {
-  credentialDescription,
-  credentialSharing,
-} from '@/platform/lib/integrations/credential-display'
-import {
-  clearCredentialView,
-  serializeCredential,
-} from '@/platform/lib/integrations/credential-navigation'
-import {
-  type IntegrationsData,
-  memberIntegrationHref,
-} from '@/platform/lib/integrations/fixture-model'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
 
 interface IntegrationsPageProps {
   data: IntegrationsData | null

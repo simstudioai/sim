@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { resolveLiveDestinations } from '@/app/(product)/_components/destinations'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 
 interface Plan {
   memberScoped: boolean

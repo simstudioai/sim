@@ -21,20 +21,20 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
+  isApiClientError,
+  useCredentialDetailForm,
+  useSecretValue,
+  useWorkspaceCredential,
+} from '@/app/(product)/_lib/data/secrets'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import {
   SECRET_VIEW_PARAM,
   secretUsageTabParam,
   secretUsageTabUrlKeys,
 } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/secrets/search-params'
 import { SecretReferences } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/secrets/secret-references'
 import { SecretUsage } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/secrets/secret-usage'
-import {
-  isApiClientError,
-  useCredentialDetailForm,
-  useSecretValue,
-  useWorkspaceCredential,
-} from '@/platform/lib/data/secrets'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
 
 /** Logs leads: it is the default tab, and what "See usage" opened before References existed. */
 const USAGE_TABS = ['logs', 'references'] as const

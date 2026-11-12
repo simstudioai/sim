@@ -19,12 +19,12 @@ import {
 import type {
   CredentialGroupActions,
   WorkspaceGrant,
-} from '@/platform/lib/data/credential-group-actions'
+} from '@/app/(product)/_lib/data/credential-group-actions'
 import {
   type CredentialGroupsData,
   MAX_WORKSPACE_GRANTS,
-} from '@/platform/lib/data/models/connected-accounts'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/models/connected-accounts'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 interface GroupAccessProps {
   data: CredentialGroupsData

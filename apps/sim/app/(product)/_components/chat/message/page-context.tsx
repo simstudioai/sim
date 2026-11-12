@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { OverlayDialog } from '@sim/emcn/modal/overlay-dialog'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
-import type { ChatContext } from '@/platform/lib/data/chat-types'
+import type { ChatContext } from '@/app/(product)/_lib/data/chat-types'
 
 type PageSnapshot = Extract<ChatContext, { kind: 'browser_page' }>['snapshot']
 

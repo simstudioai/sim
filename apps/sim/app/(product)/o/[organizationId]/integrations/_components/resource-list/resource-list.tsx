@@ -2,12 +2,15 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
+import type {
+  AppSummary,
+  IntegrationResource,
+} from '@/app/(product)/_lib/integrations/center-model'
+import { credentialDescription } from '@/app/(product)/_lib/integrations/credential-display'
+import { peopleSummary } from '@/app/(product)/_lib/integrations/people-summary'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 import { IntegrationUsageText } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-usage/integration-usage'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/resource-list/resource-list.module.css'
-import type { AppSummary, IntegrationResource } from '@/platform/lib/integrations/center-model'
-import { credentialDescription } from '@/platform/lib/integrations/credential-display'
-import { peopleSummary } from '@/platform/lib/integrations/people-summary'
-import { compareText } from '@/platform/shared/time'
 
 interface AppGroupProps {
   title: string

@@ -4,21 +4,21 @@ import { useState } from 'react'
 import { TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
-import { ManualSecretFields } from '@/app/(product)/o/[organizationId]/integrations/_components/manual-secret-fields/manual-secret-fields'
 import type {
   IntegrationCenterData,
   IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
-import { validCredentialMembers } from '@/platform/lib/integrations/credential-access'
-import { credentialSharing } from '@/platform/lib/integrations/credential-display'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
+} from '@/app/(product)/_lib/integrations/center-model'
+import { validCredentialMembers } from '@/app/(product)/_lib/integrations/credential-access'
+import { credentialSharing } from '@/app/(product)/_lib/integrations/credential-display'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import {
   MANUAL_SECRET_TYPES,
   type ManualCredential,
   manualCredentialAccess,
   validateManualSecret,
-} from '@/platform/lib/integrations/manual-secret'
+} from '@/app/(product)/_lib/integrations/manual-secret'
+import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
+import { ManualSecretFields } from '@/app/(product)/o/[organizationId]/integrations/_components/manual-secret-fields/manual-secret-fields'
 
 interface ManualCredentialDetailProps {
   resource: ManualCredential

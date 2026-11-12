@@ -2,7 +2,7 @@
 
 import { useQueryStates } from 'nuqs'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { runListParams } from '@/platform/lib/workspace-views'
+import { runListParams } from '@/app/(product)/_lib/workspace-views'
 
 interface RunPageCommandsInput {
   /** The CSV download for the current period and filters. */

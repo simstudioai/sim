@@ -12,9 +12,7 @@ import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import Link from 'next/link'
 import { toast } from '@/lib/toast/sink'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/people/_components/external-link/external-link'
-import styles from '@/app/(product)/o/[organizationId]/people/_components/import/import.module.css'
-import { usePeopleViewer } from '@/platform/lib/data/people'
+import { usePeopleViewer } from '@/app/(product)/_lib/data/people'
 import {
   downloadImportTemplate,
   type ImportBody,
@@ -22,8 +20,10 @@ import {
   type PeopleImportResult,
   usePeopleImport,
   useProvisioningConnection,
-} from '@/platform/shared/people'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/shared/people'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { ExternalLink } from '@/app/(product)/o/[organizationId]/people/_components/external-link/external-link'
+import styles from '@/app/(product)/o/[organizationId]/people/_components/import/import.module.css'
 
 const ACCEPTED_FILES = '.csv,.tsv,.xlsx,.xls'
 

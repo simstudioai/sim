@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import { isWorkspaceTabShown } from '@/platform/lib/workspace-navigation'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
 
 export const metadata: Metadata = { title: 'Test' }
 
@@ -16,7 +16,7 @@ export default async function Page({
   if (resolvePlatformMode() !== 'live') notFound()
   const [{ workspaceId, name }, { readWorkspaceTabFlags }, { TestDetails }] = await Promise.all([
     params,
-    import('@/platform/lib/data/workspace-tab-flags'),
+    import('@/app/(product)/_lib/data/workspace-tab-flags'),
     import('@/app/(product)/workspace/[workspaceId]/tests/_components/test-details/test-details'),
   ])
   // A tab live data does not list has no page.

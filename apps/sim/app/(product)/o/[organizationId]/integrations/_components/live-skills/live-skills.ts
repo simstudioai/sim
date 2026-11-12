@@ -2,14 +2,14 @@
 
 import { usePathname } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { useSkills } from '@/platform/lib/data/skills'
-import { useWorkspaceUserPermissions } from '@/platform/lib/data/tables/permissions'
+import { useSkills } from '@/app/(product)/_lib/data/skills'
+import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
 import {
   integrationsPageParams,
   serializeIntegrationsPage,
-} from '@/platform/lib/integrations/center-navigation'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/integrations/center-navigation'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 
 /**
  * The live Skills tab's rows and the skill it opens, in the workspace the page lists every tab

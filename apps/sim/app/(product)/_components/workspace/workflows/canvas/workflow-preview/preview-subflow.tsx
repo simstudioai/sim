@@ -12,7 +12,7 @@ import {
   type BlockDiffStatus,
   type CanvasPort,
   getCanvasPorts,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /** Execution status for subflows in preview mode */
 type ExecutionStatus = 'success' | 'error' | 'not-executed'

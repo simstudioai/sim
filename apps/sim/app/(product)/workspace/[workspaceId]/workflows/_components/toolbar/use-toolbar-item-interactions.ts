@@ -1,10 +1,10 @@
 import { useCallback, useRef } from 'react'
 import { dispatchAddBlock } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/add-block-event'
+import { createLogger } from '@/app/(product)/_lib/data/workflows'
 import {
   createDragPreview,
   type DragItemInfo,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/drag-preview'
-import { createLogger } from '@/platform/lib/data/workflows'
 
 const logger = createLogger('ToolbarItemInteractions')
 

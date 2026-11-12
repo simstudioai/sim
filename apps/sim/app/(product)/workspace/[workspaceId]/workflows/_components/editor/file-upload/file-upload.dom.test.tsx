@@ -12,7 +12,7 @@ vi.mock(
   '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-picker',
   () => ({ FilePicker: () => null })
 )
-vi.mock('@/platform/lib/data/workflow-editor/uploads', () => ({
+vi.mock('@/app/(product)/_lib/data/workflow-editor/uploads', () => ({
   formatUploadedFileSize: () => '',
   useFileUpload: () => ({
     files: [],

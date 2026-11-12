@@ -12,7 +12,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const forks = vi.hoisted(() => ({ sync: vi.fn() }))
-vi.mock('@/platform/lib/data/settings-guard', () => ({
+vi.mock('@/app/(product)/_lib/data/settings-guard', () => ({
   requestSettingsLeave: (leave: () => void) => leave(),
   useSettingsUnsavedGuard: () => ({ guardBack: (run: () => void) => run() }),
 }))
@@ -20,7 +20,7 @@ vi.mock(
   '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-sync-view',
   () => ({ ForkSyncView: () => null })
 )
-vi.mock('@/platform/lib/data/forks', () => ({
+vi.mock('@/app/(product)/_lib/data/forks', () => ({
   ARCHIVED_PREVIEW_LIMIT: 5,
   buildWebhookTriggerUrl: (path: string) => path,
   useForkSyncDirectionParam: () => ['pull', vi.fn()],
@@ -39,8 +39,8 @@ vi.mock('@/platform/lib/data/forks', () => ({
   }),
 }))
 
+import type { ForkLineageNodeApi } from '@/app/(product)/_lib/data/forks'
 import { ForkSyncDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-sync-detail'
-import type { ForkLineageNodeApi } from '@/platform/lib/data/forks'
 
 let container: HTMLDivElement
 let root: Root

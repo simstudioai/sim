@@ -5,8 +5,8 @@ import { Button } from '@sim/emcn/button'
 import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { SourceRow } from '@/app/(product)/_components/search/source-row'
-import type { ChatSource } from '@/platform/lib/data/models/chat'
-import { plural } from '@/platform/shared/plural'
+import type { ChatSource } from '@/app/(product)/_lib/data/models/chat'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 interface MessageSourcesProps {
   sources: readonly ChatSource[]

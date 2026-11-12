@@ -142,7 +142,7 @@ start_realtime() {
 # ready before the app starts so no chat turn can reach a port nothing listens on yet.
 start_scripted_agent() {
   local name=$1 port=$2
-  bun --no-env-file platform/checks/live/support/scripted-agent.ts "$port" \
+  bun --no-env-file scripts/platform-e2e/live/support/scripted-agent.ts "$port" \
     > "$report_dir/$name-agent.log" 2>&1 &
   agent_pid=$!
   wait_ready "$agent_pid" "http://127.0.0.1:$port/health" 'scripted agent'

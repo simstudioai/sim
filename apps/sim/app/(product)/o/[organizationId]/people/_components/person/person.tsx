@@ -8,20 +8,20 @@ import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import Link from 'next/link'
-import { ProfileUnavailable } from '@/app/(product)/o/[organizationId]/people/_components/people-page/profile-unavailable'
-import styles from '@/app/(product)/o/[organizationId]/people/_components/person/person.module.css'
-import { PersonModal } from '@/app/(product)/o/[organizationId]/people/_components/person/person-modal'
-import { PersonIdentity } from '@/app/(product)/o/[organizationId]/people/_components/person-identity/person-identity'
-import { useMinuteClock } from '@/platform/lib/data/clock'
-import { usePeoplePath, usePeopleViewer, usePersonProfile } from '@/platform/lib/data/people'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
+import { usePeoplePath, usePeopleViewer, usePersonProfile } from '@/app/(product)/_lib/data/people'
 import {
   type Person,
   type PersonSummary,
   personHref,
   SYNC_SOURCE_NAMES,
-} from '@/platform/shared/people'
-import { isRefusal } from '@/platform/shared/query-view'
-import { formatCalendarDate } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/shared/people'
+import { isRefusal } from '@/app/(product)/_lib/shared/query-view'
+import { formatCalendarDate } from '@/app/(product)/_lib/shared/time'
+import { ProfileUnavailable } from '@/app/(product)/o/[organizationId]/people/_components/people-page/profile-unavailable'
+import styles from '@/app/(product)/o/[organizationId]/people/_components/person/person.module.css'
+import { PersonModal } from '@/app/(product)/o/[organizationId]/people/_components/person/person-modal'
+import { PersonIdentity } from '@/app/(product)/o/[organizationId]/people/_components/person-identity/person-identity'
 
 const NOT_PROVIDED = 'Not provided'
 

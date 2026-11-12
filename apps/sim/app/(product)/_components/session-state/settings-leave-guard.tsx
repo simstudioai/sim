@@ -1,7 +1,7 @@
 'use client'
 
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { useSettingsLeaveGuard } from '@/platform/lib/data/settings-guard'
+import { useSettingsLeaveGuard } from '@/app/(product)/_lib/data/settings-guard'
 
 /** One discard dialog for every Settings editor that registers an unsaved draft. */
 export function SettingsLeaveGuard() {

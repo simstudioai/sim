@@ -3,7 +3,7 @@ description: Shareable client view-state lives in the URL via nuqs
 paths:
   - "apps/sim/app/**/*.tsx"
   - "apps/sim/app/(product)/**/*.ts"
-  - "apps/sim/platform/lib/**/*.ts"
+  - "apps/sim/app/(product)/_lib/**/*.ts"
   - "apps/sim/ee/**"
   - "apps/sim/hooks/**"
   - "apps/sim/stores/**"
@@ -14,7 +14,7 @@ paths:
 
 # URL / Query-Param State (nuqs)
 
-URL query state is managed with [`nuqs`](https://nuqs.dev). Each React tree mounts one `NuqsAdapter`, at its root: `apps/sim/app/_shell/site-root-layout.tsx` for the site, landing, auth and interface roots; `LiveProviders` (`apps/sim/platform/lib/data/providers.tsx`) for live Platform routes; and, for fixture sessions, which never mount `LiveProviders`, the fixture provider (`apps/sim/platform/lib/data/settings-providers.tsx`) or the fixture route component that renders the example page (`issues-route.tsx`, `logs-route.tsx`). A feature component reads URL state under the adapter its root already provides. This rule is the source of truth for *what* belongs in the URL and *how* to wire it.
+URL query state is managed with [`nuqs`](https://nuqs.dev). Each React tree mounts one `NuqsAdapter`, at its root: `apps/sim/app/_shell/site-root-layout.tsx` for the site, landing, auth and interface roots; `LiveProviders` (`apps/sim/app/(product)/_lib/data/providers.tsx`) for live Platform routes; and, for fixture sessions, which never mount `LiveProviders`, the fixture provider (`apps/sim/app/(product)/_lib/data/settings-providers.tsx`) or the fixture route component that renders the example page (`issues-route.tsx`, `logs-route.tsx`). A feature component reads URL state under the adapter its root already provides. This rule is the source of truth for *what* belongs in the URL and *how* to wire it.
 
 ## Decision framework — where does this state live?
 
@@ -140,7 +140,7 @@ If a client param must be re-read server-side after a change, set `shallow: fals
 
 `useQueryState`/`useQueryStates` read `useSearchParams` internally, so any client component using them must sit under a `<Suspense>` boundary (Next.js requirement).
 
-**Platform product routes** (`app/(product)/**`) have no `loading.tsx` and paint nothing while loading: the shell's unkeyed `<Suspense fallback={null}>` around the page keeps the current page on screen through a client navigation, and a lazily loaded part sits in its own `<Suspense fallback={null}>` inside the page's chrome (`apps/sim/platform/AGENTS.md`).
+**Platform product routes** (`app/(product)/**`) have no `loading.tsx` and paint nothing while loading: the shell's unkeyed `<Suspense fallback={null}>` around the page keeps the current page on screen through a client navigation, and a lazily loaded part sits in its own `<Suspense fallback={null}>` inside the page's chrome (`apps/sim/app/(product)/AGENTS.md`).
 
 **Every other route**: wrap the page entry with a real-chrome fallback so a suspend never flashes a blank frame. Never `fallback={null}` on a page entry. The route's co-located `loading.tsx` default export, or the section's loading view, *is* the correct fallback — one skeleton serves both the route-level navigation transition (which Next renders automatically) and the in-page suspend (which this boundary renders). If the segment has no `loading.tsx`, add one; the route transition needs it anyway. Import it absolutely (`sim-imports.md`):
 
@@ -250,7 +250,7 @@ const [skillId, setSkillId] = useQueryState(skillIdParam.key, {
 const editingSkill = skillId ? (skills.find((s) => s.id === skillId) ?? null) : null
 ```
 
-Open the panel/modal only when the id **resolves to a loaded entity** — never gate on the raw param alone, or a dead/stale id (deleted entity, old bookmark) renders a broken detail view and a still-loading list flashes one. A dead id simply falls back to the list; the lingering param is harmless. Because this reads `useSearchParams` it needs a **Suspense** boundary on the page (see "Suspense boundary" above). A separate "create new" flow has no id and stays in local `useState`, except in Platform Settings, where a section opens its record and create sub-views through `useSettingsSubview` (`apps/sim/platform/lib/data/settings-subview.ts`), which keeps both in the URL with this push/replace convention.
+Open the panel/modal only when the id **resolves to a loaded entity** — never gate on the raw param alone, or a dead/stale id (deleted entity, old bookmark) renders a broken detail view and a still-loading list flashes one. A dead id simply falls back to the list; the lingering param is harmless. Because this reads `useSearchParams` it needs a **Suspense** boundary on the page (see "Suspense boundary" above). A separate "create new" flow has no id and stays in local `useState`, except in Platform Settings, where a section opens its record and create sub-views through `useSettingsSubview` (`apps/sim/app/(product)/_lib/data/settings-subview.ts`), which keeps both in the URL with this push/replace convention.
 
 **Close with `replace`, open with `push`.** Opening pushed a history entry; closing must not push another. Close via the setter's per-call options — `setSkillId(null, { history: 'replace' })` — so Back from the list leaves the page instead of reopening the detail (see `mcp-section.tsx`, `custom-blocks-section.tsx`, `forks-section.tsx`). Secondary params scoped to the detail view (e.g. its active tab, `server-tab`) are cleared in the same close handler with their own setter — nuqs batches same-tick writes into one URL update.
 

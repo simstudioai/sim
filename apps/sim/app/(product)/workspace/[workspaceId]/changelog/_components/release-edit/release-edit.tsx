@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
-import { type ReleaseFields, useReleaseEdit } from '@/platform/lib/data/changelog'
+import { type ReleaseFields, useReleaseEdit } from '@/app/(product)/_lib/data/changelog'
 
 interface ReleaseEditProps {
   workspaceId: string

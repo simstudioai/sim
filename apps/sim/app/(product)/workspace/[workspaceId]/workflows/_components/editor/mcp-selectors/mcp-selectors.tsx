@@ -3,22 +3,22 @@
 import { useMemo } from 'react'
 import { Icon } from '@sim/emcn/icon'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-selectors/mcp-selectors.module.css'
 import {
   type SubBlockConfig,
   useMcpBlockConfig,
   useSubBlockValue,
   useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   createMcpToolOutputSnapshot,
   getMcpTargetOptions,
   MCP_TOOL_OUTPUT_SCHEMA_SUBBLOCK,
   useMcpToolServers,
   useMcpTools,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-selectors/mcp-selectors.module.css'
 
 interface McpServerSelectorProps {
   blockId: string

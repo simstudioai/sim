@@ -6,13 +6,13 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import {
   type SelectorKey,
   useConnectorSelector,
-} from '@/platform/lib/data/knowledge/connector-selectors'
+} from '@/app/(product)/_lib/data/knowledge/connector-selectors'
 import type {
   ConfigFieldMap,
   ConfigFieldValue,
   ConnectorConfigField,
   SourceSelectionLabel,
-} from '@/platform/lib/data/knowledge/connectors'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 
 interface ConnectorSelectorFieldProps {
   field: ConnectorConfigField & { selectorKey: SelectorKey }

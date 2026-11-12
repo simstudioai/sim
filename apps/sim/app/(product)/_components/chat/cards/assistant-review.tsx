@@ -14,7 +14,7 @@ import type {
   AssistantReceipt,
   AssistantReviewAction,
   AssistantReviewField,
-} from '@/platform/lib/data/models/chat'
+} from '@/app/(product)/_lib/data/models/chat'
 
 type Edits = Record<string, Record<string, string>>
 type Decision = 'allow' | 'skip'

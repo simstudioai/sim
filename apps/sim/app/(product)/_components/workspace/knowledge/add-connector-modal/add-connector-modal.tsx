@@ -33,7 +33,7 @@ import {
   getCanonicalScopesForProvider,
   SYNC_INTERVALS,
   useAddConnectorForm,
-} from '@/platform/lib/data/knowledge/connectors'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 
 const CONNECT_NEW = '__connect_new__'
 const ADD_SERVICE_ACCOUNT = '__service_account__'

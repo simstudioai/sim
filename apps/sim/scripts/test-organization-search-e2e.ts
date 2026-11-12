@@ -15,7 +15,7 @@ import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
 import { type CreateEventInput, createEvent } from '@/lib/mothership/request/session/event'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { waitUntilHydrated } from '@/platform/checks/test'
+import { waitUntilHydrated } from '@/scripts/platform-e2e/test'
 
 /**
  * Runs against a local app and disposable PostgreSQL with member Search and Access Control enabled.

@@ -17,8 +17,6 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { CreateApiKeyModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 import {
   type ApiKey,
   createLogger,
@@ -28,9 +26,11 @@ import {
   useSettingsSearch,
   useUpdateWorkspaceApiKeySettings,
   useUserPermissionConfig,
-} from '@/platform/lib/data/api-keys'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
-import { formatInstantDate } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/api-keys'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
+import { CreateApiKeyModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 
 const logger = createLogger('ApiKeysSection')
 

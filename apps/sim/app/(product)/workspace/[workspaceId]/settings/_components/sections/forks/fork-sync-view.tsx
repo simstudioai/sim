@@ -6,10 +6,6 @@ import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { CheckboxTree } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
-import { MappingKind } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-mappings'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
-import { copyKindNode } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/resource-nodes'
 import {
   buildWebhookTriggerUrl,
   type ForkCopyableUnmapped,
@@ -18,7 +14,11 @@ import {
   type ForkTriggerMapping,
   forkBlockerResolution,
   forkSyncBlockerReasonFor,
-} from '@/platform/lib/data/forks'
+} from '@/app/(product)/_lib/data/forks'
+import { CheckboxTree } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
+import { MappingKind } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-mappings'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
+import { copyKindNode } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/resource-nodes'
 
 /** Copyable kinds in the fork picker's order and labels; files nest by folder. */
 const COPYABLE_KIND_SECTIONS: ReadonlyArray<{

@@ -3,8 +3,8 @@ import { notFound } from 'next/navigation'
 import {
   readWorkspacePlanManager,
   redirectLegacyWorkspaceUrl,
-} from '@/platform/lib/data/legacy-redirects'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
+} from '@/app/(product)/_lib/data/legacy-redirects'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
 
 /**
  * Plans belong to the organization's billing, so the usage limit that sent the viewer here goes

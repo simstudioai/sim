@@ -71,7 +71,7 @@ import {
   useUserPermissionsContext,
   useWorkflowStore,
   type WorkflowBlockProps,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const EMBED_SCALE = 0.78
 const EMBED_INVERSE_SCALE = `${(1 / EMBED_SCALE) * 100}%`

@@ -1,5 +1,5 @@
+import type { ActiveSearchTarget } from '@/app/(product)/_lib/data/workflow-editor'
 import type { WorkflowSearchTextHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
-import type { ActiveSearchTarget } from '@/platform/lib/data/workflow-editor'
 
 interface ActiveSearchHighlightOptions {
   activeSearchTarget?: ActiveSearchTarget | null

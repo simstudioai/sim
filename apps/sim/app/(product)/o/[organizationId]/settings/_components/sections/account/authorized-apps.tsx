@@ -7,7 +7,7 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
-import { useAuthorizedAppsList } from '@/platform/shared/account'
+import { useAuthorizedAppsList } from '@/app/(product)/_lib/shared/account'
 
 const TITLE = 'Authorized apps'
 const COLUMNS = [

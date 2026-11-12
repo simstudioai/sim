@@ -9,6 +9,26 @@ import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
+import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
+import type {
+  IntegrationCenterData,
+  IntegrationPerson,
+  IntegrationResource,
+} from '@/app/(product)/_lib/integrations/center-model'
+import { validCredentialMembers } from '@/app/(product)/_lib/integrations/credential-access'
+import type {
+  CredentialConnection,
+  IntegrationCredential,
+} from '@/app/(product)/_lib/integrations/credential-model'
+import {
+  clearCredentialView,
+  credentialParams,
+} from '@/app/(product)/_lib/integrations/credential-navigation'
+import type { OrganizationIntegration } from '@/app/(product)/_lib/integrations/fixture-model'
+import {
+  type ManualCredential,
+  manualCredentialAccess,
+} from '@/app/(product)/_lib/integrations/manual-secret'
 import { CredentialConnect } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-connect/credential-connect'
 import type { CredentialDraft } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-connect/types'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
@@ -20,26 +40,6 @@ import { IntegrationUsage } from '@/app/(product)/o/[organizationId]/integration
 import { ManualCredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/manual-credential-detail/manual-credential-detail'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
 import { ResourceEditor } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-editor/resource-editor'
-import type { IntegrationCatalogEntry } from '@/platform/lib/integrations/catalog-model'
-import type {
-  IntegrationCenterData,
-  IntegrationPerson,
-  IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
-import { validCredentialMembers } from '@/platform/lib/integrations/credential-access'
-import type {
-  CredentialConnection,
-  IntegrationCredential,
-} from '@/platform/lib/integrations/credential-model'
-import {
-  clearCredentialView,
-  credentialParams,
-} from '@/platform/lib/integrations/credential-navigation'
-import type { OrganizationIntegration } from '@/platform/lib/integrations/fixture-model'
-import {
-  type ManualCredential,
-  manualCredentialAccess,
-} from '@/platform/lib/integrations/manual-secret'
 
 interface IntegrationDetailsProps {
   integration: OrganizationIntegration

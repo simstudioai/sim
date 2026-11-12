@@ -48,17 +48,17 @@ import {
   useRevealedRecord,
   useRevealRow,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import styles from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list.module.css'
-import { platformHref } from '@/platform/lib/navigation'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import type { RunSummary, TabWorkspace } from '@/app/(product)/_lib/shared/workspace-records'
 import {
   RUN_PERIODS,
   RUN_SORTS,
   RUN_STATUSES,
   runListParams,
   serializeRunList,
-} from '@/platform/lib/workspace-views'
-import { formatRelativeTime } from '@/platform/shared/time'
-import type { RunSummary, TabWorkspace } from '@/platform/shared/workspace-records'
+} from '@/app/(product)/_lib/workspace-views'
+import styles from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list.module.css'
 
 const SORT_LABEL: Record<(typeof RUN_SORTS)[number], string> = {
   newest: 'Started newest first',

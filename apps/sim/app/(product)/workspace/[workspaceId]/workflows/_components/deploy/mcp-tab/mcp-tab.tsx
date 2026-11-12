@@ -6,13 +6,13 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { InlineNotice } from '@sim/emcn/status'
-import type { McpToolForm } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/use-mcp-tool'
-import { ParameterDescriptions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/parameter-descriptions/parameter-descriptions'
 import {
   useWorkflowMcpTools,
   type WorkflowMcpServer,
   type WorkflowMcpTool,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import type { McpToolForm } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/use-mcp-tool'
+import { ParameterDescriptions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/parameter-descriptions/parameter-descriptions'
 
 interface ServerToolQueryProps {
   workspaceId: string

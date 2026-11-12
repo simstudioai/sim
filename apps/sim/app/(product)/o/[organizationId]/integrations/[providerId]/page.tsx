@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 /** A Slack onboarding token rides in the query, so it never leaves in a Referer. */
 export const metadata: Metadata = { title: 'Integrations', referrer: 'no-referrer' }

@@ -356,8 +356,8 @@ describe('CI task attribution through real Turborepo', () => {
   })
   it.each([
     'apps/sim/app/(product)/o/[organizationId]/home/page.tsx',
-    'apps/sim/platform/lib/data/home.ts',
-    'apps/sim/platform/fixtures/index.ts',
+    'apps/sim/app/(product)/_lib/data/home.ts',
+    'apps/sim/app/(product)/_fixtures/index.ts',
     'packages/emcn/src/components/button/button.tsx',
     'packages/emcn/src/components/button/button.module.css',
     'packages/emcn/src/styles/generated/tokens.css',
@@ -378,8 +378,8 @@ describe('CI task attribution through real Turborepo', () => {
     expect(plan.flags).toMatchObject({ build: true, e2e_build: true, integration: true })
   })
   it.each([
-    'apps/sim/platform/checks/live/home.spec.ts',
-    'apps/sim/platform/docs/parity-ledger.md',
+    'apps/sim/scripts/platform-e2e/live/home.spec.ts',
+    'apps/sim/app/(product)/_docs/parity-ledger.md',
     'apps/sim/scripts/platform-live-seed.ts',
   ])('keeps a Platform check or doc edit out of the main app build and its jobs: %s', (file) => {
     const { repo } = fixture()

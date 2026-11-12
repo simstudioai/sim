@@ -8,7 +8,7 @@ import {
   type GenericSecretSource,
   type SecretSourceMode,
   useGenericSecretSourceSetup,
-} from '@/platform/lib/data/search-sources'
+} from '@/app/(product)/_lib/data/search-sources'
 
 export const GENERIC_SECRETS_SOURCE_TYPE = 'generic-secrets'
 export const GENERIC_SECRETS_NAME = 'Generic Secrets'

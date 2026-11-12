@@ -1,9 +1,12 @@
 'use client'
 
 import { FailureNotice } from '@sim/emcn/status'
+import {
+  useToolPermissions,
+  useToolPermissionsSearch,
+} from '@/app/(product)/_lib/data/integrations'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
 import { ToolPermissions } from '@/app/(product)/o/[organizationId]/integrations/_components/tool-permissions/tool-permissions'
-import { useToolPermissions, useToolPermissionsSearch } from '@/platform/lib/data/integrations'
 
 interface ToolPermissionsPanelProps {
   organizationId: string

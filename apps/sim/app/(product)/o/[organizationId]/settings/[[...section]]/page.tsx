@@ -2,11 +2,11 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { decodePathSegments } from '@/lib/navigation/paths'
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { settingsPageTitle } from '@/app/(product)/_lib/data/settings-navigation'
+import { readPreviewPlan, readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 import { LiveSettingsRoute } from '@/app/(product)/o/[organizationId]/settings/_components/live-settings/live-settings-route'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { settingsPageTitle } from '@/platform/lib/data/settings-navigation'
-import { readPreviewPlan, readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
 
 export async function generateMetadata({
   params,
@@ -24,7 +24,7 @@ export default async function Page({
   if (!path) notFound()
   // Inlined at build time, so a normal build carries neither this branch nor the example data.
   if (process.env.SIM_PLATFORM_FIXTURES === '1') {
-    const { loadSettingsFixture } = await import('@/platform/fixtures')
+    const { loadSettingsFixture } = await import('@/app/(product)/_fixtures')
     const fixture = await loadSettingsFixture(
       readScenario(query.state),
       readPreviewPlan(query.plan)
@@ -43,18 +43,18 @@ export default async function Page({
       </Provider>
     )
   }
-  const { readOrganizationSurface } = await import('@/platform/lib/data/surface')
+  const { readOrganizationSurface } = await import('@/app/(product)/_lib/data/surface')
   const surface = await readOrganizationSurface()
   if (surface.status !== 'ok') return null
   const { followProductRoute, productLocation } = await import(
-    '@/platform/lib/data/route-resolution'
+    '@/app/(product)/_lib/data/route-resolution'
   )
   const pathname = surfaceHref(
     surface.organization,
     ['/settings', ...path.map(encodeURIComponent)].join('/')
   )
   await followProductRoute(surface.organization, productLocation(pathname, query))
-  const { prefetchSettingsSection } = await import('@/platform/lib/data/prefetch-settings')
+  const { prefetchSettingsSection } = await import('@/app/(product)/_lib/data/prefetch-settings')
   return (
     <LiveSettingsRoute
       organization={surface.organization}

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Modal } from '@sim/emcn/modal'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { SettingsRow } from '@sim/emcn/settings-section'
-import { LOCK_FIELDS, type TableLocks, useUpdateTableLocks } from '@/platform/lib/data/tables'
+import { LOCK_FIELDS, type TableLocks, useUpdateTableLocks } from '@/app/(product)/_lib/data/tables'
 
 const LOCK_CHOICES = [
   { value: 'deny', label: 'Deny' },

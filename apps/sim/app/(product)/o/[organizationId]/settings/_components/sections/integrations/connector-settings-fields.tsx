@@ -8,6 +8,11 @@ import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
 import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  CONNECTOR_SWITCH_NOTICE,
+  type ConnectorSettingsFieldsProps,
+  useConnectorSettingsFields,
+} from '@/app/(product)/_lib/data/search-sources'
 import { ConnectorAccess } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-access'
 import { ConnectorConfigFields } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-config-fields'
 import { ContentCredentialField } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/content-credential-field'
@@ -16,11 +21,6 @@ import {
   GitLabCsvUploads,
   GitLabTokenTabs,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/gitlab-fields'
-import {
-  CONNECTOR_SWITCH_NOTICE,
-  type ConnectorSettingsFieldsProps,
-  useConnectorSettingsFields,
-} from '@/platform/lib/data/search-sources'
 
 /** The editable settings of an existing Search connection. Stored credentials are never returned. */
 interface OrganizationConnectorSettingsFieldsProps {

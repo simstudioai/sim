@@ -1,4 +1,4 @@
-import type { AdminPreferences, DirectoryUser } from '@/platform/lib/data/admin-model'
+import type { AdminPreferences, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
 
 export interface AdminExample extends AdminPreferences {
   operatorId: string

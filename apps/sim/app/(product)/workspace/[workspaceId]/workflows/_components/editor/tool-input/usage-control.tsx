@@ -2,10 +2,13 @@
 
 import { Button } from '@sim/emcn/button'
 import { Select } from '@sim/emcn/picker/select'
+import type { SubBlockConfig } from '@/app/(product)/_lib/data/workflow-editor'
+import type {
+  CanonicalMode,
+  StoredTool,
+} from '@/app/(product)/_lib/data/workflow-editor/tool-input'
 import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
 import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
-import type { SubBlockConfig } from '@/platform/lib/data/workflow-editor'
-import type { CanonicalMode, StoredTool } from '@/platform/lib/data/workflow-editor/tool-input'
 
 type UsageControlValue = NonNullable<StoredTool['usageControl']>
 

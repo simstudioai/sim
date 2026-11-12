@@ -15,12 +15,12 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import type { AdminConsole, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
 import { AddUserDialog } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/add-user-dialog'
 import {
   ADMIN_PAGE_SIZE,
   useDirectorySearch,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/directory-search'
-import type { AdminConsole, DirectoryUser } from '@/platform/lib/data/admin-model'
 
 type UserAction = 'Ban' | 'Promote' | 'Demote'
 

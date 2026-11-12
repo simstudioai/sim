@@ -1,7 +1,7 @@
 'use client'
 
 import { MenuItem } from '@sim/emcn/menu/action-menu'
-import { useHasPendingInvitations } from '@/platform/lib/data/invitations'
+import { useHasPendingInvitations } from '@/app/(product)/_lib/data/invitations'
 
 interface ViewInvitationsItemProps {
   onOpen: () => void

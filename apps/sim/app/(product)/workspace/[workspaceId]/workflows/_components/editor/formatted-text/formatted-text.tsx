@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { splitWorkflowReferenceSegment } from '@sim/utils/workflow-references'
+import { normalizeWorkflowBlockName } from '@/app/(product)/_lib/data/workflow-editor'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text.module.css'
-import { normalizeWorkflowBlockName } from '@/platform/lib/data/workflow-editor'
 
 interface WorkflowTextRange {
   start: number

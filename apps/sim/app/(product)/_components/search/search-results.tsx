@@ -9,7 +9,7 @@ import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import Link from 'next/link'
 import styles from '@/app/(product)/_components/search/search.module.css'
 import { SourceRow } from '@/app/(product)/_components/search/source-row'
-import type { SearchResultsData } from '@/platform/lib/data/models/search'
+import type { SearchResultsData } from '@/app/(product)/_lib/data/models/search'
 
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return

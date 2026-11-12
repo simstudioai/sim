@@ -17,7 +17,7 @@ import { WorkflowBlockView } from '@/app/(product)/_components/workspace/workflo
 import { CanvasSentenceView } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/canvas-sentence-view'
 import { SubBlockRowView } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/sub-block-row-view'
 import styles from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/workflow-block.module.css'
-import { useChatHandoff } from '@/platform/lib/data/chat-handoff'
+import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -113,7 +113,7 @@ import {
   type WorkflowBlockProps,
   Wrench,
   wouldCreateCycle,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /** Stable empty object to avoid creating new references */
 const EMPTY_SUBBLOCK_VALUES: Record<string, unknown> = {}

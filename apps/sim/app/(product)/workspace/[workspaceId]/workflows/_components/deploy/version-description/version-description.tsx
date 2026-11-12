@@ -7,8 +7,8 @@ import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import {
   useGenerateVersionDescription,
   useUpdateDeploymentVersion,
-} from '@/platform/lib/data/workflow-deploy'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 /** A high cap that only guards against abuse; the message appears only once it is exceeded. */
 const MAX_DESCRIPTION_LENGTH = 50_000

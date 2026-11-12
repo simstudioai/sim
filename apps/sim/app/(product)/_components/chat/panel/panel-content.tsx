@@ -10,8 +10,8 @@ import { WorkspaceList } from '@sim/emcn-platform/workspace-list'
 import { BrowserContent } from '@/app/(product)/_components/chat/panel/browser-content'
 import type { PanelDestination } from '@/app/(product)/_components/chat/panel/chat-panels'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
-import type { PanelData, PanelRecent } from '@/platform/lib/data/models/chat-panel'
-import { formatRelativeTime } from '@/platform/shared/time'
+import type { PanelData, PanelRecent } from '@/app/(product)/_lib/data/models/chat-panel'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
 interface PanelContentProps {
   view: PanelDestination

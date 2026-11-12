@@ -8,10 +8,14 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn } from '@sim/emcn-platform/page-column'
+import { usePeoplePath } from '@/app/(product)/_lib/data/people'
+import {
+  personHref,
+  useDepartmentOptions,
+  usePeopleDirectory,
+} from '@/app/(product)/_lib/shared/people'
 import styles from '@/app/(product)/o/[organizationId]/people/_components/directory/directory.module.css'
 import { PersonIdentity } from '@/app/(product)/o/[organizationId]/people/_components/person-identity/person-identity'
-import { usePeoplePath } from '@/platform/lib/data/people'
-import { personHref, useDepartmentOptions, usePeopleDirectory } from '@/platform/shared/people'
 
 const COLUMNS = [
   { key: 'person', label: 'Person', kind: 'text', primary: true },

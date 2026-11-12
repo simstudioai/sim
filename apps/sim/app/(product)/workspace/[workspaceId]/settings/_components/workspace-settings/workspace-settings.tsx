@@ -16,13 +16,13 @@ import {
   WorkspacePage,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceSummary } from '@/app/(product)/_components/workspace/workspace-session/model'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings/workspace-settings.module.css'
-import { getMyAccessRequestHref } from '@/platform/lib/data/requests'
+import { getMyAccessRequestHref } from '@/app/(product)/_lib/data/requests'
 import {
   useWorkspaceSettings,
   type WorkspaceSettingsKey,
-} from '@/platform/lib/data/workspace-settings'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/workspace-settings'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings/workspace-settings.module.css'
 
 /** Example workspaces have no settings to show: the tab is in place and empty. */
 export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }) {

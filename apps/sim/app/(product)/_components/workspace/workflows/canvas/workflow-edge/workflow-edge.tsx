@@ -19,7 +19,7 @@ import {
   usePanelEditorStore,
   usePanelStore,
   X,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /**
  * Diff state of an edge when comparing two workflow versions. `ghost` is the

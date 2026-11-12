@@ -9,9 +9,9 @@
   },
   "scripts": {
     "dev": "bun run build:cli-runtime && bun run dev:cache:cap && next dev --port 3000",
-    "test:platform:desktop": "playwright test --config platform/checks/desktop/playwright.config.ts",
-    "test:platform:e2e": "playwright test --config platform/checks/playwright.config.ts",
-    "test:platform:live": "playwright test --config platform/checks/live/playwright.config.ts",
+    "test:platform:desktop": "playwright test --config scripts/platform-e2e/desktop/playwright.config.ts",
+    "test:platform:e2e": "playwright test --config scripts/platform-e2e/playwright.config.ts",
+    "test:platform:live": "playwright test --config scripts/platform-e2e/live/playwright.config.ts",
     "dev:capped": "bun run build:cli-runtime && bun run dev:cache:cap && NODE_OPTIONS='--max-old-space-size=4096' next dev --port 3000",
     "dev:cache:cap": "bun run ../../scripts/prune-turbopack-cache.ts",
     "dev:clean": "rm -rf .next/dev/cache",

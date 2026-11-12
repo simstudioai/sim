@@ -33,14 +33,14 @@ import {
 } from '@/app/(product)/_components/workspace/trace-tree/trace-tree'
 import { formatDuration } from '@/app/(product)/_components/workspace/workspace-session/format'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { resolveLogWorkflowId, useLiveRun } from '@/platform/lib/data/logs'
+import { resolveLogWorkflowId, useLiveRun } from '@/app/(product)/_lib/data/logs'
 import {
   formatCreditCost,
   useTroubleshootRun,
   type WorkflowLogRow,
-} from '@/platform/lib/data/tables'
-import { formatTimestamp } from '@/platform/shared/time'
-import type { RunDetail } from '@/platform/shared/workspace-records'
+} from '@/app/(product)/_lib/data/tables'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import type { RunDetail } from '@/app/(product)/_lib/shared/workspace-records'
 
 type LogTab = 'overview' | 'trace'
 

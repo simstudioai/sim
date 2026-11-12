@@ -2,9 +2,9 @@
 
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { workspacePath } from '@/lib/navigation/paths'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import type { ChangelogData } from '@/app/(product)/_lib/shared/workspace-records'
 import { ChangelogFeed } from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-feed/changelog-feed'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import type { ChangelogData } from '@/platform/shared/workspace-records'
 
 interface ChangelogRouteProps {
   data: ChangelogData

@@ -13,7 +13,7 @@ import {
   SSO_POLICY_OPTIONS,
   useOrganizationSsoPolicy,
   useUpdateOrganizationSsoPolicy,
-} from '@/platform/lib/data/sso'
+} from '@/app/(product)/_lib/data/sso'
 
 /**
  * Whether members must sign in through the organization's identity provider. Read when a session is

@@ -14,11 +14,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { MetadataFields } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-server-detail.module.css'
-import {
-  formatTransportLabel,
-  getServerToolsLabel,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/server-status'
 import {
   getIssueBadgeLabel,
   getIssueBadgeVariant,
@@ -27,7 +22,12 @@ import {
   type McpTool,
   type McpToolIssue,
   type StoredMcpTool,
-} from '@/platform/lib/data/mcp'
+} from '@/app/(product)/_lib/data/mcp'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-server-detail.module.css'
+import {
+  formatTransportLabel,
+  getServerToolsLabel,
+} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/server-status'
 
 interface McpServerDetailProps {
   server: McpServer

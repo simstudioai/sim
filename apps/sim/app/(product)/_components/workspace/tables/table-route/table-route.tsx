@@ -49,9 +49,9 @@ import {
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useFolderMap } from '@/platform/lib/data/folders'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useSocket } from '@/platform/lib/data/realtime'
+import { useFolderMap } from '@/app/(product)/_lib/data/folders'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useSocket } from '@/app/(product)/_lib/data/realtime'
 import {
   type BlockedTableAction,
   type ColumnDefinition,
@@ -89,11 +89,11 @@ import {
   useWorkspaceUserPermissions,
   type WorkflowGroup,
   withCellValueFilter,
-} from '@/platform/lib/data/tables'
-import { folderChain } from '@/platform/lib/folder-chain'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/tables'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 /** Blocked-action notices carry a button, so they linger past the default. */
 const BLOCKED_TOAST_MS = 8000

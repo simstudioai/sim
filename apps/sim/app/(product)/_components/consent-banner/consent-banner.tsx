@@ -5,7 +5,7 @@ import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import styles from '@/app/(product)/_components/consent-banner/consent-banner.module.css'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { useConsentBanner } from '@/platform/shared/cookie-consent'
+import { useConsentBanner } from '@/app/(product)/_lib/shared/cookie-consent'
 
 /**
  * Hosted cookie consent on the product root: a non-modal card docked opposite the notification tray

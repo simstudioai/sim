@@ -5,15 +5,15 @@ import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { MothershipByok } from '@/app/(product)/o/[organizationId]/settings/_components/sections/mothership/mothership-byok'
-import { MothershipLicenses } from '@/app/(product)/o/[organizationId]/settings/_components/sections/mothership/mothership-licenses'
-import { MothershipOverview } from '@/app/(product)/o/[organizationId]/settings/_components/sections/mothership/mothership-overview'
 import {
   MOTHERSHIP_ENVIRONMENTS,
   MOTHERSHIP_VIEWS,
   useMothershipView,
-} from '@/platform/lib/data/mothership-admin'
-import { useFixtureSettingsActions } from '@/platform/lib/data/settings-providers'
+} from '@/app/(product)/_lib/data/mothership-admin'
+import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
+import { MothershipByok } from '@/app/(product)/o/[organizationId]/settings/_components/sections/mothership/mothership-byok'
+import { MothershipLicenses } from '@/app/(product)/o/[organizationId]/settings/_components/sections/mothership/mothership-licenses'
+import { MothershipOverview } from '@/app/(product)/o/[organizationId]/settings/_components/sections/mothership/mothership-overview'
 
 interface MothershipPanelProps {
   referenceTime: number

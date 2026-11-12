@@ -15,7 +15,7 @@ import {
   SLASH_TOKEN,
   triggerAt,
 } from '@/app/(product)/_components/composer/reference-text'
-import type { ComposerController } from '@/platform/lib/data/models/composer'
+import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'
 
 export function useComposerReferences(composer: ComposerController) {
   const editor = useRef<HTMLTextAreaElement>(null)

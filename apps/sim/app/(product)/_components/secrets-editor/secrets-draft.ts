@@ -6,7 +6,7 @@ import {
   parseValidEnvVars,
   setRecordValue,
   type UIEnvironmentVariable,
-} from '@/platform/lib/data/secrets'
+} from '@/app/(product)/_lib/data/secrets'
 
 /** Saved variables as edited, and the new rows not yet part of them. */
 export interface SecretsDraft {

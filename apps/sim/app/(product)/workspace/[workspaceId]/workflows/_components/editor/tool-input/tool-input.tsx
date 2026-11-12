@@ -6,36 +6,6 @@ import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
-  type McpServerFormConfig,
-  McpServerFormModal,
-} from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
-import {
-  ActiveSearchTargetProvider,
-  useActiveSearchTarget,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
-import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import { ItemCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
-import { McpOperationPolicyEditor } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-operation-policy/mcp-operation-policy'
-import type { CanonicalToggle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import {
-  CustomToolModal,
-  type SavedCustomTool,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/custom-tool-modal'
-import {
-  McpIssueBadge,
-  WorkflowDeployBadge,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-badges'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-input.module.css'
-import { ToolMark } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-mark'
-import { ToolParam } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-param'
-import {
-  ToolPicker,
-  type ToolPickerGroup,
-  type ToolPickerItem,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-picker'
-import { ToolUsageControl } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/usage-control'
-import {
   type ActiveSearchTarget,
   type BlockConfig,
   buildCanonicalIndex,
@@ -49,7 +19,7 @@ import {
   useSubBlockValue,
   useWorkflowScope,
   useWorkflowStore,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   ADVANCED_MCP_SERVER_TOOL_SCHEMA,
   buildAgentToolUsageControlCanonicalKey,
@@ -104,8 +74,38 @@ import {
   useWorkflows,
   useWorkspaceCredential,
   getMcpToolIssue as validateMcpTool,
-} from '@/platform/lib/data/workflow-editor/tool-input'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/workflow-editor/tool-input'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import {
+  type McpServerFormConfig,
+  McpServerFormModal,
+} from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
+import {
+  ActiveSearchTargetProvider,
+  useActiveSearchTarget,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
+import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import { ItemCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
+import { McpOperationPolicyEditor } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-operation-policy/mcp-operation-policy'
+import type { CanonicalToggle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
+import {
+  CustomToolModal,
+  type SavedCustomTool,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/custom-tool-modal'
+import {
+  McpIssueBadge,
+  WorkflowDeployBadge,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-badges'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-input.module.css'
+import { ToolMark } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-mark'
+import { ToolParam } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-param'
+import {
+  ToolPicker,
+  type ToolPickerGroup,
+  type ToolPickerItem,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-picker'
+import { ToolUsageControl } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/usage-control'
 
 const UNSUPPORTED_CUSTOM_TOOL_MESSAGE = 'Custom tools are not supported by this block yet'
 const UNSUPPORTED_MCP_TOOL_MESSAGE = 'MCP tools are not supported by this block yet'

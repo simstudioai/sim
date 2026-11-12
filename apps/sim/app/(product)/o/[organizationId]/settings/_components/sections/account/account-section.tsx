@@ -7,11 +7,11 @@ import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import Link from 'next/link'
 import { toast } from '@/lib/toast/sink'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { signOutAndLeave } from '@/app/(product)/_lib/data/session'
+import { useAccountEmail, useResetPasswordAction } from '@/app/(product)/_lib/shared/account'
 import { AuthorizedApps } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/authorized-apps'
 import { DeleteAccount } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/delete-account'
 import { OrganizationAccounts } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/organization-accounts'
-import { signOutAndLeave } from '@/platform/lib/data/session'
-import { useAccountEmail, useResetPasswordAction } from '@/platform/shared/account'
 
 interface AccountSettingsRowsProps {
   /** Leaves Reset password, Sign out and Delete account unavailable, where nothing could run them. */

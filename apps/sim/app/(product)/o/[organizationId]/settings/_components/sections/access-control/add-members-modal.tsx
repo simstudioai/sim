@@ -9,8 +9,8 @@ import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useOrganizationRoster } from '@/app/(product)/_lib/data/access-control'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows.module.css'
-import { useOrganizationRoster } from '@/platform/lib/data/access-control'
 
 interface AddMembersModalProps {
   organizationId: string

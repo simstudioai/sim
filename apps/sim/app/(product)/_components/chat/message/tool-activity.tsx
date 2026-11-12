@@ -12,7 +12,7 @@ import {
   useChatHandlers,
   useChatInteractions,
 } from '@/app/(product)/_components/session/chat-runtime'
-import type { PlatformTool, PlatformToolStatus } from '@/platform/lib/data/models/chat'
+import type { PlatformTool, PlatformToolStatus } from '@/app/(product)/_lib/data/models/chat'
 
 /** Terminal states other than success read beside the row, so a reader never takes them for done. */
 const STATUS_TAG: Partial<

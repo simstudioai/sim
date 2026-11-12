@@ -35,12 +35,6 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
-  ChunkEditor,
-  type ChunkSaveStatus,
-} from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/chunk-editor/chunk-editor'
-import { locateCreatedChunk } from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/chunk-arrival'
-import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.module.css'
-import {
   type ChunkData,
   chunkListParsers,
   chunkSortParams,
@@ -62,10 +56,16 @@ import {
   useUpdateChunk,
   useUpdateDocument,
   useUrlSort,
-} from '@/platform/lib/data/knowledge'
-import { folderChain } from '@/platform/lib/folder-chain'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import {
+  ChunkEditor,
+  type ChunkSaveStatus,
+} from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/chunk-editor/chunk-editor'
+import { locateCreatedChunk } from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/chunk-arrival'
+import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.module.css'
 
 /** Chunk search feels snappier than the shared window, as it does on the legacy page. */
 const SEARCH_DEBOUNCE_MS = 200

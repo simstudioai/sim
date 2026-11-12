@@ -3,12 +3,12 @@ import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { SearchField } from '@sim/emcn/search-field'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/tool-permissions/tool-permissions.module.css'
 import type {
   ToolPermissionChange,
   ToolPermissionsModel,
   ToolPolicy,
-} from '@/platform/shared/integrations'
+} from '@/app/(product)/_lib/shared/integrations'
+import styles from '@/app/(product)/o/[organizationId]/integrations/_components/tool-permissions/tool-permissions.module.css'
 
 const POLICY_LABELS: Record<ToolPolicy, string> = { allow: 'Allow', ask: 'Ask', block: 'Block' }
 const POLICIES = ['allow', 'ask', 'block'] as const

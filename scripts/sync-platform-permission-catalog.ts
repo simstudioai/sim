@@ -7,14 +7,14 @@ import { formatGeneratedSource } from './format-generated-source'
 /** Generate the static example with the same projection as the live permission-group editor. */
 const file = resolve(
   import.meta.dir,
-  '../apps/sim/platform/fixtures/settings/permission-catalog.generated.json'
+  '../apps/sim/app/(product)/_fixtures/settings/permission-catalog.generated.json'
 )
 const catalog = projectPermissionGroupCatalog(getAccessControlBlockUniverse())
 const output = formatGeneratedSource(JSON.stringify(catalog), file, resolve(import.meta.dir, '..'))
 if (process.argv.includes('--check')) {
   if (readFileSync(file, 'utf8') !== output) {
     console.error(
-      '✗ apps/sim/platform/fixtures/settings/permission-catalog.generated.json is stale: run `bun run scripts/sync-platform-permission-catalog.ts`'
+      '✗ apps/sim/app/(product)/_fixtures/settings/permission-catalog.generated.json is stale: run `bun run scripts/sync-platform-permission-catalog.ts`'
     )
     process.exit(1)
   }

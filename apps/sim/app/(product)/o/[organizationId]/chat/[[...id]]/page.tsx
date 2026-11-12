@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import { readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 export const metadata: Metadata = { title: 'Chat' }
 

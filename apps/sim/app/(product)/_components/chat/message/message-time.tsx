@@ -1,4 +1,4 @@
-import { formatClockTime } from '@/platform/shared/time'
+import { formatClockTime } from '@/app/(product)/_lib/shared/time'
 
 interface MessageTimeProps {
   sentAt: number

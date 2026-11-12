@@ -53,7 +53,7 @@ import {
   WORKFLOW_SOURCE_HANDLE_ID,
   WORKFLOW_TARGET_HANDLE_ID,
   type WorkflowMetadata,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /** Execution status for blocks in preview mode */
 type ExecutionStatus = 'success' | 'error' | 'not-executed'

@@ -17,8 +17,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => nextNavigationMock)
 
+import { useSettingsDirtyStore } from '@/app/(product)/_lib/data/settings-guard'
 import { ForkSyncDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-sync-detail'
-import { useSettingsDirtyStore } from '@/platform/lib/data/settings-guard'
 
 const PARENT = { id: 'parent-a', name: 'Parent', organizationId: null, viewerAccessible: true }
 

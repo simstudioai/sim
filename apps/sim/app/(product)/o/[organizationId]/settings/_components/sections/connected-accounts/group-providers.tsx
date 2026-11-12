@@ -21,13 +21,13 @@ import {
 import type {
   CredentialGroupActions,
   DatabricksDraft,
-} from '@/platform/lib/data/credential-group-actions'
+} from '@/app/(product)/_lib/data/credential-group-actions'
 import {
   type CredentialGroupsData,
   type CredentialProvider,
   credentialProviderIconId,
   type DatabricksConfiguration,
-} from '@/platform/lib/data/models/connected-accounts'
+} from '@/app/(product)/_lib/data/models/connected-accounts'
 
 interface GroupProvidersProps {
   data: CredentialGroupsData

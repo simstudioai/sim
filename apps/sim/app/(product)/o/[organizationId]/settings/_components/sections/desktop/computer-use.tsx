@@ -12,7 +12,7 @@ import {
   useApprovedApps,
   type useComputerUseStatus,
   useRevokeApp,
-} from '@/platform/lib/data/desktop'
+} from '@/app/(product)/_lib/data/desktop'
 
 type ComputerUseState = ReturnType<typeof useComputerUseStatus>
 

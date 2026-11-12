@@ -39,7 +39,7 @@ import {
   useConnectorActions,
   useConnectorList,
   useConnectorSettingsForm,
-} from '@/platform/lib/data/knowledge/connectors'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 
 type Tab = 'settings' | 'documents' | 'history'
 

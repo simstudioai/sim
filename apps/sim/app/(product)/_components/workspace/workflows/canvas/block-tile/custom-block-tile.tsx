@@ -7,7 +7,7 @@ import {
   Box,
   CUSTOM_BLOCK_IMAGE_TILE_COLOR,
   CUSTOM_BLOCK_TILE_COLOR,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /** Distinct custom-block images a session keeps components for; an evicted one is rebuilt on use. */
 const MAX_IMAGE_ICONS = 500

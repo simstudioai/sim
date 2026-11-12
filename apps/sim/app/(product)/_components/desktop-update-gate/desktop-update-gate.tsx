@@ -5,7 +5,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { InlineNotice } from '@sim/emcn/status'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
 import styles from '@/app/(product)/_components/desktop-update-gate/desktop-update-gate.module.css'
-import { useDesktopUpdateGate } from '@/platform/lib/data/desktop'
+import { useDesktopUpdateGate } from '@/app/(product)/_lib/data/desktop'
 
 /**
  * The product root's minimum-shell-version takeover: a desktop shell below the floor gets this

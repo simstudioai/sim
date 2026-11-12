@@ -13,12 +13,12 @@ import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import type { CredentialGroupActions } from '@/platform/lib/data/credential-group-actions'
-import { useCredentialGroupPeopleSearch } from '@/platform/lib/data/credential-group-people'
+import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
+import { useCredentialGroupPeopleSearch } from '@/app/(product)/_lib/data/credential-group-people'
 import type {
   CredentialGroupPeople,
   CredentialGroupPerson,
-} from '@/platform/lib/data/models/connected-accounts'
+} from '@/app/(product)/_lib/data/models/connected-accounts'
 
 interface GroupPeopleProps {
   /** The rows its source has paged in, already matching the search. */

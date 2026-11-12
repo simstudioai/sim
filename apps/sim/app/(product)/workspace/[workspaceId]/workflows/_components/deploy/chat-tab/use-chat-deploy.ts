@@ -17,12 +17,12 @@ import {
   useDeleteChat,
   useIdentifierValidation,
   useUpdateChat,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
 import {
   createLogger,
   useDeploymentShape,
   usePermissionConfig,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const logger = createLogger('ChatDeploy')
 

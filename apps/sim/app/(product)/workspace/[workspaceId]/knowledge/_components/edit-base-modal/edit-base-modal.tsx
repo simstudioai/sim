@@ -8,8 +8,8 @@ import {
   KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH,
   type KnowledgeBaseData,
   useUpdateKnowledgeBase,
-} from '@/platform/lib/data/knowledge'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 interface EditBaseModalProps {
   /** The base being edited; the dialog is open while it is set. */

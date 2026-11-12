@@ -3,11 +3,11 @@ import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import Link from 'next/link'
+import type { useMembers } from '@/app/(product)/_lib/data/members'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/members.module.css'
-import type { useMembers } from '@/platform/lib/data/members'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { plural } from '@/platform/shared/plural'
 
 interface SeatsOverviewProps {
   seats: ReturnType<typeof useMembers>['seats']

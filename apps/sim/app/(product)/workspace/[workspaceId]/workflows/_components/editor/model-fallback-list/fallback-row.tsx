@@ -4,8 +4,6 @@ import type { ComponentType } from 'react'
 import { IconButton } from '@sim/emcn/button'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
-import { RuleCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/model-fallback-list/model-fallback-list.module.css'
 import {
   FALLBACK_TUNING_LABELS,
   type FallbackModelEntry,
@@ -14,7 +12,9 @@ import {
   isWholeEnvVarReference,
   ordinalChoiceLabel,
   type SecretReferenceOption,
-} from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { RuleCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/model-fallback-list/model-fallback-list.module.css'
 
 const EMPTY_FIELD = {}
 

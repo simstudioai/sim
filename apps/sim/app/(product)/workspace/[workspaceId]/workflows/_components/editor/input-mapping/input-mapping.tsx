@@ -3,11 +3,6 @@
 import { useId, useMemo, useState } from 'react'
 import { FieldFrame } from '@sim/emcn/field'
 import { FailureNotice } from '@sim/emcn/status'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
-import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/input-mapping/input-mapping.module.css'
-import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 import {
   resolvePreviewContextValue,
   type SubBlockConfig,
@@ -16,8 +11,13 @@ import {
   useSubBlockInput,
   useSubBlockValue,
   useWorkflowState,
-} from '@/platform/lib/data/workflow-editor'
-import { extractInputFieldsFromBlocks } from '@/platform/lib/data/workflow-editor/structured'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import { extractInputFieldsFromBlocks } from '@/app/(product)/_lib/data/workflow-editor/structured'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
+import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/input-mapping/input-mapping.module.css'
+import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 
 interface InputMappingProps {
   blockId: string

@@ -1,3 +1,7 @@
+import type {
+  CredentialConnection,
+  CredentialField,
+} from '../apps/sim/app/(product)/_lib/integrations/credential-model'
 import {
   getManagedMcpConnector,
   isManagedMcpConnectorId,
@@ -28,10 +32,6 @@ import {
   getScopeDescription,
   getServiceConfigByServiceId,
 } from '../apps/sim/lib/oauth/utils'
-import type {
-  CredentialConnection,
-  CredentialField,
-} from '../apps/sim/platform/lib/integrations/credential-model'
 
 interface CatalogSource {
   type: string

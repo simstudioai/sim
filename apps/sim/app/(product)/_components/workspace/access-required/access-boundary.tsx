@@ -3,7 +3,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useResourceListAccess } from '@/platform/lib/data/folders'
+import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 
 interface AccessBoundaryProps {
   workspaceId: string

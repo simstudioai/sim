@@ -12,7 +12,7 @@ import {
   type ResourceScope,
   type SlackSlashCommandDraft,
   useSlackBotForm,
-} from '@/platform/lib/data/credentials'
+} from '@/app/(product)/_lib/data/credentials'
 
 const CREATE_STEPS = [
   {

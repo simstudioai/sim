@@ -2,7 +2,7 @@ import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { StatusText } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/workspace/logs/run-status/run-status.module.css'
-import type { RunStatus, RunTrigger } from '@/platform/shared/workspace-records'
+import type { RunStatus, RunTrigger } from '@/app/(product)/_lib/shared/workspace-records'
 
 export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
   completed: 'Completed',

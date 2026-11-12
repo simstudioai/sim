@@ -8,9 +8,9 @@ import { usePlotInspection } from '@sim/emcn/chart/use-plot-inspection'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
+import type { ActivityPoint, HomeActivityState } from '@/app/(product)/_lib/shared/home'
+import { DAY_MS, formatCalendarDate } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/activity-chart/activity-chart.module.css'
-import type { ActivityPoint, HomeActivityState } from '@/platform/shared/home'
-import { DAY_MS, formatCalendarDate } from '@/platform/shared/time'
 
 interface HomeActivityChartProps {
   title: string

@@ -20,10 +20,14 @@ import {
   useStore,
 } from '@xyflow/react'
 import Link from 'next/link'
+import { usePeoplePath } from '@/app/(product)/_lib/data/people'
+import {
+  type ChartBranch,
+  type PersonSummary,
+  personHref,
+} from '@/app/(product)/_lib/shared/people'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 import styles from '@/app/(product)/o/[organizationId]/people/_components/org-chart/org-chart.module.css'
-import { usePeoplePath } from '@/platform/lib/data/people'
-import { type ChartBranch, type PersonSummary, personHref } from '@/platform/shared/people'
-import { plural } from '@/platform/shared/plural'
 
 import '@xyflow/react/dist/style.css'
 

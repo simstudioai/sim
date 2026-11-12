@@ -3,7 +3,7 @@
 import { Fragment } from 'react'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
-import { useAwsMarketplaceSubscription } from '@/platform/lib/data/aws-marketplace'
+import { useAwsMarketplaceSubscription } from '@/app/(product)/_lib/data/aws-marketplace'
 
 interface AwsMarketplaceSubscriptionProps {
   /** Null reads the licenses registered to the viewer's own account. */

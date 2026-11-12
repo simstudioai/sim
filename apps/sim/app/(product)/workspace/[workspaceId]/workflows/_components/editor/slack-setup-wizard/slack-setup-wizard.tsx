@@ -7,9 +7,7 @@ import { SecretField } from '@sim/emcn/field/value-fields'
 import { MultiStepModal } from '@sim/emcn/modal'
 import { InlineNotice, StatusText } from '@sim/emcn/status'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
-import { CapabilityCheckbox } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slack-setup-wizard/capability-checkbox'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slack-setup-wizard/slack-setup-wizard.module.css'
-import { useSubBlockValue, useWebhookManagement } from '@/platform/lib/data/workflow-editor'
+import { useSubBlockValue, useWebhookManagement } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   buildSlackAppCreationUrl,
   buildSlackManifest,
@@ -17,7 +15,9 @@ import {
   SLACK_CAPABILITIES,
   type SlackCapabilityGroup,
   useSlackCapabilitySelection,
-} from '@/platform/lib/data/workflow-editor/uploads'
+} from '@/app/(product)/_lib/data/workflow-editor/uploads'
+import { CapabilityCheckbox } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slack-setup-wizard/capability-checkbox'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slack-setup-wizard/slack-setup-wizard.module.css'
 
 const DEFAULT_APP_NAME = 'Sim Workflow Bot'
 

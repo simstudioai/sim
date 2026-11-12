@@ -24,17 +24,7 @@ import {
 } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
 import { SpanInspector } from '@/app/(product)/_components/workspace/span-inspector/span-inspector'
 import { PreviewScope } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/preview-scope'
-import {
-  SubBlock,
-  type SubBlockValues,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import {
-  FrozenWorkflowBlockPreview,
-  WorkflowBlockPreview,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview'
-import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.module.css'
-import { useCodeViewerFeatures } from '@/platform/lib/data/code-viewer'
+import { useCodeViewerFeatures } from '@/app/(product)/_lib/data/code-viewer'
 import {
   type BlockConfig,
   type BlockState,
@@ -48,9 +38,19 @@ import {
   isToolInputOnlySubBlock,
   resolveSnapshotConnections,
   type SnapshotReference,
-} from '@/platform/lib/data/workflow-editor'
-import type { WorkflowState } from '@/platform/lib/data/workflows'
-import type { TracePayload, TraceSpan } from '@/platform/shared/workspace-records'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import type { WorkflowState } from '@/app/(product)/_lib/data/workflows'
+import type { TracePayload, TraceSpan } from '@/app/(product)/_lib/shared/workspace-records'
+import {
+  SubBlock,
+  type SubBlockValues,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
+import {
+  FrozenWorkflowBlockPreview,
+  WorkflowBlockPreview,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview'
+import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.module.css'
 
 const LOOP_TYPES = [
   { value: 'for', label: 'For loop' },

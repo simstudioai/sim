@@ -15,7 +15,7 @@ const reads = vi.hoisted(() => ({
   blockParam: null as string | null,
   blocks: { data: [] as unknown[] | undefined, isPending: false, isPlaceholderData: false },
 }))
-vi.mock('@/platform/lib/data/settings-subview', () => ({
+vi.mock('@/app/(product)/_lib/data/settings-subview', () => ({
   useSettingsSubview: () => ({
     id: reads.blockParam,
     creating: false,
@@ -25,10 +25,10 @@ vi.mock('@/platform/lib/data/settings-subview', () => ({
     showCreated: vi.fn(),
   }),
 }))
-vi.mock('@/platform/lib/data/workspace-settings', () => ({
+vi.mock('@/app/(product)/_lib/data/workspace-settings', () => ({
   useWorkspaceSettingsSection: () => ({ canMutate: true, hostContext: null }),
 }))
-vi.mock('@/platform/lib/data/custom-blocks', () => ({
+vi.mock('@/app/(product)/_lib/data/custom-blocks', () => ({
   customBlockIdParam: { key: 'custom-block-id' },
   useCanPublishCustomBlock: () => ({ isPending: false, data: true }),
   useCustomBlocks: () => ({

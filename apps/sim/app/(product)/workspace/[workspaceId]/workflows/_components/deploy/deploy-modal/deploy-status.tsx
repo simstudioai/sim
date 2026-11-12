@@ -1,7 +1,7 @@
 'use client'
 
 import { InlineNotice } from '@sim/emcn/status'
-import type { DeploymentOperationSummary } from '@/platform/lib/data/workflow-deploy'
+import type { DeploymentOperationSummary } from '@/app/(product)/_lib/data/workflow-deploy'
 
 interface DeployStatusProps {
   isDeployed: boolean

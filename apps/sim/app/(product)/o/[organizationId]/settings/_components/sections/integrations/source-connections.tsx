@@ -24,6 +24,7 @@ import {
   ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 import {
   type SearchSource,
@@ -32,7 +33,6 @@ import {
   sourceDescription,
   sourceTypeMeta,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
 
 interface SharedProps {
   source: SearchSource

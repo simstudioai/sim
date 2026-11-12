@@ -11,7 +11,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/toast/sink'
 import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   connectorDisplayName,
   defaultLiveSearchPolicy,
@@ -23,8 +23,8 @@ import {
   serializeSearchSetup,
   useSearchPolicySave,
   useServiceAccountConnections,
-} from '@/platform/lib/data/search-sources'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/search-sources'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 interface PolicyModalProps {
   organizationId: string

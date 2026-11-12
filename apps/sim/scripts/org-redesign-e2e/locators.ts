@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Locator, Page, Request } from '@playwright/test'
-import { waitUntilHydrated } from '@/platform/checks/test'
 import { expect } from '@/scripts/org-redesign-e2e/harness'
+import { waitUntilHydrated } from '@/scripts/platform-e2e/test'
 
 declare global {
   interface Window {

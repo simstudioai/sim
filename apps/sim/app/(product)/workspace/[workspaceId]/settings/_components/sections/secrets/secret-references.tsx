@@ -17,8 +17,8 @@ import {
   mcpServerIdParam,
   type SecretReferenceResourcePayload,
   useSecretReferences,
-} from '@/platform/lib/data/secrets'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/secrets'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 /**
  * A capped scan that listed nothing is not "not referenced": it stopped early, so silence would

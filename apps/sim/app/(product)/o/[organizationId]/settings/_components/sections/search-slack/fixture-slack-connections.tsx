@@ -1,13 +1,13 @@
 'use client'
 
-import { SlackSetupDialog } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/slack-setup-dialog'
-import { SlackConnections } from '@/app/(product)/o/[organizationId]/settings/_components/sections/search-slack/slack-connections'
-import { useSettingsFixtureDraft } from '@/platform/lib/data/settings-providers'
+import { useSettingsFixtureDraft } from '@/app/(product)/_lib/data/settings-providers'
 import type {
   SlackSearchInstallationView,
   SlackSearchList,
-} from '@/platform/lib/data/settings-slack'
-import type { ManifestView, SetupTarget } from '@/platform/lib/data/slack-search-model'
+} from '@/app/(product)/_lib/data/settings-slack'
+import type { ManifestView, SetupTarget } from '@/app/(product)/_lib/data/slack-search-model'
+import { SlackSetupDialog } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/slack-setup-dialog'
+import { SlackConnections } from '@/app/(product)/o/[organizationId]/settings/_components/sections/search-slack/slack-connections'
 
 interface FixtureSlackConnectionsProps {
   initial: SlackSearchList

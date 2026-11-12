@@ -8,19 +8,19 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
-  BlockToolRow,
-  PermissionBulkSelect,
-  type PermissionControls,
-  StatusFilter,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
-import {
   type AccessRequestTarget,
   type EditorBlock,
   type EditorModel,
   matchesStatusFilter,
   type PermissionStatusFilter,
-} from '@/platform/lib/data/access-control'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/access-control'
+import { compareText } from '@/app/(product)/_lib/shared/time'
+import {
+  BlockToolRow,
+  PermissionBulkSelect,
+  type PermissionControls,
+  StatusFilter,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
 
 interface BlocksTabProps {
   model: EditorModel

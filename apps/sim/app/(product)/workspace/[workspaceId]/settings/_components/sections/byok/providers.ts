@@ -17,7 +17,7 @@ import {
   TypeSafeIcon,
   xAIIcon,
   ZaiIcon,
-} from '@/platform/lib/data/byok'
+} from '@/app/(product)/_lib/data/byok'
 
 interface ByokProvider {
   id: BYOKProviderId

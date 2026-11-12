@@ -51,11 +51,7 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
-import {
-  useWorkflowListOperations,
-  workflowEditorPath,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/operations'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type ResourceFolder,
   SEARCH_DEBOUNCE_MS,
@@ -66,8 +62,8 @@ import {
   useSearchFilterValue,
   useUpdateFolder,
   useUrlSort,
-} from '@/platform/lib/data/folders'
-import { usePinItem, usePinnedIds, useUnpinItem } from '@/platform/lib/data/pins'
+} from '@/app/(product)/_lib/data/folders'
+import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import {
   createCommand,
   createSortParams,
@@ -83,9 +79,13 @@ import {
   useWorkflows,
   useWorkspaceWorkflowsRoom,
   type WorkflowMetadata,
-} from '@/platform/lib/data/workflows'
-import { platformHref } from '@/platform/lib/navigation'
-import { formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflows'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import {
+  useWorkflowListOperations,
+  workflowEditorPath,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/operations'
 
 const ROOT_LABEL = 'Workflows'
 const ROW_MIME = 'application/x-sim-workspace-workflow-rows'

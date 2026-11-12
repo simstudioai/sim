@@ -21,13 +21,13 @@ const seam = vi.hoisted(() => ({
   invitations: {} as Record<string, unknown>,
 }))
 
-vi.mock('@/platform/lib/surface-scope', () => ({
+vi.mock('@/app/(product)/_lib/surface-scope', () => ({
   useSurfaceScope: () => ({ routePrefix: '/o/org' }),
 }))
-vi.mock('@/platform/lib/data/workspace-settings', () => ({
+vi.mock('@/app/(product)/_lib/data/workspace-settings', () => ({
   useWorkspaceSettingsSection: () => ({ hostContext: null, canMutate: true }),
 }))
-vi.mock('@/platform/lib/data/teammates', async (importOriginal) => {
+vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
   const idle = { mutateAsync: vi.fn(), isPending: false }
   return {
     ...(await importOriginal<object>()),

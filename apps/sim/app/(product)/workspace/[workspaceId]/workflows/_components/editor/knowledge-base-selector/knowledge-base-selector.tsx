@@ -5,6 +5,19 @@ import { IconButton } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import {
+  type SubBlockConfig,
+  useFolderMap,
+  useSubBlockValue,
+  useWorkflowScope,
+} from '@/app/(product)/_lib/data/workflow-editor'
+import {
+  collectDuplicateNames,
+  disambiguateLabelByFolder,
+  type KnowledgeBaseData,
+  useKnowledgeBasesList,
+  useSelectedKnowledgeBases,
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import {
@@ -16,19 +29,6 @@ import {
   ItemList,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/knowledge-base-selector/knowledge-base-selector.module.css'
-import {
-  type SubBlockConfig,
-  useFolderMap,
-  useSubBlockValue,
-  useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
-import {
-  collectDuplicateNames,
-  disambiguateLabelByFolder,
-  type KnowledgeBaseData,
-  useKnowledgeBasesList,
-  useSelectedKnowledgeBases,
-} from '@/platform/lib/data/workflow-editor/selectors'
 
 const NO_IDS: string[] = []
 

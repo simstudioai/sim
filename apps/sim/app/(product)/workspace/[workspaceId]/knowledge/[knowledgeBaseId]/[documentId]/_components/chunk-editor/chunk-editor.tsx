@@ -5,7 +5,6 @@ import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { Switch } from '@sim/emcn/switch'
 import { toast } from '@/lib/toast/sink'
 import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
-import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/chunk-editor/chunk-editor.module.css'
 import {
   type ChunkData,
   type DocumentData,
@@ -13,9 +12,10 @@ import {
   useAutosave,
   useCreateChunk,
   useUpdateChunk,
-} from '@/platform/lib/data/knowledge'
-import type * as Tokens from '@/platform/lib/data/knowledge/tokens'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge'
+import type * as Tokens from '@/app/(product)/_lib/data/knowledge/tokens'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/chunk-editor/chunk-editor.module.css'
 
 /** The longest chunk the API accepts. */
 const MAX_CHUNK_LENGTH = 10_000
@@ -121,7 +121,7 @@ export function ChunkEditor({
   useEffect(() => {
     if (!countable || tokenLib) return
     let current = true
-    void import('@/platform/lib/data/knowledge/tokens').then((lib) => {
+    void import('@/app/(product)/_lib/data/knowledge/tokens').then((lib) => {
       if (current) setTokenLib(lib)
     })
     return () => {

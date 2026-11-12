@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { FailureNotice } from '@sim/emcn/status'
 import { type GuardBack, SecretRows } from '@/app/(product)/_components/secrets-editor/secret-rows'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { useGenericSecrets } from '@/platform/lib/data/generic-secrets'
+import { useGenericSecrets } from '@/app/(product)/_lib/data/generic-secrets'
 
 export interface GenericSecretsProps {
   organizationId: string

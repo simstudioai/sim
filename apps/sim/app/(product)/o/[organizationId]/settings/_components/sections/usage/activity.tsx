@@ -9,14 +9,18 @@ import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { Pagination } from '@sim/emcn/pagination'
 import { FailureNotice } from '@sim/emcn/status'
-import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
 import {
   type OrganizationUsageWindowKey,
   useActivityBreakdown,
   useActivitySummary,
   useUsageView,
-} from '@/platform/lib/data/usage'
-import { ACTIVITY_DIMENSIONS, ACTIVITY_SORTS, formatDurationMs } from '@/platform/shared/usage'
+} from '@/app/(product)/_lib/data/usage'
+import {
+  ACTIVITY_DIMENSIONS,
+  ACTIVITY_SORTS,
+  formatDurationMs,
+} from '@/app/(product)/_lib/shared/usage'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
 
 interface ActivityOverviewProps {
   organizationId: string

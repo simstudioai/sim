@@ -7,8 +7,11 @@ import { Pagination } from '@sim/emcn/pagination'
 import { PropertyList } from '@sim/emcn/property-list'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { type MothershipEnv, useMothershipOverview } from '@/platform/lib/data/mothership-admin'
-import { formatTimestamp } from '@/platform/shared/time'
+import {
+  type MothershipEnv,
+  useMothershipOverview,
+} from '@/app/(product)/_lib/data/mothership-admin'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
 
 const USER_COLUMNS = [
   { key: 'user', label: 'User ID', kind: 'text' },

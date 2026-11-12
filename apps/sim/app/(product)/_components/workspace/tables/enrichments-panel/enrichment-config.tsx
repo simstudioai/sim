@@ -26,7 +26,7 @@ import {
   useUpdateWorkflowGroup,
   type WorkflowGroup,
   type WorkflowGroupOutput,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 const INPUT_TYPE_LABEL: Record<EnrichmentDefinition['inputs'][number]['type'], string> = {
   string: 'Text',

@@ -10,6 +10,19 @@ import Link from 'next/link'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ActionRow, DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
+  exportUsageCsv,
+  type UsageBreakdownDimension,
+  useUsageBreakdown,
+  useUsageOverview,
+  useUsageView,
+} from '@/app/(product)/_lib/data/usage'
+import {
+  OVERVIEW_TAB,
+  SECTION_LABELS,
+  topRows,
+  USAGE_TABS,
+} from '@/app/(product)/_lib/shared/usage'
+import {
   type CreditsTarget,
   ManageCreditsModal,
 } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/manage-credits-modal'
@@ -22,14 +35,6 @@ import { UsageConsumers } from '@/app/(product)/o/[organizationId]/settings/_com
 import { UsageCredits } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-credits'
 import { UsageCalendar } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-heatmap'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
-import {
-  exportUsageCsv,
-  type UsageBreakdownDimension,
-  useUsageBreakdown,
-  useUsageOverview,
-  useUsageView,
-} from '@/platform/lib/data/usage'
-import { OVERVIEW_TAB, SECTION_LABELS, topRows, USAGE_TABS } from '@/platform/shared/usage'
 
 export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'organization'>) {
   const organizationId = organization.organization.id

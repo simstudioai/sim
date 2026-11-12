@@ -15,9 +15,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { CreateMcpServerModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import { ServerDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/workflow-mcp-servers/server-detail'
 import {
   createLogger,
   mcpServerIdParam,
@@ -27,10 +24,13 @@ import {
   useSettingsSearch,
   useWorkflowMcpServers,
   type WorkflowMcpServer,
-} from '@/platform/lib/data/mcp'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/mcp'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { CreateMcpServerModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
+import { ServerDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/workflow-mcp-servers/server-detail'
 
 const logger = createLogger('WorkflowMcpServers')
 

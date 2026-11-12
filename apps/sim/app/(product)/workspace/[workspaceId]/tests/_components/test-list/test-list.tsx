@@ -21,15 +21,14 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
-import { TestStatus } from '@/app/(product)/workspace/[workspaceId]/tests/_components/test-status/test-status'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   SEARCH_DEBOUNCE_MS,
   useDebouncedSearchSetter,
   useSearchFilterValue,
   useUrlSort,
   useWorkspaceMembersQuery,
-} from '@/platform/lib/data/folders'
+} from '@/app/(product)/_lib/data/folders'
 import {
   testsParsers,
   testsSortParams,
@@ -38,9 +37,10 @@ import {
   useWorkflowTests,
   useWorkflowTestsAccess,
   type WorkflowTestRecord,
-} from '@/platform/lib/data/workflow-tests'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { formatRelativeTime, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflow-tests'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatRelativeTime, LOCALE } from '@/app/(product)/_lib/shared/time'
+import { TestStatus } from '@/app/(product)/workspace/[workspaceId]/tests/_components/test-status/test-status'
 
 const EMPTY_TESTS: WorkflowTestRecord[] = []
 

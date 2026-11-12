@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Keeps the Platform's parity ledger honest. `apps/sim/platform/docs/org-parity.md` is what the
+ * Keeps the Platform's parity ledger honest. `apps/sim/app/(product)/_docs/org-parity.md` is what the
  * organization rollout is judged on, so a row marked Done has to point at something that exists: a
  * live spec's test by its quoted title, or an integration or unit test file. Anything built on live
  * data without such a check is `Unverified`, and says why. Each (Domain, Capability) pair appears once;
@@ -38,14 +38,14 @@ const HEADERS = new Set([
   'Domain|Capability|Legacy source|Status|Proof or reason',
   'Capability|Legacy source|Status|Proof or reason',
 ])
-const FILE_PROOF = /[\w./-]+\.(?:integration\.ts|test\.tsx?|spec\.ts)/g
+const FILE_PROOF = /[\w./()-]+\.(?:integration\.ts|test\.tsx?|spec\.ts)/g
 const TITLE_PROOF = /"([^"]+)"/g
 /** Text before a quote, or after it, that makes the quote a check's title rather than copy. */
 const PRECEDING_CHECK = /\bby\s*$/
 const FOLLOWING_CHECK =
   /^\s+(?:in `|against\b|(?:covers|needs|opens|pins|proves|reaches|reads|reloads|shows)\b)/
 const HOME_DASHBOARD = `${ORGANIZATION_ROUTES}home/_components/home-dashboard/home-dashboard.tsx`
-const WORKSPACE_NAVIGATION = 'platform/lib/workspace-navigation.ts'
+const WORKSPACE_NAVIGATION = 'app/(product)/_lib/workspace-navigation.ts'
 const SELF_HOSTED_JOB_PROOF = 'in the `live (self-hosted)` job'
 const LIVE_JOBS = ['product', 'self-hosted'] as const
 type LiveJob = (typeof LIVE_JOBS)[number]
@@ -133,7 +133,7 @@ export function liveTestTitles(
 }
 
 function isLiveSpec(file: string): boolean {
-  return file.endsWith('.spec.ts') && file.includes('checks/')
+  return file.endsWith('.spec.ts') && file.includes('platform-e2e/')
 }
 
 /** The string literals `name`'s declaration holds, such as the members of `new Set([...])`. */
@@ -344,7 +344,7 @@ function main() {
       e2eTitles.push(...liveTestTitles(readFileSync(path.join(app, entry), 'utf8'), /^check$/))
     if (!/\.(?:integration\.ts|test\.tsx?|spec\.ts)$/.test(entry)) continue
     testFiles.add(entry)
-    if (entry.startsWith('platform/checks/live/'))
+    if (entry.startsWith('scripts/platform-e2e/live/'))
       liveTitles.push(...liveTestTitles(readFileSync(path.join(app, entry), 'utf8')))
   }
   const read = (file: string) =>
@@ -355,7 +355,7 @@ function main() {
   const job = LIVE_JOBS.find((candidate) => candidate === values.job)
   if (values.job && !job) throw new Error(`--job must be one of ${LIVE_JOBS.join(', ')}`)
   const findings = auditLedger({
-    ledger: readFileSync(path.join(app, 'platform/docs/org-parity.md'), 'utf8'),
+    ledger: readFileSync(path.join(app, 'app/(product)/_docs/org-parity.md'), 'utf8'),
     testFiles,
     liveTitles,
     e2eTitles,

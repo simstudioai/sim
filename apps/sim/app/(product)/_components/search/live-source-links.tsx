@@ -7,8 +7,8 @@ import {
   type SourceActionsProps,
   SourceActionsProvider,
 } from '@/app/(product)/_components/search/source-row'
-import { type LinkDraft, useSourceLinkAction } from '@/platform/lib/data/links'
-import { useOrganization } from '@/platform/lib/data/organization'
+import { type LinkDraft, useSourceLinkAction } from '@/app/(product)/_lib/data/links'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
 
 const OpenEditor = createContext<((draft: LinkDraft) => void) | null>(null)
 

@@ -21,7 +21,7 @@ const WORKSPACE_ID = '3f0c7a52-1b6e-4d2a-9c8f-5e7d1a2b3c4d'
 const idleQuery = { data: [], isFetching: false, isError: false, error: null, refetch: vi.fn() }
 
 /** The block's stored value and workflow, which live in the workflow stores. */
-vi.mock('@/platform/lib/data/workflow-editor', () => ({
+vi.mock('@/app/(product)/_lib/data/workflow-editor', () => ({
   useDependsOnGate: () => ({ depsSatisfied: true, dependsOn: [], dependencyValues: {} }),
   useSubBlockValue: () => [null, vi.fn()],
   useWorkflowRegistry: (select: (state: { activeWorkflowId: string }) => unknown) =>
@@ -29,16 +29,16 @@ vi.mock('@/platform/lib/data/workflow-editor', () => ({
   useWorkflowScope: () => ({ workspaceId: WORKSPACE_ID }),
 }))
 
-vi.mock('@/platform/lib/data/workflow-editor/selectors', async (importActual) => ({
-  ...(await importActual<typeof import('@/platform/lib/data/workflow-editor/selectors')>()),
+vi.mock('@/app/(product)/_lib/data/workflow-editor/selectors', async (importActual) => ({
+  ...(await importActual<typeof import('@/app/(product)/_lib/data/workflow-editor/selectors')>()),
   useOAuthCredentials: () => idleQuery,
   useWorkspaceCredentials: () => idleQuery,
   useWorkspaceCredential: () => ({ data: undefined }),
   useCredentialRefreshTriggers: () => {},
 }))
 
+import type { SubBlockConfig } from '@/app/(product)/_lib/data/workflow-editor'
 import { CredentialSelector } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/credential-selector/credential-selector'
-import type { SubBlockConfig } from '@/platform/lib/data/workflow-editor'
 
 let container: HTMLDivElement
 let root: Root

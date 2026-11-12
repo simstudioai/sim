@@ -5,7 +5,7 @@ import { Input } from '@sim/emcn/field/inputs'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { generateShortId } from '@sim/utils/id'
 import styles from '@/app/(product)/_components/workspace/tables/select-field/select-field.module.css'
-import type { ColumnDefinition, SelectOption } from '@/platform/lib/data/tables'
+import type { ColumnDefinition, SelectOption } from '@/app/(product)/_lib/data/tables'
 
 /** Reads the raw stored option ids from a cell value (single string or array). */
 function toSelectedIds(value: unknown): string[] {

@@ -12,9 +12,9 @@ import { stubResizeObserver } from '@sim/testing/mocks/browser-apis.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useSettingsDirtyStore } from '@/app/(product)/_lib/data/settings-guard'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import SecuritySection from '@/app/(product)/o/[organizationId]/settings/_components/sections/security/security-section'
-import { useSettingsDirtyStore } from '@/platform/lib/data/settings-guard'
 
 const MAX_HOURS = 'Max session lifetime (hours)'
 const SAVED = { isEnterprise: true, configured: { maxSessionHours: 720, idleTimeoutHours: null } }

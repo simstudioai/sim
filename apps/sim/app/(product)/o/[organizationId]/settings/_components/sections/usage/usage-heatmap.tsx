@@ -4,9 +4,9 @@ import { useMemo, useRef, useState } from 'react'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
+import { useUsageCalendar } from '@/app/(product)/_lib/data/usage'
+import { layoutUsageCalendar, type UsageCalendarDay } from '@/app/(product)/_lib/shared/usage'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
-import { useUsageCalendar } from '@/platform/lib/data/usage'
-import { layoutUsageCalendar, type UsageCalendarDay } from '@/platform/shared/usage'
 
 const LEVELS = [0, 1, 2, 3, 4] as const
 const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] as const

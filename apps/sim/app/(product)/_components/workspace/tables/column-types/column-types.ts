@@ -3,7 +3,7 @@ import {
   ALL_COLUMN_TYPES,
   type ColumnDefinition,
   wouldExceedColumnTypeLimit,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 /**
  * A column type a picker offers. `'workflow'` is the virtual entry that spawns a workflow group; the

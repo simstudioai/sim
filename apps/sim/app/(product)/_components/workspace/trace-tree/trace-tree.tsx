@@ -8,7 +8,7 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import styles from '@/app/(product)/_components/workspace/trace-tree/trace-tree.module.css'
-import type { TraceSpan } from '@/platform/shared/workspace-records'
+import type { TraceSpan } from '@/app/(product)/_lib/shared/workspace-records'
 
 /** A step's timing paint, from its family or provider; a failure takes precedence. */
 export type TracePaint =

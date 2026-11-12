@@ -20,8 +20,8 @@ import {
   useSaveDocumentTagDefinitions,
   useTagDefinitionsQuery,
   useUpdateDocumentTags,
-} from '@/platform/lib/data/knowledge'
-import { formatCalendarDate } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge'
+import { formatCalendarDate } from '@/app/(product)/_lib/shared/time'
 
 interface DocumentTag {
   slot: string

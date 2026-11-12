@@ -3,15 +3,15 @@
 import { IconButton } from '@sim/emcn/button'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
-import { RuleCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
-import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
-import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import type { ActiveSearchTarget } from '@/platform/lib/data/workflow-editor'
+import type { ActiveSearchTarget } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type ColumnOption,
   SORT_DIRECTION_OPTIONS,
   type SortRule,
-} from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { RuleCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
+import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
+import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 
 const EMPTY_FIELD = {}
 

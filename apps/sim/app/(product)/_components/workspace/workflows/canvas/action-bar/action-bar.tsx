@@ -41,7 +41,7 @@ import {
   useWorkflowRegistry,
   useWorkflowStore,
   validateTriggerPaste,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const DEFAULT_DUPLICATE_OFFSET = { x: 50, y: 50 }
 

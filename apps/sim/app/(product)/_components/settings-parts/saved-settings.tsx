@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { useBooleanSetting, useSavedSettingsRead } from '@/platform/lib/data/preferences'
+import { useBooleanSetting, useSavedSettingsRead } from '@/app/(product)/_lib/data/preferences'
 
 interface SavedSettingsSectionProps {
   title: string

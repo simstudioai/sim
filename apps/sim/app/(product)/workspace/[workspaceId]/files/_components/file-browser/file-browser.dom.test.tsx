@@ -19,8 +19,8 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
 import { WorkspaceSession } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 import { FileBrowser } from '@/app/(product)/workspace/[workspaceId]/files/_components/file-browser/file-browser'
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope'
 
 const WORKSPACE_ID = 'ws-1'
 

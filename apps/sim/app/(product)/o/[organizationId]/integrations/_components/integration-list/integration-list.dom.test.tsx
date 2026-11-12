@@ -17,9 +17,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => nextNavigationMock)
 
+import type { AppSummary } from '@/app/(product)/_lib/integrations/center-model'
+import type { OrganizationIntegration } from '@/app/(product)/_lib/shared/integrations'
 import { IntegrationList } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-list/integration-list'
-import type { AppSummary } from '@/platform/lib/integrations/center-model'
-import type { OrganizationIntegration } from '@/platform/shared/integrations'
 
 const Mark = () => null
 

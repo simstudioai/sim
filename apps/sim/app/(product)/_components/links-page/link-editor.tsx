@@ -10,7 +10,7 @@ import {
   type LinkRecord,
   openLinkDocs,
   useLinkEditor,
-} from '@/platform/lib/data/links'
+} from '@/app/(product)/_lib/data/links'
 
 interface LinkEditorProps {
   organizationId: string

@@ -9,8 +9,8 @@ import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { MyRequestModal } from '@/app/(product)/_components/access-requests/my-request-modal'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import type { RequestScope, RequestTarget, useMyRequests } from '@/platform/lib/data/requests'
-import { useRequestsUrl } from '@/platform/lib/data/requests'
+import type { RequestScope, RequestTarget, useMyRequests } from '@/app/(product)/_lib/data/requests'
+import { useRequestsUrl } from '@/app/(product)/_lib/data/requests'
 
 interface MyRequestsProps {
   scope: RequestScope

@@ -18,7 +18,7 @@ import {
   useDesktopPreferenceMutation,
   useDesktopRead,
   withSelectedProfile,
-} from '@/platform/lib/data/desktop'
+} from '@/app/(product)/_lib/data/desktop'
 
 const ZOOM_OPTIONS = DESKTOP_ZOOM_PERCENTS.map((zoom) => ({
   label: `${zoom}%`,

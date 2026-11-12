@@ -1,14 +1,14 @@
 import { type DehydratedState, HydrationBoundary } from '@tanstack/react-query'
 import { notFound } from 'next/navigation'
 import { matchPathPattern } from '@/lib/navigation/paths'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
+import { resolveLiveSetting } from '@/app/(product)/_lib/data/settings-navigation'
 import {
   isClientSettingsSection,
   SETTINGS_SECTIONS,
 } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import { SettingsScreen } from '@/app/(product)/o/[organizationId]/settings/_components/settings-screen/settings-screen'
 import { OrganizationSettingsSection } from '@/app/(product)/o/[organizationId]/settings/_components/settings-section/settings-section'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
-import { resolveLiveSetting } from '@/platform/lib/data/settings-navigation'
 
 interface LiveSettingsRouteProps {
   organization: PlatformOrganization

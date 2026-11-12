@@ -1,5 +1,5 @@
 import { parseAsString, parseAsStringLiteral } from 'nuqs/server'
-import { SORT_DIRECTIONS } from '@/platform/lib/data/tables'
+import { SORT_DIRECTIONS } from '@/app/(product)/_lib/data/tables'
 
 /** The direction a newly sorted column takes, which a clean URL implies. */
 export const DEFAULT_TABLE_SORT_DIRECTION = 'asc'

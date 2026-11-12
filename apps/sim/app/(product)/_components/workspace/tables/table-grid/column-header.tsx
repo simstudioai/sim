@@ -17,7 +17,7 @@ import { columnTypeGlyph } from '@/app/(product)/_components/workspace/tables/co
 import { inlineStyle } from '@/app/(product)/_components/workspace/tables/table-grid/inline-style'
 import styles from '@/app/(product)/_components/workspace/tables/table-grid/table-grid.module.css'
 import type { ColumnSourceInfo } from '@/app/(product)/_components/workspace/tables/table-grid/use-table'
-import type { DisplayColumn } from '@/platform/lib/data/tables'
+import type { DisplayColumn } from '@/app/(product)/_lib/data/tables'
 
 /** The default column width, also the fallback for a column not yet measured. */
 export const COL_WIDTH = 160

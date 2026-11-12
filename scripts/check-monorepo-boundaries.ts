@@ -20,11 +20,12 @@
  *    Fix by taking the surface fact (a cursor's route identity, a wire shape) as input from
  *    the adapter.
  *
- * 3. The Platform's data layer (`apps/sim/platform/lib`) never imports the product routes
- *    (`PRODUCT_ROUTES` in `scripts/platform-product-routes.ts`), not even for a type: views and
+ * 3. The Platform's data layer (`apps/sim/app/(product)/_lib`) never imports the product routes or
+ *    components (`PRODUCT_ROUTES` in `scripts/platform-product-routes.ts`, apart from its own
+ *    `_lib`, `_fixtures` and `_styles` folders), not even for a type: views and
  *    routes depend on the data layer, and a data file that reached back into them could not be read
  *    or tested without them. Fix by moving what both need under the data layer (view-model types
- *    live in `platform/lib/data/models/`), or under `lib/` when a surface the design system may not
+ *    live in `app/(product)/_lib/data/models/`), or under `lib/` when a surface the design system may not
  *    reach shares it.
  *
  * No rule has an allowlist.
@@ -39,9 +40,13 @@ import { PRODUCT_ROUTES } from './platform-product-routes'
 const ROOT = path.resolve(import.meta.dir, '..')
 const PACKAGES_DIR = path.join(ROOT, 'packages')
 const SIM_DIR = path.join(ROOT, 'apps/sim')
-const PLATFORM_LIB_DIR = path.join(SIM_DIR, 'platform/lib')
+const PLATFORM_LIB_DIR = path.join(SIM_DIR, 'app/(product)/_lib')
 /** The Platform's product routes as an import specifier. */
 const PRODUCT_ROUTES_MODULE = `@/${PRODUCT_ROUTES.replace(/\/$/, '')}`
+/** The data layer's own folders inside the route group, which it may import freely. */
+const DATA_LAYER_MODULES = ['_lib', '_fixtures', '_styles'].map(
+  (folder) => `${PRODUCT_ROUTES_MODULE}/${folder}`
+)
 
 const TEST_FILE = /\.(test|spec|integration)\.tsx?$/
 
@@ -276,8 +281,9 @@ async function main() {
     offenders.push(
       ...(await scanImports(file, ({ module }) => {
         const specifier = aliasedSpecifier(file, module.text)
-        return matchesModule(specifier, PRODUCT_ROUTES_MODULE)
-          ? `platform/lib imports a route: ${specifier}`
+        const dataLayer = DATA_LAYER_MODULES.some((module) => matchesModule(specifier, module))
+        return matchesModule(specifier, PRODUCT_ROUTES_MODULE) && !dataLayer
+          ? `app/(product)/_lib imports a route: ${specifier}`
           : null
       }))
     )

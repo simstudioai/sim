@@ -5,10 +5,10 @@ import type {
   ShellChat,
   ShellData,
   ShellHelp,
-} from '@/platform/lib/data/models/shell'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/models/shell'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 export const SESSION_HELP: ShellHelp = {
   documentationUrl: 'https://docs.sim.ai',

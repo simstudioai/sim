@@ -8,8 +8,8 @@ import { act } from 'react'
 import { stubResizeObserver } from '@sim/testing/mocks/browser-apis.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { McpServer } from '@/app/(product)/_lib/data/mcp'
 import { McpServerDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-server-detail'
-import type { McpServer } from '@/platform/lib/data/mcp'
 
 let container: HTMLDivElement
 let root: Root

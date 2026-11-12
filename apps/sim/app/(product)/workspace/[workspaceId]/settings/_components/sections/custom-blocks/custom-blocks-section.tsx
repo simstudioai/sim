@@ -16,9 +16,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import { CustomBlockDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/custom-block-detail'
-import { UpgradeNotice } from '@/app/(product)/workspace/[workspaceId]/settings/_components/upgrade-notice/upgrade-notice'
 import {
   customBlockIdParam,
   useCanPublishCustomBlock,
@@ -26,9 +23,12 @@ import {
   useSettingsSearch,
   useWhitelabelSettings,
   useWorkspacesQuery,
-} from '@/platform/lib/data/custom-blocks'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
+} from '@/app/(product)/_lib/data/custom-blocks'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
+import { CustomBlockDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/custom-block-detail'
+import { UpgradeNotice } from '@/app/(product)/workspace/[workspaceId]/settings/_components/upgrade-notice/upgrade-notice'
 
 function blockGlyph(name: string, iconUrl: string | null) {
   return iconUrl ? (

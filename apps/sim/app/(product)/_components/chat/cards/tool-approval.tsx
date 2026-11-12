@@ -13,7 +13,7 @@ import {
   useChatHandlers,
   useChatInteractions,
 } from '@/app/(product)/_components/session/chat-runtime'
-import type { PlatformTool, ToolDecision } from '@/platform/lib/data/models/chat'
+import type { PlatformTool, ToolDecision } from '@/app/(product)/_lib/data/models/chat'
 
 const BROWSER_TOOL = /^browser[_-]/
 

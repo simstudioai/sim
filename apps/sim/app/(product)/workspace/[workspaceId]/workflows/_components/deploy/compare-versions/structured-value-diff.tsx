@@ -3,13 +3,13 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
 import {
   diffOrderedRows,
   maskSecretsDeep,
   type StructuredValuePresentation,
-} from '@/platform/lib/data/workflow-deploy'
-import type { SubBlockConfig } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import type { SubBlockConfig } from '@/app/(product)/_lib/data/workflows'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
 
 const ROWS_PER_PAGE = 30
 const DIFF_SIGN = { added: '+', removed: '−' } as const

@@ -12,17 +12,6 @@ import { isEqual } from 'es-toolkit'
 import { useShallow } from 'zustand/react/shallow'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
-import { ActiveSearchTargetProvider } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel.module.css'
-import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
-import { RetrySettings } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/retry-settings/retry-settings'
-import {
-  type CanonicalToggle,
-  SubBlock,
-  type SubBlockValues,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import { SubflowEditor } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/subflow-editor/subflow-editor'
-import { WorkflowBlockPreview } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview'
 import {
   type BlockConfig,
   type BlockRetryConfig,
@@ -54,8 +43,19 @@ import {
   useWorkflowRegistry,
   useWorkflowScope,
   useWorkflowStore,
-} from '@/platform/lib/data/workflow-editor'
-import { Box } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import { Box } from '@/app/(product)/_lib/data/workflows'
+import { ActiveSearchTargetProvider } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel.module.css'
+import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
+import { RetrySettings } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/retry-settings/retry-settings'
+import {
+  type CanonicalToggle,
+  SubBlock,
+  type SubBlockValues,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
+import { SubflowEditor } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/subflow-editor/subflow-editor'
+import { WorkflowBlockPreview } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview'
 
 const EMPTY_SUBBLOCK_VALUES: Record<string, unknown> = {}
 const DEFAULT_DOCS_URL = 'https://docs.sim.ai/quick-reference'

@@ -5,12 +5,12 @@ import { Button, IconButton } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { Icon } from '@sim/emcn/icon'
 import { Tooltip } from '@sim/emcn/tooltip'
+import type { SubBlockConfig } from '@/app/(product)/_lib/data/workflow-editor'
 import { GeneratePrompt } from '@/app/(product)/workspace/[workspaceId]/_components/generate-prompt/generate-prompt'
 import { FieldLabelRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
 import type { CanonicalToggle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.module.css'
 import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
-import type { SubBlockConfig } from '@/platform/lib/data/workflow-editor'
 
 interface SubBlockLabelProps {
   config: SubBlockConfig

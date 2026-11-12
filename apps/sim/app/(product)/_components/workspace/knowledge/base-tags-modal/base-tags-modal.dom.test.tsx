@@ -10,7 +10,7 @@ import { stubDialog, stubResizeObserver } from '@sim/testing/mocks/browser-apis.
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-vi.mock('@/platform/lib/data/knowledge', async (importOriginal) => ({
+vi.mock('@/app/(product)/_lib/data/knowledge', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCreateTagDefinition: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteTagDefinition: () => ({ mutateAsync: vi.fn(), isPending: false }),

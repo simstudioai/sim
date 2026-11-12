@@ -23,12 +23,15 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/app/(product)/_lib/data/permission-policy'
+import {
+  requestSettingsLeave,
+  useSettingsDirtyStore,
+} from '@/app/(product)/_lib/data/settings-guard'
+import type { WorkspaceApp } from '@/app/(product)/_lib/integrations/workspace-catalog'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 import { IntegrationsRoute } from '@/app/(product)/o/[organizationId]/integrations/_components/integrations-page/integrations-route'
 import type { IntegrationsWorkspaceScope } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integrations/workspace-directory'
-import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/platform/lib/data/permission-policy'
-import { requestSettingsLeave, useSettingsDirtyStore } from '@/platform/lib/data/settings-guard'
-import type { WorkspaceApp } from '@/platform/lib/integrations/workspace-catalog'
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope'
 
 const WORKSPACE = { id: '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f', name: 'Acme' }
 

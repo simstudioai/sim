@@ -14,6 +14,26 @@ import {
 } from 'react'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
+import {
+  CodeLanguage,
+  checkTagTrigger,
+  createShouldHighlightEnvVar,
+  type GenerationType,
+  getBlock,
+  isAccessibleCodeReference,
+  useAccessibleReferencePrefixes,
+  useAvailableEnvVarKeys,
+  useCodeUndoRedo,
+  useSubBlockValue,
+  useTagSelection,
+  useWand,
+  useWorkflowScope,
+  useWorkflowStore,
+} from '@/app/(product)/_lib/data/workflow-editor'
+import {
+  checkEnvVarTrigger,
+  readConnectionDrop,
+} from '@/app/(product)/_lib/data/workflow-editor/code'
 import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
 import type { CodeFieldLanguage } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
@@ -31,23 +51,6 @@ import { shouldMaskSecretValue } from '@/app/(product)/workspace/[workspaceId]/w
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
-import {
-  CodeLanguage,
-  checkTagTrigger,
-  createShouldHighlightEnvVar,
-  type GenerationType,
-  getBlock,
-  isAccessibleCodeReference,
-  useAccessibleReferencePrefixes,
-  useAvailableEnvVarKeys,
-  useCodeUndoRedo,
-  useSubBlockValue,
-  useTagSelection,
-  useWand,
-  useWorkflowScope,
-  useWorkflowStore,
-} from '@/platform/lib/data/workflow-editor'
-import { checkEnvVarTrigger, readConnectionDrop } from '@/platform/lib/data/workflow-editor/code'
 
 /** How long JSON must stay invalid before the label row marks it, so typing never flickers it. */
 const INVALID_JSON_SETTLE_MS = 150

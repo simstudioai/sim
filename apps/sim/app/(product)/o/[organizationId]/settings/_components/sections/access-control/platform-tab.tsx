@@ -8,14 +8,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
-  PermissionBulkSelect,
-  type PermissionControls,
-  PermissionGrid,
-  PlatformPermissionRow,
-  StatusFilter,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
-import { ProjectIssueRestrictions } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/project-issue-restrictions'
-import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
   type EditorModel,
   FEATURE_PERMISSION_GRIDS,
@@ -25,7 +17,15 @@ import {
   type PermissionStatusFilter,
   platformFeatureSections,
   searchPlatformFeatures,
-} from '@/platform/lib/data/access-control'
+} from '@/app/(product)/_lib/data/access-control'
+import {
+  PermissionBulkSelect,
+  type PermissionControls,
+  PermissionGrid,
+  PlatformPermissionRow,
+  StatusFilter,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
+import { ProjectIssueRestrictions } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/project-issue-restrictions'
 
 interface PlatformTabProps {
   organizationId: string

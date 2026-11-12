@@ -55,9 +55,7 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
-import styles from '@/app/(product)/workspace/[workspaceId]/files/_components/file-browser/file-browser.module.css'
-import { mergeFileEntries } from '@/app/(product)/workspace/[workspaceId]/files/_components/file-browser/merge-entries'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   DEFAULT_UNTITLED_NAME,
   fileBrowserTypeLabel,
@@ -85,7 +83,7 @@ import {
   useWorkspaceFileRecord,
   useWorkspaceFilesRoom,
   type WorkspaceFileRecord,
-} from '@/platform/lib/data/files'
+} from '@/app/(product)/_lib/data/files'
 import {
   useBulkArchiveWorkspaceFileItems,
   useCreateWorkspaceFileFolder,
@@ -102,12 +100,14 @@ import {
   useWorkspaceFileFolders,
   useWorkspaceMembersQuery,
   type WorkspaceFileFolderApi,
-} from '@/platform/lib/data/folders'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePinItem, usePinnedIds, useUnpinItem } from '@/platform/lib/data/pins'
-import { platformHref } from '@/platform/lib/navigation'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/folders'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import styles from '@/app/(product)/workspace/[workspaceId]/files/_components/file-browser/file-browser.module.css'
+import { mergeFileEntries } from '@/app/(product)/workspace/[workspaceId]/files/_components/file-browser/merge-entries'
 
 const ROOT_LABEL = 'Files'
 const ROW_MIME = 'application/x-sim-workspace-file-rows'

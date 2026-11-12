@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { FieldFrame, SwitchField } from '@sim/emcn/field'
-import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
 import {
   BLOCK_RETRY_DEFAULT_TRIES,
   BLOCK_RETRY_DEFAULT_WAIT_MS,
@@ -10,7 +9,8 @@ import {
   normalizeBlockRetryTries,
   normalizeBlockRetryWaitMs,
   type SubBlockConfig,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
 
 interface RetrySettingsProps {
   blockId: string

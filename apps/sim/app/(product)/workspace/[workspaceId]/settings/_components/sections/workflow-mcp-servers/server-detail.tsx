@@ -20,6 +20,17 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { MetadataFields } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
+import { useApiKeys } from '@/app/(product)/_lib/data/api-keys'
+import {
+  getBaseUrl,
+  useCreateMcpServer,
+  useDeleteWorkflowMcpTool,
+  useDeployedWorkflows,
+  useMcpServerTabParam,
+  useWorkflowMcpServer,
+  type WorkflowMcpServer,
+  type WorkflowMcpTool,
+} from '@/app/(product)/_lib/data/mcp'
 import { CreateApiKeyModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal'
 import {
   getConfigSnippet,
@@ -32,17 +43,6 @@ import {
   EditServerModal,
   EditToolModal,
 } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/workflow-mcp-servers/server-modals'
-import { useApiKeys } from '@/platform/lib/data/api-keys'
-import {
-  getBaseUrl,
-  useCreateMcpServer,
-  useDeleteWorkflowMcpTool,
-  useDeployedWorkflows,
-  useMcpServerTabParam,
-  useWorkflowMcpServer,
-  type WorkflowMcpServer,
-  type WorkflowMcpTool,
-} from '@/platform/lib/data/mcp'
 
 interface ServerDetailProps {
   workspaceId: string

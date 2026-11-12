@@ -33,7 +33,7 @@ import {
   ttlValueFromPicker,
   ttlValueToPickerParts,
   useTimezoneState,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 interface InlineEditorProps {
   value: unknown

@@ -9,7 +9,10 @@ import { ListField } from '@sim/emcn/field/list-field'
 import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, StatusText } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/pending-invitations/pending-invitations.module.css'
-import { type PendingInvitation, usePendingInvitations } from '@/platform/lib/data/invitations'
+import {
+  type PendingInvitation,
+  usePendingInvitations,
+} from '@/app/(product)/_lib/data/invitations'
 
 interface InvitationsModalProps {
   open: boolean

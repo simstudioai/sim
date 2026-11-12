@@ -16,22 +16,22 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import { StatusText } from '@sim/emcn/status'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
 import { humanizeBlockName } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/humanize-block-name'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
-import { FieldChangeRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/field-change-row'
 import {
   type BlockChangeEntry,
   buildSubBlockValues,
   type EdgeChange,
   listBlockChanges,
   type WorkflowDiffSummary,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
 import {
   type BlockState,
   getCanvasPorts,
   WORKFLOW_SOURCE_HANDLE_ID,
   WORKFLOW_TARGET_HANDLE_ID,
   type WorkflowState,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
+import { FieldChangeRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/field-change-row'
 
 type SignKind = 'added' | 'removed' | 'changed'
 

@@ -6,7 +6,7 @@ import {
   parseSkillMarkdown,
   SKILL_DESCRIPTION_MAX_LENGTH,
   validateSkillName,
-} from '@/platform/lib/data/skills'
+} from '@/app/(product)/_lib/data/skills'
 
 export type SkillDraft = Pick<ParsedSkill, 'name' | 'description' | 'content'>
 export type SkillErrors = Partial<Record<keyof SkillDraft, string>>

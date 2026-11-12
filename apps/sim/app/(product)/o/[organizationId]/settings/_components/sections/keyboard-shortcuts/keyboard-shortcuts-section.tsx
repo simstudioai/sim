@@ -1,7 +1,7 @@
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { headers } from 'next/headers'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import { keyboardShortcutGroups } from '@/platform/lib/data/keyboard-shortcuts'
+import { keyboardShortcutGroups } from '@/app/(product)/_lib/data/keyboard-shortcuts'
 
 /**
  * Every shortcut, with the keys of the platform the request came from. A shortcut row has no

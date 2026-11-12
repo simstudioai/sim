@@ -81,16 +81,16 @@ import {
   useUpdateDocument,
   useUpdateKnowledgeBase,
   useUrlSort,
-} from '@/platform/lib/data/knowledge'
+} from '@/app/(product)/_lib/data/knowledge'
 import {
   type ConnectorData,
   isConnectorSyncingOrPending,
   useConnectorList,
   useOAuthReturnForKBConnectors,
-} from '@/platform/lib/data/knowledge/connectors'
-import { folderChain } from '@/platform/lib/folder-chain'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const DOCUMENTS_PER_PAGE = 50
 /** While a document indexes, its own status is what moves. */

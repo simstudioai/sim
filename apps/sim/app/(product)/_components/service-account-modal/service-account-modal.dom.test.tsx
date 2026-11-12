@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
-import type { ResourceScope } from '@/platform/lib/data/credentials'
+import type { ResourceScope } from '@/app/(product)/_lib/data/credentials'
 
 const WORKSPACE_ID = '3f0c7a52-1b6e-4d2a-9c8f-5e7d1a2b3c4d'
 const WORKSPACE: ResourceScope = { kind: 'workspace', workspaceId: WORKSPACE_ID }

@@ -3,12 +3,7 @@
 import { Button } from '@sim/emcn/button'
 import { generateShortId } from '@sim/utils/id'
 import { toArray } from '@sim/utils/object'
-import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
-import {
-  FallbackRow,
-  type FallbackTuningField,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/model-fallback-list/fallback-row'
-import { useSubBlockValue, useWorkflowScope } from '@/platform/lib/data/workflow-editor'
+import { useSubBlockValue, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   addFallbackRow,
   changeFallbackRowApiKey,
@@ -23,7 +18,12 @@ import {
   removeFallbackRow,
   useFallbackModelOptions,
   useSecretReferenceOptions,
-} from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
+import {
+  FallbackRow,
+  type FallbackTuningField,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/model-fallback-list/fallback-row'
 
 interface ModelFallbackListProps {
   blockId: string

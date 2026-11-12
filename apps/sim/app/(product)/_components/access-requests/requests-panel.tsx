@@ -4,7 +4,11 @@ import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { MyRequests } from '@/app/(product)/_components/access-requests/my-requests'
 import { ReviewRequests } from '@/app/(product)/_components/access-requests/review-requests'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { type RequestScope, useMyRequests, useRequestsUrl } from '@/platform/lib/data/requests'
+import {
+  type RequestScope,
+  useMyRequests,
+  useRequestsUrl,
+} from '@/app/(product)/_lib/data/requests'
 
 interface RequestsPanelProps {
   /** Where the viewer's own requests are filed: the organization, or one of its workspaces. */

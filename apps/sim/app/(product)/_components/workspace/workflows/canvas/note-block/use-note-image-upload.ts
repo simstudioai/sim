@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { useUploadWorkspaceFile, useWorkflowScope } from '@/platform/lib/data/workflows'
+import { useUploadWorkspaceFile, useWorkflowScope } from '@/app/(product)/_lib/data/workflows'
 
 /**
  * Uploads an image for a canvas Note and returns its hosted URL, or null if the

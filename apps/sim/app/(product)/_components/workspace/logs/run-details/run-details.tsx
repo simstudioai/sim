@@ -28,8 +28,13 @@ import {
 } from '@/app/(product)/_components/workspace/workspace-session/format'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { formatClockTime, formatTimestamp } from '@/platform/shared/time'
-import type { RunCost, RunDetail, RunFile, TraceSpan } from '@/platform/shared/workspace-records'
+import { formatClockTime, formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import type {
+  RunCost,
+  RunDetail,
+  RunFile,
+  TraceSpan,
+} from '@/app/(product)/_lib/shared/workspace-records'
 
 const KIND_ICON: Record<TraceSpan['kind'], IconName> = {
   agent: 'I128',

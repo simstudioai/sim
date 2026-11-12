@@ -12,11 +12,11 @@ import { ComposerDrafts } from '@/app/(product)/_components/session/composer-dra
 import { ComposerSession } from '@/app/(product)/_components/session/composer-host'
 import { InterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import { SidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
-import type { Scenario } from '@/platform/fixtures'
-import type { ShellData } from '@/platform/lib/data/models/shell'
-import { useLiveShellData } from '@/platform/lib/data/shell-context'
-import type { Appearance } from '@/platform/lib/navigation'
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope'
+import type { Scenario } from '@/app/(product)/_fixtures'
+import type { ShellData } from '@/app/(product)/_lib/data/models/shell'
+import { useLiveShellData } from '@/app/(product)/_lib/data/shell-context'
+import type { Appearance } from '@/app/(product)/_lib/navigation'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 
 export interface SessionFrameProps {
   /** `/o/<organizationId>`: what every organization route's path needs in front of it. */

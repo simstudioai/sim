@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
-import { isWorkspaceTabShown } from '@/platform/lib/workspace-navigation'
+import { readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
 
 export const metadata: Metadata = { title: 'Changelog' }
 
@@ -20,14 +20,14 @@ export default async function Page({
       import(
         '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-route/changelog-route'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const data = await loadWorkspaceChangelog(readScenario(query.state), workspaceId)
     if (!data) notFound()
     return <ChangelogRoute data={data} />
   }
   const [{ readWorkspaceTabFlags }, { LiveChangelog }] = await Promise.all([
-    import('@/platform/lib/data/workspace-tab-flags'),
+    import('@/app/(product)/_lib/data/workspace-tab-flags'),
     import(
       '@/app/(product)/workspace/[workspaceId]/changelog/_components/live-changelog/live-changelog'
     ),

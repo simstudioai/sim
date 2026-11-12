@@ -6,14 +6,14 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import {
   type SelectorKey,
   useConnectorSelector,
-} from '@/platform/lib/data/knowledge/connector-selectors'
+} from '@/app/(product)/_lib/data/knowledge/connector-selectors'
 import type {
   ConfigFieldMap,
   ConfigFieldValue,
   ConnectorConfigField,
   SourceSelectionLabel,
-} from '@/platform/lib/data/knowledge/connectors'
-import type { ResourceScope } from '@/platform/lib/data/search-sources'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import type { ResourceScope } from '@/app/(product)/_lib/data/search-sources'
 
 interface ConnectorSelectorFieldProps {
   scope?: ResourceScope

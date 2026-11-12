@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from 'react'
 import { InlineNotice } from '@sim/emcn/status'
-import { SelectorCombobox } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-combobox'
 import {
   type SubBlockConfig,
   useCollaborativeWorkflow,
   useSelectorSetup,
   useSubBlockValue,
-} from '@/platform/lib/data/workflow-editor'
-import type { SelectorClientContext } from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import type { SelectorClientContext } from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { SelectorCombobox } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-combobox'
 
 /** Per-type adjustments the dispatcher applies to a selector: its context, or a starting value. */
 export interface SelectorOverrides {

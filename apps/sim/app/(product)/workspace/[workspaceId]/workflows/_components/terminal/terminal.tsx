@@ -16,15 +16,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { ActionMenu, type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
-import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
-import { LogList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/log-list/log-list'
-import { OutputPanel } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/output-panel/output-panel'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/terminal.module.css'
-import {
-  ToggleButton,
-  toggleFromHeader,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/toggle-button/toggle-button'
-import { useChatHandoff } from '@/platform/lib/data/chat-handoff'
+import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
 import {
   type ConsoleEntry,
   collectExpandableNodeIds,
@@ -40,14 +32,22 @@ import {
   useTerminalFilters,
   useTerminalStore,
   useWorkflowConsoleEntries,
-} from '@/platform/lib/data/workflow-deploy/terminal'
+} from '@/app/(product)/_lib/data/workflow-deploy/terminal'
 import {
   createCommand,
   isMacPlatform,
   TERMINAL_HEIGHT,
   useIsMobile,
   useWorkflowRegistry,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
+import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
+import { LogList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/log-list/log-list'
+import { OutputPanel } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/output-panel/output-panel'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/terminal.module.css'
+import {
+  ToggleButton,
+  toggleFromHeader,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/toggle-button/toggle-button'
 
 type EntryStatus = 'error' | 'info'
 

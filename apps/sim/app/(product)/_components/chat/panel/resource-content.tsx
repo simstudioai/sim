@@ -9,8 +9,8 @@ import { CitedSources } from '@/app/(product)/_components/chat/panel/cited-sourc
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { TerminalSession } from '@/app/(product)/_components/chat/panel/terminal-session/terminal-session'
 import { SearchResultsPanel } from '@/app/(product)/_components/search/search-results-host'
-import { useDashboardsShown } from '@/platform/lib/data/chat-mentions'
-import type { PlatformResource } from '@/platform/lib/data/models/chat'
+import { useDashboardsShown } from '@/app/(product)/_lib/data/chat-mentions'
+import type { PlatformResource } from '@/app/(product)/_lib/data/models/chat'
 
 /** Loaded with the first workspace tab, so a chat that never opens one never downloads its views. */
 const WorkspaceResource = dynamic(

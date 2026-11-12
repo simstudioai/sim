@@ -1,9 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import { canReadMemberIntegrations } from '@/lib/credential-groups/member-integrations-access'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
 import { IntegrationsPage } from '@/app/(product)/o/[organizationId]/integrations/_components/integrations-page/integrations-page'
 import { ToolPermissionsPanel } from '@/app/(product)/o/[organizationId]/integrations/_components/tool-permissions/tool-permissions-panel'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
 
 interface LiveAccountToolsRouteProps {
   credentialId: string

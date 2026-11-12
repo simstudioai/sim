@@ -8,7 +8,7 @@ import {
   FieldPopoverRow,
   useActiveRowIntoView,
 } from '@/app/(product)/_components/field-popover/field-popover'
-import { useEnvVarSuggestions } from '@/platform/lib/data/credentials'
+import { useEnvVarSuggestions } from '@/app/(product)/_lib/data/credentials'
 
 interface EnvVarDropdownProps {
   visible: boolean

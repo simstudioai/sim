@@ -14,8 +14,8 @@ import {
   useUpdateWorkflowMcpTool,
   useWorkflowMcpServers,
   type WorkflowMcpTool,
-} from '@/platform/lib/data/workflow-deploy'
-import { createLogger, type WorkflowState } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import { createLogger, type WorkflowState } from '@/app/(product)/_lib/data/workflows'
 
 const logger = createLogger('McpToolDeploy')
 

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
-import { isWorkspaceTabShown } from '@/platform/lib/workspace-navigation'
+import { readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
@@ -20,14 +20,14 @@ export default async function Page({
       import(
         '@/app/(product)/workspace/[workspaceId]/dashboards/_components/dashboard-route/dashboard-route'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const data = await loadWorkspaceDashboard(readScenario(query.state), workspaceId)
     if (!data) notFound()
     return <DashboardRoute data={data} />
   }
   const [{ readWorkspaceTabFlags }, { LiveDashboard }] = await Promise.all([
-    import('@/platform/lib/data/workspace-tab-flags'),
+    import('@/app/(product)/_lib/data/workspace-tab-flags'),
     import('@/app/(product)/_components/workspace/dashboards/live-dashboard/live-dashboard'),
   ])
   // A tab live data does not list has no page.

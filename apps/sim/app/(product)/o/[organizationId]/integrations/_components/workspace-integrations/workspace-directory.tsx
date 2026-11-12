@@ -3,17 +3,20 @@
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
-import { useLiveSkills } from '@/app/(product)/o/[organizationId]/integrations/_components/live-skills/live-skills'
-import { useIntegrationsView } from '@/platform/lib/data/integrations'
-import { useWorkspaceConnections } from '@/platform/lib/data/workspace-connections'
-import { useWorkspaceMcpServers } from '@/platform/lib/data/workspace-mcps'
-import { useWorkspaceRestrictions } from '@/platform/lib/data/workspace-settings/access'
-import type { AppSummary, IntegrationTab } from '@/platform/lib/integrations/center-model'
+import { useIntegrationsView } from '@/app/(product)/_lib/data/integrations'
+import { useWorkspaceConnections } from '@/app/(product)/_lib/data/workspace-connections'
+import { useWorkspaceMcpServers } from '@/app/(product)/_lib/data/workspace-mcps'
+import { useWorkspaceRestrictions } from '@/app/(product)/_lib/data/workspace-settings/access'
+import type { AppSummary, IntegrationTab } from '@/app/(product)/_lib/integrations/center-model'
 import {
   integrationCenterHref,
   withIntegrationsWorkspace,
-} from '@/platform/lib/integrations/center-navigation'
-import { appCredentials, type WorkspaceApp } from '@/platform/lib/integrations/workspace-catalog'
+} from '@/app/(product)/_lib/integrations/center-navigation'
+import {
+  appCredentials,
+  type WorkspaceApp,
+} from '@/app/(product)/_lib/integrations/workspace-catalog'
+import { useLiveSkills } from '@/app/(product)/o/[organizationId]/integrations/_components/live-skills/live-skills'
 
 /** Credential kinds that hold a pasted secret, which the Credentials tab lists beside the secrets. */
 const SECRET_CREDENTIAL_TYPES: ReadonlySet<string> = new Set(['service_account', 'personal_token'])

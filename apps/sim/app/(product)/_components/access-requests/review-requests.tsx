@@ -16,7 +16,7 @@ import {
   type RequestStatusFilter,
   useRequestsUrl,
   useReviewList,
-} from '@/platform/lib/data/requests'
+} from '@/app/(product)/_lib/data/requests'
 
 interface ReviewRequestsProps {
   organizationId: string

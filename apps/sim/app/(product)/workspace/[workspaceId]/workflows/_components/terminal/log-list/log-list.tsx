@@ -8,7 +8,6 @@ import { StatusText } from '@sim/emcn/status'
 import { formatDuration } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/log-list/log-list.module.css'
 import {
   type ConsoleEntry,
   type EntryNode,
@@ -17,8 +16,9 @@ import {
   getBlockColor,
   getBlockIcon,
   type VisibleTerminalRow,
-} from '@/platform/lib/data/workflow-deploy/terminal'
-import { useWorkflowStore } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-deploy/terminal'
+import { useWorkflowStore } from '@/app/(product)/_lib/data/workflows'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/log-list/log-list.module.css'
 
 /** A log row is a 30px chip; rows sit one list gap apart. */
 const ROW_HEIGHT = 30

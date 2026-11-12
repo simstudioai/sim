@@ -6,20 +6,20 @@ import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { PageColumn } from '@sim/emcn-platform/page-column'
 import { formatDateTime } from '@sim/utils/formatting'
+import { usePeopleViewer } from '@/app/(product)/_lib/data/people'
+import {
+  SYNC_SOURCE_NAMES,
+  type SyncSource,
+  type SyncStatus,
+  useDirectorySync,
+} from '@/app/(product)/_lib/shared/people'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import {
   DirectorySources,
   ImportPrompt,
   SOURCE_MARKS,
 } from '@/app/(product)/o/[organizationId]/people/_components/directory-sync/directory-sources'
 import styles from '@/app/(product)/o/[organizationId]/people/_components/directory-sync/directory-sync.module.css'
-import { usePeopleViewer } from '@/platform/lib/data/people'
-import {
-  SYNC_SOURCE_NAMES,
-  type SyncSource,
-  type SyncStatus,
-  useDirectorySync,
-} from '@/platform/shared/people'
-import { LOCALE } from '@/platform/shared/time'
 
 const PHASE_TITLES = {
   users: 'Reading people',

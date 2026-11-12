@@ -12,7 +12,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const mcp = vi.hoisted(() => ({ deleteServer: vi.fn() }))
-vi.mock('@/platform/lib/data/workspace-settings', () => ({
+vi.mock('@/app/(product)/_lib/data/workspace-settings', () => ({
   useWorkspaceSettingsSection: () => ({ canMutate: true, permission: 'admin' }),
 }))
 vi.mock(
@@ -25,10 +25,10 @@ vi.mock(
     ),
   })
 )
-vi.mock('@/platform/lib/data/settings-subview', () => ({
+vi.mock('@/app/(product)/_lib/data/settings-subview', () => ({
   useSettingsSubview: () => ({ id: 'srv', open: vi.fn(), close: vi.fn() }),
 }))
-vi.mock('@/platform/lib/data/mcp', () => ({
+vi.mock('@/app/(product)/_lib/data/mcp', () => ({
   mcpServerIdParam: { key: 'mcpServerId' },
   createLogger: () => ({ error: vi.fn(), info: vi.fn() }),
   useDeleteWorkflowMcpServer: () => ({ mutateAsync: mcp.deleteServer }),

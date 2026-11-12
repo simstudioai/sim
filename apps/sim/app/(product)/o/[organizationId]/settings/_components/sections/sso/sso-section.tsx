@@ -17,15 +17,8 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import { DomainsPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/domains-panel'
-import { ProviderDetail } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/provider-detail'
-import { ProviderForm } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/provider-form'
-import { RequireSso } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/require-sso'
-import { ScimPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/scim-panel'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import {
   canMakeProviderPrimary,
   nextSignInProvider,
@@ -35,7 +28,14 @@ import {
   useSetPrimarySSOProvider,
   useSSOProviders,
   useSsoSettingsParams,
-} from '@/platform/lib/data/sso'
+} from '@/app/(product)/_lib/data/sso'
+import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import { DomainsPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/domains-panel'
+import { ProviderDetail } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/provider-detail'
+import { ProviderForm } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/provider-form'
+import { RequireSso } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/require-sso'
+import { ScimPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/scim-panel'
 
 const DOCS_LINKS = {
   'sign-in': 'https://docs.sim.ai/platform/enterprise/sso',

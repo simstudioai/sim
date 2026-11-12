@@ -24,11 +24,11 @@ import type {
   ComposerDraft,
   ComposerHost,
   ComposerOptions,
-} from '@/platform/lib/data/models/composer'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/models/composer'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 function attachmentFor(file: File): ChatAttachment {
   const image = file.type.startsWith('image/')

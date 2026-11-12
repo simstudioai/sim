@@ -2,14 +2,14 @@ import 'server-only'
 import { notFound, redirect } from 'next/navigation'
 import { ChatScreen } from '@/app/(product)/_components/chat/conversation/chat-screen'
 import { LiveChat } from '@/app/(product)/_components/chat/live/live-chat'
-import { readOpenChat } from '@/platform/lib/data/chat-gate'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
+import { readOpenChat } from '@/app/(product)/_lib/data/chat-gate'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   deniedSurfaceHref,
   followProductRoute,
   productLocation,
-} from '@/platform/lib/data/route-resolution'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
+} from '@/app/(product)/_lib/data/route-resolution'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
 
 interface LiveChatRouteProps {
   chatId?: string

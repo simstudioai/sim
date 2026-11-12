@@ -9,7 +9,7 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import Link from 'next/link'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   assistantAccountOptions,
   assistantSearchSourceForProvider,
@@ -20,8 +20,8 @@ import {
   type SearchIntegrationStatus,
   useAssistantAppActions,
   usePersonalAccountDisconnect,
-} from '@/platform/lib/data/search-sources'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/search-sources'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 type ViewerSearchSourceAccount = NonNullable<OrganizationAccountsSettings['viewerAccounts']>[number]
 

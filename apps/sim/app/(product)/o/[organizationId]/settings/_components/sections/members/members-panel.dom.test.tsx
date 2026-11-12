@@ -29,8 +29,8 @@ vi.mock(
   '@/app/(product)/o/[organizationId]/settings/_components/sections/members/transfer-ownership-modal',
   () => ({ TransferOwnershipModal: () => null })
 )
-vi.mock('@/platform/lib/data/members', async () => {
-  const { toRosterModel } = await import('@/platform/shared/members')
+vi.mock('@/app/(product)/_lib/data/members', async () => {
+  const { toRosterModel } = await import('@/app/(product)/_lib/shared/members')
   const access = (workspaceId: string) => ({
     workspaceId,
     workspaceName: 'Acme',
@@ -106,8 +106,8 @@ vi.mock('@/platform/lib/data/members', async () => {
   }
 })
 
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { MembersPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/members-panel'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
 
 let container: HTMLDivElement
 let root: Root

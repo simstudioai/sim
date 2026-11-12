@@ -5,9 +5,9 @@ import { Button } from '@sim/emcn/button'
 import { Modal } from '@sim/emcn/modal'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { InlineNotice } from '@sim/emcn/status'
-import { useOwnershipTransfer } from '@/platform/lib/data/members'
-import type { RosterModel } from '@/platform/shared/members'
-import { compareText } from '@/platform/shared/time'
+import { useOwnershipTransfer } from '@/app/(product)/_lib/data/members'
+import type { RosterModel } from '@/app/(product)/_lib/shared/members'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 
 interface TransferOwnershipModalProps {
   open: boolean

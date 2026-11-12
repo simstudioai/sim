@@ -10,10 +10,13 @@ import { FailureNotice } from '@sim/emcn/status'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useWhitelabelForm } from '@/app/(product)/_lib/data/whitelabeling'
+import {
+  useWhitelabelRead,
+  type WhitelabelTextField,
+} from '@/app/(product)/_lib/shared/whitelabeling'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/whitelabeling/whitelabeling-section.module.css'
-import { useWhitelabelForm } from '@/platform/lib/data/whitelabeling'
-import { useWhitelabelRead, type WhitelabelTextField } from '@/platform/shared/whitelabeling'
 
 const IMAGE_ACCEPT = 'image/png,image/jpeg,image/jpg,image/svg+xml,image/webp'
 

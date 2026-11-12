@@ -11,13 +11,13 @@ import {
   getDocumentIndexingStatus,
   getFieldTypeForSlot,
   type TagDefinitionData,
-} from '@/platform/lib/data/knowledge'
+} from '@/app/(product)/_lib/data/knowledge'
 import {
   calendarDayFormatter,
   formatCalendarDate,
   formatTimestamp,
   LOCALE,
-} from '@/platform/shared/time'
+} from '@/app/(product)/_lib/shared/time'
 
 /** Where a document's indexing stands, and whether a finished one is searchable. */
 export function DocumentStatus({

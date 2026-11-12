@@ -1,16 +1,16 @@
 'use client'
 
 import { useMemo } from 'react'
-import { SelectorCombobox } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-combobox'
 import {
   type SubBlockConfig,
   useWorkflowRegistry,
   useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   DELETED_WORKFLOW_LABEL,
   type SelectorClientContext,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { SelectorCombobox } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-combobox'
 
 interface WorkflowSelectorInputProps {
   blockId: string

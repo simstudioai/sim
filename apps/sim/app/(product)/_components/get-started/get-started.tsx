@@ -3,7 +3,7 @@ import { Icon } from '@sim/emcn/icon'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import styles from '@/app/(product)/_components/get-started/get-started.module.css'
 import { HomeSection } from '@/app/(product)/_components/home-section/home-section'
-import type { HomeGetStartedStep } from '@/platform/shared/home'
+import type { HomeGetStartedStep } from '@/app/(product)/_lib/shared/home'
 
 interface GetStartedProps {
   steps: readonly HomeGetStartedStep[]

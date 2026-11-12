@@ -12,7 +12,7 @@ import {
   type ConnectorMeta,
   isConnectorFieldRequired,
   type SourceSelectionLabel,
-} from '@/platform/lib/data/knowledge/connectors'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 
 interface ConnectorFieldsProps {
   accessMode: ConnectorAccessMode

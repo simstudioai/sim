@@ -47,10 +47,10 @@ import {
   useWorkspaceFilesRoom,
   type WorkspaceFileRecord,
   workspaceFileRecordState,
-} from '@/platform/lib/data/files'
-import { useWorkspaceFileFolders } from '@/platform/lib/data/folders'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
-import { folderChain } from '@/platform/lib/folder-chain'
+} from '@/app/(product)/_lib/data/files'
+import { useWorkspaceFileFolders } from '@/app/(product)/_lib/data/folders'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
 
 interface FileViewProps {
   workspaceId: string

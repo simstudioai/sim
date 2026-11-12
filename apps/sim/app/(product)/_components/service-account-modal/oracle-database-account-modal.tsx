@@ -3,7 +3,7 @@
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
-import { type ResourceScope, useOracleDatabaseAccount } from '@/platform/lib/data/credentials'
+import { type ResourceScope, useOracleDatabaseAccount } from '@/app/(product)/_lib/data/credentials'
 
 const PROTOCOL_OPTIONS = [
   { value: 'tcps', label: 'TCPS (TLS)' },

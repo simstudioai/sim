@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useQueryState } from 'nuqs'
-import { focusBlockParam } from '@/platform/lib/data/workflows'
+import { focusBlockParam } from '@/app/(product)/_lib/data/workflows'
 
 interface FocusBlockDeepLinkProps {
   /** Called once with the inbound target. The canvas owns what "focus" means. */

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 export const metadata: Metadata = { title: 'Generic Secrets' }
 

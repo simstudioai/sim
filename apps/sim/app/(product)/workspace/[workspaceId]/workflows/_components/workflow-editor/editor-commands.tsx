@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { dispatchAddBlock } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/add-block-event'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
-import { useChatHandoff } from '@/platform/lib/data/chat-handoff'
-import { useTerminalConsoleStore } from '@/platform/lib/data/workflow-deploy/terminal'
-import { createCommand } from '@/platform/lib/data/workflows'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
+import { useTerminalConsoleStore } from '@/app/(product)/_lib/data/workflow-deploy/terminal'
+import { createCommand } from '@/app/(product)/_lib/data/workflows'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 interface EditorShortcutsProps {
   workspaceId: string

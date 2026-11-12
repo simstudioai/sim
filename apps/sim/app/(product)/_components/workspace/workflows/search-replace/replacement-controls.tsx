@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import styles from '@/app/(product)/_components/workspace/workflows/search-replace/workflow-search-replace.module.css'
-import type { WorkflowSearchReplacementOption } from '@/platform/lib/data/workflows'
+import type { WorkflowSearchReplacementOption } from '@/app/(product)/_lib/data/workflows'
 
 interface ReplacementControlsProps {
   replacement: string

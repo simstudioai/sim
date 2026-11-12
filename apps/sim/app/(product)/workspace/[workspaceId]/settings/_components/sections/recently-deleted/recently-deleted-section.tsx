@@ -21,7 +21,6 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
 import { sortActions } from '@/app/(product)/_components/workspace/resource-table/list-menus'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 import {
   RECENTLY_DELETED_TYPES_BY_FILTER,
   type RecentlyDeletedItem,
@@ -39,11 +38,12 @@ import {
   useSettingsSearch,
   useUrlSort,
   type WORKSPACE_RECENTLY_DELETED_FILTERS,
-} from '@/platform/lib/data/recently-deleted'
-import { useRestoreWorkflow } from '@/platform/lib/data/workflows/records'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { formatInstantDate } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/recently-deleted'
+import { useRestoreWorkflow } from '@/app/(product)/_lib/data/workflows/records'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 
 type WorkspaceFilter = (typeof WORKSPACE_RECENTLY_DELETED_FILTERS)[number]
 type DeletedType = Exclude<RecentlyDeletedItem['type'], 'chat'>

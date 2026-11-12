@@ -5,6 +5,11 @@ import { IconButton } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
+import type {
+  ActiveSearchTarget,
+  UseSubBlockInputResult,
+} from '@/app/(product)/_lib/data/workflow-editor'
+import type { ColumnOption, FilterRule } from '@/app/(product)/_lib/data/workflow-editor/builders'
 import { RuleCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import {
@@ -12,11 +17,6 @@ import {
   getWorkflowSearchLabelHighlight,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
-import type {
-  ActiveSearchTarget,
-  UseSubBlockInputResult,
-} from '@/platform/lib/data/workflow-editor'
-import type { ColumnOption, FilterRule } from '@/platform/lib/data/workflow-editor/builders'
 
 const EMPTY_FIELD = {}
 

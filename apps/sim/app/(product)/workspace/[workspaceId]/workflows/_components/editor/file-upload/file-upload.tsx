@@ -2,16 +2,16 @@
 
 import { type ChangeEvent, useRef } from 'react'
 import { InlineNotice } from '@sim/emcn/status'
+import {
+  type FileUploadValue,
+  formatUploadedFileSize,
+  useFileUpload,
+} from '@/app/(product)/_lib/data/workflow-editor/uploads'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { FilePicker } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-picker'
 import { FileRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-row'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-upload.module.css'
 import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import {
-  type FileUploadValue,
-  formatUploadedFileSize,
-  useFileUpload,
-} from '@/platform/lib/data/workflow-editor/uploads'
 
 const DEFAULT_MAX_SIZE_MB = 10
 

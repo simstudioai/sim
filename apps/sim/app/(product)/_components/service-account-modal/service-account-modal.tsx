@@ -14,7 +14,7 @@ import {
   type ResourceScope,
   serviceAccountSetupKind,
   useServiceAccountForm,
-} from '@/platform/lib/data/credentials'
+} from '@/app/(product)/_lib/data/credentials'
 
 interface SetupModalProps {
   open: boolean

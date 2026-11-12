@@ -17,12 +17,12 @@ import { HelpMenu } from '@/app/(product)/_components/sidebar/help-menu'
 import { linkMenuActions } from '@/app/(product)/_components/sidebar/row-links'
 import styles from '@/app/(product)/_components/sidebar/sidebar.module.css'
 import { WorkspacesSection } from '@/app/(product)/_components/sidebar/workspaces-section'
-import type { ShellActions, ShellChat, ShellData } from '@/platform/lib/data/models/shell'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { workspaceLocation } from '@/platform/lib/workspace-navigation'
-import type { ShellDestination } from '@/platform/shared/shell'
+import type { ShellActions, ShellChat, ShellData } from '@/app/(product)/_lib/data/models/shell'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import type { ShellDestination } from '@/app/(product)/_lib/shared/shell'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
 
 interface SidebarProps {
   data: ShellData | null

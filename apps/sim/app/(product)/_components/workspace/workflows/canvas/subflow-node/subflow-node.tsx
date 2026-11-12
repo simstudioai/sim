@@ -57,7 +57,7 @@ import {
   usePanelEditorStore,
   useUserPermissionsContext,
   WORKFLOW_TARGET_HANDLE_ID,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /** Data attached to loop/parallel container nodes. */
 export interface SubflowNodeData extends Record<string, unknown> {

@@ -10,9 +10,7 @@ import { useQueryStates } from 'nuqs'
 import { WorkspaceEmpty } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { formatDuration } from '@/app/(product)/_components/workspace/workspace-session/format'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import styles from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-dashboard/run-dashboard.module.css'
-import type { RunDashboardWorkflow, RunSeriesPoint } from '@/platform/lib/data/logs'
-import { runListParams } from '@/platform/lib/workspace-views'
+import type { RunDashboardWorkflow, RunSeriesPoint } from '@/app/(product)/_lib/data/logs'
 import {
   hasSegments,
   NO_SEGMENTS,
@@ -20,8 +18,10 @@ import {
   pickSegment,
   type SegmentPickMode,
   type SegmentSelection,
-} from '@/platform/shared/run-segments'
-import { formatTimestamp, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/shared/run-segments'
+import { formatTimestamp, LOCALE } from '@/app/(product)/_lib/shared/time'
+import { runListParams } from '@/app/(product)/_lib/workspace-views'
+import styles from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-dashboard/run-dashboard.module.css'
 
 interface RunDashboardProps {
   totals: { runs: number; errors: number; latencyMs: number }

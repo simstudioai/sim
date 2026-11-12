@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { RunDetails } from '@/app/(product)/_components/workspace/logs/run-details/run-details'
-import { platformHref, readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
-import { withRunListView } from '@/platform/lib/workspace-views'
+import { platformHref, readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { withRunListView } from '@/app/(product)/_lib/workspace-views'
 
 export const metadata: Metadata = { title: 'Run' }
 
@@ -24,7 +24,7 @@ export default async function Page({
   const executionId = decodeURIComponent(runId)
   // Inlined at build time, so a normal build carries neither this branch nor the example data.
   if (process.env.SIM_PLATFORM_FIXTURES === '1') {
-    const { loadWorkspaceRun } = await import('@/platform/fixtures')
+    const { loadWorkspaceRun } = await import('@/app/(product)/_fixtures')
     const run = await loadWorkspaceRun(readScenario(query.state), workspaceId, executionId)
     if (!run) notFound()
     return <RunDetails run={run} back={back} />

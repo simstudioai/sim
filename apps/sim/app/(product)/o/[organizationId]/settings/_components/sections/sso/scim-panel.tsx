@@ -19,8 +19,7 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { GroupMappings } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/group-mappings'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   CREDENTIAL_EXPIRY_OPTIONS,
   type CredentialExpiry,
@@ -32,13 +31,14 @@ import {
   useRevokeScimCredential,
   useScimActivity,
   useScimConnection,
-} from '@/platform/lib/data/scim'
+} from '@/app/(product)/_lib/data/scim'
 import {
   useSettingsNavigationBlocked,
   useSettingsUnsavedGuard,
-} from '@/platform/lib/data/settings-guard'
-import { plural } from '@/platform/shared/plural'
-import { formatCalendarDate, formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/settings-guard'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { formatCalendarDate, formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import { GroupMappings } from '@/app/(product)/o/[organizationId]/settings/_components/sections/sso/group-mappings'
 
 function formatInstant(iso: string | null, now: number | null): string {
   return iso ? formatRelativeTime(new Date(iso).getTime(), now) : 'never'

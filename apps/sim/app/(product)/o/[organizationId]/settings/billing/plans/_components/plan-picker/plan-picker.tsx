@@ -13,10 +13,10 @@ import {
   DirectoryHeading,
   DirectoryPage,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlanHost, usePlanPicker } from '@/platform/lib/data/plans'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlanHost, usePlanPicker } from '@/app/(product)/_lib/data/plans'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 interface PlanPickerProps {
   organizationId: string

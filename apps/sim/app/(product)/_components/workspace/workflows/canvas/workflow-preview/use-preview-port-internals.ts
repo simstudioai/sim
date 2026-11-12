@@ -2,7 +2,7 @@
 
 import { useLayoutEffect } from 'react'
 import { useUpdateNodeInternals } from '@xyflow/react'
-import type { CanvasPort } from '@/platform/lib/data/workflows'
+import type { CanvasPort } from '@/app/(product)/_lib/data/workflows'
 
 /** Handle order can change without resizing the node, so refresh React Flow's bounds explicitly. */
 export function usePreviewPortInternals(nodeId: string, ports: readonly CanvasPort[]) {

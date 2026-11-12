@@ -9,7 +9,7 @@ import {
   WORKFLOW_TARGET_HANDLE_ID,
   type WorkflowCardSide,
   type WorkflowConnectionSide,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /**
  * Resolves a point on the card's top or bottom edge into the connection half

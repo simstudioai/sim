@@ -12,7 +12,7 @@ import {
   useUpdateWorkflowMcpTool,
   type WorkflowMcpServer,
   type WorkflowMcpTool,
-} from '@/platform/lib/data/mcp'
+} from '@/app/(product)/_lib/data/mcp'
 
 type ParameterProperties = Record<string, { type?: string; description?: string }>
 

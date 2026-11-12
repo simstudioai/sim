@@ -3,7 +3,10 @@
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
-import { type ResourceScope, useAtlassianServiceAccount } from '@/platform/lib/data/credentials'
+import {
+  type ResourceScope,
+  useAtlassianServiceAccount,
+} from '@/app/(product)/_lib/data/credentials'
 
 interface AtlassianServiceAccountModalProps {
   open: boolean

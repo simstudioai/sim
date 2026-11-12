@@ -13,7 +13,7 @@ import {
   Muted,
   Preformatted,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import type { SetupTarget, SlackSetupFlow } from '@/platform/lib/data/slack-search-model'
+import type { SetupTarget, SlackSetupFlow } from '@/app/(product)/_lib/data/slack-search-model'
 
 interface SlackSetupDialogProps {
   target: SetupTarget

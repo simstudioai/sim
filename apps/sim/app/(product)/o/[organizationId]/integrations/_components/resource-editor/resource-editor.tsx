@@ -5,6 +5,16 @@ import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { generateId } from '@sim/utils/id'
+import type {
+  AppSummary,
+  IntegrationCenterData,
+  IntegrationResource,
+} from '@/app/(product)/_lib/integrations/center-model'
+import {
+  MANUAL_SECRET_TYPES,
+  type ManualSecretType,
+  validateManualSecret,
+} from '@/app/(product)/_lib/integrations/manual-secret'
 import { ManualSecretFields } from '@/app/(product)/o/[organizationId]/integrations/_components/manual-secret-fields/manual-secret-fields'
 import {
   ResourceAccessFields,
@@ -12,16 +22,6 @@ import {
   type SkillDefaults,
   useResourceDraft,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-fields'
-import type {
-  AppSummary,
-  IntegrationCenterData,
-  IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
-import {
-  MANUAL_SECRET_TYPES,
-  type ManualSecretType,
-  validateManualSecret,
-} from '@/platform/lib/integrations/manual-secret'
 
 interface ResourceEditorProps {
   kind: 'skill' | 'credential'

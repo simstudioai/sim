@@ -12,9 +12,9 @@ import {
   type ConnectorAccessMode,
   type ConnectorMeta,
   useConnectorAccessField,
-} from '@/platform/lib/data/knowledge/connectors'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 const CONNECTED_MEMBERS = '__connected_members__'
 

@@ -22,10 +22,7 @@ import { useRouter } from 'next/navigation'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
 import { getCustomBlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/custom-block-tile'
-import type { DragItemInfo } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/drag-preview'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/toolbar.module.css'
-import { useToolbarItemInteractions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/use-toolbar-item-interactions'
-import { getMyAccessRequestHref } from '@/platform/lib/data/requests'
+import { getMyAccessRequestHref } from '@/app/(product)/_lib/data/requests'
 import {
   type BlockConfig,
   buildCustomBlockConfig,
@@ -43,9 +40,12 @@ import {
   useSandboxBlockConstraints,
   useToolbarStore,
   useWorkflowScope,
-} from '@/platform/lib/data/workflows'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflows'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { compareText } from '@/app/(product)/_lib/shared/time'
+import type { DragItemInfo } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/drag-preview'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/toolbar.module.css'
+import { useToolbarItemInteractions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/use-toolbar-item-interactions'
 
 interface BlockItem {
   name: string

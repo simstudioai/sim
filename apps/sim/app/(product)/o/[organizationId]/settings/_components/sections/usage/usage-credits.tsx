@@ -2,9 +2,9 @@
 
 import { BarChart } from '@sim/emcn/chart/charts'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import type { useUsageOverview } from '@/app/(product)/_lib/data/usage'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
-import type { useUsageOverview } from '@/platform/lib/data/usage'
-import { LOCALE } from '@/platform/shared/time'
 
 /** Headline, allowance and the source-stacked credit chart for one window. */
 export function UsageCredits({

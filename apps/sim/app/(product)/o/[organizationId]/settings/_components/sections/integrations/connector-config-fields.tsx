@@ -3,12 +3,12 @@
 import { lazy, Suspense } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SelectField, TextField } from '@sim/emcn/field'
-import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-config-fields.module.css'
 import {
   type ConnectorConfigField,
   isConnectorFieldRequired,
-} from '@/platform/lib/data/knowledge/connectors'
-import type { ConnectorConfigFieldsProps } from '@/platform/lib/data/search-sources'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import type { ConnectorConfigFieldsProps } from '@/app/(product)/_lib/data/search-sources'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-config-fields.module.css'
 
 interface ConnectorConfigFieldsListProps {
   config: Omit<ConnectorConfigFieldsProps, 'isFieldVisible'>

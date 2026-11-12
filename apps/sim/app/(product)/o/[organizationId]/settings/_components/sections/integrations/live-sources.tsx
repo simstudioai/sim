@@ -5,6 +5,25 @@ import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import {
+  defaultLiveSearchPolicy,
+  getLiveSearchAccessAvailability,
+  hasSlackSearchUserScopes,
+  LIVE_SEARCH_SCOPE_FIELDS,
+  LIVE_SEARCH_SERVICE_PROVIDERS,
+  LIVE_SEARCH_SOURCE_TYPES,
+  liveSearchMcpConnector,
+  liveSearchMemberAccountProvider,
+  type SearchIntegrationApproval,
+  type SearchIntegrationStatus,
+  useGenericSecretSourceRemoval,
+  useSearchAvailability,
+  useSettingsSearch,
+  useSourceSettings,
+} from '@/app/(product)/_lib/data/search-sources'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { AddSourceModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/add-source-modal'
 import { AssistantApps } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/assistant-apps'
 import {
@@ -23,25 +42,6 @@ import {
   type SourceRowAction,
   SourcesList,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/sources-list'
-import { useOrganization } from '@/platform/lib/data/organization'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import {
-  defaultLiveSearchPolicy,
-  getLiveSearchAccessAvailability,
-  hasSlackSearchUserScopes,
-  LIVE_SEARCH_SCOPE_FIELDS,
-  LIVE_SEARCH_SERVICE_PROVIDERS,
-  LIVE_SEARCH_SOURCE_TYPES,
-  liveSearchMcpConnector,
-  liveSearchMemberAccountProvider,
-  type SearchIntegrationApproval,
-  type SearchIntegrationStatus,
-  useGenericSecretSourceRemoval,
-  useSearchAvailability,
-  useSettingsSearch,
-  useSourceSettings,
-} from '@/platform/lib/data/search-sources'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
 
 /**
  * The organization's Search sources on live data: Assistant apps, each added source with its

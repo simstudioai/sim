@@ -5,7 +5,7 @@ import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { Favicon } from '@/components/favicon/favicon'
 import styles from '@/app/(product)/_components/links-page/links-page.module.css'
-import { type LinkRecord, linkHost } from '@/platform/lib/data/links'
+import { type LinkRecord, linkHost } from '@/app/(product)/_lib/data/links'
 
 /** How the link is shared beyond the default: open to everyone and editable by any member. */
 export function accessLabel(link: LinkRecord): string | null {

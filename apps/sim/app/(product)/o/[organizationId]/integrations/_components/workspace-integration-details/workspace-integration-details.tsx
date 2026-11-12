@@ -6,8 +6,8 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { useRouter } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
+import type { WorkspaceApp } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
-import type { WorkspaceApp } from '@/platform/lib/integrations/workspace-catalog'
 
 interface IntegrationAccessRequestProps {
   app: Pick<WorkspaceApp, 'type' | 'name'>

@@ -8,18 +8,18 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
-  CheckboxTree,
-  type CheckboxTreeNode,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
-import {
   useFolders,
   useUpdateForkSyncDefault,
   useUpdateForkSyncedWorkflows,
   useWorkspaceWorkflowList,
   type WorkflowFolder,
   type WorkflowMetadata,
-} from '@/platform/lib/data/forks'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/forks'
+import { compareText } from '@/app/(product)/_lib/shared/time'
+import {
+  CheckboxTree,
+  type CheckboxTreeNode,
+} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
 
 /**
  * The sidebar's folder structure for the workspace's DEPLOYED workflows, the only ones that sync.

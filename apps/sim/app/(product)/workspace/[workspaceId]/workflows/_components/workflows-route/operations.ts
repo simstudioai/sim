@@ -13,7 +13,7 @@ import {
   useCreateFolder,
   useDuplicateFolderMutation,
   useReorderFolders,
-} from '@/platform/lib/data/folders'
+} from '@/app/(product)/_lib/data/folders'
 import {
   captureEvent,
   createLogger,
@@ -39,8 +39,8 @@ import {
   type WorkflowExportData,
   type WorkflowFolder,
   type WorkflowMetadata,
-} from '@/platform/lib/data/workflows'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/workflows'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 const logger = createLogger('WorkflowListOperations')
 

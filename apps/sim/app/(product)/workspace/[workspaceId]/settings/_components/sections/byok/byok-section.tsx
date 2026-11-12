@@ -11,15 +11,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import {
-  type ByokKeyActions,
-  type ByokManagerCapabilities,
-  type ByokManagerKey,
-  ByokProviderKeys,
-  ByokProviderList,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/byok-key-manager'
-import { PROVIDERS } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/providers'
 import {
   type BYOKProviderId,
   byokScopeParam,
@@ -33,9 +24,18 @@ import {
   useSettingsSearch,
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
-} from '@/platform/lib/data/byok'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
+} from '@/app/(product)/_lib/data/byok'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
+import {
+  type ByokKeyActions,
+  type ByokManagerCapabilities,
+  type ByokManagerKey,
+  ByokProviderKeys,
+  ByokProviderList,
+} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/byok-key-manager'
+import { PROVIDERS } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/providers'
 
 const SCOPE_OPTIONS = [
   { value: 'workspace', label: 'Workspace' },

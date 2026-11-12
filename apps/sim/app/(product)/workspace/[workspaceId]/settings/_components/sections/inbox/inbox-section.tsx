@@ -4,13 +4,13 @@ import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useInboxConfig } from '@/app/(product)/_lib/data/inbox'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 import { InboxEnableToggle } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/inbox/inbox-enable-toggle'
 import { InboxSettings } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/inbox/inbox-settings'
 import { InboxTaskList } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/inbox/inbox-task-list'
 import { UpgradeNotice } from '@/app/(product)/workspace/[workspaceId]/settings/_components/upgrade-notice/upgrade-notice'
-import { useInboxConfig } from '@/platform/lib/data/inbox'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
 
 /** Sim Mailer: the workspace's email inbox, who may write to it, and the tasks it received. */
 export default function InboxSection({ workspaceId }: WorkspaceSettingsSectionProps) {

@@ -5,7 +5,7 @@ import { Handle, Position } from '@xyflow/react'
 import { OverflowSpan } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/overflow-span'
 import styles from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/port-rows.module.css'
 import type { PreviewPortRow } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/preview-ports'
-import { BLOCK_DIMENSIONS, getDisplayValue } from '@/platform/lib/data/workflows'
+import { BLOCK_DIMENSIONS, getDisplayValue } from '@/app/(product)/_lib/data/workflows'
 
 interface PreviewPortRowsProps {
   rows: readonly PreviewPortRow[]

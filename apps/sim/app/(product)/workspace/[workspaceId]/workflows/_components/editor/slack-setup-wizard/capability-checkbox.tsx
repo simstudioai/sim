@@ -1,8 +1,8 @@
 'use client'
 
 import { Checkbox } from '@sim/emcn/checkbox'
-import { useSubBlockValue } from '@/platform/lib/data/workflow-editor'
-import type { SlackCapability } from '@/platform/lib/data/workflow-editor/uploads'
+import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
+import type { SlackCapability } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 
 interface CapabilityCheckboxProps {
   blockId: string

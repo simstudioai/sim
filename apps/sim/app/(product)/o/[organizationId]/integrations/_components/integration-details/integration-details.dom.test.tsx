@@ -22,11 +22,11 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
 import type { ComponentProps } from 'react'
+import type { WorkspaceCredential } from '@/app/(product)/_lib/data/credentials'
+import type { WorkspaceAppDetail } from '@/app/(product)/_lib/integrations/workspace-catalog'
+import type { OrganizationIntegration } from '@/app/(product)/_lib/shared/integrations'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 import { IntegrationDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-details/integration-details'
-import type { WorkspaceCredential } from '@/platform/lib/data/credentials'
-import type { WorkspaceAppDetail } from '@/platform/lib/integrations/workspace-catalog'
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope'
-import type { OrganizationIntegration } from '@/platform/shared/integrations'
 
 const WORKSPACE = { id: 'ws-1', name: 'Acme' }
 const VIEWER = { id: 'viewer', name: 'Viewer', email: 'viewer@sim.test', image: null }

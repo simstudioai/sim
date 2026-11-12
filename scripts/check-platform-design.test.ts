@@ -187,7 +187,7 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
       export function Button({variant}: ButtonProps) {return <button data-variant={variant}/>}`
     )
     write(
-      'platform/preview/gallery.tsx',
+      'app/(product)/_lib/preview/gallery.tsx',
       `import { Button } from '@sim/emcn/button'
       export const Specimen = () => <Button variant="ghost"/>`
     )
@@ -411,7 +411,7 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
       `${feature}/actions.module.css`,
       '.action { composes: button from "@sim/emcn/button/button.module.css"; }'
     )
-    write(`${component}/private.ts`, `import '@/platform/preview/chrome'`)
+    write(`${component}/private.ts`, `import '@/app/(product)/_lib/preview/chrome'`)
     write(`${component}/legacy.ts`, `import '@sim/emcn-legacy/icons'`)
     write(`${component}/surface.ts`, `import '@sim/emcn-platform/catalog/component-recipe'`)
 
@@ -424,11 +424,11 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
       export const paperSpecimen = () => import('@sim/emcn-platform/catalog/component-recipe')
       export const localTimer = () => window.setTimeout(() => {}, 2000)
       export const legacy = () => import('@/components/old')
-      export const data = () => import('@/platform/fixtures/data')`
+      export const data = () => import('@/app/(product)/_fixtures/data')`
     )
     writeAllowlists(ROOT, { seamHelpers: { 'lib/auth/client': 'The browser auth client' } })
     write(
-      'platform/lib/data/allowed.ts',
+      'app/(product)/_lib/data/allowed.ts',
       `import type { Principal } from '@/lib/api/contracts/primitives'
       import { useOrganizations } from '@/hooks/queries/organization'
       import { client } from '@/lib/auth/client'
@@ -438,7 +438,7 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
       export type { Principal, ShellData }`
     )
     write(
-      'platform/lib/data/forbidden.ts',
+      'app/(product)/_lib/data/forbidden.ts',
       `import '@/app/o/layout'
       import '@/components/settings/navigation'
       import '@/lib/auth/server-only-module'
@@ -468,18 +468,18 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
       export function Forward(props: Props) { return <button {...props}/> }`
     )
     write(
-      'platform/preview/chrome.tsx',
+      'app/(product)/_lib/preview/chrome.tsx',
       'export const Preview = () => <div className="catalog-row"/>'
     )
     write(
-      'platform/preview/raw-picker.tsx',
+      'app/(product)/_lib/preview/raw-picker.tsx',
       `import {Select} from '@base-ui/react/select'
       export function RawPicker(){return <><select/><Select.Root/></>}`
     )
     write(`${component}/focus.module.css`, '.field:focus-within{border-color:var(--color-ink)}')
-    write('platform/preview/chrome.css', '.catalog-row button{color:var(--color-ink)}')
+    write('app/(product)/_lib/preview/chrome.css', '.catalog-row button{color:var(--color-ink)}')
     write(
-      'platform/preview/gallery.tsx',
+      'app/(product)/_lib/preview/gallery.tsx',
       `import { Button } from '@sim/emcn/button'
       export const Specimen = () => <Button variant="ghost"/>`
     )
@@ -525,15 +525,17 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
     expect(result.output).toContain(`${brand}/wordmark.tsx:4 [prop-spread]`)
     expect(result.output).toContain(`${brand}/wordmark.tsx:5 [prop-spread]`)
     expect(result.output).toContain(`${brand}/wordmark.tsx [style-api] style`)
-    expect(result.output).not.toContain('platform/lib/data/allowed.ts [')
+    expect(result.output).not.toContain('app/(product)/_lib/data/allowed.ts [')
     for (const specifier of [
       '@/app/o/layout',
       '@/components/settings/navigation',
       '@/lib/auth/server-only-module',
       '@sim/emcn-legacy',
     ])
-      expect(result.output).toContain(`platform/lib/data/forbidden.ts [legacy-import] ${specifier}`)
-    expect(result.output).toContain('platform/lib/data/forbidden.ts [private-composition]')
+      expect(result.output).toContain(
+        `app/(product)/_lib/data/forbidden.ts [legacy-import] ${specifier}`
+      )
+    expect(result.output).toContain('app/(product)/_lib/data/forbidden.ts [private-composition]')
     for (const specifier of [
       '@/hooks/queries/mothership-chats',
       '@/lib/api/client/request',
@@ -643,11 +645,19 @@ function productFixture() {
 }
 
 it.each([
-  ['shared-import', 'platform/shared/reach.ts', `import '@/platform/lib/navigation'`],
-  ['shared-import', 'platform/shared/reach2.ts', `import type {} from '@/platform/lib/data/home'`],
+  [
+    'shared-import',
+    'app/(product)/_lib/shared/reach.ts',
+    `import '@/app/(product)/_lib/navigation'`,
+  ],
+  [
+    'shared-import',
+    'app/(product)/_lib/shared/reach2.ts',
+    `import type {} from '@/app/(product)/_lib/data/home'`,
+  ],
   ['legacy-import', 'app/(product)/workspace/reach.tsx', `import '@/lib/core/utils/cn'`],
   ['legacy-import', 'app/(product)/_components/reach.ts', `import '@sim/logger'`],
-  ['legacy-import', 'app/(site)/reach.tsx', `import '@/platform/lib/data/home'`],
+  ['legacy-import', 'app/(site)/reach.tsx', `import '@/app/(product)/_lib/data/home'`],
   [
     'private-composition',
     'app/(product)/o/[organizationId]/search/_components/reach.ts',
@@ -662,11 +672,8 @@ it.each([
   [
     'legacy-import',
     'app/(site)/reach.module.css',
-    `.reach { composes: frame from '@/platform/styles/frame.module.css'; }`,
+    `.reach { composes: frame from '@/app/(product)/_styles/frame.module.css'; }`,
   ],
-  ['legacy-import', 'platform/checks/seed.ts', `import '@sim/testing/mocks/auth.mock'`],
-  ['legacy-import', 'platform/checks/live/seed.ts', `import '@sim/db/testing/fixtures'`],
-  ['legacy-import', 'scripts/e2e.ts', `import '@/platform/checks/fields'`],
 ])(
   'fails [%s] for %s',
   (rule, file, source) => {
@@ -690,7 +697,7 @@ it('lets the product root layout load the site bootstrap, and a shared model nam
     put('app/(product)/layout.tsx', `import '@/app/_shell/providers/telemetry'\nexport {}\n`)
     put('../../packages/emcn/src/catalog/icon-geometry.ts', `export type IconName = 'I001'\n`)
     put(
-      'platform/shared/model.ts',
+      'app/(product)/_lib/shared/model.ts',
       `import type { IconName } from '@sim/emcn/catalog/icon-geometry'\nexport type Row = IconName\n`
     )
     expect(run()).toEqual({ status: 0, output: expect.stringContaining('passed') })
@@ -867,7 +874,7 @@ it.each([
     `export function More({ busy }: { busy: boolean }) { return <button>{busy ? 'Loading' : 'Load more'}</button> }`,
   ],
   [
-    'platform/lib/data/gate.ts',
+    'app/(product)/_lib/data/gate.ts',
     `export const gate = (pending: boolean) => (pending ? 'Loading Generic Secrets' : null)`,
   ],
   [
@@ -929,9 +936,12 @@ it.each([
 it('passes the live checks their test database guard, and a script the shared hydration helper', () => {
   const { root, put, run } = productFixture()
   try {
-    put('platform/checks/live/seed.ts', `import '@sim/db/testing/test-infrastructure'\nexport {}\n`)
-    put('platform/checks/test.ts', 'export const waitUntilHydrated = () => {}\n')
-    put('scripts/e2e.ts', `import '@/platform/checks/test'\nexport {}\n`)
+    put(
+      'scripts/platform-e2e/live/seed.ts',
+      `import '@sim/db/testing/test-infrastructure'\nexport {}\n`
+    )
+    put('scripts/platform-e2e/test.ts', 'export const waitUntilHydrated = () => {}\n')
+    put('scripts/e2e.ts', `import '@/scripts/platform-e2e/test'\nexport {}\n`)
     expect(run()).toEqual({ status: 0, output: expect.stringContaining('passed') })
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -945,11 +955,11 @@ it('fails [seam-closure] for legacy views and registries reached from the seam, 
       seamHelpers: { 'lib/hook': 'A hook the seam runs', 'lib/rows': 'A model shared reads' },
       platformHostModules: { 'components/host/host': 'A host module views import' },
     })
-    put('platform/lib/data/chat.ts', `import '@/lib/hook'\nexport {}\n`)
+    put('app/(product)/_lib/data/chat.ts', `import '@/lib/hook'\nexport {}\n`)
     put('lib/hook.ts', `import '@/components/legacy/view'\nimport '@/blocks/registry'\nexport {}\n`)
     put('components/legacy/view.tsx', 'export const View = () => null\n')
     put('blocks/registry.ts', 'export {}\n')
-    put('platform/shared/rows.ts', `import '@/lib/rows'\nexport {}\n`)
+    put('app/(product)/_lib/shared/rows.ts', `import '@/lib/rows'\nexport {}\n`)
     put('lib/rows.ts', `import '@/components/legacy/rows-view'\nexport {}\n`)
     put('components/legacy/rows-view.tsx', 'export const RowsView = () => null\n')
     put(
@@ -983,17 +993,17 @@ it('fails [stale-allowlist] for each entry no check needed', () => {
   try {
     writeAllowlists(root, {
       seamHelpers: { 'lib/used': 'Imported by the seam', 'lib/unused': 'Imported by nothing' },
-      LOADING_COPY_OWNERS: { 'platform/lib/data/quiet.ts': 'Has no loading copy' },
+      LOADING_COPY_OWNERS: { 'app/(product)/_lib/data/quiet.ts': 'Has no loading copy' },
       CODE_FIRST_VARIANTS: { 'Button.variant=primary': 'Has a Paper key' },
     })
-    put('platform/lib/data/quiet.ts', `import '@/lib/used'\nexport const label = 'Ready'\n`)
+    put('app/(product)/_lib/data/quiet.ts', `import '@/lib/used'\nexport const label = 'Ready'\n`)
     put('lib/used.ts', 'export {}\n')
     const result = run()
     expect(result.status).toBe(1)
     expect(result.output).not.toContain('names lib/used,')
     for (const entry of [
       'seamHelpers names lib/unused',
-      'LOADING_COPY_OWNERS names platform/lib/data/quiet.ts',
+      'LOADING_COPY_OWNERS names app/(product)/_lib/data/quiet.ts',
       'CODE_FIRST_VARIANTS names Button.variant=primary',
     ])
       expect(result.output).toContain(`[stale-allowlist] ${entry}`)
@@ -1009,7 +1019,7 @@ it('fails [allowlist-reason] for an entry a check needs but no reason explains',
       seamHelpers: { 'lib/used': ' ', 'lib/also-used': 'Imported by the seam\nand more' },
     })
     put(
-      'platform/lib/data/quiet.ts',
+      'app/(product)/_lib/data/quiet.ts',
       `import '@/lib/used'\nimport '@/lib/also-used'\nexport const label = 'Ready'\n`
     )
     put('lib/used.ts', 'export {}\n')
@@ -1100,11 +1110,11 @@ it('fails the route and copy rules: live-only-route, fixture-branch-in-view, fix
     put(
       `${org}/people/page.tsx`,
       `import { notFound } from 'next/navigation'
-      import { resolvePlatformMode } from '@/platform/lib/data/mode'
+      import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
       import { People } from '@/${org}/people/_components/people'
       export default function Page() { if (resolvePlatformMode() !== 'live') notFound(); return <People /> }`
     )
-    put('platform/lib/data/mode.ts', `export const resolvePlatformMode = () => 'live'\n`)
+    put('app/(product)/_lib/data/mode.ts', `export const resolvePlatformMode = () => 'live'\n`)
     put(
       `${org}/people/_components/people.tsx`,
       `import { rows } from '@/${org}/people/_components/fixtures/rows'

@@ -18,7 +18,7 @@ import {
   SINGLE_SELECT_FILTER_OPERATORS,
   type TablePredicate,
   VALUELESS_OPS,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 const SINGLE_SELECT_COMPARISON_OPERATORS = COMPARISON_OPERATORS.filter((operator) =>
   SINGLE_SELECT_FILTER_OPERATORS.has(operator.value)

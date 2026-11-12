@@ -1,4 +1,4 @@
-import { getUserColor, USER_COLORS } from '@/platform/lib/data/tables'
+import { getUserColor, USER_COLORS } from '@/app/(product)/_lib/data/tables'
 
 /**
  * Platform's version of the shared identity palette, in the same order, so a collaborator keeps

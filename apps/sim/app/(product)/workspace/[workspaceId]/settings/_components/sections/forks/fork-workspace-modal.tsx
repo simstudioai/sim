@@ -8,15 +8,15 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
-import { CheckboxTree } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
-import { copyKindNode } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/resource-nodes'
 import {
   type GetForkResourcesResponse,
   useForkResources,
   useForkWorkspace,
-} from '@/platform/lib/data/forks'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/forks'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { CheckboxTree } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
+import { copyKindNode } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/resource-nodes'
 
 type ResourceKey = Exclude<keyof GetForkResourcesResponse, 'deployedWorkflowCount'>
 type ResourceSelection = Record<ResourceKey, ReadonlySet<string>>

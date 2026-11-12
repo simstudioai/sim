@@ -18,18 +18,15 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
-import { ConnectorSettingsFields } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-settings-fields'
-import { sourceTypeMeta } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
 import {
   CONNECTOR_META_REGISTRY,
   describeSearchSource,
   getConnectorSyncState,
   useConnectorActions,
   useOAuthReturnForKBConnectors,
-} from '@/platform/lib/data/knowledge/connectors'
-import { useOrganization } from '@/platform/lib/data/organization'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   type ConnectorData,
   type ConnectorDetailData,
@@ -37,9 +34,12 @@ import {
   useConnectorSettingsForm,
   useSourceConnection,
   useSourceIntegrationStatus,
-} from '@/platform/lib/data/search-sources'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/search-sources'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
+import { ConnectorSettingsFields } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-settings-fields'
+import { sourceTypeMeta } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
 
 interface SourceDetailProps {
   connectorId: string

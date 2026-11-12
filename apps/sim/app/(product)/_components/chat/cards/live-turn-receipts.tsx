@@ -6,8 +6,8 @@ import { FailureNotice } from '@sim/emcn/status'
 import { Receipt } from '@/app/(product)/_components/chat/cards/assistant-review'
 import styles from '@/app/(product)/_components/chat/cards/cards.module.css'
 import type { TurnReceiptsProps } from '@/app/(product)/_components/chat/message/message-segments'
-import { useTurnReceipts } from '@/platform/lib/data/chat-review'
-import { useOrganization } from '@/platform/lib/data/organization'
+import { useTurnReceipts } from '@/app/(product)/_lib/data/chat-review'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
 
 /**
  * A turn's action history on live data: every receipt of the turn's stream, a page at a time, with

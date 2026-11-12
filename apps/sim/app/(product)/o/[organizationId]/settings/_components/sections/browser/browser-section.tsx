@@ -9,11 +9,6 @@ import { FailureNotice } from '@sim/emcn/status'
 import { useQueryStates } from 'nuqs'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { PasswordsView } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/passwords-view'
-import {
-  browserParsers,
-  browserUrlKeys,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/search-params'
 import {
   BROWSER_DATA_KINDS,
   DESKTOP_THEME_OPTIONS,
@@ -25,7 +20,12 @@ import {
   isDesktopZoomPercent,
   useDesktopPreferenceMutation,
   useDesktopRead,
-} from '@/platform/lib/data/desktop'
+} from '@/app/(product)/_lib/data/desktop'
+import { PasswordsView } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/passwords-view'
+import {
+  browserParsers,
+  browserUrlKeys,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/search-params'
 
 const ZOOM_OPTIONS = DESKTOP_ZOOM_PERCENTS.map((zoom) => ({
   label: `${zoom}%`,

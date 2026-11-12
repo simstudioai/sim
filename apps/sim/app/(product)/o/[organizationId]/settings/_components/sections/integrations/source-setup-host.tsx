@@ -10,12 +10,12 @@ import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { organizationDraftKey } from '@/lib/organizations/draft-key'
-import { SourceSetupForm } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/source-setup'
 import {
   getSearchConnectionLabels,
   type ResourceScope,
   useSearchSourceSetup,
-} from '@/platform/lib/data/search-sources'
+} from '@/app/(product)/_lib/data/search-sources'
+import { SourceSetupForm } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/source-setup'
 
 interface SourceSetupProps {
   /** The page under setup, kept mounted behind everything but the connection form. */

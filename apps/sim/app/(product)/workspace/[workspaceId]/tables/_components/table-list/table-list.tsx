@@ -57,7 +57,7 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type ResourceFolder,
   SEARCH_DEBOUNCE_MS,
@@ -73,8 +73,8 @@ import {
   useUpdateFolder,
   useUrlSort,
   useWorkspaceMembersQuery,
-} from '@/platform/lib/data/folders'
-import { usePinItem, usePinnedIds, useUnpinItem } from '@/platform/lib/data/pins'
+} from '@/app/(product)/_lib/data/folders'
+import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import {
   exportTable,
   generateUniqueTableName,
@@ -91,9 +91,9 @@ import {
   useRenameTable,
   useTablesList,
   useWorkspaceTablesRoom,
-} from '@/platform/lib/data/tables'
-import { platformHref } from '@/platform/lib/navigation'
-import { formatRelativeTime, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/tables'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import { formatRelativeTime, LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const ROOT_LABEL = 'Tables'
 const ROW_MIME = 'application/x-sim-workspace-table-rows'

@@ -1,10 +1,10 @@
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
-import type { ChatContext } from '@/platform/lib/data/chat-types'
+import type { ChatContext } from '@/app/(product)/_lib/data/chat-types'
 import type {
   ChatAttachment,
   ComposerController,
   ComposerReference,
-} from '@/platform/lib/data/models/composer'
+} from '@/app/(product)/_lib/data/models/composer'
 
 export const GROUP_ICONS: Record<string, IconName> = {
   Workspaces: 'I025',

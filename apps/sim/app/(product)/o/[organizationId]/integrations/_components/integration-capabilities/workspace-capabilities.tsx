@@ -8,8 +8,6 @@ import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type SkillDraft, SkillFields } from '@/app/(product)/_components/skill-fields/skill-fields'
-import { IntegrationTemplates } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities.module.css'
 import {
   isSkillNameConflictError,
   type SkillDefinition,
@@ -17,8 +15,10 @@ import {
   useDeleteSkill,
   useSkills,
   useUpdateSkill,
-} from '@/platform/lib/data/skills'
-import type { IntegrationCatalogEntry } from '@/platform/lib/integrations/catalog-model'
+} from '@/app/(product)/_lib/data/skills'
+import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
+import { IntegrationTemplates } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities'
+import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities.module.css'
 
 type CatalogSkill = IntegrationCatalogEntry['skills'][number]
 

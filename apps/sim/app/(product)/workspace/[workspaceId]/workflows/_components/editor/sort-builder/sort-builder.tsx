@@ -3,15 +3,18 @@
 import { Button } from '@sim/emcn/button'
 import { generateId } from '@sim/utils/id'
 import { toArray } from '@sim/utils/object'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
-import { SortRuleRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sort-builder/sort-rule-row'
-import { useCanonicalSubBlockValue, useSubBlockValue } from '@/platform/lib/data/workflow-editor'
+import {
+  useCanonicalSubBlockValue,
+  useSubBlockValue,
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type ColumnOption,
   type SortRule,
   useTableColumns,
-} from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
+import { SortRuleRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sort-builder/sort-rule-row'
 
 interface SortBuilderProps {
   blockId: string

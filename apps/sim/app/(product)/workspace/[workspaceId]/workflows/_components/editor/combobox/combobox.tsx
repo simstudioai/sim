@@ -24,12 +24,6 @@ import {
   FieldPopoverRow,
   useActiveRowIntoView,
 } from '@/app/(product)/_components/field-popover/field-popover'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/combobox/combobox.module.css'
-import { SandboxCreateModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/combobox/sandbox-create-modal'
-import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
-import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import { SubBlockInputController } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block-input-controller/sub-block-input-controller'
 import {
   checkTagTrigger,
   type SubBlockConfig,
@@ -38,7 +32,7 @@ import {
   useSubBlockStore,
   useSubBlockValue,
   useWorkflowRegistry,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   checkEnvVarTrigger,
   getDependsOnFields,
@@ -48,7 +42,13 @@ import {
   useDeploymentShape,
   usePermissionConfig,
   useSelectorSearch,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/combobox/combobox.module.css'
+import { SandboxCreateModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/combobox/sandbox-create-modal'
+import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
+import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import { SubBlockInputController } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block-input-controller/sub-block-input-controller'
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5'
 const ZOOM_STEP = 0.96

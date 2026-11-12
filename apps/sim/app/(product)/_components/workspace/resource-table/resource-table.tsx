@@ -27,7 +27,7 @@ import {
   VirtualSpacer,
 } from '@/app/(product)/_components/workspace/resource-table/virtual-rows'
 import { SelectionBar } from '@/app/(product)/_components/workspace/selection-bar/selection-bar'
-import { LOCALE } from '@/platform/shared/time'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const NO_TERMS: readonly string[] = []
 

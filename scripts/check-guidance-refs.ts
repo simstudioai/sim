@@ -93,9 +93,9 @@ function guidanceFiles(files: string[]): string[] {
       ['AGENTS.md', 'CLAUDE.md'].includes(path.basename(rel)) ||
       /^\.claude\/rules\/[^/]+\.md$/.test(rel) ||
       /^\.agents\/skills\/.+\.md$/.test(rel) ||
-      /^apps\/sim\/platform\/docs\/.+\.md$/.test(rel) ||
+      /^apps\/sim\/app\/\(product\)\/_docs\/.+\.md$/.test(rel) ||
       /^apps\/sim\/scripts\/[^/]+\.md$/.test(rel) ||
-      ['apps/sim/platform/README.md', 'packages/emcn/README.md'].includes(rel)
+      ['apps/sim/app/(product)/README.md', 'packages/emcn/README.md'].includes(rel)
     // `.claude/skills` holds generated links to `.agents/skills`.
     if (!isGuidance || rel.startsWith('.claude/skills/')) continue
     const full = path.join(ROOT, rel)
@@ -220,8 +220,8 @@ function pathResolves(ref: string, docDir: string): boolean {
       resolvesFrom(ROOT, clean) || (docDir.startsWith(APP_ROOT) && resolvesFrom(APP_ROOT, clean))
     )
   }
-  // A project's `docs/` folder writes paths from that project's root (`platform/docs` → `platform`).
-  const project = path.basename(docDir) === 'docs' ? [path.dirname(docDir)] : []
+  // A project's `docs/` (or private `_docs/`) folder writes paths from that project's root.
+  const project = ['docs', '_docs'].includes(path.basename(docDir)) ? [path.dirname(docDir)] : []
   const bases = [ROOT, docDir, APP_ROOT, APP_DIR, PRODUCT_DIR, ...project]
   const rel = clean.replace(/^\.\//, '')
   const first = rel.split('/')[0]
@@ -271,7 +271,8 @@ function skillExists(name: string): boolean {
 }
 
 const CODE_SPAN = /`([^`\n]+)`/g
-const MD_LINK = /\]\(([^)\s]+)\)/g
+/** A Markdown link target; one level of balanced parentheses is allowed, as in `app/(product)/AGENTS.md`. */
+const MD_LINK = /\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g
 const SCRIPT_RUN =
   /\b(?:bun run|turbo run|bunx turbo run)\s+(?:--filter[= ]\S+\s+|-F\s+\S+\s+|--cwd[= ](\S+)\s+)?([^\s`'"]+)/g
 const IMPORT_SPEC = /(['"`])((?:@\/|@sim\/)[^'"`\s]+)\1/g
@@ -496,7 +497,7 @@ function auditDocument(
       span.startsWith('`/') ? span : 'CODE'
     )
     // Product docs name routes and composer commands (`/integrations`, `/skill`), not skills.
-    if (/\bskills?\b/i.test(text) && !relFile.startsWith('apps/sim/platform/docs/')) {
+    if (/\bskills?\b/i.test(text) && !relFile.startsWith('apps/sim/app/(product)/_docs/')) {
       for (const match of outsideSpans.matchAll(SKILL_SLASH)) {
         if (!isPlaceholder(match[1]) && !skillExists(match[1])) report(line, 'skill', match[1])
       }

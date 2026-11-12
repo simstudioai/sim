@@ -17,7 +17,7 @@ import {
 } from '@/app/(product)/_components/composer/use-prompt-history'
 import { useSkillListHold } from '@/app/(product)/_components/composer/use-skill-list-hold'
 import { useComposerFocus } from '@/app/(product)/_components/session/composer-host'
-import type { ComposerController } from '@/platform/lib/data/models/composer'
+import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'
 
 interface MessageComposerProps {
   composer: ComposerController

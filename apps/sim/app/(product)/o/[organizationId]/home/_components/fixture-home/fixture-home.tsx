@@ -7,19 +7,24 @@ import {
   useInterfacePreferences,
   useRecentHistory,
 } from '@/app/(product)/_components/session/interface-preferences'
-import { ZoneHomeDashboard } from '@/app/(product)/o/[organizationId]/home/_components/home-dashboard/zone-home-dashboard'
-import type { EmailItem, HomeActions, HomeData, HomeView } from '@/platform/lib/data/models/home'
-import type { ShellWorkspace } from '@/platform/lib/data/models/shell'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import { workspaceHomePath } from '@/platform/lib/workspace-navigation'
+import type {
+  EmailItem,
+  HomeActions,
+  HomeData,
+  HomeView,
+} from '@/app/(product)/_lib/data/models/home'
+import type { ShellWorkspace } from '@/app/(product)/_lib/data/models/shell'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import type {
   HomeCalendarDay,
   HomeConnectOption,
   HomeWidgetActions,
   HomeWidgetState,
-} from '@/platform/shared/home'
+} from '@/app/(product)/_lib/shared/home'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { workspaceHomePath } from '@/app/(product)/_lib/workspace-navigation'
+import { ZoneHomeDashboard } from '@/app/(product)/o/[organizationId]/home/_components/home-dashboard/zone-home-dashboard'
 
 const NO_ACTIVITY = { status: 'ready', points: [] } as const
 

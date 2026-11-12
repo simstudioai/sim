@@ -2,7 +2,7 @@ import type {
   ChatAttachment,
   ChatTurn,
   ComposerInventory,
-} from '@/platform/lib/data/models/composer'
+} from '@/app/(product)/_lib/data/models/composer'
 
 export interface ConversationData {
   threads: { id: string; title: string; turns: ChatTurn[] }[]

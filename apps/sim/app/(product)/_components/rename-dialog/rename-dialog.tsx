@@ -2,7 +2,7 @@
 
 import { TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
-import { readFormText } from '@/platform/shared/row-links'
+import { readFormText } from '@/app/(product)/_lib/shared/row-links'
 
 interface RenameDialogProps {
   /** What is being renamed; the dialog is open while it is set. */

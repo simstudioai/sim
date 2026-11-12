@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { WorkspaceEmpty } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useFeatureAccessPrompt } from '@/platform/lib/data/requests'
+import { useFeatureAccessPrompt } from '@/app/(product)/_lib/data/requests'
 
 interface AccessRequiredProps {
   workspaceId: string

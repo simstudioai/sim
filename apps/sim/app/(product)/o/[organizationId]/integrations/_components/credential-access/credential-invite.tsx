@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SelectField } from '@sim/emcn/field'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import type { CredentialMember } from '@/app/(product)/_lib/integrations/credential-model'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access.module.css'
-import type { IntegrationPerson } from '@/platform/lib/integrations/center-model'
-import type { CredentialMember } from '@/platform/lib/integrations/credential-model'
 
 interface CredentialInviteProps {
   people: readonly IntegrationPerson[]

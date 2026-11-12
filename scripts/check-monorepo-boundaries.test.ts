@@ -130,7 +130,7 @@ describe('package boundary command', () => {
   }, 30_000)
 
   describe('Platform data seam', () => {
-    const LIB_FILE = 'apps/sim/platform/lib/data/widget.ts'
+    const LIB_FILE = 'apps/sim/app/(product)/_lib/data/widget.ts'
 
     function withFixture(
       run: (fixture: string, audit: () => ReturnType<typeof spawnSync>) => void
@@ -154,13 +154,13 @@ describe('package boundary command', () => {
       }
     }
 
-    it('keeps platform/lib from reaching a product route at runtime', () => {
+    it('keeps app/(product)/_lib from reaching a product route at runtime', () => {
       withFixture((fixture, audit) => {
         const cases = [
           ["import { Row } from '@/app/(product)/o/[organizationId]/home/row'", false],
-          ["export { Row } from '../../../app/(product)/workspace/row'", false],
+          ["export { Row } from '../../workspace/row'", false],
           ["const row = import('@/app/(product)/_components/row')", false],
-          ["import { value } from '@/platform/lib/data/value'", true],
+          ["import { value } from '@/app/(product)/_lib/data/value'", true],
           ["import { useWidgets } from '@/hooks/queries/widgets'", true],
           ["import { Row } from '@/app/(site)/row'", true],
         ] as const
@@ -173,14 +173,14 @@ describe('package boundary command', () => {
       })
     })
 
-    it('keeps platform/lib from taking a view type from a product route', () => {
+    it('keeps app/(product)/_lib from taking a view type from a product route', () => {
       withFixture((fixture, audit) => {
         const cases = [
           ["import type { Row } from '@/app/(product)/_components/model'", false],
           ["import { type Row } from '@/app/(product)/_components/model'", false],
           ["type Row = import('@/app/(product)/_components/model').Row", false],
-          ["export type { Row } from '../../../app/(product)/o/model'", false],
-          ["import type { Row } from '@/platform/lib/data/models/shell'", true],
+          ["export type { Row } from '../../o/model'", false],
+          ["import type { Row } from '@/app/(product)/_lib/data/models/shell'", true],
         ] as const
         for (const [source, allowed] of cases) {
           writeFileSync(path.join(fixture, LIB_FILE), `${source}\n`)

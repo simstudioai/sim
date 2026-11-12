@@ -4,12 +4,12 @@ import { createContext, type ReactNode, useContext, useState } from 'react'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { draftTitle, userTurn } from '@/app/(product)/_components/composer/user-turn'
-import type { ChatRuntime, PlatformPart, PlatformTurn } from '@/platform/lib/data/models/chat'
-import type { ChatTurn, ComposerDraft } from '@/platform/lib/data/models/composer'
-import type { ShellChat } from '@/platform/lib/data/models/shell'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+import type { ChatRuntime, PlatformPart, PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
+import type { ChatTurn, ComposerDraft } from '@/app/(product)/_lib/data/models/composer'
+import type { ShellChat } from '@/app/(product)/_lib/data/models/shell'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 interface ChatEdits {
   title?: string

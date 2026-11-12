@@ -21,8 +21,8 @@ import {
   useRemoveInboxSender,
   useUpdateInboxAddress,
   useUpdateInboxSecretPolicy,
-} from '@/platform/lib/data/inbox'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/inbox'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 const SECRET_SCOPE_OPTIONS = [
   { value: 'all', label: 'All secrets' },

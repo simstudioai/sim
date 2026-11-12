@@ -6,13 +6,13 @@ import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import Link from 'next/link'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-documents/connector-documents.module.css'
-import { getDocumentIndexingStatus, useUpdateDocument } from '@/platform/lib/data/knowledge'
+import { getDocumentIndexingStatus, useUpdateDocument } from '@/app/(product)/_lib/data/knowledge'
 import {
   type ConnectorDocumentFilter,
   useConnectorDocuments,
   useExcludeConnectorDocument,
   useRestoreConnectorDocument,
-} from '@/platform/lib/data/knowledge/connectors'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 
 const FILTERS: readonly ConnectorDocumentFilter[] = ['active', 'excluded', 'failed', 'skipped']
 const FILTER_LABELS: Record<ConnectorDocumentFilter, string> = {

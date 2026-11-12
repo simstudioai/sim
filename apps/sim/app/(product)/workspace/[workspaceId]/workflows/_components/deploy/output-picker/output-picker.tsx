@@ -3,11 +3,11 @@
 import { useMemo } from 'react'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
-import { useSubBlockValue, useWorkflowRegistry } from '@/platform/lib/data/workflow-editor'
+import { useSubBlockValue, useWorkflowRegistry } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   publicOutputValue,
   useWorkflowOutputOptions,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
 
 type WorkflowOutputOption = ReturnType<typeof useWorkflowOutputOptions>[number]
 

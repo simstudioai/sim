@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { searchParamsQuery } from '@/lib/navigation/paths'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import { workspaceRootHref } from '@/platform/lib/workspace-navigation'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import { workspaceRootHref } from '@/app/(product)/_lib/workspace-navigation'
 
 /** Rendered per request: a build must never prerender a viewer's page. */
 export const dynamic = 'force-dynamic'

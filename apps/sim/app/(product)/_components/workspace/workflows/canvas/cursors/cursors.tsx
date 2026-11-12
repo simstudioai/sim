@@ -9,7 +9,7 @@ import {
   usePreventZoom,
   useSocket,
   useWorkflowRegistry,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 interface CursorPoint {
   x: number

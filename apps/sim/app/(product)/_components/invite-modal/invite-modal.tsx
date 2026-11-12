@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { SelectField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
-import { useInviteMembers } from '@/platform/lib/data/members'
-import { useOrganization } from '@/platform/lib/data/organization'
-import { ORGANIZATION_ROLE_OPTIONS } from '@/platform/shared/members'
+import { useInviteMembers } from '@/app/(product)/_lib/data/members'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { ORGANIZATION_ROLE_OPTIONS } from '@/app/(product)/_lib/shared/members'
 
 interface InviteModalProps {
   open: boolean

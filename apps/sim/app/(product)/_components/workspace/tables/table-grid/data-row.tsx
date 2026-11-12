@@ -16,7 +16,7 @@ import {
   type TableRow,
   type TimezoneState,
   type WorkflowGroup,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 interface DataRowProps {
   row: TableRow

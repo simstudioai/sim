@@ -1,6 +1,6 @@
 import { Avatar } from '@sim/emcn/avatar'
+import type { PersonSummary } from '@/app/(product)/_lib/shared/people'
 import styles from '@/app/(product)/o/[organizationId]/people/_components/person-identity/person-identity.module.css'
-import type { PersonSummary } from '@/platform/shared/people'
 
 interface PersonIdentityProps {
   person: Pick<PersonSummary, 'name' | 'email' | 'image' | 'title'>

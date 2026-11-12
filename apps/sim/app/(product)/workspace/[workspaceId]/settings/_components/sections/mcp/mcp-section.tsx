@@ -18,15 +18,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { McpServerFormModal } from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import { McpServerDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-server-detail'
-import {
-  buildEditInitialData,
-  formatTransportLabel,
-  getRefreshActionState,
-  getServerToolsLabel,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/server-status'
 import {
   createLogger,
   type McpServer,
@@ -43,10 +34,19 @@ import {
   useSettingsSearch,
   useStoredMcpTools,
   useUpdateMcpServer,
-} from '@/platform/lib/data/mcp'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/mcp'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { McpServerFormModal } from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
+import { McpServerDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-server-detail'
+import {
+  buildEditInitialData,
+  formatTransportLabel,
+  getRefreshActionState,
+  getServerToolsLabel,
+} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/server-status'
 
 const logger = createLogger('McpSettings')
 

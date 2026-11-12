@@ -19,6 +19,12 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  type ConnectorData,
+  getCanonicalScopesForProvider,
+  type ResourceScope,
+  useAddConnectorForm,
+} from '@/app/(product)/_lib/data/search-sources'
 import { ConnectorAccess } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-access'
 import { ConnectorConfigFields } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-config-fields'
 import { ContentCredentialField } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/content-credential-field'
@@ -27,12 +33,6 @@ import {
   GitLabCsvUploads,
   GitLabTokenTabs,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/gitlab-fields'
-import {
-  type ConnectorData,
-  getCanonicalScopesForProvider,
-  type ResourceScope,
-  useAddConnectorForm,
-} from '@/platform/lib/data/search-sources'
 
 interface SourceSetupFormProps {
   scope: Extract<ResourceScope, { kind: 'organization' }>

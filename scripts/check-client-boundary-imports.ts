@@ -49,8 +49,8 @@
  * ## Deployment-shape flags in client code
  *
  * Client code — `stores/`, `hooks/`, `blocks/`, and any `'use client'` module or hook
- * anywhere under `app/` but `app/api`, in Platform data and shared code (`platform/lib`,
- * `platform/shared`), or in legacy settings (`components/settings`, `ee`) — must not import the
+ * anywhere under `app/` but `app/api`, in Platform data and shared code (`app/(product)/_lib`,
+ * `app/(product)/_lib/shared`), or in legacy settings (`components/settings`, `ee`) — must not import the
  * deployment-shape flags from `env-flags`; it reads them through
  * `@/lib/core/config/deployment-shape`. The flag list is that module's own `env-flags`
  * import, so it cannot drift. A namespace import (`* as flags`) is refused outright: its reads

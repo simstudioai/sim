@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
-import { platformHref, readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
-import { withIssueListView } from '@/platform/lib/workspace-views'
+import { platformHref, readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { withIssueListView } from '@/app/(product)/_lib/workspace-views'
 
 export async function generateMetadata({
   params,
@@ -26,7 +26,7 @@ export default async function Page({
       import(
         '@/app/(product)/workspace/[workspaceId]/issues/_components/issues-route/issues-route'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const issue = await loadWorkspaceIssue(
       readScenario(query.state),

@@ -15,7 +15,6 @@ import {
   ActionRow,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows.module.css'
 import {
   type AccessRequestTarget,
   accessStateOptions,
@@ -30,8 +29,9 @@ import {
   type PermissionStatusFilter,
   statusFilterOptions,
   useProviderModels,
-} from '@/platform/lib/data/access-control'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/access-control'
+import { compareText } from '@/app/(product)/_lib/shared/time'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows.module.css'
 
 /** Resolves draft policy and inheritance, and stages edits without saving. */
 export interface PermissionControls extends PermissionResolvers {

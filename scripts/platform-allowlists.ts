@@ -19,7 +19,7 @@ const system = '../../packages/emcn-platform/src/'
 /**
  * Variants that carry no Paper key, by `Owner.prop=value`, with the reason each stands without one.
  * Every other variant names at least one reachable Paper key; a new code-first variant states its
- * reason here (`platform/AGENTS.md`, Code-first product design).
+ * reason here (`app/(product)/AGENTS.md`, Code-first product design).
  */
 const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
   'ActivityRow.density=comfortable':
@@ -74,7 +74,7 @@ const UNEXPORTED_VARIANT_OWNERS: ReasonedAllowlist = {
 }
 
 /**
- * Loading paints nothing (`platform/AGENTS.md`): no text such as `Loading…` stands in for content
+ * Loading paints nothing (`app/(product)/AGENTS.md`): no text such as `Loading…` stands in for content
  * whose read is pending. An action's pending label is feedback, not loading copy, so the rule passes
  * a `pendingLabel` and the pending label of a Load action (`isFetchingNextPage ? 'Loading…' :
  * 'Load more'`). These files keep loading copy for the reason given; each must still contain some.
@@ -95,7 +95,7 @@ const LOADING_COPY_OWNERS: ReasonedAllowlist = {
 }
 
 /**
- * Helper lines that stay (`helper-copy`, `platform/AGENTS.md`): a field, form dialog, settings row or
+ * Helper lines that stay (`helper-copy`, `app/(product)/AGENTS.md`): a field, form dialog, settings row or
  * page header says what it needs in its label, placeholder or options, never in a second line. Each
  * entry names one line as `<file>#<label, title or field id>` and why nothing else can carry it.
  */
@@ -1021,19 +1021,19 @@ const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
 }
 /** Views that branch on fixture mode, which only pages, layouts, registries and fixtures may. */
 const FIXTURE_BRANCH_VIEWS: ReasonedAllowlist = {
-  'platform/lib/navigation.ts':
+  'app/(product)/_lib/navigation.ts':
     'platformHref keeps fixture scenario params on links only in a fixture build, inlined at build time',
-  'platform/lib/platform-href.ts':
+  'app/(product)/_lib/platform-href.ts':
     'usePlatformHref reads the query string only in a fixture build, chosen when the app is built',
   [`${PRODUCT_ROUTES}_components/product-shell.tsx`]:
     'The one product shell picks the fixture or live session around every page',
-  'platform/lib/data/billing.ts':
+  'app/(product)/_lib/data/billing.ts':
     'The billing adapter swaps cancel and restore for the fixture settings context and hides portal and invoice links',
-  'platform/lib/data/members.ts':
+  'app/(product)/_lib/data/members.ts':
     'The members adapter leaves to fixture Home and keeps the billing portal unavailable under the fixture settings context',
-  'platform/lib/data/settings-providers.tsx':
+  'app/(product)/_lib/data/settings-providers.tsx':
     'Owns the fixture settings context itself and its session-lifetime drafts',
-  'platform/lib/data/preferences.ts':
+  'app/(product)/_lib/data/preferences.ts':
     'The telemetry setting never touches the browser telemetry preference on a fixture preview',
 }
 

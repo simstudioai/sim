@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { readScenario } from '@/app/(product)/_lib/navigation'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { readScenario } from '@/platform/lib/navigation'
 
 export default async function IntegrationsSection({
   organization,
@@ -15,7 +15,7 @@ export default async function IntegrationsSection({
       import(
         '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/fixture-sources'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const inventory = await loadSourceSettings(readScenario(query.state))
     if (
@@ -43,7 +43,7 @@ async function LiveIntegrationsSection({
   const [kind, id] = subpath
   if (kind === 'secrets') {
     const { readGenericSecretSourceMode } = await import(
-      '@/platform/lib/data/generic-secrets-source'
+      '@/app/(product)/_lib/data/generic-secrets-source'
     )
     if ((await readGenericSecretSourceMode(organization.organization.id)) !== 'organization')
       redirect(sourcesHref)
@@ -58,7 +58,7 @@ async function LiveIntegrationsSection({
   }
   if (kind === 'providers') {
     const { resolveProviderRoute } = await import(
-      '@/platform/lib/data/search-sources/provider-route'
+      '@/app/(product)/_lib/data/search-sources/provider-route'
     )
     const route = resolveProviderRoute(id, query)
     if (route.kind === 'not-found') notFound()

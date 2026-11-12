@@ -2,14 +2,14 @@
 
 import { Button, IconButton } from '@sim/emcn/button'
 import { StatusTag } from '@sim/emcn/status'
-import { useUserPermissionsContext } from '@/platform/lib/data/workflow-editor'
+import { useUserPermissionsContext } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   getIssueBadgeLabel,
   getIssueBadgeVariant,
   type McpToolIssue,
   useDeploymentInfo,
   useDeployWorkflow,
-} from '@/platform/lib/data/workflow-editor/tool-input'
+} from '@/app/(product)/_lib/data/workflow-editor/tool-input'
 
 interface McpIssueBadgeProps {
   issue: McpToolIssue

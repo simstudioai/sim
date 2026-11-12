@@ -18,11 +18,7 @@ import {
 } from '@/app/(product)/_components/workspace/detail-split/detail-split'
 import { formatDuration } from '@/app/(product)/_components/workspace/workspace-session/format'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
-import {
-  type CaseState,
-  CaseStatus,
-} from '@/app/(product)/workspace/[workspaceId]/tests/_components/test-status/test-status'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   testDetailParsers,
   useRunWorkflowTests,
@@ -30,10 +26,14 @@ import {
   useWorkflowTestRun,
   useWorkflowTestsAccess,
   type WorkflowTestDetail,
-} from '@/platform/lib/data/workflow-tests'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { TEST_RETURN_PARAM } from '@/platform/shared/test-return'
-import { formatRelativeTime, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflow-tests'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { TEST_RETURN_PARAM } from '@/app/(product)/_lib/shared/test-return'
+import { formatRelativeTime, LOCALE } from '@/app/(product)/_lib/shared/time'
+import {
+  type CaseState,
+  CaseStatus,
+} from '@/app/(product)/workspace/[workspaceId]/tests/_components/test-status/test-status'
 
 type RunDetail = NonNullable<WorkflowTestDetail['latestRun']>
 type RunSummary = WorkflowTestDetail['history'][number]

@@ -13,13 +13,13 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { getBaseUrl } from '@/app/(product)/_lib/data/mcp'
 import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import {
   searchMcpParsers,
   searchMcpUrlKeys,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/search-mcp/search-params'
-import { getBaseUrl } from '@/platform/lib/data/mcp'
 
 const CLIENTS = [
   {

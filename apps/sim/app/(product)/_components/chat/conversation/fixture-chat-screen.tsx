@@ -6,7 +6,7 @@ import {
   loadPanelData,
   loadShellData,
   type Scenario,
-} from '@/platform/fixtures'
+} from '@/app/(product)/_fixtures'
 
 interface FixtureChatScreenProps {
   scenario: Scenario

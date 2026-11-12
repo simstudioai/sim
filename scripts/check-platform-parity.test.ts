@@ -100,11 +100,11 @@ describe('auditLedger', () => {
     const named = (proof: string) =>
       auditLedger({
         ledger: `${HEADER}| States | x | Done | \`${proof}\` |\n`,
-        testFiles: new Set(['platform/lib/data/home-model.test.ts']),
+        testFiles: new Set(['app/(product)/_lib/data/home-model.test.ts']),
         liveTitles: [],
       })
-    expect(named('apps/sim/platform/lib/data/home-model.test.ts')).toEqual([])
-    expect(named('lib/data/home-model.test.ts')).toEqual([])
+    expect(named('apps/sim/app/(product)/_lib/data/home-model.test.ts')).toEqual([])
+    expect(named('_lib/data/home-model.test.ts')).toEqual([])
     expect(named('home-model.test.ts')).toEqual([])
     expect(named('lib/other/home-model.test.ts')[0]).toContain('does not exist')
     expect(named('e-model.test.ts')[0]).toContain('does not exist')

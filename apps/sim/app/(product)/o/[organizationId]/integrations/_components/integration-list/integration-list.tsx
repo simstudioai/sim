@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
+import type { AppSummary } from '@/app/(product)/_lib/integrations/center-model'
+import type {
+  GenericSecrets,
+  OrganizationIntegration,
+} from '@/app/(product)/_lib/shared/integrations'
 import {
   IntegrationCenter,
   type LiveTab,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-center/integration-center'
-import type { AppSummary } from '@/platform/lib/integrations/center-model'
-import type { GenericSecrets, OrganizationIntegration } from '@/platform/shared/integrations'
 
 interface IntegrationListProps {
   integrations: readonly OrganizationIntegration[]

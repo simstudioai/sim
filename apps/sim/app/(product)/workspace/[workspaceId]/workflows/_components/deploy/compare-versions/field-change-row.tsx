@@ -1,12 +1,6 @@
 'use client'
 
 import { Icon } from '@sim/emcn/icon'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
-import { StructuredValueDiff } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/structured-value-diff'
-import {
-  InlineDiff,
-  TextDiff,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/text-diff'
 import {
   classifyChange,
   containerFieldLabel,
@@ -19,8 +13,14 @@ import {
   mappingPresentation,
   resolveFieldLabel,
   toDiffText,
-} from '@/platform/lib/data/workflow-deploy'
-import { formatParameterLabel } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import { formatParameterLabel } from '@/app/(product)/_lib/data/workflows'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
+import { StructuredValueDiff } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/structured-value-diff'
+import {
+  InlineDiff,
+  TextDiff,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/text-diff'
 
 interface FieldChangeRowProps {
   blockType: string

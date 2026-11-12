@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { ShellGate } from '@/app/(product)/_components/shell-gate/shell-gate'
-import { signOutAndLeave } from '@/platform/lib/data/session'
+import { signOutAndLeave } from '@/app/(product)/_lib/data/session'
 
 async function leave(loginHref: string, onFailure: () => void) {
   if (!(await signOutAndLeave(loginHref))) onFailure()

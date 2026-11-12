@@ -13,20 +13,20 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SANDBOX_UPGRADE_DESCRIPTION,
+  SANDBOX_UPGRADE_TITLE,
+  useSandboxes,
+  useSettingsSearch,
+} from '@/app/(product)/_lib/data/sandboxes'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 import {
   contentsSummary,
   SandboxEditor,
 } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/sandboxes/sandbox-editor'
 import { UpgradeNotice } from '@/app/(product)/workspace/[workspaceId]/settings/_components/upgrade-notice/upgrade-notice'
-import {
-  SANDBOX_UPGRADE_DESCRIPTION,
-  SANDBOX_UPGRADE_TITLE,
-  useSandboxes,
-  useSettingsSearch,
-} from '@/platform/lib/data/sandboxes'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
 
 const LANGUAGE_LABEL = { python: 'Python', javascript: 'JavaScript' } as const
 

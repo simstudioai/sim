@@ -3,7 +3,7 @@
 import { Button } from '@sim/emcn/button'
 import { useRouter } from 'next/navigation'
 import { ShellGate } from '@/app/(product)/_components/shell-gate/shell-gate'
-import type { WorkspaceEntryDecision } from '@/platform/lib/data/workspace-entry'
+import type { WorkspaceEntryDecision } from '@/app/(product)/_lib/data/workspace-entry'
 
 type CreationPolicy = Extract<WorkspaceEntryDecision, { kind: 'blocked' }>['policy']
 

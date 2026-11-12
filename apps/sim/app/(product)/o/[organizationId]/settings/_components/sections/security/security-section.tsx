@@ -18,7 +18,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import {
   MIN_IDLE_TIMEOUT_HOURS,
   parseSessionPolicyHours,
@@ -26,8 +25,9 @@ import {
   useOrganizationSessionPolicy,
   useRevokeOrganizationSessions,
   useUpdateOrganizationSessionPolicy,
-} from '@/platform/lib/data/security'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/security'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 
 type SessionPolicy = NonNullable<ReturnType<typeof useOrganizationSessionPolicy>['data']>
 

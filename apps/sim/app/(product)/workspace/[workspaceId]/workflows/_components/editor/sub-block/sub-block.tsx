@@ -11,6 +11,14 @@ import {
 } from 'react'
 import { isEqual } from 'es-toolkit'
 import { workspacePath } from '@/lib/navigation/paths'
+import {
+  buildSubBlockValues,
+  isFieldRequired,
+  type SubBlockConfig,
+  useDependsOnGate,
+  useWebhookManagement,
+  useWorkflowScope,
+} from '@/app/(product)/_lib/data/workflow-editor'
 import { SubBlockOutputPicker } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/output-picker/output-picker'
 import { CheckboxList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/checkbox-list/checkbox-list'
 import { Code } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/code/code'
@@ -58,14 +66,6 @@ import { ToolInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_co
 import { VariablesInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/variables-input/variables-input'
 import { WorkflowSelectorInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-selector/workflow-selector'
 import { WorkspaceFolderSelector } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workspace-folder-selector/workspace-folder-selector'
-import {
-  buildSubBlockValues,
-  isFieldRequired,
-  type SubBlockConfig,
-  useDependsOnGate,
-  useWebhookManagement,
-  useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
 
 /** Sub-block values keyed by id, each wrapped as the store keeps it: `{ value }`. */
 export type SubBlockValues = Record<string, { value?: unknown } | undefined>

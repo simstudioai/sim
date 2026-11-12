@@ -1,6 +1,6 @@
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import type { SortDirection } from '@/platform/lib/data/tables'
-import { LOCALE } from '@/platform/shared/time'
+import type { SortDirection } from '@/app/(product)/_lib/data/tables'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 /** Row-cap presets for the "Run N empty rows" shortcuts, shared by both run menus. */
 const LIMITED_RUN_PRESETS = [10, 1000] as const

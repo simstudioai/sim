@@ -19,7 +19,6 @@ import {
   FormFieldset,
   Muted,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-retention/policy-detail.module.css'
 import {
   customPatternError,
   getEntityGroupsForLanguage,
@@ -34,8 +33,9 @@ import {
   retentionSelectOptions,
   stageHasContent,
   updateStagePolicy,
-} from '@/platform/lib/data/data-retention'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
+} from '@/app/(product)/_lib/data/data-retention'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-retention/policy-detail.module.css'
 
 function CustomPatternsEditor({
   patterns,

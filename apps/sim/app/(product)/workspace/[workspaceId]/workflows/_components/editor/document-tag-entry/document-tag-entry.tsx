@@ -3,13 +3,6 @@
 import { useState } from 'react'
 import { InlineNotice } from '@sim/emcn/status'
 import { generateId } from '@sim/utils/id'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/document-tag-entry/document-tag-entry.module.css'
-import {
-  type DocumentTag,
-  TagEntryRow,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/document-tag-entry/tag-entry-row'
-import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
 import {
   parseJsonArrayValue,
   type SubBlockConfig,
@@ -18,8 +11,15 @@ import {
   useSubBlockInput,
   useSubBlockValue,
   useTagSelection,
-} from '@/platform/lib/data/workflow-editor'
-import { useKnowledgeBaseTagDefinitions } from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import { useKnowledgeBaseTagDefinitions } from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/document-tag-entry/document-tag-entry.module.css'
+import {
+  type DocumentTag,
+  TagEntryRow,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/document-tag-entry/tag-entry-row'
+import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
 
 interface DocumentTagEntryProps {
   blockId: string

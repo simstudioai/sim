@@ -19,7 +19,7 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import {
   buildSsoRegistrationBody,
   DEFAULT_SSO_FORM,
@@ -36,7 +36,7 @@ import {
   ssoFormCallbackUrl,
   useConfigureSSO,
   validateSsoProviderForm,
-} from '@/platform/lib/data/sso'
+} from '@/app/(product)/_lib/data/sso'
 
 const PROVIDER_TYPE_OPTIONS = [
   { label: 'OIDC', value: 'oidc' },

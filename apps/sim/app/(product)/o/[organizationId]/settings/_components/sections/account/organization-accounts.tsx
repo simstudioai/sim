@@ -7,7 +7,7 @@ import { Icon } from '@sim/emcn/icon'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { FailureNotice, StatusText } from '@sim/emcn/status'
-import { usePersonalAccountsList } from '@/platform/shared/account'
+import { usePersonalAccountsList } from '@/app/(product)/_lib/shared/account'
 
 const COLUMNS = [
   { key: 'name', label: 'Account', kind: 'text' },

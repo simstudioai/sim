@@ -5,7 +5,7 @@ import { FieldFrame, TextAreaField, TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { useCreateWorkflowMcpServer } from '@/platform/lib/data/mcp'
+import { useCreateWorkflowMcpServer } from '@/app/(product)/_lib/data/mcp'
 
 interface CreateMcpServerModalProps {
   workspaceId: string

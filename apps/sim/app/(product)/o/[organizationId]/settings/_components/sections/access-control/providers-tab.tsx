@@ -12,12 +12,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
-  PermissionBulkSelect,
-  type PermissionControls,
-  ProviderRow,
-  StatusFilter,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
-import {
   agentDefaultModelIds,
   type EditorModel,
   isAgentDefaultUsable,
@@ -27,7 +21,13 @@ import {
   PLATFORM_DEFAULT_MODEL,
   SIM_AUTO_MODEL_ID,
   useProviderModelLists,
-} from '@/platform/lib/data/access-control'
+} from '@/app/(product)/_lib/data/access-control'
+import {
+  PermissionBulkSelect,
+  type PermissionControls,
+  ProviderRow,
+  StatusFilter,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
 
 interface AgentDefaultProps {
   config: PermissionGroupConfig

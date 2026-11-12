@@ -20,8 +20,8 @@ import { escapeRegExp, truncate } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { waitUntilHydrated } from '@/platform/checks/test'
 import { ADMIN, type EVERYONE, ORGANIZATION_ID } from '@/scripts/org-redesign-e2e/fixture'
+import { waitUntilHydrated } from '@/scripts/platform-e2e/test'
 
 /**
  * Acceptance for the organization view against a hosted production build, real Postgres and Redis,

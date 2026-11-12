@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
+import type { UseSubBlockInputResult } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   formatDisplayText,
   type WorkflowSearchTextHighlight,
@@ -19,7 +20,6 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/password-mask'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field.module.css'
 import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
-import type { UseSubBlockInputResult } from '@/platform/lib/data/workflow-editor'
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement
 

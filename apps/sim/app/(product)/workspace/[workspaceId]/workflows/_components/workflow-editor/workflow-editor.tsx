@@ -10,6 +10,11 @@ import {
 } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
+  createCommand,
+  useUserPermissionsContext,
+  WorkflowScopeProvider,
+} from '@/app/(product)/_lib/data/workflows'
+import {
   RightPanel,
   useRightPanelTab,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/right-panel/right-panel'
@@ -26,11 +31,6 @@ import {
   WorkflowTrail,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-header/workflow-header'
 import { useWorkflowListOperations } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/operations'
-import {
-  createCommand,
-  useUserPermissionsContext,
-  WorkflowScopeProvider,
-} from '@/platform/lib/data/workflows'
 
 interface WorkflowEditorProps {
   workspaceId: string

@@ -1,5 +1,5 @@
 import { StatusText } from '@sim/emcn/status'
-import type { WorkflowTestRecord } from '@/platform/lib/data/workflow-tests'
+import type { WorkflowTestRecord } from '@/app/(product)/_lib/data/workflow-tests'
 
 type Intent = 'neutral' | 'info' | 'success' | 'danger'
 

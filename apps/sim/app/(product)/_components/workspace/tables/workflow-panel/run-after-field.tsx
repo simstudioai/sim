@@ -1,7 +1,7 @@
 'use client'
 
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { type ColumnDefinition, getColumnId } from '@/platform/lib/data/tables'
+import { type ColumnDefinition, getColumnId } from '@/app/(product)/_lib/data/tables'
 
 interface RunAfterFieldProps {
   /** The columns the group may wait on: plain and workflow output columns alike. */

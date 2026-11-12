@@ -6,14 +6,14 @@ import { FileField } from '@sim/emcn/field/file-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
 import { toRecord } from '@sim/utils/object'
-import { ConnectionAccess } from '@/app/(product)/o/[organizationId]/integrations/_components/connection-access/connection-access'
-import type { CredentialDraft } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-connect/types'
-import { SlackBotConnection } from '@/app/(product)/o/[organizationId]/integrations/_components/slack-bot-connection/slack-bot-connection'
 import type {
   CredentialConnection,
   CredentialField,
   IntegrationCredential,
-} from '@/platform/lib/integrations/credential-model'
+} from '@/app/(product)/_lib/integrations/credential-model'
+import { ConnectionAccess } from '@/app/(product)/o/[organizationId]/integrations/_components/connection-access/connection-access'
+import type { CredentialDraft } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-connect/types'
+import { SlackBotConnection } from '@/app/(product)/o/[organizationId]/integrations/_components/slack-bot-connection/slack-bot-connection'
 
 interface CredentialConnectProps {
   integrationName: string

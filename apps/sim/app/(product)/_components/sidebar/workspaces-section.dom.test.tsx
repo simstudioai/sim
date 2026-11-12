@@ -15,7 +15,11 @@ vi.mock('next/navigation', () => nextNavigationMock)
 
 import { SidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import { WorkspacesSection } from '@/app/(product)/_components/sidebar/workspaces-section'
-import type { ShellActions, ShellData, ShellWorkspace } from '@/platform/lib/data/models/shell'
+import type {
+  ShellActions,
+  ShellData,
+  ShellWorkspace,
+} from '@/app/(product)/_lib/data/models/shell'
 
 let container: HTMLDivElement
 let root: Root

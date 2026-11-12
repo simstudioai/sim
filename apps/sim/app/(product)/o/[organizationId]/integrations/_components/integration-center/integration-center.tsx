@@ -12,6 +12,21 @@ import { usePathname, useRouter } from 'next/navigation'
 import { type Nullable, useQueryStates } from 'nuqs'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
+import type {
+  AppSummary,
+  IntegrationCenterData,
+  IntegrationResource,
+  IntegrationTab,
+} from '@/app/(product)/_lib/integrations/center-model'
+import {
+  CENTER_TABS,
+  integrationsPageParams,
+  serializeCenter,
+  serializeIntegrationsPage,
+} from '@/app/(product)/_lib/integrations/center-navigation'
+import { clearCredentialView } from '@/app/(product)/_lib/integrations/credential-navigation'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-center/integration-center.module.css'
 import { ManualCredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/manual-credential-detail/manual-credential-detail'
 import { ResourceDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-details/resource-details'
@@ -20,21 +35,6 @@ import {
   AppGroup,
   ResourceGroup,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-list/resource-list'
-import type {
-  AppSummary,
-  IntegrationCenterData,
-  IntegrationResource,
-  IntegrationTab,
-} from '@/platform/lib/integrations/center-model'
-import {
-  CENTER_TABS,
-  integrationsPageParams,
-  serializeCenter,
-  serializeIntegrationsPage,
-} from '@/platform/lib/integrations/center-navigation'
-import { clearCredentialView } from '@/platform/lib/integrations/credential-navigation'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { compareText } from '@/platform/shared/time'
 
 interface ResourceLibrary {
   data: IntegrationCenterData

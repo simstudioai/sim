@@ -7,16 +7,16 @@ import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { useQueryState } from 'nuqs'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { GroupAccess } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-access'
-import { GroupPeople } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-people'
-import { GroupProviders } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-providers'
-import type { CredentialGroupActions } from '@/platform/lib/data/credential-group-actions'
-import { credentialGroupTabParser } from '@/platform/lib/data/credential-group-people'
+import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
+import { credentialGroupTabParser } from '@/app/(product)/_lib/data/credential-group-people'
 import type {
   CredentialGroupPeople,
   CredentialGroupsData,
   CredentialProvider,
-} from '@/platform/lib/data/models/connected-accounts'
+} from '@/app/(product)/_lib/data/models/connected-accounts'
+import { GroupAccess } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-access'
+import { GroupPeople } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-people'
+import { GroupProviders } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-providers'
 
 const VIEWS = [
   { value: 'providers', label: 'Integrations' },

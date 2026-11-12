@@ -10,7 +10,7 @@ import {
   type RequestScope,
   type RequestTarget,
   useRequestAccess,
-} from '@/platform/lib/data/requests'
+} from '@/app/(product)/_lib/data/requests'
 
 interface RequestAccessModalProps {
   scope: RequestScope

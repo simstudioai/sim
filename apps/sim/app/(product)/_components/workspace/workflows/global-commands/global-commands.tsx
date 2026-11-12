@@ -10,7 +10,7 @@ import {
   useRef,
 } from 'react'
 import { generateId } from '@sim/utils/id'
-import { type CommandId, createLogger, isMacPlatform } from '@/platform/lib/data/workflows'
+import { type CommandId, createLogger, isMacPlatform } from '@/app/(product)/_lib/data/workflows'
 
 const logger = createLogger('GlobalCommands')
 

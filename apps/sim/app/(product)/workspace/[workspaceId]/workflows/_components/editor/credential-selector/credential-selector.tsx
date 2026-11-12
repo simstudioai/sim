@@ -15,16 +15,13 @@ import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { OAuthConnectModal } from '@/app/(product)/_components/oauth-connect-modal/oauth-connect-modal'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/credential-selector/credential-selector.module.css'
-import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import {
   type SubBlockConfig,
   useDependsOnGate,
   useSubBlockValue,
   useWorkflowRegistry,
   useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   consumeOAuthReturnContext,
   getCanonicalScopesForProvider,
@@ -40,7 +37,10 @@ import {
   useWorkspaceCredential,
   useWorkspaceCredentials,
   writeOAuthReturnContext,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/credential-selector/credential-selector.module.css'
+import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 
 const NO_OAUTH_CREDENTIALS: never[] = []
 const NO_WORKSPACE_CREDENTIALS: never[] = []

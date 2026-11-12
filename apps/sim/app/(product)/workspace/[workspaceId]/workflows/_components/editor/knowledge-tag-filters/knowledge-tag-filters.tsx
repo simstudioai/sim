@@ -2,14 +2,6 @@
 
 import { useState } from 'react'
 import { generateId } from '@sim/utils/id'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/knowledge-tag-filters/knowledge-tag-filters.module.css'
-import {
-  type TagFilter,
-  type TagFilterField,
-  TagFilterRow,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/knowledge-tag-filters/tag-filter-row'
 import {
   parseJsonArrayValue,
   type SubBlockConfig,
@@ -18,12 +10,20 @@ import {
   useSubBlockInput,
   useSubBlockValue,
   useTagSelection,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type FilterFieldType,
   getOperatorsForFieldType,
   useKnowledgeBaseTagDefinitions,
-} from '@/platform/lib/data/workflow-editor/builders'
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { RuleList } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/filter-builder/rule-card'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/knowledge-tag-filters/knowledge-tag-filters.module.css'
+import {
+  type TagFilter,
+  type TagFilterField,
+  TagFilterRow,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/knowledge-tag-filters/tag-filter-row'
 
 interface KnowledgeTagFiltersProps {
   blockId: string

@@ -1,6 +1,6 @@
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { toast } from '@/lib/toast/sink'
-import { compareText } from '@/platform/shared/time'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 
 /** The part of a folder the list's helpers read; every resource tree's folder has it. */
 export interface TreeFolder {

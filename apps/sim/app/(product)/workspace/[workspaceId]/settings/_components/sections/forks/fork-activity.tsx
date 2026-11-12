@@ -21,9 +21,9 @@ import {
   type BackgroundWorkItem,
   type BackgroundWorkMetadata,
   useWorkspaceBackgroundWork,
-} from '@/platform/lib/data/forks'
-import { plural } from '@/platform/shared/plural'
-import { formatTimestamp } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/forks'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
 
 /** Errors can carry a whole driver message; the status line is a glance-level summary. */
 const STATUS_MAX_LENGTH = 240

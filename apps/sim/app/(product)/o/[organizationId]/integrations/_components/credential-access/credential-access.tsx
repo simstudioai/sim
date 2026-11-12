@@ -10,23 +10,23 @@ import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { useQueryStates } from 'nuqs'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import {
+  canShareCredential,
+  validCredentialMembers,
+} from '@/app/(product)/_lib/integrations/credential-access'
+import type {
+  CredentialMember,
+  IntegrationCredential,
+} from '@/app/(product)/_lib/integrations/credential-model'
+import { credentialAccessParams } from '@/app/(product)/_lib/integrations/credential-navigation'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access.module.css'
 import {
   CredentialAccessControls,
   CredentialAccessSearch,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access-controls'
 import { CredentialInvite } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-invite'
-import type { IntegrationPerson } from '@/platform/lib/integrations/center-model'
-import {
-  canShareCredential,
-  validCredentialMembers,
-} from '@/platform/lib/integrations/credential-access'
-import type {
-  CredentialMember,
-  IntegrationCredential,
-} from '@/platform/lib/integrations/credential-model'
-import { credentialAccessParams } from '@/platform/lib/integrations/credential-navigation'
-import { compareText } from '@/platform/shared/time'
 
 /** Who a credential can be shared with and the edits its Access tab proposes. */
 export interface CredentialAccessActions {

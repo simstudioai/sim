@@ -6,12 +6,12 @@ import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { SearchField } from '@sim/emcn/search-field'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/tool-permissions/tool-permissions.module.css'
 import type {
   CredentialToolPermissions,
   IntegrationCredential,
-} from '@/platform/lib/integrations/credential-model'
-import type { ToolPolicy } from '@/platform/shared/integrations'
+} from '@/app/(product)/_lib/integrations/credential-model'
+import type { ToolPolicy } from '@/app/(product)/_lib/shared/integrations'
+import styles from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/tool-permissions/tool-permissions.module.css'
 
 const ACTIONS = [
   { value: 'allow', label: 'Allow' },

@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 /** An organization's bare URL opens the first page the viewer has there. */
 export default async function Page({
@@ -12,8 +12,8 @@ export default async function Page({
   if (resolvePlatformMode() !== 'live')
     redirect(surfaceHref({ routePrefix: `/o/${organizationId}` }, '/home'))
   const [{ readOrganizationSurface }, { followProductRoute, productLocation }] = await Promise.all([
-    import('@/platform/lib/data/surface'),
-    import('@/platform/lib/data/route-resolution'),
+    import('@/app/(product)/_lib/data/surface'),
+    import('@/app/(product)/_lib/data/route-resolution'),
   ])
   const surface = await readOrganizationSurface(organizationId)
   // The layout already rendered this outcome's denial or error state.

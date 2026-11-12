@@ -5,7 +5,7 @@ import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { isApiClientError, useProjectList } from '@/platform/lib/data/access-control'
+import { isApiClientError, useProjectList } from '@/app/(product)/_lib/data/access-control'
 
 interface ProjectIssueRestrictionsProps {
   organizationId: string

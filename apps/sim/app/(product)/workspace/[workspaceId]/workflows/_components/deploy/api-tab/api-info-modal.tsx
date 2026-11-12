@@ -5,7 +5,6 @@ import { FieldFrame, TextAreaField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { ParameterDescriptions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/parameter-descriptions/parameter-descriptions'
 import {
   EMPTY_SUBBLOCK_VALUES,
   getMeaningfulWorkflowDescription,
@@ -13,7 +12,7 @@ import {
   normalizeInputFormatValue,
   useDeploymentInfo,
   useUpdatePublicApi,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
 import {
   isInputDefinitionTrigger,
   usePermissionConfig,
@@ -22,7 +21,8 @@ import {
   useWorkflowMap,
   useWorkflowRegistry,
   useWorkflowStore,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
+import { ParameterDescriptions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/parameter-descriptions/parameter-descriptions'
 
 type NormalizedField = InputFormatField & { name: string }
 type AccessMode = 'api_key' | 'public'

@@ -10,11 +10,11 @@ import { PageColumn } from '@sim/emcn-platform/page-column'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { LiveChat } from '@/app/(product)/_components/chat/live/live-chat'
 import { SearchResults } from '@/app/(product)/_components/search/search-results'
+import type { OpenedChat } from '@/app/(product)/_lib/data/chat'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useSearchField, useSearchSurface } from '@/app/(product)/_lib/data/search'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import styles from '@/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface.module.css'
-import type { OpenedChat } from '@/platform/lib/data/chat'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useSearchField, useSearchSurface } from '@/platform/lib/data/search'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
 
 interface SearchFormProps {
   query: string

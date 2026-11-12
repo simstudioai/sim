@@ -1,10 +1,10 @@
 import { HydrationBoundary } from '@tanstack/react-query'
 import { notFound, redirect } from 'next/navigation'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
+import { resolveIntegrationsSection } from '@/app/(product)/_lib/data/workspace-integrations'
 import { IntegrationsRoute } from '@/app/(product)/o/[organizationId]/integrations/_components/integrations-page/integrations-route'
 import { SearchConnectionRequest } from '@/app/(product)/o/[organizationId]/integrations/_components/search-connection-request/search-connection-request'
 import { SlackSearchActions } from '@/app/(product)/o/[organizationId]/integrations/_components/slack-search-actions/slack-search-actions'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
-import { resolveIntegrationsSection } from '@/platform/lib/data/workspace-integrations'
 
 interface LiveIntegrationsRouteProps {
   /** The `/integrations/[provider]` segment; absent on the index. */

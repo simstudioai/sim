@@ -14,12 +14,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import { CredentialIcon } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/credential-icon'
-import { ImportModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/import-modal'
-import {
-  PasswordDetail,
-  siteLabel,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/password-detail'
 import {
   type BrowserCredential,
   getDesktopBridge,
@@ -27,9 +21,15 @@ import {
   useDeleteBrowserCredentials,
   useRefreshBrowserCredentials,
   useSettingsSearch,
-} from '@/platform/lib/data/desktop'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/desktop'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { CredentialIcon } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/credential-icon'
+import { ImportModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/import-modal'
+import {
+  PasswordDetail,
+  siteLabel,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/browser/password-detail'
 
 const DESCRIPTION = 'Saved logins for the built-in browser, encrypted on this device'
 

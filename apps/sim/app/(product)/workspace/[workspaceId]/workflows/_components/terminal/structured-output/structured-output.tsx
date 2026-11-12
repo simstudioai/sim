@@ -16,15 +16,15 @@ import { Icon } from '@sim/emcn/icon'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { StatusText } from '@sim/emcn/status'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/structured-output/structured-output.module.css'
 import {
   isLargeArrayManifest,
   isLargeValueRef,
   isUserFileDisplayMetadata,
   type LargeArrayManifest,
   type LargeValueRef,
-} from '@/platform/lib/data/workflow-deploy/terminal'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflow-deploy/terminal'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/structured-output/structured-output.module.css'
 
 type ValueType = 'null' | 'undefined' | 'array' | 'string' | 'number' | 'boolean' | 'object'
 

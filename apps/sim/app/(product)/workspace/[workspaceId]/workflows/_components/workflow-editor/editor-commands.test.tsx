@@ -20,7 +20,7 @@ const { surface } = vi.hoisted(() => ({
 }))
 
 vi.mock('next/font/local', () => ({ default: () => ({ className: '', style: {} }) }))
-vi.mock('@/platform/lib/data/organization', () => ({ useOrganization: () => surface }))
+vi.mock('@/app/(product)/_lib/data/organization', () => ({ useOrganization: () => surface }))
 
 import { ADD_BLOCK_EVENT } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/add-block-event'
 import { GlobalCommandsProvider } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'

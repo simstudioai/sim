@@ -4,11 +4,11 @@ import { useRef } from 'react'
 import { IconButton } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { generateId } from '@sim/utils/id'
+import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/eval-input/eval-input.module.css'
 import { FieldLabelRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
 import { LongInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/long-input/long-input'
 import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
-import { useSubBlockValue } from '@/platform/lib/data/workflow-editor'
 
 /** One metric an Evaluator block scores, as the sub-block stores it. */
 interface EvalMetric {

@@ -7,15 +7,15 @@ import { FieldFrame, TextAreaField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { omit } from '@sim/utils/object'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
-import { OutputPicker } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/output-picker/output-picker'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
   getInputFormatExample,
-} from '@/platform/lib/data/workflow-deploy'
-import { getBaseUrl, useWorkflowStore } from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import { getBaseUrl, useWorkflowStore } from '@/app/(product)/_lib/data/workflows'
+import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
+import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
+import { OutputPicker } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/output-picker/output-picker'
 
 type ResponseMode = 'sync' | 'stream' | 'async'
 

@@ -1,6 +1,6 @@
 import type { Edge, EdgeProps } from '@xyflow/react'
 import { WorkflowEdgeView } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-edge/workflow-edge'
-import type { VersionEdgeDiffStatus } from '@/platform/lib/data/workflows'
+import type { VersionEdgeDiffStatus } from '@/app/(product)/_lib/data/workflows'
 
 interface PreviewEdgeData extends Record<string, unknown> {
   executionStatus?: 'success' | 'error' | 'not-executed'

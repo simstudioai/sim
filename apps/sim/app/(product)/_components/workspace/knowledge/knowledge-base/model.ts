@@ -1,6 +1,6 @@
 import type { IconName } from '@sim/emcn/icon'
 import { workspacePath } from '@/lib/navigation/paths'
-import type { DocumentData } from '@/platform/lib/data/knowledge'
+import type { DocumentData } from '@/app/(product)/_lib/data/knowledge'
 
 type HrefFor = (path: string) => string
 

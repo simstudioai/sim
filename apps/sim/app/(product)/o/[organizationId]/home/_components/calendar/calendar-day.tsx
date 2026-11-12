@@ -6,9 +6,13 @@ import { Button, IconButton } from '@sim/emcn/button'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
+import type { CalendarMeeting, HomeCalendarDay } from '@/app/(product)/_lib/shared/home'
+import {
+  formatCalendarDate,
+  formatClockTime,
+  formatTimeRange,
+} from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/calendar/calendar-day.module.css'
-import type { CalendarMeeting, HomeCalendarDay } from '@/platform/shared/home'
-import { formatCalendarDate, formatClockTime, formatTimeRange } from '@/platform/shared/time'
 
 interface CalendarDayProps {
   calendar: HomeCalendarDay

@@ -6,11 +6,11 @@ import { DetailSplit } from '@/app/(product)/_components/workspace/detail-split/
 import { WorkflowPreview } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useWorkspaceTabFlags } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import { useDeploymentVersionState } from '@/app/(product)/_lib/data/workflow-deploy'
+import { useWorkflowMap } from '@/app/(product)/_lib/data/workflows'
+import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/run-snapshot.module.css'
 import { SnapshotBlock } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block'
-import { useDeploymentVersionState } from '@/platform/lib/data/workflow-deploy'
-import { useWorkflowMap } from '@/platform/lib/data/workflows'
-import { isWorkspaceTabShown } from '@/platform/lib/workspace-navigation'
 
 interface VersionSnapshotProps {
   workspaceId: string

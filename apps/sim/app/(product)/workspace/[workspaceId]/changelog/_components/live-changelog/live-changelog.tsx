@@ -1,8 +1,8 @@
 'use client'
 
 import { AccessBoundary } from '@/app/(product)/_components/workspace/access-required/access-boundary'
+import { useLiveChangelog } from '@/app/(product)/_lib/data/changelog'
 import { ChangelogFeed } from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-feed/changelog-feed'
-import { useLiveChangelog } from '@/platform/lib/data/changelog'
 
 function Releases({ workspaceId }: { workspaceId: string }) {
   const live = useLiveChangelog(workspaceId)

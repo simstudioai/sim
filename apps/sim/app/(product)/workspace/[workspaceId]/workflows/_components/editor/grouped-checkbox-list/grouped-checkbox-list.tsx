@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Modal } from '@sim/emcn/modal'
+import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/grouped-checkbox-list/grouped-checkbox-list.module.css'
 import type { SubBlockValues } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import { useSubBlockValue } from '@/platform/lib/data/workflow-editor'
 
 interface GroupedCheckboxListProps {
   blockId: string

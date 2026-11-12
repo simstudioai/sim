@@ -1,5 +1,5 @@
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/workspace/[workspaceId]/_components/updated-status/updated-status.module.css'
-import { formatRelativeTime } from '@/platform/shared/time'
 
 interface UpdatedStatusProps {
   updatedAt: number

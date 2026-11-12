@@ -5,7 +5,7 @@ import { FailureNotice } from '@sim/emcn/status'
 import { workspacePath } from '@/lib/navigation/paths'
 import styles from '@/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.module.css'
 import { LiveRun } from '@/app/(product)/_components/workspace/logs/live-run/live-run'
-import { useLogResourceExecution } from '@/platform/lib/data/logs'
+import { useLogResourceExecution } from '@/app/(product)/_lib/data/logs'
 
 interface LogResourceProps {
   workspaceId: string

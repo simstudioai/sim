@@ -4,13 +4,13 @@ import { useState } from 'react'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { FileViewer } from '@/components/file-viewer/file-viewer'
-import styles from '@/app/(product)/workspace/[workspaceId]/tests/_components/test-source/test-source.module.css'
 import {
   useAddToChat,
   useWorkspaceFileRecord,
   workspaceFileRecordState,
-} from '@/platform/lib/data/files'
-import { useRefreshWorkflowTest } from '@/platform/lib/data/workflow-tests'
+} from '@/app/(product)/_lib/data/files'
+import { useRefreshWorkflowTest } from '@/app/(product)/_lib/data/workflow-tests'
+import styles from '@/app/(product)/workspace/[workspaceId]/tests/_components/test-source/test-source.module.css'
 
 interface TestSourceProps {
   workspaceId: string

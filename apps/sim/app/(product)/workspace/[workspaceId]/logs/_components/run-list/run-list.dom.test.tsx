@@ -19,9 +19,9 @@ import {
   useRevealOnReturn,
   WorkspaceSession,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import type { RunSummary } from '@/app/(product)/_lib/shared/workspace-records'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 import { RunList } from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list'
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope'
-import type { RunSummary } from '@/platform/shared/workspace-records'
 
 const RUN_COUNT = 2000
 const NO_MORE = { hasMore: false, onLoadMore: () => {} }

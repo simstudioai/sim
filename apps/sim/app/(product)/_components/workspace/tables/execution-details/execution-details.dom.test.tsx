@@ -24,7 +24,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
-vi.mock('@/platform/lib/data/organization', () => ({
+vi.mock('@/app/(product)/_lib/data/organization', () => ({
   useOrganization: () => ({ organization: { id: 'org-1' }, mothershipAvailable: true }),
 }))
 

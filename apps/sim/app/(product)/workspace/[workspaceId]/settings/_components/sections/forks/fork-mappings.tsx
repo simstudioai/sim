@@ -7,11 +7,6 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { StatusTag } from '@sim/emcn/status'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
-  type DependentBlock,
-  DependentField,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-dependent-field'
-import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
-import {
   type DependentConfigurationState,
   type DependentReconfigState,
   dependentKey,
@@ -25,8 +20,13 @@ import {
   forkRefKey,
   getDisplayedDependentFields,
   isDependentConfigurationActionable,
-} from '@/platform/lib/data/forks'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/forks'
+import { compareText } from '@/app/(product)/_lib/shared/time'
+import {
+  type DependentBlock,
+  DependentField,
+} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-dependent-field'
+import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks.module.css'
 
 /** The target picker's "New copy" choice: shown while a copyable resource is copied, never sent. */
 const NEW_COPY_VALUE = '__new_copy__'

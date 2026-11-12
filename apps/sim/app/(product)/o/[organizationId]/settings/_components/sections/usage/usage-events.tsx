@@ -4,8 +4,8 @@ import { DataTable } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useUsageEvents, useUsageView } from '@/app/(product)/_lib/data/usage'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
-import { useUsageEvents, useUsageView } from '@/platform/lib/data/usage'
 
 const COLUMNS = [
   { key: 'when', label: 'When', kind: 'text' },

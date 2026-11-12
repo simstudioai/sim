@@ -63,10 +63,11 @@ function grants(name: AllowlistName, entry: string): boolean {
   consulted.set(name, entries)
   return true
 }
-const platform = 'platform/'
-/** What the Platform's design rules govern: its own project and its product routes. */
-const inPlatformTree = (file: string) =>
-  file.startsWith(platform) || file.startsWith(PRODUCT_ROUTES)
+/** The product's data layer: its seam, shared helpers, fixtures and bootstrap styles. */
+const DATA_LAYER = ['_lib/', '_fixtures/', '_styles/'].map((folder) => `${PRODUCT_ROUTES}${folder}`)
+const inDataLayer = (file: string) => DATA_LAYER.some((folder) => file.startsWith(folder))
+/** What the Platform's design rules govern: the product routes and their data layer. */
+const inPlatformTree = (file: string) => file.startsWith(PRODUCT_ROUTES)
 const shared = '../../packages/emcn/src/'
 const system = '../../packages/emcn-platform/src/'
 const systems = [shared, system]
@@ -283,9 +284,9 @@ for (const variant of Object.keys(allowlists.CODE_FIRST_VARIANTS ?? {})) {
     )
 }
 
-const dataSeam = 'platform/lib/data/'
+const dataSeam = 'app/(product)/_lib/data/'
 /** Whether a file belongs to the product route tree, whose `_components` are private to their route. */
-const inRouteTree = (file: string) => file.startsWith(PRODUCT_ROUTES)
+const inRouteTree = (file: string) => file.startsWith(PRODUCT_ROUTES) && !inDataLayer(file)
 /**
  * The product's root layout is the bootstrap for its routes: it loads the host's analytics, consent,
  * desktop and public-environment pieces the site's root layout loads, so it alone may import them.
@@ -317,7 +318,7 @@ const seamPackages =
  * exception. Everything else keeps the rules above.
  */
 const workflowSeam =
-  /^platform\/lib\/data\/(?:workflows|workflow-editor|workflow-deploy|knowledge\/connector-selectors)\//
+  /^app\/\(product\)\/_lib\/data\/(?:workflows|workflow-editor|workflow-deploy|knowledge\/connector-selectors)\//
 /**
  * The workflow model, its persisted shape, the realtime protocol, the renderer's pure layout data and
  * the legacy glyph set block configs already name their icons from.
@@ -389,11 +390,11 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
   }
   if (targetOwner) {
     const dataContract =
-      typesOnly && (file.startsWith('platform/fixtures/') || file.startsWith(dataSeam))
+      typesOnly && (file.startsWith('app/(product)/_fixtures/') || file.startsWith(dataSeam))
     if (!file.startsWith(targetOwner) && !dataContract)
       report('private-composition', file, `Promote ${specifier} before using it outside its route`)
   }
-  const inSeam = file.startsWith(dataSeam) || file.startsWith('platform/shared/')
+  const inSeam = file.startsWith(dataSeam) || file.startsWith('app/(product)/_lib/shared/')
   const seamTarget =
     inSeam &&
     target !== null &&
@@ -403,18 +404,15 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
   // Shared helpers stay pure; a shared model may name the design system's icon or menu types.
   const sharedNamesDesignSystemType = typesOnly && Boolean(target && isSystem(target))
   if (
-    file.startsWith('platform/shared/') &&
+    file.startsWith('app/(product)/_lib/shared/') &&
     target &&
-    /^platform\/(?!shared\/)/.test(target) &&
+    /^app\/\(product\)\/(?!_lib\/shared\/)/.test(target) &&
     !sharedNamesDesignSystemType
   )
-    report('shared-import', file, `platform/shared may only import itself: ${specifier}`)
-  // The e2e scripts share the Platform checks' browser helpers; neither ships to users.
-  const scriptTakesCheckHelper = file.startsWith('scripts/') && target === `${platform}checks/test`
+    report('shared-import', file, `app/(product)/_lib/shared may only import itself: ${specifier}`)
   if (
     (target &&
-      !scriptTakesCheckHelper &&
-      (((target === 'platform' || inPlatformTree(target)) && !inPlatform) ||
+      ((inPlatformTree(target) && !inPlatform) ||
         (inPlatform &&
           !inPlatformTree(target) &&
           !isSystem(target) &&
@@ -428,11 +426,6 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
       !(workflowSeam.test(file) && workflowSeamPackages.test(specifier)) &&
       // Tests take the repo's shared mocks, which never ship.
       !(/\.test\.tsx?$/.test(file) && /^@sim\/testing(?:\/|$)/.test(specifier)) &&
-      // The live checks refuse to seed anything but a disposable test database.
-      !(
-        file.startsWith(`${platform}checks/live/`) &&
-        specifier === '@sim/db/testing/test-infrastructure'
-      ) &&
       !(
         file === `${PRODUCT_ROUTES}_components/desktop/desktop-host.tsx` &&
         specifier === '@sim/desktop-bridge'
@@ -442,13 +435,16 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
   }
   if (
     target &&
-    /^platform\/fixtures\/(?!index(?:\.|$)|types(?:\.|$))/.test(target) &&
-    !(file === 'platform/fixtures/index.ts' && dynamic) &&
-    !(file.startsWith('platform/fixtures/settings/') && target.startsWith('platform/fixtures/')) &&
-    !(file.startsWith('platform/fixtures/') && target === 'platform/fixtures/clock') &&
+    /^app\/\(product\)\/_fixtures\/(?!index(?:\.|$)|types(?:\.|$))/.test(target) &&
+    !(file === 'app/(product)/_fixtures/index.ts' && dynamic) &&
     !(
-      /^platform\/fixtures\/[\w-]+-data\.ts$/.test(file) &&
-      target.startsWith('platform/fixtures/media/') &&
+      file.startsWith('app/(product)/_fixtures/settings/') &&
+      target.startsWith('app/(product)/_fixtures/')
+    ) &&
+    !(file.startsWith('app/(product)/_fixtures/') && target === 'app/(product)/_fixtures/clock') &&
+    !(
+      /^app\/\(product\)\/_fixtures\/[\w-]+-data\.ts$/.test(file) &&
+      target.startsWith('app/(product)/_fixtures/media/') &&
       /\.(?:png|jpe?g|webp)$/.test(target)
     )
   ) {
@@ -534,7 +530,7 @@ function isHandBleed(declaration: postcss.Declaration): boolean {
 const classOwners = new Map<string, Set<string>>()
 const variantProps = new Set(Object.values(variants).flatMap((props) => Object.keys(props)))
 function checkCss(file: string, sheet: postcss.Root) {
-  const base = isFoundation(file) || file === 'platform/styles/bootstrap.css'
+  const base = isFoundation(file) || file === 'app/(product)/_styles/bootstrap.css'
   if (!base && (!(isSystem(file) || privateRoute(file)) || !file.endsWith('.module.css'))) {
     report('css-owner', file, 'Move the recipe into its design owner')
   }
@@ -710,7 +706,7 @@ const program = ts.createProgram(
       (file) =>
         (inPlatformTree(file) || isSystem(file)) &&
         /\.tsx?$/.test(file) &&
-        !file.startsWith('platform/checks/')
+        !file.startsWith('scripts/platform-e2e/')
     )
     .map((file) => path.join(app, file)),
   {
@@ -923,7 +919,7 @@ function resolveSource(file: string, specifier: string): string | null {
  * or `@/components` is legacy UI riding in behind a hook, and so is any import of the legacy EMCN
  * barrel. The workflow seam is walked under its own exception; every other seam must reach neither
  * the block, tool or trigger registry nor legacy views, which holds the real workflow stores behind
- * `stores/workflows/state-port`. The walk starts from every seam module, `platform/shared`, and each
+ * `stores/workflows/state-port`. The walk starts from every seam module, `app/(product)/_lib/shared`, and each
  * `platformHostModules` entry, which views import directly. A server-only module is not walked from:
  * it never reaches a browser bundle.
  */
@@ -935,7 +931,7 @@ function checkSeamClosure() {
   const hostFamilies = hostModules.flatMap(
     (file) => /^(?:components|app)\/[^/]+\//.exec(file)?.[0] ?? []
   )
-  const roots = [...files(dataSeam), ...files('platform/shared/'), ...hostModules].filter(
+  const roots = [...files(dataSeam), ...files('app/(product)/_lib/shared/'), ...hostModules].filter(
     (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !isServerOnly(file)
   )
   walkSeam(
@@ -963,7 +959,8 @@ function checkSeamClosure() {
         if (!target || visited.has(target)) continue
         visited.add(target)
         queue.push(target)
-        const view = /^(?:app|components|ee\/[^/]+\/components)\/.*\.tsx$/.test(target)
+        const view =
+          !inDataLayer(target) && /^(?:app|components|ee\/[^/]+\/components)\/.*\.tsx$/.test(target)
         const allowedView =
           view &&
           (hostFamilies.some((family) => target.startsWith(family)) ||
@@ -1036,8 +1033,8 @@ const SECTION_REGISTRIES = [
   `${PRODUCT_ROUTES}workspace/[workspaceId]/settings/_components/workspace-settings-section/workspace-settings-section.tsx`,
 ]
 const isFixturePath = (file: string) =>
-  file === 'platform/fixtures' ||
-  file.startsWith('platform/fixtures/') ||
+  file === 'app/(product)/_fixtures' ||
+  file.startsWith('app/(product)/_fixtures/') ||
   file.includes('/fixtures/')
 const isRouteEntry = (file: string) => inRouteTree(file) && /\/(?:page|layout)\.tsx$/.test(file)
 /** Where a fixture-mode value may decide what renders: entries, registries, their sections, fixtures. */
@@ -1056,7 +1053,7 @@ function ownsFixtureBranch(file: string) {
   return (
     isRouteEntry(file) ||
     isFixturePath(file) ||
-    file === 'platform/lib/data/mode.ts' ||
+    file === 'app/(product)/_lib/data/mode.ts' ||
     fixtureBranchOwners.has(file)
   )
 }
@@ -1066,6 +1063,7 @@ function checkJs(file: string, content: string) {
   if (
     !inPlatform &&
     !content.includes('platform') &&
+    !/\(product\)\/_(?:lib|fixtures|styles)\//.test(content) &&
     !content.includes('@sim/emcn') &&
     !file.startsWith('../../packages/')
   )
@@ -1082,14 +1080,14 @@ function checkJs(file: string, content: string) {
     )
   const owner = isSystem(file) || privateRoute(file)
   const ownsTimeLabels =
-    file === 'platform/shared/time.ts' ||
-    file.startsWith('platform/checks/') ||
+    file === 'app/(product)/_lib/shared/time.ts' ||
+    file.startsWith('scripts/platform-e2e/') ||
     /\.test\.[jt]sx?$/.test(file)
-  const authoredCopy = !file.startsWith('platform/checks/') && !/\.test\.[jt]sx?$/.test(file)
+  const authoredCopy = !file.startsWith('scripts/platform-e2e/') && !/\.test\.[jt]sx?$/.test(file)
   /** Product views and helpers, where the copy and ownership rules apply; EMCN is frozen. */
   const ownsProductCopy = inPlatformTree(file) && authoredCopy
   /** Fixture and generated data carries example names and titles, not interface copy. */
-  const authoredData = !/(?:^|\/)fixtures\//.test(file) && !/\.generated\.[jt]sx?$/.test(file)
+  const authoredData = !/(?:^|\/)_?fixtures\//.test(file) && !/\.generated\.[jt]sx?$/.test(file)
   const reported = new Set<string>()
   /** Reports `rule` once per file unless `allowlist` grants the file. */
   const reportFileOnce = (
@@ -1310,7 +1308,7 @@ function checkJs(file: string, content: string) {
     }
     if (
       inPlatform &&
-      !file.startsWith('platform/checks/') &&
+      !file.startsWith('scripts/platform-e2e/') &&
       (ts.isStringLiteralLike(node) || ts.isJsxText(node)) &&
       /\b(?:in this preview|in preview mode|in this demo)\b/i.test(node.text)
     )
@@ -1542,13 +1540,16 @@ for (const file of sourceFiles) {
       sheet.walkDecls(/^--/, (decl) => {
         workflowCanvasTokens.add(decl.prop)
       })
-    if (isFoundation(file) || file === 'platform/styles/bootstrap.css')
+    if (isFoundation(file) || file === 'app/(product)/_styles/bootstrap.css')
       sheet.walkDecls(/^--/, (decl) => {
         tokens.add(decl.prop)
         if (decl.parent?.type === 'atrule' && decl.parent.name === 'theme')
           themeTokens.add(decl.prop)
       })
-  } else if (source.includes('platform')) {
+  } else if (
+    source.includes('platform') ||
+    /\(product\)\/_(?:lib|fixtures|styles)\//.test(source)
+  ) {
     const sheet = postcss.parse(source, { from: file })
     sheet.walkAtRules('import', (rule) => {
       const specifier = rule.params.match(/['"]([^'"]+)['"]/)?.[1]
@@ -1607,8 +1608,8 @@ for (const file of listedFiles) {
   if (
     /\.tsx?$/.test(file) &&
     !/\.test\.tsx?$/.test(file) &&
-    !file.startsWith('platform/checks/') &&
-    (inRouteTree(file) || file.startsWith(platform) || HINT_DATA_MODULES.has(file))
+    !file.startsWith('scripts/platform-e2e/') &&
+    (inRouteTree(file) || inDataLayer(file) || HINT_DATA_MODULES.has(file))
   )
     checkHelperCopy(file)
 }

@@ -7,10 +7,10 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import Link from 'next/link'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import { CredentialList } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-list/credential-list'
 import { IntegrationIdea } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-idea/integration-idea'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
 
 /** One way to add a credential, as the connect menu lists it. */
 export interface ConnectMethod {

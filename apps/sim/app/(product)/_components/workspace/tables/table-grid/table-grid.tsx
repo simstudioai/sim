@@ -119,9 +119,9 @@ import {
   useUpdateTableRow,
   useUpdateWorkflowGroup,
   type WorkflowGroup,
-} from '@/platform/lib/data/tables'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/tables'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 /** A menu the grid opens at a viewport point: under a header, or where a cell was right-clicked. */
 interface GridMenu {

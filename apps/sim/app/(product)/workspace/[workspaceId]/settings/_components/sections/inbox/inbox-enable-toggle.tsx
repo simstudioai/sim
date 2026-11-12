@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SettingsSection } from '@sim/emcn/settings-section'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { useToggleInbox } from '@/platform/lib/data/inbox'
+import { useToggleInbox } from '@/app/(product)/_lib/data/inbox'
 
 interface InboxEnableToggleProps {
   workspaceId: string

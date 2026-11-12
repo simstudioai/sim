@@ -20,9 +20,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { BlockInputs } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/block-inputs'
-import { BlockOutputs } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/block-outputs'
-import { BlockSource } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/block-source'
 import {
   type CustomBlock,
   type CustomBlockInput,
@@ -36,14 +33,20 @@ import {
   usePublishCustomBlock,
   useUpdateCustomBlock,
   useWorkspacesQuery,
-} from '@/platform/lib/data/custom-blocks'
-import { requestSettingsLeave, useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
+} from '@/app/(product)/_lib/data/custom-blocks'
+import {
+  requestSettingsLeave,
+  useSettingsUnsavedGuard,
+} from '@/app/(product)/_lib/data/settings-guard'
 import {
   flattenWorkflowOutputs,
   useDeployedWorkflowState,
   useWorkflows,
-} from '@/platform/lib/data/workflows/records'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/workflows/records'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { BlockInputs } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/block-inputs'
+import { BlockOutputs } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/block-outputs'
+import { BlockSource } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-blocks/block-source'
 
 const OUTPUT_SEP = '::'
 const ICON_ACCEPT = 'image/png,image/jpeg,image/jpg,image/svg+xml,image/webp'

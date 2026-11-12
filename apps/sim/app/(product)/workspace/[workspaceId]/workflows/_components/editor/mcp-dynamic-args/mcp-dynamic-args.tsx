@@ -6,17 +6,13 @@ import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { InlineNotice } from '@sim/emcn/status'
 import { isPlainRecord, omit } from '@sim/utils/object'
-import { LongInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/long-input/long-input'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-dynamic-args/mcp-dynamic-args.module.css'
-import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
-import { RangeRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slider-input/range-row'
 import {
   resolvePreviewContextValue,
   type SubBlockConfig,
   useMcpBlockConfig,
   useSubBlockValue,
   useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   createMcpToolId,
   formatParameterLabel,
@@ -24,7 +20,11 @@ import {
   jsonSchemaType,
   subBlockTypeForJsonSchema,
   useMcpToolsQuery,
-} from '@/platform/lib/data/workflow-editor/mcp'
+} from '@/app/(product)/_lib/data/workflow-editor/mcp'
+import { LongInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/long-input/long-input'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-dynamic-args/mcp-dynamic-args.module.css'
+import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
+import { RangeRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slider-input/range-row'
 
 const ARRAY_PLACEHOLDER = 'Enter JSON array, e.g. ["item1", "item2"] or comma-separated values'
 const JSON_ARGUMENTS_CONFIG: Pick<SubBlockConfig, 'type' | 'title' | 'placeholder'> = {

@@ -18,22 +18,22 @@ import {
   useRevealedCount,
   useViewerTimeZone,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { UpdatedStatus } from '@/app/(product)/workspace/[workspaceId]/_components/updated-status/updated-status'
-import styles from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-feed/changelog-feed.module.css'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import {
-  CHANGELOG_PERIODS,
-  changelogParams,
-  serializeChangelog,
-} from '@/platform/lib/workspace-views'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import {
   calendarDayFormatter,
   compareText,
   DAY_MS,
   formatCalendarDate,
   formatClockTime,
-} from '@/platform/shared/time'
-import type { ChangelogData, ChangelogEntry } from '@/platform/shared/workspace-records'
+} from '@/app/(product)/_lib/shared/time'
+import type { ChangelogData, ChangelogEntry } from '@/app/(product)/_lib/shared/workspace-records'
+import {
+  CHANGELOG_PERIODS,
+  changelogParams,
+  serializeChangelog,
+} from '@/app/(product)/_lib/workspace-views'
+import { UpdatedStatus } from '@/app/(product)/workspace/[workspaceId]/_components/updated-status/updated-status'
+import styles from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-feed/changelog-feed.module.css'
 
 const PAGE_SIZE = 30
 

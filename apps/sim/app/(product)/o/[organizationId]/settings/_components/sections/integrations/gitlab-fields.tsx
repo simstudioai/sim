@@ -8,9 +8,9 @@ import {
   GITLAB_CSV_FILES,
   GITLAB_TOKEN_TABS,
   type GitLabPermissionForm,
-} from '@/platform/lib/data/knowledge/connectors'
-import { saveFile } from '@/platform/lib/data/search-sources'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { saveFile } from '@/app/(product)/_lib/data/search-sources'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 interface GitLabFieldsProps {
   form: GitLabPermissionForm

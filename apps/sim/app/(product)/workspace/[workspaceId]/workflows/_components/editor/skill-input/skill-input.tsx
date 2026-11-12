@@ -4,6 +4,12 @@ import { useMemo, useState } from 'react'
 import { IconButton } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { useSubBlockValue, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
+import {
+  type SkillDefinition,
+  usePermissionConfig,
+  useSkills,
+} from '@/app/(product)/_lib/data/workflow-editor/mcp'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
@@ -13,12 +19,6 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/skill-input/skill-input.module.css'
 import { SkillModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/skill-input/skill-modal'
-import { useSubBlockValue, useWorkflowScope } from '@/platform/lib/data/workflow-editor'
-import {
-  type SkillDefinition,
-  usePermissionConfig,
-  useSkills,
-} from '@/platform/lib/data/workflow-editor/mcp'
 
 /** A skill attached to the block; `name` is the label at the time it was added. */
 interface StoredSkill {

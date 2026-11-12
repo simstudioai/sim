@@ -5,14 +5,14 @@ import { useSearchParams } from 'next/navigation'
 import { type SessionFrameProps, SessionTree } from '@/app/(product)/_components/product-session'
 import { IntegrationCenterChanges } from '@/app/(product)/_components/session/integration-center-changes'
 import { IntegrationChanges } from '@/app/(product)/_components/session/integration-changes'
-import type { Scenario } from '@/platform/fixtures'
-import type { SettingsNavGroup, ShellData } from '@/platform/lib/data/models/shell'
+import type { Scenario } from '@/app/(product)/_fixtures'
+import type { SettingsNavGroup, ShellData } from '@/app/(product)/_lib/data/models/shell'
 import {
   type PreviewPlan,
   readAppearance,
   readPreviewPlan,
   readScenario,
-} from '@/platform/lib/navigation'
+} from '@/app/(product)/_lib/navigation'
 
 function FixtureEdits({ children }: { children: ReactNode }) {
   return (

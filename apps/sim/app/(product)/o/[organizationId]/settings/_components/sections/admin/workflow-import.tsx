@@ -5,7 +5,7 @@ import { TextField } from '@sim/emcn/field'
 import { SettingsSection } from '@sim/emcn/settings-section'
 import { InlineNotice } from '@sim/emcn/status'
 import { ActionRow, FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
-import type { AdminConsole, ImportInputs } from '@/platform/lib/data/admin-model'
+import type { AdminConsole, ImportInputs } from '@/app/(product)/_lib/data/admin-model'
 
 interface WorkflowImportProps {
   importer: AdminConsole['importer']

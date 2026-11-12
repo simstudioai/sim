@@ -2,6 +2,14 @@
 
 import { type ReactNode, useState } from 'react'
 import { Modal } from '@sim/emcn/modal'
+import { useIntegrationViewer } from '@/app/(product)/_lib/data/integration-credentials'
+import { toMemberAccountCredential } from '@/app/(product)/_lib/data/integration-credentials-model'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
+import { UNCONFIGURED_APP_REASON } from '@/app/(product)/_lib/integrations/workspace-catalog'
+import {
+  isConnectable,
+  type OrganizationIntegration,
+} from '@/app/(product)/_lib/shared/integrations'
 import { ConnectionAccess } from '@/app/(product)/o/[organizationId]/integrations/_components/connection-access/connection-access'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
 import { WorkspaceCapabilities } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/workspace-capabilities'
@@ -15,11 +23,6 @@ import {
   type WorkspaceAppScope,
   WorkspaceCredentialPage,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/workspace-app-credentials'
-import { useIntegrationViewer } from '@/platform/lib/data/integration-credentials'
-import { toMemberAccountCredential } from '@/platform/lib/data/integration-credentials-model'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
-import { UNCONFIGURED_APP_REASON } from '@/platform/lib/integrations/workspace-catalog'
-import { isConnectable, type OrganizationIntegration } from '@/platform/shared/integrations'
 
 interface IntegrationDetailsProps {
   /** The member's own accounts for this app, where the organization keeps member accounts. */

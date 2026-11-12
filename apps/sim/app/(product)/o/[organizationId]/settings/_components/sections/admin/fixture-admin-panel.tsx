@@ -5,14 +5,14 @@ import { Button } from '@sim/emcn/button'
 import { InlineNotice } from '@sim/emcn/status'
 import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
+import type { AdminConsole, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
+import { useSettingsFixtureDraft } from '@/app/(product)/_lib/data/settings-providers'
 import { AdminPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/admin-panel'
 import {
   ADMIN_PAGE_SIZE,
   useDirectorySearch,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/directory-search'
 import type { AdminExample } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/model'
-import type { AdminConsole, DirectoryUser } from '@/platform/lib/data/admin-model'
-import { useSettingsFixtureDraft } from '@/platform/lib/data/settings-providers'
 
 /** The Admin section on the session's example: every edit stays in the fixture draft. */
 export function FixtureAdminPanel({ example }: { example: AdminExample }) {

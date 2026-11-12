@@ -40,7 +40,7 @@ import {
   useScopedWorkflowId,
   useWorkflowScope,
   X,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 export const CONNECTION_BLOCK_SELECTOR_NODE_ID = '__connection-block-selector__'
 

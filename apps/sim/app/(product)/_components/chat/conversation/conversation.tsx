@@ -15,8 +15,8 @@ import { UserMessage } from '@/app/(product)/_components/chat/message/user-messa
 import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 import { MessageComposer } from '@/app/(product)/_components/composer/message-composer'
 import { ChatRuntimeProvider } from '@/app/(product)/_components/session/chat-runtime'
-import type { ChatRuntime, PlatformTurn } from '@/platform/lib/data/models/chat'
-import type { ComposerController } from '@/platform/lib/data/models/composer'
+import type { ChatRuntime, PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
+import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'
 
 /** A settled turn keeps its identity, so only the streaming one renders per chunk. */
 const Turn = memo(function Turn({ turn }: { turn: PlatformTurn }) {

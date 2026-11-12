@@ -11,7 +11,7 @@ export default async function MembersSection({ organization, fixture }: Settings
         <MembersPanel organization={organization} />
       </>
     )
-  const { prefetchRoster } = await import('@/platform/lib/data/prefetch-roster')
+  const { prefetchRoster } = await import('@/app/(product)/_lib/data/prefetch-roster')
   const state = await prefetchRoster(organization.organization.id)
   return (
     <>

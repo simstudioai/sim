@@ -14,6 +14,12 @@ import {
   DirectoryBack,
   DirectoryHeading,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import type {
+  IntegrationCenterData,
+  IntegrationResource,
+} from '@/app/(product)/_lib/integrations/center-model'
+import { resourceDetailParams } from '@/app/(product)/_lib/integrations/center-navigation'
 import { PeopleSentence } from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/resource-details/resource-details.module.css'
 import {
@@ -21,12 +27,6 @@ import {
   ResourceFields,
   useResourceDraft,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-fields'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
-import type {
-  IntegrationCenterData,
-  IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
-import { resourceDetailParams } from '@/platform/lib/integrations/center-navigation'
 
 interface ResourceDetailsProps {
   kind: 'skill' | 'mcp'

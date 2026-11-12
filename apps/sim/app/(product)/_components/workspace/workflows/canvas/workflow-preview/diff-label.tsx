@@ -2,7 +2,7 @@
 
 import { cn } from '@sim/emcn/lib/cn'
 import styles from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/diff-label.module.css'
-import type { BlockDiffStatus } from '@/platform/lib/data/workflows'
+import type { BlockDiffStatus } from '@/app/(product)/_lib/data/workflows'
 
 /** The word for each comparison status. */
 const DIFF_LABEL: Record<BlockDiffStatus, string> = {

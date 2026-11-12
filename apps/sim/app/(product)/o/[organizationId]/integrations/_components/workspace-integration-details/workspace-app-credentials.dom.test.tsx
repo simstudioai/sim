@@ -19,11 +19,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
+import type { WorkspaceAppDetail } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import {
   useWorkspaceAppCredentials,
   WorkspaceAppDialogs,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/workspace-app-credentials'
-import type { WorkspaceAppDetail } from '@/platform/lib/integrations/workspace-catalog'
 
 const WORKSPACE = { id: '3f0c7a52-1b6e-4d2a-9c8f-5e7d1a2b3c4d', name: 'Acme' }
 const PROVIDER = 'fireflies-service-account'

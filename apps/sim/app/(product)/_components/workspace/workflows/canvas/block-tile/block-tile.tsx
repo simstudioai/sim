@@ -9,7 +9,7 @@ import {
   type ChipTagPaint,
   type ChipTagTone,
 } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/chip-tag'
-import { getBlock, isLightTileColor, Repeat, Split } from '@/platform/lib/data/workflows'
+import { getBlock, isLightTileColor, Repeat, Split } from '@/app/(product)/_lib/data/workflows'
 
 const WORKFLOW_ROLE_TONES = {
   agentic: 'inverse',

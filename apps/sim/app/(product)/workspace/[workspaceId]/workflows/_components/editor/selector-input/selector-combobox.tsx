@@ -4,16 +4,7 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { IconButton } from '@sim/emcn/button'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import {
-  ItemCard,
-  ItemList,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-input.module.css'
-import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-list-footer'
-import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
-import { type SubBlockConfig, useSubBlockValue } from '@/platform/lib/data/workflow-editor'
+import { type SubBlockConfig, useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   getSelectorManifestEntry,
   type SelectorClientContext,
@@ -23,7 +14,16 @@ import {
   useSelectorOptionMap,
   useSelectorOptions,
   useSelectorSearch,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import {
+  ItemCard,
+  ItemList,
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/item-card/item-card'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-input.module.css'
+import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-list-footer'
+import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
 
 /** A run-time reference resolves later, so it is never looked up or matched against the list. */
 function isReference(value: string): boolean {

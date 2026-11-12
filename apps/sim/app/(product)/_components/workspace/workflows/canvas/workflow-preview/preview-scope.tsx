@@ -1,7 +1,10 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useOptionalWorkflowScope, WorkflowScopeProvider } from '@/platform/lib/data/workflows'
+import {
+  useOptionalWorkflowScope,
+  WorkflowScopeProvider,
+} from '@/app/(product)/_lib/data/workflows'
 
 interface PreviewScopeProps {
   workspaceId?: string

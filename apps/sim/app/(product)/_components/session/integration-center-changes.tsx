@@ -4,9 +4,9 @@ import { createContext, type ReactNode, useContext, useState } from 'react'
 import type {
   IntegrationCenterData,
   IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
-import { validCredentialMembers } from '@/platform/lib/integrations/credential-access'
-import { manualCredentialAccess } from '@/platform/lib/integrations/manual-secret'
+} from '@/app/(product)/_lib/integrations/center-model'
+import { validCredentialMembers } from '@/app/(product)/_lib/integrations/credential-access'
+import { manualCredentialAccess } from '@/app/(product)/_lib/integrations/manual-secret'
 
 function useChanges() {
   const [edits, setEdits] = useState<Record<string, IntegrationResource | null>>({})

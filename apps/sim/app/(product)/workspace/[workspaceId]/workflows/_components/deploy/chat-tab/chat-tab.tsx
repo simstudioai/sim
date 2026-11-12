@@ -16,16 +16,16 @@ import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { InlineNotice, Spinner } from '@sim/emcn/status'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { generatePassword } from '@sim/utils/random'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.module.css'
-import type { ChatDeployForm } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/use-chat-deploy'
-import { OutputPicker } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/output-picker/output-picker'
 import {
   type AuthType,
   buildChatDeploymentUrl,
   getPasswordHelperText,
   useRevealChatPassword,
   validateAllowlistEntry,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.module.css'
+import type { ChatDeployForm } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/use-chat-deploy'
+import { OutputPicker } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/output-picker/output-picker'
 
 const AUTH_LABELS: Record<AuthType, string> = {
   public: 'Public',

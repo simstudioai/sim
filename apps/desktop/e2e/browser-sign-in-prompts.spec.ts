@@ -109,7 +109,7 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
   const config = await loadPostcssConfig({}, SIM_DIR)
   const productCss = await postcss(config.plugins).process(
     '@import "./bootstrap.css";\n@import "@sim/emcn-platform/styles/platform.css";',
-    { from: join(SIM_DIR, 'platform/styles/bootstrap.css') }
+    { from: join(SIM_DIR, 'app/(product)/_styles/bootstrap.css') }
   )
   const css = {
     css: `${productCss.css}\n${bundle.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? ''}`,

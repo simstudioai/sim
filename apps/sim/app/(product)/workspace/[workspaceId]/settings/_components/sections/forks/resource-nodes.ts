@@ -1,5 +1,5 @@
+import { compareText } from '@/app/(product)/_lib/shared/time'
 import type { CheckboxTreeNode } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-checkbox-tree'
-import { compareText } from '@/platform/shared/time'
 
 interface CopyableItem {
   id: string

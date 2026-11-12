@@ -24,9 +24,7 @@ import {
   SkillFields,
   validateSkillDraft,
 } from '@/app/(product)/_components/skill-fields/skill-fields'
-import { PeopleSentence } from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/skill-details/skill-details.module.css'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import {
   isSkillNameConflictError,
   readSkillFile,
@@ -40,9 +38,11 @@ import {
   useUpdateSkill,
   useUpsertSkillMember,
   useWorkspacePermissionsQuery,
-} from '@/platform/lib/data/skills'
-import { useWorkspaceUserPermissions } from '@/platform/lib/data/tables/permissions'
-import { resourceDetailParams } from '@/platform/lib/integrations/center-navigation'
+} from '@/app/(product)/_lib/data/skills'
+import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { resourceDetailParams } from '@/app/(product)/_lib/integrations/center-navigation'
+import { PeopleSentence } from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence'
+import styles from '@/app/(product)/o/[organizationId]/integrations/_components/skill-details/skill-details.module.css'
 
 const EMPTY_DRAFT: SkillDraft = { name: '', description: '', content: '' }
 

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => nextNavigationMock)
 const forks = vi.hoisted(() => ({ refetch: vi.fn() }))
-vi.mock('@/platform/lib/data/forks', () => ({
+vi.mock('@/app/(product)/_lib/data/forks', () => ({
   useForkWorkspace: () => ({ mutateAsync: vi.fn() }),
   useForkResources: () => ({
     data: undefined,

@@ -9,12 +9,12 @@ import {
   FieldPopoverRow,
   useActiveRowIntoView,
 } from '@/app/(product)/_components/field-popover/field-popover'
-import type { useBrowserPanel } from '@/platform/lib/data/browser-panel'
+import type { useBrowserPanel } from '@/app/(product)/_lib/data/browser-panel'
 import {
   type OmniboxSuggestion,
   type UrlSuggestion,
   useBrowserOmnibox,
-} from '@/platform/lib/data/browser-suggestions'
+} from '@/app/(product)/_lib/data/browser-suggestions'
 
 type BrowserPanel = ReturnType<typeof useBrowserPanel>
 

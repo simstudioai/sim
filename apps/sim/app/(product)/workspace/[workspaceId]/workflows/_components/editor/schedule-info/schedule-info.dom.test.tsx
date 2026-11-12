@@ -10,11 +10,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const schedule = vi.hoisted(() => ({ refetch: vi.fn() }))
-vi.mock('@/platform/lib/data/workflow-editor', () => ({
+vi.mock('@/app/(product)/_lib/data/workflow-editor', () => ({
   useSubBlockStore: () => undefined,
   useWorkflowScope: () => ({ workflowId: 'wf' }),
 }))
-vi.mock('@/platform/lib/data/workflow-editor/uploads', () => ({
+vi.mock('@/app/(product)/_lib/data/workflow-editor/uploads', () => ({
   MAX_CONSECUTIVE_FAILURES: 10,
   parseCronToHumanReadable: () => '',
   useRedeployWorkflowSchedule: () => ({ isPending: false, isError: false, mutate: vi.fn() }),

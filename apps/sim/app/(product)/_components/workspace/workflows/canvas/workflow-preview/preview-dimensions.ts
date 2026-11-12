@@ -9,7 +9,7 @@ import {
   type CanvasPort,
   CONTAINER_DIMENSIONS,
   estimateBlockDimensions,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /**
  * Shared preview and overlay dimensions. Containers enclose their children,

@@ -7,7 +7,7 @@ import { Modal } from '@sim/emcn/modal'
 import {
   useCreateWorkspaceCredential,
   useUpdateWorkspaceCredential,
-} from '@/platform/lib/data/credentials'
+} from '@/app/(product)/_lib/data/credentials'
 
 const TOKEN_GUIDE_URL = 'https://docs.gitlab.com/user/profile/personal_access_tokens/'
 

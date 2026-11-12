@@ -5,11 +5,6 @@ import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import {
-  ComputerUseActivity,
-  ComputerUseSettings,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/computer-use'
 import {
   type DesktopPreferenceKey,
   type DesktopPreferences,
@@ -19,7 +14,12 @@ import {
   useDesktopPreferenceMutation,
   useDesktopRead,
   useDesktopUpdateState,
-} from '@/platform/lib/data/desktop'
+} from '@/app/(product)/_lib/data/desktop'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import {
+  ComputerUseActivity,
+  ComputerUseSettings,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/computer-use'
 
 interface DesktopData {
   preferences: DesktopPreferences

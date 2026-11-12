@@ -1,8 +1,8 @@
 'use client'
 
+import { useLiveSlackSetup } from '@/app/(product)/_lib/data/slack-search'
+import type { SetupTarget } from '@/app/(product)/_lib/data/slack-search-model'
 import { SlackSetupDialog } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/slack-setup-dialog'
-import { useLiveSlackSetup } from '@/platform/lib/data/slack-search'
-import type { SetupTarget } from '@/platform/lib/data/slack-search-model'
 
 interface LiveSlackSetupProps {
   organizationId: string

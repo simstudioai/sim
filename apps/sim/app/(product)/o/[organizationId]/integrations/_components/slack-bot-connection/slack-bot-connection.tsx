@@ -7,6 +7,11 @@ import { SecretField } from '@sim/emcn/field/value-fields'
 import { MultiStepModal } from '@sim/emcn/modal'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
+import {
+  slackBotCapabilities,
+  slackManagedUserAuthorization,
+} from '@/app/(product)/_lib/integrations/metadata.generated'
 import { ConnectionAccess } from '@/app/(product)/o/[organizationId]/integrations/_components/connection-access/connection-access'
 import type { CredentialDraft } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-connect/types'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/slack-bot-connection/slack-bot-connection.module.css'
@@ -15,11 +20,6 @@ import {
   SlackSlashCommands,
   slashCommandsError,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/slack-slash-commands'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
-import {
-  slackBotCapabilities,
-  slackManagedUserAuthorization,
-} from '@/platform/lib/integrations/metadata.generated'
 
 const CAPABILITIES = [...slackBotCapabilities, slackManagedUserAuthorization]
 

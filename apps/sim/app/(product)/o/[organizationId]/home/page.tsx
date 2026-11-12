@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
+import { readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 
 export const metadata: Metadata = { title: 'Home' }
 
@@ -10,7 +10,7 @@ export default async function Page({ searchParams }: ProductPageProps<{ organiza
   if (process.env.SIM_PLATFORM_FIXTURES === '1') {
     const [{ FixtureHome }, { loadConversationData, loadHomeRecentLinks }] = await Promise.all([
       import('@/app/(product)/o/[organizationId]/home/_components/fixture-home/fixture-home'),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const scenario = readScenario(query.state)
     const [data, recentLinks] = await Promise.all([

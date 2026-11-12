@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import type { ProductLayoutProps } from '@/platform/lib/route-props'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import type { ProductLayoutProps } from '@/app/(product)/_lib/route-props'
 
 /**
  * The Workflows tab exists on live data only. Its providers (the realtime socket, permissions, the

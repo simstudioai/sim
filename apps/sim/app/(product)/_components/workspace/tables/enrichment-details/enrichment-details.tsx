@@ -19,8 +19,8 @@ import {
   type EnrichmentRunDetail,
   formatCreditCost,
   useEnrichmentDetail,
-} from '@/platform/lib/data/tables'
-import { formatTimestamp } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/tables'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
 
 type ResultStatus = 'matched' | 'no_match' | 'error' | 'not_run' | 'cancelled'
 

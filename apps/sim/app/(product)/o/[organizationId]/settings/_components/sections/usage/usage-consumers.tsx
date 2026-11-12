@@ -8,14 +8,14 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
-import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
 import {
   MODEL_PROVIDER_ICONS,
   type OrganizationUsageBreakdown,
   type UsageBreakdownDimension,
   type UsageList,
-} from '@/platform/lib/data/usage'
-import { EMPTY_COPY } from '@/platform/shared/usage'
+} from '@/app/(product)/_lib/data/usage'
+import { EMPTY_COPY } from '@/app/(product)/_lib/shared/usage'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
 
 type BreakdownRow = OrganizationUsageBreakdown['rows'][number]
 

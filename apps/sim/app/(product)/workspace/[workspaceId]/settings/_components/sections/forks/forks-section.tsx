@@ -18,13 +18,6 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import { ForkActivity } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-activity'
-import {
-  ForkSyncDefaultRow,
-  ForkSyncedWorkflows,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-synced-workflows'
-import { ForkWorkspaceModal } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-workspace-modal'
 import {
   type ForkLineageChildApi,
   type ForkLineageNodeApi,
@@ -37,13 +30,20 @@ import {
   useUnlinkFork,
   useWorkspaceCreationPolicy,
   useWorkspacesQuery,
-} from '@/platform/lib/data/forks'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/forks'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
+import { ForkActivity } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-activity'
+import {
+  ForkSyncDefaultRow,
+  ForkSyncedWorkflows,
+} from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-synced-workflows'
+import { ForkWorkspaceModal } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-workspace-modal'
 
 /** The sync page carries the mapping editors, which reach the block registry: loaded when opened. */
 const ForkSyncDetail = lazy(() =>

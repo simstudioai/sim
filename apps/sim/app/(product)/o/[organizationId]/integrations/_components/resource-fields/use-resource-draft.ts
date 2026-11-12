@@ -5,7 +5,7 @@ import { generateId } from '@sim/utils/id'
 import type {
   IntegrationCenterData,
   IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
+} from '@/app/(product)/_lib/integrations/center-model'
 
 type LibraryResource = Exclude<IntegrationResource, { kind: 'credential' }>
 

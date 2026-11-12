@@ -11,6 +11,12 @@ import {
 } from 'react'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import { useShallow } from 'zustand/react/shallow'
+import {
+  PANEL_WIDTH,
+  usePanelEditorStore,
+  usePanelStore,
+  useVariablesModalStore,
+} from '@/app/(product)/_lib/data/workflows'
 import { EditorPanel } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel'
 import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/right-panel/right-panel.module.css'
@@ -18,12 +24,6 @@ import {
   Toolbar,
   type ToolbarRef,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/toolbar'
-import {
-  PANEL_WIDTH,
-  usePanelEditorStore,
-  usePanelStore,
-  useVariablesModalStore,
-} from '@/platform/lib/data/workflows'
 
 /** The panel's tabs. Variables live here rather than in the legacy floating window. */
 export type RightPanelTab = 'toolbar' | 'editor' | 'variables'

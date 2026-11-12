@@ -10,12 +10,12 @@ import type {
   UIEvent,
 } from 'react'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
-import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
 import {
   type SubBlockConfig,
   useSubBlockInput,
   useTagSelection,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
 
 type FieldElement = HTMLTextAreaElement | HTMLInputElement
 

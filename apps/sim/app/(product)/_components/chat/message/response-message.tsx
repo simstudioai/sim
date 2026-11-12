@@ -15,7 +15,7 @@ import {
   useChatHandlers,
   useChatInteractions,
 } from '@/app/(product)/_components/session/chat-runtime'
-import type { PlatformPart, PlatformTurn } from '@/platform/lib/data/models/chat'
+import type { PlatformPart, PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
 
 type AssistantTurn = Extract<PlatformTurn, { role: 'assistant' }>
 

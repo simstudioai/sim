@@ -6,9 +6,9 @@ import { Button } from '@sim/emcn/button'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { FailureNotice, Spinner } from '@sim/emcn/status'
 import { HomeSection } from '@/app/(product)/_components/home-section/home-section'
+import type { HomeListState, HomeWorkspaceItem } from '@/app/(product)/_lib/shared/home'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/home-workspaces/home-workspaces.module.css'
-import type { HomeListState, HomeWorkspaceItem } from '@/platform/shared/home'
-import { formatRelativeTime } from '@/platform/shared/time'
 
 /** The sidebar's own page size, so See more advances the same way in both places. */
 const PAGE_SIZE = 5

@@ -43,8 +43,8 @@ import {
   type WorkflowGroupInputMapping,
   type WorkflowGroupOutput,
   type WorkflowMetadata,
-} from '@/platform/lib/data/tables'
-import { useDeployedWorkflowState } from '@/platform/lib/data/workflows/records'
+} from '@/app/(product)/_lib/data/tables'
+import { useDeployedWorkflowState } from '@/app/(product)/_lib/data/workflows/records'
 
 /**
  * A workflow group the user built (`manual`) or one spawned from a shared enrichment template

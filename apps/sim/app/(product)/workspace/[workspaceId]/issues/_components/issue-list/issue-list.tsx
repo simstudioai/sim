@@ -25,15 +25,15 @@ import {
   useOpenGroups,
   useRevealedCount,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import { issueListParams, serializeIssueList } from '@/app/(product)/_lib/workspace-views'
 import styles from '@/app/(product)/workspace/[workspaceId]/issues/_components/issue-list/issue-list.module.css'
 import {
   ISSUE_GROUPS,
   issueGroup,
   issueQualifier,
 } from '@/app/(product)/workspace/[workspaceId]/issues/_components/issue-list/issue-state'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { issueListParams, serializeIssueList } from '@/platform/lib/workspace-views'
-import { formatRelativeTime } from '@/platform/shared/time'
 
 const PAGE_SIZE = 40
 

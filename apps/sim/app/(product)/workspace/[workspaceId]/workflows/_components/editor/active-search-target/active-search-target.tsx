@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
-import type { ActiveSearchTarget } from '@/platform/lib/data/workflow-editor'
+import type { ActiveSearchTarget } from '@/app/(product)/_lib/data/workflow-editor'
 
 const ActiveSearchTargetContext = createContext<ActiveSearchTarget | null>(null)
 

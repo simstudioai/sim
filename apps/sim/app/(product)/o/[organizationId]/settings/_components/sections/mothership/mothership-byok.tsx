@@ -13,8 +13,8 @@ import {
   FieldStack,
   Muted,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { useFixtureSettingsActions } from '@/platform/lib/data/settings-providers'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 export function MothershipByok() {
   const preview = useFixtureSettingsActions()?.previewByokWorkspaces

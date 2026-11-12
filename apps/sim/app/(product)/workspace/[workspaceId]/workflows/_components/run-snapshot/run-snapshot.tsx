@@ -11,11 +11,11 @@ import { DirectoryHeading } from '@/app/(product)/_components/resource-directory
 import { DetailSplit } from '@/app/(product)/_components/workspace/detail-split/detail-split'
 import { WorkflowPreview } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview'
 import { useWorkspaceTabFlags } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import { useRunSnapshot } from '@/app/(product)/_lib/data/logs'
+import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
+import { runSnapshotParams, serializeRunSnapshot } from '@/app/(product)/_lib/workspace-views'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/run-snapshot.module.css'
 import { SnapshotBlock } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block'
-import { useRunSnapshot } from '@/platform/lib/data/logs'
-import { isWorkspaceTabShown } from '@/platform/lib/workspace-navigation'
-import { runSnapshotParams, serializeRunSnapshot } from '@/platform/lib/workspace-views'
 
 /** The block types that run another workflow, whose child run legacy's snapshot opens. */
 const WORKFLOW_BLOCK_TYPES = new Set(['workflow', 'workflow_input'])

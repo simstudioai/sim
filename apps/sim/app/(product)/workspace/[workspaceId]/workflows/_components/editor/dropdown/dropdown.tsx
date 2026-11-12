@@ -4,10 +4,6 @@ import { type ComponentType, memo, type ReactNode, useCallback, useEffect, useMe
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/dropdown/dropdown.module.css'
-import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-list-footer'
 import {
   getBlock,
   type SubBlockConfig,
@@ -16,7 +12,7 @@ import {
   useSubBlockValue,
   useWorkflowRegistry,
   useWorkflowStore,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   getDependsOnFields,
   getSelectorManifestEntry,
@@ -30,7 +26,11 @@ import {
   useSelectorSearch,
   useWorkspaceOrganizationAccounts,
   withCanonicalModes,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/dropdown/dropdown.module.css'
+import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import { selectorPickerSearch } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/selector-input/selector-list-footer'
 
 /**
  * A choice: a plain string, or a labelled id with an optional mark. A `hidden` option leaves the

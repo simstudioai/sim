@@ -9,7 +9,7 @@ import {
   isCellInSelection,
   type NormalizedSelection,
   type RemoteTableSelection,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 /** A measured remote selection, positioned in the grid content wrapper's space. */
 interface SelectionBox {

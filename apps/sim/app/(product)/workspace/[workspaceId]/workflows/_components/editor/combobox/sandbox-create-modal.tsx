@@ -4,7 +4,7 @@ import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { InlineNotice } from '@sim/emcn/status'
-import { useWorkflowScope } from '@/platform/lib/data/workflow-editor'
+import { useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   CLI_TOOL_GROUPS,
   DEPENDENCY_PLACEHOLDERS,
@@ -16,7 +16,7 @@ import {
   type SandboxLanguage,
   SYSTEM_PACKAGE_PLACEHOLDER,
   useSandboxCreate,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
 
 const CLI_TOOL_OPTIONS = CLI_TOOL_GROUPS.flatMap((group) =>
   group.items.map((item) => ({ value: item.value, label: item.label }))

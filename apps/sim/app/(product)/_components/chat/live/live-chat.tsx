@@ -17,13 +17,13 @@ import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-
 import { GetStarted } from '@/app/(product)/_components/get-started/get-started'
 import { LiveSearchTab } from '@/app/(product)/_components/search/live-search-tab'
 import { SearchTabProvider } from '@/app/(product)/_components/search/search-results-host'
-import { type OpenedChat, useLiveChatRuntime } from '@/platform/lib/data/chat'
-import { useLiveComposer } from '@/platform/lib/data/chat-composer'
-import { usePanelResources } from '@/platform/lib/data/chat-panel'
-import { useChatMountable, useViewerId } from '@/platform/lib/data/chat-restore'
-import { useAssistantGetStarted } from '@/platform/lib/data/home'
-import { useOrganization } from '@/platform/lib/data/organization'
-import type { SummaryRequest } from '@/platform/lib/data/search-summary'
+import { type OpenedChat, useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
+import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
+import { usePanelResources } from '@/app/(product)/_lib/data/chat-panel'
+import { useChatMountable, useViewerId } from '@/app/(product)/_lib/data/chat-restore'
+import { useAssistantGetStarted } from '@/app/(product)/_lib/data/home'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import type { SummaryRequest } from '@/app/(product)/_lib/data/search-summary'
 
 const CARDS: ChatCards = {
   Credential: LiveCredentialCard,

@@ -1,10 +1,10 @@
 import { escapeHtml, escapeRegExp } from '@sim/utils/string'
-import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 import {
   createEnvVarPattern,
   createWorkflowVariablePattern,
   type SchemaParameter,
-} from '@/platform/lib/data/workflow-editor/custom-tool'
+} from '@/app/(product)/_lib/data/workflow-editor/custom-tool'
+import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 
 /**
  * A custom tool's function body: JavaScript markup with `{{SECRET}}` names, `<variable.name>`

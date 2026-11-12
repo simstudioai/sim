@@ -6,8 +6,8 @@ import {
   buildCustomBlockConfig,
   hydrateClientCustomBlocks,
   useCustomBlocks,
-} from '@/platform/lib/data/workflows'
-import { WorkflowWorkspaceProviders } from '@/platform/lib/data/workflows/providers'
+} from '@/app/(product)/_lib/data/workflows'
+import { WorkflowWorkspaceProviders } from '@/app/(product)/_lib/data/workflows/providers'
 
 /**
  * Hydrates the client custom-block overlay from the workspace's organization blocks, as the legacy

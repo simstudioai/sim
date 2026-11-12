@@ -12,7 +12,7 @@ describe('isDeploymentShapeSurface', () => {
     'app/(site)/extension/_organization-conversation/use-organization-conversation.ts',
     'app/(interfaces)/chat/page.tsx',
     'app/(product)/page.tsx',
-    'platform/shared/rows.ts',
+    'app/(product)/_lib/shared/rows.ts',
   ])('covers %s', (file) => {
     expect(isDeploymentShapeSurface(file)).toBe(true)
   })

@@ -27,9 +27,9 @@ import {
   useScimGroupMappings,
   useUpsertScimGroupMapping,
   type WorkspacePermission,
-} from '@/platform/lib/data/scim'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/scim'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 type PermissionGroups = NonNullable<ReturnType<typeof usePermissionGroups>['data']>
 type Workspaces = NonNullable<ReturnType<typeof useOrganizationWorkspaces>['data']>

@@ -3,9 +3,9 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
+import { credentialDescription } from '@/app/(product)/_lib/integrations/credential-display'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-list/credential-list.module.css'
-import { credentialDescription } from '@/platform/lib/integrations/credential-display'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
 
 type CredentialListProps = {
   /**

@@ -5,11 +5,11 @@ import { Select } from '@sim/emcn/picker/select'
 import { InlineNotice } from '@sim/emcn/status'
 import { RecipientTag } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-operation-policy/mcp-operation-policy.module.css'
 import {
   type McpOperationPolicy,
   normalizeMcpOperationPolicy,
-} from '@/platform/lib/data/workflow-editor/mcp'
+} from '@/app/(product)/_lib/data/workflow-editor/mcp'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/mcp-operation-policy/mcp-operation-policy.module.css'
 
 const MODE_OPTIONS = [
   { value: 'allow', label: 'Only selected' },

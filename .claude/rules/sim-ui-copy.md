@@ -13,11 +13,11 @@ paths:
 
 **Do not add subtitles, helper text, or descriptive copy beneath headings, labels, cards, or settings by default.** Prefer one concise, self-explanatory heading or label. Only add supporting copy when the user explicitly asks for it, or when it is necessary to prevent misunderstanding or error — and never use it to restate the heading.
 
-This applies to app UI outside the Platform: settings rows, modals, panels, cards, list rows, empty states, form fields, and section headers. Platform views (`app/(product)`, `platform`) follow Paper instead, in `apps/sim/platform/AGENTS.md`: a field carries no hint line (`check:platform-design` `helper-copy`), while every form `Modal`, settings page, `SettingsRow` and `DetailHeader` carries a concise description as Paper draws it; docs follow `constitution.md`.
+This applies to app UI outside the Platform: settings rows, modals, panels, cards, list rows, empty states, form fields, and section headers. Platform views (`app/(product)`, `platform`) follow Paper instead, in `apps/sim/app/(product)/AGENTS.md`: a field carries no hint line (`check:platform-design` `helper-copy`), while every form `Modal`, settings page, `SettingsRow` and `DetailHeader` carries a concise description as Paper draws it; docs follow `constitution.md`.
 
 ## Platform copy vocabulary
 
-Platform views also share one vocabulary, documented in `apps/sim/platform/AGENTS.md` (Code-first product design) and enforced by `check:platform-design`:
+Platform views also share one vocabulary, documented in `apps/sim/app/(product)/AGENTS.md` (Code-first product design) and enforced by `check:platform-design`:
 
 - **Sentence case** for every literal `title`, `label` and `*Label` prop (`confirmLabel`, `createLabel`, …), for `label`s and `*Label`s in menu, column, sort, command and action data, and for button, menu item and chip text (`copy-case`). Product, plan and brand names keep their capitals through `PROPER_NOUNS` / `PROPER_PHRASES` in `scripts/platform-source-rules.ts`; Home and Wiki are destinations Paper capitalizes ("Customize Home", "Create a Wiki page"); any other page or tab name inside a label is a common noun ("Open logs", "Switch to runs"), as is chat as a place ("Explore in chat").
 - **The `…` glyph**, never three periods, in rendered copy and in object or record values such as status labels (`copy-ellipsis`).

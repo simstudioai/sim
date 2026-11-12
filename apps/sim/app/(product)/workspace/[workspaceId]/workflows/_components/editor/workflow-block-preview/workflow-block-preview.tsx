@@ -6,9 +6,9 @@ import { FailureNotice } from '@sim/emcn/status'
 import Link from 'next/link'
 import { workspacePath } from '@/lib/navigation/paths'
 import { WorkflowPreview } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview'
+import { useWorkflowState } from '@/app/(product)/_lib/data/workflow-editor'
+import type { WorkflowState } from '@/app/(product)/_lib/data/workflows'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview.module.css'
-import { useWorkflowState } from '@/platform/lib/data/workflow-editor'
-import type { WorkflowState } from '@/platform/lib/data/workflows'
 
 /** The legacy editor's preview frame: 160px tall, zoomed out to fit the child's blocks. */
 const PREVIEW_HEIGHT = 160

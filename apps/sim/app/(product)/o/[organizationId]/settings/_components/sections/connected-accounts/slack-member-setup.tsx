@@ -6,8 +6,8 @@ import { Modal } from '@sim/emcn/modal'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice } from '@sim/emcn/status'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useSlackMemberSetup } from '@/app/(product)/_lib/data/slack-member-setup'
 import { LiveSlackSetup } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/live-slack-setup'
-import { useSlackMemberSetup } from '@/platform/lib/data/slack-member-setup'
 
 interface SlackMemberSetupProps {
   organizationId: string

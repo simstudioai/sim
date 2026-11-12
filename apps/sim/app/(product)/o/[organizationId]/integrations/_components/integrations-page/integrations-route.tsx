@@ -9,6 +9,22 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { SavedAccountModal } from '@/app/(product)/_components/service-account-modal/saved-account-modal'
+import {
+  defaultIntegrationPaths,
+  useIntegrationActions,
+  useIntegrationsOAuthReturn,
+  useMemberIntegrations,
+} from '@/app/(product)/_lib/data/integrations'
+import {
+  centerParams,
+  integrationCenterHref,
+} from '@/app/(product)/_lib/integrations/center-navigation'
+import {
+  findWorkspaceApp,
+  type WorkspaceAppDetail,
+} from '@/app/(product)/_lib/integrations/workspace-catalog'
+import { GENERIC_SECRETS_SEGMENT } from '@/app/(product)/_lib/shared/integrations'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 import type { LiveTab } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-center/integration-center'
 import { IntegrationDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-details/integration-details'
 import { IntegrationList } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-list/integration-list'
@@ -29,19 +45,6 @@ import {
   type IntegrationsWorkspaceScope,
   useWorkspaceDirectory,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integrations/workspace-directory'
-import {
-  defaultIntegrationPaths,
-  useIntegrationActions,
-  useIntegrationsOAuthReturn,
-  useMemberIntegrations,
-} from '@/platform/lib/data/integrations'
-import { centerParams, integrationCenterHref } from '@/platform/lib/integrations/center-navigation'
-import {
-  findWorkspaceApp,
-  type WorkspaceAppDetail,
-} from '@/platform/lib/integrations/workspace-catalog'
-import { GENERIC_SECRETS_SEGMENT } from '@/platform/shared/integrations'
-import { compareText } from '@/platform/shared/time'
 
 export interface IntegrationsRouteProps {
   organizationId: string

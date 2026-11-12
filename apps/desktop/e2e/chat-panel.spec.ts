@@ -35,7 +35,7 @@ import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-pa
 import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-panels'
 import { FeatureFlagsProvider } from '@/lib/core/config/feature-flags-context'
 import { useMothershipResize } from '@/hooks/mothership-chat/use-mothership-resize'
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 import { useChatPanelStore } from '@/stores/chat-panel/store'
 
 const queryClient = new QueryClient()
@@ -252,7 +252,7 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
       const config = await loadPostcssConfig({}, SIM_DIR)
       const css = await postcss(config.plugins).process(
         '@import "./bootstrap.css";\n@import "@sim/emcn-platform/styles/platform.css";',
-        { from: join(SIM_DIR, 'platform/styles/bootstrap.css') }
+        { from: join(SIM_DIR, 'app/(product)/_styles/bootstrap.css') }
       )
       const bundle = await build({
         stdin: { contents: FIXTURE_SOURCE, resolveDir: SIM_DIR, loader: 'tsx' },

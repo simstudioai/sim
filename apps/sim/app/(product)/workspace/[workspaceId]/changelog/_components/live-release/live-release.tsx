@@ -7,12 +7,12 @@ import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { AccessBoundary } from '@/app/(product)/_components/workspace/access-required/access-boundary'
 import { DetailSplit } from '@/app/(product)/_components/workspace/detail-split/detail-split'
+import { useChangelogAccess, useLiveRelease } from '@/app/(product)/_lib/data/changelog'
+import { useLiveWorkspace } from '@/app/(product)/_lib/data/workspace-summary'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { ChangelogDetails } from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-details/changelog-details'
 import { ReleaseEdit } from '@/app/(product)/workspace/[workspaceId]/changelog/_components/release-edit/release-edit'
 import { ReleaseNotes } from '@/app/(product)/workspace/[workspaceId]/changelog/_components/release-notes/release-notes'
-import { useChangelogAccess, useLiveRelease } from '@/platform/lib/data/changelog'
-import { useLiveWorkspace } from '@/platform/lib/data/workspace-summary'
-import { usePlatformHref } from '@/platform/lib/platform-href'
 
 interface LiveReleaseProps {
   workspaceId: string

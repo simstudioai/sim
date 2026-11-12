@@ -3,15 +3,19 @@
 import { Button } from '@sim/emcn/button'
 import { FailureNotice, InlineNotice, StatusText } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/schedule-info/schedule-info.module.css'
-import { useSubBlockStore, useWorkflowScope } from '@/platform/lib/data/workflow-editor'
+import { useSubBlockStore, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   MAX_CONSECUTIVE_FAILURES,
   parseCronToHumanReadable,
   useRedeployWorkflowSchedule,
   useScheduleQuery,
-} from '@/platform/lib/data/workflow-editor/uploads'
-import { calendarDayFormatter, formatCalendarDate, formatClockTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/workflow-editor/uploads'
+import {
+  calendarDayFormatter,
+  formatCalendarDate,
+  formatClockTime,
+} from '@/app/(product)/_lib/shared/time'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/schedule-info/schedule-info.module.css'
 
 interface ScheduleInfoProps {
   blockId: string

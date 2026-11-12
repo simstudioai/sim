@@ -37,9 +37,12 @@ import {
   useCreateSandbox,
   useDeleteSandbox,
   useUpdateSandbox,
-} from '@/platform/lib/data/sandboxes'
-import { requestSettingsLeave, useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/sandboxes'
+import {
+  requestSettingsLeave,
+  useSettingsUnsavedGuard,
+} from '@/app/(product)/_lib/data/settings-guard'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 /** One line per rejected row, the first rejection of each line only. */
 function issueText(issues: readonly SandboxDependencyIssue[]): string | undefined {

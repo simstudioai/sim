@@ -65,7 +65,7 @@ import { FeatureFlagsProvider } from '@/lib/core/config/feature-flags-context';
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface';
 import { NotificationSession, NotificationTray } from '@/app/(product)/_components/notification-tray/notification-tray';
 import DesktopSection from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/desktop-section';
-import { SurfaceScopeProvider } from '@/platform/lib/surface-scope';
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope';
 const router = { bfcacheId: 'fixture', back: () => history.back(), forward: () => history.forward(), refresh: () => location.reload(), push: url => location.assign(url), replace: url => location.replace(url), prefetch: () => {} };
 const organization = { featureFlags: { 'mothership-computer-use': false } };
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -102,7 +102,7 @@ createRoot(document.getElementById('settings')).render(
     const config = await loadPostcssConfig({}, SIM_DIR)
     const css = await postcss(config.plugins).process(
       '@import "./bootstrap.css";\n@import "@sim/emcn-platform/styles/platform.css";',
-      { from: join(SIM_DIR, 'platform/styles/bootstrap.css') }
+      { from: join(SIM_DIR, 'app/(product)/_styles/bootstrap.css') }
     )
     const stylesheet = `${css.css}\n${bundle.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? ''}`
     server = createServer(async (request, response) => {

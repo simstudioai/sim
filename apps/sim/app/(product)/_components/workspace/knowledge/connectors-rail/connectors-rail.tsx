@@ -16,14 +16,14 @@ import {
   CONNECTOR_STATUS,
   connectorMark,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   CONNECTOR_META_REGISTRY,
   type ConnectorData,
   describeSearchSource,
   getConnectorSyncState,
-} from '@/platform/lib/data/knowledge/connectors'
-import { formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
 interface ConnectorsRailProps {
   workspaceId: string

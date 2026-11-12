@@ -3,9 +3,9 @@
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import type { WorkspaceChange } from '@/app/(product)/_lib/shared/workspace-records'
 import styles from '@/app/(product)/workspace/[workspaceId]/_components/workspace-changes/workspace-changes.module.css'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import type { WorkspaceChange } from '@/platform/shared/workspace-records'
 
 interface WorkspaceChangesProps {
   title?: string

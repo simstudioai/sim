@@ -1,6 +1,6 @@
 import { Chip } from '@sim/emcn/button'
 import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
-import type { GenericSecrets } from '@/platform/shared/integrations'
+import type { GenericSecrets } from '@/app/(product)/_lib/shared/integrations'
 
 interface MemberSecretsProps {
   source: GenericSecrets

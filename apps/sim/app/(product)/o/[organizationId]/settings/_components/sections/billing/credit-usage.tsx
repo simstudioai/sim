@@ -6,9 +6,9 @@ import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import Link from 'next/link'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useCreditUsageLog, useCreditUsageSummary } from '@/app/(product)/_lib/data/credit-usage'
 import { PeriodPicker } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/period-picker'
 import { UsageLedger } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-ledger'
-import { useCreditUsageLog, useCreditUsageSummary } from '@/platform/lib/data/credit-usage'
 
 const COLUMNS = [
   { key: 'when', label: 'When', kind: 'text' },

@@ -3,18 +3,18 @@
 import { Suspense, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import dynamic from 'next/dynamic'
-import { PeopleDirectory } from '@/app/(product)/o/[organizationId]/people/_components/directory/directory'
-import { PeopleFrame } from '@/app/(product)/o/[organizationId]/people/_components/people-page/people-frame'
-import styles from '@/app/(product)/o/[organizationId]/people/_components/people-page/people-page.module.css'
-import { useMinuteClock } from '@/platform/lib/data/clock'
-import { usePeopleViewer } from '@/platform/lib/data/people'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
+import { usePeopleViewer } from '@/app/(product)/_lib/data/people'
 import {
   type SyncSource,
   useChartRoots,
   useDirectorySyncStatus,
   usePeopleUrl,
-} from '@/platform/shared/people'
-import { formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/shared/people'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
+import { PeopleDirectory } from '@/app/(product)/o/[organizationId]/people/_components/directory/directory'
+import { PeopleFrame } from '@/app/(product)/o/[organizationId]/people/_components/people-page/people-frame'
+import styles from '@/app/(product)/o/[organizationId]/people/_components/people-page/people-page.module.css'
 
 const OrgChart = dynamic(() =>
   import('@/app/(product)/o/[organizationId]/people/_components/org-chart/org-chart').then(

@@ -3,10 +3,14 @@
 import { useQueryStates } from 'nuqs'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { useRevealedCount } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import { compareText, DAY_MS, MINUTE_MS } from '@/app/(product)/_lib/shared/time'
+import type { RunSummary, RunsData } from '@/app/(product)/_lib/shared/workspace-records'
+import {
+  type RUN_PERIODS,
+  type RUN_SORTS,
+  runListParams,
+} from '@/app/(product)/_lib/workspace-views'
 import { RunList } from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list'
-import { type RUN_PERIODS, type RUN_SORTS, runListParams } from '@/platform/lib/workspace-views'
-import { compareText, DAY_MS, MINUTE_MS } from '@/platform/shared/time'
-import type { RunSummary, RunsData } from '@/platform/shared/workspace-records'
 
 const PAGE_SIZE = 50
 

@@ -8,7 +8,6 @@ import { FileField } from '@sim/emcn/field/file-field'
 import { Modal } from '@sim/emcn/modal'
 import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
-import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.module.css'
 import {
   ACCEPT_ATTRIBUTE,
   assertMultiFileUploadAdmission,
@@ -21,7 +20,8 @@ import {
   useDeleteKnowledgeBase,
   useKnowledgeUpload,
   validateKnowledgeBaseFile,
-} from '@/platform/lib/data/knowledge'
+} from '@/app/(product)/_lib/data/knowledge'
+import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.module.css'
 
 const STRATEGIES = [
   { value: 'auto', label: 'Auto (detect from content)' },

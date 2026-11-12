@@ -28,7 +28,7 @@ import {
 export async function landingChecks() {
   section('1 Where they land')
   // Chat follows the permission group, never the role: every member here may chat, so everyone
-  // lands on Home, and Assistant chats still open under Search (platform/docs/org-parity.md).
+  // lands on Home, and Assistant chats still open under Search (app/(product)/_docs/org-parity.md).
   const landsOnHome = (address: URL) => address.pathname === org.home
   await check('a member signs in to Home', async () => {
     await withSession(null, async ({ page }) => {

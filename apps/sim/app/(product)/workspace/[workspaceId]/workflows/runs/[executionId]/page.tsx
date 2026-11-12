@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
-import { platformHref } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
-import { withRunListView } from '@/platform/lib/workspace-views'
-import { readTestReturn } from '@/platform/shared/test-return'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { readTestReturn } from '@/app/(product)/_lib/shared/test-return'
+import { withRunListView } from '@/app/(product)/_lib/workspace-views'
 
 export const metadata: Metadata = { title: 'Run snapshot' }
 

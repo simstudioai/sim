@@ -3,23 +3,23 @@
 import { useState } from 'react'
 import { OAuthConnectModal } from '@/app/(product)/_components/oauth-connect-modal/oauth-connect-modal'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
-import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
-import { PersonalTokenModal } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/personal-token-modal'
 import {
   canReconnectServiceAccount,
   hasServiceAccountForm,
   useDataverseReconnect,
   type WorkspaceCredential,
-} from '@/platform/lib/data/credentials'
-import { useWorkspaceCredentialAccess } from '@/platform/lib/data/integration-credentials'
-import { toWorkspaceIntegrationCredential } from '@/platform/lib/data/integration-credentials-model'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
+} from '@/app/(product)/_lib/data/credentials'
+import { useWorkspaceCredentialAccess } from '@/app/(product)/_lib/data/integration-credentials'
+import { toWorkspaceIntegrationCredential } from '@/app/(product)/_lib/data/integration-credentials-model'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import {
   appCredentials,
   GITLAB_TOKEN_CONNECTION,
   type WorkspaceAppConnection,
   type WorkspaceAppDetail,
-} from '@/platform/lib/integrations/workspace-catalog'
+} from '@/app/(product)/_lib/integrations/workspace-catalog'
+import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
+import { PersonalTokenModal } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/personal-token-modal'
 
 export interface WorkspaceAppScope {
   app: WorkspaceAppDetail

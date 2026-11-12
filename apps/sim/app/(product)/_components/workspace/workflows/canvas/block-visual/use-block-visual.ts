@@ -7,7 +7,7 @@ import {
   usePanelStore,
   useWorkflowRegistry,
   type WorkflowBlockProps,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 /**
  * The ring a block card paints, in legacy priority order: the neutral selection ring (editor open,

@@ -21,8 +21,8 @@ import {
   useDeleteTagDefinition,
   useTagDefinitionsQuery,
   useTagUsageQuery,
-} from '@/platform/lib/data/knowledge'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 type FieldType = (typeof SUPPORTED_FIELD_TYPES)[number]
 

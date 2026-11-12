@@ -14,11 +14,11 @@ import { SectionStatus } from '@/app/(product)/_components/sidebar/section-statu
 import { useSeeMore } from '@/app/(product)/_components/sidebar/see-more'
 import styles from '@/app/(product)/_components/sidebar/sidebar-collections.module.css'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
-import type { ShellActions, ShellChat } from '@/platform/lib/data/models/shell'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
-import type { ShellQueryStatus } from '@/platform/shared/shell'
+import type { ShellActions, ShellChat } from '@/app/(product)/_lib/data/models/shell'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import type { ShellQueryStatus } from '@/app/(product)/_lib/shared/shell'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 const NO_SELECTION: ReadonlySet<string> = new Set()
 const CHAT_TITLE_MAX_LENGTH = 200

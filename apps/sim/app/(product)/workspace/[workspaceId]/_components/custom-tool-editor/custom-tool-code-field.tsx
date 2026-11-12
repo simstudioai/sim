@@ -16,15 +16,15 @@ import {
   FieldPopoverRow,
   useActiveRowIntoView,
 } from '@/app/(product)/_components/field-popover/field-popover'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import styles from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-editor.module.css'
-import { highlightCustomToolCode } from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-highlight'
 import {
   CODE_PLACEHOLDER,
   checkEnvVarTrigger,
   checkTagTrigger,
   type SchemaParameter,
-} from '@/platform/lib/data/workflow-editor/custom-tool'
+} from '@/app/(product)/_lib/data/workflow-editor/custom-tool'
+import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
+import styles from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-editor.module.css'
+import { highlightCustomToolCode } from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-highlight'
 
 /** The identifier under the caret, which both the parameter trigger and its completion act on. */
 const SCHEMA_PARAM_WORD = /[a-zA-Z_]\w*$/

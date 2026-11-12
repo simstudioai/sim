@@ -8,14 +8,14 @@ import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
-import type { SlackSearchInstallationView } from '@/platform/lib/data/settings-slack'
+import type { SlackSearchInstallationView } from '@/app/(product)/_lib/data/settings-slack'
 import {
   needsSharedInstall,
   type SetupTarget,
   type SlackSearchConsole,
   slackSetupFor,
-} from '@/platform/lib/data/slack-search-model'
+} from '@/app/(product)/_lib/data/slack-search-model'
+import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 
 interface SlackConnectionsProps {
   connections: SlackSearchConsole

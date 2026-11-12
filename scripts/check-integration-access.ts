@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Keeps every surface that lists integrations on `useIntegrationAccess`, or, in the product's
- * server data seam (`platform/lib/data`), on `resolveIntegrationAccess`.
+ * server data seam (`app/(product)/_lib/data`), on `resolveIntegrationAccess`.
  *
  * The integration catalogs are plain module exports, so a new picker that maps
  * over one starts with every integration and is correct only if its author
@@ -47,12 +47,12 @@ const FAIL_OPEN_READER = 'hooks/use-permission-config.ts'
 const RAW_CATALOGS: Readonly<Record<string, readonly string[]>> = {
   '@/blocks/integration-matcher': ['listIntegrations', 'listIntegrationsByPopularity'],
   '@sim/deployment-config/integration-metadata': ['INTEGRATION_METADATA'],
-  '@/platform/lib/integrations/catalog.generated': ['integrationCatalog'],
+  '@/app/(product)/_lib/integrations/catalog.generated': ['integrationCatalog'],
 }
 
 /** Modules, or directories ending in `/`, allowed every integration, relative to `apps/sim`. */
 const EXEMPT: Readonly<Record<string, string>> = {
-  'platform/fixtures/': 'design fixtures: seeded demo data rendered without a viewer policy',
+  'app/(product)/_fixtures/': 'design fixtures: seeded demo data rendered without a viewer policy',
 }
 
 interface SourceFile {

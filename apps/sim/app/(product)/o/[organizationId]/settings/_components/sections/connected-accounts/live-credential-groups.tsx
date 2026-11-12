@@ -1,18 +1,18 @@
 'use client'
 
 import { useQueryState } from 'nuqs'
-import { CredentialGroups } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/credential-groups'
-import { SlackMemberSetup } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/slack-member-setup'
 import {
   type CredentialGroupManagement,
   useDatabricksConfiguration,
   useLiveCredentialGroupActions,
-} from '@/platform/lib/data/credential-group-actions'
+} from '@/app/(product)/_lib/data/credential-group-actions'
 import {
   credentialGroupTabParser,
   useLiveCredentialGroupPeople,
-} from '@/platform/lib/data/credential-group-people'
-import type { CredentialGroupsData } from '@/platform/lib/data/models/connected-accounts'
+} from '@/app/(product)/_lib/data/credential-group-people'
+import type { CredentialGroupsData } from '@/app/(product)/_lib/data/models/connected-accounts'
+import { CredentialGroups } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/credential-groups'
+import { SlackMemberSetup } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/slack-member-setup'
 
 interface LiveCredentialGroupsProps {
   organizationId: string

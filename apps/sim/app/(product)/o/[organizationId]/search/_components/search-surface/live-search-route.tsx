@@ -1,16 +1,16 @@
 import 'server-only'
 import { HydrationBoundary } from '@tanstack/react-query'
 import { notFound, redirect } from 'next/navigation'
-import { SearchSurface } from '@/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface'
-import { readOpenChat } from '@/platform/lib/data/chat-gate'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { prefetchSearch } from '@/platform/lib/data/prefetch-search'
+import { readOpenChat } from '@/app/(product)/_lib/data/chat-gate'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { prefetchSearch } from '@/app/(product)/_lib/data/prefetch-search'
 import {
   deniedSurfaceHref,
   followProductRoute,
   productLocation,
-} from '@/platform/lib/data/route-resolution'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
+} from '@/app/(product)/_lib/data/route-resolution'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
+import { SearchSurface } from '@/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface'
 
 interface LiveSearchRouteProps {
   chatId?: string

@@ -33,14 +33,14 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 - Deleted untracked leftovers `packages/cli/` and `packages/ts-sdk/` (only caches), and 22 empty local folders.
 
 ### 1.2 `apps/sim` structure (L29, L45–51)
-- Fold `apps/sim/platform/` into `apps/sim` (destination per subfolder: see audit notes below).
-- Delete every landing-only route, component, asset, content file and lib, after refreshing the archive (1.3). Integrations and anything the product reads stay.
-- Audit `auth-migration/`, `dist/`, `emails/`, `enrichments/` (stays for now, L47), `scripts/`, `.env.example`.
+- Fold `apps/sim/platform/` into the app: `lib/` → `app/(product)/_lib/`, `shared/` → `app/(product)/_lib/shared/`, `fixtures/` → `app/(product)/_fixtures/`, `styles/` → `app/(product)/_styles/`, `checks/` → `scripts/platform-e2e/` (beside the other e2e suites), docs → `app/(product)/`. In progress.
+- Done: deleted `emails/` (static broadcast HTML; the transactional emails in `components/emails/` stay), `auth-migration/` snapshots, the unused shadcn `components.json`, two finished one-off repairs and the analysis harnesses in `scripts/`. `dist/` is a gitignored build output. `enrichments/` stays (L47).
+- Kept on purpose: the September–October backfills and the GitLab token migration in `scripts/` (not provably run in production), the live test harnesses, and the November ops tools.
+- Done: `.env.example` regrouped (required first, then services, sign-in, Sim Chat, models, email, storage, sandboxes, Search, enterprise, limits, flags), with the missing self-host variables added and Sim Cloud internals removed.
 
-### 1.3 Landing archive (L29, L93)
-- `~/landing/reference/legacy/` is the frozen archive of the old landing, extracted from sim `db30e1a3f1` (2026-10-06) with per-file SHA-256s in `migration/extraction.json`, checked by `scripts/verify-archive.ts`.
-- Sim kept moving after that: 333 archived files changed, 265 are missing (89 library posts, the changelog system, comparison and model tools), and the legal copy in landing is older than sim's.
-- Plan: re-extract from the current sim tip into `reference/legacy/`, update the manifest and hashes so `verify-archive` passes, then delete the content here.
+### 1.3 Landing (L29, L93) — done
+- The landing repo's `reference/legacy/` archive was refreshed from sim `57504589a4` (380 files updated, 297 added; `verify-archive` passes) and five newer marketing redirects were added to its ledger. Both are local commits in `~/landing`.
+- Sim no longer has `app/(landing)`, the content, assets, SEO routes, landing APIs, the SEO e2e suite or the IndexNow job. `/` serves the website's homepage to signed-out hosted visitors through `LANDING_INTERNAL_ORIGIN` (self-hosted `/` goes to sign-in), `/integrations` links redirect to the docs, and legal links point at `SIM_SITE_URL`.
 
 ### 1.4 Desktop (L27)
 - Intended differences only: sidebar spacing for the traffic lights, plus the browser and terminal.

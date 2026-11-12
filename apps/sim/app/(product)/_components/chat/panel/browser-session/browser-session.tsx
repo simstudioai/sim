@@ -20,10 +20,10 @@ import {
   PagePromptModal,
   PermissionModal,
 } from '@/app/(product)/_components/chat/panel/browser-session/page-prompts'
-import { useBrowserPanel } from '@/platform/lib/data/browser-panel'
-import { useContinueSignIn } from '@/platform/lib/data/browser-sign-in'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+import { useBrowserPanel } from '@/app/(product)/_lib/data/browser-panel'
+import { useContinueSignIn } from '@/app/(product)/_lib/data/browser-sign-in'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 interface BrowserSessionProps {
   scopeId: string

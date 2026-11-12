@@ -18,8 +18,8 @@ import {
   useTable as useTableQuery,
   type WorkflowGroup,
   type WorkflowMetadata,
-} from '@/platform/lib/data/tables'
-import { useWorkflowStates, useWorkflows } from '@/platform/lib/data/workflows/records'
+} from '@/app/(product)/_lib/data/tables'
+import { useWorkflowStates, useWorkflows } from '@/app/(product)/_lib/data/workflows/records'
 
 /**
  * What a workflow-output column's header shows about the block that fills it: the block's type

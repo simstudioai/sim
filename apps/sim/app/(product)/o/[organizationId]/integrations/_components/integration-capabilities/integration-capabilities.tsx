@@ -7,13 +7,13 @@ import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { Stack } from '@sim/emcn/stack'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { useHomePrompt } from '@/app/(product)/_components/session/composer-host'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities.module.css'
-import { ResourceEditor } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-editor/resource-editor'
-import type { IntegrationCatalogEntry } from '@/platform/lib/integrations/catalog-model'
+import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
 import type {
   IntegrationCenterData,
   IntegrationResource,
-} from '@/platform/lib/integrations/center-model'
+} from '@/app/(product)/_lib/integrations/center-model'
+import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities.module.css'
+import { ResourceEditor } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-editor/resource-editor'
 
 type CatalogSkill = IntegrationCatalogEntry['skills'][number]
 

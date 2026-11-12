@@ -12,9 +12,8 @@ import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-d
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { CANVAS_VIEWPORT_OPTIONS } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas-constants'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
-import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { getMyAccessRequestHref } from '@/platform/lib/data/requests'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { getMyAccessRequestHref } from '@/app/(product)/_lib/data/requests'
 import {
   createCommand,
   createLogger,
@@ -40,10 +39,11 @@ import {
   useWorkflowStore,
   useWorkspaceHostContextQuery,
   useWorkspaceUsageGate,
-} from '@/platform/lib/data/workflows'
-import { folderChain } from '@/platform/lib/folder-chain'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/workflows'
+import { folderChain } from '@/app/(product)/_lib/folder-chain'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
 
 const logger = createLogger('WorkflowHeader')
 

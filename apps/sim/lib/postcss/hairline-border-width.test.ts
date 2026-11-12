@@ -72,7 +72,7 @@ describe('hairline border width', () => {
     })
 
     it.each([
-      '/repo/apps/sim/platform/styles/bootstrap.css',
+      '/repo/apps/sim/app/(product)/_styles/bootstrap.css',
       '/repo/apps/sim/app/(product)/_components/sidebar/sidebar.module.css',
       '/repo/packages/emcn-platform/src/styles/platform.css',
     ])('leaves the product stylesheet %s as Tailwind emits it', async (from) => {

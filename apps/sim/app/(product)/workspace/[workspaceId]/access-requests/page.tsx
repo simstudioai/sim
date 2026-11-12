@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
 
 /** Access requests moved to the workspace's Settings. Fixture servers have no workspace to resolve. */
 export default async function Page({
@@ -11,6 +11,6 @@ export default async function Page({
 }) {
   if (resolvePlatformMode() !== 'live') notFound()
   const [{ workspaceId }, query] = await Promise.all([params, searchParams])
-  const { redirectLegacyWorkspaceUrl } = await import('@/platform/lib/data/legacy-redirects')
+  const { redirectLegacyWorkspaceUrl } = await import('@/app/(product)/_lib/data/legacy-redirects')
   return redirectLegacyWorkspaceUrl(workspaceId, ['access-requests'], query)
 }

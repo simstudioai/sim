@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { FailureNotice } from '@sim/emcn/status'
-import { useMemberCredits } from '@/platform/lib/data/members'
-import { LOCALE } from '@/platform/shared/time'
+import { useMemberCredits } from '@/app/(product)/_lib/data/members'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 export interface CreditsTarget {
   userId: string

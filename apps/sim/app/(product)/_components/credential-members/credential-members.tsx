@@ -21,7 +21,7 @@ import {
   useUpsertWorkspaceCredentialMember,
   useWorkspaceCredentialMembers,
   useWorkspacePermissionsQuery,
-} from '@/platform/lib/data/credentials'
+} from '@/app/(product)/_lib/data/credentials'
 
 const MEMBER_ROLE_OPTIONS = [
   { value: 'member', label: 'Member' },

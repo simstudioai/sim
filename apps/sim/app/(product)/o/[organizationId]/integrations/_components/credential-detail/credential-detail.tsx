@@ -8,15 +8,15 @@ import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
+import { credentialDetailParams } from '@/app/(product)/_lib/integrations/credential-navigation'
 import {
   CredentialAccess,
   type CredentialAccessActions,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail.module.css'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
-import type { IntegrationPerson } from '@/platform/lib/integrations/center-model'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
-import { credentialDetailParams } from '@/platform/lib/integrations/credential-navigation'
 
 interface CredentialDetailProps {
   credential: IntegrationCredential

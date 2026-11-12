@@ -9,7 +9,6 @@ import {
   useActiveRowIntoView,
 } from '@/app/(product)/_components/field-popover/field-popover'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown.module.css'
 import {
   type BlockTagGroup,
   type NestedBlockTagGroup,
@@ -17,7 +16,8 @@ import {
   rootTagOf,
   TAG_PREFIXES,
   useReferenceTags,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown.module.css'
 
 interface TagDropdownProps {
   visible: boolean

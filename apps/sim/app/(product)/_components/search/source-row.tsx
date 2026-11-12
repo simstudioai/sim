@@ -7,8 +7,8 @@ import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { toast } from '@/lib/toast/sink'
 import styles from '@/app/(product)/_components/search/search.module.css'
-import { onExternalLinkClick } from '@/platform/lib/data/external-link'
-import type { LinkedSourceRow, SourceRowData } from '@/platform/lib/data/models/source-row'
+import { onExternalLinkClick } from '@/app/(product)/_lib/data/external-link'
+import type { LinkedSourceRow, SourceRowData } from '@/app/(product)/_lib/data/models/source-row'
 
 export interface SourceActionsProps {
   row: LinkedSourceRow

@@ -1,5 +1,5 @@
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { compareText } from '@/platform/shared/time'
+import { compareText } from '@/app/(product)/_lib/shared/time'
 
 const ORDERS = ['recent', 'ascending', 'descending'] as const
 export type SidebarOrder = (typeof ORDERS)[number]

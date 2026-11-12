@@ -1,11 +1,11 @@
 'use client'
 
 import { createContext, type ReactNode, useContext, useState } from 'react'
-import type { IntegrationCredential } from '@/platform/lib/integrations/credential-model'
+import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import type {
   IntegrationsData,
   OrganizationIntegration,
-} from '@/platform/lib/integrations/fixture-model'
+} from '@/app/(product)/_lib/integrations/fixture-model'
 
 function useEdits() {
   return useState<Record<string, IntegrationCredential | null>>({})

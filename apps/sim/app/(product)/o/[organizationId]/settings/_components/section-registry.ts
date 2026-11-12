@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import dynamic from 'next/dynamic'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
-import type { LiveSettingsKey } from '@/platform/lib/data/settings-navigation'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
+import type { LiveSettingsKey } from '@/app/(product)/_lib/data/settings-navigation'
 
 /**
  * What a section receives. Its gate has already passed; its own API calls enforce the same rule.

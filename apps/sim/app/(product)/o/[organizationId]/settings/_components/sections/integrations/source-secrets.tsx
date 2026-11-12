@@ -14,8 +14,8 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import type { SourceSettingsData } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
 
 interface SecretSettingsProps {
   data: SourceSettingsData

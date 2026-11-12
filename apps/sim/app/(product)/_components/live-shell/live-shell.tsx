@@ -9,18 +9,18 @@ import { ProductSession } from '@/app/(product)/_components/product-session'
 import { LiveSourceLinks } from '@/app/(product)/_components/search/live-source-links'
 import { SessionState } from '@/app/(product)/_components/session-state/session-state'
 import { AccessDenied, SurfaceUnavailable } from '@/app/(product)/_components/shell-gate/shell-gate'
-import { startShellPrefetch } from '@/platform/lib/data/prefetch-shell'
-import { LiveProviders } from '@/platform/lib/data/providers'
+import { startShellPrefetch } from '@/app/(product)/_lib/data/prefetch-shell'
+import { LiveProviders } from '@/app/(product)/_lib/data/providers'
 import {
   followProductRoute,
   type ProductLocation,
   readDocumentLocation,
-} from '@/platform/lib/data/route-resolution'
-import { resolveSettingsNavigation } from '@/platform/lib/data/settings-navigation'
+} from '@/app/(product)/_lib/data/route-resolution'
+import { resolveSettingsNavigation } from '@/app/(product)/_lib/data/settings-navigation'
 import {
   readLandingOrganizationSurface,
   readOrganizationSurface,
-} from '@/platform/lib/data/surface'
+} from '@/app/(product)/_lib/data/surface'
 
 /**
  * The same page in the viewer's landing organization, for an `/o/<id>` link whose organization no

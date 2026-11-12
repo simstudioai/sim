@@ -13,6 +13,14 @@ import {
   type WheelEvent,
 } from 'react'
 import { useReactFlow } from '@xyflow/react'
+import {
+  type SubBlockConfig,
+  useAccessibleReferencePrefixes,
+  useSubBlockValue,
+  useWand,
+  useWebhookManagement,
+  useWorkflowScope,
+} from '@/app/(product)/_lib/data/workflow-editor'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import {
@@ -23,14 +31,6 @@ import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[wor
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input.module.css'
 import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 import { SubBlockInputController } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block-input-controller/sub-block-input-controller'
-import {
-  type SubBlockConfig,
-  useAccessibleReferencePrefixes,
-  useSubBlockValue,
-  useWand,
-  useWebhookManagement,
-  useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
 
 /** How long a paste keeps a key field from opening the secret picker on the change it causes. */
 const PASTE_SETTLE_MS = 100

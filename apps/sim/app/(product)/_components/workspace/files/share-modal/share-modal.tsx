@@ -17,8 +17,8 @@ import {
   type ShareDialogProps,
   useShareDialog,
 } from '@/app/(product)/_components/workspace/files/share-modal/use-share-dialog'
-import { simLinkUrl, suggestSimLinkName, useSimLinksForUrl } from '@/platform/lib/data/files'
-import { useOrganization } from '@/platform/lib/data/organization'
+import { simLinkUrl, suggestSimLinkName, useSimLinksForUrl } from '@/app/(product)/_lib/data/files'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
 
 interface SharePasswordFieldProps {
   value: string

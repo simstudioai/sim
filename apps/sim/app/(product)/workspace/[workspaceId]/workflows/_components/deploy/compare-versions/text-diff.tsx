@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { diffWordsWithSpace } from 'diff'
+import { buildDiffRows, type DiffLine } from '@/app/(product)/_lib/data/workflow-deploy'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions.module.css'
-import { buildDiffRows, type DiffLine } from '@/platform/lib/data/workflow-deploy'
 
 /** Past this many folds in one field, a single control expands or collapses them all. */
 const MANY_FOLDS = 3

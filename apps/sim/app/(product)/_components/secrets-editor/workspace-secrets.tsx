@@ -2,8 +2,8 @@
 
 import { FailureNotice } from '@sim/emcn/status'
 import { SecretRows } from '@/app/(product)/_components/secrets-editor/secret-rows'
-import { setRecordValue, useWorkspaceSecrets } from '@/platform/lib/data/secrets'
-import { useWorkspaceSettingsSection } from '@/platform/lib/data/workspace-settings'
+import { setRecordValue, useWorkspaceSecrets } from '@/app/(product)/_lib/data/secrets'
+import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 
 export interface WorkspaceSecretsProps {
   workspaceId: string

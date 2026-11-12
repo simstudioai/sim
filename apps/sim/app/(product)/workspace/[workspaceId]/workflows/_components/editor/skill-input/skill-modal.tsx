@@ -17,7 +17,7 @@ import {
   type SkillDefinition,
   useCreateSkill,
   useUpdateSkill,
-} from '@/platform/lib/data/workflow-editor/mcp'
+} from '@/app/(product)/_lib/data/workflow-editor/mcp'
 
 interface SkillModalProps {
   workspaceId: string

@@ -1,7 +1,7 @@
 'use client'
 
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { type KnowledgeBaseData, useDeleteKnowledgeBase } from '@/platform/lib/data/knowledge'
+import { type KnowledgeBaseData, useDeleteKnowledgeBase } from '@/app/(product)/_lib/data/knowledge'
 
 interface DeleteBaseModalProps {
   /** The base to delete; the dialog is open while it is set. */

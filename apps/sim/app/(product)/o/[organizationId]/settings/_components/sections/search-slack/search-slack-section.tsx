@@ -1,10 +1,10 @@
 import { HydrationBoundary } from '@tanstack/react-query'
 import { notFound } from 'next/navigation'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import { readSlackManifest } from '@/app/(product)/_lib/data/settings-slack'
+import { readScenario } from '@/app/(product)/_lib/navigation'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import { LiveSlackConnections } from '@/app/(product)/o/[organizationId]/settings/_components/sections/search-slack/live-slack-connections'
-import { readSlackManifest } from '@/platform/lib/data/settings-slack'
-import { readScenario } from '@/platform/lib/navigation'
 
 export default async function SearchSlackSection({ organization, query }: SettingsSectionProps) {
   if (!organization.viewer.isAdmin) notFound()
@@ -14,7 +14,7 @@ export default async function SearchSlackSection({ organization, query }: Settin
       import(
         '@/app/(product)/o/[organizationId]/settings/_components/sections/search-slack/fixture-slack-connections'
       ),
-      import('@/platform/fixtures'),
+      import('@/app/(product)/_fixtures'),
     ])
     const fixture = await loadSlackSettings(readScenario(query.state))
     return (
@@ -36,7 +36,7 @@ export default async function SearchSlackSection({ organization, query }: Settin
   }
   const organizationId = organization.organization.id
   // Loaded only on live data: the reader imports the database, which fixture previews run without.
-  const { prefetchSlackSearch } = await import('@/platform/lib/data/prefetch-slack-search')
+  const { prefetchSlackSearch } = await import('@/app/(product)/_lib/data/prefetch-slack-search')
   return (
     <>
       <SettingsPageHeader />

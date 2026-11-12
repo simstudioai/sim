@@ -1,5 +1,5 @@
 import type { DashboardUnit } from '@/app/(product)/_components/workspace/workspace-session/model'
-import { LOCALE } from '@/platform/shared/time'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const MISSING = '—'
 /** Past seven digits a count reads more easily in compact notation. */

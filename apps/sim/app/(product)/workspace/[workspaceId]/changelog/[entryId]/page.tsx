@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
+import { platformHref, readScenario } from '@/app/(product)/_lib/navigation'
+import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
+import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
+import { withChangelogView } from '@/app/(product)/_lib/workspace-views'
 import { ChangelogDetails } from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-details/changelog-details'
-import { platformHref, readScenario } from '@/platform/lib/navigation'
-import type { ProductPageProps } from '@/platform/lib/route-props'
-import { isWorkspaceTabShown } from '@/platform/lib/workspace-navigation'
-import { withChangelogView } from '@/platform/lib/workspace-views'
 
 export const metadata: Metadata = { title: 'Changelog' }
 
@@ -25,13 +25,13 @@ export default async function Page({
   const id = decodeURIComponent(entryId)
   // Inlined at build time, so a normal build carries neither this branch nor the example data.
   if (process.env.SIM_PLATFORM_FIXTURES === '1') {
-    const { loadWorkspaceChangelogEntry } = await import('@/platform/fixtures')
+    const { loadWorkspaceChangelogEntry } = await import('@/app/(product)/_fixtures')
     const entry = await loadWorkspaceChangelogEntry(readScenario(query.state), workspaceId, id)
     if (!entry) notFound()
     return <ChangelogDetails entry={entry} back={back} />
   }
   const [{ readWorkspaceTabFlags }, { LiveRelease }] = await Promise.all([
-    import('@/platform/lib/data/workspace-tab-flags'),
+    import('@/app/(product)/_lib/data/workspace-tab-flags'),
     import(
       '@/app/(product)/workspace/[workspaceId]/changelog/_components/live-release/live-release'
     ),

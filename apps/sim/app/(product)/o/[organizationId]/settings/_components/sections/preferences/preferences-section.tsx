@@ -10,13 +10,13 @@ import {
   BooleanRow,
   SavedSettingsSection,
 } from '@/app/(product)/_components/settings-parts/saved-settings'
+import { useAppearanceSettings, useSnapToGridSetting } from '@/app/(product)/_lib/data/preferences'
+import { fixtureAppearanceParam } from '@/app/(product)/_lib/navigation'
+import { useProfileSettings } from '@/app/(product)/_lib/shared/preferences'
 import {
   ProfileForm,
   ProfileSettings,
 } from '@/app/(product)/o/[organizationId]/settings/_components/profile/profile-settings'
-import { useAppearanceSettings, useSnapToGridSetting } from '@/platform/lib/data/preferences'
-import { fixtureAppearanceParam } from '@/platform/lib/navigation'
-import { useProfileSettings } from '@/platform/shared/preferences'
 
 const THEMES = [
   { value: 'system', label: 'System' },

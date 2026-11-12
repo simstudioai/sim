@@ -4,7 +4,7 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SettingsSection } from '@sim/emcn/settings-section'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { MetadataFields } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
-import type { CustomBlock } from '@/platform/lib/data/custom-blocks'
+import type { CustomBlock } from '@/app/(product)/_lib/data/custom-blocks'
 
 interface SourceOption {
   id: string

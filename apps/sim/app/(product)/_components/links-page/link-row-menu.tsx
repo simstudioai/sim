@@ -3,7 +3,7 @@
 import { type MouseEvent, type ReactNode, type TouchEvent, useState } from 'react'
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
-import { type LinkRecord, openLink } from '@/platform/lib/data/links'
+import { type LinkRecord, openLink } from '@/app/(product)/_lib/data/links'
 
 /** The row's actions. `canEdit` gates both changes; `canManage` only gates the editor's Access. */
 export function linkActions(

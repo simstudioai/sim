@@ -33,7 +33,7 @@ import {
   useDeleteTableRows,
   useTimezoneState,
   useUpdateTableRow,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 interface RowModalProps {
   mode: 'add' | 'edit' | 'delete'

@@ -5,14 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
-import { useRunPageCommands } from '@/app/(product)/workspace/[workspaceId]/logs/_components/live-runs/page-commands'
-import { RunDashboard } from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-dashboard/run-dashboard'
-import {
-  type RunFilterOption,
-  RunList,
-  type RunRowActions,
-} from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   RUN_TRIGGER_OPTIONS,
   type RunCommandsTarget,
@@ -21,10 +14,17 @@ import {
   useRunCommands,
   useRunDashboard,
   useRunFilterOptions,
-} from '@/platform/lib/data/logs'
-import { platformHref } from '@/platform/lib/navigation'
-import { runListParams, serializeRunList } from '@/platform/lib/workspace-views'
-import type { RunSummary } from '@/platform/shared/workspace-records'
+} from '@/app/(product)/_lib/data/logs'
+import { platformHref } from '@/app/(product)/_lib/navigation'
+import type { RunSummary } from '@/app/(product)/_lib/shared/workspace-records'
+import { runListParams, serializeRunList } from '@/app/(product)/_lib/workspace-views'
+import { useRunPageCommands } from '@/app/(product)/workspace/[workspaceId]/logs/_components/live-runs/page-commands'
+import { RunDashboard } from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-dashboard/run-dashboard'
+import {
+  type RunFilterOption,
+  RunList,
+  type RunRowActions,
+} from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list'
 
 interface LiveRunsProps {
   workspaceId: string

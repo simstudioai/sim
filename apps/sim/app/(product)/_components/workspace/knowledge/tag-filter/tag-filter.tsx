@@ -14,7 +14,7 @@ import {
   type FilterFieldType,
   getOperatorsForFieldType,
   type TagDefinitionData,
-} from '@/platform/lib/data/knowledge'
+} from '@/app/(product)/_lib/data/knowledge'
 
 /** One rule: a tag, how its value compares, and the value (a range's upper bound in `valueTo`). */
 export interface TagFilterEntry {

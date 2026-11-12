@@ -26,8 +26,6 @@ import {
   useVirtualRows,
   VirtualSpacer,
 } from '@/app/(product)/_components/workspace/resource-table/virtual-rows'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/audit-logs/audit-logs-section.module.css'
 import {
   AUDIT_TIME_RANGE_OPTIONS,
   canExportAuditLogs,
@@ -39,8 +37,10 @@ import {
   isDestructiveAuditAction,
   RESOURCE_TYPE_OPTIONS,
   useAuditLogFeed,
-} from '@/platform/lib/data/audit-logs'
-import { formatTimestamp } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/audit-logs'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/audit-logs/audit-logs-section.module.css'
 
 type AuditEntry = ReturnType<typeof useAuditLogFeed>['entries'][number]
 

@@ -21,15 +21,15 @@ import {
 } from '@/app/(product)/_components/links-page/link-row-menu'
 import styles from '@/app/(product)/_components/links-page/links-page.module.css'
 import { SectionToolbar } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type LinkRecord,
   openChromeStore,
   openLink,
   useLinksHosted,
   useLinksPage,
-} from '@/platform/lib/data/links'
-import { formatRelativeTime } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/links'
+import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
 const COLUMNS = [
   { key: 'name', label: 'Name', kind: 'text' },

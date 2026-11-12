@@ -12,10 +12,10 @@ import {
   type SecretUsageEntryPayload,
   type SecretUsageScope,
   useSecretUsage,
-} from '@/platform/lib/data/secrets'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { formatTimestamp } from '@/platform/shared/time'
-import { coreTriggerLabel } from '@/platform/shared/trigger-labels'
+} from '@/app/(product)/_lib/data/secrets'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import { coreTriggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
 
 function triggerLabel(trigger: string) {
   return (

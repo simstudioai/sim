@@ -5,7 +5,7 @@ import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { ListField } from '@sim/emcn/field/list-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
-import { type OAuthConnectOptions, useOAuthConnect } from '@/platform/lib/data/credentials'
+import { type OAuthConnectOptions, useOAuthConnect } from '@/app/(product)/_lib/data/credentials'
 
 interface OAuthConnectModalProps extends OAuthConnectOptions {
   open: boolean

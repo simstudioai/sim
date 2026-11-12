@@ -3,13 +3,6 @@
 import { type RefObject, useCallback, useMemo, useRef, useState } from 'react'
 import { SelectField } from '@sim/emcn/field'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { highlightCode } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/code-highlight'
-import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/subflow-editor/subflow-editor.module.css'
-import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
 import {
   type BlockState,
   checkTagTrigger,
@@ -21,7 +14,14 @@ import {
   useSubflowConfig,
   useWorkflowScope,
   WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
+import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { highlightCode } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/code-highlight'
+import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/subflow-editor/subflow-editor.module.css'
+import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
 
 const ITERATIONS_CONFIG = {
   id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.iterations,

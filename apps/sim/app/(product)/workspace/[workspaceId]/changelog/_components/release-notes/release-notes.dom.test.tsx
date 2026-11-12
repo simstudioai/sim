@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const notes = vi.hoisted(() => ({ retry: vi.fn() }))
-vi.mock('@/platform/lib/data/changelog', () => ({
+vi.mock('@/app/(product)/_lib/data/changelog', () => ({
   useReleaseNotes: () => ({
     missing: false,
     error: new Error('Network down'),

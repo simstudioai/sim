@@ -12,7 +12,7 @@ import { workspacePath } from '@/lib/navigation/paths'
 import { resolveSelectOptions } from '@/app/(product)/_components/workspace/tables/select-field/select-field'
 import { InlineEditor } from '@/app/(product)/_components/workspace/tables/table-grid/inline-editors'
 import styles from '@/app/(product)/_components/workspace/tables/table-grid/table-grid.module.css'
-import { useKnowledgeBasesQuery } from '@/platform/lib/data/knowledge'
+import { useKnowledgeBasesQuery } from '@/app/(product)/_lib/data/knowledge'
 import {
   columnTypeOf,
   type DisplayColumn,
@@ -24,9 +24,9 @@ import {
   type TimezoneState,
   useTablesList,
   useWorkspaceFileLookup,
-} from '@/platform/lib/data/tables'
-import { useWorkflows } from '@/platform/lib/data/workflows/records'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/tables'
+import { useWorkflows } from '@/app/(product)/_lib/data/workflows/records'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 /** Workspace resources a cell URL can point to. */
 type SimResourceType = 'workflow' | 'table' | 'knowledge' | 'file'

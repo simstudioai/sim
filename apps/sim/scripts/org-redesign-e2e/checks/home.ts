@@ -91,7 +91,7 @@ async function withWorkspaceActivity(run: () => Promise<void>) {
 export async function homeChecks() {
   section('3 Home: members')
   // Chat follows the permission group, never the role, so every member here has Home; their
-  // Assistant chats still open under Search (platform/docs/org-parity.md).
+  // Assistant chats still open under Search (app/(product)/_docs/org-parity.md).
   for (const persona of [MEMBER, CONNECTED, NARROW]) {
     await check(`${persona.key}: /home is their Home, listed in the nav`, async () => {
       await onHome(persona, async ({ page }) => {

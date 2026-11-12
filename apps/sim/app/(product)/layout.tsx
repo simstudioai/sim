@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
-import '@/platform/styles/bootstrap.css'
+import '@/app/(product)/_styles/bootstrap.css'
 import '@sim/emcn-platform/styles/platform.css'
 import { env, PUBLIC_ENV_ATTRIBUTE } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'

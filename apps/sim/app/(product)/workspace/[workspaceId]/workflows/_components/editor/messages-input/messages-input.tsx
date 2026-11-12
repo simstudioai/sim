@@ -5,6 +5,14 @@ import { IconButton } from '@sim/emcn/button'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
+import {
+  type SubBlockConfig,
+  useAccessibleReferencePrefixes,
+  useSubBlockInput,
+  useSubBlockValue,
+  useWand,
+  useWorkflowScope,
+} from '@/app/(product)/_lib/data/workflow-editor'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import {
@@ -18,14 +26,6 @@ import {
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/messages-input/messages-input.module.css'
 import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
-import {
-  type SubBlockConfig,
-  useAccessibleReferencePrefixes,
-  useSubBlockInput,
-  useSubBlockValue,
-  useWand,
-  useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
 
 interface MessagesInputProps {
   blockId: string

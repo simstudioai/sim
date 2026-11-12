@@ -1,6 +1,6 @@
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-usage/integration-usage.module.css'
 import { PeopleSentence } from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence'
-import type { IntegrationPerson } from '@/platform/lib/integrations/center-model'
 
 interface IntegrationUsageProps {
   people: readonly IntegrationPerson[]

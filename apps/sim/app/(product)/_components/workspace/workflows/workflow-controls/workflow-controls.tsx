@@ -22,7 +22,7 @@ import {
   useUndoRedoStore,
   useUpdateGeneralSetting,
   useWorkflowRegistry,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const logger = createLogger('WorkflowControls')
 

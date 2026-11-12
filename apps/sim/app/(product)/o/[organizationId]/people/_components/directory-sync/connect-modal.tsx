@@ -7,9 +7,7 @@ import { SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import Link from 'next/link'
-import styles from '@/app/(product)/o/[organizationId]/people/_components/directory-sync/directory-sync.module.css'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/people/_components/external-link/external-link'
-import { usePeopleViewer } from '@/platform/lib/data/people'
+import { usePeopleViewer } from '@/app/(product)/_lib/data/people'
 import {
   SYNC_SOURCE_NAMES,
   type SyncDraft,
@@ -17,7 +15,9 @@ import {
   type SyncSource,
   useDirectorySync,
   useProvisioningConnection,
-} from '@/platform/shared/people'
+} from '@/app/(product)/_lib/shared/people'
+import styles from '@/app/(product)/o/[organizationId]/people/_components/directory-sync/directory-sync.module.css'
+import { ExternalLink } from '@/app/(product)/o/[organizationId]/people/_components/external-link/external-link'
 
 interface ConnectModalProps {
   organizationId: string

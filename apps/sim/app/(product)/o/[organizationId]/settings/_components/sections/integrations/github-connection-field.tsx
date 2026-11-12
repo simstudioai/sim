@@ -7,7 +7,7 @@ import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
-import type { Credential } from '@/platform/lib/data/search-sources'
+import type { Credential } from '@/app/(product)/_lib/data/search-sources'
 
 interface GitHubConnectionFieldProps {
   installations: Credential[]

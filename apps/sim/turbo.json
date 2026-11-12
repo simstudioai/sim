@@ -8,13 +8,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!app/[(]product[)]/**",
-        "!platform/lib/**",
-        "!platform/fixtures/**",
-        "!platform/shared/**",
-        "!platform/styles/**",
-        "!platform/checks/**",
-        "!platform/docs/**",
-        "!platform/README.md",
+        "!scripts/platform-e2e/**",
         "!scripts/platform-live-*",
         "!app/api/**",
         "!tools/**",
@@ -84,10 +78,8 @@
       "dependsOn": ["ci:shared"],
       "inputs": [
         "app/[(]product[)]/**",
-        "platform/lib/**",
-        "platform/fixtures/**",
-        "platform/shared/**",
-        "platform/styles/**",
+        "!app/[(]product[)]/_docs/**",
+        "!app/[(]product[)]/README.md",
         "!**/*.test.*",
         "!**/*.spec.*",
         "!**/*.integration.ts",
@@ -162,7 +154,7 @@
         "scripts/test-org-redesign-e2e.ts",
         "scripts/org-redesign-seed.ts",
         "scripts/org-redesign-e2e/**",
-        "platform/checks/live/support/scripted-agent.ts"
+        "scripts/platform-e2e/live/support/scripted-agent.ts"
       ],
       "cache": false
     },
@@ -226,9 +218,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         ".env*",
-        "!platform/checks/**",
-        "!platform/docs/**",
-        "!platform/README.md",
+        "!scripts/platform-e2e/**",
+        "!app/[(]product[)]/_docs/**",
+        "!app/[(]product[)]/README.md",
         "!scripts/platform-live-*",
         "!**/*.test.*",
         "!**/*.spec.*",
@@ -252,7 +244,7 @@
       "dependsOn": ["ci:server", "ci:ui"],
       "inputs": [
         "scripts/test-browser-extension-e2e.ts",
-        "platform/checks/live/support/scripted-agent.ts",
+        "scripts/platform-e2e/live/support/scripted-agent.ts",
         "$TURBO_ROOT$/apps/extension/**",
         "$TURBO_ROOT$/packages/browser-extension-protocol/**"
       ],

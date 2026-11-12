@@ -7,7 +7,7 @@ import {
   SettingsPageContext,
 } from '@/app/(product)/_components/settings-parts/settings-heading'
 import styles from '@/app/(product)/_components/settings-parts/settings-page.module.css'
-import { SETTING_ROW_PARAM } from '@/platform/shared/settings-search'
+import { SETTING_ROW_PARAM } from '@/app/(product)/_lib/shared/settings-search'
 
 const ROW_WAIT_MS = 4_000
 

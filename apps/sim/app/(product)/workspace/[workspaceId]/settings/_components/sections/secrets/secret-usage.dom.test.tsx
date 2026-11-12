@@ -12,7 +12,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => nextNavigationMock)
-vi.mock('@/platform/lib/data/secrets', async (importOriginal) => ({
+vi.mock('@/app/(product)/_lib/data/secrets', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSecretUsage: () => ({
     isPending: false,
@@ -35,8 +35,8 @@ vi.mock('@/platform/lib/data/secrets', async (importOriginal) => ({
   }),
 }))
 
+import { RUN_TRIGGER_OPTIONS } from '@/app/(product)/_lib/data/logs'
 import { SecretUsage } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/secrets/secret-usage'
-import { RUN_TRIGGER_OPTIONS } from '@/platform/lib/data/logs'
 
 let container: HTMLDivElement
 let root: Root

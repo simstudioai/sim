@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { WorkspaceSession } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { resolvePlatformMode } from '@/platform/lib/data/mode'
+import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
 
 interface WorkspaceLayoutProps {
   children: ReactNode
@@ -27,11 +27,11 @@ export default async function WorkspaceLayout({ children, params }: WorkspaceLay
     { UploadGuard },
   ] = await Promise.all([
     params,
-    import('@/platform/lib/data/shell-scope'),
-    import('@/platform/lib/data/realtime'),
-    import('@/platform/lib/data/workspace-tab-flags'),
-    import('@/platform/lib/data/workspace-visit'),
-    import('@/platform/lib/data/upload-guard'),
+    import('@/app/(product)/_lib/data/shell-scope'),
+    import('@/app/(product)/_lib/data/realtime'),
+    import('@/app/(product)/_lib/data/workspace-tab-flags'),
+    import('@/app/(product)/_lib/data/workspace-visit'),
+    import('@/app/(product)/_lib/data/upload-guard'),
   ])
   const [organizationId, tabFlags] = await Promise.all([
     readWorkspaceShellOrganizationId(workspaceId),

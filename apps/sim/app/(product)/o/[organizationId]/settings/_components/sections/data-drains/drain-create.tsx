@@ -29,8 +29,8 @@ import {
   SOURCE_OPTIONS,
   type SOURCE_TYPES,
   useCreateDataDrain,
-} from '@/platform/lib/data/data-drains'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
+} from '@/app/(product)/_lib/data/data-drains'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 
 const DEFAULT_SOURCE = 'workflow_logs' satisfies (typeof SOURCE_TYPES)[number]
 const DEFAULT_CADENCE = 'daily' satisfies (typeof CADENCE_TYPES)[number]

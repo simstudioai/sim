@@ -52,7 +52,7 @@ import {
   WORKFLOW_SOURCE_HANDLE_ID,
   WORKFLOW_TARGET_HANDLE_ID,
   type WorkflowConnectionSide,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const STATUS_BADGE_COLOR = {
   red: styles.statusRed,

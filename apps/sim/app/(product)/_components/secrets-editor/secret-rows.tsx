@@ -51,9 +51,9 @@ import {
   updateEnvVarArray,
   useSettingsSearch,
   validateEnvVarKey,
-} from '@/platform/lib/data/secrets'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/secrets'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const MAX_ENV_PASTE_ROWS = 10_000
 /** A pending create request older than this came from a tab the viewer has moved on from. */

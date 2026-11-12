@@ -6,13 +6,13 @@ import { Modal } from '@sim/emcn/modal'
 import { InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { IMPORT_ERROR_MESSAGES } from '@/platform/lib/data/browser-sign-in'
+import { IMPORT_ERROR_MESSAGES } from '@/app/(product)/_lib/data/browser-sign-in'
 import {
   type BrowserChromeImportResult,
   type BrowserImportProfile,
   getDesktopBridge,
   useBrowserImportProfiles,
-} from '@/platform/lib/data/desktop'
+} from '@/app/(product)/_lib/data/desktop'
 
 /** Counts only what landed; importing a cookie does not guarantee a signed-in session. */
 function importSummary({ cookies, passwords }: BrowserChromeImportResult): string | null {

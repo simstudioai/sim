@@ -1,7 +1,7 @@
 import { Avatar } from '@sim/emcn/avatar'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import { peopleSummary } from '@/app/(product)/_lib/integrations/people-summary'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence.module.css'
-import type { IntegrationPerson } from '@/platform/lib/integrations/center-model'
-import { peopleSummary } from '@/platform/lib/integrations/people-summary'
 
 interface PeopleSentenceProps {
   prefix: string

@@ -10,7 +10,7 @@ import { PropertyList } from '@sim/emcn/property-list'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import styles from '@/app/(product)/_components/access-requests/access-requests.module.css'
-import { useRequestReview } from '@/platform/lib/data/requests'
+import { useRequestReview } from '@/app/(product)/_lib/data/requests'
 
 interface ReviewModalProps {
   organizationId: string

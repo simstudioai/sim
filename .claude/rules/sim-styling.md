@@ -14,7 +14,7 @@ paths:
 
 # Styling Rules
 
-Not for `apps/sim/app/(product)/**` or `apps/sim/platform/**`. This guide applies to unreplaced routes using the legacy component library. Modern Auth, Docs and Platform follow `packages/emcn/AGENTS.md` and `packages/emcn/README.md`; Platform also follows `apps/sim/platform/AGENTS.md`.
+Not for `apps/sim/app/(product)/**`. This guide applies to unreplaced routes using the legacy component library. Modern Auth, Docs and Platform follow `packages/emcn/AGENTS.md` and `packages/emcn/README.md`; Platform also follows `apps/sim/app/(product)/AGENTS.md`.
 
 ## Tailwind
 

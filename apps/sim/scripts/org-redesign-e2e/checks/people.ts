@@ -36,7 +36,7 @@ export async function peoplePhaseChecks() {
       assert.deepEqual(await navLabels(page), ['Home', 'Search', 'People', 'Integrations'])
     })
   })
-  // Loading paints nothing (platform/AGENTS.md): People has no loading.tsx, so the shell keeps the
+  // Loading paints nothing (app/(product)/AGENTS.md): People has no loading.tsx, so the shell keeps the
   // page it leaves on screen until People's own read lands.
   await check('People keeps Search on screen while it loads, then replaces it', async () => {
     await withSession(MEMBER, async ({ page }) => {

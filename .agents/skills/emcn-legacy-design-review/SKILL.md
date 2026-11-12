@@ -1,6 +1,6 @@
 ---
 name: emcn-legacy-design-review
-description: Review legacy Sim UI built on @sim/emcn-legacy against its component and styling rules. Platform UI in apps/sim/app/(product) and apps/sim/platform goes to implement-platform's review mode instead.
+description: Review legacy Sim UI built on @sim/emcn-legacy against its component and styling rules. Platform UI in apps/sim/app/(product) goes to implement-platform's review mode instead.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -12,7 +12,7 @@ Arguments:
 
 User arguments: $ARGUMENTS
 
-Files under `apps/sim/app/(product)/**` or `apps/sim/platform/**` go to [implement-platform](../implement-platform/SKILL.md)'s review mode; review the rest here, keeping the requested `fix` mode for both.
+Files under `apps/sim/app/(product)/**` go to [implement-platform](../implement-platform/SKILL.md)'s review mode; review the rest here, keeping the requested `fix` mode for both.
 
 ## Steps
 

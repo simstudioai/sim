@@ -20,11 +20,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
-import { AddMembersModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/add-members-modal'
-import { BlocksTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/blocks-tab'
-import type { PermissionControls } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
-import { PlatformTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/platform-tab'
-import { ProvidersTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/providers-tab'
 import {
   type AccessRequestTarget,
   applyPermissionAccess,
@@ -42,10 +37,15 @@ import {
   usePermissionGroupMembers,
   useRemovePermissionGroupMember,
   useUpdatePermissionGroup,
-} from '@/platform/lib/data/access-control'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { plural } from '@/platform/shared/plural'
-import { formatTimestamp } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/access-control'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { plural } from '@/app/(product)/_lib/shared/plural'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import { AddMembersModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/add-members-modal'
+import { BlocksTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/blocks-tab'
+import type { PermissionControls } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
+import { PlatformTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/platform-tab'
+import { ProvidersTab } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/providers-tab'
 
 const TABS = [
   { id: 'general', label: 'General' },

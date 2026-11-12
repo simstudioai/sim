@@ -40,8 +40,8 @@ vi.mock('@/blocks/registry-maps', async () => {
 })
 
 import { ConnectionBlockSelector } from '@/app/(product)/_components/workspace/workflows/canvas/connection-block-selector/connection-block-selector'
-import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/platform/lib/data/permission-policy'
-import { WorkflowScopeProvider } from '@/platform/lib/data/workflows'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/app/(product)/_lib/data/permission-policy'
+import { WorkflowScopeProvider } from '@/app/(product)/_lib/data/workflows'
 
 const WORKSPACE_ID = 'workspace-1'
 

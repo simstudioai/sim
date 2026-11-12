@@ -12,11 +12,11 @@ import {
 } from '@/app/(product)/_components/workspace/detail-split/detail-split'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
+import type { ChangelogDetail } from '@/app/(product)/_lib/shared/workspace-records'
 import { WorkspaceChanges } from '@/app/(product)/workspace/[workspaceId]/_components/workspace-changes/workspace-changes'
 import styles from '@/app/(product)/workspace/[workspaceId]/changelog/_components/changelog-details/changelog-details.module.css'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { formatTimestamp } from '@/platform/shared/time'
-import type { ChangelogDetail } from '@/platform/shared/workspace-records'
 
 interface ChangelogDetailsProps {
   /** How the page's read stands; ready when omitted. */

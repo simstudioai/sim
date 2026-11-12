@@ -9,6 +9,13 @@ import {
   useRef,
   useState,
 } from 'react'
+import {
+  type SubBlockConfig,
+  useAccessibleReferencePrefixes,
+  useSubBlockValue,
+  useWand,
+  useWorkflowScope,
+} from '@/app/(product)/_lib/data/workflow-editor'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import {
@@ -19,13 +26,6 @@ import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[wor
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/long-input/long-input.module.css'
 import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 import { SubBlockInputController } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block-input-controller/sub-block-input-controller'
-import {
-  type SubBlockConfig,
-  useAccessibleReferencePrefixes,
-  useSubBlockValue,
-  useWand,
-  useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
 
 const DEFAULT_ROWS = 5
 

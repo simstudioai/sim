@@ -1,8 +1,8 @@
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { SearchField } from '@sim/emcn/search-field'
+import type { CredentialAccessView } from '@/app/(product)/_lib/integrations/credential-navigation'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access.module.css'
-import type { CredentialAccessView } from '@/platform/lib/integrations/credential-navigation'
 
 interface CredentialAccessSearchProps {
   value: string

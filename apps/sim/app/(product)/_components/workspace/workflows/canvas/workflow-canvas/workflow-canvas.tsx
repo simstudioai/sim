@@ -165,8 +165,8 @@ import {
   useWorkspacePermissionsContext,
   validateTriggerPaste,
   WORKFLOW_TARGET_HANDLE_ID,
-} from '@/platform/lib/data/workflows'
-import { usePlatformHref } from '@/platform/lib/platform-href'
+} from '@/app/(product)/_lib/data/workflows'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 const logger = createLogger('Workflow')
 

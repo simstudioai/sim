@@ -4,8 +4,8 @@ import { memo, type ReactNode } from 'react'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { Streamdown } from 'streamdown'
 import styles from '@/app/(product)/_components/markdown-content/markdown.module.css'
-import { onExternalLinkClick } from '@/platform/lib/data/external-link'
-import { extractTextContent } from '@/platform/lib/data/node-text'
+import { onExternalLinkClick } from '@/app/(product)/_lib/data/external-link'
+import { extractTextContent } from '@/app/(product)/_lib/data/node-text'
 
 const COMPONENTS = {
   p: ({ children }: { children?: ReactNode }) => <p data-type='T048'>{children}</p>,

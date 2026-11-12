@@ -1,7 +1,7 @@
 'use client'
 
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import type { FilePickerState } from '@/platform/lib/data/workflow-editor/uploads'
+import type { FilePickerState } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 
 /** What choosing a file does: fill an empty field, add to the list, or replace the one file. */
 type FilePickerPurpose = 'choose' | 'add' | 'replace'

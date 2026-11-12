@@ -61,7 +61,7 @@ import {
   WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS,
   type WorkflowSearchReplaceSubflowUpdate,
   workflowSearchMatchMatchesQuery,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
 
 const SEARCH_PANEL_WIDTH = 360
 const SEARCH_PANEL_COLLAPSED_HEIGHT = 82

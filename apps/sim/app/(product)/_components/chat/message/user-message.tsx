@@ -6,7 +6,7 @@ import { MessageTime } from '@/app/(product)/_components/chat/message/message-ti
 import { PageContext } from '@/app/(product)/_components/chat/message/page-context'
 import { MessageAttachments } from '@/app/(product)/_components/composer/message-attachments'
 import { useChatHandlers } from '@/app/(product)/_components/session/chat-runtime'
-import type { PlatformTurn } from '@/platform/lib/data/models/chat'
+import type { PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
 
 const DELIVERY_LABELS = {
   sending: 'Sending',

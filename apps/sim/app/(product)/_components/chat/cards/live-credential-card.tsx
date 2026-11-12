@@ -23,9 +23,9 @@ import {
   useSearchConnectionRow,
   useSecretSaver,
   useUsageLink,
-} from '@/platform/lib/data/chat-credentials'
-import type { SearchConnectionTarget } from '@/platform/lib/data/chat-types'
-import type { PlatformCredentialRequest } from '@/platform/lib/data/models/chat'
+} from '@/app/(product)/_lib/data/chat-credentials'
+import type { SearchConnectionTarget } from '@/app/(product)/_lib/data/chat-types'
+import type { PlatformCredentialRequest } from '@/app/(product)/_lib/data/models/chat'
 
 function serviceName(item: PlatformCredentialRequest): string {
   return (item.provider ?? 'integration').replace(/[-_]/g, ' ')

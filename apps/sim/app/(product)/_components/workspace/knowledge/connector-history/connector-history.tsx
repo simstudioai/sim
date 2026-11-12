@@ -4,7 +4,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-history/connector-history.module.css'
 import { useViewerTimeZone } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { useMinuteClock } from '@/platform/lib/data/clock'
+import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   type ConnectorData,
@@ -13,8 +13,8 @@ import {
   type MemberSyncLogData,
   type SyncLogData,
   useConnectorDetail,
-} from '@/platform/lib/data/knowledge/connectors'
-import { formatRelativeTime, formatTimestamp, LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { formatRelativeTime, formatTimestamp, LOCALE } from '@/app/(product)/_lib/shared/time'
 
 type LogState = 'running' | 'interrupted' | 'failed' | 'completed' | 'partial' | 'continuing'
 

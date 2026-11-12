@@ -9,7 +9,7 @@ import {
   copySecretName,
   type UIEnvironmentVariable,
   validateEnvVarKey,
-} from '@/platform/lib/data/secrets'
+} from '@/app/(product)/_lib/data/secrets'
 
 /** Keys a scope's rows and prefixes their salted autofill names. */
 export type SecretScopeId = 'organization' | 'member' | 'workspace' | 'personal'

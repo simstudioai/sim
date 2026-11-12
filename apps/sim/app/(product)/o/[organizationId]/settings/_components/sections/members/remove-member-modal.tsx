@@ -2,8 +2,8 @@
 
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { formatQuotedNameList } from '@sim/utils/string'
+import { useMemberRemoval } from '@/app/(product)/_lib/data/members'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/members.module.css'
-import { useMemberRemoval } from '@/platform/lib/data/members'
 
 const MAX_LISTED_CREDENTIALS = 3
 

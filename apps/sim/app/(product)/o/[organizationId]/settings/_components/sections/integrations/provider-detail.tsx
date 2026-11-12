@@ -18,12 +18,9 @@ import {
   ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
-import { sourceTypeMeta } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
-import { SourceSetup } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/source-setup-host'
-import { CONNECTOR_META_REGISTRY } from '@/platform/lib/data/knowledge/connectors'
-import { useOrganization } from '@/platform/lib/data/organization'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
+import { CONNECTOR_META_REGISTRY } from '@/app/(product)/_lib/data/knowledge/connectors'
+import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   getConnectorAccessAvailability,
   getSearchConnectionLabels,
@@ -34,8 +31,11 @@ import {
   useSearchAvailability,
   useSearchFilterValue,
   useSettingsSearch,
-} from '@/platform/lib/data/search-sources'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+} from '@/app/(product)/_lib/data/search-sources'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
+import { sourceTypeMeta } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
+import { SourceSetup } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/source-setup-host'
 
 interface ProviderDetailProps {
   connectorType: string

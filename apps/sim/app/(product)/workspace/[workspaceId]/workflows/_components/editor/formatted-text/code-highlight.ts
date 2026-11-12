@@ -1,12 +1,15 @@
 import { escapeHtml } from '@sim/utils/string'
 import {
+  createEnvVarPattern,
+  createReferencePattern,
+} from '@/app/(product)/_lib/data/workflow-editor'
+import {
   type CodeFieldLanguage,
   highlightSyntax,
 } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 import type { WorkflowSearchTextHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import { getValidWorkflowSearchRange } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import { maskSecretText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/password-mask'
-import { createEnvVarPattern, createReferencePattern } from '@/platform/lib/data/workflow-editor'
 
 const SEARCH_MATCH_PLACEHOLDER = '__WORKFLOW_SEARCH_MATCH__'
 

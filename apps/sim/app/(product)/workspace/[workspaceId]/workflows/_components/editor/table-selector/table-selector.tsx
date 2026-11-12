@@ -2,20 +2,20 @@
 
 import { useMemo } from 'react'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
-import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/table-selector/table-selector.module.css'
 import {
   type SubBlockConfig,
   useFolderMap,
   useSubBlockValue,
   useWorkflowScope,
-} from '@/platform/lib/data/workflow-editor'
+} from '@/app/(product)/_lib/data/workflow-editor'
 import {
   collectDuplicateNames,
   disambiguateLabelByFolder,
   useTablesList,
-} from '@/platform/lib/data/workflow-editor/selectors'
+} from '@/app/(product)/_lib/data/workflow-editor/selectors'
+import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
+import { isWorkflowSearchTargetForField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/table-selector/table-selector.module.css'
 
 interface TableSelectorProps {
   blockId: string

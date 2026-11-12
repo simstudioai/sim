@@ -3,7 +3,7 @@
 import { Button } from '@sim/emcn/button'
 import styles from '@/app/(product)/_components/session-state/session-state.module.css'
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
-import { useImpersonation, useSessionRecovery } from '@/platform/lib/data/session'
+import { useImpersonation, useSessionRecovery } from '@/app/(product)/_lib/data/session'
 
 function ImpersonationBanner() {
   const { active, name, email, stopping, stop } = useImpersonation()

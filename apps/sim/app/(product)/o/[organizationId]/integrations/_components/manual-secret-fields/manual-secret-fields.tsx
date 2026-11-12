@@ -1,6 +1,6 @@
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import type { ManualSecretType } from '@/platform/lib/integrations/manual-secret'
+import type { ManualSecretType } from '@/app/(product)/_lib/integrations/manual-secret'
 
 interface ManualSecretFieldsProps {
   type: ManualSecretType

@@ -9,8 +9,8 @@ import {
   GITLAB_CSV_FILES,
   GITLAB_TOKEN_TABS,
   type GitLabPermissionForm,
-} from '@/platform/lib/data/knowledge/connectors'
-import { LOCALE } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 const KINDS = ['userMapping', 'projectPermissions'] as const
 

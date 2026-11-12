@@ -13,8 +13,6 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
-import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
-import { PolicyDetail } from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-retention/policy-detail'
 import {
   buildRetentionUpdate,
   type DataRetentionResponse,
@@ -35,10 +33,12 @@ import {
   withOrgPolicy,
   withOverridePolicy,
   withoutOverride,
-} from '@/platform/lib/data/data-retention'
-import { requestSettingsLeave } from '@/platform/lib/data/settings-guard'
-import { useSettingsSubview } from '@/platform/lib/data/settings-subview'
-import { compareText } from '@/platform/shared/time'
+} from '@/app/(product)/_lib/data/data-retention'
+import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { compareText } from '@/app/(product)/_lib/shared/time'
+import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import { PolicyDetail } from '@/app/(product)/o/[organizationId]/settings/_components/sections/data-retention/policy-detail'
 
 /** The sub-view id of the organization's own policy; any other id is an override's workspace. */
 const ORGANIZATION_POLICY = 'organization'

@@ -7,8 +7,8 @@ import { FileField } from '@sim/emcn/field/file-field'
 import { Modal } from '@sim/emcn/modal'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import type { ShellSupport } from '@/platform/lib/data/models/shell'
-import { readFormText } from '@/platform/shared/row-links'
+import type { ShellSupport } from '@/app/(product)/_lib/data/models/shell'
+import { readFormText } from '@/app/(product)/_lib/shared/row-links'
 
 interface SupportImage {
   id: string

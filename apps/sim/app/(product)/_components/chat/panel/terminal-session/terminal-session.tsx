@@ -5,9 +5,9 @@ import { PointActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { useRouter } from 'next/navigation'
 import styles from '@/app/(product)/_components/chat/panel/terminal-session/terminal-session.module.css'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useTerminalSession, useTerminalView } from '@/platform/lib/data/terminal-panel'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useTerminalSession, useTerminalView } from '@/app/(product)/_lib/data/terminal-panel'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 type Session = ReturnType<typeof useTerminalSession>
 

@@ -1,7 +1,11 @@
 'use client'
 
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { type ColumnDefinition, getColumnId, type WorkflowGroup } from '@/platform/lib/data/tables'
+import {
+  type ColumnDefinition,
+  getColumnId,
+  type WorkflowGroup,
+} from '@/app/(product)/_lib/data/tables'
 
 interface ColumnsMenuProps {
   columns: ColumnDefinition[]

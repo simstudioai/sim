@@ -1,9 +1,9 @@
 import { HydrationBoundary } from '@tanstack/react-query'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { prefetchHome } from '@/app/(product)/_lib/data/prefetch-home'
+import { followProductRoute, productLocation } from '@/app/(product)/_lib/data/route-resolution'
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
 import { LiveHome } from '@/app/(product)/o/[organizationId]/home/_components/live-home/live-home'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { prefetchHome } from '@/platform/lib/data/prefetch-home'
-import { followProductRoute, productLocation } from '@/platform/lib/data/route-resolution'
-import { readOrganizationSurface } from '@/platform/lib/data/surface'
 
 interface LiveHomeRouteProps {
   searchParams: Record<string, string | string[] | undefined>

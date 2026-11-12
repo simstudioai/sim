@@ -2,8 +2,8 @@ import {
   type PlatformOrganization,
   type SurfaceScope,
   surfaceHref,
-} from '@/platform/lib/data/organization-model'
-import type { ShellDestination } from '@/platform/shared/shell'
+} from '@/app/(product)/_lib/data/organization-model'
+import type { ShellDestination } from '@/app/(product)/_lib/shared/shell'
 
 export function platformDestinations(scope: SurfaceScope) {
   return [

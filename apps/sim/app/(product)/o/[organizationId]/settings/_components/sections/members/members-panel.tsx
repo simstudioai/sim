@@ -10,6 +10,13 @@ import { FailureNotice } from '@sim/emcn/status'
 import { InviteModal } from '@/app/(product)/_components/invite-modal/invite-modal'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { useMemberSearch, useMembers } from '@/app/(product)/_lib/data/members'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
+import {
+  filterRoster,
+  type InvitationRowModel,
+  type MemberRowModel,
+} from '@/app/(product)/_lib/shared/members'
 import { ManageCreditsModal } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/manage-credits-modal'
 import {
   InvitationRow,
@@ -23,13 +30,6 @@ import {
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/remove-member-modal'
 import { SeatsOverview } from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/seats-overview'
 import { TransferOwnershipModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/transfer-ownership-modal'
-import { useMemberSearch, useMembers } from '@/platform/lib/data/members'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
-import {
-  filterRoster,
-  type InvitationRowModel,
-  type MemberRowModel,
-} from '@/platform/shared/members'
 
 interface MembersPanelProps {
   organization: PlatformOrganization

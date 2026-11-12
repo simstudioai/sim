@@ -9,19 +9,6 @@ import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast/sink'
-import { CreateApiKeyModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal'
-import { CreateMcpServerModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal'
-import { ApiInfoModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal'
-import { ApiTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab'
-import { ChatTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab'
-import { useChatDeploy } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/use-chat-deploy'
-import { CompareVersions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions'
-import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-modal/deploy-modal.module.css'
-import { DeployStatus } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-modal/deploy-status'
-import { McpTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/mcp-tab'
-import { useMcpTool } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/use-mcp-tool'
-import { VersionDescription } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/version-description/version-description'
-import { Versions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/versions/versions'
 import {
   type ComparePair,
   type DeploymentViewState,
@@ -47,7 +34,7 @@ import {
   useUndeployWorkflow,
   useWorkflowMcpServers,
   useWorkspaceSettings,
-} from '@/platform/lib/data/workflow-deploy'
+} from '@/app/(product)/_lib/data/workflow-deploy'
 import {
   createLogger,
   usePermissionConfig,
@@ -55,7 +42,20 @@ import {
   useWorkflowMap,
   useWorkflowRegistry,
   useWorkflowStore,
-} from '@/platform/lib/data/workflows'
+} from '@/app/(product)/_lib/data/workflows'
+import { CreateApiKeyModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal'
+import { CreateMcpServerModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal'
+import { ApiInfoModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal'
+import { ApiTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab'
+import { ChatTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab'
+import { useChatDeploy } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/use-chat-deploy'
+import { CompareVersions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/compare-versions/compare-versions'
+import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-modal/deploy-modal.module.css'
+import { DeployStatus } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-modal/deploy-status'
+import { McpTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/mcp-tab'
+import { useMcpTool } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/use-mcp-tool'
+import { VersionDescription } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/version-description/version-description'
+import { Versions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/versions/versions'
 
 const logger = createLogger('DeployModal')
 

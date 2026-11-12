@@ -3,7 +3,7 @@
 import { useRef } from 'react'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import styles from '@/app/(product)/_components/chat/panel/browser-session/browser-session.module.css'
-import type { useBrowserPanel } from '@/platform/lib/data/browser-panel'
+import type { useBrowserPanel } from '@/app/(product)/_lib/data/browser-panel'
 
 type Downloads = NonNullable<ReturnType<typeof useBrowserPanel>['downloads']>
 

@@ -6,7 +6,7 @@ paths:
 
 # Sim App Architecture
 
-The `'use client'` boundary and the app/worker env split below hold for all of `apps/sim`, the Platform included. Platform views, its data seam and its styling follow `apps/sim/platform/AGENTS.md`.
+The `'use client'` boundary and the app/worker env split below hold for all of `apps/sim`, the Platform included. Platform views, its data seam and its styling follow `apps/sim/app/(product)/AGENTS.md`.
 
 Repository layout, package boundaries, the application operation boundary, naming, and utils placement are in the root `CLAUDE.md`. This file holds the app-internal boundaries.
 
@@ -55,6 +55,6 @@ Product pages live in the `app/(product)/` route group: organization pages under
 ```
 
 Parts shared by several routes go in the nearest common `_components/` (`app/(product)/_components/`
-for the shell and both surfaces). Data and logic live in `apps/sim/platform/lib/data`; the full
-contract is `apps/sim/platform/AGENTS.md`. Legacy features outside the product keep their
+for the shell and both surfaces). Data and logic live in `apps/sim/app/(product)/_lib/data`; the full
+contract is `apps/sim/app/(product)/AGENTS.md`. Legacy features outside the product keep their
 `components/<feature>/` folders.

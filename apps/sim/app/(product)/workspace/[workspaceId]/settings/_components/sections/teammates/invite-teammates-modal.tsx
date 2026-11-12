@@ -16,8 +16,8 @@ import {
   useSendWorkspaceInvitations,
   useSession,
   type WorkspacePermission,
-} from '@/platform/lib/data/teammates'
-import { plural } from '@/platform/shared/plural'
+} from '@/app/(product)/_lib/data/teammates'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 const ACCESS_OPTIONS = [
   { value: 'admin', label: 'Admin' },

@@ -8,10 +8,10 @@ import { FailureNotice } from '@sim/emcn/status'
 import Link from 'next/link'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
+import type { AdminConsole, ImportInputs } from '@/app/(product)/_lib/data/admin-model'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import { AdminDirectory } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/admin-directory'
 import { WorkflowImport } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/workflow-import'
-import type { AdminConsole, ImportInputs } from '@/platform/lib/data/admin-model'
-import { useSettingsUnsavedGuard } from '@/platform/lib/data/settings-guard'
 
 const ENVIRONMENTS = [
   { value: 'default', label: 'Default' },

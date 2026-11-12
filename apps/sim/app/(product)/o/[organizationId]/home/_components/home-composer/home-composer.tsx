@@ -2,8 +2,8 @@
 
 import { MessageComposer } from '@/app/(product)/_components/composer/message-composer'
 import { useComposerHost } from '@/app/(product)/_components/session/composer-host'
-import type { HomeData } from '@/platform/lib/data/models/home'
-import type { HomeMode } from '@/platform/lib/data/models/shell'
+import type { HomeData } from '@/app/(product)/_lib/data/models/home'
+import type { HomeMode } from '@/app/(product)/_lib/data/models/shell'
 
 interface HomeComposerProps {
   inventory?: HomeData['composerInventory']

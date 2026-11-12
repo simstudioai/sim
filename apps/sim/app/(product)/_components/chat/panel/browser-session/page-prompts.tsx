@@ -7,8 +7,8 @@ import { SelectField, TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { InlineNotice } from '@sim/emcn/status'
-import { useActivationDelay, type useBrowserPanel } from '@/platform/lib/data/browser-panel'
-import { formatInstantDate } from '@/platform/shared/time'
+import { useActivationDelay, type useBrowserPanel } from '@/app/(product)/_lib/data/browser-panel'
+import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 
 type BrowserPanel = ReturnType<typeof useBrowserPanel>
 type PageDialog = NonNullable<BrowserPanel['dialog']>

@@ -3,7 +3,7 @@
 import { Button, IconButton } from '@sim/emcn/button'
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { InlineNotice } from '@sim/emcn/status'
-import type { useContinueSignIn } from '@/platform/lib/data/browser-sign-in'
+import type { useContinueSignIn } from '@/app/(product)/_lib/data/browser-sign-in'
 
 type ContinueSignIn = ReturnType<typeof useContinueSignIn>
 

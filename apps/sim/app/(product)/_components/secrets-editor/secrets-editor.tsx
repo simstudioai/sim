@@ -6,9 +6,9 @@ import { GenericSecrets } from '@/app/(product)/_components/secrets-editor/gener
 import type { GuardBack } from '@/app/(product)/_components/secrets-editor/secret-rows'
 import { WorkspaceSecrets } from '@/app/(product)/_components/secrets-editor/workspace-secrets'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { memberSecretMetadata } from '@/platform/lib/integrations/metadata.generated'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { memberSecretMetadata } from '@/app/(product)/_lib/integrations/metadata.generated'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 /** Whose secrets the editor holds. */
 type SecretsEditorScope =

@@ -17,7 +17,7 @@ import {
   MultiFileUploadAdmissionError,
   useKnowledgeUpload,
   validateKnowledgeBaseFile,
-} from '@/platform/lib/data/knowledge'
+} from '@/app/(product)/_lib/data/knowledge'
 
 const SUPPORTED =
   'PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPTX, HTML, JSON, JSONL and YAML. Up to 20 files, 100 MB each and 500 MB in all.'

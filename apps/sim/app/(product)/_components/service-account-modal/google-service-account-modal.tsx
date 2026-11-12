@@ -8,7 +8,7 @@ import {
   type ResourceScope,
   type ServiceAccountFormField,
   useGoogleServiceAccount,
-} from '@/platform/lib/data/credentials'
+} from '@/app/(product)/_lib/data/credentials'
 
 interface GoogleServiceAccountModalProps {
   open: boolean

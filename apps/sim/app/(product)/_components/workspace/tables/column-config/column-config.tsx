@@ -23,7 +23,7 @@ import {
   type SelectOption,
   useAddTableColumn,
   useUpdateColumn,
-} from '@/platform/lib/data/tables'
+} from '@/app/(product)/_lib/data/tables'
 
 type ColumnType = ColumnDefinition['type']
 

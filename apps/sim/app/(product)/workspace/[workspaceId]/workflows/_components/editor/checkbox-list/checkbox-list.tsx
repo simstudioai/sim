@@ -2,9 +2,9 @@
 
 import { useCallback } from 'react'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { useSubBlockStore, useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/checkbox-list/checkbox-list.module.css'
 import type { SubBlockValues } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import { useSubBlockStore, useSubBlockValue } from '@/platform/lib/data/workflow-editor'
 
 interface CheckboxListOption {
   label: string

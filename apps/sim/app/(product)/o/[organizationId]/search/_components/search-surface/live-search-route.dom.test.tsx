@@ -32,9 +32,9 @@ vi.mock('nuqs/adapters/next/app', () => ({
 }))
 
 import { ProductSession } from '@/app/(product)/_components/product-session'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
+import { LiveProviders } from '@/app/(product)/_lib/data/providers'
 import { SearchSurface } from '@/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface'
-import type { PlatformOrganization } from '@/platform/lib/data/organization-model'
-import { LiveProviders } from '@/platform/lib/data/providers'
 
 const ORGANIZATION_ID = 'org-narrow'
 /** The cookie Search remembers the viewer's last mode in, `<userId>:<mode>`. */

@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import { RangeRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/slider-input/range-row'
-import { useSubBlockValue } from '@/platform/lib/data/workflow-editor'
 
 interface SliderInputProps {
   blockId: string

@@ -2,6 +2,17 @@
 
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react'
 import { IconButton } from '@sim/emcn/button'
+import {
+  useAccessibleReferencePrefixes,
+  useSubBlockInput,
+  useSubBlockValue,
+} from '@/app/(product)/_lib/data/workflow-editor'
+import {
+  createEmptyTableRow,
+  normalizeTableRows,
+  tableCellText,
+  type WorkflowTableRow,
+} from '@/app/(product)/_lib/data/workflow-editor/builders'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
 import {
@@ -10,17 +21,6 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/table/table.module.css'
-import {
-  useAccessibleReferencePrefixes,
-  useSubBlockInput,
-  useSubBlockValue,
-} from '@/platform/lib/data/workflow-editor'
-import {
-  createEmptyTableRow,
-  normalizeTableRows,
-  tableCellText,
-  type WorkflowTableRow,
-} from '@/platform/lib/data/workflow-editor/builders'
 
 interface TableProps {
   blockId: string

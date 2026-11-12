@@ -13,6 +13,10 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useSettingsFixtureDraft } from '@/app/(product)/_lib/data/settings-providers'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { AddSourceModal } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/add-source-modal'
 import {
   GENERIC_SECRETS_NAME,
@@ -35,10 +39,6 @@ import {
   type SourceRowAction,
   SourcesList,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/sources-list'
-import { surfaceHref } from '@/platform/lib/data/organization-model'
-import { useSettingsFixtureDraft } from '@/platform/lib/data/settings-providers'
-import { usePlatformHref } from '@/platform/lib/platform-href'
-import { useSurfaceScope } from '@/platform/lib/surface-scope'
 
 type Editor = { type: 'add' | 'secrets' | 'slack' } | { type: 'policy'; id: string }
 

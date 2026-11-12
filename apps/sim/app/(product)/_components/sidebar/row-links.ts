@@ -1,5 +1,5 @@
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { copyLinkAction, openInNewTabAction } from '@/platform/shared/row-links'
+import { copyLinkAction, openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
 
 export function pinAction(
   item: { id: string; isPinned?: boolean },
