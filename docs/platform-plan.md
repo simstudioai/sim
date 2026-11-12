@@ -1,0 +1,140 @@
+# Platform plan
+
+How [platform-brief.md](platform-brief.md) turns into work, what is done, and what Emir decided after writing it. The brief says *what*; this file says *how* and *where it stands*. Brief references are line numbers in `platform-brief.md` (for example, "Sidebar, L103–250").
+
+## Working rules
+
+- **Branch:** `improvement/platform-canon`, cut from `improvement/platform-core-chat` at `57504589a4`. Commit in logical Conventional Commits; push only when Emir says. Merge Waleed's new commits in as we go: keep his logic, background jobs, APIs and hooks, and execute the brief over his UI.
+- **Before each section:** re-read its brief lines, inventory how the code works today, then change it. Do not work from memory of the brief.
+- **Tokens only:** no padding, gap, radius, color, fade, motion or icon is defined inside a component unless the brief names it. Everything resolves to a token in the [registry](#31-token-registry). Each token category has at most six members.
+- **Delete what the brief does not name.** If a page has something the brief doesn't mention, delete it; ask Emir when unsure.
+- **Loading is the empty state.** No skeletons, shimmer or loading copy anywhere.
+- **Scope:** frontend and UI/UX. APIs, `lib/`, schema and hooks stay unless a brief item needs them. Out of scope for now: the workflow editor page, the table page and organization Settings.
+
+## Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-11-12 | Rebuild on `improvement/platform-canon`; Waleed's UI may be deleted when it is in the way, his logic stays. |
+| 2026-11-12 | `.agents/skills/` is the one home for skills (the cross-agent location); `.claude/skills/<name>` stays a generated link so Claude Code finds them. Cursor support removed. |
+| 2026-11-12 | `.claude-plugin/`, `plugins/` and `server.json` stay: they publish Sim's MCP server to Claude Code and the MCP Registry, not contributor tooling. |
+| 2026-11-12 | Enterprise covers all governance: SSO + SCIM, Audit Logs, Permission Controls, Data Retention, PII Redaction, Data Drains, Security Policies, Whitelabeling. That code moves into `ee/` directories under the Sim Enterprise License, unlocked by a signed offline license key; contact `ee@sim.ai`. Organizations, members, invites and basic roles stay Apache-2.0. |
+| 2026-11-12 | The composer (user input) is an EMCN component, shared by Home and Chat. |
+| 2026-11-12 | People: delete all of its UI and keep the logic; the page renders empty until Emir specs it. |
+| 2026-11-12 | Desktop keeps every native capability. Only styling is aligned: one shared system, shifted for the traffic lights and for the desktop-only browser and terminal. Duplicate styling goes. |
+
+## Phase 1 — Repo cleanup (brief L25–66)
+
+### 1.1 Agent tooling (L25) — done
+- Deleted `.cursor/` (24 generated rule copies) and the code that wrote it: `scripts/sync-skills.ts`, `.husky/pre-commit`, `scripts/check-guidance-refs.ts`, `scripts/ci-plan.ts`, `.gitignore`, `.github/CONTRIBUTING.md`, the README "Set up with Cursor" badge.
+- Moved the Helm skill from `helm/sim/.claude/skills/sim-helm` to `.agents/skills/sim-helm`.
+- `.claude/settings.local.json` is now ignored by the repo, not only by personal gitignores.
+- `.husky`, `.github` and root config are all load-bearing (every workflow, script and filter resolves); nothing else to delete. `.turbo/` is an untracked local cache.
+- Deleted untracked leftovers `packages/cli/` and `packages/ts-sdk/` (only caches), and 22 empty local folders.
+
+### 1.2 `apps/sim` structure (L29, L45–51)
+- Fold `apps/sim/platform/` into `apps/sim` (destination per subfolder: see audit notes below).
+- Delete every landing-only route, component, asset, content file and lib, after refreshing the archive (1.3). Integrations and anything the product reads stay.
+- Audit `auth-migration/`, `dist/`, `emails/`, `enrichments/` (stays for now, L47), `scripts/`, `.env.example`.
+
+### 1.3 Landing archive (L29, L93)
+- `~/landing/reference/legacy/` is the frozen archive of the old landing, extracted from sim `db30e1a3f1` (2026-10-06) with per-file SHA-256s in `migration/extraction.json`, checked by `scripts/verify-archive.ts`.
+- Sim kept moving after that: 333 archived files changed, 265 are missing (89 library posts, the changelog system, comparison and model tools), and the legal copy in landing is older than sim's.
+- Plan: re-extract from the current sim tip into `reference/legacy/`, update the manifest and hashes so `verify-archive` passes, then delete the content here.
+
+### 1.4 Desktop (L27)
+- Intended differences only: sidebar spacing for the traffic lights, plus the browser and terminal.
+- Keep every native capability (computer use, executor, browser import, vault, Help search, tray). Only styling changes: one shared system, offset for the traffic lights and the desktop-only browser and terminal.
+- Remove duplicate styling: the desktop-only `desktopBar` header styling in `platform-shell`, the second title-bar system (legacy classes and scripts beside the Platform `data-desktop-drag`), the duplicate update gate, the fixture-only mock browser, and the bundled renderers' cross-app import of `apps/sim/app/_styles/globals.css` (they move onto EMCN).
+
+### 1.5 Next.js 16 practice (L31)
+- Already on 16.4.5 with `proxy.ts`. Adopt: thin route folders with private `_components`; Server Components by default and `'use client'` on leaves; `server-only` on data modules; auth checked in every Server Function, not just `proxy.ts`.
+- Cache Components (recommended in 16.4, default in 17) is a runtime migration across the app: plan it as its own step, not part of the UI rebuild.
+
+### 1.6 Licensing, `ee`, Sim Chat key (L33–43, L99)
+- Today the root `LICENSE` is plain Apache-2.0 with no carve-out, so `apps/sim/ee/` is ambiguously licensed; `ee/LICENSE` bans modification and points to `sales@sim.ai`; enterprise features are gated by env flags only, with no key.
+- Decided: root `LICENSE` preamble "Portions of this software are licensed as follows" (any `ee` directory under the Sim Enterprise License, everything else Apache-2.0); a root `ee/` with `LICENSE` and `README.md` (feature list, how to get a key, `ee@sim.ai`); an Ed25519-signed offline license key (`SIM_LICENSE_KEY`) checked at boot; a README "Editions" table (Open source, Enterprise, Sim Chat).
+- Sim Chat: Settings › Sim Chat mints the API key; the repo README and docs link straight to it and give the CLI command for agents.
+
+### 1.7 Feature flags (L53–64)
+- Keep a flag only for: access-gated features (Sim Search, Sim links), rollout safety across pods, or approval-pending integrations. Remove the rest once every user has an organization.
+
+## Phase 2 — Guardrails (brief L3–23)
+
+### 2.1 Instructions
+- Best practice (Anthropic, agents.md, ETH and Vercel studies): a short root file (under 200 lines) of pointers and gotchas, area files loaded by path, and every "never" backed by a check. Agent-written context files hurt; human-written, minimal ones help.
+- Target: root `AGENTS.md` real, `CLAUDE.md` = `@AGENTS.md` everywhere (today four different pairings, and eight nested `AGENTS.md` files Claude Code never loads). One frontend file governs product UI and EMCN; delete the overlapping copies (`platform/AGENTS.md`, `platform/docs/*`, `sim-platform-views`, `sim-styling`, `sim-ui-copy`, `sim-components`, the landing rules once landing is gone).
+
+### 2.2 Skills
+- One frontend skill (rename of `implement-platform`) with `paths:` so it loads when touching product UI or EMCN. Delete the three copied taste skills (`design-taste-frontend`, `emil-design-eng`, `make-interfaces-feel-better`, about 2,770 lines that contradict repo rules) and `emcn-legacy-design-review` / `add-settings-page` once their targets are gone.
+
+### 2.3 Checks that block
+- Types: EMCN props are closed (no `className` or `style`); close the holes (`render` prop merges `className`; `Icon` takes `className`; `FieldFrame` spreads div props).
+- Product CSS may only reference registry tokens; raw colors, raw geometry, unknown tokens and literal motion fail (`check:platform-design` already has most rules; point them at the new registry).
+- Run the frontend audits in `pre-push` and in the app's build, not only in CI, so violations fail locally. Every failure message names the rule and the file that defines it.
+
+## Phase 3 — EMCN canon (brief L68–89 and every component the page sections name)
+
+Packages: `emcn` (main), `emcn-docs`, `emcn-auth` (each independent, sharing ideas), `emcn-legacy` (old UI being migrated). `emcn-platform` folds into `emcn` or the product. Components wrap Base UI (`@base-ui/react` 1.9.0) where a primitive exists and take its exact name; everything else is from scratch. No `className`/`style`; required props over optional ones; the fewest variants that cover the brief.
+
+### 3.1 Token registry
+Emir's working names map to conventional names (Primer/Atlassian/shadcn vocabulary). Values are measured from today's UI in phase 3; no category exceeds six members.
+
+| Category | Token (proposed) | Emir's name | Used by (brief) |
+|---|---|---|---|
+| Padding | `--padding-sidebar` | sidebar-padding | sidebar on all sides (L107, L151), command palette surround (L155), chat header and composer bottom (L495), right panel (L503), panel tabs |
+| Padding | `--padding-page-inline` / `--padding-page-block` | page-x / page-y padding | pages (L253–255), chat x (L495), app details (L405) |
+| Padding | `--padding-dialog` | modal spacing | dialogs (L235) |
+| Padding | `--padding-composer-inline` / `--padding-composer-block` | user input padding | composer (L301) |
+| Gap | `--gap-item` | div-gap | items in a group, button rows, activity row ↔ Settings (L149, L159) |
+| Gap | `--gap-heading` | section header spacing | header → first item; label → control (L229) |
+| Gap | `--gap-text` | text gap | title → description (L231); one of these two matches the activity row's title → subtitle gap (L233) |
+| Gap | `--gap-form` | form spacing | between fields (L237) |
+| Gap | `--gap-section` | between-sections / section-gap | sidebar sections (L131, L149), page blocks and widgets (L269) |
+| Text size | `--text-sm` / `--text-base` / `--text-lg` / `--text-xl` | sm / default / lg / xl | section headers / buttons / dialog title / page title, Sim logo, widget figure (L259–267) |
+| Weight | `--font-weight-regular` / `--font-weight-medium` | default / medium | body, slightly heavier than today (L113) / headers (L225) |
+| Color | `--text-default`, `--text-muted` | text, placeholder color | all text; placeholders, descriptions, "(optional)", section and menu headers, icons (L293) |
+| Color | `--background-hover` | hover | menu items, buttons (L125) |
+| Color | `--primary`, `--primary-hover`, `--primary-foreground` | primary | primary button (L243) |
+| Color | `--destructive`, `--destructive-hover` (+ solid in dialogs) | destructive | destructive items and buttons (L123, L209, L475) |
+| Color | `--accent`, `--accent-hover` | Sim blue / highlighted | unread dot (L192), accent button (L209), research/search label (L283), resize line (L648) |
+| Radius | `--radius-control`, `--radius-full`, `--radius-logo`, `--radius-field`, `--radius-popup`, `--radius-dialog` | button / full / org / user input & switch | L145 (menus and dialogs implied) |
+| Fade | `--fade-size` (one overflow fade for text and scroll areas) | overflow fade | text (L117), sidebar and every scroll area (L139, L165) |
+| Motion | `--duration-fast`, `--duration-fade`, `--ease-standard` | — | hover color; resize line fade (L648) |
+| Size | control heights `sm` / `default` / `lg`; icon `sm` / `default` | sm / default / lg | buttons and inputs (L137, L155–157) |
+
+### 3.2 Components
+| Component | Base UI | Brief | Notes |
+|---|---|---|---|
+| `Button` | Button | L121, L137, L143, L157, L195, L207–209, L249, L309–313, L531, L535 | variants `default` / `outline` (shadow-border) / `primary` / `destructive` / `accent`; sizes `sm` / `default` / `lg`; `iconLeft`, `iconRight`; `options` (menu behind "…"); indicator `pinned` / `loading` / `unread`; `onRemove` (icon becomes ×, or × at the end for panel tabs); `full` only for `default`; wrap has a fixed max width; round shape for composer buttons; Sim logo special case |
+| `Menu`, `ContextMenu` | Menu, ContextMenu | L123–125, L199–203, L245, L271, L293–299 | groups with headers, items (icon + label), `destructive`, check mark only; optional search; one width; max height; glass surface |
+| `Dialog` | Dialog | L211–249 | title (medium, lg), one-line description, close button, fields, footer primary / secondary / tertiary; no outline buttons in the footer |
+| `Field`, `Form` | Field, Form | L223–241, L427–433 | label + "(optional)" + control; controls: email input, textarea, select, combobox, button, file, logo, toggle group, read-only with copy; auto-save or submit |
+| `ToggleGroup` | ToggleGroup | L279–281, L527 | Emir's "switch" (Build / Research / Search); items may have icons |
+| `Tabs` | Tabs | L365 | wrap buttons in a fading scroll area |
+| `ScrollArea` | ScrollArea | L139, L165, L365 | the one fade; no arrows |
+| `Tooltip` | Tooltip | L491 | line limit |
+| `Input` (search) | Input | L373 | underline interaction |
+| `Collapsible` | Collapsible | L137, L515–517 | section headers, tool calls |
+| `Avatar` | Avatar | L145 | full radius |
+| `Section` | — | L133–137, L169, L307–317, L381–389 | header (sm or base) + actions; collapsible or not; vertical, horizontal or two-column list; empty text; never "see more" |
+| `ActivityRow` | — | L143, L347–351, L451–453 | icon + title + subtitle; selectable or not; right-side buttons (friendliest right) or text |
+| `DataTable` | — | L459–471, L571–600 | control bar, select all, row actions, empty row, infinite scroll, single-select mode |
+| `Widget`, `Chart`, `Calendar` | — | L319–345 | title (+icon), action, figure (xl), connect state |
+| `Spinner` | — | L197 | one two-tone ring |
+| `Icon` | — | L111, L295 | one icon set, one stroke |
+| `Composer` | — | L275–305, L497 | EMCN (decided); exactly two lines tall; chips, @ and / menus, attachments row |
+
+Product (not EMCN): control bar (L367), organization menu (L143), chat messages and tool calls (L505–531), the chat panel (L533–559).
+
+## Phase 4 — Pages (brief L101–653)
+| Section | Brief | Status |
+|---|---|---|
+| Sidebar | L103–250 | not started |
+| Home | L251–352 | not started |
+| Connect (renamed Integrations) | L353–492 | not started |
+| Chat and panel | L493–560 | not started |
+| Workspaces (Workflows, Tables, Files, Knowledge bases, Logs, Teammates, Settings; file, knowledge base and log details; resizable sidebar and panels) | L561–653 | not started |
+
+## Open questions
+- None open. Add new ones here with the brief line they concern.
