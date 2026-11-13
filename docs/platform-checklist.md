@@ -60,7 +60,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] "Hide email" / "Hide calendar" casing (L327)
 - [x] Calendar: custom, colors and spacing from the registry (L331)
 - [x] Email uses activity rows (L333)
-- [x] Connect screen: bordered box, muted text, outline buttons, centered (L331)
+- [x] Connect screen: one `ConnectionPrompt`, a section of centered muted text over border-shadow buttons, centered in its widget; no box (L331)
 - [x] Get started deleted (L337)
 - [x] Search/Research chart Searches from a real read: on screen, matching the activity API day by day, and its integration test against Postgres (L333)
 - [x] Chart styled from the registry (L339)

@@ -34,6 +34,8 @@ interface ButtonBase {
   iconRight?: IconName
   /** Navigates instead of acting: a same-origin path or an absolute URL (opened in a new tab). */
   href?: string
+  /** Opens a same-origin `href` in a new tab too, as "Open in new tab" does (L186). */
+  target?: '_blank'
   /** Marks the current page or the open item. */
   selected?: boolean
   disabled?: boolean
@@ -101,6 +103,7 @@ export function Button({
   iconLeft,
   iconRight,
   href,
+  target,
   selected,
   disabled,
   disabledReason,
@@ -137,7 +140,7 @@ export function Button({
   const element =
     slot?.render ??
     (href ? (
-      isAbsoluteHref(href) ? (
+      isAbsoluteHref(href) || target === '_blank' ? (
         <a href={href} target='_blank' rel='noopener noreferrer'>
           {content}
         </a>

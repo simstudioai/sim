@@ -1,5 +1,5 @@
 import { Button } from '@sim/emcn/button'
-import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
+import { ConnectionPrompt } from '@sim/emcn/widget'
 import type { GenericSecrets } from '@/app/(product)/_lib/shared/integrations'
 
 interface MemberSecretsProps {

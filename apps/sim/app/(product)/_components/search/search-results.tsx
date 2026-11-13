@@ -1,11 +1,10 @@
 'use client'
 
 import type { KeyboardEvent } from 'react'
-import { ControlRow } from '@sim/emcn/button/control-row'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
-import Link from 'next/link'
 import styles from '@/app/(product)/_components/search/search.module.css'
 import { SourceRow } from '@/app/(product)/_components/search/source-row'
 import type { SearchResultsData } from '@/app/(product)/_lib/data/models/search'
@@ -33,13 +32,7 @@ export function SearchResults({ results }: { results: SearchResultsData }) {
       {results.noApps && (
         <InlineNotice
           message='No connected apps are available for this search.'
-          action={
-            <ControlRow
-              render={<Link href={results.noApps.href} />}
-              label='Connect apps'
-              trailingIcon='I030'
-            />
-          }
+          action={<Button href={results.noApps.href}>Connect apps</Button>}
         />
       )}
       {results.someAppsUnavailable && (

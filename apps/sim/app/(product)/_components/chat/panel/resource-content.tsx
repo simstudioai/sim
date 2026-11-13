@@ -1,9 +1,8 @@
 'use client'
 
-import { ControlRow } from '@sim/emcn/button/control-row'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 import { BrowserSession } from '@/app/(product)/_components/chat/panel/browser-session/browser-session'
 import { CitedSources } from '@/app/(product)/_components/chat/panel/cited-sources'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
@@ -77,11 +76,9 @@ export function ResourceContent({
         description='Open this in its workspace to view and edit it.'
         action={
           resource.href ? (
-            <ControlRow
-              render={<Link href={resource.href} target='_blank' rel='noopener noreferrer' />}
-              label={`Open ${resource.title}`}
-              trailingIcon='I030'
-            />
+            <Button href={resource.href} target='_blank' iconRight='I030'>
+              {`Open ${resource.title}`}
+            </Button>
           ) : undefined
         }
       />

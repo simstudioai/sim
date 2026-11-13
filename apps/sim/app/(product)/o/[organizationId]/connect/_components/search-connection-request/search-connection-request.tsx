@@ -2,7 +2,7 @@
 
 import { Button } from '@sim/emcn/button'
 import { FailureNotice } from '@sim/emcn/status'
-import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
+import { ConnectionPrompt } from '@sim/emcn/widget'
 import { SavedAccountModal } from '@/app/(product)/_components/service-account-modal/saved-account-modal'
 import type { SearchConnectionTarget } from '@/app/(product)/_lib/data/chat-types'
 import { useSearchConnectionRequest } from '@/app/(product)/_lib/data/integration-handoff'

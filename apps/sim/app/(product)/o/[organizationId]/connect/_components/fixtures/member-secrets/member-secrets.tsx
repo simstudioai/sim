@@ -1,5 +1,5 @@
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
+import { ConnectionPrompt } from '@sim/emcn/widget'
 import {
   SettingsRow,
   SettingsSection,

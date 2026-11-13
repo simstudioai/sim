@@ -2,10 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ControlRow } from '@sim/emcn/button/control-row'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import styles from '@/app/(product)/_components/chat/cards/cards.module.css'
 import type {
@@ -48,24 +46,13 @@ function LinkRow({ item, url, controlId, onConnected }: RowProps & { url: string
   })
   if (connection.connected) return <p data-type='T043'>Connected {name}</p>
   return (
-    <ControlRow
-      render={
-        <Link
-          href={url}
-          target='_blank'
-          rel='noopener noreferrer'
-          onClick={connection.onConnectClick}
-        />
-      }
-      label={
-        connection.status === 'pending'
-          ? `Waiting for ${name} connection`
-          : connection.reconnectCredentialId
-            ? `Reconnect ${name}`
-            : `Connect ${name}`
-      }
-      trailingIcon='I030'
-    />
+    <Button href={url} target='_blank' iconRight='I030' onClick={connection.onConnectClick}>
+      {connection.status === 'pending'
+        ? `Waiting for ${name} connection`
+        : connection.reconnectCredentialId
+          ? `Reconnect ${name}`
+          : `Connect ${name}`}
+    </Button>
   )
 }
 
@@ -236,14 +223,9 @@ export function LiveCredentialCard({
               )
             case 'service_account':
               return canEdit ? (
-                <ControlRow
-                  key={controlId}
-                  render={
-                    <Link href={integrationsHref} target='_blank' rel='noopener noreferrer' />
-                  }
-                  label={`Connect ${serviceName(item)} in integrations`}
-                  trailingIcon='I030'
-                />
+                <Button key={controlId} href={integrationsHref} target='_blank' iconRight='I030'>
+                  {`Connect ${serviceName(item)} in integrations`}
+                </Button>
               ) : null
             case 'folder_access':
               return <FolderRow key={controlId} item={item} />
@@ -297,11 +279,9 @@ export function LiveUsageNotice({ action, reason, message }: UsageNoticeProps) {
         }
         action={
           canManage ? (
-            <ControlRow
-              render={<Link href={href} />}
-              label={upgrade ? 'Upgrade plan' : 'Increase limit'}
-              trailingIcon='I030'
-            />
+            <Button size='sm' href={href}>
+              {upgrade ? 'Upgrade plan' : 'Increase limit'}
+            </Button>
           ) : memberLimit ? (
             <Button size='sm' onClick={() => setRequesting(true)}>
               Request increase

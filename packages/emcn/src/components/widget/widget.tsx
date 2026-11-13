@@ -5,6 +5,50 @@ import styles from '#emcn/components/widget/widget.module.css'
 
 type WidgetIcon = IconName | { providerId: string }
 
+interface ConnectionPromptProps {
+  title: string
+  options: readonly { label: string; icon: WidgetIcon; onConnect?: () => void }[]
+  /** The source's setup guide, offered as Docs before the options. */
+  setupGuideUrl?: string
+}
+
+/**
+ * The connect screen (docs/platform-brief.md L331): a section of centered muted text and one
+ * border-shadow button per option, centered on both axes with its rows and columns one gap apart.
+ * A widget shows it while its source is not connected; a page shows it where it needs a connection.
+ */
+export function ConnectionPrompt({ title, options, setupGuideUrl }: ConnectionPromptProps) {
+  return (
+    <div className={styles.connect}>
+      <p className={styles.prompt}>{title}</p>
+      <div className={styles.options}>
+        {setupGuideUrl && (
+          <Button
+            variant='outline'
+            href={setupGuideUrl}
+            target='_blank'
+            iconLeft='I082'
+            aria-label='Docs (opens in a new tab)'
+          >
+            Docs
+          </Button>
+        )}
+        {options.map((option) => (
+          <Button
+            key={option.label}
+            variant='outline'
+            iconLeft={option.icon}
+            disabled={!option.onConnect}
+            onClick={option.onConnect}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 interface WidgetProps {
   label: string
   /** A mark before the title, drawn as a button's icon is (L327). */
@@ -14,10 +58,7 @@ interface WidgetProps {
   /** A figure under the title at the page header's size, such as a period's total (L329). */
   figure?: string
   /** While the source is not connected, a centered prompt with one outline button per option (L321–325). */
-  connect?: {
-    title: string
-    options: readonly { label: string; icon: WidgetIcon; onConnect?: () => void }[]
-  }
+  connect?: Omit<ConnectionPromptProps, 'setupGuideUrl'>
   children?: ReactNode
 }
 
@@ -47,26 +88,7 @@ export function Widget({ label, icon, action, figure, connect, children }: Widge
         </div>
         {action && <div className={styles.action}>{action}</div>}
       </header>
-      {connect ? (
-        <div className={styles.connect} data-material='shell'>
-          <p className={styles.prompt}>{connect.title}</p>
-          <div className={styles.options}>
-            {connect.options.map((option) => (
-              <Button
-                key={option.label}
-                variant='outline'
-                iconLeft={option.icon}
-                disabled={!option.onConnect}
-                onClick={option.onConnect}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        children
-      )}
+      {connect ? <ConnectionPrompt title={connect.title} options={connect.options} /> : children}
     </section>
   )
 }

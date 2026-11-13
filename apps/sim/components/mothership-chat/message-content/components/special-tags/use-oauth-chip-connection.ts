@@ -157,7 +157,7 @@ export interface OAuthChipConnection {
   hasExistingCredential: boolean
   /** The credential list has loaded, so a click can capture a real baseline. */
   isReady: boolean
-  onConnectClick: (event: React.MouseEvent<HTMLAnchorElement>) => void
+  onConnectClick: (event: React.MouseEvent<HTMLElement>) => void
 }
 
 /**
@@ -482,7 +482,7 @@ export function useOAuthChipConnection({
    * completion returns through the app's loopback and refreshes credentials.
    */
   const onConnectClick = useCallback(
-    (event: React.MouseEvent<HTMLAnchorElement>) => {
+    (event: React.MouseEvent<HTMLElement>) => {
       if (!connectUrl || !isFetched || connectedFromAttempt) {
         event.preventDefault()
         return
@@ -559,8 +559,9 @@ export function useOAuthChipConnection({
         }
       }
 
-      event.currentTarget.href =
-        completeUrl ?? addOAuthChatAttemptToAuthorizeUrl(connectUrl, attempt.id)
+      const link = event.currentTarget
+      if (link instanceof HTMLAnchorElement)
+        link.href = completeUrl ?? addOAuthChatAttemptToAuthorizeUrl(connectUrl, attempt.id)
     },
     [
       baseProviderId,
