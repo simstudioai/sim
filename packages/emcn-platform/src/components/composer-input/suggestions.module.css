@@ -1,16 +1,15 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The @ and / list is the platform's one menu
+ * (L297): the same popup, rows and width as every other menu, anchored over the text. */
 .popup {
   composes: popup from "@sim/emcn/menu/popup.shared.module.css";
-  inline-size: min(var(--spacing-320), var(--available-width));
-  max-block-size: min(var(--container-sidebar), var(--available-height));
-}
-.detail {
-  max-inline-size: 36%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ui-secondary);
+  inline-size: min(var(--size-menu), var(--available-width));
+  max-block-size: min(var(--available-height), var(--container-440));
 }
 .empty {
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  color: var(--ui-secondary);
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }

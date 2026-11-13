@@ -86,8 +86,6 @@ const UNEXPORTED_VARIANT_OWNERS: ReasonedAllowlist = {
 const LOADING_COPY_OWNERS: ReasonedAllowlist = {
   '../../packages/emcn/src/components/scroll-area/load-more-footer.tsx':
     "The design owner's LoadMoreFooter (b5a30e9744) names a paged list's pending next page",
-  [`${PRODUCT_ROUTES}_components/composer/message-composer.tsx`]:
-    'The @ menu names its pending list, since the draft keeps focus and typing while it loads',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.tsx`]:
     "The document editor's save status reports a write, not a pending read",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx`]:
@@ -195,6 +193,8 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'One-time secret: Sim stores only a digest and cannot show the token again',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/teammates/_components/invite-teammates-modal/invite-teammates-modal.tsx#Email addresses`]:
     'Why invites are blocked, or the seat warning when invites exceed the open seats',
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/sim-chat/sim-chat-section.tsx#Sim Chat key`]:
+    'A one-time secret: the key is shown once, so the warning to copy it cannot live anywhere else',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal.tsx#API key`]:
     'One-time secret: the key is not shown again',
   [`${PRODUCT_ROUTES}_components/oauth-connect-modal/oauth-connect-modal.tsx#Environment`]:

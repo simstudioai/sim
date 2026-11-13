@@ -15,6 +15,12 @@ const SECTIONS: Record<ClientSettingsSectionKey, ComponentType<SettingsSectionPr
         '@/app/(product)/o/[organizationId]/settings/_components/sections/search-mcp/search-mcp-section'
       )
   ),
+  'sim-chat': dynamic(
+    () =>
+      import(
+        '@/app/(product)/o/[organizationId]/settings/_components/sections/sim-chat/sim-chat-section'
+      )
+  ),
   'knowledge-graphs': dynamic(
     () =>
       import(

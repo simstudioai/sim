@@ -63,11 +63,21 @@ The editor and execution engine run within your deployment. Configure these depe
 | --- | --- |
 | Knowledge bases | An OpenAI, Azure OpenAI, OpenRouter, or Gemini embedding key, or your own Ollama server. `KB_EMBEDDING_MODEL` selects the model (`text-embedding-3-small` by default); `EMBEDDING_OUTPUT_DIMS` selects the stored vector width. Use `ollama/<model>` and `OLLAMA_URL` for local embeddings. |
 | Agent blocks | A model provider key or a self-hosted compatible endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. |
-| Chat | `COPILOT_API_KEY` for the default Sim service. Set `NEXT_PUBLIC_CHAT_DISABLED=true` to hide Chat when it is not configured. |
+| Chat | `COPILOT_API_KEY` for the default Sim service; see [Connect Sim Chat](#connect-sim-chat). Set `NEXT_PUBLIC_CHAT_DISABLED=true` to hide Chat when it is not configured. |
 | OAuth integrations | Your provider app and credentials for each OAuth service you use. API-key integrations take keys in their blocks. |
 | Remote Function or Pi execution | An E2B or Daytona provider key and the appropriate immutable image. Function and Pi use separate images. |
 
 Plain JavaScript without `import` or `require` runs in isolated-vm within Node child workers in the app container. Python, Shell, imported JavaScript, custom Function Sandboxes, and file-path or sandbox execution require remote sandbox configuration. See [Sandboxes](/platform/self-hosting/sandboxes).
+
+## Connect Sim Chat
+
+Chat, the Sim Chat block, prompt jobs, and Inbox use Sim Chat, which needs a key from the hosted platform:
+
+1. Sign in at [sim.ai](https://sim.ai) and open **Settings › Sim Chat › API keys**.
+2. Select **Create key**, name it after the deployment, and copy the key. It is shown once.
+3. Set it on the deployment as `COPILOT_API_KEY` (with `NEXT_PUBLIC_CHAT_DISABLED=false` if setup hid Chat) and restart.
+
+Or run `bunx sim-setup` from the repository root: it opens the approval page in your browser, receives the key, and writes `COPILOT_API_KEY` for you. An agent setting up the deployment can follow the same steps. Delete a key in the same settings page to revoke it.
 
 ## Enterprise features
 

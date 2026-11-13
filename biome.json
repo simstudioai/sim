@@ -41,7 +41,8 @@
       "!apps/*/uploads",
       "!**/apps/sim/lib/execution/sandbox/bundles/*.cjs",
       "!**/test-results",
-      "!**/playwright-report"
+      "!**/playwright-report",
+      "!.claude/worktrees"
     ]
   },
   "formatter": {

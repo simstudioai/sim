@@ -210,6 +210,13 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Users', row: 'User management', terms: 'platform admin ban impersonate super user' },
   ],
   mothership: [{ label: 'Licenses', terms: 'platform admin byok environment overview' }],
+  'sim-chat': [
+    {
+      label: 'Sim Chat keys',
+      row: 'New key',
+      terms: 'copilot api key self host open source copilot_api_key',
+    },
+  ],
 }
 
 /** The URL key that names the row a search result brings into view on arrival. */

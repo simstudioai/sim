@@ -13,8 +13,6 @@ interface SuggestionItem {
   icon?: IconName
   providerId?: string
   workspaceName?: string
-  /** A keyboard shortcut, shown at the row's end as a menu shows one. */
-  shortcut?: string
 }
 
 interface ComposerSuggestionsProps {
@@ -35,7 +33,11 @@ interface ComposerSuggestionsProps {
   side?: 'top' | 'bottom'
 }
 
-/** A listbox controlled from a still-focused, multiline editor. */
+/**
+ * The @ and / menu (docs/platform-brief.md L297–299): a listbox controlled from the still-focused
+ * editor, anchored over its text, filtered by what is typed after the trigger, with the menu's rows,
+ * width and scroll fades. Rows carry an icon and a name only; nothing sits on their right.
+ */
 export function ComposerSuggestions({
   label,
   empty,
@@ -89,7 +91,7 @@ export function ComposerSuggestions({
               {items.map((item, index) => (
                 <Fragment key={`${item.group}:${item.workspaceName ?? ''}:${item.name}:${index}`}>
                   {grouped && item.group !== items[index - 1]?.group && (
-                    <div className={popup.heading} role='presentation' data-type='T052'>
+                    <div className={popup.heading} role='presentation'>
                       {item.group}
                     </div>
                   )}
@@ -99,7 +101,6 @@ export function ComposerSuggestions({
                     className={popup.item}
                     aria-selected={active === index}
                     data-highlighted={active === index ? '' : undefined}
-                    data-type='T060'
                     onMouseDown={(event) => event.preventDefault()}
                     onPointerMove={() => onHighlight(index)}
                     onClick={() => onSelect(index)}
@@ -110,21 +111,11 @@ export function ComposerSuggestions({
                       item.icon && <Icon name={item.icon} />
                     )}
                     <span className={popup.label}>{item.name}</span>
-                    {item.workspaceName && (
-                      <span className={styles.detail} data-type='T052'>
-                        {item.workspaceName}
-                      </span>
-                    )}
-                    {item.shortcut && (
-                      <kbd className={styles.detail} data-type='T052'>
-                        {item.shortcut}
-                      </kbd>
-                    )}
                   </div>
                 </Fragment>
               ))}
               {!items.length && (
-                <div role='status' className={styles.empty} data-type='T052'>
+                <div role='status' className={styles.empty}>
                   {empty}
                 </div>
               )}

@@ -10914,7 +10914,6 @@
                 ],
                 "name": ["‹string›"],
                 "providerId": ["‹string›"],
-                "shortcut": ["‹string›"],
                 "workspaceName": ["‹string›"]
               }
             },
@@ -11951,9 +11950,8 @@
         "viewport": "450d9e9b5d40"
       },
       "src/components/composer-input/suggestions.module.css": {
-        "detail": "ace57a321c93",
-        "empty": "1ab3c33d310a",
-        "popup": "c4b0789e0313"
+        "empty": "da0f244eefc9",
+        "popup": "9cee7eaf6c00"
       },
       "src/components/connection-prompt/connection-prompt.module.css": {
         "prompt": "b59453c12223",
@@ -11998,8 +11996,8 @@
       "src/components/composer-input/composer-input.module.css": "b9c69f540373",
       "src/components/composer-input/composer-input.tsx": "96ad08339f0b",
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",
-      "src/components/composer-input/suggestions.module.css": "38c16831e0b4",
-      "src/components/composer-input/suggestions.tsx": "37a1316e7c79",
+      "src/components/composer-input/suggestions.module.css": "9009bec2c246",
+      "src/components/composer-input/suggestions.tsx": "cfde9906b5f3",
       "src/components/connection-prompt/connection-prompt.module.css": "bc317c5d580a",
       "src/components/connection-prompt/connection-prompt.tsx": "138b387b7515",
       "src/components/destination-tabs/destination-tabs.module.css": "5ba614835e8b",

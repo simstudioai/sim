@@ -170,6 +170,17 @@ const LIVE_SETTINGS = [
     ],
   },
   {
+    label: 'Sim Chat',
+    items: [
+      {
+        key: 'sim-chat',
+        title: 'API keys',
+        icon: 'I137',
+        description: 'Mint the keys your self-hosted Sim uses to reach Sim Chat',
+      },
+    ],
+  },
+  {
     label: 'Platform',
     items: [
       {
@@ -221,6 +232,7 @@ export function previewSettingsSections(
         key === 'browser' ||
         key === 'terminal' ||
         key === 'self-host' ||
+        key === 'sim-chat' ||
         key === 'links'
       )
         return false
@@ -240,6 +252,8 @@ export function previewSettingsSections(
 function isVisible(entry: LiveSetting, organization: PlatformOrganization): boolean {
   if ('desktop' in entry || entry.key === 'keyboard-shortcuts') return true
   if (entry.key === 'self-host') return !organization.deployment.hosted
+  // Sim Chat keys are minted by the hosted platform for any self-hosted deployment (L43).
+  if (entry.key === 'sim-chat') return organization.deployment.hosted
   if (entry.key === 'links') return organization.navFlags.simLinks
   const platformOnly = entry.key === 'admin' || entry.key === 'mothership'
   return (

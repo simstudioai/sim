@@ -67,6 +67,7 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionKey, SettingsSectionEntry>
     ),
   },
   'search-mcp': {},
+  'sim-chat': {},
   'search-slack': {
     Section: dynamic(
       () =>

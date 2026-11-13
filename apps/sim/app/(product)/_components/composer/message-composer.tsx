@@ -101,13 +101,7 @@ export function MessageComposer({
         <ComposerSuggestions
           id={refs.listId}
           label={refs.trigger.prefix === '/' ? 'Skills and MCP servers' : 'Workspace resources'}
-          empty={
-            refs.loading
-              ? 'Loading…'
-              : refs.trigger.prefix === '/'
-                ? 'No skills or MCP servers'
-                : 'No results'
-          }
+          empty={refs.trigger.prefix === '/' ? 'No skills or MCP servers' : 'No matching resources'}
           grouped={refs.trigger.prefix === '@'}
           items={refs.rows}
           active={refs.active}
