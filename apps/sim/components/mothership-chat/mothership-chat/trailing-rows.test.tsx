@@ -55,9 +55,11 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
-  /* The virtualizer renders nothing into a viewport with no size. */
+  /* The virtualizer renders nothing into a viewport with no size; it reads the client box. */
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2_000)
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(2_000)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
   onSubmit.mockReset()
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   container = document.createElement('div')
@@ -81,7 +83,6 @@ async function renderChat(messages: ChatMessage[], isSending: boolean) {
             'workflow-tests': false,
             'mothership-model-selector': false,
             'mothership-plan-mode': false,
-            'mothership-computer-use': false,
           }}
         >
           <MothershipChat

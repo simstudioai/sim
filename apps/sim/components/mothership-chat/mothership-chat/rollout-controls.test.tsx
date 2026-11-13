@@ -59,7 +59,6 @@ async function render(advanced: boolean, workspaceId?: string) {
             'workflow-tests': false,
             'mothership-model-selector': advanced,
             'mothership-plan-mode': true,
-            'mothership-computer-use': false,
           }}
         >
           <MothershipChat

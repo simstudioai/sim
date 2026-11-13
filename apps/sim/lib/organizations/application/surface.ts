@@ -7,7 +7,6 @@ import { eq } from 'drizzle-orm'
 import type { OrganizationSurfaceResponse } from '@/lib/api/contracts/organization'
 import { canUseBenchmarks } from '@/lib/benchmarks/config'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
-import { isComputerUseAvailable } from '@/lib/computer-use/availability.server'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import {
   authorizeOrganizationOperation,
@@ -53,7 +52,6 @@ async function resolveOrganizationSurfaceFlags(organizationId: string, userId: s
     modelSelectorEnabled,
     dashboardsEnabled,
     benchmarkEnabled,
-    computerUseEnabled,
     workflowTestsEnabled,
     changelogEnabled,
     projectsEnabled,
@@ -65,7 +63,6 @@ async function resolveOrganizationSurfaceFlags(organizationId: string, userId: s
       logger.warn('Could not resolve benchmark navigation access')
       return false
     }),
-    isComputerUseAvailable(organizationId),
     isWorkflowTestsEnabled(organizationId),
     isChangelogEnabled(organizationId),
     isProjectsEnabled(),
@@ -78,7 +75,6 @@ async function resolveOrganizationSurfaceFlags(organizationId: string, userId: s
       'workflow-tests': workflowTestsEnabled,
       changelog: changelogEnabled,
       'mothership-model-selector': modelSelectorEnabled,
-      'mothership-computer-use': computerUseEnabled,
       'mothership-plan-mode': benchmarkEnabled,
       'mothership-memory-spaces': benchmarkEnabled,
       projects: projectsEnabled,

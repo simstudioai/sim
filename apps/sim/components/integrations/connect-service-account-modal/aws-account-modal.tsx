@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn-legacy'
 import {
   KeylessTrustFields,
-  keylessSubjectFields,
+  keylessConfigFields,
   useKeylessSetup,
   useSavedConnectionSubmit,
 } from '@/components/integrations/connect-service-account-modal/keyless-connection'
@@ -104,7 +104,7 @@ function AwsAccountForm({
 
   const buildConfig = (): Record<string, unknown> => {
     if (authType === 'oidc_role') {
-      return { authType, roleArn: roleArn.trim(), ...keylessSubjectFields(keyless) }
+      return { authType, roleArn: roleArn.trim(), ...keylessConfigFields(keyless) }
     }
     const keys = { accessKeyId: accessKeyId.trim(), secretAccessKey }
     if (authType === 'assume_role') {
@@ -119,8 +119,8 @@ function AwsAccountForm({
   }
 
   const trustPolicy =
-    authType === 'oidc_role' && keyless.trust?.audience
-      ? buildAwsTrustPolicy({ ...keyless.trust, audience: keyless.trust.audience }, roleArn)
+    authType === 'oidc_role' && keyless.trust && keyless.audience
+      ? buildAwsTrustPolicy({ ...keyless.trust, audience: keyless.audience }, roleArn)
       : null
   const action = credentialId ? 'Reconnect' : 'Add'
   const authOptions = [
@@ -151,7 +151,12 @@ function AwsAccountForm({
           hint={AUTH_TYPE_HINTS[authType]}
         />
 
-        {authType === 'oidc_role' && <KeylessTrustFields setup={keyless} />}
+        {authType === 'oidc_role' && (
+          <KeylessTrustFields
+            setup={keyless}
+            audienceHint='The IAM identity provider must list it as an audience.'
+          />
+        )}
 
         {needsKeys && (
           <>
@@ -218,7 +223,7 @@ function AwsAccountForm({
           <ChipModalField
             type='custom'
             title='Role trust policy'
-            hint='Enter the Role ARN first; the policy fills in its account ID. Add the issuer and audience above as an IAM identity provider (once per AWS account), set this as the role’s trust policy, then grant the role the permissions your workflows need.'
+            hint='Enter the Role ARN first; the policy fills in its account ID. Add the issuer above and the policy’s aud value as an IAM identity provider audience (once per AWS account; if the provider exists, add the audience to it), set this as the role’s trust policy, then grant the role the permissions your workflows need.'
           >
             {(aria) => (
               <ChipTextarea

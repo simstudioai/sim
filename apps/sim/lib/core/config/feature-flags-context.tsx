@@ -8,7 +8,6 @@ export interface WorkspaceFeatureFlags {
   'workflow-tests': boolean
   'mothership-model-selector': boolean
   'mothership-plan-mode': boolean
-  'mothership-computer-use'?: boolean
   'platform-preview'?: boolean
 }
 

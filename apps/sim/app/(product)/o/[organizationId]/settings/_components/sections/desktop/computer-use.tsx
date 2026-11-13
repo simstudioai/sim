@@ -45,8 +45,8 @@ const PERMISSIONS = [
 ] as const
 
 /**
- * The running Computer Use action, with Stop. It shows even after rollout or device access is
- * revoked, so an action can always be stopped.
+ * The running Computer Use action, with Stop. It shows even after the permission group or device
+ * access revokes Computer Use, so an action can always be stopped.
  */
 export function ComputerUseActivity({
   activeAction,
@@ -82,17 +82,30 @@ export function ComputerUseActivity({
 }
 
 interface ComputerUseSettingsProps {
-  /** The `mothership-computer-use` rollout. */
-  enabled: boolean
+  /** Whether the organization's permission group allows Computer Use (`computer_use.use`). */
+  allowed: boolean
   computerUse: ComputerUseState
 }
 
-/** Computer Use on this Mac: the switch, the permissions it needs and the apps it may drive. */
-export function ComputerUseSettings({ enabled, computerUse }: ComputerUseSettingsProps) {
+/** What the main switch covers, by the shell's per-app approval mode (`undefined` on older shells). */
+function computerUseDescription(askForApps: boolean | undefined): string {
+  if (askForApps === undefined) return 'Off by default; each app asks for your approval first'
+  return askForApps
+    ? 'Asks before each new app; never terminals, scripting apps, password managers, System Settings or Sim'
+    : 'Any app except terminals, scripting apps, password managers, System Settings and Sim'
+}
+
+/**
+ * Computer Use on this Mac: the switch, the permissions it needs, optional per-app approval and the
+ * apps it may drive. The device controls mount only once the permission group allows them, so
+ * their effects never call the native helper for a restricted member.
+ */
+export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSettingsProps) {
   const { status, activeAction, setStatus, refresh, error } = computerUse
   const bridge = getDesktopBridge()?.computerUse
-  const shown = Boolean(bridge && enabled && status?.supported !== false)
-  const apps = useApprovedApps(activeAction?.appName ?? null, shown)
+  const shown = Boolean(bridge && allowed && status?.supported !== false)
+  const askForApps = status?.askForApps
+  const apps = useApprovedApps(activeAction?.appName ?? null, shown && askForApps !== false)
   const revoke = useRevokeApp()
   const [pending, setPending] = useState(false)
 
@@ -108,13 +121,14 @@ export function ComputerUseSettings({ enabled, computerUse }: ComputerUseSetting
   }
 
   if (!bridge || !shown) return null
-  const approved = apps.data ?? []
+  const approved = askForApps === false ? [] : (apps.data ?? [])
+  const setAskForApps = bridge.setAskForApps
   return (
     <>
       <SettingsSection title='Computer use'>
         <SwitchRow
           label='Let Chat use Mac apps'
-          description='Off by default; each app asks for your approval first'
+          description={computerUseDescription(askForApps)}
           checked={status?.enabled ?? false}
           disabled={pending || !status}
           onCheckedChange={(checked) =>
@@ -127,30 +141,44 @@ export function ComputerUseSettings({ enabled, computerUse }: ComputerUseSetting
             onRetry={() => void refresh()}
           />
         )}
-        {PERMISSIONS.map((permission) => (
-          <SettingsRow
-            key={permission.key}
-            label={permission.label}
-            description={permission.description}
-          >
-            {status?.permissions[permission.key] ? (
-              <StatusTag label='Allowed' intent='success' />
-            ) : (
-              <Button
-                size='sm'
-                aria-label={`Open System Settings for ${permission.label}`}
-                disabled={pending || !status?.enabled}
-                onClick={() =>
-                  void update(async () => setStatus(await bridge.requestPermission(permission.key)))
-                }
-              >
-                Open System Settings
-              </Button>
-            )}
-          </SettingsRow>
-        ))}
+        {status?.enabled &&
+          PERMISSIONS.map((permission) => (
+            <SettingsRow
+              key={permission.key}
+              label={permission.label}
+              description={permission.description}
+            >
+              {status.permissions[permission.key] ? (
+                <StatusTag label='Allowed' intent='success' />
+              ) : (
+                <Button
+                  size='sm'
+                  aria-label={`Open System Settings for ${permission.label}`}
+                  disabled={pending}
+                  onClick={() =>
+                    void update(async () =>
+                      setStatus(await bridge.requestPermission(permission.key))
+                    )
+                  }
+                >
+                  Open System Settings
+                </Button>
+              )}
+            </SettingsRow>
+          ))}
+        {status?.enabled && setAskForApps && askForApps !== undefined && (
+          <SwitchRow
+            label='Ask before using a new app'
+            description='Approve each app the first time Chat uses it'
+            checked={askForApps}
+            disabled={pending}
+            onCheckedChange={(checked) =>
+              void update(async () => setStatus(await setAskForApps(checked)))
+            }
+          />
+        )}
       </SettingsSection>
-      {apps.isError && (
+      {askForApps !== false && apps.isError && (
         <FailureNotice
           message='Could not load approved apps'
           retrying={apps.isFetching}

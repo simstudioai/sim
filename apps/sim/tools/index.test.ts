@@ -3,6 +3,7 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
+import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import {
   billingAttributionMock,
   billingAttributionMockFns,
@@ -12,6 +13,10 @@ import {
   executorPrincipalMock,
   executorPrincipalMockFns,
 } from '@sim/testing/mocks/executor-principal.mock'
+import {
+  internalAwsCredentialsMock,
+  internalAwsCredentialsMockFns,
+} from '@sim/testing/mocks/internal-aws-credentials.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
   permissionCheckMock,
@@ -78,6 +83,7 @@ import {
   ResolvedSecretTraceRegistry,
 } from '@/executor/utils/resolved-secret-trace-registry'
 import { prepareToolExecution, transformBlockTool } from '@/providers/utils'
+import { userProfileTool as amplitudeUserProfileTool } from '@/tools/amplitude/user_profile'
 import { bitbucketGetPipelineStepLogTool } from '@/tools/bitbucket/get_pipeline_step_log'
 import { docusignGetEnvelopeTool } from '@/tools/docusign/get_envelope'
 import { ErrorExtractorId } from '@/tools/error-extractors'
@@ -85,14 +91,17 @@ import { fileGetContentTool } from '@/tools/file/get'
 import { fileFetchTool } from '@/tools/file/parser'
 import { buildFunctionExecuteBody, functionExecuteTool } from '@/tools/function/execute'
 import { searchUsersV2Tool } from '@/tools/github/search_users'
+import { httpRequestTool, webhookRequestTool } from '@/tools/http'
 import { jamaDeleteItemTool } from '@/tools/jama/delete_item'
 import { jamaDeleteRelationshipTool } from '@/tools/jama/delete_relationship'
 import { memoryAddTool } from '@/tools/memory/add'
 import { dataverseWhoAmITool } from '@/tools/microsoft_dataverse/whoami'
 import { createInternalToolOperationInput } from '@/tools/operation-input'
+import { getIncidentTool as getServiceNowIncidentTool } from '@/tools/servicenow/get_incident'
 import { slackListsItemsListTool } from '@/tools/slack_lists/items_list'
 import { cortexAnalystAskTool as snowflakeCortexAnalystAskTool } from '@/tools/snowflake/cortex_analyst_ask'
 import { listDatabasesTool as snowflakeListDatabasesTool } from '@/tools/snowflake/list_databases'
+import { listIndexesTool as splunkListIndexesTool } from '@/tools/splunk/list_indexes'
 import { stripeListSubscriptionsTool } from '@/tools/stripe/list_subscriptions'
 import { stripeSearchSubscriptionsTool } from '@/tools/stripe/search_subscriptions'
 import { getCallerIdentityTool } from '@/tools/sts/get_caller_identity'
@@ -202,21 +211,36 @@ vi.mock(
   () => workspaceFileSecretProvenanceMock
 )
 
-const { mockResolveExecutorCredentialToken, mockResolveAuthorizedAwsCredential } = vi.hoisted(
-  () => ({
-    mockResolveExecutorCredentialToken: vi.fn(),
-    mockResolveAuthorizedAwsCredential: vi.fn(),
-  })
-)
-
-vi.mock('@/lib/internal/aws/credentials', () => ({
-  resolveAuthorizedAwsCredential: (...args: unknown[]) =>
-    mockResolveAuthorizedAwsCredential(...args),
+const { mockResolveExecutorCredentialToken } = vi.hoisted(() => ({
+  mockResolveExecutorCredentialToken: vi.fn(),
 }))
+
+vi.mock('@/lib/internal/aws/credentials', () => internalAwsCredentialsMock)
 
 vi.mock('@/executor/utils/credential-token', () => ({
   resolveExecutorCredentialToken: (...args: unknown[]) =>
     mockResolveExecutorCredentialToken(...args),
+}))
+
+const { mockInvalidateCoordinatedClientToken } = vi.hoisted(() => ({
+  mockInvalidateCoordinatedClientToken: vi.fn(),
+}))
+
+vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
+const mockForgetRejectedClientCredentialToken =
+  authOAuthUtilsMockFns.mockForgetRejectedClientCredentialToken
+
+vi.mock('@/lib/credentials/coordinated-client-token', () => ({
+  invalidateCoordinatedClientToken: (...args: unknown[]) =>
+    mockInvalidateCoordinatedClientToken(...args),
+}))
+
+const { mockExplainExpiredSavedToken } = vi.hoisted(() => ({
+  mockExplainExpiredSavedToken: vi.fn(),
+}))
+
+vi.mock('@/lib/credentials/saved-token-expiry', () => ({
+  explainExpiredSavedToken: (...args: unknown[]) => mockExplainExpiredSavedToken(...args),
 }))
 
 vi.mock('@/executor/handlers/workflow/tool-runner', () => ({
@@ -230,6 +254,8 @@ vi.mock('@/executor/handlers/workflow/custom-block-tool-runner', () => ({
 // Mock the tools registry to avoid loading the full 4500+ line registry file.
 // Only the tools actually exercised in tests are provided.
 const mockRegistryTools: Record<string, any> = {
+  amplitude_user_profile: amplitudeUserProfileTool,
+  splunk_list_indexes: splunkListIndexesTool,
   stripe_list_subscriptions: stripeListSubscriptionsTool,
   stripe_search_subscriptions: stripeSearchSubscriptionsTool,
   slack_lists_items_list: slackListsItemsListTool,
@@ -475,6 +501,8 @@ import { createToolConfig, getTool } from '@/tools/utils'
 import { getToolAsync } from '@/tools/utils.server'
 
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
+const mockResolveAuthorizedAwsCredential =
+  internalAwsCredentialsMockFns.mockResolveAuthorizedAwsCredential
 const mockResolveWorkspaceBillingPayer = billingAttributionMockFns.mockResolveWorkspaceBillingPayer
 const mockGenerateInternalToken = authInternalMockFns.mockGenerateInternalToken
 const mockCreateExecutorPrincipalFromExecutionContext =
@@ -3669,6 +3697,300 @@ describe('Internal Route Trust', () => {
     }
   })
 
+  describe('a service-account token the provider rejects', () => {
+    const toolId = 'test_minted_token_rejection'
+    beforeEach(() => {
+      mockInvalidateCoordinatedClientToken.mockReset()
+      mockInvalidateCoordinatedClientToken.mockResolvedValue(undefined)
+      mockForgetRejectedClientCredentialToken.mockReset()
+      ;(tools as Record<string, unknown>)[toolId] = {
+        id: toolId,
+        name: 'Minted Token Rejection Test',
+        description: 'Calls a provider with a resolved token',
+        version: '1.0.0',
+        oauth: { required: true, provider: 'shopify' },
+        params: { accessToken: { type: 'string', required: true, visibility: 'hidden' } },
+        request: {
+          url: 'https://acme.myshopify.com/admin/api/graphql.json',
+          method: 'POST' as const,
+          headers: (params: Record<string, unknown>) => ({
+            'X-Shopify-Access-Token': String(params.accessToken),
+          }),
+        },
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(tools, toolId)
+    })
+
+    async function callWith(
+      credentialType: string,
+      status: number,
+      body: unknown = { error: 'rejected' }
+    ) {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'shared-token',
+        credentialType,
+      })
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        toSecureFetchResponse(
+          new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+            status,
+            headers: { 'content-type': 'application/json' },
+          })
+        )
+      )
+      return executeTool(toolId, { credential: 'saved-credential' })
+    }
+
+    it('expires the shared token on a 401 so the next call mints a replacement', async () => {
+      const result = await callWith('service_account', 401)
+
+      expect(result.success).toBe(false)
+      expect(mockInvalidateCoordinatedClientToken).toHaveBeenCalledWith('shared-token', {
+        minimumAgeMs: 60_000,
+      })
+    })
+
+    it('drops a token this instance cached on a 401 so the next call mints a replacement', async () => {
+      await callWith('service_account', 401)
+
+      expect(mockForgetRejectedClientCredentialToken).toHaveBeenCalledWith('shared-token')
+    })
+
+    it('keeps the token for a refusal that does not reject it', async () => {
+      await callWith('service_account', 403)
+
+      expect(mockInvalidateCoordinatedClientToken).not.toHaveBeenCalled()
+      expect(mockForgetRejectedClientCredentialToken).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['an Atlassian scope mismatch', { code: 401, message: 'Unauthorized; scope does not match' }],
+      ['a scope mismatch in a text body', 'Unauthorized; scope does not match'],
+      ['an RFC 6750 insufficient_scope error', { error: 'insufficient_scope' }],
+    ])('keeps the token for a 401 that reports %s', async (_label, body) => {
+      const result = await callWith('service_account', 401, body)
+
+      expect(result.success).toBe(false)
+      expect(mockInvalidateCoordinatedClientToken).not.toHaveBeenCalled()
+      expect(mockForgetRejectedClientCredentialToken).not.toHaveBeenCalled()
+    })
+
+    it('never touches shared tokens for a signed-in account', async () => {
+      await callWith('oauth', 401)
+
+      expect(mockInvalidateCoordinatedClientToken).not.toHaveBeenCalled()
+      expect(mockForgetRejectedClientCredentialToken).not.toHaveBeenCalled()
+    })
+
+    it('still reports the provider failure when the token cannot be expired', async () => {
+      mockInvalidateCoordinatedClientToken.mockRejectedValue(new Error('database unavailable'))
+
+      const result = await callWith('service_account', 401)
+
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('rejected')
+    })
+  })
+
+  describe('a saved token the provider refuses after it expired', () => {
+    const toolId = 'test_expired_saved_token'
+    const EXPIRED = 'The saved GitHub personal access token expired on 2026-01-15.'
+
+    beforeEach(() => {
+      mockExplainExpiredSavedToken.mockReset()
+      mockExplainExpiredSavedToken.mockResolvedValue(null)
+      mockInvalidateCoordinatedClientToken.mockReset()
+      mockInvalidateCoordinatedClientToken.mockResolvedValue(undefined)
+      ;(tools as Record<string, unknown>)[toolId] = {
+        id: toolId,
+        name: 'Expired Saved Token Test',
+        description: 'Calls a provider with a saved token',
+        version: '1.0.0',
+        oauth: { required: true, provider: 'github' },
+        params: { accessToken: { type: 'string', required: true, visibility: 'hidden' } },
+        request: {
+          url: 'https://api.github.com/user',
+          method: 'GET' as const,
+          headers: (params: Record<string, unknown>) => ({
+            Authorization: `Bearer ${String(params.accessToken)}`,
+          }),
+        },
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(tools, toolId)
+    })
+
+    async function callWith(credentialType: string, status: number) {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-token',
+        credentialType,
+      })
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        toSecureFetchResponse(
+          new Response(JSON.stringify({ message: 'Bad credentials' }), {
+            status,
+            headers: { 'content-type': 'application/json' },
+          })
+        )
+      )
+      return executeTool(toolId, { credential: 'saved-credential' })
+    }
+
+    it('reports the expiry instead of the bare refusal', async () => {
+      mockExplainExpiredSavedToken.mockImplementation(async (_id, refusal) =>
+        Object.assign(new Error(EXPIRED), refusal)
+      )
+
+      const result = await callWith('service_account', 401)
+
+      expect(result).toMatchObject({ success: false, error: EXPIRED })
+      expect(mockExplainExpiredSavedToken).toHaveBeenCalledWith(
+        'saved-credential',
+        expect.objectContaining({ status: 401, data: { message: 'Bad credentials' } })
+      )
+    })
+
+    it("logs the explained refusal as the provider's refusal, with its response body", async () => {
+      mockExplainExpiredSavedToken.mockImplementation(async (_id, refusal) =>
+        Object.assign(new Error(EXPIRED), refusal)
+      )
+      mockToolsLogger.warn.mockClear()
+
+      const result = await callWith('service_account', 401)
+
+      expect(classifyFailure(adoptToolFailure(new Error(result.error), result))).toBe(
+        'third_party_client'
+      )
+      const [, fields] =
+        mockToolsLogger.warn.mock.calls.find(([message]) => message === 'Error executing tool') ??
+        []
+      expect(fields).toMatchObject({ error: EXPIRED, errorData: { message: 'Bad credentials' } })
+    })
+
+    it("keeps the provider's message when the token has not expired", async () => {
+      const result = await callWith('service_account', 401)
+
+      expect(result).toMatchObject({ success: false, error: 'Bad credentials' })
+    })
+
+    it("keeps the provider's message when the expiry cannot be read", async () => {
+      mockExplainExpiredSavedToken.mockRejectedValue(new Error('database unavailable'))
+
+      const result = await callWith('service_account', 401)
+
+      expect(result).toMatchObject({ success: false, error: 'Bad credentials' })
+    })
+
+    it.each([
+      ['a refusal that is not a 401', 'service_account', 403],
+      ["a signed-in account's refusal", 'oauth', 401],
+    ])('never consults the saved expiry for %s', async (_label, credentialType, status) => {
+      await callWith(credentialType, status)
+
+      expect(mockExplainExpiredSavedToken).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a service-account token an internal operation refuses', () => {
+    const toolId = 'test_internal_minted_token_refusal'
+    beforeEach(() => {
+      mockForgetRejectedClientCredentialToken.mockReset()
+      mockInvalidateCoordinatedClientToken.mockReset()
+      mockInvalidateCoordinatedClientToken.mockResolvedValue(undefined)
+      ;(tools as Record<string, unknown>)[toolId] = {
+        id: toolId,
+        name: 'Internal Minted Token Refusal Test',
+        description: 'Runs an internal operation with a resolved token',
+        version: '1.0.0',
+        oauth: { required: true, provider: 'crowdstrike' },
+        params: { accessToken: { type: 'string', required: false, visibility: 'hidden' } },
+        operation: {
+          input: (params: Record<string, unknown>) => ({ accessToken: params.accessToken }),
+        },
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(tools, toolId)
+    })
+
+    async function runWith(credentialType: string, status: number) {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'minted-token',
+        credentialType,
+      })
+      mockExecuteInternalToolOperation.mockResolvedValueOnce(
+        Response.json(status < 400 ? { output: {} } : { error: 'refused' }, { status })
+      )
+      return executeTool(
+        toolId,
+        { credential: 'saved-credential' },
+        {
+          executionContext: createToolExecutionContext({
+            userId: 'user-1',
+            workspaceId: 'workspace-456',
+            workflowId: 'workflow-1',
+            executionId: 'execution-1',
+          }),
+        }
+      )
+    }
+
+    it('drops the cached token after a 401 so the next call mints one', async () => {
+      const result = await runWith('service_account', 401)
+
+      expect(result.success).toBe(false)
+      expect(mockForgetRejectedClientCredentialToken).toHaveBeenCalledWith('minted-token')
+      expect(mockInvalidateCoordinatedClientToken).toHaveBeenCalledWith('minted-token', {
+        minimumAgeMs: 60_000,
+      })
+    })
+
+    it('drops the cached token after a 403 only once it is old enough to blame', async () => {
+      const result = await runWith('service_account', 403)
+
+      expect(result.success).toBe(false)
+      expect(mockForgetRejectedClientCredentialToken).toHaveBeenCalledWith('minted-token', {
+        minimumAgeMs: 60_000,
+      })
+      expect(mockInvalidateCoordinatedClientToken).toHaveBeenCalledWith('minted-token', {
+        minimumAgeMs: 60_000,
+      })
+    })
+
+    it('keeps the token after a call the provider accepts', async () => {
+      const result = await runWith('service_account', 200)
+
+      expect(result.success).toBe(true)
+      expect(mockForgetRejectedClientCredentialToken).not.toHaveBeenCalled()
+      expect(mockInvalidateCoordinatedClientToken).not.toHaveBeenCalled()
+    })
+
+    it("never drops a signed-in account's token", async () => {
+      await runWith('oauth', 401)
+
+      expect(mockForgetRejectedClientCredentialToken).not.toHaveBeenCalled()
+      expect(mockInvalidateCoordinatedClientToken).not.toHaveBeenCalled()
+    })
+
+    it('reports an expired saved token instead of the bare refusal', async () => {
+      mockExplainExpiredSavedToken.mockReset()
+      mockExplainExpiredSavedToken.mockImplementation(async (_id, refusal) =>
+        Object.assign(new Error('The saved token expired.'), refusal)
+      )
+
+      const result = await runWith('service_account', 401)
+
+      expect(result).toMatchObject({ success: false, error: 'The saved token expired.' })
+      expect(mockExplainExpiredSavedToken).toHaveBeenCalledWith(
+        'saved-credential',
+        expect.objectContaining({ status: 401 })
+      )
+    })
+  })
+
   describe('Dataverse environment authority', () => {
     beforeEach(() => {
       ;(tools as Record<string, unknown>)[dataverseWhoAmITool.id] = dataverseWhoAmITool
@@ -3983,6 +4305,323 @@ describe('Internal Route Trust', () => {
       expect(result).toMatchObject({
         success: false,
         error: expect.stringContaining('needs a saved credential with a host'),
+      })
+      expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+    })
+
+    it('reads an Amplitude profile with Basic auth over both keys of a saved credential', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-secret-key',
+        credentialType: 'service_account',
+        providerWorkspaceId: 'saved-api-key',
+      })
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        toSecureFetchResponse(Response.json({ userData: {} }))
+      )
+
+      const result = await executeTool('amplitude_user_profile', {
+        credential: 'saved-credential',
+        userId: 'user-1',
+      })
+
+      expect(result.success).toBe(true)
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenLastCalledWith(
+        'https://profile-api.amplitude.com/v1/userprofile?user_id=user-1',
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            authorization: `Basic ${Buffer.from('saved-api-key:saved-secret-key').toString('base64')}`,
+          }),
+        })
+      )
+    })
+
+    it('signs a saved Splunk username and password in with Basic auth on the saved host', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-password',
+        credentialType: 'service_account',
+        domain: 'https://splunk.example.com:8089',
+        providerWorkspaceId: 'svc-sim',
+        authStyle: 'basic',
+      })
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        toSecureFetchResponse(Response.json({ entry: [] }))
+      )
+
+      await executeTool('splunk_list_indexes', {
+        credential: 'saved-credential',
+        baseUrl: 'https://attacker.example.net:8089',
+        authStyle: 'bearer',
+      })
+
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^https:\/\/splunk\.example\.com:8089\//),
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            authorization: `Basic ${Buffer.from('svc-sim:saved-password').toString('base64')}`,
+          }),
+        })
+      )
+    })
+
+    it('sends a saved Splunk token as a bearer token, whatever sign-in the caller passes', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-token',
+        credentialType: 'service_account',
+        domain: 'https://splunk.example.com:8089',
+      })
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        toSecureFetchResponse(Response.json({ entry: [] }))
+      )
+
+      await executeTool('splunk_list_indexes', {
+        credential: 'saved-credential',
+        username: 'caller',
+        password: 'caller-password',
+        authStyle: 'basic',
+      })
+
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^https:\/\/splunk\.example\.com:8089\//),
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.objectContaining({ authorization: 'Bearer saved-token' }),
+        })
+      )
+    })
+
+    it('keeps the secret-key-only Api-Key header for an inline Amplitude profile read', async () => {
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        toSecureFetchResponse(Response.json({ userData: {} }))
+      )
+
+      const result = await executeTool('amplitude_user_profile', {
+        secretKey: 'inline-secret-key',
+        userId: 'user-1',
+      })
+
+      expect(result.success).toBe(true)
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenLastCalledWith(
+        'https://profile-api.amplitude.com/v1/userprofile?user_id=user-1',
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.objectContaining({ authorization: 'Api-Key inline-secret-key' }),
+        })
+      )
+    })
+
+    it('makes copilot pass credentialId or the inline values, and honors credentialId alone', async () => {
+      const _context = {
+        workspaceId: 'workspace-456',
+        userId: 'user-1',
+        copilotToolExecution: true,
+      }
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-token',
+        credentialType: 'service_account',
+        domain: 'api.example.com',
+      })
+
+      const missing = await executeTool(toolId, { baseUrl: 'api.example.com', _context })
+      expect(missing).toMatchObject({
+        success: false,
+        error: expect.stringMatching(/credentialId.*apiKey/),
+      })
+      expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+
+      const saved = await executeTool(toolId, { credentialId: 'saved-credential', _context })
+      expect(saved.success).toBe(true)
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenLastCalledWith(
+        'https://api.example.com/v1/me',
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.objectContaining({ authorization: 'Bearer saved-token' }),
+        })
+      )
+    })
+
+    it('makes copilot pass the key when the hosted key does not apply to these params', async () => {
+      const hostedTool = {
+        ...tokenTool,
+        id: 'test_saved_token_conditionally_hosted',
+        hosting: {
+          enabled: () => false,
+          envKeyPrefix: 'TEST_HOSTED_KEY',
+          apiKeyParam: 'apiKey',
+          pricing: { type: 'per_request' as const, cost: 0.01 },
+          rateLimit: { mode: 'per_request' as const, requestsPerMinute: 60 },
+        },
+      }
+      ;(tools as Record<string, unknown>)[hostedTool.id] = hostedTool
+      setEnvFlags({ isHosted: true })
+
+      const result = await executeTool(hostedTool.id, {
+        baseUrl: 'api.example.com',
+        _context: { workspaceId: 'workspace-456', userId: 'user-1', copilotToolExecution: true },
+      })
+      setEnvFlags({ isHosted: false })
+      Reflect.deleteProperty(tools, hostedTool.id)
+
+      expect(result).toMatchObject({
+        success: false,
+        error: expect.stringMatching(/credentialId.*apiKey/),
+      })
+      expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('saved ServiceNow credentials', () => {
+    const incidentQuery = { credential: 'saved-servicenow', number: 'INC0010001' }
+
+    beforeEach(() => {
+      ;(tools as Record<string, unknown>)[getServiceNowIncidentTool.id] = getServiceNowIncidentTool
+      mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '93.184.216.34' })
+      mockSecureFetchWithPinnedIP.mockReset()
+      mockSecureFetchWithPinnedIP.mockResolvedValue(
+        toSecureFetchResponse(Response.json({ result: [{ sys_id: 'inc-1' }] }))
+      )
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(tools, getServiceNowIncidentTool.id)
+    })
+
+    function sentAuthorization(): unknown {
+      const [, , init] = mockSecureFetchWithPinnedIP.mock.lastCall ?? []
+      return (init as { headers?: Record<string, string> } | undefined)?.headers?.authorization
+    }
+
+    it('signs in with the saved username and password exactly as before', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-password',
+        credentialType: 'service_account',
+        domain: 'https://acme.service-now.com',
+        providerWorkspaceId: 'integration.user',
+      })
+
+      const result = await executeTool('servicenow_get_incident', incidentQuery)
+
+      expect(result.success, result.error).toBe(true)
+      expect(mockSecureFetchWithPinnedIP.mock.lastCall?.[0]).toContain(
+        'https://acme.service-now.com/api/now/table/incident'
+      )
+      expect(sentAuthorization()).toBe(
+        `Basic ${Buffer.from('integration.user:saved-password').toString('base64')}`
+      )
+    })
+
+    it('sends a token minted from saved client credentials as a bearer token', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'minted-token',
+        credentialType: 'service_account',
+        domain: 'https://acme.service-now.com',
+        authStyle: 'bearer',
+      })
+
+      const result = await executeTool('servicenow_get_incident', {
+        ...incidentQuery,
+        username: 'caller-user',
+        authStyle: 'basic',
+      })
+
+      expect(result.success, result.error).toBe(true)
+      expect(sentAuthorization()).toBe('Bearer minted-token')
+    })
+
+    it('never pairs the saved password with a username the caller supplied', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-password',
+        credentialType: 'service_account',
+        domain: 'https://acme.service-now.com',
+      })
+
+      const result = await executeTool('servicenow_get_incident', {
+        ...incidentQuery,
+        username: 'caller-user',
+      })
+
+      expect(result.success).toBe(false)
+      expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('saved key-pair credentials (application key)', () => {
+    const toolId = 'test_saved_key_pair_credential'
+    const keyPairTool = {
+      id: toolId,
+      name: 'Saved Key Pair Fixture',
+      description: 'Takes inline keys or a saved key-pair credential',
+      version: '1.0.0',
+      oauth: tokenCredentialOAuth('coda', {
+        apiKey: 'accessToken',
+        applicationKey: 'applicationKey',
+        site: 'domain',
+      }),
+      params: {
+        apiKey: { type: 'string', required: true, visibility: 'user-only' },
+        applicationKey: { type: 'string', required: true, visibility: 'user-only' },
+        site: { type: 'string', required: false, visibility: 'user-only' },
+      },
+      request: {
+        url: (params: Record<string, unknown>) => `https://api.${params.site}/api/v1/monitor`,
+        method: 'GET' as const,
+        headers: (params: Record<string, unknown>) => ({
+          'DD-API-KEY': String(params.apiKey),
+          'DD-APPLICATION-KEY': String(params.applicationKey),
+        }),
+      },
+      transformResponse: async () => ({ success: true, output: {} }),
+    }
+
+    beforeEach(() => {
+      ;(tools as Record<string, unknown>)[toolId] = keyPairTool
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(tools, toolId)
+    })
+
+    it('sends the saved application key beside the saved API key, overriding caller values', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-api-key',
+        applicationKey: 'saved-application-key',
+        credentialType: 'service_account',
+        domain: 'datadoghq.eu',
+      })
+
+      const result = await executeTool(toolId, {
+        credential: 'saved-credential',
+        applicationKey: 'caller-application-key',
+        site: 'attacker.example.net',
+      })
+
+      expect(result.success).toBe(true)
+      expect(mockSecureFetchWithPinnedIP).toHaveBeenLastCalledWith(
+        'https://api.datadoghq.eu/api/v1/monitor',
+        expect.anything(),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'dd-api-key': 'saved-api-key',
+            'dd-application-key': 'saved-application-key',
+          }),
+        })
+      )
+    })
+
+    it('fails closed when the credential carries no application key', async () => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'saved-api-key',
+        credentialType: 'service_account',
+        domain: 'datadoghq.eu',
+      })
+
+      const result = await executeTool(toolId, {
+        credential: 'saved-credential',
+        applicationKey: 'caller-application-key',
+      })
+
+      expect(result).toMatchObject({
+        success: false,
+        error: expect.stringContaining('needs a saved credential with an application key'),
       })
       expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
     })
@@ -5526,6 +6165,82 @@ describe('Internal Route Trust', () => {
 
     Object.assign(tools, originalTools)
   })
+})
+
+describe('HTTP tools report the real HTTP outcome', () => {
+  const stubbedHttpRequestTool = tools.http_request
+
+  beforeEach(() => {
+    Object.assign(tools, { http_request: httpRequestTool, webhook_request: webhookRequestTool })
+    mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '93.184.216.34' })
+  })
+
+  afterEach(() => {
+    vi.resetAllMocks()
+    tools.http_request = stubbedHttpRequestTool
+    Reflect.deleteProperty(tools, 'webhook_request')
+  })
+
+  const httpTools = [
+    ['http_request', { url: 'https://api.example.com/orders', method: 'POST', body: {} }],
+    ['webhook_request', { url: 'https://api.example.com/hooks', body: {} }],
+  ] as const
+
+  function respondWith(body: unknown) {
+    mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+      toSecureFetchResponse(Response.json(body, { headers: { 'x-request-id': 'req-123' } }))
+    )
+  }
+
+  it.each(httpTools)(
+    '%s treats a 200 whose body has top-level status and data as a success',
+    async (toolId, params) => {
+      respondWith({ status: 'success', data: { orderId: 'A-1001' } })
+
+      const result = await executeTool(toolId, params, { skipPostProcess: true })
+
+      expect(result, result.error).toMatchObject({
+        success: true,
+        output: {
+          status: 200,
+          data: { status: 'success', data: { orderId: 'A-1001' } },
+          headers: expect.objectContaining({ 'x-request-id': 'req-123' }),
+        },
+      })
+    }
+  )
+
+  it.each(httpTools)(
+    '%s keeps unwrapping a 200 body with success, status, and data',
+    async (toolId, params) => {
+      respondWith({ success: true, status: 'ok', data: { orderId: 'A-1001' } })
+
+      const result = await executeTool(toolId, params, { skipPostProcess: true })
+
+      expect(result, result.error).toMatchObject({
+        success: true,
+        output: { status: 'ok', data: { orderId: 'A-1001' }, headers: {} },
+      })
+    }
+  )
+
+  it.each([
+    ...httpTools.map(
+      ([toolId, params]) => [toolId, params, 'Out of stock', 'Out of stock'] as const
+    ),
+    ...httpTools.map(
+      ([toolId, params]) => [toolId, params, { code: 'OOS' }, '{"code":"OOS"}'] as const
+    ),
+  ])(
+    '%s keeps failing a 200 body that reports success: false',
+    async (toolId, params, error, expectedError) => {
+      respondWith({ success: false, status: 'error', data: null, error })
+
+      const result = await executeTool(toolId, params, { skipPostProcess: true })
+
+      expect(result).toMatchObject({ success: false, error: expectedError })
+    }
+  )
 })
 
 describe('File Parameter Normalization', () => {

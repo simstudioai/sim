@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
 import type { ServiceNowReadParams, ServiceNowReadResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
@@ -6,6 +7,7 @@ import {
   parseServiceNowResponse,
   toRecordArray,
 } from '@/tools/servicenow/utils'
+import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('ServiceNowReadRecordTool')
@@ -15,6 +17,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
   name: 'Read ServiceNow Records',
   description: 'Read records from a ServiceNow table',
   version: '1.0.0',
+  oauth: SERVICENOW_CREDENTIAL_OAUTH,
 
   params: {
     instanceUrl: {
@@ -35,6 +38,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
       visibility: 'user-only',
       description: 'ServiceNow password',
     },
+    ...SERVICENOW_CREDENTIAL_PARAMS,
     tableName: {
       type: 'string',
       required: true,

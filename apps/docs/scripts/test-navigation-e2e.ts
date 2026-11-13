@@ -178,6 +178,46 @@ try {
       ? await (engine === 'webkit' ? webkit : chromium).launch()
       : await webkit.connect(webkitEndpoint, { timeout: 180_000 })
   const feedbackBrowser = browser
+  await check(
+    'Compact page outline dismisses with Escape and preserves new-tab clicks',
+    async () => {
+      for (const width of [390, 1100]) {
+        const context = await feedbackBrowser.newContext({ viewport: { width, height: 900 } })
+        try {
+          const page = await context.newPage()
+          await open(page, '/files/editor')
+          const summary = page
+            .locator('summary')
+            .filter({ hasText: 'On this page' })
+            .filter({ visible: true })
+          const details = summary.locator('..')
+          await summary.click()
+          await expect(details).toHaveAttribute('open', '')
+          await details.getByRole('link', { name: 'Formatting text', exact: true }).focus()
+          await page.keyboard.press('Escape')
+          await expect(details).not.toHaveAttribute('open')
+          await expect(summary).toBeFocused()
+
+          await summary.click()
+          const link = details.getByRole('link', { name: 'Formatting text', exact: true })
+          const [newTab] = await Promise.all([
+            context.waitForEvent('page', { timeout: 10_000 }),
+            link.click({ modifiers: ['ControlOrMeta'] }),
+          ])
+          await newTab.waitForLoadState('domcontentloaded')
+          await expect(newTab).toHaveURL(new URL('/files/editor#formatting-text', target).href)
+          await expect(details).toHaveAttribute('open', '')
+          await newTab.close()
+          await link.click()
+          await expect(page).toHaveURL(new URL('/files/editor#formatting-text', target).href)
+          await expect(details).not.toHaveAttribute('open')
+          await page.screenshot({ path: join(directory, `section-outline-${width}.png`) })
+        } finally {
+          await context.close()
+        }
+      }
+    }
+  )
   await check('Feedback forwards votes and preserves unchanged retry identity', async () => {
     const cert = process.env.DOCS_FEEDBACK_TEST_CERT
     const key = process.env.DOCS_FEEDBACK_TEST_KEY

@@ -12,7 +12,7 @@ import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation
 import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
 import type { SourceSelectionLabel, SourceSelectionLabels } from '@/lib/sim-search/source-identity'
 import { connectorServiceAccount } from '@/app/(product)/_lib/data/knowledge/connectors/service-account'
-import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
+import { getConnectorCredentialService, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 import type {
@@ -89,10 +89,14 @@ export function useConnectorSettingsFields({
   const connectorConfig = liveSearchSourceMeta(originalConfig, Boolean(liveSearch), {
     githubInstallation: usesGitHubInstallation && scope.kind === 'organization',
   })
-  const providerId =
-    connectorConfig?.auth.mode === 'oauth'
-      ? (getProviderIdFromServiceId(connectorConfig.auth.provider) as OAuthProvider)
-      : null
+  const credentialServiceId = connectorConfig
+    ? getConnectorCredentialService(connectorConfig.auth)
+    : undefined
+  const providerId = credentialServiceId
+    ? (getProviderIdFromServiceId(credentialServiceId) as OAuthProvider)
+    : null
+  const savedCredentialConfig =
+    connectorConfig?.auth.mode === 'apiKey' ? connectorConfig.auth.savedCredential : undefined
   const syncsPerMember = access.accessMode === 'members'
   const isGitHubInstallationSource =
     usesGitHubInstallation &&
@@ -110,7 +114,7 @@ export function useConnectorSettingsFields({
       ? connectorServiceAccount({
           connectorConfig,
           providerId,
-          offered: isSearchIndex || requiresServiceAccount,
+          offered: isSearchIndex || requiresServiceAccount || Boolean(savedCredentialConfig),
           docsUrl: isSearchIndex ? connectorConfig?.searchDocsUrl : undefined,
         })
       : null

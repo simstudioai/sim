@@ -165,7 +165,7 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
         />
       </SettingsSection>
       <ComputerUseSettings
-        enabled={organization.featureFlags['mothership-computer-use']}
+        allowed={organization.viewer.canUseComputerUse}
         computerUse={computerUse}
       />
     </>

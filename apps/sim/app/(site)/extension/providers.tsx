@@ -49,7 +49,6 @@ export function ExtensionProviders({
       'workflow-tests': false,
       'mothership-model-selector': modelSelectorEnabled,
       'mothership-plan-mode': planModeEnabled,
-      'mothership-computer-use': false,
     }),
     [modelSelectorEnabled, planModeEnabled]
   )

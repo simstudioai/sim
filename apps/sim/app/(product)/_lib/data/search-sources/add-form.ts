@@ -24,7 +24,11 @@ import type {
   ConnectorAccessSelection,
   ConnectorConfigFieldsProps,
 } from '@/app/(product)/_lib/data/search-sources/types'
-import { getConnectorApiKeyConfig, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
+import {
+  getConnectorApiKeyConfig,
+  isConnectorCredentialTypeAllowed,
+  isConnectorFieldForAuth,
+} from '@/connectors/auth'
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField } from '@/connectors/types'
@@ -157,8 +161,13 @@ export function useAddConnectorForm({
   const showGitLabPermissions = selectedType === 'gitlab' && access.accessMode === 'admin'
   const isMembersMode = access.accessMode === 'members'
   const apiKeyConfig = connectorConfig ? getConnectorApiKeyConfig(connectorConfig.auth) : undefined
+  /** A key connector's saved-credential alternative, such as Amazon S3's saved AWS credential. */
+  const savedCredentialConfig =
+    connectorConfig?.auth.mode === 'apiKey' ? connectorConfig.auth.savedCredential : undefined
   const isApiKeyMode =
-    connectorConfig?.auth.mode === 'apiKey' || Boolean(apiKeyConfig && !isMembersMode && useApiKey)
+    connectorConfig?.auth.mode === 'apiKey'
+      ? !savedCredentialConfig || useApiKey
+      : Boolean(apiKeyConfig && !isMembersMode && useApiKey)
   const {
     integrationAvailability,
     oauthServiceAvailability,
@@ -193,10 +202,13 @@ export function useAddConnectorForm({
   /** True when the connector declares its key optional (public sources need none). */
   const isApiKeyOptional =
     connectorConfig?.auth.mode === 'apiKey' && connectorConfig.auth.optional === true
-  const connectorProviderId =
+  const credentialServiceId =
     connectorConfig?.auth.mode === 'oauth'
-      ? (getProviderIdFromServiceId(connectorConfig.auth.provider) as OAuthProvider)
-      : null
+      ? connectorConfig.auth.provider
+      : savedCredentialConfig?.provider
+  const connectorProviderId = credentialServiceId
+    ? (getProviderIdFromServiceId(credentialServiceId) as OAuthProvider)
+    : null
 
   const requiresServiceAccount =
     access.accessMode === 'admin' &&
@@ -205,7 +217,7 @@ export function useAddConnectorForm({
   const serviceAccount = connectorServiceAccount({
     connectorConfig,
     providerId: connectorProviderId,
-    offered: isSearchIndex || requiresServiceAccount,
+    offered: isSearchIndex || requiresServiceAccount || Boolean(savedCredentialConfig),
     integrationAvailability,
     docsUrl,
   })
@@ -233,7 +245,7 @@ export function useAddConnectorForm({
       isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, credential.type)
   )
   const canConnectOAuth =
-    connectorConfig &&
+    connectorConfig?.auth.mode === 'oauth' &&
     isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')
   const effectiveCredentialId =
     selectedCredentialId && credentials.some((credential) => credential.id === selectedCredentialId)
@@ -297,6 +309,7 @@ export function useAddConnectorForm({
   )
   const isFieldVisible = (field: ConnectorConfigField) =>
     isConfigFieldVisible(field) &&
+    isConnectorFieldForAuth(field, isApiKeyMode) &&
     (connectorConfig?.auth.mode !== 'oauth' ||
       connectorConfig.auth.serviceAccountSubjectFieldId !== field.id ||
       indexingCredential?.type === 'service_account')
@@ -423,6 +436,13 @@ export function useAddConnectorForm({
       )
   )
 
+  /** Key-only settings typed before switching to a saved credential are never sent with it. */
+  const keyOnlyFieldIds = new Set(
+    (connectorConfig?.configFields ?? [])
+      .filter((field) => !isConnectorFieldForAuth(field, isApiKeyMode))
+      .map((field) => field.canonicalParamId ?? field.id)
+  )
+
   const handleSubmit = () => {
     if (!selectedType || !canSubmit) return
 
@@ -430,7 +450,7 @@ export function useAddConnectorForm({
 
     const resolvedConfig: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(resolveSourceConfig())) {
-      if (hiddenCapFieldIds.has(key)) continue
+      if (hiddenCapFieldIds.has(key) || keyOnlyFieldIds.has(key)) continue
       if (Array.isArray(value)) {
         if (value.length > 0) resolvedConfig[key] = value
       } else if (typeof value === 'string') {

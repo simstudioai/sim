@@ -10,16 +10,16 @@
       "gateways": {}
     },
     "app/(product)/layout.tsx": {
-      "modules": 2487,
+      "modules": 2544,
       "gateways": {
-        "apps/sim/app/(product)/_components/product-shell.tsx": 2387,
-        "apps/sim/app/(product)/_components/live-shell/live-shell.tsx": 2056,
+        "apps/sim/app/(product)/_components/product-shell.tsx": 2448,
+        "apps/sim/app/(product)/_components/live-shell/live-shell.tsx": 2104,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 386,
-        "apps/sim/blocks/registry-maps.ts": 383,
-        "apps/sim/lib/auth/index.ts": 299,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 385,
+        "apps/sim/blocks/registry-maps.ts": 382,
+        "apps/sim/lib/auth/index.ts": 346,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/not-found.tsx": {
@@ -31,250 +31,250 @@
       "gateways": {}
     },
     "app/(product)/o/[organizationId]/chat/[[...id]]/page.tsx": {
-      "modules": 3443,
+      "modules": 3502,
       "gateways": {
-        "apps/sim/app/(product)/_components/chat/live/live-chat-route.tsx": 3238,
-        "apps/sim/app/(product)/_components/chat/live/live-chat.tsx": 1274,
-        "apps/sim/app/(product)/_components/chat/panel/resource-panels.tsx": 848,
-        "apps/sim/app/(product)/_components/chat/panel/resource-content.tsx": 808,
+        "apps/sim/app/(product)/_components/chat/live/live-chat-route.tsx": 3299,
+        "apps/sim/app/(product)/_components/chat/live/live-chat.tsx": 1277,
+        "apps/sim/app/(product)/_components/chat/panel/resource-panels.tsx": 850,
+        "apps/sim/app/(product)/_components/chat/panel/resource-content.tsx": 810,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.tsx": 552,
-        "apps/sim/blocks/registry.ts": 358,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 298
+        "apps/sim/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.tsx": 554,
+        "apps/sim/blocks/registry.ts": 357,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 343
       }
     },
     "app/(product)/o/[organizationId]/home/page.tsx": {
-      "modules": 2821,
+      "modules": 2884,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/home/_components/live-home/live-home-route.tsx": 2649,
+        "apps/sim/app/(product)/o/[organizationId]/home/_components/live-home/live-home-route.tsx": 2714,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/_lib/data/prefetch-home.ts": 438,
-        "apps/sim/app/(product)/_lib/data/prefetch-member-inventory.ts": 432,
-        "apps/sim/blocks/registry-maps.ts": 380,
-        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 240,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 218
+        "apps/sim/app/(product)/_lib/data/prefetch-home.ts": 442,
+        "apps/sim/app/(product)/_lib/data/prefetch-member-inventory.ts": 436,
+        "apps/sim/blocks/registry-maps.ts": 379,
+        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 244,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 214
       }
     },
     "app/(product)/o/[organizationId]/integrations/[providerId]/page.tsx": {
-      "modules": 2918,
+      "modules": 2982,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/integrations-page/live-integrations-route.tsx": 2714,
+        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/integrations-page/live-integrations-route.tsx": 2778,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/_lib/data/workspace-integrations.ts": 514,
-        "apps/sim/app/(product)/_lib/data/prefetch-integrations.ts": 405,
-        "apps/sim/app/(product)/_lib/data/prefetch-member-inventory.ts": 399,
-        "apps/sim/blocks/registry-maps.ts": 381,
-        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 230
+        "apps/sim/app/(product)/_lib/data/workspace-integrations.ts": 517,
+        "apps/sim/app/(product)/_lib/data/prefetch-integrations.ts": 409,
+        "apps/sim/app/(product)/_lib/data/prefetch-member-inventory.ts": 403,
+        "apps/sim/blocks/registry-maps.ts": 380,
+        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 234
       }
     },
     "app/(product)/o/[organizationId]/integrations/accounts/[credentialId]/page.tsx": {
-      "modules": 2159,
+      "modules": 2216,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/tool-permissions/live-account-tools-route.tsx": 2157,
-        "apps/sim/app/(product)/_lib/data/surface.ts": 1842,
+        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/tool-permissions/live-account-tools-route.tsx": 2214,
+        "apps/sim/app/(product)/_lib/data/surface.ts": 1887,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 307,
-        "apps/sim/lib/auth/index.ts": 305
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 353,
+        "apps/sim/lib/auth/index.ts": 351
       }
     },
     "app/(product)/o/[organizationId]/integrations/page.tsx": {
-      "modules": 2918,
+      "modules": 2982,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/integrations-page/live-integrations-route.tsx": 2714,
+        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/integrations-page/live-integrations-route.tsx": 2778,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/_lib/data/workspace-integrations.ts": 514,
-        "apps/sim/app/(product)/_lib/data/prefetch-integrations.ts": 405,
-        "apps/sim/app/(product)/_lib/data/prefetch-member-inventory.ts": 399,
-        "apps/sim/blocks/registry-maps.ts": 381,
-        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 230
+        "apps/sim/app/(product)/_lib/data/workspace-integrations.ts": 517,
+        "apps/sim/app/(product)/_lib/data/prefetch-integrations.ts": 409,
+        "apps/sim/app/(product)/_lib/data/prefetch-member-inventory.ts": 403,
+        "apps/sim/blocks/registry-maps.ts": 380,
+        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 234
       }
     },
     "app/(product)/o/[organizationId]/integrations/secrets/page.tsx": {
-      "modules": 2218,
+      "modules": 2277,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/member-secrets/live-member-secrets-route.tsx": 2014,
+        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/member-secrets/live-member-secrets-route.tsx": 2073,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/auth/index.ts": 306,
-        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/fixtures/integrations-page/integrations-route.tsx": 125
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 354,
+        "apps/sim/lib/auth/index.ts": 352,
+        "apps/sim/app/(product)/o/[organizationId]/integrations/_components/fixtures/integrations-page/integrations-route.tsx": 127
       }
     },
     "app/(product)/o/[organizationId]/layout.tsx": {
-      "modules": 1960,
+      "modules": 2016,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97,
-        "apps/sim/lib/webhooks/providers/registry.ts": 94
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94,
+        "apps/sim/lib/webhooks/providers/registry.ts": 91
       }
     },
     "app/(product)/o/[organizationId]/page.tsx": {
-      "modules": 1958,
+      "modules": 2014,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97,
-        "apps/sim/lib/webhooks/providers/registry.ts": 94
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94,
+        "apps/sim/lib/webhooks/providers/registry.ts": 91
       }
     },
     "app/(product)/o/[organizationId]/people/[memberId]/page.tsx": {
-      "modules": 2039,
+      "modules": 2096,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/people/_components/people-access.ts": 1871,
+        "apps/sim/app/(product)/o/[organizationId]/people/_components/people-access.ts": 1917,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/auth/index.ts": 306,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 354,
+        "apps/sim/lib/auth/index.ts": 352,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/o/[organizationId]/people/page.tsx": {
-      "modules": 2054,
+      "modules": 2111,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/people/_components/people-access.ts": 1871,
+        "apps/sim/app/(product)/o/[organizationId]/people/_components/people-access.ts": 1917,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/auth/index.ts": 306,
-        "apps/sim/app/(product)/o/[organizationId]/people/_components/people-page/people-page.tsx": 107
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 354,
+        "apps/sim/lib/auth/index.ts": 352,
+        "apps/sim/app/(product)/o/[organizationId]/people/_components/people-page/people-page.tsx": 108
       }
     },
     "app/(product)/o/[organizationId]/search/chat/[id]/page.tsx": {
-      "modules": 3385,
+      "modules": 3444,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/live-search-route.tsx": 3383,
-        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface.tsx": 1364,
-        "apps/sim/app/(product)/_components/chat/live/live-chat.tsx": 1096,
-        "apps/sim/app/(product)/_components/chat/panel/resource-panels.tsx": 854,
-        "apps/sim/app/(product)/_components/chat/panel/resource-content.tsx": 809,
+        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/live-search-route.tsx": 3442,
+        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface.tsx": 1367,
+        "apps/sim/app/(product)/_components/chat/live/live-chat.tsx": 1098,
+        "apps/sim/app/(product)/_components/chat/panel/resource-panels.tsx": 856,
+        "apps/sim/app/(product)/_components/chat/panel/resource-content.tsx": 811,
+        "apps/sim/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.tsx": 555,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.tsx": 553,
-        "apps/sim/blocks/registry.ts": 358
+        "apps/sim/blocks/registry.ts": 357
       }
     },
     "app/(product)/o/[organizationId]/search/page.tsx": {
-      "modules": 3385,
+      "modules": 3444,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/live-search-route.tsx": 3383,
-        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface.tsx": 1364,
-        "apps/sim/app/(product)/_components/chat/live/live-chat.tsx": 1096,
-        "apps/sim/app/(product)/_components/chat/panel/resource-panels.tsx": 854,
-        "apps/sim/app/(product)/_components/chat/panel/resource-content.tsx": 809,
+        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/live-search-route.tsx": 3442,
+        "apps/sim/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface.tsx": 1367,
+        "apps/sim/app/(product)/_components/chat/live/live-chat.tsx": 1098,
+        "apps/sim/app/(product)/_components/chat/panel/resource-panels.tsx": 856,
+        "apps/sim/app/(product)/_components/chat/panel/resource-content.tsx": 811,
+        "apps/sim/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.tsx": 555,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/_components/chat/panel/workspace-resource/workspace-resource.tsx": 553,
-        "apps/sim/blocks/registry.ts": 358
+        "apps/sim/blocks/registry.ts": 357
       }
     },
     "app/(product)/o/[organizationId]/settings/[[...section]]/page.tsx": {
-      "modules": 3318,
+      "modules": 3380,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/settings/_components/live-settings/live-settings-route.tsx": 938,
-        "apps/sim/app/(product)/o/[organizationId]/settings/_components/section-registry.ts": 612,
+        "apps/sim/app/(product)/o/[organizationId]/settings/_components/live-settings/live-settings-route.tsx": 944,
+        "apps/sim/app/(product)/o/[organizationId]/settings/_components/section-registry.ts": 618,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry-maps.ts": 378,
-        "apps/sim/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/connected-accounts-section.tsx": 264,
-        "apps/sim/app/(product)/_lib/data/credential-groups.ts": 251,
-        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 237,
-        "apps/sim/lib/credential-groups/self-enrollment-oauth.ts": 199
+        "apps/sim/blocks/registry-maps.ts": 377,
+        "apps/sim/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/connected-accounts-section.tsx": 268,
+        "apps/sim/app/(product)/_lib/data/credential-groups.ts": 255,
+        "apps/sim/lib/credential-groups/application/organization-accounts.ts": 241,
+        "apps/sim/lib/credential-groups/self-enrollment-oauth.ts": 203
       }
     },
     "app/(product)/o/[organizationId]/settings/billing/plans/page.tsx": {
-      "modules": 2032,
+      "modules": 2089,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/plans-entry.ts": 1861,
-        "apps/sim/app/(product)/_lib/data/surface.ts": 1859,
+        "apps/sim/app/(product)/_lib/data/plans-entry.ts": 1907,
+        "apps/sim/app/(product)/_lib/data/surface.ts": 1905,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/auth/index.ts": 306
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 354,
+        "apps/sim/lib/auth/index.ts": 352
       }
     },
     "app/(product)/workspace/[workspaceId]/access-requests/page.tsx": {
-      "modules": 1943,
+      "modules": 2000,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1941,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1998,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/changelog/[entryId]/page.tsx": {
-      "modules": 2322,
+      "modules": 2379,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1844,
+        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1890,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 385,
-        "apps/sim/blocks/registry-maps.ts": 382,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 307,
-        "apps/sim/lib/auth/index.ts": 305,
-        "apps/sim/app/(product)/workspace/[workspaceId]/changelog/_components/live-release/live-release.tsx": 268
+        "apps/sim/blocks/registry.ts": 384,
+        "apps/sim/blocks/registry-maps.ts": 381,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 353,
+        "apps/sim/lib/auth/index.ts": 351,
+        "apps/sim/app/(product)/workspace/[workspaceId]/changelog/_components/live-release/live-release.tsx": 269
       }
     },
     "app/(product)/workspace/[workspaceId]/changelog/page.tsx": {
-      "modules": 2181,
+      "modules": 2238,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1853,
+        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1899,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/auth/index.ts": 306,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 354,
+        "apps/sim/lib/auth/index.ts": 352,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/chat/[chatId]/page.tsx": {
-      "modules": 1943,
+      "modules": 2000,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1941,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1998,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/dashboards/page.tsx": {
-      "modules": 2222,
+      "modules": 2279,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1846,
+        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1892,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 385,
-        "apps/sim/blocks/registry-maps.ts": 382,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 306,
+        "apps/sim/blocks/registry.ts": 384,
+        "apps/sim/blocks/registry-maps.ts": 381,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 352,
         "apps/sim/app/(product)/_components/workspace/dashboards/live-dashboard/live-dashboard.tsx": 98,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/error.tsx": {
@@ -282,12 +282,12 @@
       "gateways": {}
     },
     "app/(product)/workspace/[workspaceId]/files/[fileId]/page.tsx": {
-      "modules": 586,
+      "modules": 597,
       "gateways": {
         "apps/sim/app/(product)/_components/workspace/files/file-view/file-view.tsx": 375,
         "apps/sim/components/file-viewer/file-viewer.tsx": 276,
         "apps/sim/components/file-viewer/rich-markdown-editor/rich-markdown-editor.tsx": 154,
-        "apps/sim/lib/api/contracts/index.ts": 52,
+        "apps/sim/lib/api/contracts/index.ts": 54,
         "apps/sim/components/file-viewer/rich-markdown-editor/editor-extensions.ts": 46,
         "apps/sim/components/file-viewer/pptx-preview.tsx": 43,
         "apps/sim/hooks/queries/kb/knowledge.ts": 41,
@@ -295,78 +295,78 @@
       }
     },
     "app/(product)/workspace/[workspaceId]/files/page.tsx": {
-      "modules": 311,
+      "modules": 322,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/files/_components/file-browser/file-browser.tsx": 309,
-        "apps/sim/lib/api/contracts/index.ts": 75,
+        "apps/sim/app/(product)/workspace/[workspaceId]/files/_components/file-browser/file-browser.tsx": 320,
+        "apps/sim/lib/api/contracts/index.ts": 88,
         "apps/sim/app/(product)/_lib/data/files/index.ts": 64
       }
     },
     "app/(product)/workspace/[workspaceId]/home/page.tsx": {
-      "modules": 1943,
+      "modules": 2000,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1941,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1998,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/integrations/[[...path]]/page.tsx": {
-      "modules": 1943,
+      "modules": 2000,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1941,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1998,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/issues/[issueId]/page.tsx": {
-      "modules": 273,
+      "modules": 284,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issues-route/issues-route.tsx": 136,
-        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issue-list/issue-list.tsx": 112,
-        "apps/sim/app/(product)/_components/workspace/workspace-page/workspace-page.tsx": 106,
-        "apps/sim/app/(product)/_lib/data/workspace-summary.ts": 104,
+        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issues-route/issues-route.tsx": 149,
+        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issue-list/issue-list.tsx": 125,
+        "apps/sim/app/(product)/_components/workspace/workspace-page/workspace-page.tsx": 119,
+        "apps/sim/app/(product)/_lib/data/workspace-summary.ts": 117,
+        "apps/sim/lib/api/contracts/index.ts": 112,
         "apps/sim/app/(product)/_fixtures/index.ts": 103,
-        "apps/sim/lib/api/contracts/index.ts": 99,
         "apps/sim/app/(product)/_fixtures/settings/browser.tsx": 74
       }
     },
     "app/(product)/workspace/[workspaceId]/issues/page.tsx": {
-      "modules": 273,
+      "modules": 284,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issues-route/issues-route.tsx": 137,
-        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issue-list/issue-list.tsx": 113,
-        "apps/sim/app/(product)/_components/workspace/workspace-page/workspace-page.tsx": 106,
-        "apps/sim/app/(product)/_lib/data/workspace-summary.ts": 104,
+        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issues-route/issues-route.tsx": 150,
+        "apps/sim/app/(product)/workspace/[workspaceId]/issues/_components/issue-list/issue-list.tsx": 126,
+        "apps/sim/app/(product)/_components/workspace/workspace-page/workspace-page.tsx": 119,
+        "apps/sim/app/(product)/_lib/data/workspace-summary.ts": 117,
+        "apps/sim/lib/api/contracts/index.ts": 112,
         "apps/sim/app/(product)/_fixtures/index.ts": 103,
-        "apps/sim/lib/api/contracts/index.ts": 99,
         "apps/sim/app/(product)/_fixtures/settings/browser.tsx": 74
       }
     },
     "app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/page.tsx": {
-      "modules": 408,
+      "modules": 420,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.tsx": 197,
-        "apps/sim/app/(product)/_lib/data/knowledge/index.ts": 177,
-        "apps/sim/lib/sim-search/connectors.ts": 101,
+        "apps/sim/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.tsx": 198,
+        "apps/sim/app/(product)/_lib/data/knowledge/index.ts": 178,
+        "apps/sim/lib/sim-search/connectors.ts": 102,
         "apps/sim/connectors/registry.ts": 76,
-        "apps/sim/lib/api/contracts/index.ts": 70,
+        "apps/sim/lib/api/contracts/index.ts": 72,
         "apps/sim/app/(product)/_components/workspace/access-required/access-boundary.tsx": 37
       }
     },
     "app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/page.tsx": {
-      "modules": 1561,
+      "modules": 1576,
       "gateways": {
-        "apps/sim/app/(product)/_components/workspace/knowledge/knowledge-base/knowledge-base.tsx": 1350,
+        "apps/sim/app/(product)/_components/workspace/knowledge/knowledge-base/knowledge-base.tsx": 1354,
         "apps/sim/app/(product)/_components/workspace/knowledge/connector-fields/connector-fields.tsx": 1033,
         "apps/sim/app/(product)/_components/workspace/knowledge/connector-selector-field/connector-selector-field.tsx": 1031,
         "apps/sim/triggers/index.ts": 599,
@@ -377,49 +377,49 @@
       }
     },
     "app/(product)/workspace/[workspaceId]/knowledge/page.tsx": {
-      "modules": 410,
+      "modules": 422,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/knowledge/_components/knowledge-list/knowledge-list.tsx": 408,
-        "apps/sim/app/(product)/_lib/data/knowledge/index.ts": 177,
-        "apps/sim/lib/sim-search/connectors.ts": 101,
+        "apps/sim/app/(product)/workspace/[workspaceId]/knowledge/_components/knowledge-list/knowledge-list.tsx": 420,
+        "apps/sim/app/(product)/_lib/data/knowledge/index.ts": 178,
+        "apps/sim/lib/sim-search/connectors.ts": 102,
         "apps/sim/connectors/registry.ts": 76,
-        "apps/sim/lib/api/contracts/index.ts": 70
+        "apps/sim/lib/api/contracts/index.ts": 72
       }
     },
     "app/(product)/workspace/[workspaceId]/layout.tsx": {
-      "modules": 1972,
+      "modules": 2028,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/webhooks/providers/index.ts": 97,
-        "apps/sim/lib/webhooks/providers/registry.ts": 94,
-        "apps/sim/lib/workflows/lifecycle.ts": 46
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 355,
+        "apps/sim/lib/webhooks/providers/index.ts": 94,
+        "apps/sim/lib/webhooks/providers/registry.ts": 91,
+        "apps/sim/lib/oauth/credential-service.ts": 84
       }
     },
     "app/(product)/workspace/[workspaceId]/logs/[runId]/page.tsx": {
-      "modules": 311,
+      "modules": 324,
       "gateways": {
-        "apps/sim/app/(product)/_components/workspace/logs/live-run/live-run.tsx": 150,
+        "apps/sim/app/(product)/_components/workspace/logs/live-run/live-run.tsx": 165,
         "apps/sim/app/(product)/_fixtures/index.ts": 97,
-        "apps/sim/lib/api/contracts/index.ts": 81,
+        "apps/sim/lib/api/contracts/index.ts": 94,
         "apps/sim/app/(product)/_fixtures/settings/browser.tsx": 68,
-        "apps/sim/app/(product)/_lib/data/logs.ts": 40
+        "apps/sim/app/(product)/_lib/data/logs.ts": 42
       }
     },
     "app/(product)/workspace/[workspaceId]/logs/page.tsx": {
-      "modules": 1343,
+      "modules": 1357,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workflows/trigger-options.ts": 1041,
+        "apps/sim/app/(product)/_lib/data/workflows/trigger-options.ts": 1042,
         "apps/sim/triggers/index.ts": 599,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/blocks/registry.ts": 418,
         "apps/sim/blocks/registry-maps.ts": 414,
         "apps/sim/app/(product)/_fixtures/index.ts": 97,
-        "apps/sim/app/(product)/_fixtures/settings/browser.tsx": 68,
-        "apps/sim/lib/api/contracts/index.ts": 63
+        "apps/sim/lib/api/contracts/index.ts": 69,
+        "apps/sim/app/(product)/_fixtures/settings/browser.tsx": 68
       }
     },
     "app/(product)/workspace/[workspaceId]/not-found.tsx": {
@@ -431,35 +431,35 @@
       "gateways": {}
     },
     "app/(product)/workspace/[workspaceId]/settings/[[...section]]/page.tsx": {
-      "modules": 2561,
+      "modules": 2620,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 764,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 809,
         "apps/sim/triggers/index.ts": 556,
-        "apps/sim/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings-section/workspace-settings-section.tsx": 444,
-        "apps/sim/blocks/registry.ts": 384,
-        "apps/sim/blocks/registry-maps.ts": 382,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 300,
+        "apps/sim/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings-section/workspace-settings-section.tsx": 445,
+        "apps/sim/blocks/registry.ts": 383,
+        "apps/sim/blocks/registry-maps.ts": 381,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 345,
         "apps/sim/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/forks-section.tsx": 133,
         "apps/sim/app/(product)/workspace/[workspaceId]/settings/_components/sections/forks/fork-sync-detail.tsx": 113
       }
     },
     "app/(product)/workspace/[workspaceId]/skills/[[...path]]/page.tsx": {
-      "modules": 1943,
+      "modules": 2000,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1941,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1998,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/tables/[tableId]/page.tsx": {
-      "modules": 1646,
+      "modules": 1660,
       "gateways": {
-        "apps/sim/app/(product)/_components/workspace/tables/table-route/table-route.tsx": 1435,
+        "apps/sim/app/(product)/_components/workspace/tables/table-route/table-route.tsx": 1438,
         "apps/sim/app/(product)/_lib/data/workflows/records/index.ts": 1066,
         "apps/sim/triggers/index.ts": 599,
         "apps/sim/triggers/registry.ts": 597,
@@ -470,91 +470,91 @@
       }
     },
     "app/(product)/workspace/[workspaceId]/tables/page.tsx": {
-      "modules": 350,
+      "modules": 361,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/tables/_components/table-list/table-list.tsx": 348,
+        "apps/sim/app/(product)/workspace/[workspaceId]/tables/_components/table-list/table-list.tsx": 359,
         "apps/sim/app/(product)/_lib/data/tables/index.ts": 123,
-        "apps/sim/lib/api/contracts/index.ts": 55
+        "apps/sim/lib/api/contracts/index.ts": 68
       }
     },
     "app/(product)/workspace/[workspaceId]/teammates/page.tsx": {
-      "modules": 185,
+      "modules": 196,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/teammates/_components/teammates-tab/teammates-tab.tsx": 183,
-        "apps/sim/hooks/queries/workspace.ts": 99,
-        "apps/sim/lib/api/contracts/index.ts": 95,
+        "apps/sim/app/(product)/workspace/[workspaceId]/teammates/_components/teammates-tab/teammates-tab.tsx": 194,
+        "apps/sim/hooks/queries/workspace.ts": 112,
+        "apps/sim/lib/api/contracts/index.ts": 108,
         "apps/sim/app/(product)/_lib/data/teammates/index.ts": 35
       }
     },
     "app/(product)/workspace/[workspaceId]/tests/[name]/page.tsx": {
-      "modules": 2375,
+      "modules": 2432,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1838,
+        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1884,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/app/(product)/workspace/[workspaceId]/tests/_components/test-details/test-details.tsx": 426,
-        "apps/sim/blocks/registry.ts": 384,
-        "apps/sim/blocks/registry-maps.ts": 382,
-        "apps/sim/app/(product)/workspace/[workspaceId]/tests/_components/test-source/test-source.tsx": 340,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 305
+        "apps/sim/app/(product)/workspace/[workspaceId]/tests/_components/test-details/test-details.tsx": 427,
+        "apps/sim/blocks/registry.ts": 383,
+        "apps/sim/blocks/registry-maps.ts": 381,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 351,
+        "apps/sim/app/(product)/workspace/[workspaceId]/tests/_components/test-source/test-source.tsx": 340
       }
     },
     "app/(product)/workspace/[workspaceId]/tests/page.tsx": {
-      "modules": 2074,
+      "modules": 2131,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1870,
+        "apps/sim/app/(product)/_lib/data/workspace-tab-flags.ts": 1916,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/blocks/registry-maps.ts": 384,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 308,
-        "apps/sim/lib/auth/index.ts": 306,
-        "apps/sim/app/(product)/workspace/[workspaceId]/tests/_components/test-list/test-list.tsx": 125
+        "apps/sim/blocks/registry.ts": 386,
+        "apps/sim/blocks/registry-maps.ts": 383,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 354,
+        "apps/sim/lib/auth/index.ts": 352,
+        "apps/sim/app/(product)/workspace/[workspaceId]/tests/_components/test-list/test-list.tsx": 126
       }
     },
     "app/(product)/workspace/[workspaceId]/upgrade/page.tsx": {
-      "modules": 1943,
+      "modules": 2000,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1941,
+        "apps/sim/app/(product)/_lib/data/legacy-redirects.ts": 1998,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 317,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 362,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/(product)/workspace/[workspaceId]/workflows/[workflowId]/page.tsx": {
-      "modules": 2199,
+      "modules": 2214,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/workflow-editor.tsx": 2197,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/workflow-editor.tsx": 2212,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/blocks/registry.ts": 377,
         "apps/sim/blocks/registry-maps.ts": 375,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/right-panel/right-panel.tsx": 187,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel.tsx": 179,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 158,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/right-panel/right-panel.tsx": 188,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel.tsx": 180,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 159,
         "apps/sim/app/(product)/_lib/data/workflows/index.ts": 104
       }
     },
     "app/(product)/workspace/[workspaceId]/workflows/[workflowId]/versions/[version]/page.tsx": {
-      "modules": 1995,
+      "modules": 2010,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/version-snapshot.tsx": 1990,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/version-snapshot.tsx": 2005,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/blocks/registry.ts": 379,
         "apps/sim/blocks/registry-maps.ts": 377,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.tsx": 290,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 216,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.tsx": 293,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 217,
         "apps/sim/app/(product)/_lib/data/workflows/index.ts": 142,
         "apps/sim/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview.tsx": 46
       }
     },
     "app/(product)/workspace/[workspaceId]/workflows/layout.tsx": {
-      "modules": 1622,
+      "modules": 1634,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-layout/workflows-layout.tsx": 1620,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-layout/workflows-layout.tsx": 1632,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/app/(product)/_lib/data/workflows/index.ts": 381,
         "apps/sim/blocks/registry.ts": 379,
@@ -565,10 +565,10 @@
       }
     },
     "app/(product)/workspace/[workspaceId]/workflows/page.tsx": {
-      "modules": 1648,
+      "modules": 1660,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/workflows-route.tsx": 1646,
-        "apps/sim/app/(product)/_lib/data/workflows/index.ts": 1441,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/workflows-route.tsx": 1658,
+        "apps/sim/app/(product)/_lib/data/workflows/index.ts": 1442,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/blocks/registry.ts": 379,
         "apps/sim/blocks/registry-maps.ts": 377,
@@ -578,112 +578,112 @@
       }
     },
     "app/(product)/workspace/[workspaceId]/workflows/runs/[executionId]/page.tsx": {
-      "modules": 1981,
+      "modules": 1996,
       "gateways": {
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/run-snapshot.tsx": 1975,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/run-snapshot/run-snapshot.tsx": 1990,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/blocks/registry.ts": 379,
         "apps/sim/blocks/registry-maps.ts": 377,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.tsx": 290,
-        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 216,
-        "apps/sim/app/(product)/_lib/data/workflows/index.ts": 157,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.tsx": 293,
+        "apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.tsx": 217,
+        "apps/sim/app/(product)/_lib/data/workflows/index.ts": 155,
         "apps/sim/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview.tsx": 46
       }
     },
     "app/(product)/workspace/page.tsx": {
-      "modules": 2066,
+      "modules": 2122,
       "gateways": {
-        "apps/sim/app/(product)/_lib/data/workspace-entry.ts": 1927,
+        "apps/sim/app/(product)/_lib/data/workspace-entry.ts": 1985,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 392,
-        "apps/sim/blocks/registry-maps.ts": 389,
-        "apps/sim/app/(product)/_lib/data/server-read.ts": 309,
-        "apps/sim/lib/auth/index.ts": 307,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/blocks/registry-maps.ts": 388,
+        "apps/sim/app/(product)/_lib/data/server-read.ts": 356,
+        "apps/sim/lib/auth/index.ts": 354,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/blocks/[blockId]/route.ts": {
-      "modules": 1999,
+      "modules": 2058,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 389,
-        "apps/sim/blocks/registry-maps.ts": 387,
-        "apps/sim/lib/api/server/routes/index.ts": 375,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 325,
-        "apps/sim/lib/auth/index.ts": 313,
-        "apps/sim/lib/webhooks/providers/index.ts": 96
+        "apps/sim/lib/api/server/routes/index.ts": 422,
+        "apps/sim/blocks/registry.ts": 388,
+        "apps/sim/blocks/registry-maps.ts": 386,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 372,
+        "apps/sim/lib/auth/index.ts": 360,
+        "apps/sim/lib/webhooks/providers/index.ts": 93
       }
     },
     "app/api/v2/blocks/route.ts": {
-      "modules": 1998,
+      "modules": 2057,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 389,
-        "apps/sim/blocks/registry-maps.ts": 387,
-        "apps/sim/lib/api/server/routes/index.ts": 368,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 326,
-        "apps/sim/lib/auth/index.ts": 314,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/lib/api/server/routes/index.ts": 415,
+        "apps/sim/blocks/registry.ts": 388,
+        "apps/sim/blocks/registry-maps.ts": 386,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 373,
+        "apps/sim/lib/auth/index.ts": 361,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/connector-types/route.ts": {
-      "modules": 2068,
+      "modules": 2127,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 390,
-        "apps/sim/blocks/registry-maps.ts": 388,
-        "apps/sim/lib/api/server/routes/index.ts": 368,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 326,
-        "apps/sim/lib/auth/index.ts": 314,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/lib/api/server/routes/index.ts": 415,
+        "apps/sim/blocks/registry.ts": 389,
+        "apps/sim/blocks/registry-maps.ts": 387,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 373,
+        "apps/sim/lib/auth/index.ts": 361,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/tools/[toolId]/route.ts": {
-      "modules": 1994,
+      "modules": 2053,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 390,
-        "apps/sim/blocks/registry-maps.ts": 388,
-        "apps/sim/lib/api/server/routes/index.ts": 376,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 326,
-        "apps/sim/lib/auth/index.ts": 314,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/lib/api/server/routes/index.ts": 423,
+        "apps/sim/blocks/registry.ts": 389,
+        "apps/sim/blocks/registry-maps.ts": 387,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 373,
+        "apps/sim/lib/auth/index.ts": 361,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/tools/route.ts": {
-      "modules": 1995,
+      "modules": 2054,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/blocks/registry.ts": 390,
-        "apps/sim/blocks/registry-maps.ts": 388,
-        "apps/sim/lib/api/server/routes/index.ts": 368,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 326,
-        "apps/sim/lib/auth/index.ts": 314,
-        "apps/sim/lib/webhooks/providers/index.ts": 97
+        "apps/sim/lib/api/server/routes/index.ts": 415,
+        "apps/sim/blocks/registry.ts": 389,
+        "apps/sim/blocks/registry-maps.ts": 387,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 373,
+        "apps/sim/lib/auth/index.ts": 361,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "lib/catalog/projection/block-detail.ts": {
-      "modules": 1090,
+      "modules": 1098,
       "gateways": {
         "apps/sim/triggers/index.ts": 599,
         "apps/sim/triggers/registry.ts": 597,
-        "apps/sim/lib/catalog/projection/block-summary.ts": 443,
-        "apps/sim/blocks/registry-maps.ts": 438,
+        "apps/sim/lib/catalog/projection/block-summary.ts": 450,
+        "apps/sim/blocks/registry-maps.ts": 445,
         "apps/sim/triggers/plane/index.ts": 46,
         "apps/sim/triggers/clickup/index.ts": 32
       }
     },
     "lib/catalog/projection/block-summary.ts": {
-      "modules": 1085,
+      "modules": 1093,
       "gateways": {
-        "apps/sim/blocks/registry.ts": 1073,
-        "apps/sim/blocks/registry-maps.ts": 1069,
+        "apps/sim/blocks/registry.ts": 1081,
+        "apps/sim/blocks/registry-maps.ts": 1077,
         "apps/sim/triggers/index.ts": 599,
         "apps/sim/triggers/registry.ts": 597,
         "apps/sim/triggers/plane/index.ts": 46,

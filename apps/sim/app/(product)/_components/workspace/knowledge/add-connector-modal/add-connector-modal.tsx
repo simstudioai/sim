@@ -255,22 +255,26 @@ export function AddConnectorModal({
         )}
         {!form.slackSetupRequired && (
           <>
-            {meta.auth.mode === 'oauth' && form.apiKeyConfig && !members && (
-              <SelectField
-                label='Authentication'
-                value={form.isApiKeyMode ? 'apiKey' : 'oauth'}
-                disabled={form.creating}
-                onValueChange={(value) => {
-                  form.setUseApiKey(value === 'apiKey')
-                  form.setApiKey('')
-                  form.setSelectedCredentialId(null)
-                }}
-                options={[
-                  { value: 'apiKey', label: form.apiKeyConfig.label || 'API key' },
-                  { value: 'oauth', label: 'Connected account' },
-                ]}
-              />
-            )}
+            {form.apiKeyConfig &&
+              (form.savedCredentialConfig || (meta.auth.mode === 'oauth' && !members)) && (
+                <SelectField
+                  label='Authentication'
+                  value={form.isApiKeyMode ? 'apiKey' : 'oauth'}
+                  disabled={form.creating}
+                  onValueChange={(value) => {
+                    form.setUseApiKey(value === 'apiKey')
+                    form.setApiKey('')
+                    form.setSelectedCredentialId(null)
+                  }}
+                  options={[
+                    { value: 'apiKey', label: form.apiKeyConfig.label || 'API key' },
+                    {
+                      value: 'oauth',
+                      label: form.savedCredentialConfig?.label ?? 'Connected account',
+                    },
+                  ]}
+                />
+              )}
             {form.isApiKeyMode ? (
               <ConnectorApiKeyField
                 workspaceId={workspaceId}
@@ -296,13 +300,15 @@ export function AddConnectorModal({
                       ? 'Account for browsing'
                       : form.canConnectOAuth
                         ? 'Account'
-                        : 'Service account'
+                        : (form.savedCredentialConfig?.label ?? 'Service account')
                   }
                   value={form.credentialId ?? undefined}
                   placeholder={
                     form.canConnectOAuth
                       ? `Select ${meta.name} account`
-                      : 'Select a service account'
+                      : form.savedCredentialConfig
+                        ? 'Select a credential'
+                        : 'Select a service account'
                   }
                   disabled={form.creating || !form.availability.isReady}
                   hint={

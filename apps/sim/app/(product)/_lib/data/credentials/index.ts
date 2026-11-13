@@ -13,6 +13,7 @@ export {
 } from '@/hooks/queries/credentials'
 export { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
 export { useAtlassianServiceAccount } from './atlassian-service-account'
+export { useDatabaseConnectionAccount } from './database-connection-account'
 export { useDataverseReconnect } from './dataverse-reconnect'
 export { checkEnvVarTrigger, useEnvVarSuggestions } from './env-var-suggestions'
 export { useGoogleServiceAccount } from './google-service-account'

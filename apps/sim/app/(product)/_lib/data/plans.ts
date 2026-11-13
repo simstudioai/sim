@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { useSession } from '@/lib/auth/client'
 import {
@@ -25,8 +26,8 @@ import { toast } from '@/lib/toast/sink'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 
-/** Enterprise "Talk to sales" books time with the sales team on Cal.com. */
-const SALES_CAL_URL = 'https://cal.com/team/sim/demo'
+/** The demo form, so a sales booking passes the same spam checks as every other. */
+const SALES_DEMO_URL = `${SIM_SITE_URL}/demo`
 
 export interface PlanCard {
   id: UpgradeCardId
@@ -140,7 +141,7 @@ export function usePlanPicker({
       disabled: false,
       onClick: () => {
         if (cta.intent === 'sales') {
-          window.open(SALES_CAL_URL, '_blank', 'noopener,noreferrer')
+          window.open(SALES_DEMO_URL, '_blank', 'noopener,noreferrer')
           return
         }
         if (cta.intent === 'downgrade') {

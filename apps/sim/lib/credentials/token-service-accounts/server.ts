@@ -1,3 +1,4 @@
+import { isRecordLike } from '@sim/utils/object'
 import type { ServiceAccountPrincipal } from '@/lib/credentials/principal'
 import {
   AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -6,6 +7,7 @@ import {
   AHREFS_SERVICE_ACCOUNT_PROVIDER_ID,
   AIRTABLE_SERVICE_ACCOUNT_PROVIDER_ID,
   ALGOLIA_SERVICE_ACCOUNT_PROVIDER_ID,
+  AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID,
   APIFY_SERVICE_ACCOUNT_PROVIDER_ID,
   APOLLO_SERVICE_ACCOUNT_PROVIDER_ID,
   ASANA_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -19,11 +21,13 @@ import {
   BUFFER_SERVICE_ACCOUNT_PROVIDER_ID,
   CALCOM_SERVICE_ACCOUNT_PROVIDER_ID,
   CALENDLY_SERVICE_ACCOUNT_PROVIDER_ID,
+  CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID,
   CHECKR_SERVICE_ACCOUNT_PROVIDER_ID,
   CIRCLEBACK_SERVICE_ACCOUNT_PROVIDER_ID,
   CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID,
   CLERK_SERVICE_ACCOUNT_PROVIDER_ID,
   CLICKUP_SERVICE_ACCOUNT_PROVIDER_ID,
+  type CLIENT_CREDENTIALS_AUTH_METHOD,
   CLOUDFLARE_SERVICE_ACCOUNT_PROVIDER_ID,
   CODA_SERVICE_ACCOUNT_PROVIDER_ID,
   CONVEX_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -46,6 +50,7 @@ import {
   GAUGE_SERVICE_ACCOUNT_PROVIDER_ID,
   GITHUB_SERVICE_ACCOUNT_PROVIDER_ID,
   GITLAB_SERVICE_ACCOUNT_PROVIDER_ID,
+  GONG_SERVICE_ACCOUNT_PROVIDER_ID,
   GRAFANA_SERVICE_ACCOUNT_PROVIDER_ID,
   GRAIN_SERVICE_ACCOUNT_PROVIDER_ID,
   GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -61,6 +66,7 @@ import {
   isTokenServiceAccountProviderId,
   JOTFORM_SERVICE_ACCOUNT_PROVIDER_ID,
   JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID,
+  KALSHI_SERVICE_ACCOUNT_PROVIDER_ID,
   LANGSMITH_SERVICE_ACCOUNT_PROVIDER_ID,
   LAUNCHDARKLY_SERVICE_ACCOUNT_PROVIDER_ID,
   LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -81,10 +87,13 @@ import {
   PERSONA_SERVICE_ACCOUNT_PROVIDER_ID,
   PIPEDRIVE_SERVICE_ACCOUNT_PROVIDER_ID,
   PLANE_SERVICE_ACCOUNT_PROVIDER_ID,
+  PLANETSCALE_SERVICE_ACCOUNT_PROVIDER_ID,
   PROFOUND_SERVICE_ACCOUNT_PROVIDER_ID,
   PULSE_SERVICE_ACCOUNT_PROVIDER_ID,
+  QDRANT_SERVICE_ACCOUNT_PROVIDER_ID,
   QUARTR_SERVICE_ACCOUNT_PROVIDER_ID,
   QUIVER_SERVICE_ACCOUNT_PROVIDER_ID,
+  RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID,
   RB2B_SERVICE_ACCOUNT_PROVIDER_ID,
   REDUCTO_SERVICE_ACCOUNT_PROVIDER_ID,
   RESEND_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -93,11 +102,13 @@ import {
   ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID,
   SENDGRID_SERVICE_ACCOUNT_PROVIDER_ID,
   SENTRY_SERVICE_ACCOUNT_PROVIDER_ID,
+  SERVICENOW_SERVICE_ACCOUNT_PROVIDER_ID,
   SHOPIFY_SERVICE_ACCOUNT_PROVIDER_ID,
   SIMILARWEB_SERVICE_ACCOUNT_PROVIDER_ID,
   SIXTYFOUR_SERVICE_ACCOUNT_PROVIDER_ID,
   SMARTLEAD_SERVICE_ACCOUNT_PROVIDER_ID,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
+  SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID,
   SPORTMONKS_SERVICE_ACCOUNT_PROVIDER_ID,
   SQUARE_SERVICE_ACCOUNT_PROVIDER_ID,
   STRIPE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -146,6 +157,7 @@ import {
   validateAgentPhoneServiceAccount,
   validateAhrefsServiceAccount,
   validateAlgoliaServiceAccount,
+  validateAmplitudeServiceAccount,
   validateApifyServiceAccount,
   validateApolloServiceAccount,
   validateAshbyServiceAccount,
@@ -156,6 +168,7 @@ import {
   validateBrowserUseServiceAccount,
   validateBufferServiceAccount,
   validateCalendlyServiceAccount,
+  validateCbInsightsServiceAccount,
   validateCheckrServiceAccount,
   validateCirclebackServiceAccount,
   validateClerkServiceAccount,
@@ -178,6 +191,7 @@ import {
   validateGammaServiceAccount,
   validateGitHubServiceAccount,
   validateGitLabServiceAccount,
+  validateGongServiceAccount,
   validateGrafanaServiceAccount,
   validateGrainServiceAccount,
   validateGranolaServiceAccount,
@@ -189,6 +203,7 @@ import {
   validateIntercomServiceAccount,
   validateJotformServiceAccount,
   validateJupyterServiceAccount,
+  validateKalshiServiceAccount,
   validateLangsmithServiceAccount,
   validateLaunchdarklyServiceAccount,
   validateLemlistServiceAccount,
@@ -205,10 +220,13 @@ import {
   validatePagerDutyServiceAccount,
   validatePersonaServiceAccount,
   validatePlaneServiceAccount,
+  validatePlanetScaleServiceAccount,
   validateProfoundServiceAccount,
   validatePulseServiceAccount,
+  validateQdrantServiceAccount,
   validateQuartrServiceAccount,
   validateQuiverServiceAccount,
+  validateRailwayServiceAccount,
   validateRB2BServiceAccount,
   validateReductoServiceAccount,
   validateResendServiceAccount,
@@ -217,9 +235,11 @@ import {
   validateRootlyServiceAccount,
   validateSendGridServiceAccount,
   validateSentryServiceAccount,
+  validateServiceNowServiceAccount,
   validateSimilarwebServiceAccount,
   validateSixtyfourServiceAccount,
   validateSmartleadServiceAccount,
+  validateSplunkServiceAccount,
   validateSportmonksServiceAccount,
   validateSquareServiceAccount,
   validateStripeServiceAccount,
@@ -249,6 +269,12 @@ export interface TokenServiceAccountFields {
   apiToken: string
   domain?: string
   providerWorkspaceId?: string
+  /**
+   * `client_credentials` when `apiToken` was just minted from the provider's client-credentials
+   * grant rather than pasted, for checks whose identity differs between the two (a Linear app
+   * actor). Absent for a pasted token.
+   */
+  authMethod?: typeof CLIENT_CREDENTIALS_AUTH_METHOD
 }
 
 /** Result of a successful provider verification. */
@@ -276,6 +302,11 @@ export interface TokenServiceAccountValidationResult {
   normalizedDomain?: string
   /** Normalized account id to persist instead of the raw user input (when collected). */
   normalizedWorkspaceId?: string
+  /**
+   * When the vendor stops accepting the token, for a vendor that states it at verification.
+   * Absent when the token never expires or the vendor does not say.
+   */
+  expiresAt?: Date
 }
 
 export type TokenServiceAccountValidator = (
@@ -373,9 +404,11 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID]: validateAffinityServiceAccount,
   [TAVILY_SERVICE_ACCOUNT_PROVIDER_ID]: validateTavilyServiceAccount,
   [ALGOLIA_SERVICE_ACCOUNT_PROVIDER_ID]: validateAlgoliaServiceAccount,
+  [AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID]: validateAmplitudeServiceAccount,
   [ASHBY_SERVICE_ACCOUNT_PROVIDER_ID]: validateAshbyServiceAccount,
   [AZURE_DEVOPS_SERVICE_ACCOUNT_PROVIDER_ID]: validateAzureDevOpsServiceAccount,
   [CALENDLY_SERVICE_ACCOUNT_PROVIDER_ID]: validateCalendlyServiceAccount,
+  [CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID]: validateCbInsightsServiceAccount,
   [CHECKR_SERVICE_ACCOUNT_PROVIDER_ID]: validateCheckrServiceAccount,
   [CONVEX_SERVICE_ACCOUNT_PROVIDER_ID]: validateConvexServiceAccount,
   [DEVIN_SERVICE_ACCOUNT_PROVIDER_ID]: validateDevinServiceAccount,
@@ -384,12 +417,14 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [FATHOM_SERVICE_ACCOUNT_PROVIDER_ID]: validateFathomServiceAccount,
   [GITHUB_SERVICE_ACCOUNT_PROVIDER_ID]: validateGitHubServiceAccount,
   [GITLAB_SERVICE_ACCOUNT_PROVIDER_ID]: validateGitLabServiceAccount,
+  [GONG_SERVICE_ACCOUNT_PROVIDER_ID]: validateGongServiceAccount,
   [GRAFANA_SERVICE_ACCOUNT_PROVIDER_ID]: validateGrafanaServiceAccount,
   [GRAIN_SERVICE_ACCOUNT_PROVIDER_ID]: validateGrainServiceAccount,
   [GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID]: validateGranolaServiceAccount,
   [INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID]: validateInfisicalServiceAccount,
   [JOTFORM_SERVICE_ACCOUNT_PROVIDER_ID]: validateJotformServiceAccount,
   [JUPYTER_SERVICE_ACCOUNT_PROVIDER_ID]: validateJupyterServiceAccount,
+  [KALSHI_SERVICE_ACCOUNT_PROVIDER_ID]: validateKalshiServiceAccount,
   [LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID]: validateLemlistServiceAccount,
   [LOGFIRE_SERVICE_ACCOUNT_PROVIDER_ID]: validateLogfireServiceAccount,
   [MAILGUN_SERVICE_ACCOUNT_PROVIDER_ID]: validateMailgunServiceAccount,
@@ -397,9 +432,14 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [OKTA_SERVICE_ACCOUNT_PROVIDER_ID]: validateOktaServiceAccount,
   [PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID]: validatePagerDutyServiceAccount,
   [PLANE_SERVICE_ACCOUNT_PROVIDER_ID]: validatePlaneServiceAccount,
+  [PLANETSCALE_SERVICE_ACCOUNT_PROVIDER_ID]: validatePlanetScaleServiceAccount,
+  [QDRANT_SERVICE_ACCOUNT_PROVIDER_ID]: validateQdrantServiceAccount,
+  [RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID]: validateRailwayServiceAccount,
   [RESEND_SERVICE_ACCOUNT_PROVIDER_ID]: validateResendServiceAccount,
   [ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID]: validateRootlyServiceAccount,
   [SENTRY_SERVICE_ACCOUNT_PROVIDER_ID]: validateSentryServiceAccount,
+  [SERVICENOW_SERVICE_ACCOUNT_PROVIDER_ID]: validateServiceNowServiceAccount,
+  [SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID]: validateSplunkServiceAccount,
   [STRIPE_SERVICE_ACCOUNT_PROVIDER_ID]: validateStripeServiceAccount,
   [SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID]: validateSupabaseServiceAccount,
   [TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID]: validateTelegramServiceAccount,

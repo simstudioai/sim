@@ -531,6 +531,8 @@ const organizationSurfaceResponseSchema = z.object({
     canConnectSearchIntegrations: z.boolean(),
     canUsePersonalApiKeys: z.boolean(),
     canUseSearchMcp: z.boolean(),
+    /** Whether the organization's permission group allows Chat to use apps on a Mac. */
+    canUseComputerUse: z.boolean(),
   }),
   mothershipAvailable: z.boolean(),
   searchAccess: z.object({
@@ -560,7 +562,6 @@ const organizationSurfaceResponseSchema = z.object({
     'workflow-tests': z.boolean(),
     changelog: z.boolean(),
     'mothership-model-selector': z.boolean(),
-    'mothership-computer-use': z.boolean(),
     'mothership-plan-mode': z.boolean(),
     'mothership-memory-spaces': z.boolean(),
     projects: z.boolean(),

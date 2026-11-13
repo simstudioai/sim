@@ -128,7 +128,12 @@ export interface ToolResponse {
 }
 
 /** A field of a resolved saved credential that can fill a tool param. */
-export type CredentialParamSource = 'accessToken' | 'domain' | 'providerWorkspaceId'
+export type CredentialParamSource =
+  | 'accessToken'
+  | 'domain'
+  | 'providerWorkspaceId'
+  /** Datadog's application key, a secret sent beside the API key. */
+  | 'applicationKey'
 
 export interface OAuthConfig {
   required: boolean // Whether this tool requires OAuth authentication
@@ -154,6 +159,19 @@ export interface OAuthConfig {
    * operation instead (AWS session keys) leave it unset.
    */
   credentialParams?: Readonly<Record<string, CredentialParamSource>>
+  /**
+   * Mapped params a credential of this provider may lack because one of its sign-in modes has no
+   * such field (a ServiceNow client-credentials connection has no username). The executor clears
+   * such a param instead of failing, so it is never left to the caller either.
+   */
+  optionalCredentialParams?: readonly string[]
+  /**
+   * Inline secrets a saved client-credential account replaces with the token
+   * it mints (`credentialParams.accessToken`): the tool authenticates with the
+   * token and never reads them. Listed in `credentialSuppliedParams` too.
+   * Built by `clientCredentialOAuth`.
+   */
+  tokenReplacesParams?: readonly string[]
   /** Token-response fields that must replace any caller-supplied tool parameter of the same name. */
   authoritativeParams?: readonly (
     | 'apiDomain'

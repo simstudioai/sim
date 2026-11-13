@@ -6,8 +6,10 @@ import { TextAreaField, TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { useSavedTokenExpiryLabel } from '@/app/(product)/_lib/data/saved-token-expiry'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
 import { canShareCredential } from '@/app/(product)/_lib/integrations/credential-access'
@@ -74,6 +76,7 @@ export function CredentialDetail({
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [inviting, setInviting] = useState(false)
+  const expiryLabel = useSavedTokenExpiryLabel(credential.expiresAt)
   const manageable = credential.role === 'admin' && credential.scope.kind !== 'organization-managed'
   const editable = manageable && Boolean(onSaveDetails)
   const dirty = displayName !== saved.displayName || description !== saved.description
@@ -220,6 +223,14 @@ export function CredentialDetail({
                     }
                     placeholder='Connection URL'
                     value={credential.instanceUrl}
+                    viewOnly
+                  />
+                )}
+                {credential.expiresAt && (
+                  <TextField
+                    label='Token expiry'
+                    placeholder='Token expiry'
+                    value={`${formatDateTime(new Date(credential.expiresAt), 'UTC')} · ${expiryLabel}`}
                     viewOnly
                   />
                 )}

@@ -10,6 +10,7 @@ import {
   isConnectorFieldRequired,
 } from '@/lib/knowledge/connectors/access-fields'
 import { isContentEngineAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { CREDENTIAL_REMOVED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
 import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
 import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
 import {
@@ -23,7 +24,7 @@ import {
   useSearchAvailability,
 } from '@/app/(product)/_lib/data/search-sources/scope'
 import type { ConnectorAccessSelection } from '@/app/(product)/_lib/data/search-sources/types'
-import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
+import { isConnectorCredentialTypeAllowed, isConnectorFieldForAuth } from '@/connectors/auth'
 import {
   type GitLabPermissionForm,
   useGitLabPermissionForm,
@@ -296,6 +297,18 @@ export function useConnectorSettingsForm({
     initialSelectionLabels,
   })
 
+  /**
+   * A key connector that syncs with its saved credential, or did until the credential was
+   * removed: its credential stays replaceable here while saved-credential setup is enabled,
+   * and its key-only settings do not apply.
+   */
+  const usesSavedCredential =
+    connectorConfig?.auth.mode === 'apiKey' &&
+    Boolean(connectorConfig.auth.savedCredential) &&
+    (Boolean(connector.credentialId) || connector.lastSyncError === CREDENTIAL_REMOVED_SYNC_ERROR)
+  const isAuthFieldVisible = (field: ConnectorConfigField) =>
+    isFieldVisible(field) && isConnectorFieldForAuth(field, !usesSavedCredential)
+
   const { scope, canAdmin, memberAccessAvailable, mirroredAccessAvailable, hasMaxAccess } =
     useConnectorScope(explicitScope)
   const { mutate: updateConnector, isPending: isSavingSettings } = useUpdateConnector()
@@ -344,10 +357,11 @@ export function useConnectorSettingsForm({
     accessDirty && !accessModeChanged && isContentEngineAccessMode(access.accessMode)
   /** Exposes credential selection for mode changes and administrator credential recovery. */
   const needsWorkspaceCredential =
-    connectorConfig?.auth.mode === 'oauth' &&
-    isContentEngineAccessMode(access.accessMode) &&
-    (persistedAccess.accessMode === 'members' ||
-      !isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth'))
+    usesSavedCredential ||
+    (connectorConfig?.auth.mode === 'oauth' &&
+      isContentEngineAccessMode(access.accessMode) &&
+      (persistedAccess.accessMode === 'members' ||
+        !isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')))
   const missingAdminField =
     accessDirty && access.accessMode === 'admin'
       ? connectorConfig?.configFields.find((field) => {
@@ -380,7 +394,7 @@ export function useConnectorSettingsForm({
   const settingsComplete = connectorConfig?.configFields.every(
     (field) =>
       !isConnectorFieldRequired(field, connectorConfig, persistedAccess.accessMode) ||
-      !isFieldVisible(field) ||
+      !isAuthFieldVisible(field) ||
       hiddenCapFieldIds.has(field.id) ||
       isFieldPopulated(field)
   )
@@ -590,7 +604,7 @@ export function useConnectorSettingsForm({
     canonicalModes,
     onToggleCanonicalMode: toggleCanonicalMode,
     onFieldChange: handleFieldChange,
-    isFieldVisible: (field) => isFieldVisible(field) && !hiddenCapFieldIds.has(field.id),
+    isFieldVisible: (field) => isAuthFieldVisible(field) && !hiddenCapFieldIds.has(field.id),
     syncInterval,
     setSyncInterval,
     hasMaxAccess,

@@ -18,7 +18,11 @@ import {
   useConnectorScope,
 } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 import { connectorServiceAccount } from '@/app/(product)/_lib/data/knowledge/connectors/service-account'
-import { getConnectorApiKeyConfig, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
+import {
+  getConnectorApiKeyConfig,
+  isConnectorCredentialTypeAllowed,
+  isConnectorFieldForAuth,
+} from '@/connectors/auth'
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
@@ -134,8 +138,13 @@ export function useAddConnectorForm({
   const showGitLabPermissions = selectedType === 'gitlab' && accessMode === 'admin'
   const isMembersMode = accessMode === 'members'
   const apiKeyConfig = connectorConfig ? getConnectorApiKeyConfig(connectorConfig.auth) : undefined
+  /** A key connector's saved-credential alternative, such as Amazon S3's saved AWS credential. */
+  const savedCredentialConfig =
+    connectorConfig?.auth.mode === 'apiKey' ? connectorConfig.auth.savedCredential : undefined
   const isApiKeyMode =
-    connectorConfig?.auth.mode === 'apiKey' || Boolean(apiKeyConfig && !isMembersMode && useApiKey)
+    connectorConfig?.auth.mode === 'apiKey'
+      ? !savedCredentialConfig || useApiKey
+      : Boolean(apiKeyConfig && !isMembersMode && useApiKey)
   const { admin: allowAdmin, members: allowMembers } = connectorConfig
     ? getConnectorAccessAvailability(connectorConfig, availability.integrationAvailability, {
         memberAccessAvailable,
@@ -158,10 +167,13 @@ export function useAddConnectorForm({
   const hiddenCapFieldIds = derivedAclCapFieldIds(connectorConfig, accessMode)
   const isApiKeyOptional =
     connectorConfig?.auth.mode === 'apiKey' && connectorConfig.auth.optional === true
-  const providerId =
+  const credentialServiceId =
     connectorConfig?.auth.mode === 'oauth'
-      ? (getProviderIdFromServiceId(connectorConfig.auth.provider) as OAuthProvider)
-      : null
+      ? connectorConfig.auth.provider
+      : savedCredentialConfig?.provider
+  const providerId = credentialServiceId
+    ? (getProviderIdFromServiceId(credentialServiceId) as OAuthProvider)
+    : null
 
   const browsePersonalAccounts =
     isMembersMode && (selectedType === 'jira' || selectedType === 'confluence')
@@ -179,14 +191,15 @@ export function useAddConnectorForm({
       isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, credential.type)
   )
   const canConnectOAuth = Boolean(
-    connectorConfig && isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, 'oauth')
+    connectorConfig?.auth.mode === 'oauth' &&
+      isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, 'oauth')
   )
   const requiresServiceAccount =
     accessMode === 'admin' && connectorConfig?.auth.mode === 'oauth' && !canConnectOAuth
   const serviceAccount = connectorServiceAccount({
     connectorConfig,
     providerId,
-    offered: isSearchIndex || requiresServiceAccount,
+    offered: isSearchIndex || requiresServiceAccount || Boolean(savedCredentialConfig),
     integrationAvailability: availability.integrationAvailability,
     docsUrl,
   })
@@ -218,6 +231,7 @@ export function useAddConnectorForm({
   )
   const isFieldVisible = (field: ConnectorConfigField) =>
     config.isFieldVisible(field) &&
+    isConnectorFieldForAuth(field, isApiKeyMode) &&
     (connectorConfig?.auth.mode !== 'oauth' ||
       connectorConfig.auth.serviceAccountSubjectFieldId !== field.id ||
       indexingCredential?.type === 'service_account')
@@ -321,12 +335,19 @@ export function useAddConnectorForm({
       )
   )
 
+  /** Key-only settings typed before switching to a saved credential are never sent with it. */
+  const keyOnlyFieldIds = new Set(
+    (connectorConfig?.configFields ?? [])
+      .filter((field) => !isConnectorFieldForAuth(field, isApiKeyMode))
+      .map((field) => field.canonicalParamId ?? field.id)
+  )
+
   /** Creates the connector; a refusal rejects with the server's reason and keeps the draft. */
   async function submit(): Promise<ConnectorData | undefined> {
     if (!selectedType || !canSubmit) return undefined
     const resolved: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(config.resolveSourceConfig())) {
-      if (hiddenCapFieldIds.has(key)) continue
+      if (hiddenCapFieldIds.has(key) || keyOnlyFieldIds.has(key)) continue
       if (Array.isArray(value)) {
         if (value.length > 0) resolved[key] = value
       } else if (typeof value === 'string') {
@@ -392,6 +413,7 @@ export function useAddConnectorForm({
     availability,
     slackSetupRequired,
     apiKeyConfig,
+    savedCredentialConfig,
     apiKey,
     setApiKey,
     isApiKeyMode,

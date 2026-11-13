@@ -1,8 +1,11 @@
+'use client'
+
 import type { ReactNode } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Section } from '@sim/emcn/section'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
+import { useSavedTokenExpiryLabel } from '@/app/(product)/_lib/data/saved-token-expiry'
 import { credentialDescription } from '@/app/(product)/_lib/integrations/credential-display'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 
@@ -38,26 +41,45 @@ export function CredentialList({
   return (
     <PageOverflow>
       <Section label='Connected credentials' size='default' empty={empty} actions={actions}>
-        {credentials.map((credential) =>
-          credentialHref ? (
-            <ActivityRow
-              key={credential.id}
-              leading={<BrandMark providerId={providerId} />}
-              title={credential.displayName}
-              detail={credentialDescription(credential)}
-              href={credentialHref(credential)}
-            />
-          ) : (
-            <ActivityRow
-              key={credential.id}
-              leading={<BrandMark providerId={providerId} />}
-              title={credential.displayName}
-              detail={credentialDescription(credential)}
-              onOpen={() => onOpen(credential)}
-            />
-          )
-        )}
+        {credentials.map((credential) => (
+          <CredentialRow
+            key={credential.id}
+            providerId={providerId}
+            credential={credential}
+            href={credentialHref?.(credential)}
+            onOpen={onOpen && (() => onOpen(credential))}
+          />
+        ))}
       </Section>
     </PageOverflow>
+  )
+}
+
+interface CredentialRowProps {
+  providerId: string
+  credential: IntegrationCredential
+  href?: string
+  onOpen?: () => void
+}
+
+/** One credential, captioned with how long its saved token has left when its vendor stated it. */
+function CredentialRow({ providerId, credential, href, onOpen }: CredentialRowProps) {
+  const expiryLabel = useSavedTokenExpiryLabel(credential.expiresAt)
+  return href ? (
+    <ActivityRow
+      leading={<BrandMark providerId={providerId} />}
+      title={credential.displayName}
+      detail={credentialDescription(credential)}
+      textMetadata={expiryLabel}
+      href={href}
+    />
+  ) : (
+    <ActivityRow
+      leading={<BrandMark providerId={providerId} />}
+      title={credential.displayName}
+      detail={credentialDescription(credential)}
+      textMetadata={expiryLabel}
+      onOpen={() => onOpen?.()}
+    />
   )
 }

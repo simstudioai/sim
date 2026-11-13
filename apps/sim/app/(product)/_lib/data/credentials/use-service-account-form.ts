@@ -11,10 +11,17 @@ import {
   partitionClientCredentialFields,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import { getConfigServiceAccountDescriptor } from '@/lib/credentials/config-service-accounts/descriptors'
+import { getDatabaseConnectionDescriptor } from '@/lib/credentials/database-connections/descriptors'
 import {
+  CLIENT_CREDENTIALS_AUTH_METHOD,
   getTokenServiceAccountDescriptor,
   getTokenServiceAccountErrorMessage,
+  isTokenServiceAccountFieldRequired,
+  TOKEN_AUTH_METHOD,
+  type TokenServiceAccountAuthMethod,
+  type TokenServiceAccountDescriptor,
   type TokenServiceAccountField,
+  tokenFieldBelongsToAuthMethod,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -37,10 +44,12 @@ const CONFIG_FALLBACK = 'Could not verify the credential. Check the details and 
 /**
  * The dialog that adds a service account of this provider, as the legacy setup modal dispatches:
  * a pasted token, an app's client credentials and a cloud configuration (AWS, Databricks,
- * Snowflake, a Microsoft app) share one form, and each remaining kind has its own.
+ * Snowflake, a Microsoft app) share one form, a saved PostgreSQL, MySQL or SQL Server connection
+ * has its own, and so does each remaining kind.
  */
 export type ServiceAccountSetupKind =
   | 'form'
+  | 'database-connection'
   | 'google'
   | 'atlassian'
   | 'oci-api-key'
@@ -57,6 +66,7 @@ export function serviceAccountSetupKind(
     getConfigServiceAccountDescriptor(providerId)
   )
     return 'form'
+  if (getDatabaseConnectionDescriptor(providerId)) return 'database-connection'
   switch (providerId) {
     case GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID:
       return 'google'
@@ -80,10 +90,14 @@ export function hasServiceAccountForm(providerId: string | undefined): boolean {
 
 /**
  * Whether the shared dialog can reconnect this provider's service account in place: a cloud
- * configuration (AWS, Databricks, Snowflake, a Microsoft app) is saved onto the same credential.
+ * configuration (AWS, Databricks, Snowflake, a Microsoft app) or a saved database connection is
+ * saved onto the same credential.
  */
 export function canReconnectServiceAccount(providerId: string | null | undefined): boolean {
-  return Boolean(getConfigServiceAccountDescriptor(providerId ?? undefined))
+  return Boolean(
+    getConfigServiceAccountDescriptor(providerId ?? undefined) ??
+      getDatabaseConnectionDescriptor(providerId)
+  )
 }
 
 /** One field of the setup form, with the hint or format warning it currently shows. */
@@ -100,6 +114,8 @@ export interface ServiceAccountFormField {
     disabled?: boolean
     disabledReason?: string
   }[]
+  /** Several `options` may be chosen; `value` holds them comma-separated. */
+  multiple?: { searchLabel: string }
   /** A value Sim issues for the viewer to copy into their provider, never entered. */
   copy?: boolean
   value: string
@@ -124,6 +140,117 @@ function formatHint(
   const normalized =
     'hintNormalize' in field && field.hintNormalize ? field.hintNormalize(value) : value
   return field.hintPattern.test(normalized) ? undefined : field.hintMessage
+}
+
+/**
+ * A pasted-token provider's fields and the secret fields they submit, as the legacy token dialog
+ * builds them. A provider that also offers a client-credentials grant leads with the sign-in
+ * choice: that mode replaces the token with a client ID and secret and submits
+ * `authMethod: 'client_credentials'`, and a field belonging to one mode (ServiceNow's username)
+ * shows only in it. A region or host starts on its default, a fixed set renders as a choice, a
+ * URL is sent as typed while any other domain is reduced to a bare host, and an optional field is
+ * required only for the domain value that needs it (Railway's workspace ID).
+ */
+function tokenFormFields(
+  descriptor: TokenServiceAccountDescriptor,
+  values: Readonly<Record<string, string>>
+) {
+  const clientCredentials = descriptor.clientCredentials
+  const chosen = clientCredentials ? values[AUTH_METHOD_FIELD_ID] : undefined
+  const authMethod: TokenServiceAccountAuthMethod =
+    chosen === CLIENT_CREDENTIALS_AUTH_METHOD || chosen === TOKEN_AUTH_METHOD
+      ? chosen
+      : clientCredentials?.preferred
+        ? CLIENT_CREDENTIALS_AUTH_METHOD
+        : TOKEN_AUTH_METHOD
+  const usesClientCredentials = authMethod === CLIENT_CREDENTIALS_AUTH_METHOD
+  const entered = (field: TokenServiceAccountField) => values[field.id] ?? field.defaultValue ?? ''
+  const domainField = descriptor.fields.find((field) => field.id === 'domain')
+  const domainValue = domainField ? entered(domainField) : ''
+  const normalizedDomain = domainField?.url ? domainValue.trim() : stripDomain(domainValue)
+  const isRequired = (field: TokenServiceAccountField) =>
+    isTokenServiceAccountFieldRequired(field) ||
+    (field.requiredForDomain !== undefined &&
+      normalizedDomain.toLowerCase() === field.requiredForDomain)
+
+  const fields: ServiceAccountFormField[] = []
+  const secretFields: Record<string, string> = {}
+  if (clientCredentials) {
+    fields.push({
+      id: AUTH_METHOD_FIELD_ID,
+      label: 'Authentication',
+      placeholder: `Choose how Sim signs in to ${descriptor.serviceLabel}`,
+      secret: false,
+      multiline: false,
+      required: true,
+      options: [
+        { value: CLIENT_CREDENTIALS_AUTH_METHOD, label: clientCredentials.label },
+        { value: TOKEN_AUTH_METHOD, label: clientCredentials.tokenLabel },
+      ],
+      value: authMethod,
+    })
+  }
+  for (const field of descriptor.fields) {
+    if (field.id === 'apiToken' && usesClientCredentials) {
+      const clientId = values.clientId ?? ''
+      const clientSecret = values.clientSecret ?? ''
+      fields.push(
+        {
+          id: 'clientId',
+          label: 'Client ID',
+          placeholder: 'Paste the client ID',
+          secret: false,
+          multiline: false,
+          required: true,
+          value: clientId,
+        },
+        {
+          id: 'clientSecret',
+          label: 'Client secret',
+          placeholder: 'Paste the client secret',
+          secret: true,
+          multiline: false,
+          required: true,
+          value: clientSecret,
+        }
+      )
+      secretFields.authMethod = CLIENT_CREDENTIALS_AUTH_METHOD
+      if (clientId.trim()) secretFields.clientId = clientId.trim()
+      if (clientSecret.trim()) secretFields.clientSecret = clientSecret.trim()
+      continue
+    }
+    if (!tokenFieldBelongsToAuthMethod(field, authMethod)) continue
+    const raw = entered(field)
+    if (field.id === 'apiToken') {
+      const trimmed = raw.trim()
+      if (trimmed) secretFields.apiToken = field.preserveWhitespace ? raw : trimmed
+      fields.push({
+        id: field.id,
+        label: field.label,
+        placeholder: field.placeholder,
+        secret: field.secret,
+        multiline: Boolean(field.multiline),
+        required: true,
+        value: raw,
+        formatWarning: formatHint(field, trimmed),
+      })
+      continue
+    }
+    const normalized = field.id === 'domain' ? normalizedDomain : raw.trim()
+    if (normalized) secretFields[field.id] = normalized
+    fields.push({
+      id: field.id,
+      label: field.label,
+      placeholder: field.placeholder,
+      secret: field.secret,
+      multiline: false,
+      required: isRequired(field),
+      options: field.options,
+      value: raw,
+      error: field.id === 'domain' ? formatHint(field, normalized) : undefined,
+    })
+  }
+  return { fields, secretFields, authMethod }
 }
 
 /** The verification failure in the terms of the fields the chosen grant needed. */
@@ -177,8 +304,9 @@ interface UseServiceAccountFormOptions {
 
 /**
  * Adds a token-paste or client-credential service account from the credential picker, through the
- * same create mutation and server verification as the Integrations page. A grant choice shows only
- * that grant's fields and submits only those. `submit` resolves with the new credential selected,
+ * same create mutation and server verification as the Integrations page. A grant choice (an app's
+ * auth method, or a token provider's client-credentials mode) shows only that grant's fields and
+ * submits only those. `submit` resolves with the new credential selected,
  * or rejects with the provider's verification failure in readable terms.
  */
 export function useServiceAccountForm({
@@ -223,24 +351,12 @@ export function useServiceAccountForm({
   const secretFields: Record<string, string> = {}
   let requiredClientFields: ClientCredentialAccountField[] = []
 
+  let tokenAuthMethod: TokenServiceAccountAuthMethod = TOKEN_AUTH_METHOD
   if (tokenDescriptor) {
-    fields = tokenDescriptor.fields.map((field) => {
-      const raw = values[field.id] ?? ''
-      const normalized = field.id === 'domain' ? stripDomain(raw) : raw.trim()
-      if (normalized) secretFields[field.id] = normalized
-      const warning = formatHint(field, normalized)
-      return {
-        id: field.id,
-        label: field.label,
-        placeholder: field.placeholder,
-        secret: field.secret,
-        multiline: false,
-        required: true,
-        value: raw,
-        formatWarning: field.id === 'apiToken' ? warning : undefined,
-        error: field.id === 'domain' ? warning : undefined,
-      }
-    })
+    const token = tokenFormFields(tokenDescriptor, values)
+    fields = token.fields
+    Object.assign(secretFields, token.secretFields)
+    tokenAuthMethod = token.authMethod
   } else if (clientDescriptor) {
     const { visible, required } = partitionClientCredentialFields(
       clientDescriptor,
@@ -280,14 +396,15 @@ export function useServiceAccountForm({
       )
   const isPending = createCredential.isPending || updateCredential.isPending || submitPending
 
-  const submitConfig = async (config: Record<string, string>) => {
+  const submitConfig = async (config: Record<string, unknown>) => {
     const owner = resourceScopeFields(scope)
     const bodyFields = configDescriptor?.bodyFields?.[configForm.authType]
     const secret = bodyFields
       ? Object.fromEntries(
-          Object.entries(bodyFields).flatMap(([fieldId, bodyField]) =>
-            config[fieldId] ? [[bodyField, config[fieldId].trim()]] : []
-          )
+          Object.entries(bodyFields).flatMap(([fieldId, bodyField]) => {
+            const value = config[fieldId]
+            return typeof value === 'string' && value ? [[bodyField, value.trim()]] : []
+          })
         )
       : { serviceAccountJson: JSON.stringify(config) }
     const shared = { ...secret, displayName: displayName.trim() || undefined }
@@ -362,7 +479,9 @@ export function useServiceAccountForm({
         tokenDescriptor
           ? getTokenServiceAccountErrorMessage(
               tokenDescriptor,
-              isApiClientError(error) ? error.code : undefined
+              isApiClientError(error) ? error.code : undefined,
+              undefined,
+              tokenAuthMethod
             )
           : clientDescriptor
             ? clientCredentialMessage(error, clientDescriptor, requiredClientFields)

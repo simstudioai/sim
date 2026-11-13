@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
 import { env, isTruthy } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
@@ -470,7 +471,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/team',
-        destination: 'https://cal.com/team/sim/demo',
+        destination: `${SIM_SITE_URL}/demo`,
         permanent: false,
       },
       {
@@ -640,10 +641,6 @@ const nextConfig: NextConfig = {
       {
         source: '/favicon.ico',
         destination: '/icon.svg',
-      },
-      {
-        source: '/r/:shortCode',
-        destination: 'https://go.trybeluga.ai/:shortCode',
       },
     ]
   },

@@ -163,6 +163,9 @@ describe('hostSteeringParams', () => {
 /** Any real service-account provider: the fixture tool's URL builder, not the provider, is under test. */
 const PROVIDER = 'jama'
 
+/** A provider with a saved-credential policy whose picker also accepts OAuth accounts. */
+const MIXED_PROVIDER = 'apollo'
+
 /** A native token block: a service-account picker and one tool, no legacy block. */
 function nativeBlock(toolId: string): BlockConfig {
   return {
@@ -239,6 +242,30 @@ describe('savedCredentialContractErrors', () => {
     expect(errors).toEqual([expect.stringContaining('accepts "any" credentials')])
   })
 
+  it.each([undefined, 'oauth', 'service-account'] as const)(
+    'a mixed picker requires its tool to accept both credential kinds: %s',
+    (credentialKind) => {
+      const block = nativeBlock('probe_fixture')
+      block.subBlocks[0].credentialKind = 'any'
+      block.subBlocks[0].serviceId = MIXED_PROVIDER
+      const errors = savedCredentialContractErrors(
+        block,
+        [],
+        nativeHostTool({
+          required: true,
+          provider: MIXED_PROVIDER,
+          credentialKind,
+          credentialParams: { accessToken: 'accessToken' },
+          credentialSuppliedParams: ['accessToken'],
+          authoritativeParams: ['instanceUrl'],
+        })
+      )
+      expect(errors).toEqual(
+        credentialKind ? [expect.stringContaining('picker accepts both credential kinds')] : []
+      )
+    }
+  )
+
   it('fails a native block whose tool has no credential policy, so its token is never filled', () => {
     const errors = savedCredentialContractErrors(
       nativeBlock('probe_fixture'),
@@ -247,5 +274,77 @@ describe('savedCredentialContractErrors', () => {
     )
 
     expect(errors).toEqual([expect.stringContaining('no credential policy')])
+  })
+
+  /** An operation tool that mints its own token from inline client credentials, at a chosen region. */
+  function mintingTool(oauth: OAuthConfig) {
+    const executable = {
+      ...operationTool('minting_fixture', {
+        accessToken: { type: 'string' },
+        clientId: { type: 'string' },
+        clientSecret: { type: 'string' },
+        region: { type: 'string' },
+      }),
+      oauth,
+    }
+    return {
+      metadata: () => executable as ToolMetadata,
+      executable: () => executable,
+    }
+  }
+
+  const mintingOAuth: OAuthConfig = {
+    required: false,
+    provider: PROVIDER,
+    credentialKind: 'service-account',
+    credentialParams: { accessToken: 'accessToken', region: 'domain' },
+    tokenReplacesParams: ['clientId', 'clientSecret'],
+    credentialSuppliedParams: ['accessToken', 'region', 'clientId', 'clientSecret'],
+  }
+
+  it('passes a tool whose inline client credentials the minted token replaces', () => {
+    const errors = savedCredentialContractErrors(
+      nativeBlock('minting_fixture'),
+      [],
+      mintingTool(mintingOAuth)
+    )
+
+    expect(errors).toEqual([])
+  })
+
+  it('fails a token-replaced secret when the credential never fills the token', () => {
+    const errors = savedCredentialContractErrors(
+      nativeBlock('minting_fixture'),
+      [],
+      mintingTool({ ...mintingOAuth, credentialParams: { region: 'domain' } })
+    )
+
+    expect(errors).toContainEqual(
+      expect.stringContaining('needs credentialParams to fill "accessToken"')
+    )
+  })
+
+  it('still fails a credential-supplied secret that neither the credential nor its token fills', () => {
+    const errors = savedCredentialContractErrors(
+      nativeBlock('minting_fixture'),
+      [],
+      mintingTool({ ...mintingOAuth, tokenReplacesParams: ['clientId'] })
+    )
+
+    expect(errors).toEqual([expect.stringContaining('"clientSecret" is credential-supplied')])
+  })
+
+  it('still requires the region a minting tool sends its token to be filled by the credential', () => {
+    const errors = savedCredentialContractErrors(
+      nativeBlock('minting_fixture'),
+      [],
+      mintingTool({
+        ...mintingOAuth,
+        credentialParams: { accessToken: 'accessToken' },
+        credentialSuppliedParams: ['accessToken', 'clientId', 'clientSecret'],
+      })
+    )
+
+    expect(errors).toEqual([expect.stringContaining('"region" decides the host')])
   })
 })
