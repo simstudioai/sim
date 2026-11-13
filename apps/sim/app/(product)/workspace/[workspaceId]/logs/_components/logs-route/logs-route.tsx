@@ -2,6 +2,7 @@
 
 import { useQueryStates } from 'nuqs'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
+import { RunList } from '@/app/(product)/_components/workspace/logs/run-list/run-list'
 import { useRevealedCount } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 import { compareText, DAY_MS, MINUTE_MS } from '@/app/(product)/_lib/shared/time'
 import type { RunSummary, RunsData } from '@/app/(product)/_lib/shared/workspace-records'
@@ -10,7 +11,6 @@ import {
   type RUN_SORTS,
   runListParams,
 } from '@/app/(product)/_lib/workspace-views'
-import { RunList } from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-list/run-list'
 
 const PAGE_SIZE = 50
 

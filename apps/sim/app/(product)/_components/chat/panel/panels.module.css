@@ -87,6 +87,19 @@
 .back {
   display: flex;
 }
+/* A chosen workspace page fills the tab beneath the tab strip (L555): Back on the text edge the
+ * page's controls share, the sidebar's padding plus the surface overhang, then the page. */
+.workspacePage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.workspacePageBack {
+  flex: none;
+  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
+}
 .article > div,
 .article dl > div {
   display: grid;

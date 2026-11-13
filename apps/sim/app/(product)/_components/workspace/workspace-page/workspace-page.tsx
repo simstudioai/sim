@@ -1,12 +1,12 @@
 'use client'
 
-import { createContext, type ReactNode, useContext } from 'react'
+import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { PageColumn } from '@sim/emcn-platform/page-column'
-import { notFound } from 'next/navigation'
+import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
 import styles from '@/app/(product)/_components/workspace/workspace-page/workspace-page.module.css'
@@ -22,15 +22,34 @@ import { type WorkspaceTab, workspaceTabs } from '@/app/(product)/_lib/workspace
 
 const READY: WorkspaceRead = { status: 'ready' }
 
-const Embedded = createContext(false)
+/** The query string a page's own links carry. */
+interface PageSearch {
+  get(key: string): string | null
+  toString(): string
+}
+
+/** How a workspace page opens another of the workspace's pages or records. */
+interface WorkspaceNavigation {
+  push: (href: string) => void
+  search: PageSearch
+}
+
+const Embedded = createContext<{ navigation?: WorkspaceNavigation } | null>(null)
+
+interface EmbeddedWorkspacePagesProps {
+  /** Where the pages navigate instead of the window; without it their links leave the chat. */
+  navigation?: WorkspaceNavigation
+  children: ReactNode
+}
 
 /**
  * Renders the workspace pages inside it as a chat panel tab shows them: each page's controls and
  * content, without the workspace's heading and tabs, bounded to the tab so its content scrolls
  * itself. A workspace the viewer cannot open reads as a failure there instead of not found.
  */
-export function EmbeddedWorkspacePages({ children }: { children: ReactNode }) {
-  return <Embedded.Provider value>{children}</Embedded.Provider>
+export function EmbeddedWorkspacePages({ navigation, children }: EmbeddedWorkspacePagesProps) {
+  const value = useMemo(() => ({ navigation }), [navigation])
+  return <Embedded.Provider value={value}>{children}</Embedded.Provider>
 }
 
 /**
@@ -38,7 +57,23 @@ export function EmbeddedWorkspacePages({ children }: { children: ReactNode }) {
  * record shows its notice in the tab instead of sending the reader to its list.
  */
 export function useEmbeddedWorkspacePage() {
-  return useContext(Embedded)
+  return useContext(Embedded) !== null
+}
+
+/**
+ * Where a page goes when it opens another page or record, and the query string its links keep. A
+ * route pushes the window's URL; a page in a chat panel tab that navigates in place shows the
+ * destination in that tab, with the tab's own query string.
+ */
+export function useWorkspaceNavigation(): WorkspaceNavigation {
+  const router = useRouter()
+  const search = useSearchParams()
+  const navigation = useContext(Embedded)?.navigation
+  const route = useMemo<WorkspaceNavigation>(
+    () => ({ push: (href) => router.push(href), search }),
+    [router, search]
+  )
+  return navigation ?? route
 }
 
 interface WorkspacePageProps {

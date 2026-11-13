@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
+import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
 import {
   checkTagTrigger,
   createShouldHighlightEnvVar,
@@ -34,7 +35,6 @@ import {
   readConnectionDrop,
   withConditionTitles,
 } from '@/app/(product)/_lib/data/workflow-editor/code'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/condition-input/condition-input.module.css'
 import { RouteDescription } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/condition-input/route-description'

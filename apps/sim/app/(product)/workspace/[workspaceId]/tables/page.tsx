@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ workspaceId: 
   if (resolvePlatformMode() !== 'live') notFound()
   const [{ workspaceId }, { TableList }] = await Promise.all([
     params,
-    import('@/app/(product)/workspace/[workspaceId]/tables/_components/table-list/table-list'),
+    import('@/app/(product)/_components/workspace/tables/table-list/table-list'),
   ])
   return <TableList workspaceId={workspaceId} />
 }

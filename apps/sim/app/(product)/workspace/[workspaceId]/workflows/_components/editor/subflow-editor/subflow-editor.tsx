@@ -3,6 +3,7 @@
 import { type RefObject, useCallback, useMemo, useRef, useState } from 'react'
 import { SelectField } from '@sim/emcn/field'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
+import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
 import {
   type BlockState,
   checkTagTrigger,
@@ -15,7 +16,6 @@ import {
   useWorkflowScope,
   WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS,
 } from '@/app/(product)/_lib/data/workflow-editor'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { highlightCode } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/code-highlight'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'

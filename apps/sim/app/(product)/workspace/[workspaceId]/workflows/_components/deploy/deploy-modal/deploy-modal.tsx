@@ -9,6 +9,8 @@ import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast/sink'
+import { CreateApiKeyModal } from '@/app/(product)/_components/workspace/create-api-key-modal/create-api-key-modal'
+import { CreateMcpServerModal } from '@/app/(product)/_components/workspace/create-mcp-server-modal/create-mcp-server-modal'
 import {
   type ComparePair,
   type DeploymentViewState,
@@ -43,8 +45,6 @@ import {
   useWorkflowRegistry,
   useWorkflowStore,
 } from '@/app/(product)/_lib/data/workflows'
-import { CreateApiKeyModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal'
-import { CreateMcpServerModal } from '@/app/(product)/workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal'
 import { ApiInfoModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal'
 import { ApiTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab'
 import { ChatTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab'

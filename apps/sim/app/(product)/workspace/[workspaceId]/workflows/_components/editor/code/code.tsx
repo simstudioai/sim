@@ -14,6 +14,8 @@ import {
 } from 'react'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
+import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
+import type { CodeFieldLanguage } from '@/app/(product)/_components/workspace/code-field/highlight'
 import {
   CodeLanguage,
   checkTagTrigger,
@@ -34,8 +36,6 @@ import {
   checkEnvVarTrigger,
   readConnectionDrop,
 } from '@/app/(product)/_lib/data/workflow-editor/code'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import type { CodeFieldLanguage } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/code/code.module.css'
 import {

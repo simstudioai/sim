@@ -5,12 +5,9 @@ import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/icon'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { generateShortId } from '@sim/utils/id'
+import dynamic from 'next/dynamic'
 import { OpenPanel } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
-import {
-  type LauncherItem,
-  PanelLauncher,
-  type WorkspacePage,
-} from '@/app/(product)/_components/chat/panel/panel-launcher'
+import { PanelLauncher } from '@/app/(product)/_components/chat/panel/panel-launcher'
 import { PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { ResourceContent } from '@/app/(product)/_components/chat/panel/resource-content'
@@ -37,13 +34,14 @@ const RESOURCE_ICONS: Partial<Record<string, IconName>> = {
   sources: 'I082',
 }
 
-/** The picker family a workspace page lists. */
-const PAGE_GROUPS: Partial<Record<WorkspacePage, string>> = {
-  workflows: 'Workflows',
-  tables: 'Tables',
-  files: 'Files',
-  logs: 'Logs',
-}
+/** Loaded once a launcher opens a workspace page, so a chat that never does never downloads them. */
+const WorkspacePageTab = dynamic(
+  () =>
+    import('@/app/(product)/_components/chat/panel/workspace-resource/page-tab').then(
+      (module) => module.WorkspacePageTab
+    ),
+  { ssr: false }
+)
 
 /** Shown while nothing is open, so the panel always has a tab; closing it closes the panel. */
 const FIRST_LAUNCHER = 'launcher:first'
@@ -55,36 +53,28 @@ interface ResourcePanelsProps {
   children: ReactNode
 }
 
-/** A new tab over the picker's reads, which start once a launcher shows. */
+/**
+ * A new tab over the picker's workspace reads, which start once a launcher shows. A chosen workspace
+ * page stays mounted only while its tab is the current one, as a resource's view does; where it is
+ * survives in the launcher.
+ */
 function LiveLauncher({
   options,
   visible,
+  selected,
   onOpen,
-  onItem,
+  onPageOpen,
 }: {
   options: readonly ComposerOption[]
   visible: boolean
+  selected: boolean
   onOpen: () => void
-  onItem: (option: ComposerOption) => void
+  onPageOpen: () => void
 }) {
   useEffect(() => {
     if (visible) onOpen()
   }, [visible, onOpen])
   const workspaces = options.filter((option) => option.group === 'Workspaces')
-  const byId = new Map(options.map((option) => [`${option.group}:${option.id}`, option]))
-  function pageItems(workspaceId: string, page: WorkspacePage): LauncherItem[] | null {
-    const group = PAGE_GROUPS[page]
-    const rows = options.filter(
-      (option) => option.group === group && option.workspaceId === workspaceId
-    )
-    if (!rows.length) return null
-    return rows.map((option) => ({
-      id: `${option.group}:${option.id}`,
-      name: option.name,
-      icon: option.icon,
-      providerId: option.providerId,
-    }))
-  }
   const recents = useHomeRecents(useOrganization(), useViewerId())
   return (
     <PanelLauncher
@@ -96,11 +86,12 @@ function LiveLauncher({
         />
       }
       workspaces={workspaces.map((option) => ({ id: option.id, name: option.name }))}
-      pageItems={pageItems}
-      onItem={(item) => {
-        const option = byId.get(item.id)
-        if (option) onItem(option)
-      }}
+      page={(workspaceId, href, onNavigate) =>
+        selected && (
+          <WorkspacePageTab workspaceId={workspaceId} href={href} onNavigate={onNavigate} />
+        )
+      }
+      onPageOpen={onPageOpen}
     />
   )
 }
@@ -140,14 +131,20 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
     setLaunchers((list) => [...list, id])
     setShownLauncher(id)
   }
-  /** A launcher goes once it opens something; the first one goes by itself as that opens. */
+  /**
+   * A launcher showing a workspace page stays open beside the chat's resources; the first one,
+   * which otherwise gives way to the first resource that arrives, becomes a tab of its own.
+   */
+  function keepLauncher(id: string) {
+    setLaunchers((list) => (list.includes(id) ? list : [...list, id]))
+  }
   function dropLauncher(id: string) {
     setLaunchers((list) => list.filter((item) => item !== id))
     if (shownLauncher === id) setShownLauncher(null)
   }
   /** Closing the only tab closes the panel, as closing a browser's last tab does. */
   function closeLauncher(id: string) {
-    if (id === FIRST_LAUNCHER) hide()
+    if (id === FIRST_LAUNCHER && !resources.length && openLaunchers.length === 1) hide()
     else dropLauncher(id)
   }
   const tabs = [
@@ -171,11 +168,9 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
         <LiveLauncher
           options={options}
           visible={!collapsed && id === current}
+          selected={id === current}
           onOpen={picker.onOpen}
-          onItem={(option) => {
-            picker.onSelect(option)
-            dropLauncher(id)
-          }}
+          onPageOpen={() => keepLauncher(id)}
         />
       ),
     })),

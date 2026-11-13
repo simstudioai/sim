@@ -37,7 +37,7 @@ const TOOL_TYPES = resolve(APP, 'tools/types.ts')
 const CONTRACT = resolve(APP, 'lib/api/contracts/byok-keys.ts')
 const SETTINGS = resolve(
   APP,
-  'app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/providers.ts'
+  'app/(product)/_components/workspace/settings/sections/byok/providers.ts'
 )
 
 /** Path as written in an error message, relative to the repo root. */

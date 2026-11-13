@@ -9,7 +9,7 @@ import { workspacePath } from '@/lib/navigation/paths'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
-export type WorkspacePage = 'workflows' | 'tables' | 'files' | 'logs' | 'settings'
+type WorkspacePage = 'workflows' | 'tables' | 'files' | 'logs' | 'settings'
 
 /** A workspace's pages, in the order the panel lists them (docs/platform-brief.md L553). */
 const WORKSPACE_PAGES: readonly { page: WorkspacePage; title: string; icon: IconName }[] = [
@@ -20,19 +20,29 @@ const WORKSPACE_PAGES: readonly { page: WorkspacePage; title: string; icon: Icon
   { page: 'settings', title: 'Settings', icon: 'I116' },
 ]
 
-/** Something a workspace page lists, which opens in the tab. */
-export interface LauncherItem {
-  id: string
-  name: string
-  icon: IconName
-  providerId?: string
-}
-
 type Level =
   | { kind: 'start' }
   | { kind: 'workspaces' }
   | { kind: 'workspace'; id: string }
-  | { kind: 'page'; id: string; page: WorkspacePage }
+  /** A workspace page in the tab at `href`, after the addresses Back returns to. */
+  | { kind: 'page'; id: string; href: string; history: readonly string[] }
+
+type PageLevel = Extract<Level, { kind: 'page' }>
+
+const pathOf = (href: string) => href.split('?')[0]
+
+/**
+ * The tab after it opens `href`, as a browser's history moves: the same page with a new query
+ * replaces itself, the page before it is a step back, and anything else is a step forward.
+ */
+function openIn(level: PageLevel, href: string): PageLevel {
+  const path = pathOf(href)
+  const previous = level.history.at(-1)
+  if (path === pathOf(level.href)) return { ...level, href }
+  if (previous !== undefined && path === pathOf(previous))
+    return { ...level, href, history: level.history.slice(0, -1) }
+  return { ...level, href, history: [...level.history, level.href] }
+}
 
 interface PanelLauncherProps {
   /** The same Recents Home lists, under the bar. */
@@ -40,9 +50,13 @@ interface PanelLauncherProps {
   workspaces: readonly { id: string; name: string }[]
   /** Opens a terminal, on desktop only; without it the launcher starts at the workspace list. */
   onTerminal?: () => void
-  /** What a workspace page lists inside the tab; null opens the page itself. */
-  pageItems?: (workspaceId: string, page: WorkspacePage) => readonly LauncherItem[] | null
-  onItem?: (item: LauncherItem) => void
+  /**
+   * A workspace page shown in the tab at `href`, beneath Back; `onNavigate` moves the tab to another
+   * of the workspace's pages or records. Without it, a page opens at its own address.
+   */
+  page?: (workspaceId: string, href: string, onNavigate: (href: string) => void) => ReactNode
+  /** The tab opened a workspace page, so it holds the reader's place from now on. */
+  onPageOpen?: () => void
 }
 
 /** A level's activity rows, whose hover surfaces reach past the text edge. */
@@ -72,18 +86,37 @@ function Back({ onBack }: { onBack: () => void }) {
  * A new tab (docs/platform-brief.md L547–559): Recents on top, under the browser bar on desktop, and in the
  * center the only way to open the panel's modules, as activity rows. Desktop offers Terminal and
  * Workspaces; the web goes straight to the workspace list. A workspace lists its pages, each with a
- * Back above it.
+ * Back above it, and a chosen page fills the tab beneath Back as it fills its workspace.
  */
 export function PanelLauncher({
   recents,
   workspaces,
   onTerminal,
-  pageItems,
-  onItem,
+  page,
+  onPageOpen,
 }: PanelLauncherProps) {
   const hrefFor = usePlatformHref()
   const [level, setLevel] = useState<Level>(onTerminal ? { kind: 'start' } : { kind: 'workspaces' })
   const workspace = 'id' in level ? workspaces.find((item) => item.id === level.id) : undefined
+  if (level.kind === 'page' && page) {
+    const previous = level.history.at(-1)
+    const back = () =>
+      setLevel(
+        previous === undefined
+          ? { kind: 'workspace', id: level.id }
+          : { ...level, href: previous, history: level.history.slice(0, -1) }
+      )
+    const navigate = (href: string) =>
+      setLevel((current) => (current.kind === 'page' ? openIn(current, href) : current))
+    return (
+      <div className={styles.workspacePage}>
+        <div className={styles.workspacePageBack}>
+          <Back onBack={back} />
+        </div>
+        {page(level.id, level.href, navigate)}
+      </div>
+    )
+  }
   function center(): ReactNode {
     if (level.kind === 'start')
       return (
@@ -116,47 +149,32 @@ export function PanelLauncher({
           </Rows>
         </>
       )
-    if (level.kind === 'workspace')
-      return (
-        <>
-          <Back onBack={() => setLevel({ kind: 'workspaces' })} />
-          <Rows label={workspace?.name ?? 'Workspace'}>
-            {WORKSPACE_PAGES.map(({ page, title, icon }) =>
-              page !== 'settings' && pageItems?.(level.id, page) ? (
-                <ActivityRow
-                  key={page}
-                  leading={<Icon name={icon} />}
-                  title={title}
-                  onOpen={() => setLevel({ kind: 'page', id: level.id, page })}
-                />
-              ) : (
-                <ActivityRow
-                  key={page}
-                  leading={<Icon name={icon} />}
-                  title={title}
-                  href={hrefFor(workspacePath(level.id, page))}
-                />
-              )
-            )}
-          </Rows>
-        </>
-      )
-    const items = pageItems?.(level.id, level.page) ?? []
-    const title = WORKSPACE_PAGES.find((row) => row.page === level.page)?.title ?? level.page
+    if (level.kind !== 'workspace') return null
+    const { id } = level
     return (
       <>
-        <Back onBack={() => setLevel({ kind: 'workspace', id: level.id })} />
-        <Rows label={title}>
-          {items.map((item) => (
-            <ActivityRow
-              key={item.id}
-              leading={
-                item.providerId ? <Icon providerId={item.providerId} /> : <Icon name={item.icon} />
-              }
-              title={item.name}
-              onOpen={() => onItem?.(item)}
-            />
-          ))}
+        <Back onBack={() => setLevel({ kind: 'workspaces' })} />
+        <Rows label={workspace?.name ?? 'Workspace'}>
+          {WORKSPACE_PAGES.map(({ page: section, title, icon }) =>
+            page ? (
+              <ActivityRow
+                key={section}
+                leading={<Icon name={icon} />}
+                title={title}
+                onOpen={() => {
+                  setLevel({ kind: 'page', id, href: workspacePath(id, section), history: [] })
+                  onPageOpen?.()
+                }}
+              />
+            ) : (
+              <ActivityRow
+                key={section}
+                leading={<Icon name={icon} />}
+                title={title}
+                href={hrefFor(workspacePath(id, section))}
+              />
+            )
+          )}
         </Rows>
       </>
     )
