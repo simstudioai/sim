@@ -5,6 +5,7 @@ import { Popover } from '@base-ui/react/popover'
 import { Icon, type IconName } from '@sim/emcn/icon'
 import popup from '@sim/emcn/menu/popup.shared.module.css'
 import { OverflowText } from '@sim/emcn/overflow-text'
+import { registry } from '@sim/emcn/registry'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import styles from '#platform/components/composer-input/suggestions.module.css'
 
@@ -76,8 +77,8 @@ export function ComposerSuggestions({
           anchor={anchor}
           align='start'
           side={side}
-          sideOffset={8}
-          collisionPadding={8}
+          sideOffset={registry.offsetPopup}
+          collisionPadding={registry.insetPopup}
           positionMethod='fixed'
         >
           <Popover.Popup

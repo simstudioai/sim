@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { registry } from '@sim/emcn/registry'
 import {
   defaultRangeExtractor,
   type Range,
@@ -11,9 +12,9 @@ import styles from '@/app/(product)/_components/workspace/resource-table/resourc
 
 /** Rows drawn beyond the viewport, so a fast scroll never shows a blank band. */
 const OVERSCAN = 8
-/** A row's resting height with its list gap, before it is measured. */
-const ROW_ESTIMATE = 42
-const LIST_GAP = 2
+/** A two-line row's resting height, before it is measured. */
+const ROW_ESTIMATE = 2 * registry.leadingBase + 2 * registry.paddingControl
+const LIST_GAP = registry.gapItem
 const FIRST_PAINT = { width: 0, height: 960 }
 
 interface VirtualRowsOptions {

@@ -11,7 +11,7 @@
 .findFrame {
   position: sticky;
   inset-block-start: var(--gap-heading);
-  z-index: 3;
+  z-index: var(--layer-overlay);
   display: flex;
   justify-content: flex-end;
   padding-block-end: var(--gap-heading);
@@ -19,7 +19,7 @@
 .dropOverlay {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: var(--layer-overlay);
   display: flex;
   flex-direction: column;
   align-items: center;

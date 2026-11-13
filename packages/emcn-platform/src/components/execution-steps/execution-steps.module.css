@@ -14,7 +14,7 @@
   align-items: start;
   gap: var(--gap-icon);
   min-height: var(--size-control);
-  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  padding: var(--padding-control-block) var(--padding-control);
 }
 .marker {
   flex: none;

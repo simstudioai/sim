@@ -29,7 +29,7 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 0;
-  max-block-size: min(var(--size-popover), 30dvh);
+  max-block-size: var(--size-popover);
 }
 .copy {
   display: grid;

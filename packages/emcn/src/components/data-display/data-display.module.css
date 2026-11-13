@@ -11,7 +11,7 @@
 /* Home's column gap, so the first and third of four metrics start where two columns do. */
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(4 * var(--size-control))), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--width-sm)), 1fr));
   gap: var(--gap-section) calc(var(--gap-section) + 2 * var(--padding-control));
 }
 /* One to four metrics keep equal cells in one row, and pair up rather than leave one alone. */
@@ -29,7 +29,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container metrics (width < 16rem) {
+@container metrics (width < 20rem) {
   .metrics[data-count] {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -79,8 +79,8 @@
 }
 .toolbarControls {
   flex: 1 1 0;
-  min-inline-size: calc(4 * var(--size-control));
-  max-inline-size: calc(16 * var(--size-control));
+  min-inline-size: var(--width-sm);
+  max-inline-size: var(--width-xl);
 }
 /* Most destructive on the left, sorting on the right (L453, L465). */
 /* Filters, sort and actions move to a new line rather than shrink a control's label (L463). */
@@ -169,14 +169,14 @@
   inline-size: auto;
 }
 .table [data-numeric="true"] {
-  inline-size: calc(3 * var(--size-control) + 2 * var(--padding-control));
+  inline-size: var(--width-sm);
   text-align: end;
 }
 .table [data-kind="number"] {
-  inline-size: calc(3 * var(--size-control) + 2 * var(--padding-control));
+  inline-size: var(--width-sm);
 }
 .table :is([data-kind="status"], [data-kind="percent"]) {
-  inline-size: calc(4 * var(--size-control));
+  inline-size: var(--width-sm);
 }
 /* Column headers are section-header ink (L463). */
 .table th {
@@ -226,7 +226,7 @@
 .rowTarget::after {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: var(--layer-raised);
   content: "";
 }
 /* A row's "…" mirrors select-all (L467): its glyph sits on the text edge, as the checkbox does. */
@@ -242,7 +242,7 @@
 }
 .table td[data-kind="selection"],
 .table td[data-kind="action"] {
-  z-index: 2;
+  z-index: var(--layer-sticky);
 }
 .table [data-kind="action"][data-passive] {
   padding-inline-end: var(--padding-control);
@@ -266,7 +266,7 @@
 .table[data-sticky-head] th {
   position: sticky;
   inset-block-start: 0;
-  z-index: 3;
+  z-index: var(--layer-overlay);
   background: var(--color-background);
 }
 @container (width < 48rem) {
@@ -279,10 +279,10 @@
     inline-size: auto;
   }
   .table [data-kind="number"] {
-    inline-size: calc(3 * var(--size-control));
+    inline-size: var(--width-sm);
   }
   .table [data-kind="status"] {
-    inline-size: calc(3 * var(--size-control) + 2 * var(--padding-control));
+    inline-size: var(--width-sm);
   }
 }
 @container (width < 30rem) {
@@ -290,10 +290,10 @@
     display: none;
   }
   .table [data-kind="number"] {
-    inline-size: calc(3 * var(--size-control));
+    inline-size: var(--width-sm);
   }
   .table [data-kind="duration"] {
-    inline-size: calc(3 * var(--size-control));
+    inline-size: var(--width-sm);
   }
 }
 /* A first value followed by its pinned or locked glyphs, which keep their size as the value fades. */
@@ -332,7 +332,7 @@
 }
 
 .table [data-column-width="compact"] {
-  inline-size: min(calc(6 * var(--size-control)), 30cqi);
+  inline-size: min(var(--width-md), 30cqi);
 }
 .table [data-column-width="regular"] {
   inline-size: min(var(--size-menu), 32cqi);
@@ -346,7 +346,7 @@
 }
 .table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="compact"] {
   inline-size: min(
-    calc(6 * var(--size-control)),
+    var(--width-md),
     calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.32)
   );
 }

@@ -11,6 +11,7 @@ import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { MenuSearchField } from '#emcn/components/search-field/menu-search-field'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
+import { registry } from '#emcn/styles/registry'
 
 export type PickerOption =
   | string
@@ -65,7 +66,7 @@ export function SearchPopup({
       <Combobox.Positioner
         align='start'
         positionMethod='fixed'
-        sideOffset={8}
+        sideOffset={registry.offsetPopup}
         className={detached ? `${popup.positioner} ${picker.detachedPopup}` : popup.anchorWidth}
       >
         <Combobox.Popup

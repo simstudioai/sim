@@ -8,7 +8,7 @@
   justify-items: start;
   gap: var(--gap-form);
   inline-size: min(var(--shell-inbox), calc(100vw - calc(var(--size-control) + var(--gap-item))));
-  padding: calc(2 * var(--gap-item));
+  padding: var(--padding-control);
 }
 .heading {
   display: flex;

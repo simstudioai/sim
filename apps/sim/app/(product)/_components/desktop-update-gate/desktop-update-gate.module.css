@@ -1,6 +1,6 @@
 .gate {
   position: fixed;
-  z-index: 4;
+  z-index: var(--layer-blocking);
   inset: 0;
   display: flex;
   align-items: center;

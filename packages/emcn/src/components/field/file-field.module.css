@@ -5,7 +5,6 @@
   align-items: center;
   justify-content: center;
   min-inline-size: 0;
-  min-block-size: calc(2 * var(--padding-page-block));
   padding: var(--padding-dialog);
   gap: var(--gap-icon);
   border: var(--stroke-border) dashed var(--color-border);
@@ -17,8 +16,8 @@
 }
 
 .fileDrop[data-kind="image"] {
-  inline-size: var(--padding-page-block);
-  min-block-size: var(--padding-page-block);
+  inline-size: var(--width-xs);
+  min-block-size: var(--width-xs);
   padding: var(--padding-control);
   border-style: solid;
 }
@@ -65,7 +64,7 @@
 .filePreview {
   inline-size: auto;
   max-inline-size: 100%;
-  block-size: calc(2 * var(--size-logo));
+  block-size: calc(var(--width-xs) - 2 * var(--padding-control) - 2 * var(--stroke-border));
   border-radius: var(--radius-logo);
   object-fit: contain;
 }

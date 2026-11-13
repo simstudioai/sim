@@ -24,7 +24,7 @@
   inline-size: 100%;
 }
 .button[data-width="wrap"]:not([data-icon-only]) {
-  max-inline-size: calc(8 * var(--size-control));
+  max-inline-size: var(--size-menu);
 }
 
 .button[data-size="sm"] {
@@ -159,14 +159,14 @@
 .frame .options .button[data-icon-only],
 .button[data-nested][data-icon-only],
 .removeEnd {
-  inline-size: calc(var(--size-control) - 3 * var(--gap-item));
-  block-size: calc(var(--size-control) - 3 * var(--gap-item));
+  inline-size: var(--size-control-nested);
+  block-size: var(--size-control-nested);
   padding: 0;
-  border-radius: calc(var(--radius-control) - 1.5 * var(--gap-item));
+  border-radius: var(--radius-control-nested);
 }
 .frame[data-size="sm"] :is(.options .button[data-icon-only], .removeEnd) {
-  inline-size: calc(var(--size-control-sm) - 3 * var(--gap-item));
-  block-size: calc(var(--size-control-sm) - 3 * var(--gap-item));
+  inline-size: var(--size-control-sm-nested);
+  block-size: var(--size-control-sm-nested);
 }
 .frame[data-size="sm"] .slot {
   inline-size: var(--size-control-sm);
@@ -199,8 +199,8 @@
 }
 
 .unread {
-  inline-size: calc(var(--size-icon) / 2);
-  block-size: calc(var(--size-icon) / 2);
+  inline-size: var(--size-dot);
+  block-size: var(--size-dot);
   border-radius: var(--radius-full);
   background: var(--color-accent);
 }
@@ -229,10 +229,10 @@
  * options button is from its end (L311). */
 .removeIcon {
   justify-self: start;
-  inline-size: calc(var(--size-control) - 3 * var(--gap-item));
-  block-size: calc(var(--size-control) - 3 * var(--gap-item));
-  margin-inline-start: calc(1.5 * var(--gap-item));
-  border-radius: calc(var(--radius-control) - 1.5 * var(--gap-item));
+  inline-size: var(--size-control-nested);
+  block-size: var(--size-control-nested);
+  margin-inline-start: var(--inset-control-nested);
+  border-radius: var(--radius-control-nested);
   opacity: 0;
 }
 .frame:hover .removeIcon,

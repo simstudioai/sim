@@ -84,7 +84,7 @@
   inline-size: var(--size-icon-sm);
   block-size: var(--size-icon-sm);
   /* One ring in two tones (L197): a quiet track with the moving arc in text ink. */
-  border: calc(var(--stroke-icon) * 1.5) solid var(--color-border);
+  border: var(--stroke-focus) solid var(--color-border);
   border-block-start-color: var(--color-text);
   border-radius: var(--radius-full);
   animation: spinner-turn var(--duration-spin) linear infinite;

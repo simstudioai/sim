@@ -11,7 +11,7 @@
 }
 .card {
   container-type: inline-size;
-  padding: var(--gap-form) calc(2 * var(--gap-icon));
+  padding: var(--padding-composer) var(--padding-dialog);
   border-radius: var(--radius-dialog);
   background: var(--color-hover);
 }
@@ -62,12 +62,12 @@
 }
 .values dd {
   min-inline-size: 0;
-  max-block-size: calc(4 * var(--size-control));
+  max-block-size: calc(6 * var(--leading-base));
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-@container (width < 22rem) {
+@container (width < 20rem) {
   .values {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--gap-icon);

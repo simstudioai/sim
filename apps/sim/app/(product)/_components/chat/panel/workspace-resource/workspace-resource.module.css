@@ -14,10 +14,10 @@
   overflow: hidden;
 }
 .notice {
-  padding: calc(2 * var(--gap-icon)) var(--padding-page-inline);
+  padding: var(--padding-dialog) var(--padding-page-inline);
 }
 .list {
   display: grid;
   gap: var(--gap-item);
-  padding: calc(2 * var(--gap-icon)) var(--padding-page-inline);
+  padding: var(--padding-dialog) var(--padding-page-inline);
 }

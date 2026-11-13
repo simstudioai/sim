@@ -93,7 +93,8 @@
     opacity: 1;
   }
   .chipRow[data-status="beside"] > .chip {
-    padding-inline-end: calc(2 * var(--size-control));
+    /* Room for the status and the action, a control each. */
+    padding-inline-end: calc(var(--size-control) + var(--size-control));
   }
   .chipRow[data-status="beside"] > .chipStatus {
     margin-inline-end: var(--size-control);

@@ -27,6 +27,7 @@ import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
 import { Tabs } from '#emcn/components/tabs/tabs'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
+import { registry } from '#emcn/styles/registry'
 
 interface MetricGroupProps {
   metrics: readonly { label: string; value: string | number; description?: string }[]
@@ -434,9 +435,9 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
 }
 
 /** A row's resting height before it is measured: a control-height row. */
-const ROW_HEIGHT_ESTIMATE = 30
+const ROW_HEIGHT_ESTIMATE = registry.sizeControl
 /** The rows' `--gap-item`, which the table's border spacing draws between every row. */
-const ROW_GAP = 2
+const ROW_GAP = registry.gapItem
 const ROW_OVERSCAN = 8
 /** First-paint window, so a server render holds rows rather than an empty table. */
 const INITIAL_VIEWPORT = { width: 0, height: 960 }

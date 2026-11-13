@@ -8,6 +8,7 @@ import type { IconName } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
+import { registry } from '#emcn/styles/registry'
 
 type PopoverProps = {
   label: string
@@ -69,10 +70,10 @@ export function Popover({
             className={popup.positioner}
             align='start'
             anchor={anchor}
-            sideOffset={presentation === 'panel' ? 8 : 4}
+            sideOffset={registry.offsetPopup}
             // Under the sidebar's 8px inset: Base UI flips alignment at its padding plus 1px, so
             // an 8px padding would flip a menu anchored to the sidebar's edge to the other side.
-            collisionPadding={4}
+            collisionPadding={registry.insetPopup}
             positionMethod='fixed'
           >
             <BasePopover.Popup

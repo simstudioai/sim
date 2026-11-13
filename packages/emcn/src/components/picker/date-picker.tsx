@@ -13,6 +13,7 @@ import { Calendar, formatDay } from '#emcn/components/picker/calendar'
 import styles from '#emcn/components/picker/calendar.module.css'
 import picker from '#emcn/components/picker/picker.module.css'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
+import { registry } from '#emcn/styles/registry'
 
 interface DatePopoverProps {
   variant?: 'field' | 'text'
@@ -94,8 +95,8 @@ function DatePopover({
           <Popover.Positioner
             className={popup.positioner}
             align='start'
-            sideOffset={8}
-            collisionPadding={8}
+            sideOffset={registry.offsetPopup}
+            collisionPadding={registry.insetPopup}
             positionMethod='fixed'
           >
             <Popover.Popup

@@ -81,8 +81,8 @@
 .find {
   position: absolute;
   inset-block-start: calc(var(--size-control) + 2 * var(--padding-sidebar));
-  inset-inline-end: calc(2 * var(--gap-icon));
-  z-index: 1;
+  inset-inline-end: var(--padding-dialog);
+  z-index: var(--layer-raised);
   max-inline-size: calc(100% - calc(var(--size-control) + var(--gap-item)));
 }
 /* Find matches: every hit tinted, the active one underlined in the same hue. */

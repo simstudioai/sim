@@ -28,6 +28,7 @@ import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { MenuSearchField } from '#emcn/components/search-field/menu-search-field'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
+import { registry } from '#emcn/styles/registry'
 
 interface InlineSelection {
   value?: string
@@ -364,7 +365,7 @@ interface MenuPopupProps {
 
 /** Base UI measures the submenu from its item; Paper measures the gap between panel borders. */
 function panelSpacing(panel: HTMLDivElement | null | undefined) {
-  if (!panel) return { gap: 4, edge: 0 }
+  if (!panel) return { gap: registry.offsetPopup, edge: 0 }
   const style = getComputedStyle(panel)
   const gap = Number.parseFloat(style.paddingInlineStart)
   return {
@@ -412,10 +413,10 @@ function MenuPopup({
                 }
               : anchor
                 ? 0
-                : 4
+                : registry.offsetPopup
           }
           alignOffset={submenu ? () => -panelSpacing(parent?.current).edge : 0}
-          collisionPadding={8}
+          collisionPadding={registry.insetPopup}
         >
           <BaseMenu.Popup
             ref={setPanel}

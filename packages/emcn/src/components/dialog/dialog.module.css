@@ -38,12 +38,12 @@
 
 /* A tabbed dialog keeps its top edge, so a taller or shorter tab never moves the tabs under the pointer. */
 .modal:has(.modalBody [role="tablist"]) {
-  max-height: calc(100dvh - min(12dvh, var(--padding-page-block)) - var(--padding-dialog));
-  margin-block: min(12dvh, var(--padding-page-block)) auto;
+  max-height: calc(100dvh - var(--padding-page-block) - var(--padding-dialog));
+  margin-block: var(--padding-page-block) auto;
 }
 
 .modal:has(.modalBody [role="tablist"]) .modalLayout {
-  max-height: calc(100dvh - min(12dvh, var(--padding-page-block)) - var(--padding-dialog));
+  max-height: calc(100dvh - var(--padding-page-block) - var(--padding-dialog));
 }
 
 .modalLayout {
@@ -116,7 +116,7 @@
 }
 
 .progress ~ .footerEnd button:last-child {
-  min-width: min(100%, calc(3 * var(--size-control)));
+  min-width: min(100%, var(--width-sm));
 }
 
 @media (pointer: coarse) {

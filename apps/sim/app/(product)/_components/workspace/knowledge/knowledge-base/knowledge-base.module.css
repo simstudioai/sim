@@ -38,7 +38,7 @@
   padding-block-start: var(--gap-heading);
 }
 /* Narrow: the base stacks and scrolls as one, its connectors first. */
-@container knowledge-base (width < 45rem) {
+@container knowledge-base (width < 48rem) {
   .split {
     flex-direction: column;
     gap: var(--gap-section);

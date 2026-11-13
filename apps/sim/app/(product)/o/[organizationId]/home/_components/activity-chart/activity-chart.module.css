@@ -64,7 +64,7 @@
   column-gap: var(--gap-form);
   inline-size: min(100%, calc(var(--size-menu) * 0.75));
   position: absolute;
-  z-index: 1;
+  z-index: var(--layer-raised);
   translate: 0 calc(-50% - calc(2 * var(--gap-item)));
   inset-block-start: 0;
   max-inline-size: 100%;

@@ -18,7 +18,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gap-section);
-  min-block-size: calc(2 * var(--size-control));
+  min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
   padding-block: var(--padding-control);
   overflow-wrap: anywhere;
 }
@@ -66,7 +66,7 @@
 }
 
 .row[data-field] .control {
-  inline-size: calc(6 * var(--size-control));
+  inline-size: var(--width-md);
 }
 
 .row[data-field] .control > * {
@@ -77,14 +77,14 @@
 /* The control slot keeps the field width, so descriptions wrap on one edge across a surface's rows. */
 @container settings-rows (min-width: 30rem) {
   .control {
-    min-inline-size: calc(6 * var(--size-control));
+    min-inline-size: var(--width-md);
   }
 }
 
 @container settings-rows (max-width: 30rem) {
   .row {
     gap: var(--gap-form);
-    min-block-size: calc(2 * var(--size-control));
+    min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
     row-gap: var(--gap-heading);
   }
   .row:not([data-field]) {

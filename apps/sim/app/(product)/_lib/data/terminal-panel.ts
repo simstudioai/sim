@@ -19,6 +19,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { type IBufferRange, Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
+import { registry } from '@sim/emcn/registry'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   loadDesktopTerminalAppearance,
@@ -52,7 +53,7 @@ import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
 
 const logger = createLogger('TerminalPanel')
 const EMPTY_TERMINAL_TABS: TerminalTabsState = { tabs: [], activeTerminalId: null }
-const TERMINAL_BASE_FONT_SIZE = 12
+const TERMINAL_BASE_FONT_SIZE = registry.textSm
 const TERMINAL_ZOOM_BOUNDS = { min: 50, max: 300 } as const
 /** How long the panel must stop changing size before the PTY hears about it, covering a drag. */
 const RESIZE_SETTLE_MS = 120

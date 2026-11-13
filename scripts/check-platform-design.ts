@@ -1,10 +1,4 @@
 #!/usr/bin/env bun
-/**
- * Enforces the design ownership boundary for the Platform: its product routes in the main app
- * (`PRODUCT_ROUTES`) and the project beside them in `platform/` (data seam, shared helpers,
- * fixtures, styles). Only a real screen, or a Base used by one, can establish a variant. Native
- * layout and interactive behavior are checked in the browser.
- */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import ts from '@typescript/typescript6'
@@ -38,6 +32,13 @@ import {
   titleCaseWords,
 } from './platform-source-rules'
 import { productUsage } from './platform-variant-usage'
+/**
+ * Enforces the design ownership boundary for the Platform: its product routes in the main app
+ * (`PRODUCT_ROUTES`) and the project beside them in `platform/` (data seam, shared helpers,
+ * fixtures, styles). Only a real screen, or a Base used by one, can establish a variant. Native
+ * layout and interactive behavior are checked in the browser.
+ */
+import { registryMirror } from './registry-mirror'
 import { listRepoFiles } from './repo-files'
 
 const root = path.resolve(
@@ -511,6 +512,84 @@ const registryTokens = new Set<string>()
 const tokenValues = new Map<string, string>()
 /** Every type master a page or an EMCN component names, by `data-type` code (`type-scale`). */
 const typeUses: { location: string; code: string }[] = []
+/** The registry's breakpoints in pixels; a query must write one of them (`breakpoint-token`). */
+const breakpointWidths = new Set<number>()
+/** A length's pixel value at the root font size, or NaN for anything else. */
+function cssPixels(length: string) {
+  const match = length.trim().match(/^((?:\d*\.)?\d+)(rem|em|px)$/)
+  if (!match) return Number.NaN
+  return Number(match[1]) * (match[2] === 'px' ? 1 : 16)
+}
+/**
+ * Where a value mints a measure of its own instead of naming a registry token (`token-arithmetic`).
+ * A token may be negated, offset by its negative half to center on an edge, doubled for both sides
+ * inside a sum (`100% - 2 * padding`), or halved inside a difference to center one thing in another; a
+ * count of lines and a share of a container or the whole
+ * viewport are proportions. Anything else multiplies or divides a token into a new size, or takes a
+ * fraction of the viewport as one: name it in the registry instead.
+ */
+function arithmeticProblems(value: string): string[] {
+  const problems = new Set<string>()
+  const mint = () => problems.add(`Name this measure in the registry: ${value.trim()}`)
+  let expression = value
+    .replace(/var\(\s*--leading-[\w-]+\s*\)/g, ' LINE ')
+    .replace(/var\(\s*--[\w-]+\s*\)/g, ' TOKEN ')
+    .replace(/(?<![\w.])100(?:d|s|l)?v(?:h|w|i|b)\b/g, ' SHARE ')
+  for (const [share] of expression.matchAll(
+    /(?<![\w.])(?:\d*\.)?\d+(?:d|s|l)?v(?:h|w|i|b|min|max)\b/g
+  ))
+    problems.add(`A share of the viewport is not a size; name it in the registry: ${share}`)
+  expression = expression
+    .replace(/(?<![\w.])(?:\d*\.)?\d+(?:%|cq(?:i|w|h|b|min|max))/g, ' SHARE ')
+    .replace(/(?<![\w.])(?:\d*\.)?\d+(?:px|pt|rem|em|ch|lh|cap|ex|ic|fr|deg|ms|s)\b/g, ' LENGTH ')
+  const operand = '(TOKEN|SUM|LINE|SHARE|LENGTH|NUMBER)'
+  const factor = '(-?(?:\\d*\\.)?\\d+)'
+  for (let pass = 0; pass < 20; pass += 1) {
+    const group = expression.match(/([a-z-]*)\(([^()]*)\)/i)
+    const inner = group ? group[2] : expression
+    const additive = /\s[+-]\s/.test(inner)
+    // A negative half offsets a thing by half its own measure, to center it on an edge.
+    const allowed = (amount: string, kind: string) =>
+      (kind !== 'TOKEN' && kind !== 'SUM') ||
+      amount === '-1' ||
+      amount === '-0.5' ||
+      (amount === '2' && additive)
+    for (const [, amount, kind] of inner.matchAll(
+      new RegExp(`${factor}\\s*\\*\\s*${operand}`, 'g')
+    ))
+      if (!allowed(amount, kind)) mint()
+    for (const [, kind, amount] of inner.matchAll(
+      new RegExp(`${operand}\\s*\\*\\s*${factor}`, 'g')
+    ))
+      if (!allowed(amount, kind)) mint()
+    for (const [, kind, divisor] of inner.matchAll(
+      new RegExp(`${operand}\\s*\\/\\s*${factor}`, 'g')
+    ))
+      if (
+        (kind === 'TOKEN' || kind === 'SUM') &&
+        !(divisor === '-2' || (divisor === '2' && (additive || kind === 'SUM')))
+      )
+        mint()
+    if (!group) break
+    const kind = /SHARE/.test(inner)
+      ? 'SHARE'
+      : /TOKEN|SUM/.test(inner)
+        ? additive
+          ? 'SUM'
+          : 'TOKEN'
+        : /LINE/.test(inner)
+          ? 'LINE'
+          : /LENGTH/.test(inner)
+            ? 'LENGTH'
+            : 'NUMBER'
+    expression = expression.replace(group[0], ` ${kind} `)
+  }
+  return [...problems]
+}
+/** Whether a stylesheet is one the brief lets define its own geometry (L327, L335). */
+function definesOwnGeometry(file: string) {
+  return grants('OWN_GEOMETRY_OWNERS', file)
+}
 /** What the shell publishes as its state changes, for content that clears its floating controls. */
 const shellState = new Set(['--ui-navigation-inset', '--shell-tray-lift'])
 /** Whether a stylesheet belongs to a page the brief leaves on its own styling (L656, L672). */
@@ -722,6 +801,21 @@ function checkCss(file: string, sheet: postcss.Root) {
     )
       if (!grants('FRAMES_OUTSIDE_SURFACE', file))
         report('raw-geometry', location, `Use a foundation token: ${value}`)
+    if (broadTokens) return
+    if (!definesOwnGeometry(file))
+      for (const problem of arithmeticProblems(value)) report('token-arithmetic', location, problem)
+    if (prop === 'z-index' && !/^(?:auto|0|var\(--layer-[\w-]+\))$/.test(value.trim()))
+      report('layer-token', location, `Stack on a registry layer: z-index: ${value}`)
+  })
+  if (broadTokens) return
+  sheet.walkAtRules(/^(?:media|container)$/, (rule) => {
+    for (const [length] of rule.params.matchAll(/(?:\d*\.)?\d+(?:rem|em|px)\b/g))
+      if (!breakpointWidths.has(cssPixels(length)))
+        report(
+          'breakpoint-token',
+          `${file}:${rule.source?.start?.line ?? 1}`,
+          `Change layout at a registry breakpoint: ${rule.params}`
+        )
   })
 }
 
@@ -1577,6 +1671,8 @@ for (const file of sourceFiles) {
       sheet.walkDecls(/^--/, (decl) => {
         tokens.add(decl.prop)
         if (file === REGISTRY) registryTokens.add(decl.prop)
+        if (file === REGISTRY && decl.prop.startsWith('--breakpoint-'))
+          breakpointWidths.add(cssPixels(decl.value))
         if (file === REGISTRY || !tokenValues.has(decl.prop)) tokenValues.set(decl.prop, decl.value)
         if (decl.parent?.type === 'atrule' && decl.parent.name === 'theme')
           themeTokens.add(decl.prop)
@@ -1687,6 +1783,16 @@ function registryTypeMasters() {
   return masters
 }
 const typeMasters = registryTypeMasters()
+const registryMirrorFile = `${shared}styles/registry.ts`
+if (existsSync(path.join(app, REGISTRY)) && existsSync(path.join(app, registryMirrorFile))) {
+  const expected = registryMirror(read(REGISTRY))
+  if (read(registryMirrorFile) !== expected)
+    report(
+      'registry-mirror',
+      registryMirrorFile,
+      'The numeric mirror no longer matches system.css: run bun scripts/sync-registry.ts'
+    )
+}
 for (const { location, code } of typeUses)
   if (!typeMasters.has(code))
     report('type-scale', location, `${code} is not one of the registry's type styles`)

@@ -126,6 +126,7 @@
     "#emcn/styles/fonts.css": "./src/styles/fonts.css",
     "#emcn/styles/generated/tokens.css": "./src/styles/generated/tokens.css",
     "#emcn/styles/generated/typography.css": "./src/styles/generated/typography.css",
+    "#emcn/styles/registry": "./src/styles/registry.ts",
     "#emcn/styles/global.css": "./src/styles/global.css",
     "#emcn/styles/theme.css": "./src/styles/theme.css"
   },
@@ -202,6 +203,7 @@
     "./styles/fonts.css": "./src/styles/fonts.css",
     "./styles/generated/tokens.css": "./src/styles/generated/tokens.css",
     "./styles/generated/typography.css": "./src/styles/generated/typography.css",
+    "./registry": "./src/styles/registry.ts",
     "./styles/global.css": "./src/styles/global.css",
     "./styles/theme.css": "./src/styles/theme.css",
     "./switch": "./src/components/switch/switch.tsx",

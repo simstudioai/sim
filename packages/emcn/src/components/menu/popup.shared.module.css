@@ -1,5 +1,5 @@
 .positioner {
-  z-index: 1;
+  z-index: var(--layer-popup);
   max-inline-size: var(--available-width);
 }
 

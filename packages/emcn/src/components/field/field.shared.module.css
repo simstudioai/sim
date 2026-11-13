@@ -89,7 +89,7 @@
  * from the frame's outer edge, the frame's border included. */
 .trailing,
 .copyAction {
-  margin-inline-end: calc(1.5 * var(--gap-item) - var(--stroke-border));
+  margin-inline-end: calc(var(--inset-control-nested) - var(--stroke-border));
 }
 
 .inputFrame[data-view-only],
@@ -111,7 +111,7 @@
   grid-area: row;
   align-self: start;
   justify-self: end;
-  margin-block: calc(1.5 * var(--gap-item) - var(--stroke-border));
+  margin-block: calc(var(--inset-control-nested) - var(--stroke-border));
 }
 
 .textareaFrame {

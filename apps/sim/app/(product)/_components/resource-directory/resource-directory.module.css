@@ -16,7 +16,7 @@
 }
 .identity {
   min-inline-size: 0;
-  flex: 1 1 calc(8 * var(--size-control));
+  flex: 1 1 var(--size-menu);
 }
 .mark {
   display: grid;

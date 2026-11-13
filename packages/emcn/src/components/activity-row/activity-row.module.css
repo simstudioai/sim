@@ -26,7 +26,7 @@
   cursor: pointer;
 }
 .row[data-density="comfortable"] {
-  min-block-size: calc(2 * var(--size-control));
+  min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
 }
 /* A non-selectable row never lights up (L347); a disabled one shows only the cursor (L449). */
 .row[data-read-only] {
@@ -117,7 +117,7 @@
   flex-wrap: wrap;
 }
 .row[data-read-only] > .body {
-  flex-basis: calc(8 * var(--size-control));
+  flex-basis: var(--size-menu);
 }
 .row[data-read-only] > .actions {
   flex: 0 1 auto;

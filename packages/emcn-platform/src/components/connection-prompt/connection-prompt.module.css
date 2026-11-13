@@ -4,7 +4,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--gap-icon);
-  min-block-size: calc(2 * var(--padding-page-block));
   padding: var(--padding-dialog);
   border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-popup);

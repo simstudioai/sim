@@ -16,7 +16,7 @@
 }
 /* The sidebar's resize edge sits over its boundary, in the sidebar's cell (L645). */
 .sidebarEdge {
-  z-index: 3;
+  z-index: var(--layer-overlay);
   grid-row: -2 / -1;
   grid-column: 1;
   justify-self: end;
@@ -57,7 +57,7 @@
 .openControl {
   position: absolute;
   grid-row: -2 / -1;
-  z-index: 2;
+  z-index: var(--layer-sticky);
   /* Where the sidebar's own collapse control sat, so opening and closing never moves it (L153). */
   inset-block-start: var(--padding-sidebar);
   inset-inline-start: var(--padding-sidebar);
@@ -140,7 +140,7 @@
 .shell[data-desktop][data-conversation] .desktopBar {
   grid-column: 1;
   grid-row: 1;
-  z-index: 1;
+  z-index: var(--layer-raised);
 }
 .shell[data-desktop][data-conversation] > aside {
   grid-row: 2;

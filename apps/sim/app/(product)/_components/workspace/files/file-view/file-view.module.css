@@ -6,5 +6,5 @@
   flex-direction: column;
   min-inline-size: 0;
   block-size: calc(100dvh - var(--padding-page-block));
-  min-block-size: calc(10 * var(--size-control));
+  min-block-size: var(--size-popover);
 }

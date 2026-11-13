@@ -68,7 +68,7 @@
 .collection > .disclosure > .summary {
   inline-size: 100%;
   padding-inline: var(--padding-control);
-  gap: calc(var(--gap-icon) / 2);
+  gap: var(--gap-icon);
   color: var(--color-text-muted);
 }
 .collection:has(> .collectionActions:hover) > .disclosure > .summary svg {

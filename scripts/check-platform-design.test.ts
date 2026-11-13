@@ -1449,3 +1449,62 @@ it('fails [type-scale] for a type master off the registry scale, and passes one 
     rmSync(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+it('fails [token-arithmetic], [layer-token] and [breakpoint-token] where a page mints a value, and passes geometry from registry names', () => {
+  const { root, put, run } = productFixture()
+  const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.module.css'
+  try {
+    put(
+      '../../packages/emcn/src/styles/system.css',
+      `[data-emcn] {
+  --color-ink: #141414;
+  --gap-icon: 0.5rem;
+  --leading-base: 1.25rem;
+  --padding-dialog: 1rem;
+  --size-control: 1.875rem;
+  --size-icon: 1rem;
+  --layer-raised: 1;
+  --breakpoint-sm: 30rem;
+}
+`
+    )
+    put(
+      page,
+      `.minted {
+  gap: calc(2 * var(--gap-icon));
+  inline-size: calc(var(--size-icon) / 2);
+  max-block-size: 60dvh;
+  z-index: 2;
+}
+.composed {
+  inline-size: calc(100% - 2 * var(--padding-dialog));
+  margin-inline: calc(-1 * var(--gap-icon));
+  padding-block: calc((var(--size-control) - var(--leading-base)) / 2);
+  inset-inline-start: calc(var(--gap-icon) / -2);
+  max-block-size: calc(10 * var(--leading-base));
+  block-size: 100dvh;
+  z-index: var(--layer-raised);
+}
+@container (width < 30rem) {
+  .composed {
+    flex: 1;
+  }
+}
+@container (width < 31rem) {
+  .composed {
+    flex: none;
+  }
+}
+`
+    )
+    const result = run()
+    for (const line of [2, 3, 4])
+      expect(result.output).toContain(`${page}:${line} [token-arithmetic]`)
+    expect(result.output).toContain(`${page}:5 [layer-token]`)
+    expect(result.output).toContain(`${page}:21 [breakpoint-token]`)
+    for (const line of [8, 9, 10, 11, 12, 13, 14, 16])
+      expect(result.output).not.toContain(`${page}:${line} [`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)

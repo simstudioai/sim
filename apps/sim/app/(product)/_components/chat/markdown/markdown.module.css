@@ -105,14 +105,14 @@
 .link > svg {
   inline-size: var(--size-icon-sm);
   block-size: var(--size-icon-sm);
-  margin-inline-end: calc(var(--gap-icon) / 2);
+  margin-inline-end: var(--gap-icon);
   vertical-align: middle;
   color: inherit;
 }
 
 .inlineCode {
-  padding-inline: calc(2 * var(--gap-item));
-  border-radius: calc(var(--radius-control) / 2);
+  padding-inline: var(--gap-item);
+  border-radius: var(--radius-logo);
   background: var(--color-hover);
   font-family: var(--font-mono);
   font-size: var(--text-sm);

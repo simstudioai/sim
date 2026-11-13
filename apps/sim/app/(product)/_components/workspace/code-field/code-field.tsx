@@ -10,11 +10,9 @@ import {
   useRef,
   useState,
 } from 'react'
+import { registry } from '@sim/emcn/registry'
 import Editor from 'react-simple-code-editor'
 import styles from '@/app/(product)/_components/workspace/code-field/code-field.module.css'
-
-/** Line-number digits the gutter has room for, beyond which it stops widening. */
-const MAX_GUTTER_DIGITS = 6
 
 interface CodeFieldProps {
   value: string
@@ -144,7 +142,6 @@ export function CodeField({
     return () => observer.disconnect()
   }, [value, lineNumbers])
 
-  const digits = Math.min(String(value.split('\n').length).length, MAX_GUTTER_DIGITS)
   const inert = disabled || streaming
 
   return (
@@ -156,7 +153,7 @@ export function CodeField({
       onDrop={onDrop}
     >
       {lineNumbers && (
-        <div className={styles.gutter} data-digits={digits} data-type='T007' aria-hidden='true'>
+        <div className={styles.gutter} data-type='T007' aria-hidden='true'>
           {lineUnits.flatMap((units, index) => {
             const line = index + 1
             return Array.from({ length: units }, (_, unit) => (
@@ -182,7 +179,7 @@ export function CodeField({
           value={value}
           onValueChange={onValueChange}
           highlight={highlight}
-          padding={8}
+          padding={registry.paddingControl}
           disabled={disabled}
           onKeyDown={onKeyDown}
           onFocus={onFocus}

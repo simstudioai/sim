@@ -10,8 +10,8 @@
 .leading {
   display: flex;
   align-items: center;
-  flex: 1 1 calc(8 * var(--size-control));
-  max-inline-size: calc(16 * var(--size-control));
+  flex: 1 1 var(--size-menu);
+  max-inline-size: var(--width-xl);
   min-inline-size: 0;
   gap: var(--gap-item);
 }
@@ -23,11 +23,11 @@
 }
 /* Beside a trail, search keeps a field's width and the trail takes what is left of the leading edge. */
 .leading[data-trail] {
-  flex: 1 1 calc(16 * var(--size-control));
+  flex: 1 1 var(--width-xl);
   max-inline-size: none;
 }
 .leading[data-trail] > .search {
-  flex: 0 1 calc(8 * var(--size-control));
+  flex: 0 1 var(--size-menu);
 }
 .trail {
   display: flex;

@@ -60,7 +60,7 @@
 }
 
 .entryControl {
-  flex: 0 1 calc(6 * var(--size-control));
+  flex: 0 1 var(--width-md);
   min-inline-size: 0;
 }
 

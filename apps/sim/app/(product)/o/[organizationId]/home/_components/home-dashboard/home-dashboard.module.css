@@ -21,7 +21,7 @@
 /* Customize Home's menu opens over the composer, whose own stacking stays within its row. */
 .dashboard > :first-child {
   position: relative;
-  z-index: 2;
+  z-index: var(--layer-sticky);
 }
 
 /* Greeting and description, then the Sim row, `--gap-section` apart (L269); the composer follows the Sim row `--gap-form` below. */
@@ -93,7 +93,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   position: relative;
-  z-index: 1;
+  z-index: var(--layer-raised);
   min-inline-size: 0;
   margin-block-end: var(--gap-section);
 }

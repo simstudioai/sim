@@ -4,13 +4,13 @@
   justify-content: center;
   gap: var(--gap-form);
   flex-wrap: wrap;
-  padding: var(--gap-icon) calc(2 * var(--gap-icon));
+  padding: var(--padding-control) var(--padding-dialog);
   background: var(--color-destructive-hover);
 }
 
 .takeover {
   position: fixed;
-  z-index: 3;
+  z-index: var(--layer-overlay);
   inset: 0;
   display: flex;
   flex-direction: column;

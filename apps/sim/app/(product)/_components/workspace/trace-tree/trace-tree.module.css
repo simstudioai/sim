@@ -30,7 +30,7 @@
   position: relative;
   flex: none;
   align-self: stretch;
-  inline-size: calc(2 * var(--gap-icon));
+  inline-size: var(--size-icon);
 }
 .guide::before {
   position: absolute;
@@ -44,8 +44,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: calc(2 * var(--gap-icon));
-  block-size: calc(2 * var(--gap-icon));
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
   margin-inline-end: var(--gap-icon);
   border-radius: var(--radius-control);
   color: var(--color-text-muted);
@@ -61,8 +61,8 @@ button.disclosure:hover {
   display: grid;
   flex: 1;
   grid-template-columns:
-    calc(2 * var(--gap-icon)) minmax(0, 1fr) calc(2 * var(--size-control-sm))
-    calc(var(--size-menu) / 2 + var(--padding-page-inline));
+    var(--size-icon) minmax(0, 1fr) var(--width-xs)
+    var(--width-md);
   align-items: center;
   gap: var(--gap-icon);
   min-inline-size: 0;
@@ -74,8 +74,8 @@ button.disclosure:hover {
 .mark {
   display: grid;
   place-items: center;
-  inline-size: calc(2 * var(--gap-icon));
-  block-size: calc(2 * var(--gap-icon));
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
   color: var(--color-text-muted);
 }
 .name {
@@ -94,7 +94,7 @@ button.disclosure:hover {
 .timeline {
   display: block;
   inline-size: 100%;
-  block-size: calc(3 * var(--gap-item));
+  block-size: var(--size-dot);
   overflow: visible;
 }
 /* Paper's trace track: a hairline across the run's clock behind each step's bar. */
@@ -135,15 +135,15 @@ button.disclosure:hover {
 @media (pointer: coarse) {
   button.disclosure::after {
     position: absolute;
-    inset: calc((calc(2 * var(--gap-icon)) - calc(var(--size-control-lg) + var(--gap-icon))) / 2);
+    inset: calc((var(--size-icon) - var(--size-touch)) / 2);
     content: "";
   }
 }
 /* Too narrow for a timeline column: the bar runs beneath the name and duration instead. */
-@container trace (width < 28rem) {
+@container trace (width < 30rem) {
   .target {
-    grid-template-columns: calc(2 * var(--gap-icon)) minmax(0, 1fr) calc(2 * var(--size-control-sm));
-    row-gap: calc(2 * var(--gap-item));
+    grid-template-columns: var(--size-icon) minmax(0, 1fr) var(--width-xs);
+    row-gap: var(--gap-item);
   }
   .timeline {
     grid-column: 2 / -1;

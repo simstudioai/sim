@@ -1,6 +1,6 @@
 .banner {
   position: fixed;
-  z-index: 3;
+  z-index: var(--layer-overlay);
   inset-block-end: calc(var(--leading-base) + env(safe-area-inset-bottom));
   inset-inline-start: calc(var(--leading-base) + env(safe-area-inset-left));
   display: flex;

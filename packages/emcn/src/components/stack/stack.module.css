@@ -15,7 +15,7 @@
 }
 @media (hover: hover) {
   .item:hover {
-    z-index: 1;
+    z-index: var(--layer-raised);
   }
   .item:hover > * {
     transform: translateX(calc(-0.5 * var(--gap-icon)));

@@ -33,7 +33,7 @@
   color: var(--color-text-muted);
 }
 
-@container (width < 22rem) {
+@container (width < 20rem) {
   .rows {
     grid-template-columns: minmax(0, 1fr);
   }

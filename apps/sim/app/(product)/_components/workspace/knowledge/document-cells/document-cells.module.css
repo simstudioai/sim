@@ -1,7 +1,7 @@
 /* A value with more on hover keeps its place in the row and takes keyboard focus for the same reveal. */
 .explained {
   position: relative;
-  z-index: 1;
+  z-index: var(--layer-raised);
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;

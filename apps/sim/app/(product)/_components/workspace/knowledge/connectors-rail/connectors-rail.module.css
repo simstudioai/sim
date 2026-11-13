@@ -8,7 +8,7 @@
   display: flex;
   flex: none;
   align-self: flex-start;
-  inline-size: calc(9 * var(--size-control) + var(--gap-section) + var(--padding-control));
+  inline-size: var(--width-lg);
   max-block-size: 100%;
   min-block-size: 0;
 }
@@ -32,7 +32,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: calc(var(--padding-control) / -2);
-  z-index: 1;
+  z-index: var(--layer-raised);
 }
 /* Whatever a connector needs before it can sync again, on the text edge under its button. */
 .attention {
@@ -55,7 +55,7 @@
   gap: var(--gap-icon);
 }
 /* Narrow: the rail leads the stacked base and gives up its own scroller, boundary and edge. */
-@container knowledge-base (width < 45rem) {
+@container knowledge-base (width < 48rem) {
   .frame {
     display: contents;
   }

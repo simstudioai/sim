@@ -34,7 +34,7 @@
   gap: var(--gap-item);
 }
 .tool {
-  padding-block: calc((var(--size-control) - var(--leading-base)) / 2);
+  padding-block: var(--padding-control-block);
 }
 .actions {
   display: flex;
@@ -48,7 +48,7 @@
   flex: 1;
   overflow-wrap: anywhere;
 }
-@container permission-tools (max-width: 32rem) {
+@container permission-tools (max-width: 30rem) {
   .tool {
     align-items: start;
     flex-direction: column;

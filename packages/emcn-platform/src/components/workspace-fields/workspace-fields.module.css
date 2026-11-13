@@ -48,7 +48,7 @@
 }
 
 .recipientViewport input {
-  min-width: min(100%, calc(3 * var(--size-control)));
+  min-width: min(100%, var(--width-sm));
   block-size: 1lh;
   scroll-margin-block: var(--padding-control);
 }

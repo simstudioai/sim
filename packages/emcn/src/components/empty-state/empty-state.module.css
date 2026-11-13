@@ -8,7 +8,6 @@
 
 .empty {
   justify-content: center;
-  min-height: calc(2 * var(--padding-page-block));
   padding: var(--padding-dialog) var(--padding-control);
   color: var(--color-text);
 }

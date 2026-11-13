@@ -1,18 +1,15 @@
 /* Paper's metadata fields in shared columns, so captions and values line up from row to row. */
 .fields {
   display: grid;
-  grid-template-columns: repeat(
-      auto-fill,
-      minmax(calc(var(--size-menu) / 2 + calc(2 * var(--gap-icon))), 1fr)
-    );
+  grid-template-columns: repeat(auto-fill, minmax(var(--width-sm), 1fr));
   min-inline-size: 0;
-  gap: calc(2 * var(--gap-icon)) var(--gap-section);
+  gap: var(--gap-form) var(--gap-section);
 }
 .field {
   display: grid;
   align-content: start;
   min-inline-size: 0;
-  gap: calc(2 * var(--gap-item));
+  gap: var(--gap-text);
 }
 .field dt {
   color: var(--color-text-muted);
@@ -43,5 +40,5 @@
 .action {
   display: inline-flex;
   flex: none;
-  margin-block: calc(-1 * calc(2 * var(--gap-item)));
+  margin-block: calc((var(--leading-base) - var(--size-control-sm)) / 2);
 }

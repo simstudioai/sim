@@ -18,10 +18,12 @@
   border-color: var(--color-destructive);
 }
 
+/* The gutter is as wide as its widest number. */
 .gutter {
   display: flex;
   flex-direction: column;
-  inline-size: var(--leading-base);
+  inline-size: max-content;
+  min-inline-size: var(--leading-base);
   padding-block: var(--gap-icon);
   border-inline-end: var(--stroke-border) solid var(--color-border);
   color: var(--color-text-muted);
@@ -30,24 +32,8 @@
   user-select: none;
 }
 
-.gutter[data-digits="3"] {
-  inline-size: calc(3 * var(--gap-icon) + 3 * var(--gap-item));
-}
-
-.gutter[data-digits="4"] {
-  inline-size: calc(4 * var(--gap-icon) + 3 * var(--gap-item));
-}
-
-.gutter[data-digits="5"] {
-  inline-size: calc(5 * var(--gap-icon) + 3 * var(--gap-item));
-}
-
-.gutter[data-digits="6"] {
-  inline-size: calc(6 * var(--gap-icon) + 3 * var(--gap-item));
-}
-
 .lineNumber {
-  padding-inline-end: calc(2 * var(--gap-item));
+  padding-inline-end: var(--gap-icon);
 }
 
 .lineNumber[data-active] {
@@ -103,9 +89,9 @@
 
 .actions {
   position: absolute;
-  inset-block-start: calc(2 * var(--gap-item));
-  inset-inline-end: calc(2 * var(--gap-item));
-  z-index: 1;
+  inset-block-start: var(--inset-control-nested);
+  inset-inline-end: var(--inset-control-nested);
+  z-index: var(--layer-raised);
   display: flex;
   align-items: center;
   gap: var(--gap-item);
@@ -163,7 +149,6 @@
 }
 
 .content mark[data-code-search] {
-  border-radius: calc(var(--radius-control) / 4);
   background: var(--color-warning-soft);
   color: inherit;
 }

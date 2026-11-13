@@ -76,7 +76,7 @@
 .headers {
   display: flex;
   flex-direction: column;
-  max-block-size: calc(var(--size-control) * 4 + var(--gap-icon) * 3);
+  max-block-size: calc(7 * var(--leading-base));
   gap: var(--gap-icon);
   overflow-y: auto;
   overscroll-behavior: contain;

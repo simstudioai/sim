@@ -203,6 +203,23 @@ const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {}
  * Pages that read the whole token layer instead of only the registry, by path prefix: the three
  * pages the brief leaves on their own styling until it covers them (docs/platform-brief.md L656, L672).
  */
+/**
+ * Stylesheets the brief lets compose their own geometry from registry tokens (`token-arithmetic`):
+ * the calendar, "a custom component we can define purely for rendering calendars" from registry
+ * colors and spacing (docs/platform-brief.md L327), and the charts, whose plot, fade and hover
+ * "you can define in this component" (L335).
+ */
+const OWN_GEOMETRY_OWNERS: ReasonedAllowlist = {
+  ...granted('The calendar is a custom component pieced from registry values (L327)', [
+    `${ORGANIZATION_ROUTES}home/_components/calendar/calendar-day.module.css`,
+  ]),
+  ...granted('A chart defines its own plot geometry from registry values (L335)', [
+    '../../packages/emcn/src/components/chart/charts.module.css',
+    '../../packages/emcn/src/components/chart/tooltip.module.css',
+    `${ORGANIZATION_ROUTES}home/_components/activity-chart/activity-chart.module.css`,
+  ]),
+}
+
 const REGISTRY_EXEMPT_PAGES: ReasonedAllowlist = {
   ...granted('The workflow page keeps its own styling until the brief covers it (L656, L672)', [
     `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/`,
@@ -1129,6 +1146,7 @@ export const PLATFORM_ALLOWLISTS = {
   FRAMES_OUTSIDE_SURFACE,
   LOCAL_TOKEN_OWNERS,
   REGISTRY_EXEMPT_PAGES,
+  OWN_GEOMETRY_OWNERS,
   ROW_BLEED_OWNERS,
   serverSeamHelpers,
   platformHostModules,

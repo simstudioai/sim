@@ -96,7 +96,7 @@
 }
 /* A call's input or response: its text on the payload header's text, scrolling past a set height. */
 .payload {
-  max-block-size: calc(8 * var(--size-control));
+  max-block-size: var(--size-menu);
   margin: 0;
   overflow: auto;
   padding: var(--padding-control);
@@ -131,7 +131,7 @@
 .user {
   justify-self: end;
   justify-items: end;
-  max-inline-size: min(80%, calc(20 * var(--size-control)));
+  max-inline-size: min(80%, var(--size-reading));
 }
 
 /* Footers (L507, L525): `sm` time and buttons `--gap-item` apart in muted ink, each glyph on the
@@ -176,7 +176,7 @@
 }
 .pageContextText {
   margin-inline: var(--padding-dialog);
-  max-height: 60dvh;
+  max-height: var(--size-popover);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -189,7 +189,7 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   margin: 0;
-  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  padding: var(--padding-control-block) var(--padding-control);
   border-radius: var(--radius-control);
   background: var(--color-hover);
   color: var(--color-text);

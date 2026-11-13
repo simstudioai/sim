@@ -30,7 +30,7 @@
   block-size: var(--size-icon);
   margin-block-start: calc((var(--leading-base) - var(--size-icon)) / 2);
   border: var(--stroke-border) solid var(--color-border);
-  border-radius: calc(var(--radius-control) / 2);
+  border-radius: var(--radius-logo);
   background: var(--color-background);
   color: var(--color-on-primary);
 }
@@ -55,7 +55,7 @@
 }
 
 .dash {
-  inline-size: calc(var(--size-icon) / 2);
+  inline-size: var(--size-dot);
   block-size: var(--stroke-border);
   background: currentColor;
 }

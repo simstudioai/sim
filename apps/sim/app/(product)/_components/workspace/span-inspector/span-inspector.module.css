@@ -2,13 +2,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: calc(2 * var(--gap-icon));
+  gap: var(--gap-form);
 }
 .findable {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: calc(2 * var(--gap-icon));
+  gap: var(--gap-form);
 }
 .heading {
   overflow-wrap: anywhere;
@@ -53,8 +53,8 @@
 }
 .code {
   min-inline-size: 0;
-  padding-inline-start: calc(2 * var(--gap-icon));
-  text-indent: calc(-1 * calc(2 * var(--gap-icon)));
+  padding-inline-start: var(--size-icon);
+  text-indent: calc(-1 * var(--size-icon));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -62,7 +62,6 @@
   justify-self: start;
 }
 .code mark[data-search-match] {
-  border-radius: calc(var(--radius-control) / 4);
   background: var(--color-warning-soft);
   color: inherit;
 }

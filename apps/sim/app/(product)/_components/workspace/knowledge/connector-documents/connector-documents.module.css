@@ -20,10 +20,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(2 * var(--gap-icon));
+  gap: var(--gap-form);
   min-block-size: calc(var(--size-control) + var(--gap-icon) + var(--gap-item));
   min-inline-size: 0;
-  padding-block: calc(2 * var(--gap-item));
+  padding-block: var(--gap-item);
 }
 .copy {
   display: grid;

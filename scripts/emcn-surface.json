@@ -3414,7 +3414,7 @@
         ],
         "declarations": {
           ".autofillDecoys": "b5623a70aa36",
-          ".copyAction": "2a5a1c88f42f",
+          ".copyAction": "ed53e67032c2",
           ".error": "230f3e634cbd",
           ".field": "84df530435e4",
           ".hint": "dac25e8857f0",
@@ -3437,7 +3437,7 @@
           ".textareaFrame[data-default-size=\"expanded\"]": "798fef394521",
           ".textareaFrame[data-default-size=\"large\"]": "1851f62ae76d",
           ".trailing": "cbf5553f703a",
-          ".trailing,.copyAction": "e0ced9b07c4f",
+          ".trailing,.copyAction": "0b090d28fc94",
           "textarea.input": "2db843c2354c"
         }
       },
@@ -4967,7 +4967,7 @@
           ".panel[data-presentation=\"menu\"]": "6dfb175ba5a7",
           ".panel[data-presentation=\"panel\"]": "42af931ac420",
           ".popup": "44ac85f0690b",
-          ".positioner": "c7e624da8506",
+          ".positioner": "573d173a096b",
           ".separator": "3b86409e6781"
         }
       },
@@ -5530,6 +5530,11 @@
             "titleHidden": ["false", "true"]
           }
         },
+        "params": {}
+      },
+      "./registry": {
+        "names": ["registry"],
+        "props": {},
         "params": {}
       },
       "./scroll-area": {
@@ -7596,14 +7601,14 @@
       },
       "src/components/activity-row/activity-row.module.css": {
         "actions": "355dc6896c41",
-        "body": "f5cafeacc768",
+        "body": "8e9f4fa53596",
         "copy": "f30b0c4da8d5",
         "detail": "0ab8b1a624f8",
         "entry": "db6d6eff7bfd",
         "leading": "9275d78ec094",
         "meta": "ab8d0ada45ff",
         "options": "4d7f48acffcc",
-        "row": "a10df8025e6d",
+        "row": "1486007dba89",
         "space": "d964a16b3d56",
         "title": "96b1817fe622"
       },
@@ -7629,21 +7634,21 @@
         "trail": "5b340cd129bd"
       },
       "src/components/button/button.module.css": {
-        "button": "36b318df3351",
-        "frame": "be3de38d20e8",
+        "button": "b9071cd87331",
+        "frame": "51335cc6a248",
         "icon": "3eed9a064e7b",
         "indicator": "3bf88358cfc8",
         "label": "39d620aab31f",
-        "options": "77e496dc3821",
-        "removeEnd": "05dfae5c2564",
-        "removeIcon": "eb06686e5c80",
+        "options": "800cf6238291",
+        "removeEnd": "0ecb9cb1a5d1",
+        "removeIcon": "c70916def908",
         "slot": "263d4159f51a",
-        "unread": "a25489ce959a"
+        "unread": "0689ab41394d"
       },
       "src/components/button/button.shared.module.css": {
-        "chip": "a8fc3608cdd4",
+        "chip": "22a35ca373bb",
         "chipAction": "a2826e2d5feb",
-        "chipRow": "658f6e5297a2",
+        "chipRow": "df6f57cb2e92",
         "chipStatus": "89f1346f7725",
         "wrappedLabel": "c4750ad49d3c"
       },
@@ -7665,21 +7670,21 @@
         "tooltip": "87c4e8c95027"
       },
       "src/components/checkbox/checkbox.module.css": {
-        "box": "a2ad585420e3",
+        "box": "1ef4c3cd6e0b",
         "checkbox": "d0b0e011eeda",
         "copy": "79dee5d4771a",
-        "dash": "e1f88bd88349",
+        "dash": "ac13dbf20ac0",
         "description": "a043a1659967",
         "indicator": "88d933137dea"
       },
       "src/components/collapsible/collapsible.module.css": {
         "activity": "301e848e2404",
         "collapsed": "d61dba7e4c2b",
-        "collection": "c092be6932b6",
+        "collection": "60b633bc1d97",
         "collectionActions": "6de8e5d828cc",
-        "disclosure": "98f6ec4f71e2",
+        "disclosure": "0c46b000b9d2",
         "expanded": "9a83a9b5c012",
-        "summary": "9963b5e1924a"
+        "summary": "18a0b4746fc5"
       },
       "src/components/command-palette/command-palette.module.css": {
         "empty": "6390a8978b54",
@@ -7687,7 +7692,7 @@
         "footer": "a2ec20ce28aa",
         "group": "16c89698c81a",
         "hint": "d214752ad46d",
-        "results": "672bf4e9f4b6"
+        "results": "13eab0d01ca2"
       },
       "src/components/data-display/data-display.module.css": {
         "badged": "a5a193c8a6e5",
@@ -7700,37 +7705,37 @@
         "metric": "da146b073e10",
         "metricFrame": "65ee4ddd1b75",
         "metricLabel": "500094d52455",
-        "metrics": "1b09c92ae0f0",
-        "rowTarget": "441b37043c04",
+        "metrics": "9604bbca4423",
+        "rowTarget": "6bdd4064e2fc",
         "section": "ed4e62eda151",
         "selectionActions": "cb6125a295db",
         "selectionCount": "99fc6a61bc63",
         "sort": "93d8717504f0",
         "spacer": "573e9c1cb966",
-        "table": "aa3246d01188",
+        "table": "e79ac8578b80",
         "tableViewport": "49ad30df08ae",
         "toolbar": "9d53fedc68c0",
-        "toolbarControls": "7cde74bd7145",
+        "toolbarControls": "8de92e8a6f24",
         "toolbarEnd": "a6a0ea904993"
       },
       "src/components/dialog/dialog.module.css": {
         "description": "3eb9861bad4a",
         "error": "faa98f441698",
-        "footerEnd": "17019a2b9fd9",
+        "footerEnd": "21abeea82c1a",
         "footerStart": "28aeffb83bc1",
         "heading": "4a50c92caf88",
-        "modal": "f054c27fd89e",
-        "modalBody": "9a08d742f486",
+        "modal": "49b882553080",
+        "modalBody": "3d2491b7166c",
         "modalFooter": "fe8a8f9638d7",
         "modalHeader": "25e3a06e092f",
-        "modalLayout": "a92da35bf3d0",
-        "progress": "b3159e211727",
+        "modalLayout": "6d2c9ba6df2f",
+        "progress": "b351ecae7db9",
         "title": "4a2c27a08c6f"
       },
       "src/components/empty-state/empty-state.module.css": {
         "actions": "d1f477bbf8d7",
         "copy": "9764a63f347c",
-        "empty": "50bc897b3744",
+        "empty": "4c6d55e6a756",
         "graphic": "da9572a8ad35"
       },
       "src/components/field/details-field.module.css": {
@@ -7738,7 +7743,7 @@
       },
       "src/components/field/field.shared.module.css": {
         "autofillDecoys": "b4942074de9d",
-        "copyAction": "79b0d638f89c",
+        "copyAction": "6cfd78fe4ab6",
         "error": "7347f6564da0",
         "field": "1da4cb16540c",
         "hint": "af00ca93aca9",
@@ -7748,13 +7753,13 @@
         "optional": "147e8ff6be6c",
         "switchField": "b962824bae26",
         "textareaFrame": "2d291d3e2979",
-        "trailing": "4df51935920e"
+        "trailing": "9cf4573ff88a"
       },
       "src/components/field/file-field.module.css": {
         "fileCopy": "b2967db225b3",
-        "fileDrop": "4f6e19bf0643",
+        "fileDrop": "d27136d9d044",
         "fileInput": "3d0fa051263a",
-        "filePreview": "5089a50a4586",
+        "filePreview": "4284c5ba1e60",
         "fileRemove": "1a9064ef0bad"
       },
       "src/components/field/list-field.module.css": {
@@ -7764,7 +7769,7 @@
         "groups": "fe0a14c44ccb",
         "item": "51ed0d264414",
         "items": "db28ad87ec8a",
-        "viewport": "a4220b8bbe4d"
+        "viewport": "47b57c4cc1c2"
       },
       "src/components/icon/icon.module.css": {
         "icon": "819fc572ce94"
@@ -7785,7 +7790,7 @@
         "list": "4b005bea2596",
         "panel": "ce5d6180cb94",
         "popup": "b4e5fa3c1fc4",
-        "positioner": "1166530a8afe",
+        "positioner": "fabe10940472",
         "separator": "3c3afda063bd"
       },
       "src/components/overflow-text/overflow-text.module.css": {
@@ -7827,8 +7832,8 @@
       },
       "src/components/property-list/property-list.module.css": {
         "list": "c66c09e52831",
-        "row": "33fc70baf289",
-        "rows": "602dcc26dd5c"
+        "row": "149fdb99530b",
+        "rows": "7a9fd4d3759e"
       },
       "src/components/scroll-area/scroll-area.module.css": {
         "content": "4bdbfbe9aecb",
@@ -7853,14 +7858,14 @@
       },
       "src/components/stack/stack.module.css": {
         "count": "e4e459f34825",
-        "item": "01c603f6d220",
+        "item": "4889e73eca65",
         "stack": "0bcb5ade8d9d"
       },
       "src/components/status/status.module.css": {
         "action": "98c16b0c9f29",
         "copy": "8a774c49e12a",
         "notice": "e8eb1467d879",
-        "spinner": "4429d20e20c0",
+        "spinner": "84633cb3745d",
         "tag": "6134e927b230",
         "text": "9b2ae0c6e0cf"
       },
@@ -7887,9 +7892,9 @@
       },
       "src/components/tooltip/tooltip.module.css": {
         "label": "25653811a1f6",
-        "tooltip": "209977b736ef",
+        "tooltip": "136941899af7",
         "tooltipHost": "dc006f109bb1",
-        "tooltipPanel": "8a6a3b1e4453"
+        "tooltipPanel": "1388bcf3aae5"
       },
       "src/components/widget/widget.module.css": {
         "action": "c76315307cff",
@@ -7909,7 +7914,7 @@
       "src/catalog/plots.module.css": "32f4326bb7a4",
       "src/catalog/plots.tsx": "b47fa7d0977a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
-      "src/components/activity-row/activity-row.module.css": "cfea52f70bad",
+      "src/components/activity-row/activity-row.module.css": "fb30141fed73",
       "src/components/activity-row/activity-row.tsx": "c119c2daaa48",
       "src/components/alert-dialog/alert-dialog.tsx": "07512bc63951",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
@@ -7923,8 +7928,8 @@
       "src/components/brand/wordmark.tsx": "a53f5d267c65",
       "src/components/breadcrumbs/breadcrumbs.module.css": "e289b0a003ea",
       "src/components/breadcrumbs/breadcrumbs.tsx": "8b8611d791dc",
-      "src/components/button/button.module.css": "1aac9b8795e7",
-      "src/components/button/button.shared.module.css": "03a50eb91e6f",
+      "src/components/button/button.module.css": "57b9f93a37b6",
+      "src/components/button/button.shared.module.css": "ad85cef5ef81",
       "src/components/button/button.tsx": "6a6848c85993",
       "src/components/button/control-row.tsx": "cdfec065fb9e",
       "src/components/button/copy-button.tsx": "628564bdff25",
@@ -7935,33 +7940,33 @@
       "src/components/chart/tooltip.module.css": "38c0c21247d9",
       "src/components/chart/tooltip.tsx": "577df488fd18",
       "src/components/chart/use-plot-inspection.ts": "1c159977fb1c",
-      "src/components/checkbox/checkbox.module.css": "8f202716e0e9",
+      "src/components/checkbox/checkbox.module.css": "9a296f5227bb",
       "src/components/checkbox/checkbox.tsx": "d821a9161519",
-      "src/components/collapsible/collapsible.module.css": "e0c56216bcc7",
+      "src/components/collapsible/collapsible.module.css": "f767821be231",
       "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
-      "src/components/command-palette/command-palette.module.css": "8c11f201903b",
+      "src/components/command-palette/command-palette.module.css": "88accb2fa27e",
       "src/components/command-palette/command-palette.tsx": "a555b8bfac2d",
-      "src/components/data-display/data-display.module.css": "4b1d86a7f253",
-      "src/components/data-display/data-display.tsx": "d9f9c921cd6c",
-      "src/components/dialog/dialog.module.css": "a621494a2cff",
+      "src/components/data-display/data-display.module.css": "210e613804d5",
+      "src/components/data-display/data-display.tsx": "a77a7e65410b",
+      "src/components/dialog/dialog.module.css": "8137d7c925e9",
       "src/components/dialog/dialog.tsx": "71d881b2b79f",
       "src/components/dialog/parts.tsx": "ea3f930789dc",
       "src/components/dialog/popup.tsx": "0a020ac321b0",
-      "src/components/empty-state/empty-state.module.css": "0bb74ad52b76",
+      "src/components/empty-state/empty-state.module.css": "57597c71accc",
       "src/components/empty-state/empty-state.tsx": "19964a401f2e",
       "src/components/feedback/use-clipboard.ts": "09ad866ecfa0",
       "src/components/feedback/use-feedback-expiry.ts": "c464390f3ff9",
       "src/components/field/autofill-decoys.tsx": "ec494f3ff23d",
       "src/components/field/details-field.module.css": "0f33d76b181e",
       "src/components/field/details-field.tsx": "62e78f0ad0ed",
-      "src/components/field/field.shared.module.css": "fc73de4acf07",
+      "src/components/field/field.shared.module.css": "4791c3143d26",
       "src/components/field/fields.tsx": "241dbdefeadf",
-      "src/components/field/file-field.module.css": "36d92ec8eb2c",
+      "src/components/field/file-field.module.css": "f35ee87f1ba4",
       "src/components/field/file-field.tsx": "855ee1b26b7a",
       "src/components/field/frame.tsx": "6c187c888177",
       "src/components/field/index.ts": "6f5a209a0535",
       "src/components/field/inputs.tsx": "5a5df0d8e303",
-      "src/components/field/list-field.module.css": "f58537a3f3e1",
+      "src/components/field/list-field.module.css": "a36dd8340d52",
       "src/components/field/list-field.tsx": "e3f38c41e8a5",
       "src/components/field/value-fields.tsx": "4389f36670a3",
       "src/components/icon/assets.tsx": "b8dcf78841a9",
@@ -7972,8 +7977,8 @@
       "src/components/icon/provider-marks.ts": "82841291448d",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
       "src/components/menu/menu.module.css": "d74c704ece4a",
-      "src/components/menu/menu.tsx": "5eef4cd0d50d",
-      "src/components/menu/popup.shared.module.css": "dad741df80f4",
+      "src/components/menu/menu.tsx": "2bc89f1449d0",
+      "src/components/menu/popup.shared.module.css": "6e0d9d45bcfe",
       "src/components/menu/use-popover-container.ts": "935040caac24",
       "src/components/overflow-text/counted-label.tsx": "1a44585c1268",
       "src/components/overflow-text/overflow-text.module.css": "3f4c96d50104",
@@ -7983,15 +7988,15 @@
       "src/components/picker/calendar.module.css": "38788025265f",
       "src/components/picker/calendar.tsx": "c704d4e3b442",
       "src/components/picker/combobox.tsx": "67e643123821",
-      "src/components/picker/date-picker.tsx": "2b29cc74d511",
+      "src/components/picker/date-picker.tsx": "583654e04131",
       "src/components/picker/multi-select.tsx": "4659565d0096",
       "src/components/picker/picker.module.css": "067447fd0979",
-      "src/components/picker/search-popup.tsx": "24254eb3cc72",
+      "src/components/picker/search-popup.tsx": "02548efad012",
       "src/components/picker/searchable-select.tsx": "429d5e4ae1f9",
-      "src/components/picker/select.tsx": "37544bebe08e",
+      "src/components/picker/select.tsx": "cd037bc10e24",
       "src/components/picker/use-picker-value.ts": "9fbb5a36f1b3",
-      "src/components/popover/popover.tsx": "9562fa73a534",
-      "src/components/property-list/property-list.module.css": "4a2c9c264cb0",
+      "src/components/popover/popover.tsx": "675ea721a922",
+      "src/components/property-list/property-list.module.css": "abbf5efaf8da",
       "src/components/property-list/property-list.tsx": "c2418c207c27",
       "src/components/scroll-area/load-more-footer.tsx": "b0d31238667c",
       "src/components/scroll-area/scroll-area.module.css": "ef4e34b04c19",
@@ -8003,9 +8008,9 @@
       "src/components/search-field/search-field.tsx": "e43a9698e655",
       "src/components/section/section.module.css": "94121e8c75ee",
       "src/components/section/section.tsx": "9927b375b155",
-      "src/components/stack/stack.module.css": "9ca61fdcad05",
+      "src/components/stack/stack.module.css": "7deae3ba87d2",
       "src/components/stack/stack.tsx": "9c1282860523",
-      "src/components/status/status.module.css": "7008093299cc",
+      "src/components/status/status.module.css": "4df14aa4b6a2",
       "src/components/status/status.tsx": "05cd9fbf5157",
       "src/components/switch/switch.module.css": "c6cec1fdfa87",
       "src/components/switch/switch.tsx": "1b4eab172507",
@@ -8014,7 +8019,7 @@
       "src/components/tabs/tabs.tsx": "ed4a7c062517",
       "src/components/toggle-group/toggle-group.module.css": "892c31344151",
       "src/components/toggle-group/toggle-group.tsx": "3443a3da3247",
-      "src/components/tooltip/tooltip.module.css": "eca4ccbdedb1",
+      "src/components/tooltip/tooltip.module.css": "1207b61261e2",
       "src/components/tooltip/tooltip.tsx": "bd5bde990313",
       "src/components/widget/widget.module.css": "74c744e9db44",
       "src/components/widget/widget.tsx": "5a5a13c3bff8",
@@ -8030,7 +8035,8 @@
       "src/styles/generated/tokens.css": "e1780fff1bb0",
       "src/styles/generated/typography.css": "4cf1459129a1",
       "src/styles/global.css": "33eef59c09b8",
-      "src/styles/system.css": "f4e3219ff637",
+      "src/styles/registry.ts": "af038bdceeff",
+      "src/styles/system.css": "1f3f5d837e7e",
       "src/styles/theme.css": "addb06207618"
     }
   },
@@ -10564,14 +10570,14 @@
         "mark": "83e40e5bd10e",
         "mirror": "efbcdddeb82c",
         "trigger": "5d8e0b56f3fd",
-        "viewport": "e35705a0d2d9"
+        "viewport": "07c3e27fae53"
       },
       "src/components/composer-input/suggestions.module.css": {
         "empty": "da0f244eefc9",
         "popup": "87f8a938670e"
       },
       "src/components/connection-prompt/connection-prompt.module.css": {
-        "prompt": "75862a475477",
+        "prompt": "dd53df76db6e",
         "providers": "6143255ea1ea"
       },
       "src/components/destination-tabs/destination-tabs.module.css": {
@@ -10580,7 +10586,7 @@
       "src/components/execution-steps/execution-steps.module.css": {
         "description": "43d3a20d59a7",
         "marker": "aefb05cf5dd9",
-        "step": "7e320f28da47",
+        "step": "a6d06166711f",
         "stepList": "a8df212bb651",
         "steps": "fde12a53f785",
         "stepsTitle": "13314d283fb6"
@@ -10590,7 +10596,7 @@
         "overflow": "9df2341c4d62"
       },
       "src/components/workspace-fields/workspace-fields.module.css": {
-        "recipientViewport": "faf3c54cfe8e",
+        "recipientViewport": "b77403d9ac93",
         "recipients": "8b0087e82bf3",
         "tag": "89751498d580"
       }
@@ -10601,22 +10607,22 @@
       "src/catalog/recipes.json": "f1c1c5de9a63",
       "src/catalog/recipes.module.css": "1aa56c17132a",
       "src/catalog/variants.json": "60a134c432b7",
-      "src/components/composer-input/composer-input.module.css": "1c85d4e9cdd9",
+      "src/components/composer-input/composer-input.module.css": "06fa8086e418",
       "src/components/composer-input/composer-input.tsx": "96ad08339f0b",
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",
       "src/components/composer-input/suggestions.module.css": "42c3d79d3568",
-      "src/components/composer-input/suggestions.tsx": "3382b1a34c5a",
-      "src/components/connection-prompt/connection-prompt.module.css": "042e0238b34b",
+      "src/components/composer-input/suggestions.tsx": "da5c6d623ad8",
+      "src/components/connection-prompt/connection-prompt.module.css": "54f3a6002345",
       "src/components/connection-prompt/connection-prompt.tsx": "8e180308633e",
       "src/components/destination-tabs/destination-tabs.module.css": "5ba614835e8b",
       "src/components/destination-tabs/destination-tabs.tsx": "cd13aa3802d0",
-      "src/components/execution-steps/execution-steps.module.css": "e5980b2ecfee",
+      "src/components/execution-steps/execution-steps.module.css": "4569b04df001",
       "src/components/execution-steps/execution-steps.tsx": "e0b7d40de745",
       "src/components/page-column/page-column.module.css": "77b550e334d8",
       "src/components/page-column/page-column.tsx": "676c09641f00",
       "src/components/recent-items/recent-items.tsx": "cb6c38c55d2f",
       "src/components/surface/platform-surface.tsx": "a5ae7a89ee77",
-      "src/components/workspace-fields/workspace-fields.module.css": "6a93eefb3f63",
+      "src/components/workspace-fields/workspace-fields.module.css": "3d3605311785",
       "src/components/workspace-fields/workspace-fields.tsx": "2195252878b7",
       "src/styles.d.ts": "d0872e24ee58",
       "src/styles/platform.css": "1f6c3786637a"

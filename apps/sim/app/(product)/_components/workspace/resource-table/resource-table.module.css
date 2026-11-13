@@ -24,7 +24,7 @@
   flex: 1;
 }
 .leading[data-trail] > .search {
-  flex: 0 1 calc(8 * var(--size-control));
+  flex: 0 1 var(--size-menu);
 }
 .trail {
   display: flex;
@@ -40,7 +40,7 @@
 }
 .rename {
   position: relative;
-  z-index: 2;
+  z-index: var(--layer-sticky);
   display: flex;
   min-inline-size: 0;
 }
@@ -52,7 +52,7 @@
 /* The drag image: laid out off screen so the browser can capture it under the pointer. */
 .ghost {
   position: fixed;
-  inset-block-start: calc(-10 * var(--size-control));
+  inset-block-start: calc(-1 * 100dvh);
   inset-inline-start: 0;
   max-inline-size: var(--size-menu);
   overflow: hidden;

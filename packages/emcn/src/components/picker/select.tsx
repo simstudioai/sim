@@ -12,6 +12,7 @@ import type { PickerOption } from '#emcn/components/picker/search-popup'
 import { usePickerValue } from '#emcn/components/picker/use-picker-value'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
+import { registry } from '#emcn/styles/registry'
 
 const optionValue = (option: { value: string }) => option.value
 
@@ -101,7 +102,7 @@ export function Select<Value extends string = string>({
         <BaseSelect.Portal container={selection.container}>
           <BaseSelect.Positioner
             align='start'
-            sideOffset={8}
+            sideOffset={registry.offsetPopup}
             alignItemWithTrigger={false}
             positionMethod='fixed'
             className={popup.anchorWidth}

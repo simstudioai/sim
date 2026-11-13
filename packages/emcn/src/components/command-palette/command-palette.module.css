@@ -34,7 +34,7 @@
 }
 .results {
   min-block-size: 0;
-  max-block-size: 50dvh;
+  max-block-size: var(--size-popover);
   padding-inline: var(--padding-sidebar);
   overflow: auto;
   overscroll-behavior: contain;

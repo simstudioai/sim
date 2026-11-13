@@ -82,15 +82,15 @@
   display: flex;
   flex: none;
   align-self: flex-start;
-  inline-size: calc(9 * var(--size-control) + var(--gap-section) + var(--padding-control));
+  inline-size: var(--width-lg);
   max-block-size: 100%;
   min-block-size: 0;
   margin-inline-end: calc(-1 * var(--padding-control));
 }
 .railFrame[data-kind="inspector"] {
   inline-size: calc(40% + var(--padding-control));
-  min-inline-size: calc(10 * var(--size-control) + var(--gap-section) + var(--padding-control));
-  max-inline-size: calc(14 * var(--size-control) + var(--gap-section) + var(--padding-control));
+  min-inline-size: var(--width-lg);
+  max-inline-size: var(--width-xl);
 }
 /* The line spans only the rail's content, from its first line to its last (L643). */
 .rail {
@@ -113,7 +113,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: calc(var(--padding-control) / -2);
-  z-index: 1;
+  z-index: var(--layer-raised);
 }
 .section {
   display: grid;
@@ -125,7 +125,7 @@
  * Narrow: the record stacks and scrolls as one, so no part is squeezed into its own small scroller.
  * The facts lead the record; an inspector follows the part it describes.
  */
-@container record (width < 45rem) {
+@container record (width < 48rem) {
   .split {
     flex-direction: column;
     gap: var(--gap-section);

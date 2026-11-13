@@ -12,7 +12,7 @@
   --padding-sidebar: 0.5rem; /* the sidebar on every side; chat header and panel (brief L107, L495, L503) */
   --padding-page-inline: 3rem; /* page-x (L253) */
   --padding-page-block: 4rem; /* page-y: above the page header and below the last block (L253) */
-  --padding-dialog: 1rem; /* modal spacing (L235) */
+  --padding-dialog: 1rem; /* modal spacing (L235), and the inner padding of a card or panel section */
   --padding-composer: 0.75rem; /* user input, top/bottom and sides (L301) */
   --padding-control: 0.5rem; /* inside every button and row, before the icon and after the label */
 
@@ -47,6 +47,14 @@
   --size-icon-sm: 0.875rem;
   --size-touch: 2.75rem; /* the smallest hit area a control gets under a coarse pointer (WCAG 2.5.5) */
 
+  /* Control geometry — what the controls above imply, named once so no component derives it. */
+  --size-control-nested: calc(var(--size-control) - 3 * var(--gap-item)); /* a row's options, remove and a field's copy (L311, L445) */
+  --size-control-sm-nested: calc(var(--size-control-sm) - 3 * var(--gap-item)); /* the same inside a small control */
+  --inset-control-nested: calc(1.5 * var(--gap-item)); /* how far a nested control sits from its row's edge */
+  --radius-control-nested: calc(var(--radius-control) - 1.5 * var(--gap-item)); /* concentric with the row's corner */
+  --padding-control-block: calc((var(--size-control) - var(--leading-base)) / 2); /* one line centered in a control */
+  --padding-control-sm-block: calc((var(--size-control-sm) - var(--leading-sm)) / 2); /* one small line centered in a small control */
+
   /* Layout — fixed measures of whole surfaces. */
   --size-dialog: 35rem; /* every dialog's width */
   --size-widget: 16.125rem; /* every Home widget's one height: the activity chart's; lists scroll inside it */
@@ -54,6 +62,20 @@
   --size-menu: 15rem; /* every menu's one width (L203) */
   --size-popover: 20rem; /* a popover's widest and a scrolling list's tallest, as a menu caps its height (L531) */
   --size-reading: 42.5rem; /* a document's reading measure: a file, a chunk editor, a page notice */
+
+  /* Widths — content measures a column or a control keeps, so rows line up across a page. */
+  --width-xs: 3.5rem; /* a duration or count column */
+  --width-sm: 7.5rem; /* a number or status column; a metric; a toolbar's narrowest controls */
+  --width-md: 11.25rem; /* a compact text column, a trace's timeline, a settings control */
+  --width-lg: 19rem; /* a side rail's default width: connectors, a run's inspector (L644, L650) */
+  --width-xl: 30rem; /* a control bar's search at its widest; a side rail's widest (L650) */
+
+  /* Popups — where a menu, select or popover opens. */
+  --offset-popup: 0.25rem; /* between a trigger and the popup it opens (L239: one value, adjusted once) */
+  --inset-popup: 0.5rem; /* the nearest a popup comes to the window's edge */
+
+  /* Marks. */
+  --size-dot: calc(var(--size-icon) / 2); /* the unread dot, a checkbox's dash, a timeline's bar (L192) */
 
   /* Shell — the frame's fixed tracks. */
   --shell-sidebar: 17.5rem; /* the sidebar's width (L103) */
@@ -78,12 +100,14 @@
   --color-border: #0000001f;
   --color-hover: #0a0a0a0f; /* hover, and the selected row (L125) */
 
-  /* Color — intents. */
-  --color-primary: #3b3b3b; /* the primary button (L243) */
+  /* Color — primary: the solid ink fill and what sits on it. */
+  --color-primary: #3b3b3b; /* the primary button, the tooltip (L243) */
   --color-primary-hover: #0a0a0a;
   --color-on-primary: #fff;
+  /* Color — red. */
   --color-destructive: #c83232; /* text and icon; solid only in a dialog's primary slot (L123, L475) */
   --color-destructive-hover: #c832321a;
+  /* Color — blue. */
   --color-accent: #06c; /* Sim blue: unread, the accent button, Search, resize (L192, L209, L283, L648) */
   --color-accent-hover: #0066cc1a;
 
@@ -102,7 +126,7 @@
 
   /* Radius. */
   --radius-control: 0.5rem; /* buttons, rows, inputs (L145) */
-  --radius-logo: 0.375rem; /* organization and app logos (L145) */
+  --radius-logo: 0.375rem; /* organization and app logos, and any small mark: a checkbox, a code chip (L145) */
   --radius-field: 1.25rem; /* the user input and the switch (L145) */
   --radius-popup: 0.75rem; /* menus and tooltips */
   --radius-dialog: 1rem;
@@ -122,6 +146,23 @@
   --duration-fade: 240ms; /* the resize line fading in and out (L648) */
   --duration-spin: 800ms; /* the loading ring (L197) */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layers — the stacking order, lowest first. */
+  --layer-raised: 1; /* above its own neighbors: a sticky cell, a hovered stack member, a row's overlay */
+  --layer-sticky: 2; /* pinned within a scroller: a table header, the floating sidebar opener */
+  --layer-overlay: 3; /* over the page: the shell's drawer, a drop target, the consent banner */
+  --layer-popup: 4; /* menus, tooltips and popovers over everything else */
+  --layer-blocking: 5; /* a gate the viewer must answer before anything else */
+
+  /* Breakpoints — the widths where a layout's structure changes; padding and gaps keep one value at
+   * every width until the responsiveness pass (L285). Media and container queries cannot read a
+   * custom property, so each query writes one of these values and check:platform-design holds it
+   * to this list. */
+  --breakpoint-xs: 20rem; /* a narrow card or column */
+  --breakpoint-sm: 30rem; /* a single column of rows, labels above their controls */
+  --breakpoint-md: 40rem; /* a split view collapses to one column */
+  --breakpoint-lg: 48rem; /* a phone: the sidebar becomes a drawer */
+  --breakpoint-xl: 75rem; /* a page's heading clears the floating sidebar opener */
 }
 
 [data-emcn][data-theme="dark"] {

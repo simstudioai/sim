@@ -37,7 +37,7 @@
 /* The panel's leading edge: an 8px grab area centered on the rule, taking no layout space. */
 .divider {
   position: relative;
-  z-index: 1;
+  z-index: var(--layer-raised);
   flex: none;
   inline-size: var(--padding-control);
   margin-inline: calc(var(--padding-control) / -2);
@@ -199,7 +199,7 @@
 }
 .sources {
   overflow-y: auto;
-  padding: calc(2 * var(--gap-icon)) var(--padding-page-inline);
+  padding: var(--padding-dialog) var(--padding-page-inline);
 }
 .sourceList {
   display: grid;

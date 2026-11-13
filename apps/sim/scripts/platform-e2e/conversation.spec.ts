@@ -138,8 +138,9 @@ test('the sidebar opener stays in place while Home scrolls and keeps its reading
   await expect(opener).toBeVisible()
   const resting = await opener.boundingBox()
   if (!resting) throw new Error('The sidebar opener must be visible')
+  // Midway through what scrolls, so content continues both ways.
   const offset = await home.evaluate((el) => {
-    el.scrollTop = el.clientHeight / 2
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
     return el.scrollTop
   })
   expect(offset).toBeGreaterThan(0)

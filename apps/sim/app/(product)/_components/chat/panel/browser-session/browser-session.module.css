@@ -24,7 +24,6 @@
   flex: none;
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
-  border-radius: calc(var(--radius-control) / 8);
 }
 .suggestionHost {
   color: var(--color-text-muted);
@@ -42,9 +41,9 @@
 /* Aggregate byte progress along the button's foot while downloads run. */
 .downloadProgress {
   position: absolute;
-  inset-inline: calc(3 * var(--gap-item));
-  inset-block-end: calc(2 * var(--gap-item));
-  block-size: calc(var(--stroke-border) / 2);
+  inset-inline: var(--inset-control-nested);
+  inset-block-end: var(--gap-item);
+  block-size: var(--stroke-border);
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-full);
@@ -90,7 +89,7 @@
   padding: var(--gap-section) var(--padding-page-inline);
 }
 .issue ul {
-  padding-inline-start: calc(2 * var(--gap-icon));
+  padding-inline-start: var(--size-icon);
   list-style: disc;
 }
 .issue p,

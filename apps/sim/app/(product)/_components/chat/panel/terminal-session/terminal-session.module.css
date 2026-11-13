@@ -9,8 +9,7 @@
 .view {
   position: absolute;
   inset: 0;
-  padding: calc(3 * var(--gap-item)) var(--gap-icon) calc(2 * var(--gap-item))
-    calc(3 * var(--gap-item));
+  padding: var(--padding-control);
 }
 .view[hidden] {
   display: none;
