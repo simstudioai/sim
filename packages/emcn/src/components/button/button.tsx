@@ -157,8 +157,11 @@ export function Button({
       'data-shape': shape,
       'data-icon-only': showLabel ? undefined : '',
       'data-solid': slot?.solid || undefined,
+      'data-nested': slot?.nested || undefined,
       'data-removable': onRemove && removeAt === 'icon' ? '' : undefined,
-      'aria-label': ariaLabel ?? (showLabel ? undefined : name),
+      // A disabled button's explanation makes its tooltip host the focus stop, which takes its name
+      // from this label, so a text button names itself here too.
+      'aria-label': ariaLabel ?? (showLabel && !(disabled && disabledReason) ? undefined : name),
       'aria-pressed': !href && !slot && selected !== undefined ? selected : undefined,
       disabled,
       onClick,

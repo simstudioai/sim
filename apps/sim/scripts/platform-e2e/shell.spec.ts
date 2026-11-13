@@ -18,9 +18,12 @@ async function expectSidebarInsets(sidebar: Locator) {
     sidebar.locator('footer').boundingBox(),
   ])
   if (!frame || !header || !navigation || !footer) throw new Error('The sidebar must be visible')
-  expect(header.y - frame.y).toBe(12)
-  expect(footer.y - (navigation.y + navigation.height)).toBe(12)
-  expect(frame.y + frame.height - (footer.y + footer.height)).toBe(12)
+  // Its top and bottom padding match its sides: one sidebar padding all round (L105–107, L153).
+  const inset = header.x - frame.x
+  expect(inset).toBeGreaterThan(0)
+  expect(header.y - frame.y).toBe(inset)
+  expect(footer.y - (navigation.y + navigation.height)).toBe(inset)
+  expect(frame.y + frame.height - (footer.y + footer.height)).toBe(inset)
   await scroll.evaluate((element) => {
     element.scrollTop = element.scrollHeight
   })
@@ -30,7 +33,7 @@ async function expectSidebarInsets(sidebar: Locator) {
     .last()
     .boundingBox()
   if (!lastChat) throw new Error('The populated sidebar needs a final chat')
-  expect(footer.y - (lastChat.y + lastChat.height)).toBe(12)
+  expect(footer.y - (lastChat.y + lastChat.height)).toBe(inset)
   await scroll.evaluate((element) => {
     element.scrollTop = 0
   })
@@ -60,10 +63,10 @@ test('the sidebar keeps its reading position across route changes and a Settings
   const search = page.getByRole('combobox', { name: 'Search the platform' })
   const results = page.getByRole('listbox', { name: 'Search results' })
   const groups = results.getByRole('group')
-  await expect(groups.nth(0).getByRole('option')).toHaveText(['Home', 'Settings', 'Integrations'])
+  await expect(groups.nth(0).getByRole('option')).toHaveText(['Home', 'Settings', 'Connect'])
   await expect(groups.nth(1)).toHaveAccessibleName('Workspaces')
   await expect(groups.nth(2)).toHaveAccessibleName('Chats')
-  await search.fill('Integrations')
+  await search.fill('Connect')
   await search.press('Enter')
   await expect(page).toHaveURL(/\/integrations\?state=full/)
   await expect.poll(() => nav.evaluate((element) => element.scrollTop)).toBe(offset)
@@ -119,11 +122,12 @@ test('a keyboard search navigates to the matching chat and shell edits survive t
   const restingInk = await icon.evaluate((glyph) => getComputedStyle(glyph).color)
   await settings.hover()
   await expect(settings).not.toHaveCSS('background-color', resting)
-  await expect(icon).not.toHaveCSS('color', restingInk)
+  // A row's hover fills the row; its icon keeps the one muted ink (L293, L295).
+  await expect(icon).toHaveCSS('color', restingInk)
   await search.press('ArrowDown')
   await expect(settings).toHaveCSS('background-color', resting)
   await expect(icon).toHaveCSS('color', restingInk)
-  await expect(list.getByRole('option', { name: 'Integrations', exact: true })).not.toHaveCSS(
+  await expect(list.getByRole('option', { name: 'Connect', exact: true })).not.toHaveCSS(
     'background-color',
     resting
   )
@@ -135,7 +139,7 @@ test('a keyboard search navigates to the matching chat and shell edits survive t
   await expect(list).not.toHaveCSS('mask-image', initialFade)
   await search.fill('missing destination '.repeat(30))
   await expect(search).toHaveCSS('mask-image', /to right/)
-  await expect(page.getByText('No results found')).toBeVisible()
+  await expect(page.getByText('No matching results')).toBeVisible()
   await search.fill('')
   await expect(search).toHaveCSS('mask-image', 'none')
   await search.fill('renewal')
@@ -257,7 +261,7 @@ test('sidebar and panel row actions share a hit area and act independently of th
   const workspace = sidebar.getByRole('link', { name: 'Workspace', exact: true })
   const menu = sidebar.getByRole('button', { name: 'Actions for Workspace' })
   const recent = panel.getByRole('button', { name: 'Renewal brief', exact: true })
-  const remove = panel.getByRole('button', { name: 'Remove Renewal brief from recents' })
+  const remove = panel.getByRole('button', { name: 'Remove Renewal brief', exact: true })
   const pairs = [
     [workspace, menu, false],
     [
@@ -266,8 +270,8 @@ test('sidebar and panel row actions share a hit area and act independently of th
       false,
     ],
     [
-      panel.getByRole('tab', { selected: true }),
-      panel.getByRole('button', { name: 'Close Workspaces tab' }),
+      panel.getByRole('button', { name: 'Workspaces', exact: true, pressed: true }),
+      panel.getByRole('button', { name: 'Remove Workspaces', exact: true }),
       false,
     ],
     [recent, remove, true],
@@ -289,7 +293,10 @@ test('sidebar and panel row actions share a hit area and act independently of th
   for (const target of targets) expect(target).toEqual(targets[0])
   await remove.click()
   await expect(recent).toHaveCount(0)
-  await expect(panel.getByRole('tab', { selected: true })).toHaveAccessibleName('Workspaces')
+  await expect(panel.getByRole('button', { name: 'Workspaces', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
   await workspace.hover()
   await menu.click()
   await expect(page.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible()

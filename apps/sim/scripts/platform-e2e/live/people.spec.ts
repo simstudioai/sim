@@ -1,6 +1,5 @@
 import { expect } from '@playwright/test'
 import {
-  adminEmail,
   memberEmail,
   organizationId,
   signIn,
@@ -9,33 +8,23 @@ import {
 import { liveRoute, liveRoutePattern } from '@/scripts/platform-e2e/routes'
 import { test } from '@/scripts/platform-e2e/test'
 
-test('the directory filters, pages and opens a profile that returns to the same view', async ({
+/**
+ * People is blank until its design pass (Emir, 2026-11-12: "Delete all the UI for now and keep the
+ * logic"): its route and access gate stay, so a viewer given the directory reaches a page that
+ * paints nothing in the shell, and one withheld it gets no People at all.
+ */
+test('an admin given the directory reaches People from the sidebar, a blank page', async ({
   page,
 }) => {
-  await signInAsAdmin(page, liveRoute('/people'))
-  await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible()
+  await signInAsAdmin(page, liveRoute('/home'))
   await page
-    .getByRole('navigation', { name: 'People view' })
-    .getByRole('button', { name: 'Directory', exact: true })
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'People', exact: true })
     .click()
-  const table = page.getByRole('table', { name: 'People' })
-  await expect(table.getByRole('row').nth(1)).toBeVisible()
-
-  const email = adminEmail()
-  await page.getByRole('searchbox', { name: 'Search people' }).fill(email)
-  await expect(page).toHaveURL(/search=/)
-  await table.getByRole('row').nth(1).getByRole('link').first().click()
-  await expect(page).toHaveURL(liveRoutePattern('/people', '/[^/?]+\\?.*search='))
-  await page.getByRole('link', { name: 'Back to directory', exact: true }).click()
-  await expect(page).toHaveURL(liveRoutePattern('/people', '\\?.*view=directory'))
-  await expect(page.getByRole('searchbox', { name: 'Search people' })).toHaveValue(email)
-})
-
-test('the org chart opens, and an unknown focus says so', async ({ page }) => {
-  await signInAsAdmin(page, liveRoute('/people?view=chart'))
-  await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible()
-  await page.goto(liveRoute('/people?view=chart&focus=platform-live-missing'))
-  await expect(page.getByRole('heading', { name: 'This profile is unavailable' })).toBeVisible()
+  await expect(page).toHaveURL(liveRoutePattern('/people', '$'))
+  await expect(page).toHaveTitle('People | Sim')
+  // A not-found, error or unavailable state would paint a `main`.
+  await expect(page.getByRole('main')).toHaveCount(0)
 })
 
 test('a member withheld the directory gets no People, from the sidebar or a saved link', async ({

@@ -42,11 +42,12 @@ for (const [persona, email] of PERSONAS) {
     await expect(page.getByRole('textbox', { name: /Ask about your business/ })).toBeVisible()
   })
 
-  test(`${persona}: the main navigation lists Home, Search, People and Integrations in that order`, async ({
+  test(`${persona}: the main navigation lists Home, Connect and People in that order`, async ({
     page,
   }) => {
     await signIn(page, email(), liveRoute('/home'))
-    // Links is a Settings section, not a destination; People is on in the live environment.
-    expect(await navLabels(page)).toEqual(['Home', 'Search', 'People', 'Integrations'])
+    // The brief's sidebar (docs/platform-brief.md L355): Search left it but keeps its URL, Settings
+    // is in the account menu and Links a Settings section; People is on in the live environment.
+    expect(await navLabels(page)).toEqual(['Home', 'Connect', 'People'])
   })
 }

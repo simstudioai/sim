@@ -46,7 +46,9 @@ export function RunSummary({
 }: RunSummaryProps) {
   const now = useClock(running)
   // A turn seen running here ends when this clock stopped; one loaded settled ends when it was stored.
-  const [watched] = useState(running)
+  // Seen running at any point, a retry included, not only when it mounted.
+  const [watched, setWatched] = useState(running)
+  if (running && !watched) setWatched(true)
   const [open, setOpen] = useState<boolean | null>(null)
   const end = running || watched ? now : endedAt
   const elapsed = startedAt !== undefined && end !== undefined ? formatElapsed(end - startedAt) : ''

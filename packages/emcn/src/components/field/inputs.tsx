@@ -10,8 +10,12 @@ import type {
 } from 'react'
 import { useCallback } from 'react'
 import { CopyButton } from '#emcn/components/button/copy-button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import styles from '#emcn/components/field/field.shared.module.css'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
+
+/** A field's own controls (reveal, copy) nest inside its edge like a row's options button (L445). */
+const NESTED = { nested: true }
 
 export interface ControlProps {
   id?: string
@@ -150,17 +154,19 @@ export function Input({
         onSelect={onSelect}
         onScroll={onScroll}
       />
-      {viewOnly ? (
-        <span className={styles.copyAction}>
-          <CopyButton
-            label={`Copy ${label}`}
-            text={value ?? defaultValue ?? ''}
-            disabled={disabled}
-          />
-        </span>
-      ) : (
-        trailing && <span className={styles.trailing}>{trailing}</span>
-      )}
+      <ButtonSlot.Provider value={NESTED}>
+        {viewOnly ? (
+          <span className={styles.copyAction}>
+            <CopyButton
+              label={`Copy ${label}`}
+              text={value ?? defaultValue ?? ''}
+              disabled={disabled}
+            />
+          </span>
+        ) : (
+          trailing && <span className={styles.trailing}>{trailing}</span>
+        )}
+      </ButtonSlot.Provider>
     </span>
   )
 }
@@ -216,13 +222,15 @@ export function TextArea({
         aria-describedby={describedBy}
       />
       {viewOnly && (
-        <span className={styles.copyAction}>
-          <CopyButton
-            label={`Copy ${label}`}
-            text={value ?? defaultValue ?? ''}
-            disabled={disabled}
-          />
-        </span>
+        <ButtonSlot.Provider value={NESTED}>
+          <span className={styles.copyAction}>
+            <CopyButton
+              label={`Copy ${label}`}
+              text={value ?? defaultValue ?? ''}
+              disabled={disabled}
+            />
+          </span>
+        </ButtonSlot.Provider>
       )}
     </span>
   )

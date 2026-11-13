@@ -285,18 +285,23 @@ export function useLiveChatRuntime({
     if (chat.error) toast.error(chat.error)
   }, [chat.error])
 
+  // Taken once the mount settles: a send started in a mount torn down at once (StrictMode's replay,
+  // a remount) is withdrawn and handed back to storage after the next mount has already looked.
   useEffect(() => {
     if (chatId) return
-    const handoff = MothershipHandoffStorage.consume({ organizationId }, undefined, requestMode)
-    if (handoff && (handoff.message || handoff.fileAttachments?.length)) {
-      void sendMessage(handoff.message ?? '', handoff.fileAttachments, handoff.contexts, {
-        ...assistantOptions,
-        ...(handoff.resumeUserMessageId
-          ? { resumeUserMessageId: handoff.resumeUserMessageId }
-          : {}),
-        ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
-      })
-    }
+    const timer = setTimeout(() => {
+      const handoff = MothershipHandoffStorage.consume({ organizationId }, undefined, requestMode)
+      if (handoff && (handoff.message || handoff.fileAttachments?.length)) {
+        void sendMessage(handoff.message ?? '', handoff.fileAttachments, handoff.contexts, {
+          ...assistantOptions,
+          ...(handoff.resumeUserMessageId
+            ? { resumeUserMessageId: handoff.resumeUserMessageId }
+            : {}),
+          ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
+        })
+      }
+    })
+    return () => clearTimeout(timer)
   }, [chatId, organizationId, requestMode, sendMessage, assistantOptions])
 
   /** A new chat reopens the results tab its address selects; closing it clears the URL. */

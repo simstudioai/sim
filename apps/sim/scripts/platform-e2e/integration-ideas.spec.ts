@@ -10,12 +10,17 @@ test('an integration idea prepares an editable Home draft without sending or los
     name: 'Ask about your business, or give Sim something to do…',
   })
   await composer.fill('Keep my existing notes.')
-  await page.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await page.getByRole('link', { name: 'Connect', exact: true }).click()
   await page.getByRole('searchbox', { name: 'Search apps', exact: true }).fill('Fireflies')
   await page.getByRole('link', { name: /^Fireflies / }).click()
-  const idea = page.getByRole('button', { name: 'Use Fireflies idea', exact: true })
+  // An app's ideas are its agent templates, and choosing one only drafts it on Home (L409, L479).
+  const idea = page
+    .getByRole('main')
+    .getByRole('region', { name: 'Agent templates', exact: true })
+    .getByRole('button', { name: /^Fireflies customer-quote miner / })
   await expect(idea).toBeVisible()
-  const prompt = await idea.innerText()
+  const prompt =
+    'Create a workflow that processes Fireflies transcripts for customer interview calls, extracts notable quotes and themes, and writes them to a marketing research table.'
   await idea.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/home\?/)

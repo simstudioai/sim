@@ -120,10 +120,9 @@ test.describe('searchable picker dismissal', () => {
           await page.getByRole('combobox', { name: 'Access', exact: true }).click()
           await page.getByRole('option', { name: 'Shared', exact: true }).click()
         }
+        // A skill's page edits in place under its tabs (L443); the modal is its own dialog.
         const editor =
-          surface === 'page'
-            ? page.getByRole('form', { name: 'Skill details', exact: true })
-            : page.getByRole('dialog').first()
+          surface === 'page' ? page.getByRole('main') : page.getByRole('dialog').first()
         const people = editor.getByRole('combobox', { name: /^People with access/ })
         const label = editor.getByText('People with access', { exact: true }).first()
         await people.click()

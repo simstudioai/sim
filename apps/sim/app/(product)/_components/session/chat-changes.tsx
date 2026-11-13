@@ -96,6 +96,8 @@ function fixtureParts(response: NonNullable<ChatTurn['response']>, turnId: strin
       })),
     },
     { kind: 'prose', id: `${turnId}:prose`, paragraphs },
+    // A stopped run ends where the reader stopped it, as a live stream's stop segment does.
+    ...(state === 'stopped' ? [{ kind: 'stopped' as const, id: `${turnId}:stopped` }] : []),
   ]
 }
 

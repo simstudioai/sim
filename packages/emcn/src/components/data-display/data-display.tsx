@@ -737,9 +737,22 @@ export function DataTable({
                   {!rows.length && (
                     <tr>
                       {selection && <td data-kind='selection' />}
-                      <td data-kind='empty' colSpan={fields.length + (actionColumn ? 1 : 0)}>
+                      <td
+                        data-kind='empty'
+                        colSpan={Math.max(
+                          1,
+                          fields.filter((column) => !column.showFrom).length +
+                            (actionColumn ? 1 : 0)
+                        )}
+                      >
                         {empty}
                       </td>
+                      {/* A column the width hides takes its own cell, so the empty row adds no column. */}
+                      {fields
+                        .filter((column) => column.showFrom)
+                        .map((column) => (
+                          <td key={column.key} data-from={column.showFrom} />
+                        ))}
                     </tr>
                   )}
                   {rows.map((row) => (

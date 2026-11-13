@@ -184,13 +184,19 @@ test('a notification preference writes and survives a reload', async ({ page }) 
   // The seeded administrator has no settings row, so the preference reads its default: on.
   await expect(toggle).toBeChecked()
   try {
-    await toggle.click()
-    await expect
-      .poll(async () => {
-        await page.reload()
-        return toggle.isChecked()
-      })
-      .toBe(false)
+    // The switch flips at once and saves behind it: a reload sent before the write is answered
+    // aborts it, so the reload waits for the save.
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (candidate) =>
+          candidate.request().method() === 'PATCH' &&
+          new URL(candidate.url()).pathname === '/api/users/me/settings'
+      ),
+      toggle.click(),
+    ])
+    expect(saved.ok(), 'the preference write was refused').toBe(true)
+    await page.reload()
+    await expect(toggle).not.toBeChecked()
   } finally {
     await withLiveDatabase(
       (sql) => sql`update settings set error_notifications_enabled = true

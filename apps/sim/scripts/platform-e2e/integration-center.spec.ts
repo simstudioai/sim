@@ -15,7 +15,10 @@ test('credential scope hides personal secret sources from shared results and sur
   await main.getByRole('button', { name: /^Category:/ }).click()
   await page.getByRole('menuitemradio', { name: 'Personal', exact: true }).click()
   await secrets.click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await main
+    .getByRole('navigation', { name: 'Back', exact: true })
+    .getByRole('link', { name: 'Back', exact: true })
+    .click()
   await expect(main.getByRole('button', { name: /^Category:/ })).toContainText('Personal')
   await expect(secrets).toBeVisible()
 })
@@ -35,7 +38,10 @@ test('directory filters and ordering survive app details and resource browser hi
   ).toContainText('Gmail')
   await main.getByRole('searchbox', { name: 'Search apps', exact: true }).fill('gmail')
   await main.getByRole('link', { name: /^Gmail / }).click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await main
+    .getByRole('navigation', { name: 'Back', exact: true })
+    .getByRole('link', { name: 'Back', exact: true })
+    .click()
   await expect(main.getByRole('searchbox', { name: 'Search apps', exact: true })).toHaveValue(
     'gmail'
   )
@@ -65,7 +71,9 @@ test('directory filters and ordering survive app details and resource browser hi
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(main.getByRole('textbox', { name: 'Instructions', exact: true })).toBeEditable()
   await expect(
-    main.getByRole('navigation', { name: 'Skills navigation', exact: true }).getByRole('link')
+    main
+      .getByRole('navigation', { name: 'Back', exact: true })
+      .getByRole('link', { name: 'Back', exact: true })
   ).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.goBack()
@@ -119,10 +127,14 @@ test('available app usage stays inline and passive while connected counts includ
     await expect(main.getByRole('link', { name: /^GitHub / })).toContainText(githubCount)
     await overflow.click()
     await expect(page).toHaveURL(/\/integrations\/notion/)
-    await expect(page.getByRole('heading', { name: 'Notion', exact: true })).toBeVisible()
+    await expect(main.getByRole('list', { name: 'Notion', exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(main).toContainText(`Used by Nina Patel, Alex Chen, and ${others}`)
-    await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+    // An app's details page names the app alone; who else uses it stays on the directory (L407).
+    await expect(main).not.toContainText('Used by')
+    await main
+      .getByRole('navigation', { name: 'Back', exact: true })
+      .getByRole('link', { name: 'Back', exact: true })
+      .click()
     await gmail.click()
     await expect(main).not.toContainText('Used by')
   }
@@ -134,35 +146,34 @@ test('editing a shared skill preserves its members and survives leaving the dire
   await page.goto(fixtureUrl('/integrations?state=full&tab=skills'))
   const main = page.getByRole('main')
   await main.getByRole('link', { name: /^Weekly customer review / }).click()
-  const editor = main.getByRole('form', { name: 'Skill details', exact: true })
-  await editor
+  await main
     .getByLabel('Description', { exact: true })
     .fill('Include renewal decisions in the weekly account review.')
-  await editor.getByRole('tab', { name: 'Access', exact: true }).click()
-  await expect(editor.getByRole('combobox', { name: 'Access', exact: true })).toBeEnabled()
-  await editor.getByRole('combobox', { name: 'People with access', exact: true }).click()
+  await main.getByRole('tab', { name: 'Access', exact: true }).click()
+  await expect(main.getByRole('combobox', { name: 'Access', exact: true })).toBeEnabled()
+  await main.getByRole('combobox', { name: 'People with access', exact: true }).click()
   await expect(page.getByRole('option', { name: 'Emir Karabeg', exact: true })).toHaveAttribute(
     'aria-selected',
     'true'
   )
   await page.getByRole('option', { name: 'Alex Chen', exact: true }).click()
   await page.keyboard.press('Escape')
-  await editor.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-  const navigation = page.getByRole('region', { name: 'Platform navigation' })
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
   await navigation.getByRole('link', { name: 'Home', exact: true }).click()
-  await navigation.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await navigation.getByRole('link', { name: 'Connect', exact: true }).click()
   await main
     .getByRole('navigation', { name: 'Integration categories' })
     .getByRole('link', { name: 'Skills', exact: true })
     .click()
   await main.getByRole('link', { name: /^Weekly customer review / }).click()
-  await expect(editor.getByLabel('Description', { exact: true })).toHaveValue(
+  await expect(main.getByLabel('Description', { exact: true })).toHaveValue(
     'Include renewal decisions in the weekly account review.'
   )
-  await editor.getByRole('tab', { name: 'Access', exact: true }).click()
-  await expect(editor.getByRole('combobox', { name: 'Access', exact: true })).toBeEnabled()
-  await editor.getByRole('combobox', { name: 'People with access', exact: true }).click()
+  await main.getByRole('tab', { name: 'Access', exact: true }).click()
+  await expect(main.getByRole('combobox', { name: 'Access', exact: true })).toBeEnabled()
+  await main.getByRole('combobox', { name: 'People with access', exact: true }).click()
   for (const name of ['Emir Karabeg', 'Maya Thompson', 'Alex Chen']) {
     await expect(page.getByRole('option', { name, exact: true })).toHaveAttribute(
       'aria-selected',
@@ -177,39 +188,35 @@ test('shared creation needs a recipient and deletion affects only the confirmed 
   await page.goto(fixtureUrl('/integrations?state=full&tab=skills'))
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Create skill', exact: true }).click()
-  const editor = main.getByRole('form', { name: 'Skill details', exact: true })
-  await editor.getByLabel('Name', { exact: true }).fill('Daily account brief')
-  await editor.getByLabel('Description', { exact: true }).fill('Prepare the daily handoff.')
-  await editor
+  await main.getByLabel('Name', { exact: true }).fill('Daily account brief')
+  await main.getByLabel('Description', { exact: true }).fill('Prepare the daily handoff.')
+  await main
     .getByLabel('Instructions', { exact: true })
     .fill('Summarize open decisions and cite each source.')
-  await editor.getByRole('tab', { name: 'Access', exact: true }).click()
-  await editor.getByRole('combobox', { name: 'Access', exact: true }).click()
+  await main.getByRole('tab', { name: 'Access', exact: true }).click()
+  await main.getByRole('combobox', { name: 'Access', exact: true }).click()
   await page.getByRole('option', { name: 'Shared', exact: true }).click()
-  await editor.getByRole('button', { name: 'Create skill', exact: true }).click()
-  await expect(editor.getByRole('alert')).toContainText('Choose at least one person')
-  await editor.getByRole('tab', { name: 'Access', exact: true }).click()
-  await expect(editor.getByRole('combobox', { name: 'Access', exact: true })).toBeEnabled()
-  await editor.getByRole('combobox', { name: 'People with access', exact: true }).click()
+  await main.getByRole('button', { name: 'Create skill', exact: true }).click()
+  await expect(main.getByRole('alert')).toContainText('Choose at least one person')
+  await main.getByRole('tab', { name: 'Access', exact: true }).click()
+  await expect(main.getByRole('combobox', { name: 'Access', exact: true })).toBeEnabled()
+  await main.getByRole('combobox', { name: 'People with access', exact: true }).click()
   await page.getByRole('option', { name: 'Nina Patel', exact: true }).click()
   await page.keyboard.press('Escape')
-  await editor.getByRole('button', { name: 'Create skill', exact: true }).click()
+  await main.getByRole('button', { name: 'Create skill', exact: true }).click()
   const added = main
     .getByRole('region', { name: 'Shared', exact: true })
     .getByRole('link', { name: /^Daily account brief / })
-  await expect(
-    main.getByRole('heading', { name: 'Daily account brief', exact: true })
-  ).toBeVisible()
-  const savedEditor = editor
-  await savedEditor.getByRole('button', { name: 'Delete skill', exact: true }).click()
+  await expect(main.getByRole('list', { name: 'Daily account brief', exact: true })).toBeVisible()
+  await main.getByRole('button', { name: 'Delete', exact: true }).click()
   const confirmation = page.getByRole('dialog', {
     name: 'Delete Daily account brief',
     exact: true,
   })
   await expect(confirmation).toContainText('This removes the skill from your integrations.')
   await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(savedEditor).toBeVisible()
-  await savedEditor.getByRole('button', { name: 'Delete skill', exact: true }).click()
+  await expect(main.getByRole('list', { name: 'Daily account brief', exact: true })).toBeVisible()
+  await main.getByRole('button', { name: 'Delete', exact: true }).click()
   await confirmation.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(added).toHaveCount(0)
   await expect(main.getByRole('link', { name: /^Weekly customer review / })).toBeVisible()
@@ -225,59 +232,55 @@ test('MCP and credential examples retain metadata without sending writes or reta
   await page.goto(fixtureUrl('/integrations?state=full&tab=mcps'))
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Connect MCP', exact: true }).click()
-  const mcp = main.getByRole('form', { name: 'MCP details', exact: true })
-  await mcp.getByLabel('Name', { exact: true }).fill('Test research server')
-  await mcp.getByLabel('Server URL', { exact: true }).fill('https://research.example.com/mcp')
-  await mcp.getByRole('combobox', { name: 'Authentication', exact: true }).click()
+  await main.getByLabel('Name', { exact: true }).fill('Test research server')
+  await main.getByLabel('Server URL', { exact: true }).fill('https://research.example.com/mcp')
+  await main.getByRole('combobox', { name: 'Authentication', exact: true }).click()
   await page.getByRole('option', { name: 'Bearer token', exact: true }).click()
-  await mcp.getByLabel('Token', { exact: true }).fill('integration-center-test-token')
-  await mcp.getByRole('tab', { name: 'Access', exact: true }).click()
-  await mcp.getByRole('tab', { name: 'Details', exact: true }).click()
-  await expect(mcp.getByLabel('Token', { exact: true })).toHaveValue(
+  await main.getByLabel('Token', { exact: true }).fill('integration-center-test-token')
+  await main.getByRole('tab', { name: 'Access', exact: true }).click()
+  await main.getByRole('tab', { name: 'Details', exact: true }).click()
+  await expect(main.getByLabel('Token', { exact: true })).toHaveValue(
     'integration-center-test-token'
   )
-  await mcp.getByRole('button', { name: 'Connect', exact: true }).click()
-  await expect(
-    main.getByRole('heading', { name: 'Test research server', exact: true })
-  ).toBeVisible()
-  const editMcp = mcp
-  await expect(editMcp.getByLabel('Server URL', { exact: true })).toHaveValue(
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(main.getByRole('list', { name: 'Test research server', exact: true })).toBeVisible()
+  await expect(main.getByLabel('Server URL', { exact: true })).toHaveValue(
     'https://research.example.com/mcp'
   )
-  await expect(editMcp.getByLabel('Token', { exact: true })).toHaveValue('')
-  await editMcp.getByLabel('Token', { exact: true }).fill('integration-center-replacement-token')
-  await editMcp.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(editMcp.getByLabel('Token', { exact: true })).toHaveValue('')
-  await editMcp.getByRole('combobox', { name: 'Authentication', exact: true }).click()
+  await expect(main.getByLabel('Token', { exact: true })).toHaveValue('')
+  await main.getByLabel('Token', { exact: true }).fill('integration-center-replacement-token')
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByLabel('Token', { exact: true })).toHaveValue('')
+  await main.getByRole('combobox', { name: 'Authentication', exact: true }).click()
   await page.getByRole('option', { name: 'None', exact: true }).click()
-  await editMcp.getByRole('button', { name: 'Save', exact: true }).click()
-  await editMcp.getByRole('combobox', { name: 'Authentication', exact: true }).click()
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await main.getByRole('combobox', { name: 'Authentication', exact: true }).click()
   await page.getByRole('option', { name: 'Bearer token', exact: true }).click()
-  await editMcp.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(editMcp.getByRole('alert')).toContainText('Enter a bearer token.')
-  await editMcp.getByLabel('Token', { exact: true }).fill('integration-center-discard-token')
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(main.getByRole('alert')).toContainText('Enter a bearer token.')
+  await main.getByLabel('Token', { exact: true }).fill('integration-center-discard-token')
   await main
-    .getByRole('navigation', { name: 'MCPs navigation', exact: true })
-    .getByRole('link')
+    .getByRole('navigation', { name: 'Back', exact: true })
+    .getByRole('link', { name: 'Back', exact: true })
     .click()
   const discard = page.getByRole('dialog', { name: 'Unsaved changes', exact: true })
   await discard.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(editMcp.getByLabel('Token', { exact: true })).toHaveValue(
+  await expect(main.getByLabel('Token', { exact: true })).toHaveValue(
     'integration-center-discard-token'
   )
   await main
-    .getByRole('navigation', { name: 'MCPs navigation', exact: true })
-    .getByRole('link')
+    .getByRole('navigation', { name: 'Back', exact: true })
+    .getByRole('link', { name: 'Back', exact: true })
     .click()
   await discard.getByRole('button', { name: 'Discard', exact: true }).click()
   await main.getByRole('link', { name: /^Test research server(?: |$)/ }).click()
-  await expect(
-    editMcp.getByRole('combobox', { name: 'Authentication', exact: true })
-  ).toContainText('None')
-  await expect(editMcp.getByLabel('Token', { exact: true })).toHaveCount(0)
+  await expect(main.getByRole('combobox', { name: 'Authentication', exact: true })).toContainText(
+    'None'
+  )
+  await expect(main.getByLabel('Token', { exact: true })).toHaveCount(0)
   await main
-    .getByRole('navigation', { name: 'MCPs navigation', exact: true })
-    .getByRole('link')
+    .getByRole('navigation', { name: 'Back', exact: true })
+    .getByRole('link', { name: 'Back', exact: true })
     .click()
 
   await main

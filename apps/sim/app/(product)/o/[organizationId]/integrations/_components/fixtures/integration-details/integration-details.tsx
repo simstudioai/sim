@@ -104,16 +104,16 @@ export function IntegrationDetails({
           },
         }
   const connections = catalog?.connections ?? []
-  const connectOptions = integration.canAddCredential
-    ? [
-        ...connections.map((connection) => ({
+  // An app the catalog lists no connection for takes a saved key instead (L429), as on live data.
+  const connectOptions = !integration.canAddCredential
+    ? []
+    : connections.length
+      ? connections.map((connection) => ({
           id: connection.id,
           label: connection.label,
           onSelect: () => setEnrollment({ connection }),
-        })),
-        { id: 'manual', label: 'API key', onSelect: () => setCreatingSecret(true) },
-      ]
-    : []
+        }))
+      : [{ id: 'manual', label: 'Add API key', onSelect: () => setCreatingSecret(true) }]
   const selectedScope = selected?.scope
   const workspace =
     selectedScope?.kind === 'workspace'

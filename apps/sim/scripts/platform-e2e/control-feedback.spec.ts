@@ -53,7 +53,10 @@ test('a notice stays actionable while hovered and can be reopened after its feed
   await expect(undo).toBeHidden()
   const count = tray.getByRole('button', { name: /^Notifications? \d+$/ })
   await count.click()
-  await page.setViewportSize({ width: 1140, height: 230 })
+  // A window no taller than the expanded tray leaves it less room than its notices need, so they
+  // scroll inside the surface.
+  const expanded = await tray.evaluate((stack) => stack.getBoundingClientRect().height)
+  await page.setViewportSize({ width: 1140, height: Math.floor(expanded) })
   const viewport = tray.locator('[data-scroll-axis="vertical"]')
   await expect(viewport).toHaveAttribute('data-edges', 'end')
   for (const card of await tray.getByRole('article').all()) {
@@ -80,8 +83,9 @@ test('a notice stays actionable while hovered and can be reopened after its feed
   await expect(page.getByRole('region', { name: 'Email', exact: true })).toBeVisible()
 })
 
-function paint(control: Locator) {
-  return control.evaluate((element) => {
+/** A control's fill and ink, and with `token` that registry color resolved where the control sits. */
+function paint(control: Locator, token?: string) {
+  return control.evaluate((element, reference) => {
     const canvas = document.createElement('canvas').getContext('2d')
     if (!canvas) throw new Error('Cannot measure control paint')
     const color = (value: string) => {
@@ -92,12 +96,18 @@ function paint(control: Locator) {
       return { rgb: [r, g, b], alpha, red: alpha > 0 && r > Math.max(g, b) + 24 }
     }
     const css = getComputedStyle(element)
+    const registry = (name: string) => {
+      const value = css.getPropertyValue(name).trim()
+      if (!value) throw new Error(`${name} is not defined here`)
+      return value
+    }
     const glyph = element.querySelector('svg path')
     return {
       background: color(css.backgroundColor),
       ink: color(glyph ? getComputedStyle(glyph).stroke : css.color),
+      token: reference ? color(registry(reference)) : undefined,
     }
-  })
+  }, token)
 }
 
 /** Sample the rendered fill inside the corner, clear of the label and rounded edge. */
@@ -133,7 +143,7 @@ for (const theme of ['light', 'dark']) {
       await page.goto(fixtureUrl(`/chat/weekly-review?theme=${theme}&state=full`))
     })
 
-    test('archiving and saving have the same perceptual hover and press steps', async ({
+    test('archiving and saving hold their confirm fills through hover and press', async ({
       page,
     }) => {
       const chat = page.getByRole('link', { name: 'Review the renewal brief', exact: true })
@@ -142,7 +152,11 @@ for (const theme of ['light', 'dark']) {
       await options.click()
       const rename = page.getByRole('menuitem', { name: 'Rename' })
       await rename.click()
+      // A primary confirm steps to its hover fill and holds it while pressed: each intent has one
+      // hover color and no separate pressed step.
       const primary = await pressAndMeasure(page.getByRole('button', { name: 'Save', exact: true }))
+      expect(Math.abs(primary[0])).toBeGreaterThan(1)
+      expect(primary[1]).toBeCloseTo(primary[0], 1)
 
       await chat.hover()
       await options.click()
@@ -150,34 +164,39 @@ for (const theme of ['light', 'dark']) {
       await rename.hover()
       expect((await paint(archive)).ink.red).toBe(false)
       await archive.hover()
-      const hovered = await paint(archive)
+      const hovered = await paint(archive, '--color-destructive-hover')
       expect(hovered.ink.red).toBe(true)
       expect(hovered.background.red).toBe(true)
-      expect(hovered.background.alpha / 255).toBeCloseTo(0.06, 2)
+      // The row's tint is the registry's destructive hover, the one a destructive button takes.
+      expect(hovered.background).toEqual(hovered.token)
       await rename.hover()
       await rename.press('End')
-      expect(await paint(archive)).toEqual(hovered)
+      expect(await paint(archive, '--color-destructive-hover')).toEqual(hovered)
       await archive.press('Enter')
 
-      const dialog = page.getByRole('dialog', { name: 'Archive chat' })
+      const dialog = page.getByRole('dialog', { name: 'Archive Review the renewal brief' })
       const confirm = dialog.getByRole('button', { name: 'Archive', exact: true })
-      const fill = (await paint(confirm)).background
-      expect(fill.red).toBe(true)
-      expect(fill.alpha).toBe(255)
-      const danger = await pressAndMeasure(confirm)
+      // The dialog's confirm is the one solid red, and neither hover nor a press drops it to the quiet
+      // destructive tint; like Save, a press holds the hover fill.
+      await page.mouse.move(0, 0)
+      const solid = [await paint(confirm, '--color-destructive')]
+      await confirm.hover()
+      solid.push(await paint(confirm, '--color-destructive'))
+      await page.mouse.down()
+      solid.push(await paint(confirm, '--color-destructive'))
+      await page.mouse.up()
       await expect(dialog).toBeHidden()
-      await test.info().attach('Perceptual change from rest', {
-        body: JSON.stringify({ states: ['hover', 'pressed'], save: primary, archive: danger }),
+      await test.info().attach('Confirm feedback from rest', {
+        body: JSON.stringify({ states: ['hover', 'pressed'], save: primary, archive: solid }),
         contentType: 'application/json',
       })
-      expect(danger[0]).toBeGreaterThan(1)
-      expect(danger[1]).toBeGreaterThan(danger[0])
-      for (const [state, delta] of danger.entries()) {
-        expect(
-          Math.abs(delta - primary[state]),
-          `Archive ${delta}, Save ${primary[state]}`
-        ).toBeLessThan(1)
+      expect(solid[0].background).toEqual(solid[0].token)
+      for (const fill of solid) {
+        expect(fill.background.red).toBe(true)
+        expect(fill.background.alpha).toBe(255)
+        expect(fill.ink.red).toBe(false)
       }
+      expect(solid[2]).toEqual(solid[1])
     })
 
     test('credential destruction matches Archive hover and keeps confirmation separate', async ({
@@ -198,7 +217,7 @@ for (const theme of ['light', 'dark']) {
       const hovered = await paint(archive)
       await archive.click()
       await page
-        .getByRole('dialog', { name: 'Archive chat' })
+        .getByRole('dialog', { name: 'Archive Review the renewal brief' })
         .getByRole('button', { name: 'Cancel', exact: true })
         .click()
 
@@ -212,10 +231,10 @@ for (const theme of ['light', 'dark']) {
       expect(await paint(disconnect)).toEqual(resting)
       await disconnect.hover()
       expect(await paint(disconnect)).toEqual(hovered)
+      // A press holds the hover paint; a key press shows the same paint as a pointer press.
       await page.mouse.down()
       const pressed = await paint(disconnect)
-      expect(pressed.ink).toBe(hovered.ink)
-      expect(pressed.fill).not.toBe(hovered.fill)
+      expect(pressed).toEqual(hovered)
       await page.mouse.up()
       const dialog = page.getByRole('dialog', { name: /^Disconnect Customer operations/ })
       await expect(dialog).toBeVisible()
@@ -241,19 +260,24 @@ for (const theme of ['light', 'dark']) {
     test('dismissing a recent uses the same neutral action as closing a tab', async ({ page }) => {
       await page.getByRole('button', { name: 'Open chat panel' }).click()
       const panel = page.getByRole('complementary', { name: 'Chat panel' })
-      const close = panel.getByRole('button', { name: 'Close Workspaces tab' })
+      const tabs = panel.getByRole('region', { name: 'Chat panel tabs' })
+      const close = tabs.getByRole('button', { name: 'Remove Workspaces', exact: true })
       await close.hover()
       const neutral = await paint(close)
       expect(neutral.ink.red).toBe(false)
-      const list = panel.getByRole('list', { name: 'Recents' })
-      const labels = list.getByRole('listitem')
-      const before = await labels.allTextContents()
-      const remove = list.getByRole('button', { name: 'Remove Renewal brief from recents' })
+      const recents = panel.getByRole('region', { name: 'Recents', exact: true }).last()
+      const items = recents.getByRole('button', { name: /^(?!Remove )/ })
+      const before = await items.allTextContents()
+      expect(before).toContain('Renewal brief')
+      const remove = recents.getByRole('button', { name: 'Remove Renewal brief', exact: true })
+      await recents.getByRole('button', { name: 'Renewal brief', exact: true }).hover()
       await remove.hover()
       expect(await paint(remove)).toEqual(neutral)
       await remove.click()
-      await expect(labels).toHaveText(before.filter((label) => label !== 'Renewal brief'))
-      await expect(panel.getByRole('tab', { selected: true })).toHaveAccessibleName('Workspaces')
+      await expect(items).toHaveText(before.filter((label) => label !== 'Renewal brief'))
+      await expect(
+        tabs.getByRole('button', { name: 'Workspaces', exact: true, pressed: true })
+      ).toBeVisible()
     })
   })
 }

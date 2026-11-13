@@ -85,9 +85,11 @@
   gap: var(--gap-item);
 }
 
+/* A field's reveal and copy sit inside its edge as a row's options button does (L445): 1.5 item gaps
+ * from the frame's outer edge, the frame's border included. */
 .trailing,
 .copyAction {
-  margin-inline-end: calc((var(--size-control) - var(--size-control-sm)) / 2 - var(--stroke-border));
+  margin-inline-end: calc(1.5 * var(--gap-item) - var(--stroke-border));
 }
 
 .inputFrame[data-view-only],
@@ -109,7 +111,7 @@
   grid-area: row;
   align-self: start;
   justify-self: end;
-  margin-block: calc((var(--size-control) - var(--size-control-sm)) / 2 - var(--stroke-border));
+  margin-block: calc(1.5 * var(--gap-item) - var(--stroke-border));
 }
 
 .textareaFrame {

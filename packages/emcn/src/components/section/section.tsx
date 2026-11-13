@@ -54,7 +54,8 @@ export function Section({
   )
   const items = entries.length ? (
     layout === 'row' ? (
-      <ScrollArea label={label} axis='horizontal' hideScrollbar>
+      // The section is the region named `label`; its lane takes its own name, never a second one.
+      <ScrollArea label={`${label} list`} axis='horizontal' hideScrollbar>
         {list}
       </ScrollArea>
     ) : (

@@ -33,7 +33,15 @@ const settingsHeading = pageHeading
 
 const composer: Landmark = (main) => main.getByRole('textbox').first()
 
-const ADMIN_ROUTES: readonly (readonly [string, string, Landmark])[] = [
+/**
+ * A route that paints nothing inside the shell by design. People is blank until its design pass
+ * (Emir, 2026-11-12: "Delete all the UI for now and keep the logic"): its route and access gate
+ * stay, so it opens on the shell with no `main`, where a not-found, error or unavailable state
+ * would paint one.
+ */
+const BLANK = null
+
+const ADMIN_ROUTES: readonly (readonly [string, string, Landmark | null])[] = [
   ['home', liveRoute('/home'), pageHeading(/\S/)],
   ['chat-new', liveRoute('/chat'), composer],
   [
@@ -41,10 +49,10 @@ const ADMIN_ROUTES: readonly (readonly [string, string, Landmark])[] = [
     liveRoute('/chat/11111111-1111-4111-8111-111111111111'),
     (main) => main.getByRole('region', { name: 'Conversation' }),
   ],
-  ['search', liveRoute('/search'), pageHeading(/^Search /)],
-  ['people-directory', liveRoute('/people?view=directory'), pageHeading('People')],
-  ['people-chart', liveRoute('/people?view=chart'), pageHeading('People')],
-  ['integrations', liveRoute('/integrations'), pageHeading('Integrations')],
+  // Search is a chat titled by its query, so a search not yet run is titled Search.
+  ['search', liveRoute('/search'), pageHeading('Search')],
+  ['people', liveRoute('/people'), BLANK],
+  ['integrations', liveRoute('/integrations'), pageHeading('Connect')],
   ['settings-preferences', liveRoute('/settings'), settingsHeading('Preferences')],
   ['settings-notifications', liveRoute('/settings/notifications'), settingsHeading('Preferences')],
   [
@@ -124,18 +132,28 @@ function watchForBreakage(page: Page) {
 /**
  * The page has rendered its own content and holds no loading state, so its screenshot is of it. The
  * route's landmark sits inside its `main`, so a shell painted around an empty page does not pass.
+ * A {@link BLANK} route instead paints the shell, whose sidebar toggle shows at every width, and
+ * no `main` at all.
  */
-async function settle(page: Page, route: string, landmark: Landmark) {
+async function settle(page: Page, route: string, landmark: Landmark | null) {
   const main = page.getByRole('main')
-  await expect(main, `${route} rendered no main content`).toHaveText(/\S/)
-  await expect(landmark(main), `${route} rendered an empty shell`).toBeVisible()
+  if (landmark === BLANK) {
+    await expect(
+      page.getByRole('button', { name: /^(Collapse|Expand) sidebar$/ }).filter({ visible: true }),
+      `${route} painted no shell`
+    ).toBeVisible()
+    await expect(main, `${route} painted a page where it should be blank`).toHaveCount(0)
+  } else {
+    await expect(main, `${route} rendered no main content`).toHaveText(/\S/)
+    await expect(landmark(main), `${route} rendered an empty shell`).toBeVisible()
+  }
   await expect(
     page.getByRole('status', { name: /Loading/i }),
     `${route} is still loading`
   ).toHaveCount(0)
 }
 
-async function visitEverywhere(page: Page, name: string, route: string, landmark: Landmark) {
+async function visitEverywhere(page: Page, name: string, route: string, landmark: Landmark | null) {
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     for (const colorScheme of THEMES) {
@@ -176,12 +194,7 @@ test('people-profile renders healthy in both themes at both widths', async ({ pa
   const { people: rows } = (await people.json()) as { people: { memberId: string }[] }
   const first = rows[0]
   if (!first) throw new Error('The seeded directory is empty')
-  await visitEverywhere(
-    page,
-    'people-profile',
-    liveRoute(`/people/${first.memberId}`),
-    pageHeading(/\S/)
-  )
+  await visitEverywhere(page, 'people-profile', liveRoute(`/people/${first.memberId}`), BLANK)
   expect(problems).toEqual([])
 })
 
@@ -191,7 +204,8 @@ test('Each route names its own tab', async ({ page }) => {
     [liveRoute('/home'), 'Home'],
     [liveRoute('/search'), 'Search'],
     [liveRoute('/chat'), 'Chat'],
-    [liveRoute('/integrations'), 'Integrations'],
+    [liveRoute('/integrations'), 'Connect'],
+    [liveRoute('/people'), 'People'],
     [liveRoute('/settings'), 'Preferences'],
     [liveRoute('/settings/members'), 'Members'],
     [liveRoute('/settings/usage/events'), 'Usage events'],

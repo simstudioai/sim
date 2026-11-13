@@ -40,6 +40,9 @@ export function DialogPopup({
   children,
 }: DialogPopupProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  // Where the current press began: a drag that starts in a field and is released on the dialog's
+  // own box (a text selection, a resize attempt) clicks the dialog too, and must not dismiss it.
+  const pressOrigin = useRef<EventTarget | null>(null)
   const id = useId()
   const layout = useScrollEdges<HTMLElement>()
   useLayoutEffect(() => {
@@ -103,8 +106,12 @@ export function DialogPopup({
         event.stopPropagation()
         onClose()
       }}
+      onPointerDown={(event) => {
+        pressOrigin.current = event.target
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget && pressOrigin.current === event.currentTarget)
+          onClose()
       }}
       onClose={(event) => {
         // Once user activation is spent the browser's `cancel` cannot be prevented: Escape closes

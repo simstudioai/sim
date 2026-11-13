@@ -17,15 +17,24 @@ for (const theme of ['light', 'dark']) {
         .getByRole('button', { name: /^Customer operations service account / })
         .click()
       const tabs = main.getByRole('tablist', { name: 'Credential details', exact: true })
-      const disconnect = main.getByRole('button', { name: 'Disconnect', exact: true })
+      // Disconnect rests on the right of the credential's own row, above its tabs (L431).
+      const subject = main.getByRole('list', {
+        name: 'Customer operations service account',
+        exact: true,
+      })
+      const disconnect = subject.getByRole('button', { name: 'Disconnect', exact: true })
       if (width === 1440) {
-        const tabBox = await tabs.boundingBox()
-        const actionBox = await disconnect.boundingBox()
+        const [subjectBox, actionBox, tabBox] = await Promise.all([
+          subject.getByRole('listitem').boundingBox(),
+          disconnect.boundingBox(),
+          tabs.boundingBox(),
+        ])
+        if (!subjectBox || !actionBox || !tabBox) throw new Error('The credential header is hidden')
         expect(
-          tabBox &&
-            actionBox &&
-            Math.abs(tabBox.y + tabBox.height / 2 - actionBox.y - actionBox.height / 2)
+          Math.abs(subjectBox.y + subjectBox.height / 2 - actionBox.y - actionBox.height / 2)
         ).toBeLessThanOrEqual(1)
+        expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(tabBox.y)
+        expect(actionBox.x).toBeGreaterThan(subjectBox.x + subjectBox.width / 2)
       }
       await main.getByRole('tab', { name: 'Access', exact: true }).click()
       const people = main.getByRole('table', { name: 'People with access', exact: true })
@@ -91,13 +100,31 @@ for (const theme of ['light', 'dark']) {
               const box = element.getBoundingClientRect()
               return box.y + box.height / 2
             }
+            const scrolls = (element: Element) =>
+              ['auto', 'scroll', 'hidden'].includes(getComputedStyle(element).overflowX)
+            let ownScroller = table.parentElement
+            while (ownScroller && !scrolls(ownScroller)) ownScroller = ownScroller.parentElement
             return {
               overflow: viewport ? viewport.scrollWidth - viewport.clientWidth : null,
+              // Width each text column still has inside its padding; the checkbox and "…" are fixed.
+              textRoom: Array.from(table.querySelectorAll('thead th')).flatMap((heading) => {
+                const paint = getComputedStyle(heading)
+                if (paint.display === 'none' || paint.clipPath !== 'none') return []
+                if (heading.matches('[data-kind="selection"], [data-kind="action"]')) return []
+                return [
+                  heading.clientWidth -
+                    Number.parseFloat(paint.paddingLeft) -
+                    Number.parseFloat(paint.paddingRight),
+                ]
+              }),
               ancestorOverflow: (() => {
                 const overflow = []
-                for (let parent = table.parentElement; parent; parent = parent.parentElement) {
-                  if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(parent).overflowX))
-                    overflow.push(parent.scrollWidth - parent.clientWidth)
+                for (
+                  let parent = ownScroller?.parentElement ?? null;
+                  parent;
+                  parent = parent.parentElement
+                ) {
+                  if (scrolls(parent)) overflow.push(parent.scrollWidth - parent.clientWidth)
                 }
                 return overflow
               })(),
@@ -117,7 +144,10 @@ for (const theme of ['light', 'dark']) {
               }),
             }
           })
-          expect.soft(geometry.overflow).toBe(0)
+          // Only the table's own scroll area may scroll, and only once every text column is down
+          // to its padding: a page column narrower than the registry's fixed checkbox and "…"
+          // columns at 200% text scrolls inside the table's fade, never the page.
+          if (geometry.textRoom.some((room) => room > 1)) expect.soft(geometry.overflow).toBe(0)
           for (const overflow of geometry.ancestorOverflow) expect.soft(overflow).toBe(0)
           expect.soft(geometry.clippedControls).toBe(false)
           for (const offset of geometry.checkboxOffsets)
@@ -140,7 +170,11 @@ for (const theme of ['light', 'dark']) {
             )
           const populated = await headings()
           await search.fill('No matching credential person')
-          await expect(people.locator('tbody tr')).toHaveCount(0)
+          // No person matches: one unselectable row says so where the first person sat (L469).
+          const emptyRow = people.locator('tbody tr')
+          await expect(emptyRow).toHaveCount(1)
+          await expect(emptyRow).toHaveText('No matching people')
+          await expect(emptyRow.getByRole('checkbox')).toHaveCount(0)
           expect.soft(await headings()).toEqual(populated)
           await search.fill('')
           await expect(nina).toBeVisible()
@@ -170,6 +204,7 @@ for (const theme of ['light', 'dark']) {
         const center = (box: DOMRect | undefined) => (box ? box.y + box.height / 2 : null)
         return {
           weight: name ? getComputedStyle(name).fontWeight : null,
+          regularWeight: getComputedStyle(row).getPropertyValue('--font-weight-regular').trim(),
           name: center(nameBox),
           email: center(emailBox),
           avatar: center(avatarBox),
@@ -179,7 +214,8 @@ for (const theme of ['light', 'dark']) {
             emailBox && nameCell ? emailBox.x - nameCell.getBoundingClientRect().right : null,
         }
       })
-      expect(alignment.weight).toBe('400')
+      // A person's name is body text: the registry's regular weight, not medium.
+      expect(alignment.weight).toBe(alignment.regularWeight)
       expect(alignment.name).not.toBeNull()
       expect(alignment.email).not.toBeNull()
       if (alignment.separateColumns)
@@ -272,13 +308,31 @@ for (const theme of ['light', 'dark']) {
         0
       )
       await page.keyboard.press('Escape')
+      // A selection's actions join the toolbar (L463–465). At 1440 its line holds them, so nothing
+      // moves; narrower, its labelled controls cannot share search's line, so they add lines of
+      // their own and the table keeps its place under the controls.
+      const holdsSelection = width === 1440
       const tablePosition = () =>
-        people.evaluate((node) => {
+        people.evaluate((node, anchored) => {
+          const controls = document.querySelector('[aria-label="Sort people"]')
+          if (!anchored && controls)
+            return node.getBoundingClientRect().top - controls.getBoundingClientRect().bottom
           let top = node.getBoundingClientRect().top
           for (let parent = node.parentElement; parent; parent = parent.parentElement)
             top += parent.scrollTop
           return top
-        })
+        }, holdsSelection)
+      /** Whether `first` comes before `second` in reading order: a line above it, or left on its line. */
+      const precedes = (
+        first: { x: number; y: number; width: number; height: number } | null,
+        second: { x: number; y: number; width: number; height: number } | null
+      ) =>
+        Boolean(
+          first &&
+            second &&
+            (first.y + first.height <= second.y + 1 ||
+              (Math.abs(first.y - second.y) <= 1 && first.x + first.width <= second.x))
+        )
       const tableTop = await tablePosition()
       const alexRole = people.getByRole('button', { name: /^Role for Alex Chen:/ })
       await alexRole.click()
@@ -291,12 +345,11 @@ for (const theme of ['light', 'dark']) {
       const removeAccess = main.getByRole('button', { name: 'Remove access', exact: true })
       const removeBox = await removeAccess.boundingBox()
       const sortBox = await sortPeople.boundingBox()
-      expect(removeBox && sortBox && removeBox.x + removeBox.width <= sortBox.x).toBe(true)
+      // Most destructive first, sorting last (L465), on one line or wrapped onto several.
+      expect(precedes(removeBox, sortBox)).toBe(true)
       const selectedFilterBox = await roleFilter.boundingBox()
       expect(selectedFilterBox?.x).toBe(filterX)
-      expect(
-        removeBox && selectedFilterBox && removeBox.x + removeBox.width <= selectedFilterBox.x
-      ).toBe(true)
+      expect(precedes(removeBox, selectedFilterBox)).toBe(true)
       await expect
         .poll(() => sortPeople.evaluate((node) => node.getBoundingClientRect().x))
         .toBe(sortX)
@@ -327,8 +380,9 @@ for (const theme of ['light', 'dark']) {
       await expect(page.getByRole('tooltip')).toHaveText(
         'Keep at least one directly assigned admin with access.'
       )
+      // Remove access leads Change access (L465), so it is the stop before it.
       await changeAccess.focus()
-      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
       await expect(page.locator(':focus')).toHaveAccessibleName('Remove access')
       await expect(page.getByRole('tooltip')).toHaveText(
         'Keep at least one directly assigned admin with access.'

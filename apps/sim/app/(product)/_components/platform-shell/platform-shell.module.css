@@ -51,15 +51,16 @@
  * opener's inset plus its height. */
 @container scrolling-shell (width < 75rem) {
   .content[data-page-opener] {
-    margin-block-start: calc(var(--padding-sidebar) + 2 * var(--gap-item) + var(--size-control));
+    margin-block-start: calc(var(--padding-sidebar) + var(--size-control));
   }
 }
 .openControl {
   position: absolute;
   grid-row: -2 / -1;
   z-index: 2;
-  inset-block-start: calc(var(--padding-sidebar) + 2 * var(--gap-item));
-  inset-inline-start: var(--padding-control);
+  /* Where the sidebar's own collapse control sat, so opening and closing never moves it (L153). */
+  inset-block-start: var(--padding-sidebar);
+  inset-inline-start: var(--padding-sidebar);
 }
 .pageContent {
   container-type: inline-size;

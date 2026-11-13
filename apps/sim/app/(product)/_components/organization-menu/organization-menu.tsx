@@ -1,6 +1,6 @@
 'use client'
 
-import { type RefObject, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
@@ -45,6 +45,16 @@ export function OrganizationMenu({
 }: OrganizationMenuProps) {
   const [open, setOpen] = useState(false)
   const [invite, setInvite] = useState(false)
+  // Invite closes the menu as it opens the dialog, so the dialog's opener is gone by the time it
+  // closes; focus returns to the menu's trigger once the dialog has let go of it.
+  const opener = useRef<Element | null>(null)
+  const onInviteChange = (next: boolean) => {
+    setInvite(next)
+    if (next) return
+    requestAnimationFrame(() => {
+      if (opener.current instanceof HTMLElement) opener.current.focus()
+    })
+  }
   const name = organization?.name ?? 'Organization'
   const logo = organization?.logo ?? undefined
   return (
@@ -54,8 +64,11 @@ export function OrganizationMenu({
         label='Organization menu'
         anchor={anchor}
         open={open}
-        onOpenChange={(next) => {
-          if (next) onOpen?.()
+        onOpenChange={(next, trigger) => {
+          if (next) {
+            opener.current = trigger ?? opener.current
+            onOpen?.()
+          }
           setOpen(next)
         }}
         trigger={{ label: name, iconLeft: { avatar: name, src: logo, organization: true } }}
@@ -95,12 +108,12 @@ export function OrganizationMenu({
         </div>
       </Popover>
       {actions ? (
-        invite && <InviteModal open={invite} onOpenChange={setInvite} />
+        invite && <InviteModal open={invite} onOpenChange={onInviteChange} />
       ) : (
         <Dialog
           title='Invite people'
           open={invite}
-          onOpenChange={setInvite}
+          onOpenChange={onInviteChange}
           confirmLabel='Invite'
           confirmDisabled
         >

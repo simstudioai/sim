@@ -152,8 +152,16 @@ test.describe('Home for the seeded administrator', () => {
     await expect(recents.getByRole('link', { name: 'Onboarding guide' })).toBeVisible()
     const recent = recents.getByRole('link', { name: title })
     await recent.hover()
-    await recents.getByRole('button', { name: `Remove ${title} from recents` }).click()
+    // The chip leaves at once; the reload waits for the server to drop the source, or it would
+    // cancel the removal in flight.
+    const removed = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        new URL(response.url()).pathname.endsWith('/search/history/sources')
+    )
+    await recents.getByRole('button', { name: `Remove ${title}`, exact: true }).click()
     await expect(recent).toHaveCount(0)
+    expect((await removed).ok(), 'the removal was refused').toBe(true)
     await page.reload()
     await expect(recents.getByRole('link', { name: 'Onboarding guide' })).toBeVisible()
     await expect(recent).toHaveCount(0)
@@ -382,8 +390,9 @@ test.describe('Home with connected accounts', () => {
       await signIn(page, person.email, liveRoute('/home'))
       const email = page.getByRole('region', { name: 'Email', exact: true })
       await email.getByRole('button', { name: 'Email options' }).click()
-      await page.getByRole('menuitem', { name: 'Disconnect Email' }).click()
-      const dialog = page.getByRole('dialog', { name: 'Disconnect Email', exact: true })
+      // Menu and dialog copy is sentence case (docs/platform-brief.md L327).
+      await page.getByRole('menuitem', { name: 'Disconnect email', exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: 'Disconnect email', exact: true })
       await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click()
       await expect(dialog).toBeHidden()
       await expect(email.getByText('Connect your email', { exact: true })).toBeVisible()

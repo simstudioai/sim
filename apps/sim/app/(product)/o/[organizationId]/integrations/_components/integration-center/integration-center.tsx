@@ -350,13 +350,23 @@ export function IntegrationCenter({
             <>
               <AppGroup
                 title='Connected'
-                empty={term ? 'No matching apps' : 'No connected apps yet'}
+                empty={
+                  term || apps.some((app) => app.connected)
+                    ? 'No matching apps'
+                    : 'No connected apps yet'
+                }
                 apps={visibleApps.filter((app) => app.connected)}
                 onNavigate={navigate}
               />
               <AppGroup
                 title='Available'
-                empty={term ? 'No matching apps' : 'Every app is connected'}
+                empty={
+                  term || apps.some((app) => !app.connected)
+                    ? 'No matching apps'
+                    : apps.length
+                      ? 'Every app is connected'
+                      : 'No apps yet'
+                }
                 apps={visibleApps.filter((app) => !app.connected)}
                 onNavigate={navigate}
               />

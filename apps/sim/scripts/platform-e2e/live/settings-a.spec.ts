@@ -24,7 +24,17 @@ test('a theme chosen here persists across a reload and repaints the shell', asyn
   const surface = page.locator('[data-platform-ui]').first()
   try {
     await theme.click()
-    await page.getByRole('option', { name: 'Dark', exact: true }).click()
+    // The shell repaints at once and saves behind it: a reload sent before the write is answered
+    // aborts it, so the reload waits for the save.
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          new URL(response.url()).pathname === '/api/users/me/settings'
+      ),
+      page.getByRole('option', { name: 'Dark', exact: true }).click(),
+    ])
+    expect(saved.ok(), 'the theme write was refused').toBe(true)
     await expect(surface).toHaveAttribute('data-theme', 'dark')
     await page.reload()
     await expect(surface).toHaveAttribute('data-theme', 'dark')

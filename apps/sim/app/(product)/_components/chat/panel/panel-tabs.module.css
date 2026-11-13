@@ -48,8 +48,12 @@
 .pane[hidden] {
   display: none;
 }
-/* A full-width panel has nothing to expand into. */
+/* A full-width panel has nothing to expand into, and reaches the window's start edge, so its tabs
+ * clear the shell's floating controls as an expanded panel's do. */
 @container panel-frame (width <= 48rem) {
+  .header {
+    padding-inline-start: max(var(--ui-navigation-inset), var(--padding-sidebar));
+  }
   .expand {
     display: none;
   }

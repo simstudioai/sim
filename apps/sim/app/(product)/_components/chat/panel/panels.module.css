@@ -63,7 +63,8 @@
   overflow-y: auto;
 }
 /* Under the tabs the panel reads like the chat beside it (L549): the same page column, Recents on
- * top as on Home, and the launcher's rows in the center of what is left (L551). */
+ * top as on Home, and the launcher's rows in the center of what is left (L551). Rows taller than
+ * what is left start under Recents and scroll, never centering up over it. */
 .startBody {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -73,7 +74,7 @@
 .center {
   display: grid;
   grid-row: 2;
-  align-content: center;
+  align-content: safe center;
   gap: var(--gap-heading);
   min-inline-size: 0;
 }

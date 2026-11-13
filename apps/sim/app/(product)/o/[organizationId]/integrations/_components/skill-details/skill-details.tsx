@@ -346,13 +346,15 @@ function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
       .map((person) => [person.email.toLowerCase(), person.userId])
   )
   const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
+  // The field's error also blocks the form's submit, so it shows only beside a rejected address.
+  const rejected = recipients.some((recipient) => recipient.invalid)
   return (
     <Dialog
       open
       title='Invite editors'
       description='Let people in this workspace edit this skill.'
       confirmLabel='Invite'
-      confirmDisabled={!recipients.length || recipients.some((recipient) => recipient.invalid)}
+      confirmDisabled={!recipients.length || rejected}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
@@ -385,7 +387,9 @@ function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
         placeholder='name@company.com'
         recipients={recipients}
         onRecipientsChange={setRecipients}
-        error='Only people in this workspace who cannot edit yet can be invited.'
+        error={
+          rejected ? 'Only people in this workspace who cannot edit yet can be invited.' : undefined
+        }
       />
     </Dialog>
   )

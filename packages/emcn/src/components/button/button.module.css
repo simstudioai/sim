@@ -66,8 +66,9 @@
   min-inline-size: 0;
 }
 
-/* Variants (L121, L143, L243, L475). */
-.button:is(:enabled, a):hover,
+/* Variants (L121, L143, L243, L475). A press holds the hover paint, whether by pointer or by key, as a
+ * row's does: the registry has one hover color per intent and no separate pressed step. */
+.button:is(:enabled, a):is(:hover, :active),
 .button[aria-pressed="true"],
 .button[aria-current="page"],
 .button[aria-selected="true"],
@@ -82,21 +83,21 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
-.button[data-variant="primary"]:is(:enabled, a):hover {
+.button[data-variant="primary"]:is(:enabled, a):is(:hover, :active) {
   background: var(--color-primary-hover);
 }
 /* A destructive button (Delete, Archive, Disconnect, Remove) rests exactly as a default button does
  * and turns red only on hover (L123, L475); a primary button's icon always takes its text color. */
 .button[data-variant="primary"] .icon > svg,
-.button[data-variant="destructive"]:is(:enabled, a):hover .icon > svg {
+.button[data-variant="destructive"]:is(:enabled, a):is(:hover, :active) .icon > svg {
   color: inherit;
 }
-.button[data-variant="destructive"]:is(:enabled, a):hover {
+.button[data-variant="destructive"]:is(:enabled, a):is(:hover, :active) {
   background: var(--color-destructive-hover);
   color: var(--color-destructive);
 }
 .button[data-variant="destructive"][data-solid],
-.button[data-variant="destructive"][data-solid]:is(:enabled, a):hover {
+.button[data-variant="destructive"][data-solid]:is(:enabled, a):is(:hover, :active) {
   background: var(--color-destructive);
   color: var(--color-on-primary);
 }
@@ -145,7 +146,8 @@
 }
 
 /* A row's own small controls (its options, remove and indicator) nest inside it: inset 1.5 item gaps
- * from the row's edge, with the row's radius less that inset, so their corners follow the row's. */
+ * from the row's edge, with the row's radius less that inset, so their corners follow the row's. A
+ * field's reveal and copy are nested the same way (L445). */
 .slot {
   display: inline-grid;
   grid-template-areas: "slot";
@@ -155,6 +157,7 @@
   block-size: var(--size-control);
 }
 .frame .options .button[data-icon-only],
+.button[data-nested][data-icon-only],
 .removeEnd {
   inline-size: calc(var(--size-control) - 3 * var(--gap-item));
   block-size: calc(var(--size-control) - 3 * var(--gap-item));
@@ -222,12 +225,13 @@
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
 }
-/* The x takes the icon's place with a small target centered on it, shaded on hover like the options button. */
+/* The x takes the icon's place: the options button's target, inset from the row's start edge as the
+ * options button is from its end (L311). */
 .removeIcon {
   justify-self: start;
-  inline-size: calc(var(--size-icon) + var(--gap-icon));
-  block-size: calc(var(--size-icon) + var(--gap-icon));
-  margin-inline-start: calc(var(--padding-control) - var(--gap-icon) / 2);
+  inline-size: calc(var(--size-control) - 3 * var(--gap-item));
+  block-size: calc(var(--size-control) - 3 * var(--gap-item));
+  margin-inline-start: calc(1.5 * var(--gap-item));
   border-radius: calc(var(--radius-control) - 1.5 * var(--gap-item));
   opacity: 0;
 }

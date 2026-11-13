@@ -38,13 +38,15 @@
 }
 .surface {
   border-radius: var(--radius-popup);
+  box-shadow: var(--shadow-outline);
 }
 .notices {
   overflow-y: auto;
   gap: var(--gap-item);
 }
-/* A notice is one outlined row (L349): its icon and title set like a button's, padded like an activity
- * row, with its actions, an outline Undo and the dismiss x, on the right. */
+/* The stack's surface is the one outlined glass card; a notice inside it is a flat row (L349): its icon
+ * and title set like a button's, padded like an activity row, with its actions, an outline Undo and the
+ * dismiss x, on the right. An outline on each notice would be clipped by the scrolling list. */
 .notice,
 .actions {
   display: flex;
@@ -54,7 +56,6 @@
   gap: var(--gap-icon);
   padding: var(--gap-item) var(--gap-item) var(--gap-item) var(--padding-control);
   border-radius: var(--radius-popup);
-  box-shadow: var(--shadow-outline);
   overflow-wrap: anywhere;
   pointer-events: auto;
 }

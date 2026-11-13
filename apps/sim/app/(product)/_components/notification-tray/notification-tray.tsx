@@ -143,15 +143,10 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
         </Button>
       )}
       {shown.length > 0 && (
-        <div className={styles.surface} data-elevation='control'>
+        <div className={styles.surface} data-material='floating'>
           <div ref={scrollEdges} className={styles.notices}>
             {shown.map((item) => (
-              <article
-                key={item.id}
-                aria-label={item.title}
-                className={styles.notice}
-                data-material='floating'
-              >
+              <article key={item.id} aria-label={item.title} className={styles.notice}>
                 {display === 'latest' && items.length > 1 ? (
                   <Button
                     label='View all notifications'

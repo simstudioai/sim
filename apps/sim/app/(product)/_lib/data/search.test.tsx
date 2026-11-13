@@ -4,7 +4,8 @@
  * Summarize hands one search result to a conversation that may not be mounted yet. Failure modes: a
  * row offering it with no Assistant to send to, or while its results are still changing; a summary
  * that reads the whole search rather than its document; a summary sent while the viewer is still on
- * Search; one sent twice as the conversation re-renders; and one stranded when the viewer starts over.
+ * Search; one sent twice as the conversation re-renders; one lost to a conversation torn down as it
+ * mounts; and one stranded when the viewer starts over.
  * Clear history: a refused clear passing silently, and a second click sending another clear.
  */
 
@@ -218,6 +219,16 @@ describe('sending a summary into the conversation', () => {
     assistantSearch: { documentIds: ['2'] },
   }
 
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const settle = () => act(() => vi.runAllTimers())
+
   it('sends each request once across re-renders, consuming it as it goes', () => {
     const send = vi.fn()
     const onConsumed = vi.fn()
@@ -226,17 +237,32 @@ describe('sending a summary into the conversation', () => {
       first
     )
     rerender(first)
+    settle()
+    rerender(first)
+    settle()
     expect(send).toHaveBeenCalledTimes(1)
     expect(send).toHaveBeenCalledWith(first)
     expect(onConsumed).toHaveBeenCalledWith('a')
     rerender(second)
+    settle()
     expect(send).toHaveBeenCalledTimes(2)
     expect(send).toHaveBeenLastCalledWith(second)
+  })
+
+  it('leaves a request queued when its conversation unmounts before sending it', () => {
+    const send = vi.fn()
+    const onConsumed = vi.fn()
+    renderHook((request: SummaryRequest) => useSendSummary({ request, onConsumed, send }), first)
+    for (const root of mounted.splice(0)) act(() => root.unmount())
+    settle()
+    expect(send).not.toHaveBeenCalled()
+    expect(onConsumed).not.toHaveBeenCalled()
   })
 
   it('sends nothing with no request waiting', () => {
     const send = vi.fn()
     renderHook(() => useSendSummary({ request: undefined, send }), undefined)
+    settle()
     expect(send).not.toHaveBeenCalled()
   })
 })

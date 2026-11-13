@@ -13,12 +13,9 @@ function main(page: Page) {
  * A record's bar: the outermost block holding its Back navigation and not its heading, so a wrapper
  * around Back cannot stand in for the bar.
  */
-function recordBar(page: Page, back: string) {
-  return main(page)
-    .locator('div')
-    .filter({ has: page.getByRole('navigation', { name: `${back} navigation` }) })
-    .filter({ hasNot: page.getByRole('heading', { level: 1 }) })
-    .first()
+/** A record's Back bar: every details page leads with Back, never the list's name (L387, L397). */
+function recordBar(page: Page) {
+  return main(page).getByRole('navigation', { name: 'Back', exact: true })
 }
 
 /** Record every DOM state of the content region while `action` runs. */
@@ -76,7 +73,7 @@ test('a workspace opens beside the organization sidebar, which stays as it is', 
   await expect(page).toHaveURL(/\/workspace\/it\/logs\?state=full/)
   await expect(main(page).getByRole('heading', { level: 1, name: 'IT operations' })).toBeVisible()
   await expect(navigation.getByRole('link', { name: 'Home', exact: true })).toBeVisible()
-  await expect(navigation.getByRole('link', { name: 'Integrations', exact: true })).toBeVisible()
+  await expect(navigation.getByRole('link', { name: 'Connect', exact: true })).toBeVisible()
   await expect(it).toHaveAttribute('aria-current', 'page')
   await expect(sidebar.getByRole('link', { name: 'Back', exact: true })).toHaveCount(0)
   await main(page).getByRole('link', { name: 'Settings', exact: true }).click()
@@ -90,7 +87,7 @@ test('a workspace opens beside the organization sidebar, which stays as it is', 
   await expect(navigation.getByRole('link', { name: 'Home', exact: true })).toBeVisible()
 })
 
-test('workspace tabs share the Integrations heading, tab row and control positions', async ({
+test('workspace tabs share the Connect heading, tab row and control positions', async ({
   page,
 }) => {
   await page.goto(fixtureUrl('/integrations?state=full'))
@@ -129,7 +126,7 @@ test('tab changes keep a heading on screen and mark the current tab', async ({ p
 
 test('long lists page quietly with edge fades only where content continues', async ({ page }) => {
   await page.goto(fixtureUrl('/workspace/workspace-0/logs?state=stress'))
-  const rows = main(page).getByRole('list', { name: 'Runs' }).getByRole('listitem')
+  const rows = main(page).getByRole('table', { name: 'Runs' }).locator('tbody tr')
   // The list mounts only the rows near view; each row's `data-index` is its place among those read.
   const lastRead = () =>
     rows.evaluateAll((items) =>
@@ -150,7 +147,7 @@ test('long lists page quietly with edge fades only where content continues', asy
 
 test('logs refresh themselves, with no refresh or new-runs button', async ({ page }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
-  const rows = main(page).getByRole('list', { name: 'Runs' }).getByRole('listitem')
+  const rows = main(page).getByRole('table', { name: 'Runs' }).locator('tbody tr')
   await expect(rows.first()).toContainText('Running')
   await expect(main(page).getByRole('button', { name: /new runs?$/ })).toHaveCount(0)
 })
@@ -159,7 +156,7 @@ test('a run opens its trace and selected step, with its execution ID among its f
   page,
 }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
-  const rows = main(page).getByRole('list', { name: 'Runs' }).getByRole('listitem')
+  const rows = main(page).getByRole('table', { name: 'Runs' }).locator('tbody tr')
   await expect(rows.nth(4)).toBeVisible()
   await rows.nth(4).getByRole('link').click()
   await expect(
@@ -168,7 +165,8 @@ test('a run opens its trace and selected step, with its execution ID among its f
   const executionId = new URL(page.url()).pathname.split('/').at(-1) ?? ''
   const runFacts = main(page).getByLabel('Run facts')
   await expect(runFacts.locator('dd', { hasText: new RegExp(`^${executionId}$`) })).toBeVisible()
-  await expect(recordBar(page, 'Logs')).not.toContainText(executionId)
+  await expect(recordBar(page)).toHaveText('Back')
+  await expect(recordBar(page)).not.toContainText(executionId)
   const trace = main(page).getByRole('list', { name: /steps$/ })
   await trace.getByRole('button', { name: /search_knowledge/ }).click()
   await expect(main(page).getByRole('region', { name: 'search_knowledge step' })).toContainText(
@@ -188,8 +186,8 @@ test('trace rows share one disclosure-to-name gap and hang guides under open par
 }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
   await main(page)
-    .getByRole('list', { name: 'Runs' })
-    .getByRole('listitem')
+    .getByRole('table', { name: 'Runs' })
+    .locator('tbody tr')
     .nth(3)
     .getByRole('link')
     .click()
@@ -199,13 +197,13 @@ test('trace rows share one disclosure-to-name gap and hang guides under open par
     items.slice(0, 6).map((item) => {
       const target = item.querySelector('[data-trace-target]')
       const disclosure = target?.previousElementSibling?.getBoundingClientRect()
-      const name = target?.querySelector('[data-type="T060"]')?.getBoundingClientRect()
+      const name = target?.querySelector('[data-type="T043"]')?.getBoundingClientRect()
       const guides = [...item.children].filter(
         (child) => child !== target?.previousElementSibling && child !== target
       )
       const guide = guides.at(-1)
       return {
-        name: target?.querySelector('[data-type="T060"]')?.textContent ?? '',
+        name: target?.querySelector('[data-type="T043"]')?.textContent ?? '',
         marked: (target?.firstElementChild?.childElementCount ?? 0) > 0,
         gap: name && disclosure ? Math.round(name.left - disclosure.left) : null,
         disclosureCenter: disclosure ? disclosure.left + disclosure.width / 2 : null,
@@ -235,30 +233,28 @@ test('trace rows share one disclosure-to-name gap and hang guides under open par
   }
 })
 
-test('logs filter from the leading edge of the bar, with no search', async ({ page }) => {
+test('logs filter from the table bar, filters before sorting, with no search', async ({ page }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
   await expect(main(page).getByRole('button', { name: /Status/ })).toBeVisible()
+  // Logs is the workspace's data table without its search (docs/platform-brief.md L598–602), and its
+  // bar runs from filters to sorting (L586).
   await expect(main(page).getByRole('searchbox')).toHaveCount(0)
-  const tabs = await main(page)
-    .getByRole('navigation', { name: /pages$/ })
-    .getByRole('link', { name: 'Logs' })
-    .boundingBox()
-  const status = await main(page)
-    .getByRole('button', { name: /Status/ })
-    .boundingBox()
-  if (!tabs || !status) throw new Error('Control geometry is unavailable')
-  expect(Math.abs(status.x - tabs.x)).toBeLessThanOrEqual(1)
+  const order = await Promise.all(
+    ['Status', 'Trigger', 'Workflow', 'Period', 'Sort runs'].map(async (label) => {
+      const control = await main(page).locator(`[aria-label^="${label}"]`).first().boundingBox()
+      if (!control) throw new Error(`Control geometry is unavailable: ${label}`)
+      return control.x
+    })
+  )
+  expect(order).toEqual([...order].sort((a, b) => a - b))
 })
 
-test('an empty workspace shows one centered empty state in Logs', async ({ page }) => {
+test('an empty workspace shows one no-rows line in the Logs table', async ({ page }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=empty'))
-  const heading = main(page).getByRole('heading', { level: 2, name: 'No runs yet' })
-  await expect(heading).toBeVisible()
+  // A data table's empty state is its own line where the rows would be (the frontend contract).
+  const rows = main(page).getByRole('table', { name: 'Runs' }).locator('tbody tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toHaveText('No runs yet')
+  await expect(rows.first().getByRole('link')).toHaveCount(0)
   await expect(main(page).getByRole('searchbox')).toHaveCount(0)
-  const tabs = await box(page, 'main nav')
-  const empty = await heading.locator('xpath=ancestor::section[1]').boundingBox()
-  const viewport = page.viewportSize()
-  if (!tabs || !empty || !viewport) throw new Error('Empty state geometry is unavailable')
-  const below = (tabs.y + tabs.height + viewport.height) / 2
-  expect(Math.abs(empty.y + empty.height / 2 - below)).toBeLessThan(48)
 })

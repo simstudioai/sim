@@ -29,13 +29,20 @@ interface SendSummaryOptions {
   send: (request: SummaryRequest) => void
 }
 
-/** Sends each request once, however often the conversation re-renders while it leaves the queue. */
+/**
+ * Sends each request once, however often the conversation re-renders while it leaves the queue. It
+ * goes once the mount settles: a send started in a mount torn down at once (StrictMode's replay, a
+ * remount) is withdrawn before it reaches the server, so the request waits for a mount that stays.
+ */
 export function useSendSummary({ request, onConsumed, send }: SendSummaryOptions) {
   const sent = useRef<string | null>(null)
   useEffect(() => {
     if (!request || sent.current === request.id) return
-    sent.current = request.id
-    onConsumed?.(request.id)
-    send(request)
+    const timer = setTimeout(() => {
+      sent.current = request.id
+      onConsumed?.(request.id)
+      send(request)
+    })
+    return () => clearTimeout(timer)
   }, [request, onConsumed, send])
 }

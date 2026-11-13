@@ -29,13 +29,15 @@ export function CredentialInvite({ people, onAdd, onClose }: CredentialInvitePro
   )
   const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
   const [role, setRole] = useState<CredentialMember['role']>('member')
+  // The field's error also blocks the form's submit, so it shows only beside a rejected address.
+  const rejected = recipients.some((recipient) => recipient.invalid)
   return (
     <Dialog
       open
       title='Invite people'
       description='Give people in this workspace access to this credential.'
       confirmLabel='Invite'
-      confirmDisabled={!recipients.length || recipients.some((recipient) => recipient.invalid)}
+      confirmDisabled={!recipients.length || rejected}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
@@ -60,7 +62,7 @@ export function CredentialInvite({ people, onAdd, onClose }: CredentialInvitePro
         placeholder='name@company.com'
         recipients={recipients}
         onRecipientsChange={setRecipients}
-        error='Only people in this workspace can be given access.'
+        error={rejected ? 'Only people in this workspace can be given access.' : undefined}
       />
       <SelectField
         label='Role'

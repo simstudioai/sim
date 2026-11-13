@@ -11,11 +11,7 @@ test('Home can hide, undo, disconnect and reconnect widgets without losing the r
     'data-edges',
     'end'
   )
-  const customize = page.getByRole('button', { name: 'Customize Home' })
-  await customize.hover()
-  await expect(page.getByRole('tooltip', { name: 'Customize Home' })).toBeVisible()
-  await customize.click()
-  await expect(page.getByRole('tooltip', { name: 'Customize Home' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Customize Home' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Email' }).click()
   await expect(email).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -118,12 +114,11 @@ test('Home fills the available chart column and keeps calendar day controls on t
           return y + height / 2
         })
       )
+      // Two widget columns at every width: the brief removed Home’s responsive steps (L285).
       expect(sections.map((section) => section.label)).toEqual(['Tasks run', 'Email', 'Calendar'])
-      if (width < 1440) expect(sections[1].y).toBeLessThan(sections[2].y)
-      else {
-        expect(sections[0].y).toBeCloseTo(sections[2].y, 0)
-        expect(sections[1].x).toBeLessThan(sections[2].x)
-      }
+      expect(sections[0].y).toBeCloseTo(sections[2].y, 0)
+      expect(sections[1].y).toBeGreaterThan(sections[0].y)
+      expect(sections[1].x).toBeLessThan(sections[2].x)
       expect(centers).toHaveLength(2)
       expect(sections[0].width).toBeGreaterThan(0)
       expect(sections[0].x).toBeCloseTo(sections[1].x, 0)
@@ -310,34 +305,45 @@ test('chat activity, recovery, and feedback controls work at intermediate and na
     })
   }
   const regular = await linePlacement(page.getByText(/^The renewal is in good shape/))
-  await page.getByText('Worked for 38s', { exact: true }).click()
-  const thinking = page.getByText(/^Compared the renewal terms/)
-  expect(await linePlacement(thinking)).toEqual(regular)
+  // "Worked for …" heads the turn and expands its thinking and tool calls (L513–517).
+  const run = page.getByRole('region', { name: /^Worked for \d/ })
+  await run.getByRole('button', { name: /^Worked for \d/ }).click()
+  const thinking = run.getByText(/^Compared the renewal terms/)
+  // Thinking keeps the answer's text edge and type; only its ink is muted.
+  const [thinkingX, , thinkingFont] = await linePlacement(thinking)
+  expect([thinkingX, thinkingFont]).toEqual([regular[0], regular[2]])
   const gaps = await thinking.evaluate((first) => {
-    const turn = first.closest('article')
-    if (!turn) throw new Error('Missing chat turn')
-    const lines = Array.from(turn.querySelectorAll('p, summary')).filter(
+    const header = first.closest('section')?.firstElementChild
+    if (!header || !first.parentElement) throw new Error('Missing run header')
+    const lines = [header, ...Array.from(first.parentElement.children)].filter(
       (line) => line.getClientRects().length > 0
     )
-    const bounds = lines.slice(lines.indexOf(first)).map((line) => line.getBoundingClientRect())
+    const bounds = lines.map((line) => line.getBoundingClientRect())
     return bounds.slice(1).map((next, index) => next.top - bounds[index].bottom)
   })
   expect(gaps.length).toBeGreaterThan(1)
   expect(Math.min(...gaps)).toBeGreaterThan(0)
   expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1)
-  await page.locator('summary').filter({ hasText: 'Read renewal-brief.pdf' }).click()
-  const input = page.locator('dd code').filter({ hasText: '"pages"' })
-  await expect(input).toBeVisible()
-  expect(JSON.parse(await input.innerText())).toEqual({ file: 'renewal-brief.pdf', pages: '1–12' })
+  await run.getByRole('button', { name: 'Read renewal-brief.pdf', exact: true }).click()
+  // Input and Response are collapsible headers with their copy on the right (L517).
+  const input = run.getByRole('region', { name: 'Input', exact: true })
+  const response = run.getByRole('region', { name: 'Response', exact: true })
+  await expect(input.locator('code')).toBeVisible()
+  expect(JSON.parse(await input.locator('code').innerText())).toEqual({
+    file: 'renewal-brief.pdf',
+    pages: '1–12',
+  })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  const result = page.locator('details[open] dl').filter({ has: input })
-  for (const [index, label] of ['Copy tool input', 'Copy tool response'].entries()) {
-    const value = await result.locator('dd code').nth(index).innerText()
-    await result.getByRole('button', { name: label, exact: true }).click()
+  for (const [payload, label] of [
+    [input, 'Copy tool input'],
+    [response, 'Copy tool response'],
+  ] as const) {
+    const value = await payload.locator('code').innerText()
+    await payload.getByRole('button', { name: label, exact: true }).click()
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value)
   }
-  await expect(result.getByRole('button', { name: 'Copied', exact: true })).toHaveCount(2)
-  await expect(result.getByRole('button', { name: /^Copy tool / })).toHaveCount(2, {
+  await expect(run.getByRole('button', { name: 'Copied', exact: true })).toHaveCount(2)
+  await expect(run.getByRole('button', { name: /^Copy tool / })).toHaveCount(2, {
     timeout: 7_000,
   })
   const answer = await page.getByText(/^The renewal is in good shape/).boundingBox()
@@ -370,7 +376,7 @@ test('chat activity, recovery, and feedback controls work at intermediate and na
   await page.goto(fixtureUrl('/chat/october-close?theme=dark&state=full'))
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
   await page.getByRole('button', { name: 'Stop response' }).click()
-  await expect(page.getByText('Stopped', { exact: true })).toBeVisible()
+  await expect(page.getByText('Stopped by you', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   )
@@ -381,39 +387,66 @@ test('stress transcript keeps attachment review bounded and returns the reader t
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(fixtureUrl('/chat/weekly-review?state=stress'))
-  await page
-    .getByRole('button', { name: /20 attachments.*Show all/ })
-    .last()
-    .click()
-  await expect(page.getByRole('button', { name: 'Remove Review document 20' })).toBeAttached()
+  // A sent message's files wrap onto new lines; the draft's stay on one line that scrolls (L531).
+  const sent = page.locator('article').getByRole('list', { name: 'Attachments' })
+  const sentFiles = sent.getByRole('listitem')
+  await expect(sentFiles).toHaveCount(20)
+  const [firstSent, lastSent] = await Promise.all([
+    sentFiles.first().boundingBox(),
+    sentFiles.last().boundingBox(),
+  ])
+  if (!firstSent || !lastSent) throw new Error('The sent files must be laid out')
+  expect(lastSent.y).toBeGreaterThan(firstSent.y)
+  const draft = page.getByRole('region', { name: 'Attachments', exact: true })
+  const draftFiles = draft.getByRole('listitem')
+  await expect(draftFiles).toHaveCount(20)
+  await expect(draft).toHaveAttribute('data-edges', 'end')
+  const [firstDraft, lastDraft] = await Promise.all([
+    draftFiles.first().boundingBox(),
+    draftFiles.last().boundingBox(),
+  ])
+  if (!firstDraft || !lastDraft) throw new Error('The draft files must be laid out')
+  expect(lastDraft.y).toBe(firstDraft.y)
+  await draft.evaluate((row) => {
+    row.scrollLeft = row.scrollWidth
+  })
+  await expect(draft).toHaveAttribute('data-edges', 'start')
+  await expect(draft.getByRole('button', { name: 'Preview Review document 20' })).toBeInViewport()
+  await expect(draft.getByRole('button', { name: 'Remove Review document 20' })).toBeAttached()
   const reading = page.locator('article').first()
   await reading.scrollIntoViewIfNeeded()
   await page.getByRole('button', { name: 'Jump to latest' }).click()
   await expect(page.getByRole('button', { name: 'Jump to latest' })).toBeHidden()
 })
 
-test('collapsing work preserves prose and a long follow-up leaves the active run stoppable', async ({
+test('a running turn collapses its work in order and a long follow-up leaves it stoppable', async ({
   page,
 }) => {
   await page.goto(fixtureUrl('/chat/customer-onboarding?state=full'))
   const editor = page.getByRole('textbox', { name: 'Add a follow-up…' })
-  const progress = page.getByText(/checking for unresolved/)
+  // "Working for …" heads a running turn, open over its narration and calls (L513–515).
+  const run = page.getByRole('region', { name: /^Working for / })
+  const header = run.getByRole('button', { name: /^Working for / })
+  const progress = run.getByText(/checking for unresolved/)
+  const step = run.getByRole('button', { name: 'Read renewal-brief.pdf', exact: true })
+  await expect(header).toHaveAttribute('aria-expanded', 'true')
   await expect(progress).toBeVisible()
   const prose = await progress.boundingBox()
-  const step = await page
-    .locator('summary')
-    .filter({ hasText: 'Read renewal-brief.pdf' })
-    .boundingBox()
-  if (!prose || !step) throw new Error('The running update and its tool must both be visible')
-  expect(prose.y + prose.height).toBeLessThanOrEqual(step.y)
-  await page.getByText(/^Working for /).click()
+  const call = await step.boundingBox()
+  if (!prose || !call) throw new Error('The running update and its tool must both be visible')
+  expect(prose.y + prose.height).toBeLessThanOrEqual(call.y)
+  await header.click()
+  await expect(progress).toBeHidden()
+  await expect(step).toBeHidden()
+  await expect(header).toBeVisible()
+  await header.click()
   await expect(progress).toBeVisible()
   const message = 'Include the handoff and its owner. '.repeat(25).trim()
   await editor.fill(message)
   await editor.press('Enter')
   await expect(page.getByText(message, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Stop response' }).click()
-  await expect(page.getByText('Stopped', { exact: true })).toBeVisible()
+  await expect(page.getByText('Stopped by you', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Stop response' })).toHaveCount(0)
 })
 
@@ -460,7 +493,11 @@ test.describe('touch composer', () => {
     await expect(editor).toHaveValue('Review the attached files\n')
     await page.getByRole('button', { name: 'Send message' }).click()
     await expect(page.getByRole('heading', { name: 'Review the attached files' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /20 attachments.*Show all/ })).toHaveCount(1)
+    await expect(
+      page.locator('article').getByRole('list', { name: 'Attachments' }).getByRole('listitem')
+    ).toHaveCount(20)
+    await expect(page.getByRole('region', { name: 'Attachments', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled()
   })
 })

@@ -76,16 +76,14 @@ test('Links: header, Chrome install, columns, and a list that reads on as it scr
       if (request.url().includes('/sim-links') && request.url().includes('cursor='))
         pages.push(request.url())
     })
-    // The page is a region named by its heading, and the scrolling list a region inside it.
-    const list = page.getByRole('region', { name: 'Links' }).getByRole('region', { name: 'Links' })
+    // The page is a region named by its heading, and its table windows the rows in the page's own
+    // scroller, so the list reads on as a person scrolls the page with the pointer over it.
+    await expect(
+      page.getByRole('region', { name: 'Links' }).getByRole('table', { name: 'Links' })
+    ).toBeVisible()
+    await rowFor(page, 'handbook').hover()
     await expect(async () => {
-      await list.evaluate((node) => {
-        const scroller =
-          [node, ...node.querySelectorAll('*')].find(
-            (element) => element.scrollHeight > element.clientHeight + 20
-          ) ?? node
-        scroller.scrollTop = scroller.scrollHeight
-      })
+      await page.mouse.wheel(0, 4_000)
       await expect(rowFor(page, last)).toBeVisible({ timeout: 1_000 })
     }).toPass({ timeout: 30_000 })
     expect(pages.length, 'rows past the first page load as the list scrolls').toBeGreaterThan(0)

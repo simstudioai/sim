@@ -13,10 +13,14 @@ function paint(control: Locator) {
     const scale = css.vectorEffect === 'non-scaling-stroke' ? 1 : Math.hypot(matrix.a, matrix.b)
     const brush = document.createElement('canvas').getContext('2d')
     if (!brush) throw new Error('Cannot measure glyph ink')
-    brush.fillStyle = css.stroke
-    brush.fillRect(0, 0, 1, 1)
+    const normalized = (value: string) => {
+      brush.fillStyle = value
+      return brush.fillStyle
+    }
+    const mutedInk = css.getPropertyValue('--color-text-muted').trim()
+    if (!mutedInk) throw new Error('The registry muted ink is not defined here')
     return {
-      alpha: brush.getImageData(0, 0, 1, 1).data[3],
+      muted: normalized(css.stroke) === normalized(mutedInk),
       stroke: css.stroke,
       width: Number.parseFloat(css.strokeWidth) * scale,
       surface: getComputedStyle(element).backgroundColor,
@@ -24,7 +28,7 @@ function paint(control: Locator) {
   })
 }
 
-test('quiet actions and menu rows preserve optical weight and distinguish their hover states', async ({
+test('quiet actions and menu rows share one icon ink and stroke, and hover fills only the surface', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -41,11 +45,14 @@ test('quiet actions and menu rows preserve optical weight and distinguish their 
     const docs = page.getByRole('menuitem', { name: 'Documentation' })
     const row = await paint(docs)
     expect(row.stroke).toBe(quiet.stroke)
-    expect(quiet.alpha).toBe(255)
-    expect(row.alpha).toBe(255)
+    // Every interface icon takes the one muted ink placeholders use (L293), and a menu row is a
+    // default button (L295): its hover fills the row and leaves the icon's ink as it was.
+    expect(quiet.muted).toBe(true)
+    expect(row.muted).toBe(true)
     await docs.hover()
     const active = await paint(docs)
-    expect(active.stroke).not.toBe(row.stroke)
+    expect(active.stroke).toBe(row.stroke)
+    expect(active.surface).not.toBe(row.surface)
     expect(active.surface).toBe(hovered.surface)
     for (const mark of [hovered, row, active]) expect(mark.width).toBeCloseTo(quiet.width)
     await docs.press('ArrowUp')

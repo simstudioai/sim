@@ -1,6 +1,23 @@
-import { expect } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { fixtureUrl } from '@/scripts/platform-e2e/routes'
 import { test } from '@/scripts/platform-e2e/test'
+
+/** Every details page leads with Back (docs/platform-brief.md L405, L431). */
+const back = (main: Locator) =>
+  main
+    .getByRole('navigation', { name: 'Back', exact: true })
+    .getByRole('link', { name: 'Back', exact: true })
+
+/** A credential's Invite asks for addresses and a role in a dialog (L455). */
+async function invite(page: Page, main: Locator, email: string) {
+  await main.getByRole('button', { name: 'Invite', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Invite people', exact: true })
+  const addresses = dialog.getByRole('textbox', { name: 'Email addresses', exact: true })
+  await addresses.fill(email)
+  await addresses.press('Enter')
+  await dialog.getByRole('button', { name: 'Invite', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+}
 
 test('app discovery preserves editable installed skills and sends templates to the existing draft', async ({
   page,
@@ -10,7 +27,7 @@ test('app discovery preserves editable installed skills and sends templates to t
     name: 'Ask about your business, or give Sim something to do…',
   })
   await composer.fill('Keep these account notes.')
-  await page.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await page.getByRole('link', { name: 'Connect', exact: true }).click()
   const main = page.getByRole('main')
   await main.getByRole('searchbox', { name: 'Search apps', exact: true }).fill('1Password')
   await main.getByRole('button', { name: /^App filter:/ }).click()
@@ -57,7 +74,7 @@ test('app discovery preserves editable installed skills and sends templates to t
   )
   await expect(composer).toBeFocused()
   await page.goBack()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
   await expect(main.getByRole('searchbox', { name: 'Search apps', exact: true })).toHaveValue(
     '1Password'
   )
@@ -67,19 +84,15 @@ test('app discovery preserves editable installed skills and sends templates to t
     .getByRole('link', { name: 'Skills', exact: true })
     .click()
   await main.getByRole('link', { name: /^fetch-secret-for-runtime / }).click()
-  const editor = main.getByRole('form', { name: 'Skill details', exact: true })
-  await expect(editor.getByRole('textbox', { name: 'Instructions', exact: true })).toHaveValue(
+  await expect(main.getByRole('textbox', { name: 'Instructions', exact: true })).toHaveValue(
     updated
   )
   const editedInstructions =
     'Confirm the target vault, retrieve the secret, and report only its item reference.'
-  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('runtime-vault-lookup')
-  await editor.getByRole('textbox', { name: 'Instructions', exact: true }).fill(editedInstructions)
-  await editor.getByRole('button', { name: 'Save', exact: true }).click()
-  await main
-    .getByRole('navigation', { name: 'Skills navigation', exact: true })
-    .getByRole('link')
-    .click()
+  await main.getByRole('textbox', { name: 'Name', exact: true }).fill('runtime-vault-lookup')
+  await main.getByRole('textbox', { name: 'Instructions', exact: true }).fill(editedInstructions)
+  await main.getByRole('button', { name: 'Save', exact: true }).click()
+  await back(main).click()
   await expect(main.getByRole('link', { name: /^runtime-vault-lookup / })).toHaveCount(1)
   await main
     .getByRole('navigation', { name: 'Integration categories' })
@@ -101,7 +114,7 @@ test('app discovery preserves editable installed skills and sends templates to t
   await suggestion.click()
   await expect(skill.getByRole('button', { name: 'Add to skills', exact: true })).toBeEnabled()
   await skill.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
   await main
     .getByRole('navigation', { name: 'Integration categories' })
     .getByRole('link', { name: 'Skills', exact: true })
@@ -124,14 +137,14 @@ test('adding another credential preserves existing accounts and its details surv
   const credentials = list.getByRole('region', { name: 'Connected credentials', exact: true })
   const original = credentials.getByRole('button', { name: /^emir@sim.ai / })
   await expect(original).toBeVisible()
-  await list.getByRole('button', { name: 'Connect integration', exact: true }).click()
+  await list.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Gmail', exact: true })
   await connect.getByRole('textbox', { name: 'Display name', exact: true }).fill('Secondary Gmail')
   await connect.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(original).toBeVisible()
   await credentials.getByRole('button', { name: /^Secondary Gmail / }).click()
-  await expect(list.getByRole('heading', { name: 'Secondary Gmail', exact: true })).toBeVisible()
+  await expect(list.getByRole('list', { name: 'Secondary Gmail', exact: true })).toBeVisible()
   await page.goBack()
   await expect(credentials).toBeVisible()
   await credentials.getByRole('button', { name: /^Secondary Gmail / }).click()
@@ -139,11 +152,8 @@ test('adding another credential preserves existing accounts and its details surv
     .getByRole('textbox', { name: 'Display name', exact: true })
     .fill('Gmail account review')
   await list.getByRole('button', { name: 'Save', exact: true }).click()
-  await list
-    .getByRole('navigation', { name: 'Gmail navigation', exact: true })
-    .getByRole('link')
-    .click()
-  await list.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(list).click()
+  await back(list).click()
   await expect(list.getByRole('searchbox')).toHaveValue('gmail')
   await list.getByRole('link', { name: /^Gmail / }).click()
   await credentials.getByRole('button', { name: /^Gmail account review / }).click()
@@ -161,7 +171,7 @@ test('a private connection keeps its identity when shared and protects its only 
 }) => {
   await page.goto(fixtureUrl('/integrations/gmail?state=full'))
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'Connect integration', exact: true }).click()
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Gmail', exact: true })
   await connect
@@ -188,28 +198,19 @@ test('a private connection keeps its identity when shared and protects its only 
   await expect(main.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue(
     'Personal follow-up drafts.'
   )
-  await main
-    .getByRole('navigation', { name: 'Gmail navigation', exact: true })
-    .getByRole('link')
-    .click()
+  await back(main).click()
   const row = main
     .getByRole('region', { name: 'Connected credentials', exact: true })
     .getByRole('button', { name: /^Account follow-ups / })
   await row.click()
   await expect(id).toHaveValue(originalId)
   await main.getByRole('tab', { name: 'Access', exact: true }).click()
-  await main.getByRole('combobox', { name: 'People', exact: true }).click()
-  await page.getByRole('option', { name: 'Nina Patel', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await main.getByRole('button', { name: 'Add people', exact: true }).click()
+  await invite(page, main, 'nina@example.test')
   await expect(people.getByRole('row')).toHaveCount(3)
   await main.getByRole('tab', { name: 'Details', exact: true }).click()
   await expect(id).toHaveValue(originalId)
-  await main
-    .getByRole('navigation', { name: 'Gmail navigation', exact: true })
-    .getByRole('link')
-    .click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
+  await back(main).click()
   const tabs = main.getByRole('navigation', { name: 'Integration categories' })
   await tabs.getByRole('link', { name: 'Credentials', exact: true }).click()
   await expect(main.getByRole('link', { name: /^Account follow-ups / })).toHaveCount(0)
@@ -227,15 +228,13 @@ test('Granola connects with its API key and keeps every template in page flow', 
   await page.goto(fixtureUrl('/integrations/granola?state=full'))
   const main = page.getByRole('main')
   const templates = main.getByRole('region', { name: 'Agent templates', exact: true })
-  await expect(templates.getByRole('listitem')).toHaveCount(7)
-  expect(new Set(await templates.getByRole('listitem').allTextContents()).size).toBe(7)
+  // Only templates using at most one other app stay, each once, in the page's own flow (L417).
+  await expect(templates.getByRole('listitem')).toHaveCount(4)
+  expect(new Set(await templates.getByRole('listitem').allTextContents()).size).toBe(4)
   await expect(templates.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0)
-  // Granola's one catalog connection is a saved API key, so there is no OAuth Connect.
-  await expect(main.getByRole('button', { name: 'Connect integration', exact: true })).toHaveCount(
-    0
-  )
-  await main.getByRole('button', { name: 'Create credential', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Add API key', exact: true }).click()
+  // Granola's one catalog connection is a saved API key, so Connect opens it with no menu (L425).
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
   const connect = page.getByRole('dialog', { name: 'Connect Granola', exact: true })
   // Display name, description and the API key, which stays masked until revealed.
   await expect(connect.getByRole('textbox')).toHaveCount(3)
@@ -260,7 +259,7 @@ test('Granola connects with its API key and keeps every template in page flow', 
     'Emir Karabeg'
   )
   // An API key the organization holds is shared like any organization credential.
-  await expect(main.getByRole('button', { name: 'Add people', exact: true })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Invite', exact: true })).toBeVisible()
   await main.getByRole('tab', { name: 'Details', exact: true }).click()
   await page.getByRole('button', { name: 'Reconnect', exact: true }).click()
   await expect(
@@ -281,7 +280,7 @@ test('shared family credential edits and access changes propagate without removi
       .getByRole('region', { name: 'Connected credentials', exact: true })
       .getByRole('button', { name: /^Customer operations service account / })
   ).toBeVisible()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
   await main.getByRole('link', { name: /^Gmail / }).click()
   await expect(
     main.getByRole('region', { name: 'Connected credentials', exact: true })
@@ -298,10 +297,7 @@ test('shared family credential edits and access changes propagate without removi
   await people.getByRole('button', { name: 'Manage access for Emir Karabeg', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: 'Leave', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
-  await main.getByRole('combobox', { name: 'People', exact: true }).click()
-  await page.getByRole('option', { name: 'Maya Thompson', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await main.getByRole('button', { name: 'Add people', exact: true }).click()
+  await invite(page, main, 'maya@example.test')
   await expect(people.getByText('Maya Thompson', { exact: true })).toBeVisible()
   await people.getByRole('button', { name: 'Role for Alex Chen: Member', exact: true }).click()
   await page.getByRole('menuitemradio', { name: 'Admin', exact: true }).click()
@@ -316,18 +312,15 @@ test('shared family credential edits and access changes propagate without removi
     .getByRole('textbox', { name: 'Display name', exact: true })
     .fill('Shared Google operations')
   await main.getByRole('button', { name: 'Save', exact: true }).click()
-  await main
-    .getByRole('navigation', { name: 'Gmail navigation', exact: true })
-    .getByRole('link')
-    .click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
+  await back(main).click()
   const tabs = main.getByRole('navigation', { name: 'Integration categories' })
   await tabs.getByRole('link', { name: 'Credentials', exact: true }).click()
   const sharedCredential = main.getByRole('link', { name: /^Shared Google operations / })
   await expect(sharedCredential).toHaveCount(1)
   await sharedCredential.click()
   await expect(
-    main.getByRole('heading', { name: 'Shared Google operations', exact: true })
+    main.getByRole('list', { name: 'Shared Google operations', exact: true })
   ).toBeVisible()
   await page.goBack()
   await expect(
@@ -355,8 +348,8 @@ test('service-account branches validate active fields and discard secrets after 
   })
   await page.goto(fixtureUrl('/integrations/salesforce?state=full'))
   const main = page.getByRole('main')
-  await expect(main.getByRole('button', { name: 'Connect integration', exact: true })).toBeVisible()
-  await main.getByRole('button', { name: 'Connect integration', exact: true }).click()
+  await expect(main.getByRole('button', { name: 'Connect', exact: true })).toBeVisible()
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Add integration user app', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Salesforce', exact: true })
   await connect
@@ -399,7 +392,7 @@ test('a Google JSON credential is validated before joining every app in its fami
 }) => {
   await page.goto(fixtureUrl('/integrations/gmail?state=full'))
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'Connect integration', exact: true }).click()
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Add service account', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Gmail', exact: true })
   await connect
@@ -428,7 +421,7 @@ test('a Google JSON credential is validated before joining every app in its fami
     .getByRole('textbox', { name: 'Display name', exact: true })
     .fill('Google reporting key')
   await connect.getByRole('button', { name: 'Connect', exact: true }).click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
   await main.getByRole('link', { name: /^Google Drive / }).click()
   const credentials = main.getByRole('region', { name: 'Connected credentials', exact: true })
   await expect(credentials.getByRole('button', { name: /^Google reporting key / })).toBeVisible()
@@ -446,7 +439,7 @@ test('a Google JSON credential is validated before joining every app in its fami
     .getByRole('dialog', { name: 'Disconnect Google reporting key', exact: true })
     .getByRole('button', { name: 'Disconnect', exact: true })
     .click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
   await main.getByRole('link', { name: /^Gmail / }).click()
   await expect(credentials.getByRole('button', { name: /^Google reporting key / })).toHaveCount(0)
   await expect(credentials.getByRole('button', { name: /^emir@sim.ai / })).toBeVisible()
@@ -457,7 +450,7 @@ test('Slack bot steps preserve configuration when going back and clear secrets o
 }) => {
   await page.goto(fixtureUrl('/integrations/slack?state=full'))
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'Connect integration', exact: true }).click()
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Set up a custom bot', exact: true }).click()
   const modal = page.getByRole('dialog')
   await expect(
@@ -525,7 +518,7 @@ test('Dataverse retains an immutable environment binding when reconnecting a nam
 }) => {
   await page.goto(fixtureUrl('/integrations/microsoft_dataverse?state=full'))
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'Connect integration', exact: true }).click()
+  await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Microsoft Dataverse', exact: true })
   await connect
@@ -573,7 +566,7 @@ test('member credentials withhold administration and personal tokens never offer
   )
   await expect(main.getByRole('button', { name: 'Disconnect', exact: true })).toHaveCount(0)
   await main.getByRole('tab', { name: 'Access', exact: true }).click()
-  await expect(main.getByRole('button', { name: 'Add people', exact: true })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0)
   await expect(main.getByRole('checkbox')).toHaveCount(0)
   await main.getByRole('button', { name: 'Manage access for Emir Karabeg', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Leave', exact: true }).click()
@@ -582,7 +575,7 @@ test('member credentials withhold administration and personal tokens never offer
     .getByRole('button', { name: 'Leave', exact: true })
     .click()
   await expect(main.getByRole('button', { name: /^Engineering repositories / })).toHaveCount(0)
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
   await main.getByRole('link', { name: /^GitLab / }).click()
   await main
     .getByRole('region', { name: 'Connected credentials', exact: true })
@@ -592,7 +585,7 @@ test('member credentials withhold administration and personal tokens never offer
   await expect(main.getByRole('table', { name: 'People with access', exact: true })).toContainText(
     'Emir Karabeg'
   )
-  await expect(main.getByRole('button', { name: 'Add people', exact: true })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0)
   await expect(main.getByRole('checkbox')).toHaveCount(0)
   await expect(main.getByRole('button', { name: /^Manage access/ })).toHaveCount(0)
   await main.getByRole('tab', { name: 'Details', exact: true }).click()
@@ -607,10 +600,7 @@ test('individual permissions inherit their default without changing other tools'
   page,
 }) => {
   await page.goto(fixtureUrl('/integrations/gmail?state=full'))
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: 'Connect integration', exact: true })
-    .click()
+  await page.getByRole('main').getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Gmail', exact: true })
   const access = connect.getByRole('region', { name: 'Requested permissions' })
@@ -629,12 +619,8 @@ test('individual permissions inherit their default without changing other tools'
   const draft = tools.getByRole('group', { name: 'Gmail Draft permission' })
   await send.getByRole('radio', { name: 'Block' }).check()
   await expect(draft.getByRole('radio', { name: 'Ask' })).toBeChecked()
-  await page
-    .getByRole('main')
-    .getByRole('navigation', { name: 'Gmail navigation', exact: true })
-    .getByRole('link')
-    .click()
-  await page.getByRole('main').getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(page.getByRole('main')).click()
+  await back(page.getByRole('main')).click()
   await page.getByRole('link', { name: /^Gmail / }).click()
   await page
     .getByRole('region', { name: 'Connected credentials', exact: true })
@@ -667,14 +653,14 @@ test('a cleared integration search stays clear when opening a provider and retur
   const field = main.getByRole('searchbox', { name: 'Search apps' })
   await page
     .getByRole('region', { name: 'Platform navigation' })
-    .getByRole('link', { name: 'Integrations', exact: true })
+    .getByRole('link', { name: 'Connect', exact: true })
     .click()
   await expect(field).toHaveValue('')
   await field.fill('Nonexistent')
   await field.fill('emir')
   await main.getByRole('button', { name: 'Clear search' }).click()
   await main.getByRole('link', { name: /^Linear / }).click()
-  await expect(main.getByRole('heading', { name: 'Linear', exact: true })).toBeVisible()
+  await expect(main.getByRole('list', { name: 'Linear', exact: true })).toBeVisible()
   await page.goBack()
   await expect(field).toHaveValue('')
   await expect(main.getByRole('link', { name: /^Fireflies / })).toBeVisible()
@@ -697,11 +683,8 @@ test('managed, unconfigured and retained connections expose only the actions the
   await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(main.getByRole('radio')).toHaveCount(0)
-  await main
-    .getByRole('navigation', { name: 'Fireflies navigation', exact: true })
-    .getByRole('link', { name: 'Fireflies', exact: true })
-    .click()
-  await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await back(main).click()
+  await back(main).click()
   for (const provider of ['GitLab', 'Slack', 'Granola', 'Zoom']) {
     await main.getByRole('link', { name: new RegExp(`^${provider} `) }).click()
     const docs = main.getByRole('link', { name: /Docs/ })
@@ -710,7 +693,7 @@ test('managed, unconfigured and retained connections expose only the actions the
       `https://docs.sim.ai/search/${provider.toLowerCase()}`
     )
     await expect(main.getByRole('button', { name: provider, exact: true })).toHaveCount(0)
-    await main.getByRole('link', { name: 'Integrations', exact: true }).click()
+    await back(main).click()
   }
   await main.getByRole('link', { name: /^Confluence / }).click()
   await main
@@ -748,7 +731,15 @@ test('a single click opens a member credential at 200 percent text size', async 
 
 test('an empty member inventory gates both the index and deep links', async ({ page }) => {
   await page.goto(fixtureUrl('/integrations?state=empty'))
-  await expect(page.getByRole('heading', { name: 'No apps yet' })).toBeVisible()
+  // Both sections stay, each saying in its first row's place that it holds nothing (L389).
+  const main = page.getByRole('main')
+  await expect(main.getByRole('region', { name: 'Connected', exact: true })).toContainText(
+    'No connected apps yet'
+  )
+  await expect(main.getByRole('region', { name: 'Available', exact: true })).toContainText(
+    'No apps yet'
+  )
+  await expect(main.getByRole('link', { name: /^Gmail / })).toHaveCount(0)
   await page.goto(fixtureUrl('/integrations/gmail?state=empty'))
   await expect(page.getByRole('heading', { name: 'Gmail', exact: true })).toHaveCount(0)
   await expect(page.getByText('emir@sim.ai', { exact: true })).toHaveCount(0)

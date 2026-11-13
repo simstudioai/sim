@@ -111,6 +111,21 @@
   align-items: center;
   gap: var(--gap-item);
 }
+/* A subject row whose line cannot hold its title and buttons drops the buttons below, wrapping
+ * them as they need, rather than pushing the page wider. */
+.row[data-read-only] {
+  flex-wrap: wrap;
+}
+.row[data-read-only] > .body {
+  flex-basis: calc(8 * var(--size-control));
+}
+.row[data-read-only] > .actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
 /* The "…" sits over the row's end, outside its target; the row keeps room for it (L121). */
 .entry[data-options] > .row {
   padding-inline-end: calc(var(--size-control) + var(--padding-control));

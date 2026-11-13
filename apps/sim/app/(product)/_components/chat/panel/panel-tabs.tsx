@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { Button, type ButtonIcon } from '@sim/emcn/button'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import styles from '@/app/(product)/_components/chat/panel/panel-tabs.module.css'
@@ -42,10 +42,20 @@ export function PanelTabs({
   onExpand,
   onHide,
 }: PanelTabsProps) {
+  const strip = useRef<HTMLDivElement>(null)
+  function remove(id: string) {
+    const focused = strip.current?.contains(document.activeElement) ?? false
+    onRemove(id)
+    // The closed tab's × leaves with it, so focus moves to the tab that is current now.
+    if (focused)
+      requestAnimationFrame(() =>
+        strip.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+      )
+  }
   return (
     <>
       <header className={styles.header} data-desktop-drag='' data-expanded={expanded || undefined}>
-        <div className={styles.strip}>
+        <div ref={strip} className={styles.strip}>
           <ScrollArea label='Chat panel tabs' axis='horizontal' hideScrollbar>
             <div className={styles.tabs}>
               {tabs.map((tab) => (
@@ -54,7 +64,7 @@ export function PanelTabs({
                   iconLeft={tab.icon}
                   selected={tab.id === current}
                   onClick={() => onSelect(tab.id)}
-                  onRemove={() => onRemove(tab.id)}
+                  onRemove={() => remove(tab.id)}
                   removeAt='end'
                 >
                   {tab.label}

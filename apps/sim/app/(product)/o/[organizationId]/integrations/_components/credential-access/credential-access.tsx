@@ -213,12 +213,14 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
             selectionDisabled: Boolean(reason),
             selectionDisabledReason: reason,
             cells: {
+              // One line, as a button reads (L467, L491): where the email column hides, the
+              // email follows the name on its line and both fade together.
               person: (
-                <TableLabel
-                  leading={<Avatar name={member.name} src={member.src} size='inline' />}
-                  compactDetail={member.email ?? '—'}
-                >
-                  {member.name}
+                <TableLabel leading={<Avatar name={member.name} src={member.src} size='inline' />}>
+                  <OverflowText text={member.name}>
+                    <span>{member.name}</span>
+                    {member.email && <span className={styles.compactEmail}>{member.email}</span>}
+                  </OverflowText>
                 </TableLabel>
               ),
               email: (
@@ -241,10 +243,16 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                       }
                     />
                   </span>
-                ) : (
-                  <Tooltip label={reason ?? label}>
-                    <span className={styles.detail}>{label}</span>
+                ) : reason ? (
+                  <Tooltip label={reason}>
+                    <span className={styles.detail}>
+                      <OverflowText text={label}>{label}</OverflowText>
+                    </span>
                   </Tooltip>
+                ) : (
+                  <span className={styles.detail}>
+                    <OverflowText text={label}>{label}</OverflowText>
+                  </span>
                 ),
             },
             action:

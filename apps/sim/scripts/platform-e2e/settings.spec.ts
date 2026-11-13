@@ -123,8 +123,10 @@ test('cancelled profile edits reset and saved name and picture survive Settings 
   await drawer.getByRole('button', { name: 'Back to app' }).click()
   await expect(page.getByRole('heading', { name: 'Good morning, International' })).toBeVisible()
   await open.click()
-  await expect(drawer.getByRole('img', { name: replacement })).toHaveJSProperty('naturalWidth', 17)
-  await drawer.getByRole('button', { name: replacement }).click()
+  // The profile row's photo is decorative beside the name it leads (L119).
+  const profile = drawer.getByRole('button', { name: replacement })
+  await expect(profile.locator('img')).toHaveJSProperty('naturalWidth', 17)
+  await profile.click()
   await expect(button).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Emir Karabeg', exact: true })).toBeVisible()

@@ -69,7 +69,7 @@ test('an account in no organization opening /home lands on Home in its own new o
   })
 })
 
-test('Search, Integrations and Links documents carry their first reads', async ({ page }) => {
+test('Search, Connect and Links documents carry their first reads', async ({ page }) => {
   await signInAsAdmin(page, liveRoute('/home'))
   // Seeded rows only a server read can put in the document (`scripts/platform-live-seed.ts`).
   const firstReads = [
