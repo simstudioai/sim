@@ -7,7 +7,7 @@ not yet verified in the browser, `[ ]` not done.
 ## Global (L68–101, L653–700)
 
 - [x] One set of tokens in `packages/emcn/src/styles/system.css`; categories kept small (L677)
-- [~] Every page imports only EMCN components and registry tokens; no page defines padding, gaps, radii, colors, fades or icons (L667)
+- [x] Every page imports only EMCN components and registry tokens; no page defines padding, gaps, radii, colors, fades or icons (L667)
 - [x] Loading paints the empty state; no skeletons (L687)
 - [x] Delete UI the brief does not name (L670)
 - [x] Long text never wraps a control: fade at the end of the first line, full text in a tooltip; tooltips have a line limit; modal titles and descriptions stay on one line (L491)
@@ -134,7 +134,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Composer attachments: wrap buttons (icon or preview + name, max width), × on hover, horizontal scroll above the text with toolbar padding; in a sent message they wrap (L531)
 - [x] User message wraps at a readable width (L531)
 - [x] Panel (desktop): tabs (wrap buttons, × always at the right), + for a new tab, expand and close on the top right (L535–543)
-- [~] Panel search bar: back, forward, refresh, search with link suggestions, … on the right (L545)
+- [x] Panel search bar: back, forward, refresh, search with link suggestions, … on the right (L545)
 - [x] Panel recents: the same Recents as Home (L547)
 - [x] Panel x and y gaps equal the chat's (L549)
 - [x] Panel center: Terminal and Workspaces as activity rows; Workspaces lists workspaces, then a workspace's Workflows/Tables/Files/Logs/Settings with a Back button (L551–555)

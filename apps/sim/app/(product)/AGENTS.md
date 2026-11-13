@@ -68,6 +68,7 @@ One pattern per job:
 ## Layout
 
 - **Page frame.** `DirectoryPage` (Connect and the workspace pages) and Home share one frame: `--padding-page-inline` and `--padding-page-block`, the title and description set as Home's greeting `--gap-text` apart, tabs `--gap-section` below, the control bar `--gap-heading` below the tabs, and each Section `--gap-section` apart. A details page leads with Back, then its subject as a read-only `ActivityRow` with its buttons on the right, then its tabs.
+- **The shell's clearance.** Content that can reach the window's start edge (an expanded panel, a Settings column) clears the shell's floating controls with `--ui-navigation-inset`, the one value the shell publishes as its state changes: the collapsed sidebar's opener, and on desktop the window buttons.
 - **One text edge.** Titles, tab labels, the search glyph, section headers and row marks share the page's text edge. Every hover surface (tabs, control-bar controls, rows, table rows) reaches `--padding-control` past it through `PageOverflow`; nothing else sets its own negative margin (`page-overflow`).
 - **Control order.** In a control bar, a table toolbar or a row's buttons, controls run from the most destructive on the left to sorting on the right, and a page's main action ends the bar.
 - **Long text never wraps a control.** A label fades at the end of its first line and shows the full text in a tooltip. Dialog titles and descriptions stay on one line.

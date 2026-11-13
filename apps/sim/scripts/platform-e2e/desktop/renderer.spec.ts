@@ -165,7 +165,10 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
       .toBeLessThanOrEqual(1)
     await page.getByRole('button', { name: 'Open chat panel' }).press('Enter')
     const panel = page.getByRole('complementary', { name: 'Chat panel' })
-    await expect(panel.getByRole('button', { name: 'New tab', exact: true })).toBeFocused()
+    // Opening the panel from the keyboard moves focus to its current tab.
+    await expect(
+      panel.getByRole('button', { name: 'New tab', exact: true, pressed: true })
+    ).toBeFocused()
     await panel.getByRole('button', { name: 'Terminal Run commands in this session' }).click()
     await expect(panel.getByRole('button', { name: 'Terminal', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -174,7 +177,7 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
     await expect(panel.getByRole('region', { name: 'Terminal history' })).toContainText(
       'customer-operations'
     )
-    await panel.getByRole('button', { name: 'New tab', exact: true }).click()
+    await panel.getByRole('button', { name: 'New panel tab' }).click()
     // A desktop tab opens on the browser's new page: its address bar suggests the links the panel
     // knows as you type, and Escape closes them without leaving the page (L545).
     const address = panel.getByRole('textbox', { name: 'Browser address' })

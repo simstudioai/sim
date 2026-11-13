@@ -44,7 +44,7 @@ export function PanelTabs({
 }: PanelTabsProps) {
   return (
     <>
-      <header className={styles.header} data-desktop-drag=''>
+      <header className={styles.header} data-desktop-drag='' data-expanded={expanded || undefined}>
         <div className={styles.strip}>
           <ScrollArea label='Chat panel tabs' axis='horizontal' hideScrollbar>
             <div className={styles.tabs}>
@@ -62,7 +62,7 @@ export function PanelTabs({
               ))}
             </div>
           </ScrollArea>
-          <Button iconLeft='I074' label='New tab' onClick={onAdd} />
+          <Button iconLeft='I074' label='New panel tab' onClick={onAdd} />
         </div>
         <div className={styles.actions}>
           {actions}

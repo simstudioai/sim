@@ -11,6 +11,11 @@
   min-inline-size: 0;
   padding: var(--padding-sidebar);
 }
+/* Expanded, the panel reaches the window's start edge, so its tabs clear the shell's floating
+ * controls there: the collapsed sidebar's opener and, on desktop, the window buttons. */
+.header[data-expanded] {
+  padding-inline-start: max(var(--ui-navigation-inset), var(--padding-sidebar));
+}
 /* The tabs scroll beneath an edge fade; the + stays beside the last one, then at the row's end. */
 .strip {
   display: flex;
