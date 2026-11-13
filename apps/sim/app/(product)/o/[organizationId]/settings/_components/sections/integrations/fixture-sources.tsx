@@ -231,7 +231,7 @@ export function FixtureSources({ initial, subpath }: FixtureSourcesProps) {
                   leading={<Icon providerId={app.id} />}
                   description={app.account ?? 'No account connected'}
                 >
-                  <Button size='sm' href={hrefFor(surfaceHref(scope, `/integrations/${app.id}`))}>
+                  <Button size='sm' href={hrefFor(surfaceHref(scope, `/connect/${app.id}`))}>
                     {app.account ? 'Manage account' : 'Connect'}
                   </Button>
                 </SettingsRow>

@@ -52,7 +52,7 @@ const ADMIN_ROUTES: readonly (readonly [string, string, Landmark | null])[] = [
   // Search is a chat titled by its query, so a search not yet run is titled Search.
   ['search', liveRoute('/search'), pageHeading('Search')],
   ['people', liveRoute('/people'), BLANK],
-  ['integrations', liveRoute('/integrations'), pageHeading('Connect')],
+  ['connect', liveRoute('/connect'), pageHeading('Connect')],
   ['settings-preferences', liveRoute('/settings'), settingsHeading('Preferences')],
   ['settings-notifications', liveRoute('/settings/notifications'), settingsHeading('Preferences')],
   [
@@ -204,7 +204,7 @@ test('Each route names its own tab', async ({ page }) => {
     [liveRoute('/home'), 'Home'],
     [liveRoute('/search'), 'Search'],
     [liveRoute('/chat'), 'Chat'],
-    [liveRoute('/integrations'), 'Connect'],
+    [liveRoute('/connect'), 'Connect'],
     [liveRoute('/people'), 'People'],
     [liveRoute('/settings'), 'Preferences'],
     [liveRoute('/settings/members'), 'Members'],

@@ -89,7 +89,7 @@ export async function searchChecks() {
       // Where a member connects their own accounts.
       await expect(page.getByRole('link', { name: 'Connect apps' })).toHaveAttribute(
         'href',
-        org.integrations
+        org.connect
       )
     })
   })

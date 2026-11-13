@@ -13,11 +13,11 @@ test('the secrets destination renders personal names in member mode and none in 
   const credentials = page
     .getByRole('navigation', { name: 'Integration categories' })
     .getByRole('link', { name: 'Credentials', exact: true })
-  await page.goto(fixtureUrl('/integrations?state=full'))
+  await page.goto(fixtureUrl('/connect?state=full'))
   await credentials.click()
   await expect(link).toHaveCount(0)
 
-  await page.goto(fixtureUrl('/integrations?state=stress'))
+  await page.goto(fixtureUrl('/connect?state=stress'))
   await credentials.click()
   await link.click()
   await expect(page.getByRole('region', { name: 'Personal secrets' })).toContainText(
@@ -25,11 +25,11 @@ test('the secrets destination renders personal names in member mode and none in 
   )
   await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0)
 
-  const managed = await page.goto(fixtureUrl('/integrations?state=stress&secrets=organization'))
+  const managed = await page.goto(fixtureUrl('/connect?state=stress&secrets=organization'))
   expect(await managed?.text()).not.toContain('REPORTING_TOKEN')
   await credentials.click()
   await link.click()
-  await expect(page).toHaveURL(/\/integrations\/secrets\?.*secrets=organization/)
+  await expect(page).toHaveURL(/\/connect\/secrets\?.*secrets=organization/)
   const main = page.getByRole('main')
   await expect(main.getByRole('link', { name: /Docs/ })).toHaveAttribute(
     'href',

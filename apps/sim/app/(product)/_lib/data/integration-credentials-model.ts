@@ -3,7 +3,7 @@ import type {
   WorkspaceCredentialMember,
 } from '@/lib/api/contracts/credentials'
 import type { WorkspaceUser } from '@/lib/api/contracts/workspaces'
-import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import type {
   CredentialMember,
   IntegrationCredential,

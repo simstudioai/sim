@@ -127,7 +127,7 @@ test('app discovery preserves editable installed skills and sends templates to t
 test('adding another credential preserves existing accounts and its details survive immediate browser back', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations?state=full'))
+  await page.goto(fixtureUrl('/connect?state=full'))
   const list = page.getByRole('main')
   await list.getByRole('searchbox', { name: 'Search apps' }).fill('gmail')
   await list.getByRole('link', { name: /^Gmail / }).click()
@@ -169,7 +169,7 @@ test('adding another credential preserves existing accounts and its details surv
 test('a private connection keeps its identity when shared and protects its only administrator', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/gmail?state=full'))
+  await page.goto(fixtureUrl('/connect/gmail?state=full'))
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
@@ -225,7 +225,7 @@ test('a private connection keeps its identity when shared and protects its only 
 test('Granola connects with its API key and keeps every template in page flow', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/granola?state=full'))
+  await page.goto(fixtureUrl('/connect/granola?state=full'))
   const main = page.getByRole('main')
   const templates = main.getByRole('region', { name: 'Agent templates', exact: true })
   // Only templates using at most one other app stay, each once, in the page's own flow (L417).
@@ -272,7 +272,7 @@ test('Granola connects with its API key and keeps every template in page flow', 
 test('shared family credential edits and access changes propagate without removing the last explicit admin', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations?state=full'))
+  await page.goto(fixtureUrl('/connect?state=full'))
   const main = page.getByRole('main')
   await main.getByRole('link', { name: /^Google Sheets / }).click()
   await expect(
@@ -346,7 +346,7 @@ test('service-account branches validate active fields and discard secrets after 
   page.on('request', (request) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push(request.url())
   })
-  await page.goto(fixtureUrl('/integrations/salesforce?state=full'))
+  await page.goto(fixtureUrl('/connect/salesforce?state=full'))
   const main = page.getByRole('main')
   await expect(main.getByRole('button', { name: 'Connect', exact: true })).toBeVisible()
   await main.getByRole('button', { name: 'Connect', exact: true }).click()
@@ -390,7 +390,7 @@ test('service-account branches validate active fields and discard secrets after 
 test('a Google JSON credential is validated before joining every app in its family and never prefills a key', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/gmail?state=full'))
+  await page.goto(fixtureUrl('/connect/gmail?state=full'))
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Add service account', exact: true }).click()
@@ -448,7 +448,7 @@ test('a Google JSON credential is validated before joining every app in its fami
 test('Slack bot steps preserve configuration when going back and clear secrets on a new connection', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/slack?state=full'))
+  await page.goto(fixtureUrl('/connect/slack?state=full'))
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Set up a custom bot', exact: true }).click()
@@ -516,7 +516,7 @@ test('Slack bot steps preserve configuration when going back and clear secrets o
 test('Dataverse retains an immutable environment binding when reconnecting a named credential', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/microsoft_dataverse?state=full'))
+  await page.goto(fixtureUrl('/connect/microsoft_dataverse?state=full'))
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
@@ -554,7 +554,7 @@ test('Dataverse retains an immutable environment binding when reconnecting a nam
 test('member credentials withhold administration and personal tokens never offer sharing', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/github?state=stress'))
+  await page.goto(fixtureUrl('/connect/github?state=stress'))
   const main = page.getByRole('main')
   await main
     .getByRole('region', { name: 'Connected credentials', exact: true })
@@ -599,7 +599,7 @@ test('member credentials withhold administration and personal tokens never offer
 test('individual permissions inherit their default without changing other tools', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations/gmail?state=full'))
+  await page.goto(fixtureUrl('/connect/gmail?state=full'))
   await page.getByRole('main').getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Connect with OAuth', exact: true }).click()
   const connect = page.getByRole('dialog', { name: 'Connect Gmail', exact: true })
@@ -636,7 +636,7 @@ test('individual permissions inherit their default without changing other tools'
   await expect(send).toHaveCount(0)
   await query.fill('unknown-tool')
   await expect(tools.getByText('No matching tools', { exact: true })).toBeVisible()
-  await page.goto(fixtureUrl('/integrations/gmail?state=stress'))
+  await page.goto(fixtureUrl('/connect/gmail?state=stress'))
   await page
     .getByRole('region', { name: 'Connected credentials', exact: true })
     .getByRole('button', { name: /^emir@sim.ai / })
@@ -648,7 +648,7 @@ test('individual permissions inherit their default without changing other tools'
 test('a cleared integration search stays clear when opening a provider and returning', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations?state=full&q=Fireflies'))
+  await page.goto(fixtureUrl('/connect?state=full&q=Fireflies'))
   const main = page.getByRole('main')
   const field = main.getByRole('searchbox', { name: 'Search apps' })
   await page
@@ -669,7 +669,7 @@ test('a cleared integration search stays clear when opening a provider and retur
 test('managed, unconfigured and retained connections expose only the actions the member can take', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations?state=stress'))
+  await page.goto(fixtureUrl('/connect?state=stress'))
   const main = page.getByRole('main')
   const fireflies = main.getByRole('link', { name: /^Fireflies / })
   await fireflies.click()
@@ -706,7 +706,7 @@ test('managed, unconfigured and retained connections expose only the actions the
 
 test('a single click opens a member credential at 200 percent text size', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 820 })
-  await page.goto(fixtureUrl('/integrations?state=full'))
+  await page.goto(fixtureUrl('/connect?state=full'))
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
@@ -730,7 +730,7 @@ test('a single click opens a member credential at 200 percent text size', async 
 })
 
 test('an empty member inventory gates both the index and deep links', async ({ page }) => {
-  await page.goto(fixtureUrl('/integrations?state=empty'))
+  await page.goto(fixtureUrl('/connect?state=empty'))
   // Both sections stay, each saying in its first row's place that it holds nothing (L389).
   const main = page.getByRole('main')
   await expect(main.getByRole('region', { name: 'Connected', exact: true })).toContainText(
@@ -740,7 +740,7 @@ test('an empty member inventory gates both the index and deep links', async ({ p
     'No apps yet'
   )
   await expect(main.getByRole('link', { name: /^Gmail / })).toHaveCount(0)
-  await page.goto(fixtureUrl('/integrations/gmail?state=empty'))
+  await page.goto(fixtureUrl('/connect/gmail?state=empty'))
   await expect(page.getByRole('heading', { name: 'Gmail', exact: true })).toHaveCount(0)
   await expect(page.getByText('emir@sim.ai', { exact: true })).toHaveCount(0)
 })

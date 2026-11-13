@@ -46,7 +46,7 @@ export function useNavWarmers(host: NavWarmerHost) {
 
     function warm(destination: string) {
       const { organizationId, canReadIntegrations, isAdmin } = latestHost.current
-      if (destination === 'integrations' && canReadIntegrations) {
+      if (destination === 'connect' && canReadIntegrations) {
         prefetchQueryOnIntent(queryClient, organizationAccountsQueryOptions(organizationId))
         prefetchQueryOnIntent(queryClient, searchIntegrationsQueryOptions(organizationId))
       }

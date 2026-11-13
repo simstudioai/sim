@@ -94,11 +94,11 @@ export async function sidebarChecks() {
         const row = mainNav(page).getByRole('link', { name: 'Connect', exact: true })
         await row.click({ button: 'right' })
         await menuEntry(page, 'Copy link').click()
-        await expect.poll(() => clipboard(page)).toBe(url(org.integrations))
+        await expect.poll(() => clipboard(page)).toBe(url(org.connect))
         await row.click({ button: 'right' })
         const popup = context.waitForEvent('page')
         await menuEntry(page, 'Open in new tab').click()
-        await expect(await popup).toHaveURL(url(org.integrations))
+        await expect(await popup).toHaveURL(url(org.connect))
       })
     }
   )
@@ -239,7 +239,7 @@ export async function sidebarChecks() {
         const connect = mainNav(page).getByRole('link', { name: 'Connect', exact: true })
         await expect(connect).toBeVisible()
         await connect.tap()
-        await expect(page).toHaveURL(url(org.integrations))
+        await expect(page).toHaveURL(url(org.connect))
         await expect(drawer).toBeHidden()
       },
       { viewport: PHONE }

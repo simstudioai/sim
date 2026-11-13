@@ -1,7 +1,7 @@
 import type {
-  IntegrationCenterData,
+  ConnectData,
   IntegrationResource,
-} from '@/app/(product)/_lib/integrations/center-model'
+} from '@/app/(product)/_lib/integrations/connect-model'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 
 export const MANUAL_SECRET_TYPES = [
@@ -51,7 +51,7 @@ export function validateManualSecret(type: ManualSecretType, values: FormData) {
 /** Projects the same access controls for manual secrets without retaining their values. */
 export function manualCredentialAccess(
   resource: ManualCredential,
-  data: Pick<IntegrationCenterData, 'viewer' | 'organization'>
+  data: Pick<ConnectData, 'viewer' | 'organization'>
 ): IntegrationCredential {
   const people = [
     ...new Map([resource.owner, ...resource.people].map((person) => [person.id, person])).values(),

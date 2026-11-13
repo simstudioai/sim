@@ -74,7 +74,7 @@ test('Search, Connect and Links documents carry their first reads', async ({ pag
   // Seeded rows only a server read can put in the document (`scripts/platform-live-seed.ts`).
   const firstReads = [
     [liveRoute('/search'), 'Renewal terms'],
-    [liveRoute('/integrations'), 'platform-live-credential-group'],
+    [liveRoute('/connect'), 'platform-live-credential-group'],
     [liveRoute('/settings/links'), 'https://example.com/handbook'],
   ] as const
   for (const [route, seeded] of firstReads) {

@@ -27,5 +27,5 @@ export function integrationsListHref(
   searchParams: Record<string, string | string[] | undefined>
 ) {
   const { q } = loadIntegrationSearch(searchParams)
-  return serializeIntegrationView(surfaceHref(scope, '/integrations'), { q })
+  return serializeIntegrationView(surfaceHref(scope, '/connect'), { q })
 }

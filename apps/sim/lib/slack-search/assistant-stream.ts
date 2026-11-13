@@ -33,7 +33,7 @@ export function publicSlackAnswer(
   text: string,
   complete: boolean,
   sources: ReadonlyMap<string, string> = new Map(),
-  integrationsUrl?: string
+  connectUrl?: string
 ): string {
   let value = text.replace(
     /<(options|question|thinking|usage_upgrade|credential|workspace_resource)>[\s\S]*?(?:<\/\1>|$)/g,
@@ -51,7 +51,7 @@ export function publicSlackAnswer(
   let answer = ''
   let offset = 0
   for (const match of value.matchAll(/<source>([\s\S]*?)(<\/source>|$)/g)) {
-    answer += publicSlackText(value.slice(offset, match.index), integrationsUrl)
+    answer += publicSlackText(value.slice(offset, match.index), connectUrl)
     const source = match[2] ? parseCitationRecord(match[1]) : null
     const id = typeof source?.id === 'string' ? source.id : undefined
     /** A result may arrive after its citation; keep subsequent text pending until it resolves. */
@@ -60,18 +60,18 @@ export function publicSlackAnswer(
     if (link) answer += `${answer && !/\s$/.test(answer) ? ' ' : ''}${link}`
     offset = match.index + match[0].length
   }
-  return answer + publicSlackText(value.slice(offset), integrationsUrl)
+  return answer + publicSlackText(value.slice(offset), connectUrl)
 }
 
 /** Preserve only the server-bound member settings destination, never a model-supplied URL. */
-function publicSlackText(value: string, integrationsUrl?: string): string {
-  if (!integrationsUrl) return stripSlackLinks(value)
-  const path = new URL(integrationsUrl).pathname
-  const link = sourceLink({ url: integrationsUrl, title: 'Integrations' })
+function publicSlackText(value: string, connectUrl?: string): string {
+  if (!connectUrl) return stripSlackLinks(value)
+  const path = new URL(connectUrl).pathname
+  const link = sourceLink({ url: connectUrl, title: 'Integrations' })
   let text = ''
   let offset = 0
   for (const match of value.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
-    if (match[1] !== path && match[1] !== integrationsUrl) continue
+    if (match[1] !== path && match[1] !== connectUrl) continue
     text += stripSlackLinks(value.slice(offset, match.index)) + link
     offset = match.index + match[0].length
   }
@@ -112,7 +112,7 @@ interface AssistantStreamOptions {
   channel: string
   threadTs: string
   slackUserId: string
-  integrationsUrl?: string
+  connectUrl?: string
   controller: AbortController
   registry: ResolvedSecretTraceRegistry
   beforeDelivery: () => Promise<void>
@@ -308,7 +308,7 @@ export class SlackSearchAssistantStream {
       redactSensitiveContent(projection.value),
       complete,
       sources,
-      this.options.integrationsUrl
+      this.options.connectUrl
     )
   }
 

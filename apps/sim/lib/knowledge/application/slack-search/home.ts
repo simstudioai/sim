@@ -107,7 +107,7 @@ export const publishSlackSearchHome: OperationUseCase<
         user_id: job.event.userId,
         ...(job.event.viewHash ? { hash: job.event.viewHash } : {}),
         view: renderSlackSearchHome({
-          sourcesUrl: new URL(organizationRoutes(installation.organizationId).integrations, baseUrl)
+          sourcesUrl: new URL(organizationRoutes(installation.organizationId).connect, baseUrl)
             .href,
           viewKey: slackSearchHomeViewKey(
             principal.credentialId,

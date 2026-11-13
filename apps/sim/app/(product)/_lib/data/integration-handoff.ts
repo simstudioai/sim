@@ -67,7 +67,7 @@ export function useSavedSearchCredential(
 }
 
 /**
- * Where a Slack onboarding link stands on this organization's integrations page: unread, failed,
+ * Where a Slack onboarding link stands on this organization's Connect page: unread, failed,
  * belonging to another organization or not yet ready to connect here, or back in the Slack thread.
  */
 export function useSlackSearchHandoff(organizationId: string, token: string, userId: string) {

@@ -52,9 +52,9 @@ function routesFor(persona: Persona): WalkRoute[] {
     { name: 'search', path: `${org.search}?mode=search` },
     { name: 'search-empty-query', path: `${org.search}?mode=search&q=warranty` },
     { name: 'assistant', path: `${org.search}?mode=assistant` },
-    { name: 'integrations', path: org.integrations },
-    { name: 'integration-gmail', path: `${org.integrations}/gmail` },
-    { name: 'integration-gitlab', path: `${org.integrations}/gitlab` },
+    { name: 'integrations', path: org.connect },
+    { name: 'integration-gmail', path: `${org.connect}/gmail` },
+    { name: 'integration-gitlab', path: `${org.connect}/gitlab` },
     { name: 'generic-secrets', path: org.memberSecrets },
     { name: 'links', path: org.simLinks },
     { name: 'links-new', path: `${org.simLinks}?create=new-link` },
@@ -71,11 +71,11 @@ function routesFor(persona: Persona): WalkRoute[] {
   if (persona === CONNECTED)
     return [
       home,
-      { name: 'integrations', path: org.integrations },
-      { name: 'integration-gmail', path: `${org.integrations}/gmail` },
+      { name: 'integrations', path: org.connect },
+      { name: 'integration-gmail', path: `${org.connect}/gmail` },
       {
         name: 'tool-permissions',
-        path: `${org.integrations}/gmail?account=${GRANTS.gmail.credentialId}`,
+        path: `${org.connect}/gmail?account=${GRANTS.gmail.credentialId}`,
       },
     ]
   return shared

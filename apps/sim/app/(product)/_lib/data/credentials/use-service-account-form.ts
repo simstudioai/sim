@@ -304,7 +304,7 @@ interface UseServiceAccountFormOptions {
 
 /**
  * Adds a token-paste or client-credential service account from the credential picker, through the
- * same create mutation and server verification as the Integrations page. A grant choice (an app's
+ * same create mutation and server verification as Connect. A grant choice (an app's
  * auth method, or a token provider's client-credentials mode) shows only that grant's fields and
  * submits only those. `submit` resolves with the new credential selected,
  * or rejects with the provider's verification failure in readable terms.

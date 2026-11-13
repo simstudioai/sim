@@ -20,7 +20,7 @@ const SECTIONS: readonly (readonly [string, (page: Page) => Locator])[] = [
   ['/home', heading(/\S/)],
   ['/search', heading(/^Search /)],
   ['/chat', (page) => page.getByRole('main').getByRole('textbox').first()],
-  ['/integrations', heading('Integrations')],
+  ['/connect', heading('Connect')],
   ['/settings', heading('Preferences')],
   ['/settings/members', heading('Members')],
   ['/settings/links', heading('Links')],
@@ -62,7 +62,7 @@ for (const [from, to] of [
   [`${WORKSPACE}/settings/apikeys?from=mail`, `${WORKSPACE}/settings/api-keys?from=mail`],
   [
     `${WORKSPACE}/integrations?oauth=connected`,
-    liveRoute(`/integrations?oauth=connected&workspace=${WORKSPACE_ID}`),
+    liveRoute(`/connect?oauth=connected&workspace=${WORKSPACE_ID}`),
   ],
 ] as const) {
   test(`self-hosted, a saved ${from} reaches ${to} in one hop`, async ({ page }) => {

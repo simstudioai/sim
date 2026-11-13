@@ -15,7 +15,7 @@ interface SavedAccountModalProps {
 
 /**
  * The member's own key or app credentials for a saved Search account, added or replaced in place and
- * saved to their account, from a connection link, the Integrations page or Home.
+ * saved to their account, from a connection link, Connect or Home.
  */
 export function SavedAccountModal({
   organizationId,

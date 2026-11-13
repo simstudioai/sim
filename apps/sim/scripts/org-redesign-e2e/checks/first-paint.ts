@@ -92,7 +92,7 @@ export async function firstPaintChecks() {
     },
     {
       name: 'Integrations',
-      path: org.integrations,
+      path: org.connect,
       primary: (page: Page) => page.getByRole('link', { name: /^Gmail/ }),
       prefetched: [...PREFETCHED_ON_LAYOUT, ...PREFETCHED_INVENTORY, ...PREFETCHED_SECRET_SOURCE],
       // The directory gates its MCPs, Skills and Secrets by the chosen workspace's permission group.

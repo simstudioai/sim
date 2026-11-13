@@ -14,7 +14,7 @@ import {
   toOrganizationIntegrations,
   toToolPermissions,
 } from '@/app/(product)/_lib/data/integrations-model'
-import { integrationsWorkspaceParams } from '@/app/(product)/_lib/integrations/center-navigation'
+import { integrationsWorkspaceParams } from '@/app/(product)/_lib/integrations/connect-navigation'
 import type {
   OrganizationIntegration,
   ToolPermissionChange,
@@ -131,7 +131,7 @@ export function useToolPermissions(organizationId: string, credentialId: string)
 
 export function defaultIntegrationPaths(organizationId: string) {
   const routes = organizationRoutes(organizationId)
-  return { index: routes.integrations, memberSecrets: routes.memberSecrets }
+  return { index: routes.connect, memberSecrets: routes.memberSecrets }
 }
 
 /**
@@ -153,7 +153,7 @@ export function useIntegrationsView() {
 }
 
 /**
- * Reports a provider sign-in that returns to the Integrations page, once for the page: the
+ * Reports a provider sign-in that returns to Connect, once for the page: the
  * organization's own connections and the chosen workspace's.
  */
 export function useIntegrationsOAuthReturn(workspaceId: string | undefined) {

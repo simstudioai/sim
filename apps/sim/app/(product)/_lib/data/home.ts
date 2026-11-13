@@ -325,7 +325,7 @@ function firstNameOf(user: { name?: string | null; email?: string | null } | nul
 }
 
 /**
- * Home's view and actions. Every widget reads the same member inventory the Integrations page reads,
+ * Home's view and actions. Every widget reads the same member inventory Connect reads,
  * so the two cannot disagree on what is offered. A hidden widget reads nothing.
  * Until hydration the greeting, which needs the viewer's zone and clock, is empty.
  */

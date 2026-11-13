@@ -6,8 +6,8 @@ export function slackSearchOnboardingPath(token: string) {
 }
 
 /** Keeps Slack retry context on the existing source connection page. */
-export function slackSearchIntegrationsPath(organizationId: string, token: string) {
-  return `${organizationRoutes(organizationId).integrations}?${new URLSearchParams({ slack: token })}`
+export function slackSearchConnectPath(organizationId: string, token: string) {
+  return `${organizationRoutes(organizationId).connect}?${new URLSearchParams({ slack: token })}`
 }
 
 /** The destination is application-authored; model-generated links never enter onboarding. */

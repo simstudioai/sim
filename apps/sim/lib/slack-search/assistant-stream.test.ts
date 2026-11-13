@@ -63,10 +63,7 @@ function retrieval(
     },
   }
 }
-function setup(
-  deliverConnections = vi.fn().mockResolvedValue(undefined),
-  integrationsUrl?: string
-) {
+function setup(deliverConnections = vi.fn().mockResolvedValue(undefined), connectUrl?: string) {
   const controller = new AbortController()
   const beforeDelivery = vi.fn().mockResolvedValue(undefined)
   const beforeCleanup = vi.fn().mockResolvedValue(undefined)
@@ -84,7 +81,7 @@ function setup(
       channel: 'D1',
       threadTs: '1.1',
       slackUserId: 'U1',
-      integrationsUrl,
+      connectUrl,
       controller,
       registry,
       beforeDelivery,
@@ -409,21 +406,16 @@ describe('Slack tool progress', () => {
 
 describe('Slack Assistant delivery', () => {
   it('never accepts another organization, origin, or query in account connection links', () => {
-    const integrationsUrl = 'https://sim.example/o/org-1/integrations'
+    const connectUrl = 'https://sim.example/o/org-1/connect'
     for (const destination of [
-      '/o/org-2/integrations',
-      'https://sim.example/o/org-2/integrations',
-      'https://evil.example/o/org-1/integrations',
-      '//evil.example/o/org-1/integrations',
-      `${integrationsUrl}?redirect=https://evil.example`,
+      '/o/org-2/connect',
+      'https://sim.example/o/org-2/connect',
+      'https://evil.example/o/org-1/connect',
+      '//evil.example/o/org-1/connect',
+      `${connectUrl}?redirect=https://evil.example`,
     ]) {
       expect(
-        publicSlackAnswer(
-          `Open [Connected accounts](${destination}).`,
-          true,
-          new Map(),
-          integrationsUrl
-        )
+        publicSlackAnswer(`Open [Connected accounts](${destination}).`, true, new Map(), connectUrl)
       ).toBe('Open Connected accounts.')
     }
   })

@@ -58,7 +58,7 @@ describe('Slack commands', () => {
       input: { ...input, command: '/connect', text: 'slack' },
     })
     expect(result.text).toBe(
-      '<https://www.sim.ai/o/org/integrations?connectorType=slack|Connect your sources in Sim>'
+      '<https://www.sim.ai/o/org/connect?connectorType=slack|Connect your sources in Sim>'
     )
     expect(m.receive).not.toHaveBeenCalled()
   })

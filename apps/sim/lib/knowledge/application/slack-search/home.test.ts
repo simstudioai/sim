@@ -129,7 +129,7 @@ describe('static Home delivery', () => {
     )
     const { view } = mocks.publish.mock.calls[0][0].body
     expect(view.blocks).toHaveLength(3)
-    expect(view.blocks[2].elements[0].url).toBe('https://sim.test/o/org1/integrations')
+    expect(view.blocks[2].elements[0].url).toBe('https://sim.test/o/org1/connect')
   })
   it.each([
     { enabled: false },

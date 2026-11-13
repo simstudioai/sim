@@ -3,7 +3,7 @@ import { fixtureUrl } from '@/scripts/platform-e2e/routes'
 import { test } from '@/scripts/platform-e2e/test'
 
 test('credential Back returns to its directory origin with filters intact', async ({ page }) => {
-  await page.goto(fixtureUrl('/integrations?state=full&tab=credentials&q=Customer&order=desc'))
+  await page.goto(fixtureUrl('/connect?state=full&tab=credentials&q=Customer&order=desc'))
   const main = page.getByRole('main')
   await main.getByRole('link', { name: /^Customer operations service account / }).click()
   await expect(main.getByLabel('Credential ID', { exact: true })).toBeVisible()
@@ -28,7 +28,7 @@ test('manual secrets link to apps, start private and clear values across type ch
   page.on('request', (request) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push(request.url())
   })
-  await page.goto(fixtureUrl('/integrations/onepassword?state=full'))
+  await page.goto(fixtureUrl('/connect/onepassword?state=full'))
   const main = page.getByRole('main')
   const back = main
     .getByRole('navigation', { name: 'Back', exact: true })

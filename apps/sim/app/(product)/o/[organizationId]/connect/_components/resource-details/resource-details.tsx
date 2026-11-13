@@ -1,0 +1,194 @@
+'use client'
+
+import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Avatar } from '@sim/emcn/avatar'
+import { Button } from '@sim/emcn/button'
+import { DataTable, TableLabel } from '@sim/emcn/data-display'
+import { Icon } from '@sim/emcn/icon'
+import { OverflowText } from '@sim/emcn/overflow-text'
+import { InlineNotice } from '@sim/emcn/status'
+import { Tabs } from '@sim/emcn/tabs'
+import { getErrorMessage } from '@sim/utils/errors'
+import { useQueryStates } from 'nuqs'
+import {
+  DirectoryBack,
+  DirectorySubject,
+} from '@/app/(product)/_components/resource-directory/resource-directory'
+import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
+import type {
+  ConnectData,
+  IntegrationResource,
+} from '@/app/(product)/_lib/integrations/connect-model'
+import { resourceDetailParams } from '@/app/(product)/_lib/integrations/connect-navigation'
+import styles from '@/app/(product)/o/[organizationId]/connect/_components/resource-details/resource-details.module.css'
+import {
+  ResourceAccessFields,
+  ResourceFields,
+  useResourceDraft,
+} from '@/app/(product)/o/[organizationId]/connect/_components/resource-fields'
+
+interface ResourceDetailsProps {
+  kind: 'skill' | 'mcp'
+  resource?: Exclude<IntegrationResource, { kind: 'credential' }>
+  data: ConnectData
+  backHref: string
+  onBack: () => void
+  onSave: (resource: IntegrationResource) => void
+  onDelete: (id: string) => void
+}
+
+export function ResourceDetails({
+  kind,
+  resource,
+  data,
+  backHref,
+  onBack,
+  onSave,
+  onDelete,
+}: ResourceDetailsProps) {
+  const editor = useResourceDraft({ kind, data, resource })
+  const [view, setView] = useQueryStates(resourceDetailParams)
+  const [error, setError] = useState<string>()
+  const [deleting, setDeleting] = useState(false)
+  const noun = kind === 'skill' ? 'skill' : 'MCP server'
+  const owner = resource?.owner ?? data.viewer
+  const people = [
+    owner,
+    ...data.people.filter(
+      (person) =>
+        editor.draft.scope === 'shared' &&
+        person.id !== owner.id &&
+        editor.draft.people.includes(person.id)
+    ),
+  ]
+  function discard() {
+    editor.reset()
+    setError(undefined)
+  }
+  const { guardBack } = useSettingsUnsavedGuard({ isDirty: editor.dirty, onDiscard: discard })
+  function save() {
+    try {
+      const next = editor.value()
+      onSave(next)
+      editor.setDraft({
+        ...editor.draft,
+        name: next.name,
+        description: next.description,
+        ...(next.kind === 'skill' ? { instructions: next.instructions } : { url: next.url }),
+      })
+      editor.setToken('')
+      setError(undefined)
+    } catch (failure) {
+      setError(getErrorMessage(failure, 'Could not save this resource.'))
+    }
+  }
+  return (
+    <>
+      <DirectoryBack
+        href={backHref}
+        onNavigate={(event) => {
+          event.preventDefault()
+          guardBack(onBack)
+        }}
+      />
+      <DirectorySubject
+        leading={<Icon name={kind === 'skill' ? 'I044' : 'I126'} />}
+        title={resource?.name ?? (kind === 'skill' ? 'Create skill' : 'Connect MCP')}
+        detail={resource?.description}
+        actions={
+          editor.editable ? (
+            <>
+              {resource && (
+                <Button variant='destructive' onClick={() => setDeleting(true)}>
+                  Delete
+                </Button>
+              )}
+              <Button
+                variant='outline'
+                disabled={Boolean(resource && !editor.dirty)}
+                onClick={save}
+              >
+                {resource ? 'Save' : kind === 'skill' ? 'Create skill' : 'Connect'}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+      <Tabs
+        label={`${kind === 'skill' ? 'Skill' : 'MCP'} details`}
+        current={view.resourceTab}
+        onSelect={(resourceTab) => {
+          if (resourceTab === 'details' || resourceTab === 'access') void setView({ resourceTab })
+        }}
+        items={[
+          {
+            id: 'details',
+            label: 'Details',
+            content: (
+              <div className={styles.fields}>
+                <ResourceFields kind={kind} editor={editor} />
+              </div>
+            ),
+          },
+          {
+            id: 'access',
+            label: 'Access',
+            content: (
+              <div className={styles.access}>
+                <div className={styles.fields}>
+                  <ResourceAccessFields editor={editor} data={data} resource={resource} />
+                </div>
+                <DataTable
+                  title='People with access'
+                  titleHidden
+                  empty='No people with access yet'
+                  columns={[
+                    { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
+                    { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+                  ]}
+                  rows={people.map((person) => ({
+                    id: person.id,
+                    values: { name: person.name, email: person.email },
+                    cells: {
+                      name: (
+                        <TableLabel
+                          leading={<Avatar name={person.name} src={person.src} size='inline' />}
+                          compactDetail={person.email ?? '—'}
+                        >
+                          {person.name}
+                        </TableLabel>
+                      ),
+                      email: (
+                        <span className={styles.email}>
+                          <OverflowText text={person.email ?? '—'}>
+                            {person.email ?? '—'}
+                          </OverflowText>
+                        </span>
+                      ),
+                    },
+                  }))}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+      {error && <InlineNotice intent='danger' message={error} />}
+      {deleting && resource && (
+        <AlertDialog
+          target={deleting}
+          onClose={() => setDeleting(false)}
+          title={`Delete ${resource.name}`}
+          description={`This removes the ${noun} from your integrations.`}
+          confirmLabel='Delete'
+          pendingLabel='Deleting…'
+          onConfirm={() => {
+            onDelete(resource.id)
+            onBack()
+          }}
+        />
+      )}
+    </>
+  )
+}

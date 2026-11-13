@@ -116,7 +116,7 @@ const SETTINGS_REDIRECTS: readonly SettingsRedirect[] = [
   {
     legacy: 'settings/integrations',
     target: ({ organizationId, workspaceId }, query) =>
-      withQuery(organizationRoutes(organizationId).integrations, inWorkspace(query, workspaceId)),
+      withQuery(organizationRoutes(organizationId).connect, inWorkspace(query, workspaceId)),
   },
   {
     legacy: 'settings/skills',
@@ -129,10 +129,7 @@ const SETTINGS_REDIRECTS: readonly SettingsRedirect[] = [
       const search = new URLSearchParams({ tab: 'mcps' })
       const server = query.get('mcpServerId')
       if (server) search.set('resource', server)
-      return withQuery(
-        organizationRoutes(organizationId).integrations,
-        inWorkspace(search, workspaceId)
-      )
+      return withQuery(organizationRoutes(organizationId).connect, inWorkspace(search, workspaceId))
     },
   },
 ]
@@ -163,7 +160,7 @@ function inWorkspace(query: URLSearchParams, workspaceId: string): URLSearchPara
 function skillsUrl(organizationId: string, workspaceId: string, resource: string | null): string {
   const query = new URLSearchParams({ tab: 'skills', workspace: workspaceId })
   if (resource) query.set('resource', resource)
-  return withQuery(organizationRoutes(organizationId).integrations, query)
+  return withQuery(organizationRoutes(organizationId).connect, query)
 }
 
 /**
@@ -186,7 +183,7 @@ export function mapLegacyWorkspaceUrl({
     return skillsUrl(organizationId, workspaceId, query.get('skillId'))
   if (head === 'skills' && rest.length === 1) return skillsUrl(organizationId, workspaceId, rest[0])
   if (head === 'integrations' && rest.length === 0)
-    return withQuery(routes.integrations, inWorkspace(query, workspaceId))
+    return withQuery(routes.connect, inWorkspace(query, workspaceId))
   if (head === 'integrations' && rest.length === 2 && rest[0] === 'connected')
     return withQuery(routes.account(rest[1]), inWorkspace(query, workspaceId))
   if (head === 'integrations' && rest.length === 1)

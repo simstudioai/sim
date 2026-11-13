@@ -682,7 +682,7 @@ describe('authorized live retrieval', () => {
     expect(result.retrieval.status).toBe('partial')
     expect(result.live?.accounts).toEqual([])
     expect(result.live?.guidance).toMatch(
-      /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/o\/workspace-org\/integrations,/
+      /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/o\/workspace-org\/connect,/
     )
   })
   it('names the filtered source when only other sources are connected', async () => {

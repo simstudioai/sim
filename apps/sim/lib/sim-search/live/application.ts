@@ -464,7 +464,7 @@ function nothingSearchedGuidance(
   source: string | undefined,
   hasOtherAccounts: boolean
 ): string {
-  const connect = new URL(organizationRoutes(organizationId).integrations, getBaseUrl()).href
+  const connect = new URL(organizationRoutes(organizationId).connect, getBaseUrl()).href
   return source && hasOtherAccounts
     ? `Nothing was searched: you have no connected ${source} account here. Connect one at ${connect}, or search without the source filter.`
     : `Nothing was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`

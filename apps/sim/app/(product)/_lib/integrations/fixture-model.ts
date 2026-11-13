@@ -1,4 +1,4 @@
-import { integrationCenterHref } from '@/app/(product)/_lib/integrations/center-navigation'
+import { connectHref } from '@/app/(product)/_lib/integrations/connect-navigation'
 import type {
   CredentialToolPermissions,
   IntegrationCredential,
@@ -53,5 +53,5 @@ export function memberIntegrationHref(
   search: URLSearchParams,
   query = search.get('q')
 ) {
-  return integrationCenterHref(platformHref(path, search), search, query)
+  return connectHref(platformHref(path, search), search, query)
 }

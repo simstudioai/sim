@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Which workspace an organization's Integrations page lists. Failure modes: an external
+ * Which workspace an organization's Connect page lists. Failure modes: an external
  * collaborator on another team's workspace, sent here from `/workspace/<id>/integrations` (the
  * workspace opens in their own organization's shell), silently switched to their first workspace
  * because the page kept only workspaces the organization owns; and a workspace that does not open in

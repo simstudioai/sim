@@ -94,8 +94,8 @@ describe('Integrations for every organization', () => {
   const enterprise = { memberScoped: true, connectedAccountsAvailable: true }
 
   it('lists Integrations (Connect) for every organization, and Search for none (brief L489)', () => {
-    expect(navigation(personal)).toContain('integrations')
-    expect(navigation(enterprise)).toContain('integrations')
+    expect(navigation(personal)).toContain('connect')
+    expect(navigation(enterprise)).toContain('connect')
     expect(navigation(personal)).not.toContain('search')
     expect(navigation(enterprise)).not.toContain('search')
   })

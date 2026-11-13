@@ -165,7 +165,7 @@ const content =
     <CredentialGroupCompletionHandoff
       completionId={params.get('completionId')!}
       failure={failure}
-      returnHref={params.has('organizationId') ? '/o/fixture-organization/integrations' : undefined}
+      returnHref={params.has('organizationId') ? '/o/fixture-organization/connect' : undefined}
     />
   ) : location.pathname === '/desktop/connect' ? (
     <BrowserLauncher />

@@ -10,10 +10,10 @@ export function platformDestinations(scope: SurfaceScope) {
     { id: 'home', label: 'Home', icon: 'I104', value: surfaceHref(scope, '/home') },
     { id: 'settings', label: 'Settings', icon: 'I116', value: surfaceHref(scope, '/settings') },
     {
-      id: 'integrations',
+      id: 'connect',
       label: 'Connect',
       icon: 'I070',
-      value: surfaceHref(scope, '/integrations'),
+      value: surfaceHref(scope, '/connect'),
     },
   ] as const
 }

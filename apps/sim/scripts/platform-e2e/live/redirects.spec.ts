@@ -43,18 +43,20 @@ for (const [from, to] of REDIRECTS) {
 const QUERY_REDIRECTS: readonly (readonly [string, string])[] = [
   [
     `${WORKSPACE}/integrations?provider=google-email&oauth=connected`,
-    liveRoute(`/integrations?provider=google-email&oauth=connected&workspace=${WORKSPACE_ID}`),
+    liveRoute(`/connect?provider=google-email&oauth=connected&workspace=${WORKSPACE_ID}`),
   ],
   [
     `${WORKSPACE}/integrations/connected/platform-live-grant-gmail?oauth=success`,
     liveRoute(
-      `/integrations/accounts/platform-live-grant-gmail?oauth=success&workspace=${WORKSPACE_ID}`
+      `/connect/accounts/platform-live-grant-gmail?oauth=success&workspace=${WORKSPACE_ID}`
     ),
   ],
+  // Connect was the organization's Integrations page (docs/platform-brief.md L353–355).
+  [liveRoute('/integrations/gmail?account=a1'), liveRoute('/connect/gmail?account=a1')],
   [`${WORKSPACE}/chat/${SEEDED_CHAT}?resource=r1`, liveRoute(`/chat/${SEEDED_CHAT}?resource=r1`)],
   [
     `${WORKSPACE}/skills?skillId=skill-1`,
-    liveRoute(`/integrations?tab=skills&workspace=${WORKSPACE_ID}&resource=skill-1`),
+    liveRoute(`/connect?tab=skills&workspace=${WORKSPACE_ID}&resource=skill-1`),
   ],
   [`${WORKSPACE}/settings/apikeys?from=mail`, `${WORKSPACE}/settings/api-keys?from=mail`],
   [

@@ -1,4 +1,4 @@
-import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 

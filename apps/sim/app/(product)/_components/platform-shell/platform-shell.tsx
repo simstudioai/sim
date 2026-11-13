@@ -68,11 +68,11 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
   /** An agent chat opens under `/chat`, an assistant chat under Search. */
   const activeChat = /^\/(?:search\/)?chat\/([^/]+)/.exec(surfacePath)?.[1]
   const home = surfacePath === '/home'
-  const integrations = surfacePath === '/integrations' || surfacePath.startsWith('/integrations/')
+  const connect = surfacePath === '/connect' || surfacePath.startsWith('/connect/')
   const people = surfacePath === '/people' || surfacePath.startsWith('/people/')
   const searchPage = surfacePath === '/search' || surfacePath.startsWith('/search/')
   const workspace = data?.workspaces.find((item) => item.id === location?.id)
-  const scrollingPage = home || integrations || Boolean(location && !location.detail)
+  const scrollingPage = home || connect || Boolean(location && !location.detail)
   const chats = orderSidebarItems(
     liveActions ? (data?.chats ?? []) : session.chats,
     chatOrder,
@@ -95,7 +95,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
         ? chatTitle || 'New chat'
         : searchPage
           ? chatTitle || search.get('q') || 'Search'
-          : integrations
+          : connect
             ? 'Connect'
             : people
               ? 'People'
@@ -227,10 +227,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
                 {children}
               </div>
             ) : scrollingPage ? (
-              <ScrollArea
-                key={pathname}
-                label={home ? 'Home dashboard' : 'Organization integrations'}
-              >
+              <ScrollArea key={pathname} label={home ? 'Home dashboard' : 'Connect'}>
                 <div className={styles.pageContent}>{children}</div>
               </ScrollArea>
             ) : (

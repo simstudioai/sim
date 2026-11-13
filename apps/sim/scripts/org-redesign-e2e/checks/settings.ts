@@ -435,7 +435,7 @@ export async function settingsChecks() {
   await check('Back from Settings returns to the remembered page', async () => {
     await withSession(MEMBER, async ({ page }) => {
       // Links is itself a Settings section, so Settings is entered from Integrations.
-      await page.goto(url(org.integrations))
+      await page.goto(url(org.connect))
       await accountChip(page, MEMBER.name).click()
       await dialog(page, 'Account menu')
         .getByRole('button', { name: 'Settings', exact: true })
@@ -447,7 +447,7 @@ export async function settingsChecks() {
       )
       await expect(settingsLocation(page)).toContainText('Preferences')
       await sidebar(page).getByRole('button', { name: 'Back to app', exact: true }).click()
-      await expect(page).toHaveURL(url(org.integrations))
+      await expect(page).toHaveURL(url(org.connect))
     })
   })
   await check(

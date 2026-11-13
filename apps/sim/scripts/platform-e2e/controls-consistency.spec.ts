@@ -6,7 +6,7 @@ for (const theme of ['light', 'dark']) {
   test(`disabled menu commands keep their paint and cannot remove protected access in ${theme}`, async ({
     page,
   }) => {
-    await page.goto(fixtureUrl(`/integrations/gmail?state=full&theme=${theme}`))
+    await page.goto(fixtureUrl(`/connect/gmail?state=full&theme=${theme}`))
     const main = page.getByRole('main')
     await main.getByRole('button', { name: /^Customer operations service account / }).click()
     await main.getByRole('tab', { name: 'Access', exact: true }).click()
@@ -51,7 +51,7 @@ for (const theme of ['light', 'dark']) {
   test(`secret reveal stays inset and app choices dismiss without reopening in ${theme}`, async ({
     page,
   }) => {
-    await page.goto(fixtureUrl(`/integrations?tab=credentials&state=full&theme=${theme}`))
+    await page.goto(fixtureUrl(`/connect?tab=credentials&state=full&theme=${theme}`))
     await page.getByRole('button', { name: 'Create credential', exact: true }).click()
     const modal = page.getByRole('dialog', { name: 'Create credential', exact: true })
     const value = modal.getByLabel('Value', { exact: true })
@@ -105,7 +105,7 @@ test.describe('searchable picker dismissal', () => {
       for (const surface of ['page', 'modal']) {
         await page.goto(
           fixtureUrl(
-            `/integrations${surface === 'page' ? '?tab=skills&' : '/fireflies?'}state=full&theme=${theme}`
+            `/connect${surface === 'page' ? '?tab=skills&' : '/fireflies?'}state=full&theme=${theme}`
           )
         )
         if (surface === 'page') {

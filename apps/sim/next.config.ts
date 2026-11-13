@@ -534,7 +534,13 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/o/:organizationId/skills',
-        destination: '/o/:organizationId/integrations?tab=skills',
+        destination: '/o/:organizationId/connect?tab=skills',
+        permanent: true,
+      },
+      /** The organization's Integrations page is Connect (docs/platform-brief.md L353–355). */
+      {
+        source: '/o/:organizationId/integrations/:path*',
+        destination: '/o/:organizationId/connect/:path*',
         permanent: true,
       },
       {

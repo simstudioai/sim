@@ -50,7 +50,7 @@ export async function integrationChecks() {
   section('3 Integrations')
   await check('title, search, and every approved provider, with no Microsoft row', async () => {
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(org.integrations))
+      await page.goto(url(org.connect))
       await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible()
       await expect(appSearch(page)).toBeVisible()
       for (const name of [
@@ -77,7 +77,7 @@ export async function integrationChecks() {
     'search filters by name and is kept in the URL through a detail and back',
     async () => {
       await withSession(MEMBER, async ({ page }) => {
-        await page.goto(url(org.integrations))
+        await page.goto(url(org.connect))
         await appSearch(page).fill('jira')
         await expect(page).toHaveURL((address) => address.searchParams.get('q') === 'jira')
         const jira = page.getByRole('link', { name: /^Jira/ })
@@ -87,8 +87,7 @@ export async function integrationChecks() {
         await expect(page).toHaveURL((address) => address.pathname === org.integration('jira'))
         await backToIntegrations(page).click()
         await expect(page).toHaveURL(
-          (address) =>
-            address.pathname === org.integrations && address.searchParams.get('q') === 'jira'
+          (address) => address.pathname === org.connect && address.searchParams.get('q') === 'jira'
         )
         await expect(appSearch(page)).toHaveValue('jira')
         await appSearch(page).fill('zzzz-nothing')
@@ -100,7 +99,7 @@ export async function integrationChecks() {
     'the document carries referrer no-referrer, which protects the Slack token',
     async () => {
       await withSession(MEMBER, async ({ page }) => {
-        for (const path of [org.integrations, org.integration('gmail')]) {
+        for (const path of [org.connect, org.integration('gmail')]) {
           const response = await page.goto(url(path))
           const header = response?.headers()['referrer-policy']
           const meta = await page
@@ -117,7 +116,7 @@ export async function integrationChecks() {
   )
   await check('legacy ?integration= links reach the detail with their account', async () => {
     await withSession(CONNECTED, async ({ page }) => {
-      await page.goto(url(`${org.integrations}?integration=source:gmail&q=g`))
+      await page.goto(url(`${org.connect}?integration=source:gmail&q=g`))
       await expect(page).toHaveURL(
         (address) =>
           address.pathname === org.integration('gmail') && address.searchParams.get('q') === 'g'
@@ -166,7 +165,7 @@ export async function integrationChecks() {
     'a connected account: listed first, shown on its detail, with Reconnect and Disconnect',
     async () => {
       await withSession(CONNECTED, async ({ page }) => {
-        await page.goto(url(org.integrations))
+        await page.goto(url(org.connect))
         // evaluateAll does not wait, so read the order only once the directory has painted.
         await expect(
           page.getByRole('main').getByRole('region', { name: 'Available', exact: true })
@@ -279,9 +278,7 @@ export async function integrationChecks() {
   await check('a connection deep link shows its request', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(
-        url(
-          `${org.integrations}?connectorType=gmail&provider=gmail&connectionMode=live&optionId=gmail`
-        )
+        url(`${org.connect}?connectorType=gmail&provider=gmail&connectionMode=live&optionId=gmail`)
       )
       await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible()
       await expect(page.getByText('Connect Gmail', { exact: true })).toBeVisible()
@@ -294,7 +291,7 @@ export async function integrationChecks() {
       const retry = (page: Page) => page.getByRole('button', { name: 'Retry', exact: true }).first()
       await withSession(MEMBER, async ({ page }) => {
         await withTableHidden('credential_group', async (restore) => {
-          await page.goto(url(org.integrations))
+          await page.goto(url(org.connect))
           await expect(page.getByText('Could not load your connections')).toBeVisible({
             timeout: 40_000,
           })
@@ -305,7 +302,7 @@ export async function integrationChecks() {
       })
       await withSession(MEMBER, async ({ page }) => {
         await withTableHidden('organization_search_integration', async (restore) => {
-          await page.goto(url(org.integrations))
+          await page.goto(url(org.connect))
           await expect(page.getByText('Could not load Search connections')).toBeVisible({
             timeout: 40_000,
           })
@@ -385,7 +382,7 @@ export async function integrationChecks() {
       await page.goto(url(accountPermissionsPath('gmail', GRANTS.gmail.credentialId)))
       await expect(page.getByRole('region', { name: 'Tool permissions' })).toBeVisible()
       // The legacy account address, which saved links and notifications still carry.
-      await page.goto(url(`${org.integrations}/accounts/${GRANTS.gmail.credentialId}`))
+      await page.goto(url(`${org.connect}/accounts/${GRANTS.gmail.credentialId}`))
       await expect(page.getByRole('region', { name: 'Tool permissions' })).toBeVisible()
     })
   })
@@ -393,7 +390,7 @@ export async function integrationChecks() {
   section('3 Generic Secrets')
   await check('member mode opens the personal editor and keeps q on the way back', async () => {
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(`${org.integrations}?tab=credentials&q=secret`))
+      await page.goto(url(`${org.connect}?tab=credentials&q=secret`))
       const row = page
         .getByRole('region', { name: 'Personal', exact: true })
         .getByRole('link')
@@ -408,15 +405,14 @@ export async function integrationChecks() {
       await expect(page.getByText('This integration is no longer available.')).toHaveCount(0)
       await backToIntegrations(page).click()
       await expect(page).toHaveURL(
-        (address) =>
-          address.pathname === org.integrations && address.searchParams.get('q') === 'secret'
+        (address) => address.pathname === org.connect && address.searchParams.get('q') === 'secret'
       )
     })
   })
   await check('organization mode lists a read-only view under the organization', async () => {
     await sql`update organization_secret_source set mode = 'organization' where organization_id = ${ORGANIZATION_ID}`
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(`${org.integrations}?tab=credentials&q=secret`))
+      await page.goto(url(`${org.connect}?tab=credentials&q=secret`))
       // The chosen workspace's own Secrets lists under Shared too; this is the organization's.
       const row = page
         .getByRole('region', { name: 'Shared', exact: true })

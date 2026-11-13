@@ -1,7 +1,7 @@
 import 'server-only'
 import type { Scenario } from '@/app/(product)/_fixtures'
 import { integrationCatalog } from '@/app/(product)/_lib/integrations/catalog.generated'
-import type { IntegrationCenterData } from '@/app/(product)/_lib/integrations/center-model'
+import type { ConnectData } from '@/app/(product)/_lib/integrations/connect-model'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import type {
   AccountMethod,
@@ -63,7 +63,7 @@ const full: Record<string, Connection> = {
 
 export function memberIntegrations(
   scenario: Scenario,
-  center: IntegrationCenterData
+  center: ConnectData
 ): OrganizationIntegration[] {
   if (scenario === 'empty') return []
   const selected: Record<string, Connection> =
@@ -169,7 +169,7 @@ function credentialExamples(
   appId: string,
   account: IntegrationAccount | null,
   scenario: Scenario,
-  { viewer, people }: IntegrationCenterData
+  { viewer, people }: ConnectData
 ): IntegrationCredential[] {
   const member = (id: string, role: 'admin' | 'member', inherited = false) => {
     const person = people.find((entry) => entry.id === id)

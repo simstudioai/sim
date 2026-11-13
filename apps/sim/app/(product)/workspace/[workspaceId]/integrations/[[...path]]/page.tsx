@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { resolvePlatformMode } from '@/app/(product)/_lib/data/mode'
 
 /**
- * A workspace's integrations moved to its organization's integration center. Fixture servers have
+ * A workspace's integrations moved to its organization's Connect page. Fixture servers have
  * no workspace to resolve.
  */
 export default async function Page({

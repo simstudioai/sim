@@ -98,21 +98,18 @@ export async function loadIntegrationsData(
   scenario: Scenario,
   secrets?: string | string[]
 ): Promise<IntegrationsData> {
-  const [{ memberIntegrations }, { memberSecretSource }, { integrationCenterData }] =
-    await Promise.all([
-      import('@/app/(product)/_fixtures/integration-data'),
-      import('@/app/(product)/_fixtures/member-secret-source'),
-      import('@/app/(product)/_fixtures/integration-center-data'),
-    ])
+  const [{ memberIntegrations }, { memberSecretSource }, { connectData }] = await Promise.all([
+    import('@/app/(product)/_fixtures/integration-data'),
+    import('@/app/(product)/_fixtures/member-secret-source'),
+    import('@/app/(product)/_fixtures/connect-data'),
+  ])
   return {
-    integrations: memberIntegrations(scenario, integrationCenterData(scenario)),
+    integrations: memberIntegrations(scenario, connectData(scenario)),
     genericSecrets: memberSecretSource(scenario, secrets),
   }
 }
-export async function loadIntegrationCenterData(scenario: Scenario) {
-  return (await import('@/app/(product)/_fixtures/integration-center-data')).integrationCenterData(
-    scenario
-  )
+export async function loadConnectData(scenario: Scenario) {
+  return (await import('@/app/(product)/_fixtures/connect-data')).connectData(scenario)
 }
 export async function loadIntegrationCatalogEntry(scenario: Scenario, providerId?: string) {
   if (scenario === 'empty' || !providerId) return null

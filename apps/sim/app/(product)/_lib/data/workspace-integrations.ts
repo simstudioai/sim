@@ -32,7 +32,7 @@ interface IntegrationsWorkspace {
 }
 
 /**
- * The viewer's workspaces whose credentials this organization's Integrations page manages: those
+ * The viewer's workspaces whose credentials this organization's Connect page manages: those
  * that open in this organization's shell. That is the organization's own, and any the viewer reaches
  * from outside it (organization-less ones, a guest's, an external collaborator's on another team's
  * workspace), which open in their landing organization, as `/workspace/<id>` URLs do. Most recently
@@ -140,12 +140,12 @@ export async function resolveIntegrationsSection(
     const providerId = await readCredentialProvider(legacyAccount, workspace.id)
     const app = providerId && apps.find((item) => item.credentialProviders.includes(providerId))
     return app
-      ? { kind: 'redirect', href: integrationsPath(organization, app.id, searchParams) }
+      ? { kind: 'redirect', href: connectPath(organization, app.id, searchParams) }
       : { kind: 'notFound' }
   }
   const detail = section ? findWorkspaceApp(apps, section) : undefined
   if (detail && section !== detail.id)
-    return { kind: 'redirect', href: integrationsPath(organization, detail.id, searchParams) }
+    return { kind: 'redirect', href: connectPath(organization, detail.id, searchParams) }
   // A member integration is read in the browser, so only an organization without one can tell here.
   if (section && !detail && !member) return { kind: 'notFound' }
   return {
@@ -179,8 +179,8 @@ async function readCredentialProvider(credentialId: string, workspaceId: string)
   }
 }
 
-/** An Integrations page with the query it was asked for. */
-function integrationsPath(
+/** A Connect page with the query it was asked for. */
+function connectPath(
   organization: PlatformOrganization,
   section: string | undefined,
   searchParams: SearchParams
@@ -191,7 +191,7 @@ function integrationsPath(
       query.append(key, item)
   const path = surfaceHref(
     organization,
-    section ? `/integrations/${encodeURIComponent(section)}` : '/integrations'
+    section ? `/connect/${encodeURIComponent(section)}` : '/connect'
   )
   return query.size ? `${path}?${query}` : path
 }

@@ -110,12 +110,7 @@ export async function blastRadiusChecks() {
           ADMIN,
           async (session) => {
             const { page } = session
-            for (const path of [
-              org.simLinks,
-              org.integrations,
-              `${org.search}?mode=search`,
-              org.home,
-            ]) {
+            for (const path of [org.simLinks, org.connect, `${org.search}?mode=search`, org.home]) {
               await page.goto(url(path))
               await session.settle()
             }

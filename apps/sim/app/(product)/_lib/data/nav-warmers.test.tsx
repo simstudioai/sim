@@ -84,7 +84,7 @@ afterEach(() => {
 describe('warming a nav row', () => {
   it('reads nothing for a pointer passing over', async () => {
     const warmers = renderWarmers()
-    warmers.schedule('integrations')
+    warmers.schedule('connect')
     warmers.cancel()
     await settleDwell()
     expect(reads).toEqual([])
@@ -93,7 +93,7 @@ describe('warming a nav row', () => {
   it('leaves alone what the viewer’s page would refuse', async () => {
     surface.viewer.canConnectSearchIntegrations = false
     const warmers = renderWarmers()
-    for (const destination of ['integrations', 'people']) {
+    for (const destination of ['connect', 'people']) {
       warmers.schedule(destination)
       await settleDwell()
     }

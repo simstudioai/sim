@@ -9,7 +9,7 @@ import {
   toIntegrationPeople,
   toIntegrationPerson,
 } from '@/app/(product)/_lib/data/integration-credentials-model'
-import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import { canShareCredential } from '@/app/(product)/_lib/integrations/credential-access'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import {

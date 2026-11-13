@@ -53,18 +53,19 @@ export function organizationRoutes(organizationId: string) {
     home: `${root}/home`,
     search: `${root}/search`,
     searchChat: (chatId: string) => `${root}/search/chat/${encodeURIComponent(chatId)}`,
-    integrations: `${root}/integrations`,
-    integration: (providerId: string) => `${root}/integrations/${encodeURIComponent(providerId)}`,
+    /** Connect (docs/platform-brief.md L353–355): apps, skills, MCPs and credentials. */
+    connect: `${root}/connect`,
+    integration: (providerId: string) => `${root}/connect/${encodeURIComponent(providerId)}`,
     /** A connected account's own page: its tool permissions. */
     account: (credentialId: string) =>
-      `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
+      `${root}/connect/accounts/${encodeURIComponent(credentialId)}`,
     accessRequests: `${root}/access-requests`,
-    memberSecrets: `${root}/integrations/secrets`,
+    memberSecrets: `${root}/connect/secrets`,
     simLinks: `${root}/settings/links`,
     people: `${root}/people`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
     organizationSecrets: `${root}/settings/integrations/secrets`,
-    skills: `${root}/integrations?tab=skills`,
+    skills: `${root}/connect?tab=skills`,
     settings: `${root}/settings`,
     searchProvider: (connectorType: string) =>
       `${root}/settings/integrations/providers/${encodeURIComponent(connectorType)}`,

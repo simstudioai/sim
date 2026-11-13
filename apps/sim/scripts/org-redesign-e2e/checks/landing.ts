@@ -119,7 +119,7 @@ export async function landingChecks() {
       for (const path of [
         org.home,
         org.simLinks,
-        `${org.integrations}?connectorType=gmail&provider=gmail&connectionMode=live&optionId=gmail`,
+        `${org.connect}?connectorType=gmail&provider=gmail&connectionMode=live&optionId=gmail`,
       ]) {
         await page.goto(url(path))
         await expect(page).toHaveURL((address) => address.pathname === '/login')
@@ -181,9 +181,9 @@ export async function landingChecks() {
       await withSession(MEMBER, async ({ page }) => {
         await page.goto(url(org.people))
         await expectPageNotFound(page)
-        await page.goto(url(`${org.integrations}?connectorType=not-a-connector`))
+        await page.goto(url(`${org.connect}?connectorType=not-a-connector`))
         await expectPageNotFound(page)
-        await page.goto(url(`${org.integrations}?slack=!!`))
+        await page.goto(url(`${org.connect}?slack=!!`))
         await expectPageNotFound(page)
       })
     },
@@ -191,8 +191,8 @@ export async function landingChecks() {
       // The flag-off page and the two malformed queries this check opens.
       allow: [
         refused(404, 'GET', org.people),
-        refused(404, 'GET', `${org.integrations}?connectorType=not-a-connector`),
-        refused(404, 'GET', `${org.integrations}?slack=!!`),
+        refused(404, 'GET', `${org.connect}?connectorType=not-a-connector`),
+        refused(404, 'GET', `${org.connect}?slack=!!`),
       ],
     }
   )

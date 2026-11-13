@@ -1,4 +1,4 @@
-import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import type { ToolPolicy } from '@/app/(product)/_lib/shared/integrations'
 
 /** An account's Assistant tool policies: a default per kind and each tool's override. */

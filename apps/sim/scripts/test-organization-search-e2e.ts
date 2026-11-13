@@ -646,7 +646,7 @@ try {
       await expect(page.getByText('Search found no results.', { exact: true })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Connect apps' })).toHaveAttribute(
         'href',
-        routes.integrations
+        routes.connect
       )
       await expect(page).toHaveURL(
         (url) => url.pathname === routes.search && url.searchParams.get('q') === 'Launch notes'

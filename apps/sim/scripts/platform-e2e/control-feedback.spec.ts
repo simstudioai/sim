@@ -221,7 +221,7 @@ for (const theme of ['light', 'dark']) {
         .getByRole('button', { name: 'Cancel', exact: true })
         .click()
 
-      await page.goto(fixtureUrl(`/integrations/gmail?state=full&theme=${theme}`))
+      await page.goto(fixtureUrl(`/connect/gmail?state=full&theme=${theme}`))
       const main = page.getByRole('main')
       await main.getByRole('button', { name: /^Customer operations service account / }).click()
       const disconnect = main.getByRole('button', { name: 'Disconnect', exact: true })

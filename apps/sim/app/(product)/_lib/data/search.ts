@@ -113,7 +113,7 @@ function useSearchResults({
     empty: status === 'ready' && data?.retrieval.status === 'complete' && documents.length === 0,
     noApps:
       !isFetching && data?.live && accounts.length === 0
-        ? { href: organizationRoutes(organization.organization.id).integrations }
+        ? { href: organizationRoutes(organization.organization.id).connect }
         : undefined,
     someAppsUnavailable: accounts.some((account) =>
       ['unavailable', 'timeout', 'rate_limited', 'reconnect'].includes(account.status)

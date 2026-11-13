@@ -28,7 +28,7 @@ export default async function CredentialGroupCompletePage({
     oauth === undefined ? undefined : isCredentialGroupOAuthFailure(oauth) ? oauth : 'failed'
   const returnHref =
     typeof organizationId === 'string' && organizationId.length > 0 && organizationId.length <= 128
-      ? organizationRoutes(encodeURIComponent(organizationId)).integrations
+      ? organizationRoutes(encodeURIComponent(organizationId)).connect
       : undefined
   const error = failure ? CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure] : undefined
   return (

@@ -90,7 +90,7 @@ test('a workspace opens beside the organization sidebar, which stays as it is', 
 test('workspace tabs share the Connect heading, tab row and control positions', async ({
   page,
 }) => {
-  await page.goto(fixtureUrl('/integrations?state=full'))
+  await page.goto(fixtureUrl('/connect?state=full'))
   const reference = {
     heading: await box(page, 'main h1'),
     tabs: await box(page, 'main nav'),

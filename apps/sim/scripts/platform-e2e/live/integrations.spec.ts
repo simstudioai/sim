@@ -59,15 +59,15 @@ test('a member account and a workspace credential for one app list it once, and 
   page,
 }) => {
   await withWorkspaceCalendarCredential(connectedEmail(), async (credential) => {
-    await signIn(page, connectedEmail(), liveRoute(`/integrations?workspace=${WORKSPACE_ID}`))
+    await signIn(page, connectedEmail(), liveRoute(`/connect?workspace=${WORKSPACE_ID}`))
     await expect(
       page.getByRole('main').getByRole('link', { name: /^Google Calendar\b/ })
     ).toHaveCount(1)
     // The slug a saved link may carry lands on the app's one canonical page, query kept.
-    await page.goto(liveRoute(`/integrations/google-calendar?workspace=${WORKSPACE_ID}`))
+    await page.goto(liveRoute(`/connect/google-calendar?workspace=${WORKSPACE_ID}`))
     await expect(page).toHaveURL(
       new RegExp(
-        `${escapeRegExp(liveRoute('/integrations/google_calendar'))}\\?workspace=${WORKSPACE_ID}$`
+        `${escapeRegExp(liveRoute('/connect/google_calendar'))}\\?workspace=${WORKSPACE_ID}$`
       )
     )
     const connected = page.getByRole('region', { name: 'Connected credentials', exact: true })
@@ -84,7 +84,7 @@ test('a workspace credential renames from its page, and the name survives a relo
     await signIn(
       page,
       connectedEmail(),
-      liveRoute(`/integrations/google_calendar?workspace=${WORKSPACE_ID}&account=${credential.id}`)
+      liveRoute(`/connect/google_calendar?workspace=${WORKSPACE_ID}&account=${credential.id}`)
     )
     const details = page.getByRole('form', { name: 'Credential details' })
     const name = details.getByRole('textbox', { name: 'Display name' })

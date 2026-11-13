@@ -216,10 +216,8 @@ export async function runSlackSearchAssistant(
       channel: job.message.channelId,
       threadTs: slackSearchThreadTimestamp(job.message),
       slackUserId: job.message.userId,
-      integrationsUrl: new URL(
-        organizationRoutes(installation.organizationId).integrations,
-        getBaseUrl()
-      ).href,
+      connectUrl: new URL(organizationRoutes(installation.organizationId).connect, getBaseUrl())
+        .href,
       controller,
       registry: environmentContext.resolvedSecretTraceRegistry,
       beforeDelivery: checkAccess,

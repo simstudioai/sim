@@ -85,7 +85,7 @@ export async function readIntegrationLinks(
     return {
       kind: 'redirect',
       href: serializeIntegrationView(
-        surfaceHref(scope, `/integrations/${encodeURIComponent(segment)}`),
+        surfaceHref(scope, `/connect/${encodeURIComponent(segment)}`),
         { q: view.q, account: view.account, tools: view.tools }
       ),
     }

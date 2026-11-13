@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { type SessionFrameProps, SessionTree } from '@/app/(product)/_components/product-session'
-import { IntegrationCenterChanges } from '@/app/(product)/_components/session/integration-center-changes'
+import { ConnectChanges } from '@/app/(product)/_components/session/connect-changes'
 import { IntegrationChanges } from '@/app/(product)/_components/session/integration-changes'
 import type { Scenario } from '@/app/(product)/_fixtures'
 import type { SettingsNavGroup, ShellData } from '@/app/(product)/_lib/data/models/shell'
@@ -17,7 +17,7 @@ import {
 function FixtureEdits({ children }: { children: ReactNode }) {
   return (
     <IntegrationChanges>
-      <IntegrationCenterChanges>{children}</IntegrationCenterChanges>
+      <ConnectChanges>{children}</ConnectChanges>
     </IntegrationChanges>
   )
 }

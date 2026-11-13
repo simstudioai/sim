@@ -141,7 +141,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'Why a view-only skill cannot be edited; a read-only TextField has no disabledReason',
   [`${PRODUCT_ROUTES}_components/workspace/knowledge/connector-fields/connector-fields.tsx#{label}`]:
     "The connector registry's own field description (apps/sim/connectors), shared with the legacy knowledge UI",
-  [`${ORGANIZATION_ROUTES}integrations/_components/resource-editor/resource-editor.tsx#Key`]:
+  [`${ORGANIZATION_ROUTES}connect/_components/resource-editor/resource-editor.tsx#Key`]:
     "Design owner's copy, held for his review: the key's format could move into its placeholder",
   [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-access.tsx#{slackSetupOnly ? 'Slack app' : allowWorkspace ? 'Connection method' : 'Sync using'}`]:
     'Why the chosen connection method is unavailable here, shown only then',
@@ -1007,7 +1007,7 @@ const workflowClosureViews: ReasonedAllowlist = granted(
 
 /** Live-only product pages, which answer not found on a fixture build, and why each has no fixture. */
 const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
-  [`${ORGANIZATION_ROUTES}integrations/accounts/[credentialId]/page.tsx`]:
+  [`${ORGANIZATION_ROUTES}connect/accounts/[credentialId]/page.tsx`]:
     "A connected account's detail exists only for a live credential",
   [`${ORGANIZATION_ROUTES}people/[memberId]/page.tsx`]:
     'People reads the live roster and has no example data',

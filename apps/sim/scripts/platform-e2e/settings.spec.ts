@@ -5,7 +5,7 @@ import { test } from '@/scripts/platform-e2e/test'
 test('Back to app holds an unsaved Settings draft and restores the full entry URL after discard', async ({
   page,
 }) => {
-  const entry = fixtureUrl('/integrations?state=full&theme=dark&source=all')
+  const entry = fixtureUrl('/connect?state=full&theme=dark&source=all')
   await page.goto(entry)
   await page.getByRole('button', { name: 'Emir Karabeg', exact: true }).click()
   await page

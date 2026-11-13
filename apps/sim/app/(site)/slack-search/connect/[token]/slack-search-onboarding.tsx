@@ -2,10 +2,7 @@
 
 import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/emcn-auth/button'
 import { redirect } from 'next/navigation'
-import {
-  slackSearchIntegrationsPath,
-  slackSearchOnboardingPath,
-} from '@/lib/slack-search/onboarding'
+import { slackSearchConnectPath, slackSearchOnboardingPath } from '@/lib/slack-search/onboarding'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { useOAuthSwitchAccount } from '@/hooks/queries/oauth-provider'
 import { useSlackSearchOnboarding } from '@/hooks/queries/slack-search-onboarding'
@@ -79,5 +76,5 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
         )}
       </div>
     )
-  redirect(slackSearchIntegrationsPath(data.organizationId, token))
+  redirect(slackSearchConnectPath(data.organizationId, token))
 }

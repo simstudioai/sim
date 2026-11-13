@@ -81,7 +81,7 @@ export function useSearchSourceSetup({
   const { organizationId } = scope
   useEffect(() => {
     if (redirectPersonalSetup && organizationId) {
-      router.replace(organizationRoutes(organizationId).integrations)
+      router.replace(organizationRoutes(organizationId).connect)
     }
   }, [redirectPersonalSetup, organizationId, router])
   useEffect(() => {

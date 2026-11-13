@@ -61,7 +61,7 @@ const full: ShellDetails = {
       description: 'Connection expired',
       icon: 'I084',
       unread: true,
-      href: surfaceHref(scope, '/integrations/salesforce'),
+      href: surfaceHref(scope, '/connect/salesforce'),
     },
     {
       id: 'renewal',

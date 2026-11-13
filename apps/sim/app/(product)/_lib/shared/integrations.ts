@@ -21,7 +21,7 @@ export interface IntegrationAccount {
 
 /** The member inventory is projected before the page receives it. */
 export interface OrganizationIntegration {
-  /** The `/integrations/[provider]` segment. */
+  /** The `/connect/[provider]` segment. */
   id: string
   providerId: string
   icon: ComponentType<{ className?: string }>
@@ -65,7 +65,7 @@ export interface ToolPermissionsModel {
 
 export type ToolPermissionChange = UpdateAssistantToolPermissionsBody['change']
 
-/** The segment for Generic Secrets' read-only view; `/integrations/secrets` is the personal editor. */
+/** The segment for Generic Secrets' read-only view; `/connect/secrets` is the personal editor. */
 export const GENERIC_SECRETS_SEGMENT = 'generic-secrets'
 
 const LIVE_SEARCH_SEGMENTS: ReadonlySet<string> = new Set(LIVE_SEARCH_PROVIDER_IDS)

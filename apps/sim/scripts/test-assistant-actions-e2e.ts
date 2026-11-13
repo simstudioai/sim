@@ -598,7 +598,7 @@ try {
     }
   )
   await check('A native Assistant account exposes its own tool permissions', async () => {
-    await page.goto(appUrl(routes.integrations), {
+    await page.goto(appUrl(routes.connect), {
       waitUntil: 'domcontentloaded',
       timeout: 180_000,
     })
@@ -625,7 +625,7 @@ try {
   })
   await check('Integration details agree with the real Assistant tool catalog', async () => {
     for (const account of catalogAccounts) {
-      await page.goto(appUrl(routes.integrations), { waitUntil: 'domcontentloaded' })
+      await page.goto(appUrl(routes.connect), { waitUntil: 'domcontentloaded' })
       const response = await context.request.get(
         `${baseUrl.origin}/api/organizations/${organizationId}/connected-accounts/personal/${account.credentialId}/tool-permissions`
       )
@@ -649,14 +649,14 @@ try {
       }
       await capture(`integration-detail-${account.name.toLowerCase().replaceAll(' ', '-')}`)
     }
-    await page.goto(appUrl(routes.integrations))
+    await page.goto(appUrl(routes.connect))
     await expect(integrationRow('Salesforce')).toBeVisible()
     await capture('integrations-desktop')
   })
   await check(
     'A synthetic duplicate-provider fixture isolates permissions and disconnects only the selected account',
     async () => {
-      await page.goto(appUrl(routes.integrations))
+      await page.goto(appUrl(routes.connect))
       await integrationRow('Jira').click()
       await expect(page).toHaveURL((url) => url.pathname === routes.integration('jira'))
       const accountsUrl = page.url()
@@ -764,7 +764,7 @@ try {
           (account) => account.credentialId === firefliesCredentialId
         )
       )
-      await page.goto(appUrl(routes.integrations))
+      await page.goto(appUrl(routes.connect))
       await integrationRow('Coda').click()
       await expect(page).toHaveURL((url) => url.pathname === routes.integration('coda'))
       const detailUrl = page.url()
@@ -802,7 +802,7 @@ try {
       await expect(toolSearch).toHaveCount(0)
       await sql`update organization_search_integration set approved = false where organization_id = ${organizationId} and connector_type = 'coda'`
       try {
-        await page.goto(appUrl(routes.integrations))
+        await page.goto(appUrl(routes.connect))
         await expect(integrationRow('Coda')).toBeVisible()
         await integrationRow('Coda').click()
         await expect(page).toHaveURL((url) => url.pathname === routes.integration('coda'))
@@ -834,7 +834,7 @@ try {
       await sql`update credential set managed_oauth_status = 'revoked' where id = ${nativeCredentialId}`
       await sql`update credential_group set options = (select jsonb_agg(case when value->>'id' = 'salesforce' then value || '{"status":"disabled"}'::jsonb else value end) from jsonb_array_elements(options)) where id = ${groupId}`
       try {
-        await page.goto(appUrl(routes.integrations))
+        await page.goto(appUrl(routes.connect))
         const salesforce = integrationRow('Salesforce')
         await expect(salesforce).toBeVisible()
         await salesforce.click()

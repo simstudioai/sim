@@ -174,7 +174,7 @@ function AccountActions({
           size='sm'
           href={surfaceHref(
             surface,
-            `/integrations/accounts/${encodeURIComponent(account.credentialId)}`
+            `/connect/accounts/${encodeURIComponent(account.credentialId)}`
           )}
         >
           {`Tool permissions${suffix(account)}`}

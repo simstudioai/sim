@@ -166,10 +166,10 @@ const routes: SurfaceRoute[] = [
   { name: 'logs', path: logsPath, content: (page) => runLink(page) },
   {
     name: 'integrations',
-    path: organization.integrations,
+    path: organization.connect,
     content: (page) =>
       page
-        .getByRole('region', { name: 'Organization integrations', exact: true })
+        .getByRole('region', { name: 'Connect', exact: true })
         .getByRole('searchbox', { name: /^Search / }),
   },
   {
@@ -685,17 +685,17 @@ async function exerciseViewport(
       `${prefix}/a personal organization manages workspace apps and skills in Integrations`,
       page,
       async () => {
-        const center = page.getByRole('region', { name: 'Organization integrations', exact: true })
+        const center = page.getByRole('region', { name: 'Connect', exact: true })
         // Legacy's workspace Skills URL lands on the organization's Skills tab for that workspace.
-        await withDocumentNavigation(page, organization.integrations, () =>
+        await withDocumentNavigation(page, organization.connect, () =>
           page.goto(workspacePath(workspaceId, 'skills'), { waitUntil: 'commit' })
         )
-        await expect.poll(() => new URL(page.url()).pathname).toBe(organization.integrations)
+        await expect.poll(() => new URL(page.url()).pathname).toBe(organization.connect)
         await expect(
           center.getByRole('button', { name: 'Create skill', exact: true })
         ).toBeVisible()
         await expect(center.getByRole('button', { name: /^Workspace:/ })).toBeVisible()
-        await visit(page, organization.integrations, center.getByRole('searchbox'))
+        await visit(page, organization.connect, center.getByRole('searchbox'))
         await expect(center.getByRole('link', { name: 'Skills', exact: true })).toBeVisible()
         await expect(center.getByRole('link', { name: 'Credentials', exact: true })).toBeVisible()
         await expectNoOverflow(page)
