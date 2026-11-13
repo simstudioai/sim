@@ -4,10 +4,10 @@ import { type ComponentType, type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
+import { CredentialRemoval } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-removal'
 import { CredentialList } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-list/credential-list'
 
 /** One way to add a credential, as the connect menu lists it. */
@@ -88,13 +88,9 @@ export function LiveIntegrationDetails({
             }
           />
         )}
-        <ConfirmDialog
+        <CredentialRemoval
           target={disconnecting}
           onClose={() => setDisconnecting(null)}
-          title={(credential) => `Disconnect ${credential.displayName}`}
-          description='People and workflows using this credential will lose access.'
-          confirmLabel='Disconnect'
-          pendingLabel='Disconnecting…'
           onConfirm={onDisconnect}
         />
       </>

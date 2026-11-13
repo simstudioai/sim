@@ -164,7 +164,7 @@ export function IntegrationDetails({
         unavailableReason={
           integration
             ? integration.connectionTarget && memberReason
-            : workspaceUnavailableReason(workspaceApp?.app)
+            : workspaceUnavailableReason(workspaceApp)
         }
         emptyNotice={
           integration && !isConnectable(integration) && !workspaceMethods.length
@@ -216,12 +216,13 @@ export function IntegrationDetails({
 
 /**
  * Why a workspace app offers no way to connect, on its disabled Connect: one this deployment has not
- * configured, or one whose catalog lists connections this page cannot complete. An app the catalog
- * lists no connection for has nothing to connect, so no Connect shows at all.
+ * configured, one whose catalog lists connections this page cannot complete, or one that takes an
+ * API key the viewer may not save as a workspace secret.
  */
-function workspaceUnavailableReason(app: WorkspaceAppScope['app'] | undefined) {
-  if (app?.access === 'unconfigured') return UNCONFIGURED_APP_REASON
-  return app?.credentialProviders.length
+function workspaceUnavailableReason(scope: WorkspaceAppScope | undefined) {
+  if (!scope) return undefined
+  if (scope.app.access === 'unconfigured') return UNCONFIGURED_APP_REASON
+  return scope.app.credentialProviders.length
     ? 'This app has no connection you can add here.'
-    : undefined
+    : 'You can’t add secrets in this workspace.'
 }

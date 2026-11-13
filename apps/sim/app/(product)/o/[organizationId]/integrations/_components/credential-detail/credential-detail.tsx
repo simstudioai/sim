@@ -32,6 +32,8 @@ interface CredentialDetailProps {
    * draft. Absent where nothing can rename this credential.
    */
   onSaveDetails?: (details: { displayName: string; description: string }) => Promise<void> | void
+  /** The name is the key blocks reference, as a workspace secret's is: it shows but never edits. */
+  fixedName?: boolean
   /** Who can be given access and the Access tab's edits; absent where nothing can change them. */
   access?: CredentialAccessActions
   onReconnect?: () => void
@@ -58,6 +60,7 @@ export function CredentialDetail({
   providerId,
   viewer,
   onSaveDetails,
+  fixedName = false,
   access,
   onReconnect,
   onDisconnect,
@@ -195,13 +198,13 @@ export function CredentialDetail({
                   viewOnly
                 />
                 <TextField
-                  label='Display name'
+                  label={fixedName ? 'Name' : 'Display name'}
                   placeholder={`${integrationName} connection`}
                   value={displayName}
                   onChange={setDisplayName}
                   maxLength={255}
                   required
-                  viewOnly={!editable}
+                  viewOnly={!editable || fixedName}
                   error={error}
                 />
                 <TextAreaField

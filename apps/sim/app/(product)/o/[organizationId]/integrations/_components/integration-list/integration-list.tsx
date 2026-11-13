@@ -25,8 +25,8 @@ interface IntegrationListProps {
   skills?: LiveTab
   /** The workspace's custom MCP servers. */
   mcps?: LiveTab
-  /** Where the workspace's Credentials tab creates a credential. */
-  createCredentialHref?: string
+  /** Opens the dialog that creates a workspace secret from the Credentials tab. */
+  onCreateSecret?: () => void
   /** The workspace every tab lists within. */
   scopeFilter?: ReactNode
 }
@@ -40,7 +40,7 @@ export function IntegrationList({
   secretsHref,
   skills,
   mcps,
-  createCredentialHref,
+  onCreateSecret,
   scopeFilter,
 }: IntegrationListProps) {
   const workspaceById = new Map(workspaceApps.map((app) => [app.id, app]))
@@ -88,7 +88,7 @@ export function IntegrationList({
       credentials={credentials}
       skills={skills}
       mcps={mcps}
-      createCredentialHref={createCredentialHref}
+      onCreateSecret={onCreateSecret}
       scopeFilter={scopeFilter}
     />
   )

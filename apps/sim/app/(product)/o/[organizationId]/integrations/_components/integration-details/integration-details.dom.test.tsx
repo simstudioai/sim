@@ -3,15 +3,16 @@
  *
  * A workspace credential opens on the example design's credential page, and an app's page offers
  * only the ways to connect that exist. Failure modes: a rename the server refuses clears the draft
- * the user typed; an app the catalog lists no connection for showing a disabled Connect that can
- * never work; an app this deployment has not configured, or whose listed connections it cannot
+ * the user typed; an app the catalog lists no connection for offering no way to add the API key its
+ * blocks take, or offering one to a viewer who may not add secrets; an app this deployment has not
+ * configured, or whose listed connections it cannot
  * complete, losing the disabled Connect that says why; and a member integration the organization
  * disables saying so in place of the credential list while the workspace's Connect menu works.
  */
 import { act } from 'react'
 import { flushMacrotask } from '@sim/testing/helpers/async'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { stubResizeObserver } from '@sim/testing/mocks/browser-apis.mock'
+import { stubDialog, stubResizeObserver } from '@sim/testing/mocks/browser-apis.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
@@ -111,6 +112,8 @@ let root: Root
 
 beforeEach(() => {
   stubResizeObserver()
+  stubDialog()
+  Element.prototype.checkVisibility = () => true
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -141,7 +144,7 @@ async function settle() {
 
 async function open(credentials: WorkspaceCredential[]) {
   await show({
-    workspaceApp: { app: GMAIL, workspace: WORKSPACE, credentials },
+    workspaceApp: { app: GMAIL, workspace: WORKSPACE, credentials, canAddSecret: true },
     accountId: 'cred-1',
   })
 }
@@ -212,30 +215,41 @@ it('keeps a refused rename’s draft for the user to correct', async () => {
   expect(name.value).toBe('Taken inbox')
 })
 
-/** The page's Connect when no method can connect: a disabled button explaining why. */
-function disabledConnect() {
+/** The page's Connect button, shown when one method or none can connect. */
+function connectButton() {
   return [...container.querySelectorAll('button')].find(
     (button) => button.textContent === 'Connect'
   )
 }
 
-function workspaceOnly(app: WorkspaceAppDetail) {
-  return { workspaceApp: { app, workspace: WORKSPACE, credentials: [] } }
+function workspaceOnly(app: WorkspaceAppDetail, canAddSecret = true) {
+  return { workspaceApp: { app, workspace: WORKSPACE, credentials: [], canAddSecret } }
 }
 
-it('keeps Docs and a disabled Connect for an app the catalog lists no connection for', async () => {
-  await show(workspaceOnly({ ...GMAIL, credentialProviders: [], connections: [] }))
-  expect(disabledConnect()?.disabled).toBe(true)
+const NO_CONNECTION: WorkspaceAppDetail = { ...GMAIL, credentialProviders: [], connections: [] }
+
+it('opens the API key dialog from Connect for an app the catalog lists no connection for', async () => {
+  await show(workspaceOnly(NO_CONNECTION))
+  const connect = connectButton()
+  expect(connect?.disabled).toBe(false)
+  act(() => connect?.click())
+  await settle()
+  expect(document.body.querySelector('dialog[open]')).not.toBeNull()
+})
+
+it('keeps a disabled Connect for an app with no connection when the viewer may not add secrets', async () => {
+  await show(workspaceOnly(NO_CONNECTION, false))
+  expect(connectButton()?.disabled).toBe(true)
 })
 
 it('keeps the disabled Connect for an app this deployment has not configured', async () => {
   await show(workspaceOnly({ ...GMAIL, access: 'unconfigured', connections: [] }))
-  expect(disabledConnect()?.disabled).toBe(true)
+  expect(connectButton()?.disabled).toBe(true)
 })
 
 it('keeps the disabled Connect for an app whose listed connections cannot complete here', async () => {
   await show(workspaceOnly({ ...GMAIL, connections: [] }))
-  expect(disabledConnect()?.disabled).toBe(true)
+  expect(connectButton()?.disabled).toBe(true)
 })
 
 it('lists credentials, not the organization’s refusal, while the workspace can still connect', async () => {

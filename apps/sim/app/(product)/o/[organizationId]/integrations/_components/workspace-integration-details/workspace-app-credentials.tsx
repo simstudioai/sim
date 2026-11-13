@@ -14,10 +14,12 @@ import { toWorkspaceIntegrationCredential } from '@/app/(product)/_lib/data/inte
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import {
   appCredentials,
+  appSecretName,
   GITLAB_TOKEN_CONNECTION,
   type WorkspaceAppConnection,
   type WorkspaceAppDetail,
 } from '@/app/(product)/_lib/integrations/workspace-catalog'
+import { CreateSecretModal } from '@/app/(product)/o/[organizationId]/integrations/_components/create-secret-modal/create-secret-modal'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail'
 import { PersonalTokenModal } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/personal-token-modal'
 
@@ -26,12 +28,21 @@ export interface WorkspaceAppScope {
   workspace: { id: string; name: string }
   /** The workspace's credentials; absent until they load. */
   credentials: readonly WorkspaceCredential[] | undefined
+  /**
+   * Whether the viewer may save a workspace secret here: they can write to the workspace and their
+   * permission group leaves its secrets open.
+   */
+  canAddSecret: boolean
 }
 
+/** The one method of an app the catalog lists no connection for: its API key as a workspace secret. */
+const API_KEY_METHOD = 'api-key'
+
 /**
- * One app's credentials in one workspace: the
- * methods this deployment can complete, which dialog is open, and each connected credential in the
- * credential page's vocabulary. `WorkspaceAppDialogs` renders the dialogs it opens.
+ * One app's credentials in one workspace: the methods this deployment can complete, which dialog is
+ * open, and each connected credential in the credential page's vocabulary. An app the catalog lists
+ * no connection for (1Password, Exa…) offers its API key, saved as a workspace secret named for the
+ * app. `WorkspaceAppDialogs` renders the dialogs it opens.
  */
 export function useWorkspaceAppCredentials(
   scope: WorkspaceAppScope | undefined,
@@ -40,10 +51,15 @@ export function useWorkspaceAppCredentials(
   const [connecting, setConnecting] = useState<WorkspaceAppConnection | null>(null)
   const [reconnectingId, setReconnectingId] = useState<string | null>(null)
   const [replacingTokenId, setReplacingTokenId] = useState<string | null>(null)
+  const [addingKey, setAddingKey] = useState(false)
   const connected = scope ? scope.credentials && appCredentials(scope.app, scope.credentials) : []
   const selected = connected?.find((credential) => credential.id === accountId)
   const dataverse = useDataverseReconnect(selected)
   const connections = scope?.app.connections ?? []
+  const takesApiKey =
+    scope?.app.access === 'available' &&
+    scope.app.credentialProviders.length === 0 &&
+    scope.canAddSecret
   const oauthFor = (providerId: string | null) =>
     connections.find(
       (connection) => connection.kind === 'oauth' && connection.providerId === providerId
@@ -67,25 +83,38 @@ export function useWorkspaceAppCredentials(
       })
       return projected ? [projected] : []
     }),
-    methods: connections
-      .filter(
-        (connection) =>
-          connection.kind === 'oauth' ||
-          connection.id === GITLAB_TOKEN_CONNECTION ||
-          hasServiceAccountForm(connection.providerId)
-      )
-      .map((connection) => ({
-        id: connection.id,
-        label: connection.label,
-        oauth: connection.kind === 'oauth',
-        onSelect: () => setConnecting(connection),
-      })),
+    methods: [
+      ...connections
+        .filter(
+          (connection) =>
+            connection.kind === 'oauth' ||
+            connection.id === GITLAB_TOKEN_CONNECTION ||
+            hasServiceAccountForm(connection.providerId)
+        )
+        .map((connection) => ({
+          id: connection.id,
+          label: connection.label,
+          oauth: connection.kind === 'oauth',
+          onSelect: () => setConnecting(connection),
+        })),
+      ...(takesApiKey
+        ? [
+            {
+              id: API_KEY_METHOD,
+              label: 'Add API key',
+              oauth: false,
+              onSelect: () => setAddingKey(true),
+            },
+          ]
+        : []),
+    ],
     reconnect(credential: IntegrationCredential) {
       if (credential.type === 'personal_token') setReplacingTokenId(credential.id)
       else setReconnectingId(credential.id)
     },
     dialogs: {
       connecting,
+      addingKey,
       reconnecting: connected?.find((credential) => credential.id === reconnectingId),
       replacingToken: connected?.find((credential) => credential.id === replacingTokenId),
       requiredScopes: (providerId: string) =>
@@ -93,6 +122,7 @@ export function useWorkspaceAppCredentials(
       dataverseEnvironmentUrl: dataverse.environmentUrl,
       close() {
         setConnecting(null)
+        setAddingKey(false)
         setReconnectingId(null)
         setReplacingTokenId(null)
       },
@@ -108,7 +138,7 @@ interface WorkspaceAppDialogsProps {
 
 /** The connect and reconnect dialogs `useWorkspaceAppCredentials` opens. */
 export function WorkspaceAppDialogs({ app, workspaceId, dialogs }: WorkspaceAppDialogsProps) {
-  const { connecting, reconnecting, replacingToken, close } = dialogs
+  const { connecting, addingKey, reconnecting, replacingToken, close } = dialogs
   const scope = { kind: 'workspace' as const, workspaceId }
   const onOpenChange = (open: boolean) => {
     if (!open) close()
@@ -127,6 +157,15 @@ export function WorkspaceAppDialogs({ app, workspaceId, dialogs }: WorkspaceAppD
           requireDataverseEnvironment={connecting.providerId === 'microsoft-dataverse'}
           returnTo={{ origin: 'integrations' }}
           docsUrl={app.docsUrl}
+        />
+      )}
+      {addingKey && (
+        <CreateSecretModal
+          workspaceId={workspaceId}
+          title={`Add ${app.name} API key`}
+          confirmLabel='Add API key'
+          defaultName={appSecretName(app.id)}
+          onClose={close}
         />
       )}
       {connecting?.id === GITLAB_TOKEN_CONNECTION && (
@@ -193,7 +232,8 @@ interface WorkspaceCredentialPageProps {
   workspaceId: string
   credential: IntegrationCredential
   appName: string
-  providerId: string
+  /** The app whose mark the page shows; absent for a secret that holds no app's key. */
+  providerId?: string
   onReconnect?: () => void
   onDisconnect: () => void
   /** Back to the app once the viewer gives up their own access. */
@@ -219,6 +259,7 @@ export function WorkspaceCredentialPage({
       providerId={providerId}
       viewer={access.viewer}
       onSaveDetails={access.saveDetails}
+      fixedName={credential.type === 'secret'}
       access={{
         people: access.people,
         onChange: access.saveAccess,

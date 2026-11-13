@@ -6,8 +6,9 @@
  * restricts but lets the viewer request vanishing, or offering a connection; an app this
  * deployment cannot connect offering a connection; GitLab's personal token not offered; an OAuth method whose service is unconfigured
  * opening a sign-in that cannot finish; a service account connection losing the OAuth service its
- * dialog gates keyless Google setup on; and another app's or a secret's credential counted as
- * connected.
+ * dialog gates keyless Google setup on; another app's or a secret's credential counted as
+ * connected; and an app with no connection losing the workspace secret that holds its API key, or
+ * claiming a secret whose name only shares its first letters.
  */
 import { describe, expect, it } from 'vitest'
 import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
@@ -135,10 +136,16 @@ describe('projectWorkspaceApp', () => {
 })
 
 describe('appCredentials', () => {
-  const credential = (id: string, type: string, providerId: string | null) => ({
+  const credential = (
+    id: string,
+    type: string,
+    providerId: string | null,
+    envKey: string | null = null
+  ) => ({
     id,
     type,
     providerId,
+    envKey,
     displayName: id,
     description: null,
   })
@@ -154,5 +161,23 @@ describe('appCredentials', () => {
       credential('secret', 'env_workspace', 'google-email'),
     ])
     expect(listed.map(({ id }) => id)).toEqual(['oauth', 'service'])
+  })
+
+  it('lists the workspace secrets named for an app with no connection, and no other secret', () => {
+    const onepassword = projectWorkspaceApp(
+      { ...gmail, id: 'onepassword', type: 'onepassword', connections: [] },
+      verdicts('available')
+    )
+    const mail = projectWorkspaceApp(gmail, verdicts('available'))
+    if (!onepassword || !mail) throw new Error('Both apps are available')
+    const secrets = [
+      credential('key', 'env_workspace', null, 'ONEPASSWORD_API_KEY'),
+      credential('second', 'env_workspace', null, 'ONEPASSWORD_TOKEN_PROD'),
+      credential('lookalike', 'env_workspace', null, 'ONEPASSWORDS_API_KEY'),
+      credential('personal', 'env_personal', null, 'ONEPASSWORD_MINE'),
+      credential('gmail', 'env_workspace', null, 'GMAIL_API_KEY'),
+    ]
+    expect(appCredentials(onepassword, secrets).map(({ id }) => id)).toEqual(['key', 'second'])
+    expect(appCredentials(mail, secrets)).toEqual([])
   })
 })

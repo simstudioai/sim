@@ -26,6 +26,11 @@ export type AtlassianProduct = z.output<typeof atlassianProductSchema>
 
 const ENV_VAR_NAME_REGEX = /^[A-Za-z0-9_]+$/
 
+/** Whether a normalized env key is a name an env credential can carry: letters, numbers and underscores. */
+export function isCredentialEnvKey(key: string): boolean {
+  return ENV_VAR_NAME_REGEX.test(key)
+}
+
 export function normalizeCredentialEnvKey(raw: string): string {
   const trimmed = raw.trim()
   const wrappedMatch = /^\{\{\s*([A-Za-z0-9_]+)\s*\}\}$/.exec(trimmed)
@@ -272,7 +277,7 @@ export function refineCredentialCreate(
     return
   }
 
-  if (!ENV_VAR_NAME_REGEX.test(normalizedEnvKey)) {
+  if (!isCredentialEnvKey(normalizedEnvKey)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: 'envKey must contain only letters, numbers, and underscores',
