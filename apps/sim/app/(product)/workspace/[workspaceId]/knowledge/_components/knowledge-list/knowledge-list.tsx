@@ -548,7 +548,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
             {
               id: 'delete',
               label: 'Delete',
-              icon: 'I061' as const,
+              icon: 'trash' as const,
               destructive: true,
               separatorBefore: true,
               disabled: !canEdit,
@@ -613,7 +613,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
             {
               id: 'delete',
               label: 'Delete',
-              icon: 'I061' as const,
+              icon: 'trash' as const,
               destructive: true,
               separatorBefore: true,
               disabled: holdsIndex,

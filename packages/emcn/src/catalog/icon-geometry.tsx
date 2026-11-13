@@ -193,13 +193,6 @@ export const glyphs = {
       <path d='M14.25 0.75L19.25 5.75L5.75 19.25H0.75V14.25L14.25 0.75Z M10.75 4.25L15.75 9.25' />
     ),
   },
-  I037: {
-    label: 'external-link',
-    viewBox: '0 0 24 24',
-    draw: (): ReactNode => (
-      <path d='M15 3h6v6M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5' />
-    ),
-  },
   I038: {
     label: 'panel',
     viewBox: '0 0 24 24',

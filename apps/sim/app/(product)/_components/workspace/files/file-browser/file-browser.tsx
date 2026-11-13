@@ -841,7 +841,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             {
               id: 'delete',
               label: 'Delete',
-              icon: 'I061' as const,
+              icon: 'trash' as const,
               destructive: true,
               separatorBefore: true,
               onSelect: () => requestDelete([], [folder.id]),

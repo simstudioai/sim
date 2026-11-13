@@ -65,10 +65,6 @@
   white-space: pre;
 }
 
-.envFrame[data-disabled] .envOverlay {
-  opacity: var(--opacity-disabled);
-}
-
 .envOverlayText {
   min-inline-size: max-content;
 }

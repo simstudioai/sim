@@ -25,8 +25,7 @@ export function platformDestinations(scope: SurfaceScope) {
  */
 export function resolveLiveDestinations(organization: PlatformOrganization): ShellDestination[] {
   const { mothershipAvailable, navFlags } = organization
-  const [home, , integrations] = platformDestinations(organization)
-  const connect = integrations
+  const [home, , connect] = platformDestinations(organization)
   const people = {
     id: 'people',
     label: 'People',

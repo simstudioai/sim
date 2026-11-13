@@ -806,6 +806,20 @@ function checkCss(file: string, sheet: postcss.Root) {
       for (const problem of arithmeticProblems(value)) report('token-arithmetic', location, problem)
     if (prop === 'z-index' && !/^(?:auto|0|var\(--layer-[\w-]+\))$/.test(value.trim()))
       report('layer-token', location, `Stack on a registry layer: z-index: ${value}`)
+    if (
+      prop === 'opacity' &&
+      parent?.type === 'rule' &&
+      parent.selectors.some(
+        (selector) =>
+          /:disabled\b|\[(?:data|aria)-disabled\b/.test(selector) &&
+          !selector.includes('[data-variant="primary"]')
+      )
+    )
+      report(
+        'disabled-opacity',
+        location,
+        'A disabled control changes only its cursor; only a primary send or submit dims'
+      )
   })
   if (broadTokens) return
   sheet.walkAtRules(/^(?:media|container)$/, (rule) => {

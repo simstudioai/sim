@@ -1508,3 +1508,39 @@ it('fails [token-arithmetic], [layer-token] and [breakpoint-token] where a page 
     rmSync(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+it('fails [disabled-opacity] where a disabled control dims, and passes a dimming primary control', () => {
+  const { root, put, run } = productFixture()
+  const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.module.css'
+  try {
+    put(
+      '../../packages/emcn/src/styles/system.css',
+      `[data-emcn] {
+  --color-ink: #141414;
+  --opacity-disabled: 0.4;
+}
+`
+    )
+    put(
+      page,
+      `.field[data-disabled] .content {
+  opacity: var(--opacity-disabled);
+}
+.input:is(:disabled, [aria-disabled="true"]) {
+  opacity: var(--opacity-disabled);
+}
+.send[data-variant="primary"]:disabled {
+  opacity: var(--opacity-disabled);
+}
+.series[data-dimmed] {
+  opacity: var(--opacity-disabled);
+}
+`
+    )
+    const result = run()
+    for (const line of [2, 5]) expect(result.output).toContain(`${page}:${line} [disabled-opacity]`)
+    for (const line of [8, 11]) expect(result.output).not.toContain(`${page}:${line} [`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)

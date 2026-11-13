@@ -69,10 +69,6 @@
   background: var(--color-hover);
 }
 
-.field[data-disabled] .content > div {
-  opacity: var(--opacity-disabled);
-}
-
 .field[data-disabled] textarea {
   cursor: not-allowed;
 }
