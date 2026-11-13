@@ -3,10 +3,10 @@
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { Input } from '@sim/emcn/field/inputs'
 import { Menu } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
+import { AddressBar } from '@/app/(product)/_components/chat/panel/address-bar'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import type { PanelData } from '@/app/(product)/_lib/data/models/chat-panel'
 
@@ -32,6 +32,9 @@ export function BrowserContent({
   const pageViewport = useScrollEdges<HTMLDivElement>()
   const zoomViewport = useScrollEdges<HTMLDivElement>('horizontal')
   const address = history[index]
+  const links = [
+    ...new Set([...history].reverse().concat(website ? [website.address] : [])),
+  ].filter(Boolean)
   const sample =
     website && address.replace(/^https?:\/\//i, '').replace(/\/$/, '') === website.address
   function zoomRow(percent: number) {
@@ -71,20 +74,7 @@ export function BrowserContent({
           disabled={!address}
           onClick={() => setTool(null)}
         />
-        <form
-          key={address}
-          onSubmit={(event) => {
-            event.preventDefault()
-            visit(String(new FormData(event.currentTarget).get('address') ?? '').trim())
-          }}
-        >
-          <Input
-            label='Browser address'
-            name='address'
-            defaultValue={address}
-            placeholder='Search or enter a URL'
-          />
-        </form>
+        <AddressBar key={address} address={address} links={links} onVisit={visit} />
         <Menu
           label='Browser actions'
           icon='I108'
