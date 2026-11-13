@@ -101,8 +101,10 @@
   justify-content: flex-end;
   gap: var(--gap-item);
 }
+/* With nothing selected the group takes no room, so search keeps the toolbar's line; the filters and
+ * sort stay put, anchored to the end. */
 .selectionActions[data-empty] {
-  visibility: hidden;
+  display: none;
 }
 .selectionCount {
   display: grid;
@@ -187,9 +189,13 @@
   block-size: var(--size-control);
   padding-block: 0;
 }
-.table tbody tr[data-openable]:hover {
+.table tbody tr[data-openable]:hover,
+.table tbody tr[data-selected] {
   background: var(--color-hover);
   clip-path: inset(0 round var(--radius-control));
+}
+.table tbody tr[data-dragged] td {
+  color: var(--color-text-muted);
 }
 .table .spacer td {
   block-size: auto;
@@ -251,18 +257,14 @@
   font: inherit;
   cursor: pointer;
 }
-.virtualViewport {
-  max-block-size: calc(100dvh - var(--ui-table-viewport-offset));
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.virtualViewport .table {
+/* A windowed table scrolls with the page: its column headers stay in view above the rows. */
+.table[data-sticky-head] {
   inline-size: 100%;
 }
-.virtualViewport th {
+.table[data-sticky-head] th {
   position: sticky;
   inset-block-start: 0;
-  z-index: 2;
+  z-index: 3;
   background: var(--color-background);
 }
 @container (width < 48rem) {
@@ -291,6 +293,24 @@
   .table [data-kind="duration"] {
     inline-size: calc(var(--spacing-72) + var(--spacing-16));
   }
+}
+/* A first value followed by its pinned or locked glyphs, which keep their size as the value fades. */
+.badged {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--color-text-muted);
+}
+.badged > :first-child {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  inline-size: auto;
+  color: var(--color-text);
+}
+.badged > svg {
+  flex: none;
 }
 .label {
   display: flex;

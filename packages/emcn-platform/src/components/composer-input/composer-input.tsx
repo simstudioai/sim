@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  type ClipboardEvent,
   type KeyboardEvent,
   type KeyboardEventHandler,
   type RefObject,
@@ -31,6 +32,11 @@ interface ComposerInputProps {
   onBlur?: () => void
   onCursorChange?: (start: number, end: number) => void
   onEditorKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>
+  /**
+   * What copying or cutting a range of the field puts on the clipboard, when a tag stands for more
+   * text than it shows (an integration link's Markdown).
+   */
+  copyText?: (start: number, end: number) => string
   marks?: readonly ComposerMark[]
   listId?: string
   activeOptionId?: string
@@ -55,6 +61,7 @@ export function ComposerInput({
   onBlur,
   onCursorChange,
   onEditorKeyDown,
+  copyText,
   marks = NO_MARKS,
   listId,
   activeOptionId,
@@ -112,6 +119,14 @@ export function ComposerInput({
     }
     previousSelection.current = { start: nextStart, end: nextEnd }
     onCursorChange?.(nextStart, nextEnd)
+  }
+  /** Puts the selection's own text on the clipboard; a cut then deletes it as one native edit. */
+  function copySelection(event: ClipboardEvent<HTMLTextAreaElement>, cut: boolean) {
+    const { selectionStart: start, selectionEnd: end } = event.currentTarget
+    if (!copyText || start === end) return
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', copyText(start, end))
+    if (cut) document.execCommand('delete')
   }
   function edit(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing || event.key === 'Process') return
@@ -175,6 +190,8 @@ export function ComposerInput({
           onBlur={onBlur}
           onKeyDown={edit}
           onSelect={(event) => reportSelection(event.currentTarget)}
+          onCopy={copyText && ((event) => copySelection(event, false))}
+          onCut={copyText && ((event) => copySelection(event, true))}
           onPaste={
             (onPasteFiles || onPasteText) &&
             ((event) => {

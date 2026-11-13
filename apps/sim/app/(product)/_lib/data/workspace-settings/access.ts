@@ -12,7 +12,6 @@ import {
 } from '@/app/(product)/_lib/data/workspace-settings/navigation'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
-import { useInboxConfig } from '@/hooks/queries/inbox'
 import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-request-keys'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 
@@ -27,10 +26,6 @@ export function useWorkspaceSettings(workspaceId: string) {
   const config = policy.data?.config
   const discovery = useDiscoverAccessRequests(workspaceFeatureDiscoveryQuery(workspaceId), true)
   const forking = useForkingAvailability(workspaceId)
-  // The server refuses this read for a group that withholds the inbox, so it waits for the answer.
-  const inbox = useInboxConfig(workspaceId, {
-    enabled: policy.isSuccess && !config?.hideInboxTab,
-  })
   const hostContext = host.data
   const groups = useMemo(() => {
     if (!hostContext) return []
@@ -48,15 +43,9 @@ export function useWorkspaceSettings(workspaceId: string) {
       hasUsableEnterpriseAccess: access.hasUsableEnterpriseAccess,
       hasUsableMaxAccess: access.hasUsableMaxAccess,
       forkingAvailable: forking.available,
-      inboxEntitled: inbox.data?.entitled ?? false,
     })
-  }, [hostContext, config, discovery.data, forking.available, inbox.data])
-  const pending =
-    host.isPending ||
-    policy.isPending ||
-    discovery.isPending ||
-    forking.isLoading ||
-    (inbox.isPending && inbox.fetchStatus !== 'idle')
+  }, [hostContext, config, discovery.data, forking.available])
+  const pending = host.isPending || policy.isPending || discovery.isPending || forking.isLoading
   // A permission group that cannot be read would list the sections it withholds, so it fails too.
   const failed = host.isError || (policy.isError && !config)
   const status: 'pending' | 'error' | 'ready' = failed ? 'error' : pending ? 'pending' : 'ready'

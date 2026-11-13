@@ -64,6 +64,8 @@ const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
     'The labelled form picker; a frozen EMCN variant its design owner keeps without a Paper key',
   'DatePopover.variant=text':
     'The compact toolbar text trigger; a frozen EMCN variant its design owner keeps without a Paper key',
+  'AttachmentGrid.layout=row':
+    "The composer's attachments on one sideways-scrolling line above the draft (docs/platform-brief.md L531); the brief defines it, Paper has no key",
 }
 
 /**
@@ -191,7 +193,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'Prevents a failed DNS verification when the provider appends the zone',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/sso/scim-panel.tsx#Token`]:
     'One-time secret: Sim stores only a digest and cannot show the token again',
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/settings/_components/sections/teammates/invite-teammates-modal.tsx#Emails`]:
+  [`${PRODUCT_ROUTES}workspace/[workspaceId]/teammates/_components/invite-teammates-modal/invite-teammates-modal.tsx#Email addresses`]:
     'Why invites are blocked, or the seat warning when invites exceed the open seats',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal.tsx#API key`]:
     'One-time secret: the key is not shown again',
@@ -1000,6 +1002,8 @@ const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
     "Tables read the workspace's live rows",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/tables/page.tsx`]:
     "Tables read the workspace's live rows",
+  [`${PRODUCT_ROUTES}workspace/[workspaceId]/teammates/page.tsx`]:
+    "Teammates reads the workspace's live members and invitations",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/tests/[name]/page.tsx`]:
     "Tests run the workspace's live workflows",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/tests/page.tsx`]:

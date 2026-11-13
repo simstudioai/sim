@@ -238,11 +238,8 @@ describe('resolveProductRedirect', () => {
     expect(resolve('/workspace/ws-1/upgrade', { workspaceOrganizationId: 'org-2' })).toBeNull()
   })
 
-  it('sends bare workspace Settings to the organization’s General section in one permanent hop', () => {
-    expect(resolve('/workspace/ws-1/settings', { workspaceOrganizationId: 'org-2' })).toEqual({
-      href: '/o/org-2/settings/general',
-      permanent: true,
-    })
+  it('renders bare workspace Settings as the workspace’s own Settings tab', () => {
+    expect(resolve('/workspace/ws-1/settings', { workspaceOrganizationId: 'org-2' })).toBeNull()
   })
 
   it('leaves a legacy URL of a workspace the viewer cannot open to its page', () => {

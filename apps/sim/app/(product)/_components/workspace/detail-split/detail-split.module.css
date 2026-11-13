@@ -1,11 +1,13 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A record's details: Back's row, then the
+ * reading column `--gap-section` from its rail (L643). */
 .record {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   block-size: 100%;
   min-inline-size: 0;
-  gap: var(--ui-product-section-gap);
-  padding-block-start: var(--ui-page-heading-inset);
+  gap: var(--gap-section);
+  padding-block-start: var(--padding-page-block);
 }
 /* Paper's ticket bar: Back leads and the record's actions end the row. */
 .bar {
@@ -13,14 +15,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   margin-inline-start: auto;
 }
 .frame {
@@ -34,7 +36,7 @@
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
 }
 .reading {
   flex: 1;
@@ -42,14 +44,14 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-inline-start: calc(-1 * var(--ui-row-inset));
-  padding-inline: var(--ui-row-inset);
+  margin-inline-start: calc(-1 * var(--padding-control));
+  padding-inline: var(--padding-control);
 }
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-product-section-gap);
-  padding-block-end: var(--ui-page-inset-block);
+  gap: var(--gap-section);
+  padding-block-end: var(--padding-page-block);
 }
 /*
  * An embedded editor keeps the working area at every width: the column stops scrolling and its
@@ -70,40 +72,54 @@
   padding-block-end: 0;
 }
 /*
- * The boundary spans the rail's content, extending the same inset above and below it; the rail
- * rises by that inset so its first line stays level with the record's heading. The rail scrolls, so
- * it clips: it reaches one row inset past the column's text edge and pads that inset back, keeping
- * its text on the edge with room for hover surfaces and actions that overhang it.
+ * The rail's frame takes its width, which the resize edge widens up to half again. It reaches
+ * `--padding-control` past the column's text edge and the rail pads that back, keeping its text on
+ * the edge with room for surfaces that overhang it.
  */
-.rail {
+.railFrame {
+  position: relative;
   box-sizing: border-box;
+  display: flex;
   flex: none;
   align-self: flex-start;
+  inline-size: calc(9 * var(--size-control) + var(--gap-section) + var(--padding-control));
+  max-block-size: 100%;
+  min-block-size: 0;
+  margin-inline-end: calc(-1 * var(--padding-control));
+}
+.railFrame[data-kind="inspector"] {
+  inline-size: calc(40% + var(--padding-control));
+  min-inline-size: calc(10 * var(--size-control) + var(--gap-section) + var(--padding-control));
+  max-inline-size: calc(14 * var(--size-control) + var(--gap-section) + var(--padding-control));
+}
+/* The line spans only the rail's content, from its first line to its last (L643). */
+.rail {
+  box-sizing: border-box;
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--ui-product-section-gap);
-  inline-size: calc(var(--spacing-224) + var(--spacing-56) + var(--ui-row-inset));
-  max-block-size: calc(100% + var(--spacing-8));
-  margin-block-start: calc(-1 * var(--spacing-8));
-  margin-inline-end: calc(-1 * var(--ui-row-inset));
+  gap: var(--gap-section);
+  min-inline-size: 0;
+  max-block-size: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-block: var(--spacing-8);
-  padding-inline: var(--spacing-24) var(--ui-row-inset);
-  border-inline-start: var(--spacing-stroke-default) solid var(--ui-divider);
+  padding-inline: var(--gap-section) var(--padding-control);
+  border-inline-start: var(--stroke-border) solid var(--color-border);
 }
-.rail[data-kind="inspector"] {
-  inline-size: calc(40% + var(--ui-row-inset));
-  min-inline-size: calc(var(--spacing-320) + var(--ui-row-inset));
-  max-inline-size: calc(var(--container-440) + var(--ui-row-inset));
+/* The resize edge sits over the line, as tall as the content it wraps. */
+.edge {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--padding-control) / -2);
+  z-index: 1;
 }
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
+  gap: var(--gap-heading);
 }
 /*
  * Narrow: the record stacks and scrolls as one, so no part is squeezed into its own small scroller.
@@ -112,37 +128,36 @@
 @container record (width < 45rem) {
   .split {
     flex-direction: column;
-    gap: var(--ui-product-section-gap);
+    gap: var(--gap-section);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    margin-inline: calc(-1 * var(--ui-row-inset));
-    padding-inline: var(--ui-row-inset);
-    padding-block-end: var(--ui-page-inset-block);
+    margin-inline: calc(-1 * var(--padding-control));
+    padding-inline: var(--padding-control);
+    padding-block-end: var(--padding-page-block);
   }
   .reading {
     flex: none;
     overflow: visible;
-    margin-inline-end: calc(-1 * var(--ui-row-inset));
+    margin-inline-end: calc(-1 * var(--padding-control));
   }
   .content {
     padding-block-end: 0;
   }
-  .rail,
-  .rail[data-kind="inspector"] {
+  .railFrame {
+    display: contents;
+  }
+  .rail {
     order: -1;
-    align-self: stretch;
-    inline-size: auto;
-    min-inline-size: 0;
     max-block-size: none;
-    margin-block-start: 0;
-    margin-inline-end: 0;
     overflow: visible;
-    padding-block: 0;
     padding-inline: 0;
     border-inline-start: none;
   }
-  .rail[data-kind="inspector"] {
+  .railFrame[data-kind="inspector"] .rail {
     order: 1;
+  }
+  .edge {
+    display: none;
   }
 }

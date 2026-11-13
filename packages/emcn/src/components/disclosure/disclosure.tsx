@@ -50,9 +50,7 @@ export function Disclosure({
         open={open}
         onOpenChange={onOpenChange}
       >
-        <Collapsible.Trigger className={styles.summary} data-type='T048'>
-          {title}
-        </Collapsible.Trigger>
+        <Collapsible.Trigger className={styles.summary}>{title}</Collapsible.Trigger>
         {introduction}
         <Collapsible.Panel>{children}</Collapsible.Panel>
       </Collapsible.Root>
@@ -65,7 +63,6 @@ export function Disclosure({
     >
       <summary
         className={styles.summary}
-        data-type='T052'
         onClick={
           onOpenChange &&
           ((event) => {

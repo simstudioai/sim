@@ -5,7 +5,11 @@ import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 interface AttachmentGridProps {
   label: string
   attachments: readonly AttachmentItem[]
-  layout?: 'grid' | 'list'
+  /**
+   * `list` flows the buttons onto new lines, as a sent message's attachments do; `row` keeps them
+   * on one line that scrolls sideways, as the composer's do above its draft (L531).
+   */
+  layout?: 'row' | 'list'
   onPreview?: (id: string) => void
   onRemove?: (id: string) => void
 }
@@ -15,19 +19,19 @@ export function AttachmentGrid({
   attachments,
   onPreview,
   onRemove,
-  layout = 'grid',
+  layout = 'list',
 }: AttachmentGridProps) {
   const content = (
-    <ul className={styles.attachmentItems} aria-label={label} data-layout={layout}>
+    <ul className={styles.attachmentItems} aria-label={label}>
       {attachments.map((item) => (
         <AttachmentTile key={item.id} item={item} onPreview={onPreview} onRemove={onRemove} />
       ))}
     </ul>
   )
-  return layout === 'list' ? (
-    <div className={styles.attachmentViewport}>
-      <ScrollArea label={label}>{content}</ScrollArea>
-    </div>
+  return layout === 'row' ? (
+    <ScrollArea label={label} axis='horizontal' hideScrollbar>
+      {content}
+    </ScrollArea>
   ) : (
     content
   )

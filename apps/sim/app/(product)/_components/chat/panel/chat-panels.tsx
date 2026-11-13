@@ -1,14 +1,12 @@
 'use client'
 
 import { type ReactNode, useRef, useState } from 'react'
-import { Button } from '@sim/emcn/button'
-import type { TabItem } from '@sim/emcn/tabs'
 import { generateShortId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { OpenPanel } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 import { PanelContent } from '@/app/(product)/_components/chat/panel/panel-content'
-import { PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
+import { type PanelTab, PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
 import { useRecentHistory } from '@/app/(product)/_components/session/interface-preferences'
@@ -16,13 +14,13 @@ import type { PanelData, PanelRecent } from '@/app/(product)/_lib/data/models/ch
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
 export type PanelDestination = 'start' | 'workspaces' | 'terminal' | 'file' | 'website'
-interface PanelTab {
+interface PanelTabState {
   id: string
   view: PanelDestination
   resource?: PanelRecent
 }
 
-const tabs: Record<PanelDestination, Pick<TabItem, 'label' | 'icon'>> = {
+const tabs: Record<PanelDestination, Pick<PanelTab, 'label' | 'icon'>> = {
   start: { label: 'New tab', icon: 'I041' },
   workspaces: { label: 'Workspaces' },
   terminal: { label: 'Terminal', icon: 'I107' },
@@ -42,7 +40,7 @@ export function ChatPanels({ children, data, workspaces }: ChatPanelsProps) {
   const router = useRouter()
   const [visible, setVisible] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const [items, setItems] = useState<PanelTab[]>([{ id: 'initial', view: 'start' }])
+  const [items, setItems] = useState<PanelTabState[]>([{ id: 'initial', view: 'start' }])
   const [current, setCurrent] = useState('initial')
   const { recents, removeRecent } = useRecentHistory(data?.recents ?? [])
   const trigger = useRef<HTMLButtonElement>(null)
@@ -102,7 +100,6 @@ export function ChatPanels({ children, data, workspaces }: ChatPanelsProps) {
           data={data}
           recents={recents}
           workspaces={workspaces}
-          onWorkspace={openWorkspace}
           onVisit={visit}
           onRecent={recent}
           onRemove={removeRecent}
@@ -123,7 +120,7 @@ export function ChatPanels({ children, data, workspaces }: ChatPanelsProps) {
             expanded={expanded}
             onSelect={setCurrent}
             onRemove={remove}
-            add={<Button iconLeft='I074' label='New panel tab' onClick={add} />}
+            onAdd={add}
             onExpand={() => setExpanded((value) => !value)}
             onHide={hide}
           />

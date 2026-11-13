@@ -16,16 +16,22 @@ import { ChatRuntimeProvider } from '@/app/(product)/_components/session/chat-ru
 import type { ChatRuntime, PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
 import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'
 
+interface TurnProps {
+  turn: PlatformTurn
+  /** When the turn before it was sent or finished, which an answer's run is timed from. */
+  startedAt?: number
+}
+
 /** A settled turn keeps its identity, so only the streaming one renders per chunk. */
-const Turn = memo(function Turn({ turn }: { turn: PlatformTurn }) {
+const Turn = memo(function Turn({ turn, startedAt }: TurnProps) {
   if (turn.role === 'user') return <UserMessage turn={turn} />
   if (turn.role === 'automated')
     return (
-      <p className={styles.automated} data-type='T052'>
+      <p className={styles.automated}>
         <strong>{turn.label}</strong> {turn.summary}
       </p>
     )
-  return <ResponseMessage turn={turn} />
+  return <ResponseMessage turn={turn} startedAt={startedAt} />
 })
 
 /** One exchange per article: a person's message and what answered it. */
@@ -148,9 +154,18 @@ export function Conversation({ runtime, composer, placeholders }: ConversationPr
         )}
         {groupExchanges(turns).map((exchange) => (
           <article key={exchange[0].id} className={styles.turn}>
-            {exchange.map((turn) => (
-              <Turn key={turn.id} turn={turn} />
-            ))}
+            {exchange.map((turn, index) => {
+              const previous = exchange[index - 1]
+              return (
+                <Turn
+                  key={turn.id}
+                  turn={turn}
+                  startedAt={
+                    previous && previous.role !== 'automated' ? previous.sentAt : undefined
+                  }
+                />
+              )
+            })}
           </article>
         ))}
       </ChatFrame>

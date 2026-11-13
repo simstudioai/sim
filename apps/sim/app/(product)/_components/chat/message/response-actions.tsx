@@ -10,7 +10,6 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { Modal } from '@sim/emcn/modal'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
-import { MessageSources } from '@/app/(product)/_components/chat/message/message-sources'
 import { MessageTime } from '@/app/(product)/_components/chat/message/message-time'
 import { useChatHandlers } from '@/app/(product)/_components/session/chat-runtime'
 import type { PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
@@ -23,16 +22,17 @@ interface ResponseActionsProps {
 
 export function ResponseActions({ turn }: ResponseActionsProps) {
   const { copyText: text, sentAt } = turn
-  const { rate, fork, viewSources } = useChatHandlers()
+  const { rate, fork } = useChatHandlers()
   const [feedback, setFeedback] = useState<Rating | null>(null)
   const [rating, setRating] = useState<Rating | null>(null)
   return (
     <>
-      <div className={styles.responseActions} data-type='T060'>
+      <div className={styles.responseActions}>
         <CopyButton label='Copy response' text={text} />
         <ActionMenu
           icon={rating ? (rating === 'Good response' ? 'I017' : 'I008') : 'I069'}
           label='Rate response'
+          triggerSize='sm'
           actions={(['Good response', 'Bad response'] as const).map((label, i) => ({
             id: label,
             label,
@@ -41,12 +41,11 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
           }))}
         />
         {fork && turn.forkable && (
-          <Button label='Fork in new chat' iconLeft='I118' onClick={() => void fork(turn.id)} />
-        )}
-        {turn.sources && (
-          <MessageSources
-            sources={turn.sources}
-            onViewAll={viewSources && (() => viewSources(turn.id, turn.requestId))}
+          <Button
+            size='sm'
+            label='Fork in new chat'
+            iconLeft='fork'
+            onClick={() => void fork(turn.id)}
           />
         )}
         {sentAt !== undefined && <MessageTime sentAt={sentAt} />}

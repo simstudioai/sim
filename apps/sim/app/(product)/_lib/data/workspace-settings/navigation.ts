@@ -11,13 +11,6 @@ const WORKSPACE_SETTINGS = [
     label: 'Workspace',
     items: [
       {
-        key: 'teammates',
-        title: 'Teammates',
-        icon: 'I133',
-        description: 'Invite people to this workspace and manage their access',
-        mutate: 'admin',
-      },
-      {
         key: 'secrets',
         title: 'Secrets',
         icon: 'I137',
@@ -94,14 +87,6 @@ const WORKSPACE_SETTINGS = [
   {
     label: 'System',
     items: [
-      {
-        key: 'inbox',
-        title: 'Sim Mailer',
-        icon: 'I106',
-        description: 'Send tasks to this workspace by email',
-        mutate: 'admin',
-        restrictedBy: 'hideInboxTab',
-      },
       {
         key: 'recently-deleted',
         title: 'Recently deleted',
@@ -181,7 +166,6 @@ export interface WorkspaceSettingsGateInput {
   hasUsableEnterpriseAccess: boolean
   hasUsableMaxAccess: boolean
   forkingAvailable: boolean
-  inboxEntitled: boolean
 }
 
 export interface WorkspaceSetting {
@@ -201,7 +185,7 @@ const PERMISSION_RANK = { read: 0, write: 1, admin: 2 } as const
 
 function selfHostedOverride(
   { deployment }: WorkspaceHostContext,
-  feature: 'customBlocks' | 'inbox' | 'sandboxes'
+  feature: 'customBlocks' | 'sandboxes'
 ) {
   return Boolean(deployment && !deployment.hosted && deployment.features[feature])
 }
@@ -230,9 +214,6 @@ function resolveEntry(
     case 'sandboxes':
       if (selfHostedOverride(hostContext, 'sandboxes')) return gate
       return { ...gate, locked: !input.hasUsableMaxAccess }
-    case 'inbox':
-      if (selfHostedOverride(hostContext, 'inbox')) return gate
-      return hosted ? { ...gate, locked: !input.inboxEntitled } : null
     default:
       return gate
   }

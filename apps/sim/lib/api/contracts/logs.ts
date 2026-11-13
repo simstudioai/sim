@@ -446,16 +446,6 @@ export const getLogByExecutionIdContract = defineRouteContract({
   },
 })
 
-export const getDashboardStatsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/logs/stats',
-  query: statsQueryParamsSchema,
-  response: {
-    mode: 'json',
-    schema: dashboardStatsResponseSchema,
-  },
-})
-
 export const getExecutionSnapshotContract = defineRouteContract({
   method: 'GET',
   path: '/api/logs/execution/[executionId]',

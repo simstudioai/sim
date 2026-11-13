@@ -317,7 +317,8 @@ function useHomeWorkspaces(organizationId: string, hidden: boolean) {
   }
 }
 
-function useHomeRecents(organization: PlatformOrganization, userId: string | undefined) {
+/** The viewer's recent links, which Home and the chat panel's new tab list the same way (L547). */
+export function useHomeRecents(organization: PlatformOrganization, userId: string | undefined) {
   const organizationId = organization.organization.id
   const allowed = organization.searchAccess.memberScoped
   const history = useSearchHistory(allowed ? organizationId : undefined, userId)

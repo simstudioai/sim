@@ -1,154 +1,21 @@
-.table {
-  min-inline-size: 0;
-  container: run-list / inline-size;
-}
-.header,
-.row {
-  display: grid;
-  /* Paper's RunRow lanes: workflow, status, trigger, then duration, usage and start on the right. */
-  grid-template-columns:
-    minmax(0, 1fr)
-    calc(var(--spacing-128) + var(--spacing-8))
-    calc(var(--spacing-96) + var(--spacing-8))
-    calc(var(--spacing-80) + var(--spacing-8))
-    var(--spacing-96)
-    calc(var(--spacing-96) + var(--spacing-16));
+/* Registry tokens (packages/emcn/src/styles/system.css). Logs has no search (L601): its filters run
+ * before sort and Export at the end of the table's toolbar, wrapping from the trailing edge. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-16);
-  padding-inline: var(--ui-row-inset);
-}
-/* A row with commands ends in the ResourceTable's action slot. */
-.header[data-actions],
-.row[data-actions] {
-  grid-template-columns:
-    minmax(0, 1fr)
-    calc(var(--spacing-128) + var(--spacing-8))
-    calc(var(--spacing-96) + var(--spacing-8))
-    calc(var(--spacing-80) + var(--spacing-8))
-    var(--spacing-96)
-    calc(var(--spacing-96) + var(--spacing-16))
-    var(--spacing-app-control-sm);
-}
-.header {
-  min-block-size: var(--ui-table-head);
-  color: var(--ui-secondary);
-  white-space: nowrap;
-}
-.rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-list-gap);
-}
-.row {
-  position: relative;
-  min-block-size: var(--spacing-40);
-  /* A row revealed on return clears the scroller's edge fade. */
-  scroll-margin-block: var(--spacing-overflow-fade);
-  padding-block: var(--spacing-8);
-  border-radius: var(--radius-item);
-  color: var(--ui-ink);
-}
-.row:hover,
-.row:has(.open:focus-visible) {
-  background: var(--ui-hover);
-}
-.workflow {
-  display: flex;
+  justify-content: flex-end;
   min-inline-size: 0;
+  gap: var(--gap-item);
 }
-/* The workflow name opens the run; its hit area stretches across the row beneath the menu. */
-.open {
-  display: flex;
+.name {
+  display: block;
   min-inline-size: 0;
-  max-inline-size: 100%;
-  color: inherit;
-}
-.open::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  content: "";
-}
-.action {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-inline-end: calc(-1 * var(--ui-action-overhang));
-  opacity: 0;
-}
-.row:hover .action,
-.row:has(:focus-visible) .action,
-.action:has([data-popup-open]) {
-  opacity: 1;
+  /* The run revealed on return clears the scroller's edge fade. */
+  scroll-margin-block: calc(var(--fade-size) + var(--size-control));
 }
 .secondary {
+  display: block;
   min-inline-size: 0;
-  color: var(--ui-secondary);
-  white-space: nowrap;
-}
-.numeric,
-.number {
-  text-align: end;
-}
-.number {
-  color: var(--ui-secondary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-/* Below this the six fixed lanes would leave the workflow name too narrow to read. */
-@container run-list (width < 56rem) {
-  .header,
-  .row {
-    grid-template-columns:
-      minmax(0, 1fr)
-      calc(var(--spacing-80) + var(--spacing-8))
-      calc(var(--spacing-80) + var(--spacing-8))
-      calc(var(--spacing-80) + var(--spacing-8));
-  }
-  .header[data-actions],
-  .row[data-actions] {
-    grid-template-columns:
-      minmax(0, 1fr)
-      calc(var(--spacing-80) + var(--spacing-8))
-      calc(var(--spacing-80) + var(--spacing-8))
-      calc(var(--spacing-80) + var(--spacing-8))
-      var(--spacing-app-control-sm);
-  }
-  .table [data-optional] {
-    display: none;
-  }
-}
-@container run-list (width < 28rem) {
-  .header {
-    display: none;
-  }
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--ui-stack-gap) var(--spacing-16);
-  }
-  .row[data-actions] {
-    grid-template-columns: minmax(0, 1fr) auto var(--spacing-app-control-sm);
-  }
-  .row > :nth-child(2) {
-    grid-row: 2;
-  }
-  .row > :nth-child(4) {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .row > :nth-child(6) {
-    grid-row: 2;
-    grid-column: 2;
-  }
-  .row > .action {
-    grid-row: 1 / span 2;
-    grid-column: 3;
-  }
-}
-@media (pointer: coarse) {
-  .row {
-    min-block-size: var(--spacing-app-touch-target);
-  }
+  color: var(--color-text-muted);
 }

@@ -2,20 +2,22 @@ import { Disclosure } from '@sim/emcn/disclosure'
 import { InlineNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { MessageSegments } from '@/app/(product)/_components/chat/message/message-segments'
-import {
-  ToolActivity,
-  ToolInteraction,
-} from '@/app/(product)/_components/chat/message/tool-activity'
-import type { PlatformLane } from '@/app/(product)/_lib/data/models/chat'
+import { ToolCall } from '@/app/(product)/_components/chat/message/tool-activity'
+import type { PlatformLane, PlatformTool } from '@/app/(product)/_lib/data/models/chat'
 
-/** One subagent's work under its own disclosure. A held approval renders outside the collapse. */
-export function LaneActivity({ lane }: { lane: PlatformLane }) {
-  const held = lane.items.flatMap((item) =>
-    item.kind === 'tool' && (item.tool.status === 'awaiting_approval' || item.tool.handoff)
+/** The calls in a lane and its sublanes that hold the turn on a person; they render outside every collapse. */
+export function heldTools(lane: PlatformLane): PlatformTool[] {
+  return lane.items.flatMap((item) => {
+    if (item.kind === 'lane') return heldTools(item.lane)
+    return item.kind === 'tool' && (item.tool.status === 'awaiting_approval' || item.tool.handoff)
       ? [item.tool]
       : []
-  )
-  const heldIds = new Set(held.map((tool) => tool.id))
+  })
+}
+
+/** One subagent's work under its own disclosure, without the calls it holds on a person. */
+export function LaneActivity({ lane }: { lane: PlatformLane }) {
+  const held = new Set(heldTools(lane).map((tool) => tool.id))
   return (
     <div className={styles.lane}>
       <Disclosure
@@ -23,27 +25,17 @@ export function LaneActivity({ lane }: { lane: PlatformLane }) {
         variant='activity'
         initiallyOpen={lane.running}
       >
-        <div className={styles.activityBody}>
+        <div className={styles.activity}>
           {lane.items.map((item) => {
             if (item.kind === 'text')
               return <MessageSegments key={item.id} segments={item.segments} />
             if (item.kind === 'lane') return <LaneActivity key={item.lane.id} lane={item.lane} />
-            if (heldIds.has(item.tool.id)) return null
-            return (
-              <ToolActivity
-                key={item.tool.id}
-                label={item.tool.title}
-                initiallyOpen={false}
-                steps={[item.tool]}
-              />
-            )
+            if (held.has(item.tool.id)) return null
+            return <ToolCall key={item.tool.id} step={item.tool} />
           })}
         </div>
       </Disclosure>
       {lane.error && <InlineNotice intent='danger' message={lane.error} />}
-      {held.map((tool) => (
-        <ToolInteraction key={tool.id} tool={tool} />
-      ))}
     </div>
   )
 }

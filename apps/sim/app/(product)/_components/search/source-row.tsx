@@ -1,12 +1,17 @@
 'use client'
 
-import { type ComponentType, createContext, useContext } from 'react'
-import { ActivityBody } from '@sim/emcn/activity-row/activity-body'
+import {
+  type ComponentType,
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+} from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
+import { Icon } from '@sim/emcn/icon'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { OverflowText } from '@sim/emcn/overflow-text'
 import { toast } from '@/lib/toast/sink'
-import styles from '@/app/(product)/_components/search/search.module.css'
 import { onExternalLinkClick } from '@/app/(product)/_lib/data/external-link'
 import type { LinkedSourceRow, SourceRowData } from '@/app/(product)/_lib/data/models/source-row'
 
@@ -28,6 +33,7 @@ export function SourceActionsMenu({ row, actions, open, onOpenChange }: SourceAc
     <ActionMenu
       label={`Actions for ${row.title}`}
       icon='I108'
+      triggerSize='default'
       actions={actions}
       open={open}
       onOpenChange={onOpenChange}
@@ -42,6 +48,38 @@ function BaseSourceActions({ row, actions }: SourceActionsProps) {
 const ActionsHost = createContext<ComponentType<SourceActionsProps> | null>(null)
 /** Live sessions add the actions that need real data, such as a Sim link; fixtures add none. */
 export const SourceActionsProvider = ActionsHost.Provider
+
+interface SourceLinkProps {
+  href: string
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void
+  /** The row's class, density and content, which ActivityRow renders through this link. */
+  className?: string
+  'data-density'?: string
+  children?: ReactNode
+}
+
+/** A result's own link, opening its page in a new tab; ActivityRow supplies its look and content. */
+function SourceLink({
+  href,
+  onClick,
+  className,
+  'data-density': density,
+  children,
+}: SourceLinkProps) {
+  return (
+    <a
+      className={className}
+      data-density={density}
+      data-source-link=''
+      href={href}
+      target='_blank'
+      rel='noopener noreferrer'
+      onClick={onClick}
+    >
+      {children}
+    </a>
+  )
+}
 
 interface SourceRowProps {
   row: SourceRowData
@@ -79,36 +117,34 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
   ) : (
     summarize.length > 0 && <SourceActionsMenu row={row} actions={summarize} />
   )
+  const detail = [row.meta, row.snippet].filter(Boolean).join(' · ') || undefined
+  // A result is a link row with its "…" on the right, as a search's results are (L313, Emir's
+  // direction for Search); an unavailable one keeps its title without a link.
+  if (!href)
+    return (
+      <ActivityRow
+        readOnly
+        leading={<Icon name='I041' />}
+        title={row.title}
+        detail={detail}
+        actions={actions || undefined}
+      />
+    )
   return (
-    <article className={styles.row}>
-      <ActivityBody>
-        <a
-          className={styles.rowTitle}
-          data-type='T048'
-          data-source-link=''
+    <ActivityRow
+      leading={<Icon name='I041' />}
+      title={row.title}
+      detail={detail}
+      options={actions || undefined}
+      render={
+        <SourceLink
           href={href}
-          target='_blank'
-          rel='noopener noreferrer'
           onClick={(event) => {
-            if (!href) return
             onOpen?.({ ...row, url: href })
             onExternalLinkClick(event, href)
           }}
-        >
-          <OverflowText text={row.title}>{row.title}</OverflowText>
-        </a>
-        {row.meta && (
-          <span className={styles.quiet} data-type='T052'>
-            {row.meta}
-          </span>
-        )}
-        {row.snippet && (
-          <span className={styles.snippet} data-type='T052'>
-            {row.snippet}
-          </span>
-        )}
-      </ActivityBody>
-      {actions}
-    </article>
+        />
+      }
+    />
   )
 }

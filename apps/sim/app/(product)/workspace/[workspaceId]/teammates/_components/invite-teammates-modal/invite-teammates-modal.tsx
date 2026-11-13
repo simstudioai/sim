@@ -3,14 +3,12 @@
 import { useState } from 'react'
 import { SelectField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { toast } from '@/lib/toast/sink'
 import {
   buildInviteFailureMessage,
   isEnterprise,
   quickValidateEmail,
-  useAdminWorkspaces,
   useDeploymentShape,
   useOrganizationPlanSeats,
   useSendWorkspaceInvitations,
@@ -19,19 +17,11 @@ import {
 } from '@/app/(product)/_lib/data/teammates'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
-const ACCESS_OPTIONS = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'write', label: 'Write' },
+const ROLES = [
   { value: 'read', label: 'Read' },
-] as const
-
-const MEMBERSHIP_OPTIONS = [
-  { value: 'member', label: 'Member' },
+  { value: 'write', label: 'Write' },
   { value: 'admin', label: 'Admin' },
-  { value: 'external', label: 'External (no seat, paid plan only)' },
 ] as const
-
-type Membership = (typeof MEMBERSHIP_OPTIONS)[number]['value']
 
 interface Recipient {
   address: string
@@ -39,8 +29,6 @@ interface Recipient {
 }
 
 interface InviteTeammatesModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
   workspaceId: string
   workspaceName: string
   /** The organization the invite is scoped to; null for a personal workspace. */
@@ -49,71 +37,40 @@ interface InviteTeammatesModalProps {
   inviteDisabledReason: string | null
   /** Whether the viewer administers the organization that hosts this workspace. */
   isOrganizationAdmin: boolean
+  onClose: () => void
 }
 
 /**
- * Invites people to this workspace and, in an organization, to its other workspaces the viewer
- * administers, with what they become in the organization. Failed addresses stay with their reasons
- * so a retry resends only those; the seat warning never blocks, because the server decides per
- * address.
+ * Invite (docs/platform-brief.md L629): email addresses and the role they get in this workspace.
+ * Failed addresses stay with their reasons so a retry resends only those; the seat warning never
+ * blocks, because the server decides per address.
  */
 export function InviteTeammatesModal({
-  open,
-  onOpenChange,
   workspaceId,
   workspaceName,
   organizationId,
   inviteDisabledReason,
   isOrganizationAdmin,
+  onClose,
 }: InviteTeammatesModalProps) {
   const [recipients, setRecipients] = useState<Recipient[]>([])
-  const [workspaceIds, setWorkspaceIds] = useState<string[]>([workspaceId])
-  const [access, setAccess] = useState<WorkspacePermission>('write')
-  const [membership, setMembership] = useState<Membership>('member')
-  const [wasOpen, setWasOpen] = useState(open)
-  if (wasOpen !== open) {
-    setWasOpen(open)
-    if (open) {
-      setRecipients([])
-      setWorkspaceIds([workspaceId])
-      setAccess('write')
-      setMembership('member')
-    }
-  }
-
+  const [role, setRole] = useState<WorkspacePermission>('write')
   const { data: session } = useSession()
   const { billingEnabled } = useDeploymentShape()
   const send = useSendWorkspaceInvitations()
   const isOrganizationInvite = organizationId !== null
-  const adminWorkspaces = useAdminWorkspaces(session?.user?.id, organizationId ?? undefined, {
-    enabled: open && isOrganizationInvite,
-  })
-  const workspaceOptions = isOrganizationInvite
-    ? (adminWorkspaces.data ?? [])
-        .filter((workspace) => workspace.canInvite || workspace.id === workspaceId)
-        .map((workspace) => ({ value: workspace.id, label: workspace.name }))
-    : [{ value: workspaceId, label: workspaceName }]
-
-  /** Organization admin is an organization-level grant, offered only by someone who holds it. */
-  const canGrantOrganizationAdmin = isOrganizationInvite && isOrganizationAdmin
-  const membershipOptions = MEMBERSHIP_OPTIONS.filter(
-    (option) => option.value !== 'admin' || canGrantOrganizationAdmin
-  )
-
+  const canSeeSeats = isOrganizationInvite && isOrganizationAdmin
   const seats = useOrganizationPlanSeats(organizationId ?? '', {
-    enabled: open && billingEnabled && canGrantOrganizationAdmin,
+    enabled: billingEnabled && canSeeSeats,
   })
   const seatData = seats.data?.data
   const availableSeats = seatData ? Math.max(0, seatData.totalSeats - seatData.usedSeats) : 0
   /** Only Enterprise has a fixed seat cap; Team seats are provisioned as invitees accept. */
   const seatCapped = Boolean(
-    canGrantOrganizationAdmin &&
-      seatData &&
-      isEnterprise(seatData.subscriptionPlan) &&
-      seatData.totalSeats > 0
+    canSeeSeats && seatData && isEnterprise(seatData.subscriptionPlan) && seatData.totalSeats > 0
   )
   const seatWarning =
-    seatCapped && membership !== 'external' && recipients.length > availableSeats
+    seatCapped && recipients.length > availableSeats
       ? `Only ${plural(availableSeats, 'seat')} available — invites beyond that may fail.`
       : undefined
 
@@ -131,21 +88,22 @@ export function InviteTeammatesModal({
 
   return (
     <Modal
-      title='Invite teammates'
-      accessibleName={`Invite teammates to ${workspaceName}`}
-      open={open}
-      onOpenChange={onOpenChange}
-      confirmLabel='Send invites'
-      confirmDisabled={
-        blocked || recipients.length === 0 || workspaceIds.length === 0 || Boolean(problem)
-      }
+      open
+      title='Invite people'
+      accessibleName={`Invite people to ${workspaceName}`}
+      description='Give people access to this workspace.'
+      confirmLabel='Invite'
+      confirmDisabled={blocked || recipients.length === 0 || Boolean(problem)}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
       onConfirm={async () => {
         const emails = recipients.map(({ address }) => address)
         const result = await send.mutateAsync({
-          workspaceIds,
+          workspaceIds: [workspaceId],
           emails,
-          permission: access,
-          membership: isOrganizationInvite ? membership : undefined,
+          permission: role,
+          membership: isOrganizationInvite ? 'member' : undefined,
           organizationId,
         })
         const sent = [
@@ -160,8 +118,8 @@ export function InviteTeammatesModal({
       }}
     >
       <RecipientField
-        label='Emails'
-        placeholder='Enter emails'
+        label='Email addresses'
+        placeholder='name@company.com'
         recipients={recipients}
         onRecipientsChange={setRecipients}
         validate={(address) => addressProblem(address) === null}
@@ -169,31 +127,13 @@ export function InviteTeammatesModal({
         hint={inviteDisabledReason ?? seatWarning}
         disabled={blocked}
       />
-      <MultiSelect
-        label='Workspaces'
-        options={workspaceOptions}
-        value={workspaceIds}
-        onValueChange={setWorkspaceIds}
-        placeholder='Select workspaces'
-        searchLabel='Search workspaces'
-        disabled={blocked || workspaceOptions.length <= 1}
-      />
       <SelectField
-        label='Workspace access'
-        options={ACCESS_OPTIONS}
-        value={access}
-        onValueChange={setAccess}
+        label='Role'
+        options={ROLES}
+        value={role}
+        onValueChange={setRole}
         disabled={blocked}
       />
-      {isOrganizationInvite && (
-        <SelectField
-          label='Organization membership'
-          options={membershipOptions}
-          value={membership}
-          onValueChange={setMembership}
-          disabled={blocked}
-        />
-      )}
     </Modal>
   )
 }

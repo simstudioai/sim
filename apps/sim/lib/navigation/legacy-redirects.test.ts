@@ -40,8 +40,6 @@ describe('mapLegacyWorkspaceUrl', () => {
       'upgrade?upgraded=true&session_id=cs_1',
       '/o/org-1/settings/billing/plans?upgraded=true&session_id=cs_1',
     ],
-    ['settings', '/o/org-1/settings/general'],
-    ['settings?tab=x', '/o/org-1/settings/general?tab=x'],
     ['settings/general', '/o/org-1/settings/general'],
     ['settings/subscription', '/o/org-1/settings/billing'],
     ['settings/team?tab=pending', '/o/org-1/settings/members?tab=pending'],
@@ -86,10 +84,14 @@ describe('mapLegacyWorkspaceUrl', () => {
     }
   )
 
-  it.each(['settings/unknown-section', 'settings/teammates', 'chat', 'skills/a/b', 'home/extra'])(
-    'gives an unmapped path %s no destination',
-    (path) => {
-      expect(map(path)).toBeNull()
-    }
-  )
+  it.each([
+    'settings',
+    'settings/unknown-section',
+    'settings/teammates',
+    'chat',
+    'skills/a/b',
+    'home/extra',
+  ])('gives an unmapped path %s no destination', (path) => {
+    expect(map(path)).toBeNull()
+  })
 })

@@ -1,24 +1,41 @@
+/* Registry tokens (styles/system.css). Command K (L155–157): the list sits `--padding-sidebar` inside
+ * the dialog, its rows are default buttons, and the `lg` search above and the `sm` footer below put
+ * their icons on the rows' icon line, a button's inset in from the list's edge. */
 .field,
 .footer,
-.footer > span {
+.hint {
   display: flex;
   align-items: center;
 }
 .field {
   flex: none;
-  gap: var(--ui-row-gap);
-  min-block-size: var(--spacing-44);
-  padding-inline: var(--ui-dialog-inset);
+  gap: var(--gap-icon);
+  block-size: var(--size-control-lg);
+  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.field > svg {
+  flex: none;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 .field input {
   flex: 1;
   min-inline-size: 0;
-  color: var(--ui-ink);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+.field input::placeholder {
+  color: var(--color-text-muted);
 }
 .results {
   min-block-size: 0;
   max-block-size: 50dvh;
-  padding-inline: var(--ui-row-inset);
+  padding-inline: var(--padding-sidebar);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -27,29 +44,33 @@
 }
 .group {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
 }
 .group + .group {
-  padding-block-start: var(--ui-section-gap);
+  padding-block-start: var(--gap-section);
 }
 .empty:not(:empty) {
-  padding: var(--ui-section-gap) var(--ui-dialog-inset);
-  color: var(--ui-secondary);
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  padding-inline: calc(var(--padding-sidebar) + var(--padding-control));
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
 .footer {
   flex: none;
   flex-wrap: wrap;
-  min-block-size: var(--spacing-40);
-  padding: var(--ui-row-block) var(--ui-dialog-inset);
-  color: var(--ui-secondary);
-  gap: var(--ui-list-gap) var(--ui-section-gap);
+  padding: var(--padding-sidebar);
+  gap: var(--gap-item);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
-.footer > span {
-  gap: var(--spacing-4);
+/* Each hint is set as an sm button would be: its height and inset, the key where its icon sits. */
+.hint {
+  block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
 }
-.footer > span:last-child {
-  margin-inline-start: auto;
-}
-.footer kbd {
+.hint kbd {
   font: inherit;
 }

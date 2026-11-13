@@ -4,9 +4,10 @@ import type { ComponentType, ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import { Button } from '@sim/emcn/button'
 import { InlineNotice } from '@sim/emcn/status'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { QuestionCard } from '@/app/(product)/_components/chat/cards/question-card'
+import { ChatMarkdown } from '@/app/(product)/_components/chat/markdown/markdown'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
-import { MarkdownContent } from '@/app/(product)/_components/markdown-content/markdown-content'
 import { useChatHandlers } from '@/app/(product)/_components/session/chat-runtime'
 import type {
   PlatformCredentialRequest,
@@ -67,16 +68,18 @@ function Segment({ segment }: { segment: PlatformSegment }) {
   const cards = useContext(Cards)
   switch (segment.kind) {
     case 'markdown':
-      return <MarkdownContent text={segment.text} />
+      return <ChatMarkdown text={segment.text} />
     case 'options':
       return (
-        <div className={styles.options}>
-          {segment.options.map((option) => (
-            <Button key={option.id} size='sm' onClick={() => runtime.sendText(option.label)}>
-              {option.label}
-            </Button>
-          ))}
-        </div>
+        <PageOverflow>
+          <div className={styles.options}>
+            {segment.options.map((option) => (
+              <Button key={option.id} size='sm' onClick={() => runtime.sendText(option.label)}>
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        </PageOverflow>
       )
     case 'question':
       return (
@@ -97,20 +100,22 @@ function Segment({ segment }: { segment: PlatformSegment }) {
       ) : null
     case 'resource':
       return (
-        <Button
-          size='sm'
-          disabled={!runtime.openResource}
-          onClick={() =>
-            runtime.openResource?.({
-              type: segment.type,
-              id: segment.id,
-              title: segment.title,
-              workspaceId: segment.workspaceId,
-            })
-          }
-        >
-          {segment.title}
-        </Button>
+        <PageOverflow>
+          <Button
+            size='sm'
+            disabled={!runtime.openResource}
+            onClick={() =>
+              runtime.openResource?.({
+                type: segment.type,
+                id: segment.id,
+                title: segment.title,
+                workspaceId: segment.workspaceId,
+              })
+            }
+          >
+            {segment.title}
+          </Button>
+        </PageOverflow>
       )
     case 'usage':
       return cards ? (
@@ -122,7 +127,7 @@ function Segment({ segment }: { segment: PlatformSegment }) {
       return <InlineNotice intent='danger' message={segment.message} />
     case 'pending':
       return (
-        <p className={styles.status} data-type='T048' role='status'>
+        <p className={styles.status} role='status'>
           {segment.label}
         </p>
       )

@@ -3,7 +3,6 @@
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
@@ -30,10 +29,7 @@ import {
   ResourceTable,
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import {
-  LiveWorkspacePage,
-  WorkspaceEmpty,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
   type ChunkData,
   chunkListParsers,
@@ -93,9 +89,9 @@ const SORT_FIELD = { index: 'chunkIndex', tokens: 'tokenCount', status: 'enabled
 
 /** The list's lanes after the content: index, tokens on the trailing edge, and whether it is searchable. */
 const CHUNK_COLUMNS: readonly ResourceColumn[] = [
-  { id: 'index', label: 'Index', width: 'tight' },
-  { id: 'tokens', label: 'Tokens', numeric: true, width: 'compact' },
-  { id: 'status', label: 'Status', width: 'compact', narrow: true },
+  { id: 'index', label: 'Index' },
+  { id: 'tokens', label: 'Tokens', numeric: true },
+  { id: 'status', label: 'Status', narrow: true },
 ]
 
 /**
@@ -612,18 +608,18 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
 
   const listViewport = useRef<HTMLDivElement | null>(null)
   const listColumn = useScrollEdges<HTMLDivElement>('vertical', { viewport: listViewport })
-  const processing: { title: string; description?: string } | undefined =
+  const processing =
     !document || completed
       ? undefined
       : status === 'pending'
-        ? { title: 'Document processing pending…' }
+        ? 'Document processing pending…'
         : status === 'processing'
-          ? { title: 'Document processing in progress…' }
+          ? 'Document processing in progress…'
           : status === 'failed'
-            ? { title: 'Document processing failed' }
+            ? 'Document processing failed'
             : status === 'skipped'
-              ? { title: 'Document skipped', description: document.processingError ?? undefined }
-              : { title: 'Document not ready' }
+              ? `Document skipped${document.processingError ? `: ${document.processingError}` : ''}`
+              : 'Document not ready'
   const chunkById = new Map(rows.map((item) => [item.id, item]))
   const chunkRows: ResourceRow[] = completed
     ? rows.map((item) => ({
@@ -740,34 +736,12 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               },
             ]}
             empty={
-              processing ? (
-                <WorkspaceEmpty title={processing.title} description={processing.description} />
-              ) : nothingToIndex ? (
-                <EmptyState
-                  title='Nothing to index'
-                  description='This image holds no searchable information, such as a logo or an icon.'
-                />
-              ) : list.isLoading || (query && searchQuery.isLoading) ? null : (
-                <WorkspaceEmpty
-                  title={
-                    searchText.trim() || enabled !== 'all' ? 'No matching chunks' : 'No chunks yet'
-                  }
-                  description={
-                    searchText.trim() || enabled !== 'all'
-                      ? 'Try another search or status.'
-                      : undefined
-                  }
-                  action={
-                    searchText.trim() || enabled !== 'all'
-                      ? {
-                          label: 'Clear filters',
-                          onClick: () =>
-                            void setParams({ search: null, enabled: null, page: null }),
-                        }
-                      : undefined
-                  }
-                />
-              )
+              processing ??
+              (nothingToIndex
+                ? 'Nothing to index'
+                : searchText.trim() || enabled !== 'all'
+                  ? 'No matching chunks'
+                  : 'No chunks yet')
             }
           />
         )}

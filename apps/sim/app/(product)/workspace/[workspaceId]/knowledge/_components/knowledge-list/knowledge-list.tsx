@@ -16,7 +16,6 @@ import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import { BaseTagsModal } from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal'
@@ -40,7 +39,6 @@ import {
   folderHref,
   folderTrail,
   type ListPreference,
-  noResults,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -54,10 +52,7 @@ import {
   useResourceDrag,
 } from '@/app/(product)/_components/workspace/resource-table/use-resource-drag'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import {
-  LiveWorkspacePage,
-  WorkspaceEmpty,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -105,16 +100,16 @@ const EMPTY_FOLDERS: ResourceFolder[] = []
 const SEARCH_INDEX_FOLDER = 'Delete the search knowledge base first'
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'documents', label: 'Documents', numeric: true, width: 'compact' },
-  { id: 'tokens', label: 'Tokens', numeric: true, width: 'compact', optional: true },
-  { id: 'connectors', label: 'Connectors', width: 'compact', optional: true },
+  { id: 'documents', label: 'Documents', numeric: true },
+  { id: 'tokens', label: 'Tokens', numeric: true, optional: true },
+  { id: 'connectors', label: 'Connectors', optional: true },
   { id: 'created', label: 'Created', optional: true },
   { id: 'owner', label: 'Owner', optional: true },
   { id: 'updated', label: 'Last updated', narrow: true },
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,
-  { id: 'location', label: 'Location', width: 'wide', optional: true },
+  { id: 'location', label: 'Location', optional: true },
 ]
 const SORTS = [
   { id: 'name', label: 'Name' },
@@ -650,7 +645,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       return {
         id: folderRowId(folder.id),
         name: folder.name,
-        icon: 'I100',
         folder: true,
         pinned: pinnedFolders.has(folder.id),
         onOpen: () => openFolder(folder.id),
@@ -667,7 +661,6 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     return {
       id: base.id,
       name: base.name,
-      icon: 'I004',
       pinned: pinnedBases.has(base.id),
       href: baseHref(base.id),
       cells: {
@@ -705,39 +698,33 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       : []
   )
 
-  const controls = !access.hidden && (
-    <ControlBar
-      search={
-        <SearchField
-          variant='quiet'
-          label='Search knowledge bases'
-          placeholder='Search knowledge bases…'
-          value={filters.search}
-          onValueChange={setSearch}
-        />
-      }
-      trail={
-        chain.length > 0 && (
-          <Breadcrumbs
-            label='Location'
-            items={folderTrail({
-              rootLabel: ROOT_LABEL,
-              chain,
-              hrefFor,
-              currentActions: currentFolder && folderActions(currentFolder, false),
-              drop: drag.crumb,
-            })}
-          />
-        )
-      }
-    >
-      {filtered && (
-        <Button size='sm' onClick={preferences.clearFilters}>
-          Clear filters
-        </Button>
-      )}
+  const searchField = (
+    <SearchField
+      variant='quiet'
+      label='Search knowledge bases'
+      placeholder='Search knowledge bases…'
+      value={filters.search}
+      onValueChange={setSearch}
+    />
+  )
+  const trail = chain.length > 0 && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain,
+        hrefFor,
+        currentActions: currentFolder && folderActions(currentFolder, false),
+        drop: drag.crumb,
+      })}
+    />
+  )
+  const controls = (
+    <>
+      {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
       <ChoiceMenu
         label='Connectors'
+        size='default'
         options={CONNECTOR_FILTERS}
         value={filters.connector[0] ?? 'all'}
         onValueChange={(value) =>
@@ -746,6 +733,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       />
       <ChoiceMenu
         label='Content'
+        size='default'
         options={CONTENT_FILTERS}
         value={filters.content[0] ?? 'all'}
         onValueChange={(value) => preferences.setFilter('content', value === 'all' ? [] : [value])}
@@ -765,25 +753,21 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       <ActionMenu
         label='Sort knowledge bases'
         icon='I050'
+        triggerSize='default'
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
       {canEdit && (
-        <Button
-          size='sm'
-          iconLeft='I100'
-          disabled={createFolder.isPending}
-          onClick={() => void handleCreateFolder()}
-        >
+        <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
           New folder
         </Button>
       )}
       {canEdit && (
-        <Button variant='outline' size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
+        <Button variant='outline' onClick={() => setCreating(true)}>
           New base
         </Button>
       )}
-    </ControlBar>
+    </>
   )
 
   const failedRead = [basesQuery, foldersQuery].find(
@@ -814,28 +798,12 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         ? { status: 'pending' }
         : { status: 'ready' }
 
-  const copy = noResults(search, filtered, 'knowledge bases')
   const empty =
-    searching || filtered ? (
-      <WorkspaceEmpty
-        title={copy.title}
-        description={copy.description}
-        action={{
-          label: copy.action,
-          onClick: () => {
-            setSearch('')
-            preferences.clearFilters()
-          },
-        }}
-      />
-    ) : folderId ? (
-      <WorkspaceEmpty title='This folder is empty' />
-    ) : (
-      <WorkspaceEmpty
-        title='No knowledge bases yet'
-        description='Upload documents to give your agents a memory they can search.'
-      />
-    )
+    searching || filtered
+      ? 'No matching knowledge bases'
+      : folderId
+        ? 'This folder is empty'
+        : 'No knowledge bases yet'
 
   const deletableSelection = selectionDeletable(selection.selected)
 
@@ -843,8 +811,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     <LiveWorkspacePage
       workspaceId={workspaceId}
       current='knowledge'
-      controls={controls}
-      read={read}
+      read={read.status === 'pending' ? undefined : read}
+      table={!access.hidden}
     >
       {access.hidden ? (
         <AccessRequired
@@ -857,6 +825,10 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           label='Knowledge bases'
           columns={searching ? SEARCH_COLUMNS : COLUMNS}
           rows={rows}
+          pending={read.status === 'pending'}
+          search={searchField}
+          trail={trail}
+          controls={controls}
           rowActions={(row) => {
             const parsed = parseRowId(row.id)
             if (parsed.kind === 'folder') {

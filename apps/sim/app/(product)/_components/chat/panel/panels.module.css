@@ -23,8 +23,8 @@
   min-inline-size: 0;
   min-block-size: 0;
   flex-direction: column;
-  border-inline-start: var(--ui-conversation-rule);
-  background: var(--ui-canvas);
+  border-inline-start: var(--stroke-border) solid var(--color-border);
+  background: var(--color-background);
 }
 .frame[data-expanded="true"] > .panel {
   flex: 1;
@@ -39,8 +39,8 @@
   position: relative;
   z-index: 1;
   flex: none;
-  inline-size: var(--spacing-8);
-  margin-inline: calc(var(--spacing-8) / -2);
+  inline-size: var(--padding-control);
+  margin-inline: calc(var(--padding-control) / -2);
   cursor: ew-resize;
   touch-action: none;
 }
@@ -53,32 +53,39 @@
 .frame[data-expanded="true"] > .conversation {
   display: none;
 }
+/* A launcher fills its tab and scrolls when its rows outgrow it. */
 .start {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  padding: var(--spacing-24) var(--spacing-14);
   display: grid;
-  grid-template-rows: minmax(max-content, 1fr) auto minmax(0, 1fr);
-  align-items: start;
+  flex: 1;
+  grid-template-rows: minmax(100%, max-content);
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow-y: auto;
+}
+/* Under the tabs the panel reads like the chat beside it (L549): the same page column, Recents on
+ * top as on Home, and the launcher's rows in the center of what is left (L551). */
+.startBody {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--gap-section);
+  block-size: 100%;
 }
 .center {
+  display: grid;
   grid-row: 2;
-  display: grid;
-  place-items: center;
-  max-block-size: 80%;
+  align-content: center;
+  gap: var(--gap-heading);
+  min-inline-size: 0;
 }
-.workspaceList {
+.rows {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+}
+.back {
   display: flex;
-  align-items: start;
-  gap: var(--ui-row-gap);
-  min-width: 0;
-}
-.launcher {
-  display: grid;
-  gap: var(--ui-list-gap);
-  max-width: var(--container-app-panel-start);
 }
 .article > div,
 .article dl > div {
@@ -117,13 +124,18 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The browser bar sits a heading gap under the tabs, inset as they are (L545). */
 .browserTools,
 .tool {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
-  min-height: var(--spacing-48);
-  padding-inline: var(--spacing-12);
+  gap: var(--gap-item);
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-sidebar);
+}
+.browserTools {
+  padding-block-end: var(--gap-heading);
 }
 .browserTools form {
   flex: 1;
@@ -177,5 +189,7 @@
 }
 .sourceList {
   display: grid;
-  gap: var(--ui-list-gap);
+  margin: 0;
+  padding: 0;
+  gap: var(--gap-item);
 }

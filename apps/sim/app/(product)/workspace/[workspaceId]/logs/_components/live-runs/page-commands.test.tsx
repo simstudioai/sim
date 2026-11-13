@@ -1,12 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * Search's "This page" group on Logs. Failure modes: legacy's Export and view switch missing from
- * search, Export offered to a viewer who may not export, and the switch naming the view already
- * showing.
+ * Search's "This page" group on Logs. Failure modes: legacy's Export missing from search, and Export
+ * offered to a viewer who may not export.
  */
 import { act } from 'react'
-import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -18,7 +16,7 @@ import { useRunPageCommands } from '@/app/(product)/workspace/[workspaceId]/logs
 
 const mounted: Root[] = []
 
-function renderCommands(canExport: boolean, search = '') {
+function renderCommands(canExport: boolean) {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const root = createRoot(document.createElement('div'))
   mounted.push(root)
@@ -33,18 +31,13 @@ function renderCommands(canExport: boolean, search = '') {
   }
   act(() =>
     root.render(
-      <NuqsTestingAdapter searchParams={search} hasMemory>
-        <PageCommandsProvider>
-          <Page />
-          <Search />
-        </PageCommandsProvider>
-      </NuqsTestingAdapter>
+      <PageCommandsProvider>
+        <Page />
+        <Search />
+      </PageCommandsProvider>
     )
   )
-  return {
-    labels: () => offered.map((command) => command.label),
-    run: (label: string) => act(() => offered.find((command) => command.label === label)?.run()),
-  }
+  return { labels: () => offered.map((command) => command.label) }
 }
 
 describe('useRunPageCommands', () => {
@@ -52,20 +45,11 @@ describe('useRunPageCommands', () => {
     for (const root of mounted.splice(0)) act(() => root.unmount())
   })
 
-  it('offers Export and the Dashboard view to a viewer who may export', () => {
-    expect(renderCommands(true).labels()).toEqual(['Export', 'Switch to dashboard'])
+  it('offers Export to a viewer who may export', () => {
+    expect(renderCommands(true).labels()).toEqual(['Export'])
   })
 
   it('withholds Export from a viewer who may not export', () => {
-    expect(renderCommands(false).labels()).toEqual(['Switch to dashboard'])
-  })
-
-  it('switches between the views it names', () => {
-    const page = renderCommands(false, '?view=dashboard')
-    expect(page.labels()).toEqual(['Switch to runs'])
-
-    page.run('Switch to runs')
-
-    expect(page.labels()).toEqual(['Switch to dashboard'])
+    expect(renderCommands(false).labels()).toEqual([])
   })
 })

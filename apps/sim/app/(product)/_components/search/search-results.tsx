@@ -4,6 +4,7 @@ import type { KeyboardEvent } from 'react'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
 import Link from 'next/link'
 import styles from '@/app/(product)/_components/search/search.module.css'
 import { SourceRow } from '@/app/(product)/_components/search/source-row'
@@ -24,11 +25,11 @@ export function SearchResults({ results }: { results: SearchResultsData }) {
   const { status, rows } = results
   return (
     <div className={styles.results} aria-busy={status === 'searching' || status === 'updating'}>
-      {status === 'needs-range' && <p data-type='T052'>Choose the days to search.</p>}
+      {status === 'needs-range' && <p className={styles.note}>Choose the days to search.</p>}
       {status === 'error' && (
         <FailureNotice message='Search couldn’t run.' onRetry={results.retry} />
       )}
-      {results.empty && !results.noApps && <EmptyState title='Search found no results.' />}
+      {results.empty && !results.noApps && <EmptyState title='No matching results' />}
       {results.noApps && (
         <InlineNotice
           message='No connected apps are available for this search.'
@@ -53,22 +54,23 @@ export function SearchResults({ results }: { results: SearchResultsData }) {
           message='Coverage is incomplete. Narrow the query or ask Assistant to refine it.'
         />
       )}
-      <div
-        className={styles.rows}
-        role='region'
-        aria-label='Search results'
-        aria-busy={status === 'updating'}
-        onKeyDown={moveFocus}
-      >
-        {rows.map((row) => (
-          <SourceRow
-            key={row.id}
-            row={row}
-            onOpen={results.onOpen}
-            onSummarize={results.onSummarize}
-          />
-        ))}
-      </div>
+      <PageOverflow>
+        <ul
+          className={styles.rows}
+          aria-label='Search results'
+          aria-busy={status === 'updating'}
+          onKeyDown={moveFocus}
+        >
+          {rows.map((row) => (
+            <SourceRow
+              key={row.id}
+              row={row}
+              onOpen={results.onOpen}
+              onSummarize={results.onSummarize}
+            />
+          ))}
+        </ul>
+      </PageOverflow>
     </div>
   )
 }

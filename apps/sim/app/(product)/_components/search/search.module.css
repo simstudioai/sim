@@ -1,33 +1,25 @@
-.results,
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+.results {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-heading);
+}
 .rows {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-section-gap);
+  margin: 0;
+  padding: 0;
+  gap: var(--gap-item);
 }
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-row-gap);
-  min-inline-size: 0;
-}
-.rowTitle {
-  min-inline-size: 0;
-}
-.rowTitle:hover {
-  text-decoration: underline;
-}
-.quiet,
-.snippet {
-  color: var(--ui-secondary);
-}
-.snippet {
-  overflow-wrap: anywhere;
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }

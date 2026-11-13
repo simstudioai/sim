@@ -1,11 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { Disclosure } from '@sim/emcn/disclosure'
 import { Icon } from '@sim/emcn/icon'
+import { providerMarkIds } from '@sim/emcn/icon/provider-mark-ids.generated'
+import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { StatusTag } from '@sim/emcn/status'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { Favicon } from '@/components/favicon/favicon'
 import { ToolApproval } from '@/app/(product)/_components/chat/cards/tool-approval'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import {
@@ -26,114 +30,118 @@ const STATUS_TAG: Partial<
   interrupted: { label: 'Interrupted', intent: 'warning' },
 }
 
-function ToolRow({ step }: { step: PlatformTool }) {
-  const tag = STATUS_TAG[step.status]
-  const trailing = (
-    <>
-      {tag && <StatusTag label={tag.label} intent={tag.intent} />}
-      {step.time && <time data-type='T052'>{step.time}</time>}
-    </>
-  )
-  if (!step.input && !step.output && !step.error)
-    return (
-      <div className={styles.stepRow} data-status={step.status}>
-        <span className={styles.name} data-type='T048'>
-          {step.title}
-        </span>
-        {trailing}
-      </div>
-    )
-  return (
-    <details className={styles.step} data-status={step.status}>
-      <summary>
-        <span className={styles.name} data-type='T048'>
-          {step.title}
-          <Icon name='I090' />
-        </span>
-        {trailing}
-      </summary>
-      <dl className={styles.result}>
-        {step.input !== undefined && (
-          <div>
-            <dt data-type='T048'>
-              Input <CopyButton label='Copy tool input' text={step.input} />
-            </dt>
-            <dd>
-              <code data-type='T009'>{step.input}</code>
-            </dd>
-          </div>
-        )}
-        {step.output !== undefined && (
-          <div>
-            <dt data-type='T048'>
-              Response <CopyButton label='Copy tool response' text={step.output} />
-            </dt>
-            <dd>
-              <code data-type='T009'>{step.output}</code>
-            </dd>
-          </div>
-        )}
-        {step.error && (
-          <div>
-            <dt data-type='T048'>Error</dt>
-            <dd>
-              <code data-type='T009'>{step.error}</code>
-            </dd>
-          </div>
-        )}
-      </dl>
-    </details>
-  )
+const PROVIDERS: ReadonlySet<string> = new Set(providerMarkIds)
+/** Tools that read the web; one given an address shows that site's icon. */
+const WEB_TOOLS = new Set([
+  'web_search',
+  'web_fetch',
+  'web_scrape',
+  'web_crawl',
+  'browser_navigate',
+  'browser_open_url',
+  'browser_open_tab',
+])
+
+function readParams(input: string | undefined): Record<string, unknown> | undefined {
+  if (!input) return undefined
+  try {
+    const value: unknown = JSON.parse(input)
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
-interface ToolActivityProps {
+/** The integration an integration tool id belongs to: its longest provider prefix (`google_ads`). */
+function integrationOf(toolId: string): string | undefined {
+  const words = toolId.split('_')
+  for (let count = words.length; count > 0; count--) {
+    const candidate = words.slice(0, count).join('_')
+    if (PROVIDERS.has(candidate)) return candidate
+  }
+  return undefined
+}
+
+function siteHost(url: unknown): string | null {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null
+  try {
+    return new URL(url).hostname || null
+  } catch {
+    return null
+  }
+}
+
+/** A call's optional leading mark (L519): the integration it used, or the site it read. */
+function toolMark(step: PlatformTool): ReactNode {
+  const params =
+    step.name === 'call_integration_tool' || WEB_TOOLS.has(step.name)
+      ? readParams(step.input)
+      : undefined
+  if (step.name === 'call_integration_tool') {
+    const provider = typeof params?.toolId === 'string' ? integrationOf(params.toolId) : undefined
+    return provider ? <Icon providerId={provider} /> : null
+  }
+  if (!WEB_TOOLS.has(step.name)) return null
+  return <Favicon host={siteHost(params?.url)} fallback={<Icon name='I041' />} />
+}
+
+interface PayloadProps {
   label: string
-  initiallyOpen: boolean
-  steps: readonly PlatformTool[]
-  thinking?: string
-  progress?: string
+  copyLabel: string
+  text: string
 }
 
-export function ToolActivity({
-  label,
-  initiallyOpen,
-  steps,
-  thinking,
-  progress,
-}: ToolActivityProps) {
-  const introduction = (
-    <>
-      <hr className={styles.runRule} />
-      {progress && <p data-type='T048'>{progress}</p>}
-    </>
-  )
-  if (!thinking && !steps.length)
-    return (
-      <>
-        <p className={styles.status} data-type='T048'>
-          {label}
-        </p>
-        {introduction}
-      </>
-    )
+/** One side of a call, under a collapsible header with its copy action at the header's size. */
+function Payload({ label, copyLabel, text }: PayloadProps) {
+  const scroller = useScrollEdges<HTMLPreElement>()
   return (
-    <Disclosure
-      label={label}
-      variant='activity'
-      initiallyOpen={initiallyOpen}
-      introduction={introduction}
-    >
-      <div className={styles.activityBody}>
-        {thinking && <p data-type='T048'>{thinking}</p>}
-        {steps.length > 0 && (
-          <div className={styles.steps}>
-            {steps.map((step) => (
-              <ToolRow key={step.id} step={step} />
-            ))}
-          </div>
+    <Disclosure label={label} initiallyOpen actions={<CopyButton label={copyLabel} text={text} />}>
+      <pre ref={scroller} className={styles.payload}>
+        <code>{text}</code>
+      </pre>
+    </Disclosure>
+  )
+}
+
+/**
+ * One tool call: its mark and title set as a button's icon and label, muted, expanding to the input
+ * and response it ran with.
+ */
+export function ToolCall({ step }: { step: PlatformTool }) {
+  const tag = STATUS_TAG[step.status]
+  const mark = toolMark(step)
+  const expandable = step.input !== undefined || step.output !== undefined || !!step.error
+  return (
+    <div className={styles.tool} data-status={step.status}>
+      {mark && <span className={styles.toolMark}>{mark}</span>}
+      <div className={styles.toolBody}>
+        {expandable ? (
+          <Disclosure label={step.title} variant='activity'>
+            <PageOverflow>
+              <div className={styles.payloads}>
+                {step.input !== undefined && (
+                  <Payload label='Input' copyLabel='Copy tool input' text={step.input} />
+                )}
+                {step.output !== undefined && (
+                  <Payload label='Response' copyLabel='Copy tool response' text={step.output} />
+                )}
+                {step.error && <Payload label='Error' copyLabel='Copy error' text={step.error} />}
+              </div>
+            </PageOverflow>
+          </Disclosure>
+        ) : (
+          <p className={styles.toolTitle}>{step.title}</p>
         )}
       </div>
-    </Disclosure>
+      {(tag || step.time) && (
+        <span className={styles.toolMeta}>
+          {tag && <StatusTag label={tag.label} intent={tag.intent} />}
+          {step.time && <time>{step.time}</time>}
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -141,7 +149,7 @@ function TerminalHandoff({ handoff }: { handoff: NonNullable<PlatformTool['hando
   const { finishTerminalHandoff } = useChatHandlers()
   const [done, setDone] = useState(false)
   return (
-    <div className={styles.card} data-type='T048'>
+    <div className={styles.card}>
       <p>{handoff.reason || 'Sim is waiting for you in the terminal.'}</p>
       <Button
         size='sm'
@@ -171,7 +179,7 @@ export function ToolInteraction({ tool }: { tool: PlatformTool }) {
     )
       return null
     return (
-      <p className={styles.status} data-type='T048' role='status'>
+      <p className={styles.status} role='status'>
         {`${tool.title} · No longer waiting for review`}
       </p>
     )

@@ -9,6 +9,19 @@
 .shell[data-sidebar-collapsed] {
   grid-template-columns: minmax(0, 1fr);
 }
+/* The sidebar holds the first column of the last row, so its resize edge can share that cell. */
+.shell > aside {
+  grid-column: 1;
+  grid-row: -2 / -1;
+}
+/* The sidebar's resize edge sits over its boundary, in the sidebar's cell (L645). */
+.sidebarEdge {
+  z-index: 3;
+  grid-row: -2 / -1;
+  grid-column: 1;
+  justify-self: end;
+  margin-inline-end: calc(var(--padding-control) / -2);
+}
 .shell[data-sidebar-collapsed] > aside {
   display: none;
 }

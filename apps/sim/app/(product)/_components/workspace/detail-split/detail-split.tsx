@@ -1,9 +1,10 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn } from '@sim/emcn-platform/page-column'
+import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import styles from '@/app/(product)/_components/workspace/detail-split/detail-split.module.css'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
@@ -34,9 +35,10 @@ const READY: WorkspaceRead = { status: 'ready' }
 /**
  * A record's details beside its rail. Back and the actions share one pinned row; the record's own
  * identifiers belong in its facts. The reading column and the rail each scroll, fading at whichever
- * edge has more, and the rail's boundary spans only its content. A facts rail keeps a narrow lane;
- * an inspector, which holds payloads, takes a larger share. On a narrow screen the record scrolls as
- * one, with facts above the reading column and an inspector below it.
+ * edge has more, and the rail's line spans only its content, from its first line to its last
+ * (docs/platform-brief.md L643). A facts rail keeps a narrow lane; an inspector, which holds
+ * payloads, takes a larger share; either widens from its edge (L647). On a narrow screen the record
+ * scrolls as one, with facts above the reading column and an inspector below it.
  */
 export function DetailSplit({
   back,
@@ -49,6 +51,7 @@ export function DetailSplit({
   content = 'reading',
   children,
 }: DetailSplitProps) {
+  const railFrame = useRef<HTMLDivElement>(null)
   const reading = useScrollEdges<HTMLDivElement>('vertical')
   const aside = useScrollEdges<HTMLElement>('vertical')
   const stack = useScrollEdges<HTMLDivElement>('vertical')
@@ -79,14 +82,29 @@ export function DetailSplit({
                 </div>
               </div>
               {rail && (
-                <aside
-                  ref={aside}
-                  className={styles.rail}
-                  data-kind={railKind}
-                  aria-label={railLabel}
-                >
-                  {rail}
-                </aside>
+                <div ref={railFrame} className={styles.railFrame} data-kind={railKind}>
+                  <aside ref={aside} className={styles.rail} aria-label={railLabel}>
+                    {rail}
+                  </aside>
+                  <div className={styles.edge}>
+                    <PanelResizer
+                      label='Resize details panel'
+                      storageKey={`sim-platform-${railKind}-rail-width`}
+                      side='start'
+                      panel={() => railFrame.current}
+                      layout={{
+                        apply: (width) => {
+                          railFrame.current?.style.setProperty('inline-size', `${width}px`)
+                          railFrame.current?.style.setProperty('max-inline-size', 'none')
+                        },
+                        reset: () => {
+                          railFrame.current?.style.removeProperty('inline-size')
+                          railFrame.current?.style.removeProperty('max-inline-size')
+                        },
+                      }}
+                    />
+                  </div>
+                </div>
               )}
             </div>
           </div>

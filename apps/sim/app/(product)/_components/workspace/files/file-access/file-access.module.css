@@ -1,0 +1,11 @@
+/* Registry tokens (packages/emcn/src/styles/system.css), as the credential Access table sets them. */
+.mark {
+  display: flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+.detail {
+  display: block;
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+}

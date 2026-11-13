@@ -110,7 +110,7 @@ function button(name: string) {
 async function backgroundMenuEntries() {
   const list = container.querySelector('main')
   if (!list) throw new Error('The tables page did not render')
-  const target = [...list.querySelectorAll('h2, p')].at(-1) ?? list
+  const target = list.querySelector('table') ?? list
   act(() => {
     target.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })

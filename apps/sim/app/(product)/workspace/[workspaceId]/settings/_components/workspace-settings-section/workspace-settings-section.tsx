@@ -13,12 +13,6 @@ import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[w
  * compile error.
  */
 const SECTIONS: Record<WorkspaceSettingsKey, ComponentType<WorkspaceSettingsSectionProps>> = {
-  teammates: dynamic(
-    () =>
-      import(
-        '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/teammates/teammates-section'
-      )
-  ),
   secrets: dynamic(
     () =>
       import(
@@ -65,12 +59,6 @@ const SECTIONS: Record<WorkspaceSettingsKey, ComponentType<WorkspaceSettingsSect
     () =>
       import(
         '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/api-keys/api-keys-section'
-      )
-  ),
-  inbox: dynamic(
-    () =>
-      import(
-        '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/inbox/inbox-section'
       )
   ),
   'recently-deleted': dynamic(

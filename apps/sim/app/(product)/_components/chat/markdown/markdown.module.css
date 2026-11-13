@@ -1,0 +1,163 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): chat Markdown (docs/platform-brief.md L521). */
+
+.markdown {
+  min-inline-size: 0;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  overflow-wrap: anywhere;
+}
+/* Streamdown's own root holds the blocks; they sit one heading gap apart. */
+.markdown > div {
+  display: grid;
+  gap: var(--gap-heading);
+  min-inline-size: 0;
+}
+.markdown :is(p, ul, ol, blockquote, h2, h3, h4, h5, h6) {
+  margin: 0;
+}
+.markdown strong {
+  font-weight: var(--font-weight-medium);
+}
+.markdown del {
+  text-decoration: line-through;
+}
+
+.title,
+.heading {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+.title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  letter-spacing: var(--tracking-tight);
+}
+.heading {
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+}
+/* A heading after other blocks opens a new part, so it keeps a second heading gap above it. */
+:is(.title, .heading):not(:first-child) {
+  margin-block-start: var(--gap-heading);
+}
+
+/* List text starts where an icon row's text does, so bullets and numbers sit in the icon column. */
+.markdown :is(ul, ol) {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li::marker {
+  color: var(--color-text-muted);
+}
+.markdown li > * + * {
+  margin-block-start: var(--gap-item);
+}
+.markdown li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+/* A task's checkbox takes the bullet's place in the icon column. */
+.markdown li > input[type="checkbox"] {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+  margin: 0;
+  margin-inline: calc(-1 * (var(--size-icon) + var(--gap-icon)))
+    calc(var(--size-icon) + var(--gap-icon) - var(--size-icon-sm));
+  vertical-align: middle;
+  accent-color: var(--color-accent);
+}
+
+.markdown blockquote {
+  display: grid;
+  gap: var(--gap-heading);
+  min-inline-size: 0;
+  padding-inline-start: var(--padding-control);
+  border-inline-start: var(--stroke-border) solid var(--color-border);
+  color: var(--color-text-muted);
+}
+.markdown hr {
+  inline-size: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: var(--stroke-border) solid var(--color-border);
+}
+.markdown img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-control);
+}
+
+.link {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+  margin-inline-end: calc(var(--gap-icon) / 2);
+  vertical-align: middle;
+  color: inherit;
+}
+
+.inlineCode {
+  padding-inline: calc(2 * var(--gap-item));
+  border-radius: calc(var(--radius-control) / 2);
+  background: var(--color-hover);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.codeBlock {
+  position: relative;
+  min-inline-size: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+}
+.codeBlock pre {
+  margin: 0;
+  overflow-x: auto;
+  padding: var(--padding-control);
+  padding-inline-end: var(--size-control-sm);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.copy {
+  position: absolute;
+  inset-block-start: var(--gap-item);
+  inset-inline-end: var(--gap-item);
+  display: flex;
+}
+
+/* Rows a control's height and `--gap-item` apart, text on the page's edge inside the overflow. */
+.table {
+  border-collapse: separate;
+  border-spacing: 0 var(--gap-item);
+  margin-block: calc(-1 * var(--gap-item));
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.table :is(th, td) {
+  block-size: var(--size-control);
+  padding-block: 0;
+  padding-inline: var(--padding-control);
+  color: var(--color-text);
+  text-align: start;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.table th {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}

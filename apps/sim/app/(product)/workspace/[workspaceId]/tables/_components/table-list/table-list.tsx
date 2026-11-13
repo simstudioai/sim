@@ -13,7 +13,6 @@ import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import {
@@ -38,7 +37,6 @@ import {
   folderHref,
   folderTrail,
   type ListPreference,
-  noResults,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -52,10 +50,7 @@ import {
   useResourceDrag,
 } from '@/app/(product)/_components/workspace/resource-table/use-resource-drag'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import {
-  LiveWorkspacePage,
-  WorkspaceEmpty,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -101,15 +96,15 @@ const EMPTY_TABLES: TableDefinition[] = []
 const EMPTY_FOLDERS: ResourceFolder[] = []
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'columns', label: 'Columns', numeric: true, width: 'compact', optional: true },
-  { id: 'rows', label: 'Rows', numeric: true, width: 'compact' },
+  { id: 'columns', label: 'Columns', numeric: true, optional: true },
+  { id: 'rows', label: 'Rows', numeric: true },
   { id: 'created', label: 'Created', optional: true },
   { id: 'owner', label: 'Owner', optional: true },
   { id: 'updated', label: 'Last updated', narrow: true },
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,
-  { id: 'location', label: 'Location', width: 'wide', optional: true },
+  { id: 'location', label: 'Location', optional: true },
 ]
 const SORTS = [
   { id: 'name', label: 'Name' },
@@ -600,7 +595,6 @@ export function TableList({ workspaceId }: TableListProps) {
       return {
         id: folderRowId(folder.id),
         name: folder.name,
-        icon: 'I100',
         folder: true,
         pinned: pinnedFolders.has(folder.id),
         onOpen: () => openFolder(folder.id),
@@ -617,7 +611,6 @@ export function TableList({ workspaceId }: TableListProps) {
     return {
       id: table.id,
       name: table.name,
-      icon: 'I033',
       pinned: pinnedTables.has(table.id),
       href: tableHref(table.id),
       cells: {
@@ -682,39 +675,33 @@ export function TableList({ workspaceId }: TableListProps) {
       : []
   )
 
-  const controls = !access.hidden && (
-    <ControlBar
-      search={
-        <SearchField
-          variant='quiet'
-          label='Search tables'
-          placeholder='Search tables…'
-          value={filters.search}
-          onValueChange={setSearch}
-        />
-      }
-      trail={
-        chain.length > 0 && (
-          <Breadcrumbs
-            label='Location'
-            items={folderTrail({
-              rootLabel: ROOT_LABEL,
-              chain,
-              hrefFor,
-              currentActions: currentFolder && folderActions(currentFolder, false),
-              drop: drag.crumb,
-            })}
-          />
-        )
-      }
-    >
-      {filtered && (
-        <Button size='sm' onClick={clearFilters}>
-          Clear filters
-        </Button>
-      )}
+  const searchField = (
+    <SearchField
+      variant='quiet'
+      label='Search tables'
+      placeholder='Search tables…'
+      value={filters.search}
+      onValueChange={setSearch}
+    />
+  )
+  const trail = chain.length > 0 && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain,
+        hrefFor,
+        currentActions: currentFolder && folderActions(currentFolder, false),
+        drop: drag.crumb,
+      })}
+    />
+  )
+  const controls = (
+    <>
+      {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
       <ActionMenu
         label='Row count'
+        triggerSize='default'
         triggerText={filterSummary(ROW_COUNTS, filters.rows, 'All rows', 'row counts')}
         actions={filterActions({
           choices: ROW_COUNTS,
@@ -737,31 +724,25 @@ export function TableList({ workspaceId }: TableListProps) {
       <ActionMenu
         label='Sort tables'
         icon='I050'
+        triggerSize='default'
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
       {canEdit && (
-        <Button
-          size='sm'
-          iconLeft='I100'
-          disabled={createFolder.isPending}
-          onClick={() => void handleCreateFolder()}
-        >
+        <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
           New folder
         </Button>
       )}
       {canEdit && (
         <Button
           variant='outline'
-          size='sm'
-          iconLeft='I074'
           disabled={createTable.isPending}
           onClick={() => void handleCreateTable()}
         >
           New table
         </Button>
       )}
-    </ControlBar>
+    </>
   )
 
   const failedRead = [tablesQuery, foldersQuery].find(
@@ -793,29 +774,19 @@ export function TableList({ workspaceId }: TableListProps) {
         : { status: 'ready' }
 
   const empty =
-    searching || filtered ? (
-      <WorkspaceEmpty
-        title={noResults(search, filtered, 'tables').title}
-        description={noResults(search, filtered, 'tables').description}
-        action={{
-          label: noResults(search, filtered, 'tables').action,
-          onClick: () => {
-            setSearch('')
-            clearFilters()
-          },
-        }}
-      />
-    ) : folderId ? (
-      <WorkspaceEmpty title='This folder is empty' />
-    ) : (
-      <WorkspaceEmpty
-        title='No tables yet'
-        description='Create a table to store structured data your agents can read and write.'
-      />
-    )
+    searching || filtered
+      ? 'No matching tables'
+      : folderId
+        ? 'This folder is empty'
+        : 'No tables yet'
 
   return (
-    <LiveWorkspacePage workspaceId={workspaceId} current='tables' controls={controls} read={read}>
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='tables'
+      read={read.status === 'pending' ? undefined : read}
+      table={!access.hidden}
+    >
       {access.hidden ? (
         <AccessRequired workspaceId={workspaceId} gate='hideTablesTab' onRefresh={access.refresh} />
       ) : (
@@ -823,6 +794,10 @@ export function TableList({ workspaceId }: TableListProps) {
           label='Tables'
           columns={searching ? SEARCH_COLUMNS : COLUMNS}
           rows={rows}
+          pending={read.status === 'pending'}
+          search={searchField}
+          trail={trail}
+          controls={controls}
           rowActions={(row) => {
             const parsed = parseRowId(row.id)
             if (parsed.kind === 'folder') {

@@ -2,6 +2,11 @@
 
 import { type KeyboardEvent, type PointerEvent, useId, useMemo, useRef, useState } from 'react'
 import {
+  hideLinks,
+  type IntegrationLink,
+  showLinks,
+} from '@/app/(product)/_components/composer/integration-links'
+import {
   type ComposerOption,
   filterOptions,
   prefixFor,
@@ -22,13 +27,17 @@ export function useComposerReferences(composer: ComposerController) {
   const anchor = useRef<HTMLSpanElement>(null)
   const pending = useRef<ComposerOption | null>(null)
   const removedReferences = useRef<ComposerOption[]>([])
+  const removedLinks = useRef<IntegrationLink[]>([])
   const listId = useId()
   const [focused, setFocused] = useState(false)
   const [caret, setCaret] = useState<number | null>(null)
   const [dismissed, setDismissed] = useState<number | null>(null)
   const [highlight, setHighlight] = useState({ key: '', index: 0 })
 
-  const { text, attachments } = composer.draft
+  const { attachments } = composer.draft
+  // The field shows the draft with its integration links as tags; offsets below are the field's.
+  const shown = useMemo(() => showLinks(composer.draft.text), [composer.draft.text])
+  const text = shown.text
   const { references, tools, skills } = composer
   const options = useMemo(
     () => referenceOptions({ references, tools, skills }),
@@ -40,13 +49,16 @@ export function useComposerReferences(composer: ComposerController) {
   )
   const selected = useMemo(() => selectedOptions(attachments, options), [attachments, options])
   const picked = selected.map(({ item }) => item)
-  const matches = matchReferences(text, picked, options)
-  const marks = matches.map(({ start, end, item }) => ({
-    start,
-    end,
-    icon: item.icon,
-    providerId: item.providerId,
-  }))
+  const matches = matchReferences(text, picked, options, shown.marks)
+  const marks = [
+    ...shown.marks,
+    ...matches.map(({ start, end, item }) => ({
+      start,
+      end,
+      icon: item.icon,
+      providerId: item.providerId,
+    })),
+  ].sort((left, right) => left.start - right.start)
   const candidate =
     focused && caret !== null && !composer.referencesDisabled
       ? triggerAt(text, caret, matches)
@@ -61,7 +73,28 @@ export function useComposerReferences(composer: ComposerController) {
     selected.filter(({ item }) => inlineIds.has(referenceKey(item))).map((row) => row.attachmentId)
   )
 
-  function update(value: string, inputType?: string) {
+  /**
+   * Turns integration-link markup typed or pasted into the field into tags, keeping the caret after
+   * the text it followed, and returns the field's text with the draft's full list of links.
+   */
+  function settleLinks(raw: string) {
+    const known = [...shown.links, ...removedLinks.current]
+    const linked = showLinks(hideLinks(raw, known))
+    const input = editor.current
+    if (linked.text !== raw && input) {
+      const caret = showLinks(hideLinks(raw.slice(0, input.selectionStart), known)).text.length
+      input.setRangeText(linked.text, 0, raw.length, 'preserve')
+      input.setSelectionRange(caret, caret)
+    }
+    const kept = new Set(linked.links.map((link) => `${link.name}\n${link.providerId}`))
+    const lost = shown.links.filter((link) => !kept.has(`${link.name}\n${link.providerId}`))
+    if (lost.length) removedLinks.current = [...lost, ...removedLinks.current].slice(0, 100)
+    return linked
+  }
+
+  function update(raw: string, inputType?: string) {
+    const linked = settleLinks(raw)
+    const value = linked.text
     const known = pending.current ? [...picked, pending.current] : [...picked]
     if (inputType === 'historyUndo' || inputType === 'historyRedo') {
       const names = new Set(known.map((item) => prefixFor(item.group) + item.name))
@@ -73,7 +106,7 @@ export function useComposerReferences(composer: ComposerController) {
         }
       }
     }
-    const nextMatches = matchReferences(value, known, options)
+    const nextMatches = matchReferences(value, known, options, linked.marks)
     const nextKeys = new Set(nextMatches.map(({ item }) => referenceKey(item)))
     const removed = selected.filter(
       ({ item, attachmentId }) => attachedIds.has(attachmentId) && !nextKeys.has(referenceKey(item))
@@ -99,7 +132,7 @@ export function useComposerReferences(composer: ComposerController) {
       input.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
     }
     composer.setText(
-      canonical,
+      hideLinks(canonical, linked.links),
       additions.size || remove.length ? { add: [...additions.values()], remove } : undefined
     )
     const position = editor.current?.selectionStart ?? canonical.length
@@ -179,6 +212,10 @@ export function useComposerReferences(composer: ComposerController) {
     editor,
     anchor,
     listId,
+    /** What the field shows: the draft with its integration links as tags. */
+    text,
+    /** The draft behind a range of the field, so copying a tag copies its link. */
+    copyText: (start: number, end: number) => hideLinks(text.slice(start, end), shown.links),
     trigger,
     rows,
     active,

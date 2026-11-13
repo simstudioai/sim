@@ -3,6 +3,7 @@ import { Button } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/modal/modal.module.css'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
 interface ModalHeaderProps {
   title: string
@@ -22,12 +23,13 @@ export function ModalHeader({
   return (
     <header className={styles.modalHeader}>
       <div className={styles.heading}>
+        {/* One line each (L491): a long title or description fades at its end and shows whole on hover. */}
         <h2 id={titleId} className={styles.title}>
-          {title}
+          <OverflowText text={title}>{title}</OverflowText>
         </h2>
         {description && (
           <p id={descriptionId} className={styles.description} aria-live='polite'>
-            {description}
+            <OverflowText text={description}>{description}</OverflowText>
           </p>
         )}
       </div>

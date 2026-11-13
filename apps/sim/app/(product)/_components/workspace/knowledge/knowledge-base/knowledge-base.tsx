@@ -32,9 +32,7 @@ import {
 import { DocumentTagsModal } from '@/app/(product)/_components/workspace/knowledge/document-tags-modal/document-tags-modal'
 import styles from '@/app/(product)/_components/workspace/knowledge/knowledge-base/knowledge-base.module.css'
 import {
-  connectorMark,
   documentHref,
-  documentIcon,
   formatTokens,
   knowledgeListHref,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
@@ -104,10 +102,10 @@ const NO_CONNECTORS: ConnectorData[] = []
  * page keeps the full timestamp, while tags are what the list filters by.
  */
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'size', label: 'Size', numeric: true, width: 'compact' },
-  { id: 'tokens', label: 'Tokens', numeric: true, width: 'tight' },
-  { id: 'chunks', label: 'Chunks', numeric: true, width: 'tight' },
-  { id: 'uploaded', label: 'Uploaded', width: 'compact', optional: true },
+  { id: 'size', label: 'Size', numeric: true },
+  { id: 'tokens', label: 'Tokens', numeric: true },
+  { id: 'chunks', label: 'Chunks', numeric: true },
+  { id: 'uploaded', label: 'Uploaded', optional: true },
   { id: 'status', label: 'Status', narrow: true },
   { id: 'tags', label: 'Tags' },
 ]
@@ -349,12 +347,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   }
 
   const filtersActive = enabled !== 'all' || tagFilters.length > 0
-  function clearFilters() {
-    setTagEntries([])
-    resetSelection()
-    void setFilters({ q: null, enabled: null, page: null })
-  }
-
   function openInNewTab(document: DocumentData) {
     window.open(
       documentHref(workspaceId, knowledgeBaseId, document.id, hrefFor),
@@ -429,9 +421,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
     return {
       id: document.id,
       name: document.filename,
-      icon: document.connectorType
-        ? { providerId: connectorMark(document.connectorType) }
-        : documentIcon(document),
       href: completed
         ? documentHref(workspaceId, knowledgeBaseId, document.id, hrefFor)
         : undefined,
@@ -637,19 +626,6 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       retrying={list.isFetching}
       onRetry={() => void list.refreshDocuments()}
     />
-  ) : list.isLoading ? null : rows.length === 0 ? (
-    total === 0 && !query && !filtersActive ? (
-      <WorkspaceEmpty
-        title='No documents yet'
-        description='Upload documents or connect a source to fill this knowledge base.'
-      />
-    ) : (
-      <WorkspaceEmpty
-        title='No matching documents'
-        description='Try another search, status or tag filter.'
-        action={{ label: 'Clear filters', onClick: clearFilters }}
-      />
-    )
   ) : null
 
   const documentsViewport = useRef<HTMLDivElement | null>(null)
@@ -703,6 +679,12 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
                   bulkActions={bulkActions}
                   bulkCount={allSelected ? total : undefined}
                   find={{ query: highlight, activeId: null }}
+                  pending={list.isLoading}
+                  empty={
+                    total === 0 && !query && !filtersActive
+                      ? 'No documents yet'
+                      : 'No matching documents'
+                  }
                 />
               )}
               {!list.error && pageCount > 1 && (

@@ -1,3 +1,5 @@
+/* Every value here is a registry token (styles/system.css). A collapsible header is one text line
+ * that sits `--gap-heading` above whatever it opens, as every section header does (L229, L517). */
 .disclosure {
   min-inline-size: 0;
 }
@@ -6,8 +8,7 @@
   align-items: center;
   inline-size: fit-content;
   max-inline-size: 100%;
-  gap: var(--spacing-8);
-  min-height: var(--spacing-18);
+  gap: var(--gap-icon);
   list-style: none;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -15,6 +16,14 @@
 }
 .summary::-webkit-details-marker {
   display: none;
+}
+/* A section header is set small, the way section and menu headers are (L259). */
+.disclosure > .summary {
+  min-block-size: var(--leading-sm);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.disclosure[open] > .summary {
+  margin-block-end: var(--gap-heading);
 }
 .expanded,
 :is(.disclosure[open], .activity[data-open]) > .summary .collapsed {
@@ -27,16 +36,22 @@
   display: inline-flex;
 }
 
+/* An activity header (a run, a tool call) reads in body text, exactly one line tall. */
 .activity {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-section-gap);
+  gap: var(--gap-heading);
 }
 .activity > .summary {
-  color: var(--ui-secondary);
+  min-block-size: var(--leading-base);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
 .activity > .summary:hover {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .summary:not(:hover) svg {
   visibility: hidden;
@@ -45,31 +60,28 @@
   visibility: visible;
 }
 
+/* A header with actions spans its row; the actions overhang its text line equally above and below,
+ * so the heading gap is still measured from the text. */
 .collection {
   position: relative;
 }
 .collection > .disclosure > .summary {
-  min-block-size: var(--spacing-28);
   inline-size: 100%;
-  padding-inline: var(--ui-row-inset);
-  gap: var(--spacing-4);
-  color: var(--ui-secondary);
+  padding-inline: var(--padding-control);
+  gap: calc(var(--gap-icon) / 2);
+  color: var(--color-text-muted);
 }
 .collection:has(> .collectionActions:hover) > .disclosure > .summary svg {
   visibility: visible;
 }
 .collection > .disclosure > .summary:hover {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .collectionActions {
   position: absolute;
-  inset-block-start: 0;
+  inset-block-start: calc((var(--leading-sm) - var(--size-control-sm)) / 2);
   inset-inline-end: 0;
-  min-block-size: var(--spacing-28);
   display: flex;
   align-items: center;
-}
-
-.collection > .disclosure[open] > .summary {
-  margin-block-end: var(--ui-list-gap);
+  min-block-size: var(--size-control-sm);
 }

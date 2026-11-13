@@ -1,14 +1,10 @@
 'use client'
 
-import { ActivityRow } from '@sim/emcn/activity-row'
-import { Button } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
-import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
-import { WorkspaceList } from '@sim/emcn-platform/workspace-list'
 import { BrowserContent } from '@/app/(product)/_components/chat/panel/browser-content'
 import type { PanelDestination } from '@/app/(product)/_components/chat/panel/chat-panels'
+import { PanelLauncher } from '@/app/(product)/_components/chat/panel/panel-launcher'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
 import type { PanelData, PanelRecent } from '@/app/(product)/_lib/data/models/chat-panel'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
@@ -21,7 +17,6 @@ interface PanelContentProps {
   recents: PanelRecent[]
   workspaces: readonly { id: string; name: string }[]
   onVisit: (view: PanelDestination) => void
-  onWorkspace: (id: string) => void
   onRecent: (item: PanelRecent) => void
   onRemove: (id: string) => void
 }
@@ -34,11 +29,9 @@ export function PanelContent({
   recents,
   workspaces,
   onVisit,
-  onWorkspace,
   onRecent,
   onRemove,
 }: PanelContentProps) {
-  const compact = useCompactViewport('navigation')
   if (view === 'terminal')
     return (
       <div className={styles.document}>
@@ -77,54 +70,29 @@ export function PanelContent({
       </div>
     )
   const contents = (
-    <div className={styles.start}>
-      {!!recents.length && (
-        <RecentItems
-          label='Recents'
-          items={recents}
-          onSelect={(id) => {
-            const item = recents.find((row) => row.id === id)
-            if (item) onRecent(item)
-          }}
-          onRemove={onRemove}
-        />
-      )}
-      <div className={styles.center}>
-        {view === 'workspaces' ? (
-          <div className={styles.workspaceList}>
-            {desktop && (
-              <Button label='Back to launcher' iconLeft='I093' onClick={() => onVisit('start')} />
-            )}
-            <WorkspaceList
-              target={compact ? 'touch' : 'standard'}
-              label='Workspaces'
-              items={workspaces}
-              onSelect={onWorkspace}
-            />
-          </div>
-        ) : (
-          <ul className={styles.launcher} aria-label='Panel destinations'>
-            <ActivityRow
-              leading={<Icon name='I107' />}
-              title='Terminal'
-              detail='Run commands in this session'
-              onOpen={() => onVisit('terminal')}
-            />
-            <ActivityRow
-              title='Workspaces'
-              detail='Open a workspace'
-              onOpen={() => onVisit('workspaces')}
-            />
-          </ul>
-        )}
-      </div>
-    </div>
+    <PanelLauncher
+      recents={
+        recents.length > 0 && (
+          <RecentItems
+            label='Recents'
+            items={recents}
+            onSelect={(id) => {
+              const item = recents.find((row) => row.id === id)
+              if (item) onRecent(item)
+            }}
+            onRemove={onRemove}
+          />
+        )
+      }
+      workspaces={workspaces}
+      onTerminal={desktop ? () => onVisit('terminal') : undefined}
+    />
   )
   if (desktop || view === 'website')
     return (
       <BrowserContent
         key={resource?.id ?? 'launcher'}
-        showTools={desktop && view !== 'workspaces'}
+        showTools={desktop}
         website={data?.website}
         initialAddress={resource?.address}
       >

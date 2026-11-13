@@ -244,7 +244,7 @@
   },
   {
     "key": "C0052",
-    "family": "AvatarGroup/Overflow/rest — tooltip on hover or focus",
+    "family": "AvatarGroup/Overflow/rest \u2014 tooltip on hover or focus",
     "theme": "D",
     "scope": "platform",
     "owner": "Stack",
@@ -254,7 +254,7 @@
   },
   {
     "key": "C0053",
-    "family": "AvatarGroup/Overflow/rest — tooltip on hover or focus",
+    "family": "AvatarGroup/Overflow/rest \u2014 tooltip on hover or focus",
     "theme": "L",
     "scope": "platform",
     "owner": "Stack",
@@ -264,7 +264,7 @@
   },
   {
     "key": "C0054",
-    "family": "AvatarGroup/Overflow/rest — tooltip on hover or focus",
+    "family": "AvatarGroup/Overflow/rest \u2014 tooltip on hover or focus",
     "theme": "L",
     "scope": "platform",
     "owner": "Stack",
@@ -4556,15 +4556,6 @@
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3D2D-2"]
   },
   {
-    "key": "C1080",
-    "family": "Sidebar/ScrollableItems",
-    "theme": "L",
-    "scope": "platform",
-    "owner": "SidebarWorkspaceItems",
-    "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "1F-0"],
-    "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "W0U-0"]
-  },
-  {
     "key": "C1082",
     "family": "Sidebar/ScrollViewport",
     "theme": "L",
@@ -4905,42 +4896,6 @@
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3AZO-2"]
   },
   {
-    "key": "C1128",
-    "family": "SidePanel/web/expanded",
-    "theme": "D",
-    "scope": "shared",
-    "owner": "ComponentRecipe",
-    "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-9-0", "4JW-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "3AHK-2"]
-  },
-  {
-    "key": "C1129",
-    "family": "SidePanel/web/expanded",
-    "theme": "L",
-    "scope": "shared",
-    "owner": "ComponentRecipe",
-    "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-C-0", "4GV-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3B20-2"]
-  },
-  {
-    "key": "C1130",
-    "family": "SidePanel/web/split",
-    "theme": "D",
-    "scope": "shared",
-    "owner": "ComponentRecipe",
-    "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-9-0", "47O-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "39Z2-2"]
-  },
-  {
-    "key": "C1131",
-    "family": "SidePanel/web/split",
-    "theme": "L",
-    "scope": "shared",
-    "owner": "ComponentRecipe",
-    "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-C-0", "4DC-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3AZN-2"]
-  },
-  {
     "key": "C1171",
     "family": "Switch/off",
     "theme": "D",
@@ -5056,42 +5011,6 @@
     "owner": "ComponentRecipe",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-C-0", "4EA-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3FEX-2"]
-  },
-  {
-    "key": "C1283",
-    "family": "WorkspaceList/Scrollable",
-    "theme": "D",
-    "scope": "platform",
-    "owner": "WorkspaceList",
-    "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-4-0", "3PO-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "3E9P-2"]
-  },
-  {
-    "key": "C1284",
-    "family": "WorkspaceList/Scrollable",
-    "theme": "L",
-    "scope": "platform",
-    "owner": "WorkspaceList",
-    "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-4-0", "3KK-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3ED3-2"]
-  },
-  {
-    "key": "C1286",
-    "family": "WorkspaceList/scrolled",
-    "theme": "L",
-    "scope": "shared",
-    "owner": "WorkspaceList",
-    "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-C-0", "4LA-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3FET-2"]
-  },
-  {
-    "key": "C1288",
-    "family": "WorkspaceList/touch",
-    "theme": "D",
-    "scope": "shared",
-    "owner": "WorkspaceList",
-    "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-9-0", "4OA-0"],
-    "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "3EJX-2"]
   },
   {
     "key": "C1292",

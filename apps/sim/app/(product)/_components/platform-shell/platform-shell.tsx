@@ -13,6 +13,7 @@ import { CommandMenu } from '@/app/(product)/_components/command-menu/command-me
 import { PageCommandsProvider } from '@/app/(product)/_components/command-menu/page-commands'
 import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
 import { NotificationTray } from '@/app/(product)/_components/notification-tray/notification-tray'
+import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import styles from '@/app/(product)/_components/platform-shell/platform-shell.module.css'
 import { useShellShortcuts } from '@/app/(product)/_components/platform-shell/shell-shortcuts'
 import { WindowHistoryButtons } from '@/app/(product)/_components/platform-shell/window-history'
@@ -35,6 +36,7 @@ interface PlatformShellProps {
 }
 
 export function PlatformShell({ data, banner, children }: PlatformShellProps) {
+  const shellRef = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const scrollEdges = useScrollEdges<HTMLDivElement>('vertical', { viewport: content })
   const pathname = usePathname()
@@ -169,6 +171,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
   return (
     <PageCommandsProvider>
       <div
+        ref={shellRef}
         className={styles.shell}
         data-desktop={desktop || undefined}
         data-conversation={conversation || undefined}
@@ -190,6 +193,24 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
         )}
         {banner && <div className={styles.banner}>{banner}</div>}
         {!compact && sidebar}
+        {!compact && !collapsed && !desktop && (
+          <div className={styles.sidebarEdge}>
+            <PanelResizer
+              label='Resize sidebar'
+              storageKey='sim-platform-sidebar-width'
+              side='end'
+              panel={() => shellRef.current?.querySelector<HTMLElement>(':scope > aside') ?? null}
+              layout={{
+                apply: (width) =>
+                  shellRef.current?.style.setProperty(
+                    'grid-template-columns',
+                    `${width}px minmax(0, 1fr)`
+                  ),
+                reset: () => shellRef.current?.style.removeProperty('grid-template-columns'),
+              }}
+            />
+          </div>
+        )}
         {webOpener}
         <div
           ref={scrollEdges}

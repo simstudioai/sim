@@ -3,21 +3,18 @@
 import { useState } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
+import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { OverflowText } from '@sim/emcn/overflow-text'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
+import { Tooltip } from '@sim/emcn/tooltip'
 import { getErrorMessage } from '@sim/utils/errors'
-import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
-import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import {
-  SectionStack,
-  SectionToolbar,
-} from '@/app/(product)/_components/settings-parts/settings-parts'
-import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   useCancelWorkspaceInvitation,
@@ -27,25 +24,30 @@ import {
   useResendWorkspaceInvitation,
   useSettingsSearch,
   useUpdateWorkspacePermissions,
+  useWorkspaceHostContextQuery,
   useWorkspaceInvitePolicy,
   useWorkspacePermissionsQuery,
   useWorkspacesQuery,
   type WorkspacePermission,
   workspaceRoleLockReason,
 } from '@/app/(product)/_lib/data/teammates'
-import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { reportFailure } from '@/app/(product)/_lib/shared/report-failure'
-import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
-import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import { InviteTeammatesModal } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/teammates/invite-teammates-modal'
+import { InviteTeammatesModal } from '@/app/(product)/workspace/[workspaceId]/teammates/_components/invite-teammates-modal/invite-teammates-modal'
+import styles from '@/app/(product)/workspace/[workspaceId]/teammates/_components/teammates-tab/teammates-tab.module.css'
 
-const ROLE_OPTIONS = [
+const ROLES = [
   { value: 'read', label: 'Read' },
   { value: 'write', label: 'Write' },
   { value: 'admin', label: 'Admin' },
 ] as const
+
+const ROLE_LABEL: Record<WorkspacePermission, string> = {
+  read: 'Read',
+  write: 'Write',
+  admin: 'Admin',
+}
 
 function toPermission(value: string): WorkspacePermission {
   return value === 'admin' || value === 'read' ? value : 'write'
@@ -66,18 +68,13 @@ function removalLockReason(member: {
   return null
 }
 
-/** Membership outside the workspace's organization is a separate axis from the permission. */
-function withExternalLabel(status: string, isExternal: boolean): string {
-  return isExternal ? `${status} · External` : status
-}
-
 interface Teammate {
   key: string
   email: string
   name: string
   image?: string
   role: WorkspacePermission
-  status: string
+  external: boolean
   /** Set for a member; absent for a pending invitation. */
   userId?: string
   invitationId?: string
@@ -86,12 +83,16 @@ interface Teammate {
   removalLockReason: string | null
 }
 
-/** The workspace's members and pending invitations, their permissions, and the invite entry. */
-export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSectionProps) {
-  const { hostContext, canMutate: canManage } = useWorkspaceSettingsSection(
-    workspaceId,
-    'teammates'
-  )
+interface TeammatesTabProps {
+  workspaceId: string
+}
+
+/**
+ * The workspace's Teammates tab (docs/platform-brief.md L625–629): its members and pending invites
+ * in the credential Access tab's DataTable, each member's role chosen in their row, and Invite
+ * ending the toolbar.
+ */
+export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
   const { copy } = useClipboard()
@@ -100,6 +101,7 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
   const [inviting, setInviting] = useState(false)
   const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null)
   const [revoking, setRevoking] = useState<{ invitationId: string; email: string } | null>(null)
+  const host = useWorkspaceHostContextQuery(workspaceId)
   const permissions = useWorkspacePermissionsQuery(workspaceId)
   const invitations = usePendingInvitations(workspaceId)
   const { data: workspaces } = useWorkspacesQuery()
@@ -109,6 +111,8 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
   const removeMember = useRemoveWorkspaceMember()
   const updatePermissions = useUpdateWorkspacePermissions()
 
+  const hostContext = host.data
+  const canManage = hostContext?.viewer.permission === 'admin'
   const viewerId = permissions.data?.viewer?.userId
   const workspace = workspaces?.find((candidate) => candidate.id === workspaceId)
   const organizationId = workspace?.organizationId ?? null
@@ -120,7 +124,7 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
       name: member.name ?? member.email,
       image: member.image ?? undefined,
       role: member.permissionType,
-      status: withExternalLabel(`Joined ${formatInstantDate(member.joinedAt)}`, member.isExternal),
+      external: member.isExternal,
       userId: member.userId,
       lockReason: workspaceRoleLockReason(member.roleSource, {
         isBilledAccount: member.isBilledAccount,
@@ -132,7 +136,7 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
       email: invitation.email,
       name: invitation.email,
       role: invitation.permissionType,
-      status: withExternalLabel('Invite pending', invitation.isExternal),
+      external: invitation.isExternal,
       invitationId: invitation.invitationId,
       token: invitation.token,
       lockReason: null,
@@ -146,27 +150,6 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
           teammate.email.toLowerCase().includes(term) || teammate.name.toLowerCase().includes(term)
       )
     : teammates
-
-  /**
-   * Invite says plainly when it cannot run. Where a plan limit closes it and billing exists, the
-   * row offers the plans instead, so the viewer sees where the button goes before pressing it.
-   */
-  const inviteControl =
-    isInvitationsDisabled && billingEnabled && inviteDisabledReason ? (
-      <Button size='sm' href={hrefFor(surfaceHref(scope, '/settings/billing/plans?reason=seats'))}>
-        View plans
-      </Button>
-    ) : (
-      <Button
-        size='sm'
-        iconLeft='I074'
-        disabled={isInvitationsDisabled}
-        disabledReason={inviteDisabledReason ?? 'Invitations are turned off for this workspace'}
-        onClick={() => setInviting(true)}
-      >
-        Invite
-      </Button>
-    )
 
   const rowActions = (teammate: Teammate): MenuAction[] => {
     const { invitationId, token, userId } = teammate
@@ -215,9 +198,38 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
     return actions
   }
 
+  // Invite says plainly when it cannot run; where a plan limit closes it, the plans take its place.
+  const inviteControl = !canManage ? null : isInvitationsDisabled &&
+    billingEnabled &&
+    inviteDisabledReason ? (
+    <Button
+      variant='outline'
+      href={hrefFor(surfaceHref(scope, '/settings/billing/plans?reason=seats'))}
+    >
+      View plans
+    </Button>
+  ) : (
+    <Button
+      variant='outline'
+      disabled={isInvitationsDisabled}
+      disabledReason={inviteDisabledReason ?? 'Invitations are turned off for this workspace'}
+      onClick={() => setInviting(true)}
+    >
+      Invite
+    </Button>
+  )
+
+  const read: WorkspaceRead | undefined = permissions.isError
+    ? {
+        status: 'error',
+        message: 'Teammates could not be loaded.',
+        retrying: permissions.isFetching,
+        onRetry: () => void permissions.refetch(),
+      }
+    : undefined
+
   return (
-    <SectionStack>
-      <SettingsPageHeader />
+    <LiveWorkspacePage workspaceId={workspaceId} current='teammates' read={read} table>
       {invitations.isError && (
         <FailureNotice
           message={getErrorMessage(invitations.error, 'Couldn’t load pending invites')}
@@ -225,92 +237,95 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
           onRetry={() => void invitations.refetch()}
         />
       )}
-      <SettingsRead query={permissions} failureMessage='Couldn’t load teammates'>
-        {() => (
-          <>
-            {teammates.length > 0 && (
-              <SectionToolbar
-                grow={
-                  <SearchField
-                    label='Search teammates'
-                    placeholder='Search teammates…'
-                    value={searchTerm}
-                    onValueChange={setSearchTerm}
+      <DataTable
+        title='Teammates'
+        titleHidden
+        rowActions
+        empty={term ? 'No matching teammates' : 'No teammates yet'}
+        toolbar={
+          <SearchField
+            variant='quiet'
+            label='Search teammates'
+            placeholder='Search teammates…'
+            value={searchTerm}
+            onValueChange={setSearchTerm}
+          />
+        }
+        toolbarEnd={inviteControl}
+        columns={[
+          { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
+          { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+          { key: 'role', label: 'Role', kind: 'status', width: 'compact' },
+        ]}
+        rows={(permissions.isPending ? [] : visible).map((teammate) => {
+          const email = teammate.external ? `${teammate.email} · External` : teammate.email
+          const editable =
+            Boolean(teammate.userId) &&
+            canManage &&
+            teammate.userId !== viewerId &&
+            teammate.lockReason === null
+          return {
+            id: teammate.key,
+            values: { person: teammate.name, email, role: ROLE_LABEL[teammate.role] },
+            cells: {
+              person: (
+                <TableLabel
+                  leading={<Avatar name={teammate.name} src={teammate.image} size='inline' />}
+                  compactDetail={email}
+                >
+                  {teammate.name}
+                </TableLabel>
+              ),
+              email: (
+                <span className={styles.detail}>
+                  <OverflowText text={email}>{email}</OverflowText>
+                </span>
+              ),
+              role: teammate.userId ? (
+                <span className={styles.role}>
+                  <ChoiceMenu
+                    label={`Workspace access for ${teammate.name}`}
+                    size='default'
+                    options={ROLES}
+                    value={teammate.role}
+                    disabled={!editable}
+                    disabledReason={
+                      teammate.lockReason ??
+                      (teammate.userId === viewerId
+                        ? 'You cannot change your own access.'
+                        : 'Only workspace admins can change access.')
+                    }
+                    onValueChange={(next) => {
+                      const role = toPermission(next)
+                      if (!teammate.userId || role === teammate.role) return
+                      void reportFailure(
+                        updatePermissions.mutateAsync({
+                          workspaceId,
+                          updates: [{ userId: teammate.userId, permissions: role }],
+                        }),
+                        "Couldn't change workspace access"
+                      )
+                    }}
                   />
-                }
-              />
-            )}
-            <SettingsList
-              title='Members and invites'
-              empty={
-                visible.length > 0
-                  ? undefined
-                  : term
-                    ? { title: 'No matching teammates' }
-                    : { title: 'No teammates yet', action: canManage ? inviteControl : undefined }
-              }
-            >
-              {visible.map((teammate) => (
-                <SettingsRow
-                  key={teammate.key}
-                  label={teammate.name}
-                  description={`${teammate.email} · ${teammate.status}`}
-                  leading={<Avatar name={teammate.name} src={teammate.image} />}
-                >
-                  <>
-                    <ChoiceMenu
-                      label={`Workspace access for ${teammate.name}`}
-                      options={ROLE_OPTIONS}
-                      value={teammate.role}
-                      disabled={
-                        !teammate.userId ||
-                        !canManage ||
-                        teammate.userId === viewerId ||
-                        teammate.lockReason !== null
-                      }
-                      disabledReason={teammate.lockReason ?? undefined}
-                      onValueChange={(next) => {
-                        const role = toPermission(next)
-                        if (!teammate.userId || role === teammate.role) return
-                        void reportFailure(
-                          updatePermissions.mutateAsync({
-                            workspaceId,
-                            updates: [{ userId: teammate.userId, permissions: role }],
-                          }),
-                          "Couldn't change workspace access"
-                        )
-                      }}
-                    />
-                    <ActionMenu
-                      label={`Actions for ${teammate.name}`}
-                      icon='I108'
-                      align='end'
-                      actions={rowActions(teammate)}
-                    />
-                  </>
-                </SettingsRow>
-              ))}
-              {canManage && (
-                <SettingsRow
-                  label='Invite teammates'
-                  description={
-                    isInvitationsDisabled && inviteDisabledReason
-                      ? inviteDisabledReason
-                      : 'Add people to this workspace by email'
-                  }
-                >
-                  {inviteControl}
-                </SettingsRow>
-              )}
-            </SettingsList>
-          </>
-        )}
-      </SettingsRead>
+                </span>
+              ) : (
+                <Tooltip label={`Invited with ${ROLE_LABEL[teammate.role]} access`}>
+                  <span className={styles.detail}>Invited</span>
+                </Tooltip>
+              ),
+            },
+            menu: {
+              label: `Actions for ${teammate.name}`,
+              actions: () => rowActions(teammate),
+            },
+          }
+        })}
+      />
       <ConfirmDialog
         target={removing}
         onClose={() => setRemoving(null)}
-        title='Remove teammate'
-        description={({ name }) => `${name} will lose access to this workspace.`}
+        title={({ name }) => `Remove ${name}`}
+        description='They will lose access to this workspace.'
         confirmLabel='Remove'
         pendingLabel='Removing…'
         onConfirm={({ userId }) => removeMember.mutateAsync({ userId, workspaceId })}
@@ -326,10 +341,8 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
           cancelInvitation.mutateAsync({ invitationId, workspaceId })
         }
       />
-      {canManage && (
+      {inviting && canManage && (
         <InviteTeammatesModal
-          open={inviting}
-          onOpenChange={setInviting}
           workspaceId={workspaceId}
           workspaceName={workspace?.name ?? 'Workspace'}
           organizationId={organizationId}
@@ -339,8 +352,9 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
               hostContext?.hostOrganizationId === organizationId &&
               hostContext.viewer.isHostOrganizationAdmin
           )}
+          onClose={() => setInviting(false)}
         />
       )}
-    </SectionStack>
+    </LiveWorkspacePage>
   )
 }

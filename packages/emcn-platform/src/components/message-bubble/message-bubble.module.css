@@ -1,10 +1,16 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A sent message (docs/platform-brief.md L505)
+ * is padded like a button: one line of it is exactly a control's height. */
 .bubble {
+  box-sizing: border-box;
   min-inline-size: 0;
   max-inline-size: 100%;
-  padding: var(--spacing-12) var(--spacing-16);
-  border-radius: var(--radius-dialog);
-  background: var(--control-avatar);
-  color: var(--ui-ink);
+  margin: 0;
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   text-align: start;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

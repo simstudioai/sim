@@ -3,7 +3,7 @@
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { Icon, type IconName } from '@sim/emcn/icon'
+import { Icon } from '@sim/emcn/icon'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
@@ -15,7 +15,6 @@ import { FindBar } from '@/components/find-bar/find-bar'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
@@ -36,7 +35,6 @@ import {
   folderHref,
   folderTrail,
   type ListPreference,
-  noResults,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -50,10 +48,7 @@ import {
   useResourceDrag,
 } from '@/app/(product)/_components/workspace/resource-table/use-resource-drag'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
-import {
-  LiveWorkspacePage,
-  WorkspaceEmpty,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -117,7 +112,7 @@ const EMPTY_FILES: WorkspaceFileRecord[] = []
 const EMPTY_FOLDERS: WorkspaceFileFolderApi[] = []
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'size', label: 'Size', numeric: true, width: 'compact' },
+  { id: 'size', label: 'Size', numeric: true },
   { id: 'type', label: 'Type', optional: true },
   { id: 'created', label: 'Created', optional: true },
   { id: 'owner', label: 'Owner', optional: true },
@@ -125,7 +120,7 @@ const COLUMNS: readonly ResourceColumn[] = [
 ]
 const SEARCH_COLUMNS: readonly ResourceColumn[] = [
   ...COLUMNS,
-  { id: 'location', label: 'Location', width: 'wide', optional: true },
+  { id: 'location', label: 'Location', optional: true },
 ]
 const SORTS = [
   { id: 'name', label: 'Name' },
@@ -160,14 +155,6 @@ function typeOf(file: WorkspaceFileRecord) {
     TYPE_LABELS.set(file, label)
   }
   return label
-}
-
-function fileIcon(file: WorkspaceFileRecord): IconName {
-  if (isArchiveFileName(file.name)) return 'I061'
-  if (file.type.startsWith('image/')) return 'I059'
-  if (file.type.startsWith('audio/')) return 'I083'
-  if (file.type.startsWith('text/') || /\.(md|txt|csv|json)$/i.test(file.name)) return 'I075'
-  return 'I015'
 }
 
 function timeOf(value: Date | string) {
@@ -872,7 +859,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       return {
         id: folderRowId(folder.id),
         name: folder.name,
-        icon: 'I100',
         folder: true,
         pinned: pinnedFolders.has(folder.id),
         onOpen: () => openFolder(folder.id),
@@ -893,7 +879,6 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     return {
       id: file.id,
       name: file.name,
-      icon: fileIcon(file),
       pinned: pinnedFiles.has(file.id),
       href: archive ? undefined : fileHref(file),
       onOpen: archive ? () => setUnzipTarget(file) : undefined,
@@ -945,39 +930,33 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       : []
   )
 
-  const controls = !access.hidden && (
-    <ControlBar
-      search={
-        <SearchField
-          variant='quiet'
-          label='Search files'
-          placeholder='Search files…'
-          value={filters.search}
-          onValueChange={setSearch}
-        />
-      }
-      trail={
-        chain.length > 0 && (
-          <Breadcrumbs
-            label='Location'
-            items={folderTrail({
-              rootLabel: ROOT_LABEL,
-              chain,
-              hrefFor,
-              currentActions: currentFolder && crumbActions(currentFolder),
-              drop: drag.crumb,
-            })}
-          />
-        )
-      }
-    >
-      {filtered && (
-        <Button size='sm' onClick={preferences.clearFilters}>
-          Clear filters
-        </Button>
-      )}
+  const searchField = (
+    <SearchField
+      variant='quiet'
+      label='Search files'
+      placeholder='Search files…'
+      value={filters.search}
+      onValueChange={setSearch}
+    />
+  )
+  const trail = chain.length > 0 && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain,
+        hrefFor,
+        currentActions: currentFolder && crumbActions(currentFolder),
+        drop: drag.crumb,
+      })}
+    />
+  )
+  const controls = (
+    <>
+      {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
       <ActionMenu
         label='File type'
+        triggerSize='default'
         triggerText={filterSummary(TYPES, filters.type, 'All types', 'types')}
         actions={filterActions({
           choices: TYPES,
@@ -987,6 +966,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       />
       <ActionMenu
         label='Size'
+        triggerSize='default'
         triggerText={filterSummary(SIZES, filters.size, 'All sizes', 'sizes')}
         actions={filterActions({
           choices: SIZES,
@@ -1009,36 +989,30 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       <ActionMenu
         label='Sort files'
         icon='I050'
+        triggerSize='default'
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
       {canEdit && (
-        <Button size='sm' iconLeft='I117' disabled={uploading} onClick={chooseFiles}>
+        <Button disabled={uploading} onClick={chooseFiles}>
           {uploadLabel}
         </Button>
       )}
       {canEdit && (
-        <Button
-          size='sm'
-          iconLeft='I100'
-          disabled={createFolder.isPending}
-          onClick={() => void handleCreateFolder()}
-        >
+        <Button disabled={createFolder.isPending} onClick={() => void handleCreateFolder()}>
           New folder
         </Button>
       )}
       {canEdit && (
         <Button
           variant='outline'
-          size='sm'
-          iconLeft='I074'
           disabled={uploading || creatingFile}
           onClick={() => void handleCreateFile()}
         >
           New file
         </Button>
       )}
-    </ControlBar>
+    </>
   )
 
   const failedRead = [fileList, foldersQuery].find(
@@ -1069,31 +1043,16 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         ? { status: 'pending' }
         : { status: 'ready' }
 
-  const copyText = noResults(search, filtered, 'files')
   const empty =
-    searching || filtered ? (
-      <WorkspaceEmpty
-        title={copyText.title}
-        description={copyText.description}
-        action={{
-          label: copyText.action,
-          onClick: () => {
-            setSearch('')
-            preferences.clearFilters()
-          },
-        }}
-      />
-    ) : folderId ? (
-      <WorkspaceEmpty title='This folder is empty' />
-    ) : (
-      <WorkspaceEmpty
-        title='No files yet'
-        description='Upload files to share them across your team and every agent.'
-      />
-    )
+    searching || filtered ? 'No matching files' : folderId ? 'This folder is empty' : 'No files yet'
 
   return (
-    <LiveWorkspacePage workspaceId={workspaceId} current='files' controls={controls} read={read}>
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='files'
+      read={read.status === 'pending' ? undefined : read}
+      table={!access.hidden}
+    >
       {access.hidden ? (
         <AccessRequired workspaceId={workspaceId} gate='hideFilesTab' onRefresh={access.refresh} />
       ) : (
@@ -1127,6 +1086,10 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             label='Files'
             columns={searching ? SEARCH_COLUMNS : COLUMNS}
             rows={rows}
+            pending={read.status === 'pending'}
+            search={searchField}
+            trail={trail}
+            controls={controls}
             rowActions={rowActions}
             backgroundActions={
               canEdit
@@ -1196,8 +1159,8 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
           {dropping && (
             <div className={styles.dropOverlay} aria-hidden='true'>
               <Icon name='I117' />
-              <span data-type='T060'>Drop to upload</span>
-              <span className={styles.dropHint} data-type='T052'>
+              <span>Drop to upload</span>
+              <span className={styles.dropHint}>
                 Release files here to add them to this workspace
               </span>
             </div>

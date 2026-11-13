@@ -100,14 +100,8 @@
   },
   "AttachmentGrid": {
     "layout": {
-      "grid": ["C0211"],
-      "list": ["C0212"]
-    }
-  },
-  "WorkspaceList": {
-    "target": {
-      "standard": ["C1283", "C1284", "C1286"],
-      "touch": ["C1288"]
+      "row": [],
+      "list": ["C0211", "C0212"]
     }
   },
   "MultiSelect": {

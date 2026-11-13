@@ -2,6 +2,7 @@
  * a button's inset, radius and type, the mark on the title's line, and two lines `--gap-text` apart. */
 
 .entry {
+  position: relative;
   display: flex;
   min-inline-size: 0;
   border-radius: var(--radius-control);
@@ -100,4 +101,21 @@
   flex: none;
   align-items: center;
   gap: var(--gap-item);
+}
+/* The "…" sits over the row's end, outside its target; the row keeps room for it (L121). */
+.entry[data-options] > .row {
+  padding-inline-end: calc(var(--size-control) + var(--padding-control));
+}
+.options {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(var(--padding-control) - (var(--size-control) - var(--size-icon)) / 2);
+  display: flex;
+  opacity: 0;
+  translate: 0 -50%;
+}
+.entry:hover .options,
+.entry:has(:focus-visible) .options,
+.options:has([aria-expanded="true"]) {
+  opacity: 1;
 }

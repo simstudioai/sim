@@ -1,83 +1,72 @@
-/*
- * DetailSplit's facts rail: a 280px lane whose hairline boundary spans only its content, extending
- * the same inset above and below it, and rising by that inset so its heading sits level with the list.
- * The rail scrolls, so it clips: it reaches one row inset past the column's text edge and pads that
- * inset back, which keeps its text on the edge and leaves room for the hover surfaces and the New
- * action that overhang it.
- */
-.rail {
+/* Registry tokens (packages/emcn/src/styles/system.css). The connectors rail (L641, L647): its line
+ * wraps only its content, `--gap-section` from the documents' row surfaces on one side and from
+ * its buttons' surfaces on the other, so the text sits `--padding-control` further in. The frame
+ * takes the rail's width, which its resize edge widens up to half again. */
+.frame {
+  position: relative;
   box-sizing: border-box;
+  display: flex;
   flex: none;
   align-self: flex-start;
+  inline-size: calc(9 * var(--size-control) + var(--gap-section) + var(--padding-control));
+  max-block-size: 100%;
+  min-block-size: 0;
+}
+.rail {
+  box-sizing: border-box;
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--ui-content-gap);
-  inline-size: calc(var(--spacing-224) + var(--spacing-56) + var(--ui-row-inset));
-  max-block-size: calc(100% + var(--spacing-8));
-  margin-block-start: calc(-1 * var(--spacing-8));
-  margin-inline-end: calc(-1 * var(--ui-row-inset));
+  gap: var(--gap-section);
+  min-inline-size: 0;
+  max-block-size: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-block: var(--spacing-8);
-  padding-inline: var(--spacing-24) var(--ui-row-inset);
-  border-inline-start: var(--spacing-stroke-default) solid var(--ui-divider);
+  padding-inline: var(--gap-section) 0;
+  border-inline-start: var(--stroke-border) solid var(--color-border);
 }
-.heading {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--ui-table-head);
-  margin: 0;
+/* The resize edge sits over the line, as tall as the content it wraps. */
+.edge {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--padding-control) / -2);
+  z-index: 1;
 }
-/* A connector's sync source and state, under its name in the row's detail. */
-.detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-stack-gap);
-  min-inline-size: 0;
-}
-/* The sync state in its ink, then what else describes the sync, read as one detail line. */
-.state {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-/* A running sync keeps its spinner beside the state, whatever the state says. */
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-stack-gap);
-  vertical-align: bottom;
-}
-/* Whatever a connector needs before it can sync again, on the text edge under its row. */
+/* Whatever a connector needs before it can sync again, on the text edge under its button. */
 .attention {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-row-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
-  padding-inline: var(--ui-row-inset);
+  padding-block-end: var(--gap-heading);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
-.attention:empty {
-  display: none;
+/* The line ends with the rail's last line of text. */
+.attention:last-child {
+  padding-block-end: 0;
 }
 .pending {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
-  color: var(--ui-secondary);
+  gap: var(--gap-icon);
 }
-/* Narrow: the rail leads the stacked base and gives up its own scroller and boundary. */
+/* Narrow: the rail leads the stacked base and gives up its own scroller, boundary and edge. */
 @container knowledge-base (width < 45rem) {
+  .frame {
+    display: contents;
+  }
   .rail {
     order: -1;
-    align-self: stretch;
-    inline-size: auto;
     max-block-size: none;
-    margin-block-start: 0;
-    margin-inline-end: 0;
     overflow: visible;
-    padding-block: 0;
     padding-inline: 0;
     border-inline-start: none;
+  }
+  .edge {
+    display: none;
   }
 }

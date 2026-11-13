@@ -277,6 +277,19 @@ export const interfaceGlyphs = {
       </>
     ),
   },
+  /** A branch taken off a line, for continuing a conversation in a new chat. */
+  fork: {
+    label: 'Fork',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => (
+      <>
+        <circle cx='6' cy='5.5' r='2.25' />
+        <circle cx='18' cy='5.5' r='2.25' />
+        <circle cx='12' cy='18.5' r='2.25' />
+        <path d='M6 7.75V9a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.75M12 12v4.25' />
+      </>
+    ),
+  },
   duplicate: {
     label: 'Duplicate',
     viewBox: '-1 -2 24 24',

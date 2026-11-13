@@ -9,18 +9,10 @@ interface MessageBubbleProps {
 
 export function MessageBubble({ children, onSelect, label }: MessageBubbleProps) {
   return onSelect ? (
-    <button
-      type='button'
-      className={styles.bubble}
-      data-type='T048'
-      aria-label={label}
-      onClick={onSelect}
-    >
+    <button type='button' className={styles.bubble} aria-label={label} onClick={onSelect}>
       <span className={styles.preview}>{children}</span>
     </button>
   ) : (
-    <p className={styles.bubble} data-type='T048'>
-      {children}
-    </p>
+    <p className={styles.bubble}>{children}</p>
   )
 }

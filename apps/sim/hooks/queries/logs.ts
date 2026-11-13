@@ -13,9 +13,7 @@ import {
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type DashboardStatsResponse,
   type ExecutionSnapshotData,
-  getDashboardStatsContract,
   getExecutionSnapshotContract,
   getLogByExecutionIdContract,
   getLogDetailContract,
@@ -30,8 +28,6 @@ import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/t
 import { logKeys } from '@/hooks/queries/utils/log-keys'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
-export type { DashboardStatsResponse }
-
 type LogSortBy = 'date' | 'duration' | 'cost' | 'status'
 export type LogSortOrder = 'asc' | 'desc'
 
@@ -41,7 +37,6 @@ export const NEW_LOG_COUNT_STALE_TIME = 10 * 1000
 export const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
 export const LOG_DETAIL_STALE_TIME = 30 * 1000
 export const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
-export const LOG_DASHBOARD_STATS_STALE_TIME = 30 * 1000
 export const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
@@ -488,43 +483,6 @@ async function pollForTerminalExecution(params: {
     )
   }
   throw new Error('Run stop was requested, but cancellation was not confirmed in time')
-}
-
-async function fetchDashboardStats(
-  workspaceId: string,
-  filters: Omit<LogFilters, 'limit' | 'sortBy' | 'sortOrder'>,
-  signal?: AbortSignal
-): Promise<DashboardStatsResponse> {
-  const params = new URLSearchParams()
-  applyFilterParams(params, filters)
-
-  return requestJson(getDashboardStatsContract, {
-    query: {
-      workspaceId,
-      ...Object.fromEntries(params.entries()),
-    },
-    signal,
-  })
-}
-
-interface UseDashboardStatsOptions {
-  enabled?: boolean
-  refetchInterval?: number | false
-}
-
-export function useDashboardStats(
-  workspaceId: string | undefined,
-  filters: Omit<LogFilters, 'limit' | 'sortBy' | 'sortOrder'>,
-  options?: UseDashboardStatsOptions
-) {
-  return useQuery({
-    queryKey: logKeys.stat(workspaceId, filters),
-    queryFn: ({ signal }) => fetchDashboardStats(workspaceId as string, filters, signal),
-    enabled: Boolean(workspaceId) && (options?.enabled ?? true),
-    refetchInterval: options?.refetchInterval ?? false,
-    staleTime: LOG_DASHBOARD_STATS_STALE_TIME,
-    placeholderData: keepPreviousData,
-  })
 }
 
 export type { ExecutionSnapshotData }

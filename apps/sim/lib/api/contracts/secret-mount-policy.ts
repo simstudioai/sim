@@ -17,5 +17,4 @@ export const secretMountPolicySchema = z.object({
 
 export const secretMountPolicyInputSchema = secretMountPolicySchema.partial()
 
-export type SecretMountPolicyInput = z.input<typeof secretMountPolicyInputSchema>
 export type SecretMountPolicyOutput = z.output<typeof secretMountPolicySchema>

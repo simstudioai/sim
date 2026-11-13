@@ -31,8 +31,6 @@
     "#platform/components/surface/platform-surface": "./src/components/surface/platform-surface.tsx",
     "#platform/components/workspace-fields/workspace-fields": "./src/components/workspace-fields/workspace-fields.tsx",
     "#platform/components/workspace-fields/workspace-fields.module.css": "./src/components/workspace-fields/workspace-fields.module.css",
-    "#platform/components/workspace-list/workspace-list": "./src/components/workspace-list/workspace-list.tsx",
-    "#platform/components/workspace-list/workspace-list.module.css": "./src/components/workspace-list/workspace-list.module.css",
     "#platform/styles.d": "./src/styles.d.ts",
     "#platform/styles/platform.css": "./src/styles/platform.css"
   },
@@ -53,8 +51,7 @@
     "./styles/host-bridge.module.css": "./src/styles/host-bridge.module.css",
     "./styles/platform.css": "./src/styles/platform.css",
     "./surface/platform-surface": "./src/components/surface/platform-surface.tsx",
-    "./workspace-fields": "./src/components/workspace-fields/workspace-fields.tsx",
-    "./workspace-list": "./src/components/workspace-list/workspace-list.tsx"
+    "./workspace-fields": "./src/components/workspace-fields/workspace-fields.tsx"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

@@ -58,6 +58,11 @@ interface WorkspacePageProps {
    * width, for a working surface such as a table grid or the workflow canvas.
    */
   layout?: 'page' | 'fill' | 'canvas'
+  /**
+   * The content is a DataTable whose toolbar is the tab's control bar, so it follows the tabs at the
+   * control bar's gap rather than a section's.
+   */
+  table?: boolean
   /** The tab's content; a tab whose sections are still to come has none. */
   children?: ReactNode
 }
@@ -72,6 +77,7 @@ export function WorkspacePage({
   controls,
   read = READY,
   layout = 'page',
+  table,
   children,
 }: WorkspacePageProps) {
   const hrefFor = usePlatformHref()
@@ -131,8 +137,10 @@ export function WorkspacePage({
       <PageColumn>
         <main className={styles.page} data-bounded=''>
           {heading}
-          {toolbar}
-          <div className={styles.fillContent}>{content}</div>
+          <div className={styles.body} data-table={table ? '' : undefined}>
+            {toolbar}
+            <div className={styles.fillContent}>{content}</div>
+          </div>
         </main>
       </PageColumn>
     )
@@ -140,7 +148,7 @@ export function WorkspacePage({
     <PageColumn>
       <main ref={scrollMemory} className={styles.page}>
         {heading}
-        <div className={styles.body}>
+        <div className={styles.body} data-table={table ? '' : undefined}>
           {toolbar}
           {content}
         </div>
@@ -163,6 +171,7 @@ export function LiveWorkspacePage({
   controls,
   read,
   layout,
+  table,
   children,
 }: LiveWorkspacePageProps) {
   const live = useLiveWorkspace(workspaceId)
@@ -182,6 +191,7 @@ export function LiveWorkspacePage({
       controls={controls}
       read={workspaceRead}
       layout={layout}
+      table={table}
     >
       {children}
     </WorkspacePage>
@@ -199,6 +209,7 @@ export function WorkspaceTabPage({
   controls,
   read,
   layout,
+  table,
   children,
 }: WorkspaceTabPageProps) {
   return 'live' in workspace ? (
@@ -208,6 +219,7 @@ export function WorkspaceTabPage({
       controls={controls}
       read={read}
       layout={layout}
+      table={table}
     >
       {children}
     </LiveWorkspacePage>
@@ -218,6 +230,7 @@ export function WorkspaceTabPage({
       controls={controls}
       read={read}
       layout={layout}
+      table={table}
     >
       {children}
     </WorkspacePage>

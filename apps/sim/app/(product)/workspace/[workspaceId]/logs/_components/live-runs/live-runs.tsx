@@ -12,14 +12,12 @@ import {
   runExportHref,
   useLiveRuns,
   useRunCommands,
-  useRunDashboard,
   useRunFilterOptions,
 } from '@/app/(product)/_lib/data/logs'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import type { RunSummary } from '@/app/(product)/_lib/shared/workspace-records'
 import { runListParams, serializeRunList } from '@/app/(product)/_lib/workspace-views'
 import { useRunPageCommands } from '@/app/(product)/workspace/[workspaceId]/logs/_components/live-runs/page-commands'
-import { RunDashboard } from '@/app/(product)/workspace/[workspaceId]/logs/_components/run-dashboard/run-dashboard'
 import {
   type RunFilterOption,
   RunList,
@@ -33,15 +31,14 @@ interface LiveRunsProps {
 }
 
 /**
- * The workspace's runs, paged by the server in the URL's period, filters and sort, or legacy's
- * dashboard of them. A row's menu retries, stops and opens the run as legacy's does.
+ * The workspace's runs, paged by the server in the URL's period, filters and sort. A row's menu
+ * retries, stops and opens the run as legacy's does.
  */
 export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
   const router = useRouter()
   const search = useSearchParams()
   const [view] = useQueryStates(runListParams)
   const live = useLiveRuns(workspaceId, view)
-  const dashboard = useRunDashboard(workspaceId, view)
   const options = useRunFilterOptions(workspaceId)
   const now = useMinuteClock()
   const commands = useRunCommands(workspaceId)
@@ -134,7 +131,7 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
 
   return (
     <RunList
-      read={view.view === 'dashboard' ? dashboard.read : live.read}
+      read={live.read}
       workspace={{ id: workspaceId, live: true }}
       referenceTime={now}
       runs={live.runs}
@@ -146,21 +143,8 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
       rowActions={rowActions}
       exportAction={{
         href: exportHref,
-        disabled:
-          !commands.canExport ||
-          (view.view === 'dashboard' ? !dashboard.totals?.runs : live.runs.length === 0),
+        disabled: !commands.canExport || live.runs.length === 0,
       }}
-      dashboard={
-        dashboard.totals ? (
-          <RunDashboard
-            totals={dashboard.totals}
-            runs={dashboard.runs}
-            errors={dashboard.errors}
-            latency={dashboard.latency}
-            workflows={dashboard.workflows}
-          />
-        ) : null
-      }
     />
   )
 }

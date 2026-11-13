@@ -1,11 +1,18 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
+import { Icon } from '@sim/emcn/icon'
+import { Section } from '@sim/emcn/section'
+import { FailureNotice } from '@sim/emcn/status'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { notFound, useRouter } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import { SettingsNavigation } from '@/app/(product)/_components/settings-navigation/settings-navigation'
+import {
+  DirectoryBack,
+  DirectoryPage,
+} from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
   SettingsBody,
   SettingsPageHeader,
@@ -80,36 +87,14 @@ function RestrictedSection({ workspaceId, restriction }: RestrictedSectionProps)
   )
 }
 
-interface LiveWorkspaceSettingsProps {
-  workspaceId: string
-  section: WorkspaceSettingsKey
-  children: ReactNode
-}
-
 /**
- * The workspace's Settings tab on live data: its sections in the organization Settings navigation's
- * pattern beside the open section, which renders in the same settings body as organization
- * Settings. The workspace's name is the tab's `h1`, so the section's header is an `h2`. A section
- * the viewer may not open answers as not found.
+ * The workspace's Settings tab on live data (docs/platform-brief.md L605–623): one page with every
+ * section the viewer may open, each group a Section of activity rows that open the section's own
+ * page, which leads with Back.
  */
-export function LiveWorkspaceSettings({
-  workspaceId,
-  section,
-  children,
-}: LiveWorkspaceSettingsProps) {
+export function LiveWorkspaceSettingsIndex({ workspaceId }: { workspaceId: string }) {
   const hrefFor = usePlatformHref()
   const settings = useWorkspaceSettings(workspaceId)
-  const entry = settings.section(section)
-  if (settings.status === 'ready' && !entry) notFound()
-  const groups = settings.groups.map((group) => ({
-    label: group.label,
-    items: group.items.map((item) => ({
-      key: item.key,
-      title: item.title,
-      icon: item.icon,
-      href: hrefFor(workspacePath(workspaceId, `settings/${item.key}`)),
-    })),
-  }))
   return (
     <LiveWorkspacePage
       workspaceId={workspaceId}
@@ -126,14 +111,55 @@ export function LiveWorkspaceSettings({
             : undefined
       }
     >
-      {entry && (
-        <div className={styles.layout}>
-          <div className={styles.navigation}>
-            <PageOverflow>
-              <SettingsNavigation section={section} groups={groups} />
-            </PageOverflow>
-          </div>
-          <SettingsBody title={entry.title} description={entry.description} headingLevel='h2'>
+      <div className={styles.groups}>
+        {settings.groups.map((group) => (
+          <PageOverflow key={group.label}>
+            <Section label={group.label} size='default' layout='columns' empty='No settings'>
+              {group.items.map((item) => (
+                <ActivityRow
+                  key={item.key}
+                  href={hrefFor(workspacePath(workspaceId, `settings/${item.key}`))}
+                  leading={<Icon name={item.icon} />}
+                  title={item.title}
+                  detail={item.description}
+                />
+              ))}
+            </Section>
+          </PageOverflow>
+        ))}
+      </div>
+    </LiveWorkspacePage>
+  )
+}
+
+interface LiveWorkspaceSettingsProps {
+  workspaceId: string
+  section: WorkspaceSettingsKey
+  children: ReactNode
+}
+
+/**
+ * One Settings section's page: Back to the Settings tab, then the section in the same settings body
+ * as organization Settings, under its own title. A section the viewer may not open answers as not
+ * found.
+ */
+export function LiveWorkspaceSettings({
+  workspaceId,
+  section,
+  children,
+}: LiveWorkspaceSettingsProps) {
+  const hrefFor = usePlatformHref()
+  const settings = useWorkspaceSettings(workspaceId)
+  const entry = settings.section(section)
+  if (settings.status === 'ready' && !entry) notFound()
+  return (
+    <DirectoryPage>
+      <DirectoryBack href={hrefFor(workspacePath(workspaceId, 'settings'))} />
+      {settings.status === 'error' ? (
+        <FailureNotice message='Settings could not be loaded.' onRetry={settings.retry} />
+      ) : (
+        entry && (
+          <SettingsBody title={entry.title} description={entry.description} headingLevel='h1'>
             {entry.restrictedBy ? (
               <>
                 <SettingsPageHeader />
@@ -146,8 +172,8 @@ export function LiveWorkspaceSettings({
               children
             )}
           </SettingsBody>
-        </div>
+        )
       )}
-    </LiveWorkspacePage>
+    </DirectoryPage>
   )
 }

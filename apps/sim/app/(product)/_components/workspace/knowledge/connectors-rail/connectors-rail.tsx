@@ -1,29 +1,26 @@
 'use client'
 
-import { Fragment } from 'react'
-import { ActivityRow } from '@sim/emcn/activity-row'
-import { Icon } from '@sim/emcn/icon'
-import { OverflowText } from '@sim/emcn/overflow-text'
+import { Fragment, useRef, useState } from 'react'
+import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
+import { Section } from '@sim/emcn/section'
 import { FailureNotice, Spinner, StatusText } from '@sim/emcn/status'
-import { Muted, ResourceList } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import {
   ConnectorRecovery,
   MemberEnrollment,
 } from '@/app/(product)/_components/workspace/knowledge/connector-recovery/connector-recovery'
+import { ConnectorRemoval } from '@/app/(product)/_components/workspace/knowledge/connector-remove-dialog/connector-remove-dialog'
 import styles from '@/app/(product)/_components/workspace/knowledge/connectors-rail/connectors-rail.module.css'
 import {
   CONNECTOR_STATUS,
   connectorMark,
 } from '@/app/(product)/_components/workspace/knowledge/knowledge-base/model'
-import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   CONNECTOR_META_REGISTRY,
   type ConnectorData,
-  describeSearchSource,
   getConnectorSyncState,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
-import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
 interface ConnectorsRailProps {
   workspaceId: string
@@ -38,9 +35,10 @@ interface ConnectorsRailProps {
 }
 
 /**
- * The sources that sync into a knowledge base, beside its documents: each with its mark, what it
- * syncs, where its sync stands and when it last ran, and whatever needs attention before it can
- * sync again. A connector opens its dialog; the control bar starts a new one.
+ * The sources that sync into a knowledge base, beside its documents (docs/platform-brief.md L641):
+ * each a wrap button with its mark and name that opens its dialog, its × asking before the
+ * connection goes, and beneath it whatever needs attention before it can sync again. The line
+ * wraps only the rail's content, and the rail widens from that edge (L647).
  */
 export function ConnectorsRail({
   workspaceId,
@@ -52,83 +50,90 @@ export function ConnectorsRail({
   canEdit,
   onOpen,
 }: ConnectorsRailProps) {
+  const frame = useRef<HTMLDivElement>(null)
   const scroller = useScrollEdges<HTMLElement>('vertical')
-  const now = useMinuteClock()
+  const [removing, setRemoving] = useState<ConnectorData | null>(null)
   return (
-    <aside ref={scroller} className={styles.rail} aria-label='Connectors'>
-      <h2 className={styles.heading} data-type='T093'>
-        Connectors
-      </h2>
-      {error ? (
-        <FailureNotice message='Could not load connectors.' onRetry={onRetry} />
-      ) : connectors.length === 0 ? (
-        // A rail is too narrow for an EmptyState block, as a dialog's picker is.
-        <Muted>No connected sources yet.</Muted>
-      ) : (
-        <ResourceList label='Connected sources'>
-          {connectors.map((connector) => {
-            const meta = CONNECTOR_META_REGISTRY[connector.connectorType]
-            const name = meta?.name ?? connector.connectorType
-            const state = getConnectorSyncState(connector)
-            const status = CONNECTOR_STATUS[state.effectiveStatus] ?? CONNECTOR_STATUS.active
-            const source = meta ? describeSearchSource(meta, connector.sourceConfig) : ''
-            const lastSync = state.lastSyncAt
-              ? `Synced ${formatRelativeTime(new Date(state.lastSyncAt).getTime(), now)}`
-              : state.syncInFlight
-                ? undefined
-                : 'Not synced yet'
-            return (
-              <Fragment key={connector.id}>
-                <ActivityRow
-                  leading={<Icon providerId={connectorMark(connector.connectorType)} />}
-                  title={name}
-                  wrapDetail
-                  detailContent={
-                    <span className={styles.detail}>
-                      {source && <OverflowText text={source}>{source}</OverflowText>}
-                      <span className={styles.state}>
-                        <span className={styles.status}>
-                          {state.syncInFlight && <Spinner />}
-                          <StatusText label={status.label} intent={status.intent} />
+    <div ref={frame} className={styles.frame}>
+      <aside ref={scroller} className={styles.rail} aria-label='Connectors'>
+        {error ? (
+          <FailureNotice message='Could not load connectors.' onRetry={onRetry} />
+        ) : (
+          <Section label='Connectors' size='default' empty='No connectors yet'>
+            {connectors.map((connector) => {
+              const name =
+                CONNECTOR_META_REGISTRY[connector.connectorType]?.name ?? connector.connectorType
+              const state = getConnectorSyncState(connector)
+              const status = CONNECTOR_STATUS[state.effectiveStatus] ?? CONNECTOR_STATUS.active
+              const attention =
+                connector.accessRewritePending ||
+                (connector.viewerMembership && connector.viewerMembership !== 'connected') ||
+                state.effectiveStatus === 'error' ||
+                state.effectiveStatus === 'paused' ||
+                state.effectiveStatus === 'disabled'
+              return (
+                <Fragment key={connector.id}>
+                  <Button
+                    iconLeft={{ providerId: connectorMark(connector.connectorType) }}
+                    indicator={state.syncInFlight ? 'loading' : undefined}
+                    onClick={() => onOpen(connector.id)}
+                    onRemove={canEdit ? () => setRemoving(connector) : undefined}
+                    removeAt='end'
+                  >
+                    {name}
+                  </Button>
+                  {attention && (
+                    <div className={styles.attention}>
+                      {state.effectiveStatus !== 'active' && (
+                        <StatusText label={status.label} intent={status.intent} />
+                      )}
+                      {connector.accessRewritePending && (
+                        <span className={styles.pending}>
+                          <Spinner />
+                          Updating access
                         </span>
-                        {[state.syncsPerMember && 'Per member', lastSync]
-                          .filter(Boolean)
-                          .map((part) => ` · ${part}`)
-                          .join('')}
-                      </span>
-                    </span>
-                  }
-                  onOpen={() => onOpen(connector.id)}
-                />
-                <li className={styles.attention}>
-                  {connector.accessRewritePending && (
-                    <span className={styles.pending} data-type='T052'>
-                      <Spinner />
-                      Updating access
-                    </span>
+                      )}
+                      {connector.viewerMembership && connector.viewerMembership !== 'connected' && (
+                        <MemberEnrollment
+                          knowledgeBaseId={knowledgeBaseId}
+                          connectorId={connector.id}
+                          isSearchIndex={isSearchIndex}
+                          membership={connector.viewerMembership}
+                        />
+                      )}
+                      <ConnectorRecovery
+                        workspaceId={workspaceId}
+                        knowledgeBaseId={knowledgeBaseId}
+                        connector={connector}
+                        isSearchIndex={isSearchIndex}
+                        canEdit={canEdit}
+                        onOpenSettings={() => onOpen(connector.id)}
+                      />
+                    </div>
                   )}
-                  {connector.viewerMembership && connector.viewerMembership !== 'connected' && (
-                    <MemberEnrollment
-                      knowledgeBaseId={knowledgeBaseId}
-                      connectorId={connector.id}
-                      isSearchIndex={isSearchIndex}
-                      membership={connector.viewerMembership}
-                    />
-                  )}
-                  <ConnectorRecovery
-                    workspaceId={workspaceId}
-                    knowledgeBaseId={knowledgeBaseId}
-                    connector={connector}
-                    isSearchIndex={isSearchIndex}
-                    canEdit={canEdit}
-                    onOpenSettings={() => onOpen(connector.id)}
-                  />
-                </li>
-              </Fragment>
-            )
-          })}
-        </ResourceList>
+                </Fragment>
+              )
+            })}
+          </Section>
+        )}
+      </aside>
+      <div className={styles.edge}>
+        <PanelResizer
+          label='Resize connectors'
+          storageKey='sim-platform-connectors-width'
+          side='start'
+          panel={() => frame.current}
+        />
+      </div>
+      {removing && (
+        <ConnectorRemoval
+          key={removing.id}
+          connector={removing}
+          knowledgeBaseId={knowledgeBaseId}
+          canEdit={canEdit}
+          onClose={() => setRemoving(null)}
+        />
       )}
-    </aside>
+    </div>
   )
 }

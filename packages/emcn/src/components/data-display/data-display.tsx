@@ -1,17 +1,30 @@
 'use client'
 
-import { type CSSProperties, memo, type ReactNode, type Ref, useCallback, useRef } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import {
+  type CSSProperties,
+  type DragEvent,
+  Fragment,
+  type MouseEvent,
+  memo,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
 import Link from 'next/link'
 import { Button } from '#emcn/components/button/button'
 import { Checkbox } from '#emcn/components/checkbox/checkbox'
 import styles from '#emcn/components/data-display/data-display.module.css'
-import { Icon } from '#emcn/components/icon/icon'
+import { Icon, type IconName } from '#emcn/components/icon/icon'
+import { ActionMenu, type MenuAction, PointActionMenu } from '#emcn/components/menu/action-menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { LoadMoreFooter } from '#emcn/components/scroll-area/load-more-footer'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
-import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { ContentTabs } from '#emcn/components/tabs/content-tabs'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 
@@ -89,6 +102,30 @@ type TableColumn = {
   | { kind: 'currency'; currency: string }
 )
 
+type RowDragHandler = (event: DragEvent<HTMLElement>) => void
+
+/** Moving a row by drag and drop; the caller owns what a drag carries and where it lands. */
+interface TableRowDrag {
+  draggable?: boolean
+  onDragStart?: RowDragHandler
+  onDragEnd?: RowDragHandler
+  onDragOver?: RowDragHandler
+  onDragLeave?: RowDragHandler
+  onDrop?: RowDragHandler
+  /** The row a release would drop onto, painted as the selected row is. */
+  target?: boolean
+  /** The row is being dragged, so its values read as muted. */
+  dragged?: boolean
+}
+
+/** A row's commands: its "…" and a secondary click anywhere on the row open the same menu. */
+interface TableRowMenu {
+  label: string
+  /** A function is called only once the menu opens, so a closed row builds none of its actions. */
+  actions: readonly MenuAction[] | (() => readonly MenuAction[])
+  onOpenChange?: (open: boolean) => void
+}
+
 interface TableRow {
   id: string
   values: Readonly<Partial<Record<string, string | number | null>>>
@@ -105,6 +142,10 @@ interface TableRow {
   onOpen?: () => void
   /** A control beside the row's target, in a trailing column. */
   action?: ReactNode
+  /** Glyphs after the row's first value, such as pinned or locked, each named for assistive technology. */
+  badges?: readonly { icon: IconName; label: string }[]
+  menu?: TableRowMenu
+  drag?: TableRowDrag
 }
 
 interface TableSort {
@@ -119,6 +160,15 @@ interface TableSelection {
   rowLabel: (row: TableRow) => string
   /** Controls revealed for a nonempty selection; the caller owns their availability and behavior. */
   actions?: ReactNode
+  /** At most one row: no select-all, and checking a row replaces the selection. */
+  single?: boolean
+}
+
+interface TableWindow {
+  /** A row kept mounted wherever it sits, so a returning list can scroll it into view. */
+  keepRowId?: string | null
+  /** Told the index of the last row in view as the reader scrolls. */
+  onRowsInView?: (lastIndex: number) => void
 }
 
 interface TableTabs {
@@ -145,8 +195,8 @@ interface DataTableProps {
   sort?: TableSort
   onSortChange?: (sort: TableSort) => void
   loadMore?: LoadMoreState
-  /** Window a long list inside a bounded scroller with a sticky header. */
-  virtualized?: boolean
+  /** Window a long list in the page's own scroller, keeping the column headers in view. */
+  virtualized?: boolean | TableWindow
   /** Mark rows that open a destination with a trailing chevron, at every width. */
   rowChevron?: boolean
   /** Keep the trailing action column present when filtering removes every row. */
@@ -198,6 +248,7 @@ interface TableRowViewProps {
   rowRef?: Ref<HTMLTableRowElement>
   selection?: TableSelection
   selected?: boolean
+  onRowMenu?: (row: TableRow, event: MouseEvent<HTMLTableRowElement>) => void
 }
 
 const TableRowView = memo(function TableRowView({
@@ -209,13 +260,24 @@ const TableRowView = memo(function TableRowView({
   rowRef,
   selection,
   selected,
+  onRowMenu,
 }: TableRowViewProps) {
+  const { drag, menu } = row
   return (
     <tr
       ref={rowRef}
       data-index={index}
       aria-rowindex={index === undefined ? undefined : index + 2}
       data-openable={row.href || row.onOpen ? true : undefined}
+      data-selected={selected || drag?.target || undefined}
+      data-dragged={drag?.dragged || undefined}
+      draggable={drag?.draggable}
+      onDragStart={drag?.onDragStart}
+      onDragEnd={drag?.onDragEnd}
+      onDragOver={drag?.onDragOver}
+      onDragLeave={drag?.onDragLeave}
+      onDrop={drag?.onDrop}
+      onContextMenu={menu && onRowMenu ? (event) => onRowMenu(row, event) : undefined}
     >
       {selection && (
         <td data-kind='selection'>
@@ -227,9 +289,13 @@ const TableRowView = memo(function TableRowView({
             disabledReason={row.selectionDisabledReason}
             onCheckedChange={(checked) =>
               selection.onChange(
-                checked
-                  ? [...new Set([...selection.selectedIds, row.id])]
-                  : selection.selectedIds.filter((id) => id !== row.id)
+                selection.single
+                  ? checked
+                    ? [row.id]
+                    : []
+                  : checked
+                    ? [...new Set([...selection.selectedIds, row.id])]
+                    : selection.selectedIds.filter((id) => id !== row.id)
               )
             }
           />
@@ -242,6 +308,18 @@ const TableRowView = memo(function TableRowView({
         // A cell keeps to one line: a long value fades at its end and shows whole on hover (L491).
         const content =
           text === null ? custom : <OverflowText text={String(text)}>{text}</OverflowText>
+        const target =
+          position === 0 && row.href ? (
+            <Link href={row.href} prefetch={row.prefetch} className={styles.rowTarget}>
+              {content}
+            </Link>
+          ) : position === 0 && row.onOpen ? (
+            <button type='button' className={styles.rowTarget} onClick={row.onOpen}>
+              {content}
+            </button>
+          ) : (
+            content
+          )
         return (
           <td
             key={column.key}
@@ -253,23 +331,34 @@ const TableRowView = memo(function TableRowView({
             data-numeric={Boolean(column.format)}
             data-empty={empty || undefined}
           >
-            {position === 0 && row.href ? (
-              <Link href={row.href} prefetch={row.prefetch} className={styles.rowTarget}>
-                {content}
-              </Link>
-            ) : position === 0 && row.onOpen ? (
-              <button type='button' className={styles.rowTarget} onClick={row.onOpen}>
-                {content}
-              </button>
+            {position === 0 && row.badges?.length ? (
+              <span className={styles.badged}>
+                {target}
+                {row.badges.map((badge) => (
+                  <Icon key={badge.icon} name={badge.icon} label={badge.label} />
+                ))}
+              </span>
             ) : (
-              content
+              target
             )}
           </td>
         )
       })}
       {actionColumn && (
-        <td data-kind='action' data-passive={row.action ? undefined : true}>
-          {row.action ?? (rowChevron && <Icon name='I032' />)}
+        <td data-kind='action' data-passive={row.action || menu ? undefined : true}>
+          {row.action ??
+            (menu ? (
+              <ActionMenu
+                label={menu.label}
+                icon='I108'
+                triggerSize='default'
+                align='end'
+                actions={menu.actions}
+                onOpenChange={menu.onOpenChange}
+              />
+            ) : (
+              rowChevron && <Icon name='I032' />
+            ))}
         </td>
       )}
     </tr>
@@ -281,6 +370,7 @@ interface TableHeadProps {
   actionColumn: boolean
   sort?: TableSort
   onSortChange?: (sort: TableSort) => void
+  /** Select-all, or `false` for a selection column without one, as a single selection has. */
   selectionControl?: ReactNode
 }
 
@@ -290,8 +380,12 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
   return (
     <thead>
       <tr>
-        {selectionControl && (
-          <th scope='col' data-kind='selection'>
+        {selectionControl !== undefined && (
+          <th
+            scope='col'
+            data-kind='selection'
+            aria-label={selectionControl ? undefined : 'Select'}
+          >
             {selectionControl}
           </th>
         )}
@@ -339,20 +433,30 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
   )
 }
 
-const ROW_HEIGHT_ESTIMATE = 40
+/** A row's resting height before it is measured: a control-height row. */
+const ROW_HEIGHT_ESTIMATE = 30
+/** The rows' `--gap-item`, which the table's border spacing draws between every row. */
+const ROW_GAP = 2
 const ROW_OVERSCAN = 8
 /** First-paint window, so a server render holds rows rather than an empty table. */
-const INITIAL_VIEWPORT = { width: 0, height: 640 }
+const INITIAL_VIEWPORT = { width: 0, height: 960 }
 
 interface VirtualTableProps extends TableHeadProps {
   title: string
   rows: readonly TableRow[]
-  loadMore?: LoadMoreState
   rowChevron?: boolean
   selection?: TableSelection
   selectedIds: ReadonlySet<string>
+  onRowMenu: (row: TableRow, event: MouseEvent<HTMLTableRowElement>) => void
+  pinnedRowId?: string | null
+  onRowsInView?: (lastIndex: number) => void
 }
 
+/**
+ * Windows the rows in the page's own vertical scroller, so a long list scrolls with the page: only
+ * rows near the viewport mount, spacer rows keep the table's full height, and the column headers
+ * stay in view as the rows scroll beneath them.
+ */
 function VirtualTable({
   title,
   rows,
@@ -360,68 +464,120 @@ function VirtualTable({
   actionColumn,
   sort,
   onSortChange,
-  loadMore,
   rowChevron,
   selection,
   selectionControl,
   selectedIds,
+  onRowMenu,
+  pinnedRowId,
+  onRowsInView,
 }: VirtualTableProps) {
-  const viewport = useRef<HTMLDivElement>(null)
-  const scrollRef = useScrollEdges('vertical', { viewport, tabStop: true })
-  const getItemKey = useCallback((index: number) => rows[index].id, [rows])
+  const table = useRef<HTMLTableElement>(null)
+  const [scroller, setScroller] = useState<HTMLElement | null>(null)
+  const [margin, setMargin] = useState(0)
+  useLayoutEffect(() => {
+    const element = table.current
+    if (!element) return
+    const viewport = element.closest<HTMLElement>('[data-scroll-axis="vertical"]')
+    setScroller(viewport)
+    if (!viewport) return
+    const measure = () => {
+      const body = element.tBodies[0] ?? element
+      const offset =
+        body.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
+      setMargin((current) => (Math.abs(current - offset) < 1 ? current : offset))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    const page = element.closest('main')
+    if (page) observer.observe(page)
+    return () => observer.disconnect()
+  }, [])
+  const getItemKey = useCallback((index: number) => rows[index]?.id ?? index, [rows])
+  const pinnedIndex = pinnedRowId ? rows.findIndex((row) => row.id === pinnedRowId) : -1
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range)
+      if (pinnedIndex < 0 || indexes.includes(pinnedIndex)) return indexes
+      return [...indexes, pinnedIndex].sort((left, right) => left - right)
+    },
+    [pinnedIndex]
+  )
   const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => viewport.current,
+    getScrollElement: () => scroller,
     estimateSize: () => ROW_HEIGHT_ESTIMATE,
     overscan: ROW_OVERSCAN,
+    gap: ROW_GAP,
+    scrollMargin: margin,
     getItemKey,
+    rangeExtractor,
     initialRect: INITIAL_VIEWPORT,
+    // Measuring a row as it mounts must not flush a render into a table still mounting.
+    useFlushSync: false,
   })
-  const items = virtualizer.getVirtualItems()
-  const before = items[0]?.start ?? 0
-  const after = virtualizer.getTotalSize() - (items[items.length - 1]?.end ?? 0)
+  const lastInView = virtualizer.range?.endIndex ?? 0
+  useEffect(() => {
+    onRowsInView?.(lastInView)
+  }, [onRowsInView, lastInView])
+  // Where the content before the next row ends; a spacer row sits between two row gaps.
+  let end = margin - ROW_GAP
+  const entries = virtualizer.getVirtualItems().flatMap((item) => {
+    const row = rows[item.index]
+    if (!row) return []
+    const spaceBefore = Math.max(0, item.start - end - 2 * ROW_GAP)
+    end = item.end
+    return [{ item, row, spaceBefore }]
+  })
+  const spaceAfter = Math.max(0, virtualizer.getTotalSize() + margin - end - ROW_GAP)
   return (
-    <div
-      ref={scrollRef}
-      className={styles.virtualViewport}
-      data-sticky-head
-      role='region'
+    <table
+      ref={table}
+      className={styles.table}
       aria-label={title}
+      aria-rowcount={rows.length + 1}
+      data-columns={fields.length}
+      data-sized-columns={fields.some((field) => field.share) || undefined}
+      data-sticky-head
     >
-      <table
-        className={styles.table}
-        aria-label={title}
-        aria-rowcount={rows.length + 1}
-        data-columns={fields.length}
-        data-sized-columns={fields.some((field) => field.share) || undefined}
-      >
-        <TableHead
-          fields={fields}
-          actionColumn={actionColumn}
-          sort={sort}
-          onSortChange={onSortChange}
-          selectionControl={selectionControl}
-        />
-        <tbody>
-          <VirtualSpacer blockSize={before} fields={fields} actionColumn={actionColumn} />
-          {items.map((item) => (
+      <TableHead
+        fields={fields}
+        actionColumn={actionColumn}
+        sort={sort}
+        onSortChange={onSortChange}
+        selectionControl={selectionControl}
+      />
+      <tbody>
+        {entries.map(({ item, row, spaceBefore }) => (
+          <Fragment key={item.key}>
+            <VirtualSpacer
+              blockSize={spaceBefore}
+              fields={fields}
+              actionColumn={actionColumn}
+              selection={Boolean(selection)}
+            />
             <TableRowView
-              key={item.key}
-              row={rows[item.index]}
+              row={row}
               fields={fields}
               actionColumn={actionColumn}
               rowChevron={rowChevron}
               index={item.index}
               rowRef={virtualizer.measureElement}
               selection={selection}
-              selected={selectedIds.has(rows[item.index].id)}
+              selected={selectedIds.has(row.id)}
+              onRowMenu={onRowMenu}
             />
-          ))}
-          <VirtualSpacer blockSize={after} fields={fields} actionColumn={actionColumn} />
-        </tbody>
-      </table>
-      {loadMore && <LoadMoreFooter state={loadMore} />}
-    </div>
+          </Fragment>
+        ))}
+        <VirtualSpacer
+          blockSize={spaceAfter}
+          fields={fields}
+          actionColumn={actionColumn}
+          selection={Boolean(selection)}
+        />
+      </tbody>
+    </table>
   )
 }
 
@@ -429,6 +585,7 @@ interface VirtualSpacerProps {
   blockSize: number
   fields: readonly TableField[]
   actionColumn: boolean
+  selection: boolean
 }
 
 /**
@@ -436,7 +593,7 @@ interface VirtualSpacerProps {
  * column, hidden with its column: a spanning cell would make a fixed table lay out every hidden
  * column as an empty one, squeezing the visible ones.
  */
-function VirtualSpacer({ blockSize, fields, actionColumn }: VirtualSpacerProps) {
+function VirtualSpacer({ blockSize, fields, actionColumn, selection }: VirtualSpacerProps) {
   if (blockSize <= 0) return null
   return (
     <tr
@@ -445,6 +602,7 @@ function VirtualSpacer({ blockSize, fields, actionColumn }: VirtualSpacerProps) 
         row?.style.setProperty('block-size', `${blockSize}px`)
       }}
     >
+      {selection && <td />}
       {fields.map((column) => (
         <td key={column.key} data-from={column.showFrom} />
       ))}
@@ -473,11 +631,23 @@ export function DataTable({
   empty = 'No rows',
 }: DataTableProps) {
   const fields = columns.map((column) => ({ ...column, format: columnFormat(column, locale) }))
-  const actionColumn = Boolean(rowActions || rowChevron) || rows.some((row) => row.action)
+  const actionColumn =
+    Boolean(rowActions || rowChevron) || rows.some((row) => row.action || row.menu)
   const selectedIds = new Set(selection?.selectedIds)
   const selectable = rows.filter((row) => !row.selectionDisabled)
   const selectedCount = selectable.filter((row) => selectedIds.has(row.id)).length
-  const selectionControl = selection && (
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number; menu: TableRowMenu } | null>(null)
+  const onRowMenu = useCallback((row: TableRow, event: MouseEvent<HTMLTableRowElement>) => {
+    const { menu } = row
+    if (!menu) return
+    event.preventDefault()
+    event.stopPropagation()
+    menu.onOpenChange?.(true)
+    setMenuAt({ x: event.clientX, y: event.clientY, menu })
+  }, [])
+  const selectionControl = selection?.single ? (
+    false
+  ) : selection ? (
     <Checkbox
       label={`Select all ${title.toLowerCase()}`}
       labelHidden
@@ -494,7 +664,7 @@ export function DataTable({
         selection.onChange([...next])
       }}
     />
-  )
+  ) : undefined
   const content = (
     <div className={styles.body}>
       {(toolbar || toolbarEnd || selection) && (
@@ -511,12 +681,14 @@ export function DataTable({
                   aria-hidden={selectedIds.size === 0 || undefined}
                   inert={selectedIds.size === 0}
                 >
-                  <span className={styles.selectionCount}>
-                    <span className={styles.countWidth} aria-hidden>
-                      {Math.max(rows.length, selectedIds.size).toLocaleString(locale)} selected
+                  {!selection.single && (
+                    <span className={styles.selectionCount}>
+                      <span className={styles.countWidth} aria-hidden>
+                        {Math.max(rows.length, selectedIds.size).toLocaleString(locale)} selected
+                      </span>
+                      <span role='status'>{selectedIds.size.toLocaleString(locale)} selected</span>
                     </span>
-                    <span role='status'>{selectedIds.size.toLocaleString(locale)} selected</span>
-                  </span>
+                  )}
                   {selection.actions}
                 </div>
               )}
@@ -526,20 +698,25 @@ export function DataTable({
         </div>
       )}
       <div className={styles.tableViewport}>
-        {virtualized ? (
-          <VirtualTable
-            title={title}
-            rows={rows}
-            fields={fields}
-            actionColumn={actionColumn}
-            sort={sort}
-            onSortChange={onSortChange}
-            loadMore={loadMore}
-            rowChevron={rowChevron}
-            selection={selection}
-            selectionControl={selectionControl}
-            selectedIds={selectedIds}
-          />
+        {virtualized && rows.length > 0 ? (
+          <>
+            <VirtualTable
+              title={title}
+              rows={rows}
+              fields={fields}
+              actionColumn={actionColumn}
+              sort={sort}
+              onSortChange={onSortChange}
+              rowChevron={rowChevron}
+              selection={selection}
+              selectionControl={selectionControl}
+              selectedIds={selectedIds}
+              onRowMenu={onRowMenu}
+              pinnedRowId={typeof virtualized === 'object' ? virtualized.keepRowId : undefined}
+              onRowsInView={typeof virtualized === 'object' ? virtualized.onRowsInView : undefined}
+            />
+            {loadMore && <LoadMoreFooter state={loadMore} />}
+          </>
         ) : (
           <>
             <ScrollArea label={title} axis='horizontal'>
@@ -574,6 +751,7 @@ export function DataTable({
                       rowChevron={rowChevron}
                       selection={selection}
                       selected={selectedIds.has(row.id)}
+                      onRowMenu={onRowMenu}
                     />
                   ))}
                 </tbody>
@@ -583,6 +761,17 @@ export function DataTable({
           </>
         )}
       </div>
+      {menuAt && (
+        <PointActionMenu
+          label={menuAt.menu.label}
+          actions={menuAt.menu.actions}
+          point={menuAt}
+          onClose={() => {
+            menuAt.menu.onOpenChange?.(false)
+            setMenuAt(null)
+          }}
+        />
+      )}
     </div>
   )
   return (

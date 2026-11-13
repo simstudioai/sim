@@ -1,3 +1,4 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). */
 /* The trail takes the width the controls leave it, its crumbs fading rather than overflowing. */
 .trail {
   display: flex;
@@ -17,7 +18,7 @@
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
 }
 .documents {
   display: flex;
@@ -27,26 +28,26 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-inline-start: calc(-1 * var(--ui-row-inset));
-  padding-inline: var(--ui-row-inset);
-  padding-block-end: var(--ui-page-inset-block);
+  margin-inline-start: calc(-1 * var(--padding-control));
+  padding-inline: var(--padding-control);
+  padding-block-end: var(--padding-page-block);
 }
 .paging {
   display: flex;
   justify-content: flex-end;
-  padding-block-start: var(--ui-content-gap);
+  padding-block-start: var(--gap-heading);
 }
 /* Narrow: the base stacks and scrolls as one, its connectors first. */
 @container knowledge-base (width < 45rem) {
   .split {
     flex-direction: column;
-    gap: var(--ui-product-section-gap);
+    gap: var(--gap-section);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    margin-inline: calc(-1 * var(--ui-row-inset));
-    padding-inline: var(--ui-row-inset);
-    padding-block-end: var(--ui-page-inset-block);
+    margin-inline: calc(-1 * var(--padding-control));
+    padding-inline: var(--padding-control);
+    padding-block-end: var(--padding-page-block);
   }
   .documents {
     flex: none;

@@ -22,7 +22,6 @@ import { keepPreviousDataWithin } from '@/hooks/queries/utils/placeholder'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 import { useWorkspaceListOrganizationId } from '@/hooks/queries/utils/workspace-list-organization'
 import {
-  normalizeWorkspace,
   normalizeWorkspacesResponse,
   WORKSPACE_LIST_STALE_TIME,
 } from '@/hooks/queries/utils/workspace-list-query'
@@ -32,7 +31,6 @@ export type { Workspace, WorkspaceMember, WorkspacePermissions }
 const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
 export const WORKSPACE_SETTINGS_STALE_TIME = 30 * 1000
 const WORKSPACE_MEMBERS_STALE_TIME = 5 * 60 * 1000
-export const WORKSPACE_ADMIN_LIST_STALE_TIME = 60 * 1000
 
 async function fetchWorkspaces(
   scope: WorkspaceQueryScope,
@@ -393,71 +391,5 @@ export function useWorkspaceSettings(workspaceId: string, options?: UseWorkspace
   return useQuery({
     ...workspaceSettingsQueryOptions(workspaceId),
     enabled: !!workspaceId && (options?.enabled ?? true),
-  })
-}
-
-/** Workspace with admin access metadata. */
-export interface AdminWorkspace {
-  id: string
-  name: string
-  isOwner: boolean
-  ownerId?: string
-  canInvite: boolean
-  organizationId: string | null
-  workspaceMode: Workspace['workspaceMode']
-}
-
-async function fetchAdminWorkspaces(
-  userId: string | undefined,
-  organizationId: string | undefined,
-  listOrganizationId: string | undefined,
-  signal?: AbortSignal
-): Promise<AdminWorkspace[]> {
-  if (!userId) {
-    return []
-  }
-
-  const workspacesData = await requestJson(listWorkspacesContract, {
-    query: { organizationId: listOrganizationId },
-    signal,
-  })
-  const allUserWorkspaces = workspacesData.workspaces.map(normalizeWorkspace)
-
-  return allUserWorkspaces
-    .filter((workspace: Workspace) => workspace.permissions === 'admin')
-    .filter((workspace: Workspace) =>
-      organizationId
-        ? workspace.organizationId === organizationId && workspace.workspaceMode === 'organization'
-        : true
-    )
-    .map((workspace: Workspace) => ({
-      id: workspace.id,
-      name: workspace.name,
-      isOwner: workspace.ownerId === userId,
-      ownerId: workspace.ownerId,
-      canInvite: workspace.inviteMembersEnabled ?? false,
-      organizationId: workspace.organizationId,
-      workspaceMode: workspace.workspaceMode,
-    }))
-}
-
-/**
- * Fetches workspaces where the user has admin access, optionally narrowed to
- * one organization's shared workspaces.
- * @param userId - The user ID to check admin access for
- * @param organizationId - Restrict to this organization's workspaces
- */
-export function useAdminWorkspaces(
-  userId: string | undefined,
-  organizationId?: string,
-  options?: { enabled?: boolean }
-) {
-  const listOrganizationId = useWorkspaceListOrganizationId()
-  return useQuery({
-    queryKey: workspaceKeys.adminList(userId, listOrganizationId, organizationId),
-    queryFn: ({ signal }) =>
-      fetchAdminWorkspaces(userId, organizationId, listOrganizationId, signal),
-    enabled: Boolean(userId) && (options?.enabled ?? true),
-    staleTime: WORKSPACE_ADMIN_LIST_STALE_TIME,
   })
 }

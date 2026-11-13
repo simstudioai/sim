@@ -11,7 +11,6 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { parseAsString, useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import {
   descendantIndex,
@@ -29,7 +28,6 @@ import {
 import {
   folderHref,
   folderTrail,
-  noResults,
   sortActions,
 } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -46,10 +44,7 @@ import {
   GlobalCommandsProvider,
   useRegisterGlobalCommands,
 } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
-import {
-  LiveWorkspacePage,
-  WorkspaceEmpty,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -116,7 +111,6 @@ const COLUMNS: readonly ResourceColumn[] = [
 const LOCATION_COLUMN: ResourceColumn = {
   id: 'location',
   label: 'Location',
-  width: 'wide',
   optional: true,
 }
 
@@ -723,7 +717,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       return {
         id: folderRowId(folder.id),
         name: folder.name,
-        icon: 'I100',
         folder: true,
         pinned: pinnedFolders.has(folder.id),
         locked: isFolderEffectivelyLocked(folder, folderMap),
@@ -739,7 +732,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     return {
       id: workflow.id,
       name: workflow.name,
-      icon: 'I118',
       pinned: pinnedWorkflows.has(workflow.id),
       locked: isWorkflowEffectivelyLocked(workflow, folderMap),
       href: editorHref(workflow.id),
@@ -803,42 +795,38 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       ]
     : []
 
+  const searchField = (
+    <SearchField
+      variant='quiet'
+      label='Search workflows'
+      placeholder='Search workflows…'
+      value={filters.search}
+      onValueChange={setSearch}
+    />
+  )
+  const trail = chain.length > 0 && (
+    <Breadcrumbs
+      label='Location'
+      items={folderTrail({
+        rootLabel: ROOT_LABEL,
+        chain,
+        hrefFor,
+        currentActions: currentFolder && folderActions(currentFolder, false),
+        drop: drag.crumb,
+      })}
+    />
+  )
   const controls = (
-    <ControlBar
-      search={
-        <SearchField
-          variant='quiet'
-          label='Search workflows'
-          placeholder='Search workflows…'
-          value={filters.search}
-          onValueChange={setSearch}
-        />
-      }
-      trail={
-        chain.length > 0 && (
-          <Breadcrumbs
-            label='Location'
-            items={folderTrail({
-              rootLabel: ROOT_LABEL,
-              chain,
-              hrefFor,
-              currentActions: currentFolder && folderActions(currentFolder, false),
-              drop: drag.crumb,
-            })}
-          />
-        )
-      }
-    >
+    <>
       <ActionMenu
         label='Sort workflows'
         icon='I050'
+        triggerSize='default'
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort })}
       />
       {canEdit && (
         <Button
-          size='sm'
-          iconLeft='I117'
           disabled={currentLocked || ops.isImporting}
           onClick={() => fileInput.current?.click()}
         >
@@ -847,8 +835,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
-          size='sm'
-          iconLeft='I100'
           disabled={currentLocked || ops.isCreatingFolder}
           onClick={() => void createFolderIn(folderId)}
         >
@@ -858,15 +844,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       {canEdit && (
         <Button
           variant='outline'
-          size='sm'
-          iconLeft='I074'
           disabled={currentLocked || ops.isCreatingWorkflow}
           onClick={() => ops.createWorkflow(folderId)}
         >
           New workflow
         </Button>
       )}
-    </ControlBar>
+    </>
   )
 
   const failedRead = [workflowsQuery, foldersQuery].find(
@@ -886,22 +870,11 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       ? { status: 'pending' }
       : { status: 'ready' }
 
-  const empty = searching ? (
-    <WorkspaceEmpty
-      title={noResults(search, false, 'workflows').title}
-      description={noResults(search, false, 'workflows').description}
-      action={{ label: noResults(search, false, 'workflows').action, onClick: () => setSearch('') }}
-    />
-  ) : folderId ? (
-    <WorkspaceEmpty title='This folder is empty' />
-  ) : (
-    <WorkspaceEmpty
-      title='No workflows yet'
-      description={
-        canEdit ? 'Create one to start building.' : 'Ask a workspace admin to create one.'
-      }
-    />
-  )
+  const empty = searching
+    ? 'No matching workflows'
+    : folderId
+      ? 'This folder is empty'
+      : 'No workflows yet'
 
   const editingKind = listRename.editingId ? parseRowId(listRename.editingId).kind : null
   const nameMax = editingKind === 'folder' ? FOLDER_NAME_MAX : WORKFLOW_NAME_MAX
@@ -911,8 +884,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     <LiveWorkspacePage
       workspaceId={workspaceId}
       current='workflows'
-      controls={controls}
-      read={read}
+      read={read.status === 'pending' ? undefined : read}
+      table
     >
       <GlobalCommandsProvider>
         <NewWorkflowShortcut
@@ -925,6 +898,10 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         label='Workflows'
         columns={columns}
         rows={rows}
+        pending={read.status === 'pending'}
+        search={searchField}
+        trail={trail}
+        controls={controls}
         rowActions={(row) => {
           const parsed = parseRowId(row.id)
           if (parsed.kind === 'folder') {

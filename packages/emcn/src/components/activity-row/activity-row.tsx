@@ -28,13 +28,29 @@ interface ActivityRowProps {
  * A row is selectable (it opens something, and lights up on hover) or non-selectable (L347). Only a
  * non-selectable row holds buttons on its right (L451), friendliest last (L453).
  */
+type SelectableRow = {
+  readOnly?: never
+  actions?: never
+  /**
+   * The row's "…" menu, beside its target rather than inside it: revealed on hover or focus, as a
+   * Button's options are (L121), its glyph on the row's trailing text edge.
+   */
+  options?: ReactNode
+}
 type ActivityTarget =
-  | { href: string; onOpen?: never; render?: never; readOnly?: never; actions?: never }
-  | { href?: never; onOpen: () => void; render?: never; readOnly?: never; actions?: never }
-  /** The row's own link, for a destination whose navigation carries a guard. */
-  | { href?: never; onOpen?: never; render: ReactElement; readOnly?: never; actions?: never }
+  | ({ href: string; onOpen?: never; render?: never } & SelectableRow)
+  | ({ href?: never; onOpen: () => void; render?: never } & SelectableRow)
+  /** The row's own link, for a destination whose navigation carries a guard or opens a new tab. */
+  | ({ href?: never; onOpen?: never; render: ReactElement } & SelectableRow)
   /** A row that opens nothing: a page's own subject, or a source this deployment does not offer. */
-  | { href?: never; onOpen?: never; render?: never; readOnly: true; actions?: ReactNode }
+  | {
+      href?: never
+      onOpen?: never
+      render?: never
+      readOnly: true
+      actions?: ReactNode
+      options?: never
+    }
 
 type ActivityMetadata =
   | {
@@ -82,6 +98,7 @@ export function ActivityRow({
   render,
   readOnly,
   actions,
+  options,
 }: ActivityRowProps & ActivityTarget & ActivityMetadata) {
   const content = (
     <>
@@ -119,7 +136,7 @@ export function ActivityRow({
     </>
   )
   return (
-    <li className={styles.entry}>
+    <li className={styles.entry} data-options={options ? '' : undefined}>
       {readOnly ? (
         <div className={styles.row} data-density={density} data-read-only>
           {content}
@@ -143,6 +160,7 @@ export function ActivityRow({
           {content}
         </button>
       )}
+      {options && <span className={styles.options}>{options}</span>}
     </li>
   )
 }

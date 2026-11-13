@@ -2,6 +2,9 @@
 
 .progress,
 .description {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
   color: var(--color-text-muted);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
@@ -69,6 +72,9 @@
   margin: 0;
 }
 .title {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
   color: var(--color-text);
   font: var(--font-weight-medium) var(--text-lg) / var(--leading-lg) var(--font-sans);
   letter-spacing: var(--tracking-tight);

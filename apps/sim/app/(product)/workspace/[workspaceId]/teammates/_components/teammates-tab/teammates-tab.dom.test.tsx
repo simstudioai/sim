@@ -1,11 +1,11 @@
 /**
  * @vitest-environment jsdom
  *
- * Removing a teammate and revoking an invite are destructive, and the invite list is a read of its
- * own. Failure modes: either action firing from the row menu with no confirmation, and a failed
- * invitation read leaving pending invites silently missing from the list.
+ * The Teammates tab: removing a teammate and revoking an invite are destructive, and the invite list
+ * is a read of its own. Failure modes: either action firing from the row menu with no confirmation,
+ * and a failed invitation read leaving pending invites silently missing from the list.
  */
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { stubDialog, stubResizeObserver } from '@sim/testing/mocks/browser-apis.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -24,8 +24,8 @@ const seam = vi.hoisted(() => ({
 vi.mock('@/app/(product)/_lib/surface-scope', () => ({
   useSurfaceScope: () => ({ routePrefix: '/o/org' }),
 }))
-vi.mock('@/app/(product)/_lib/data/workspace-settings', () => ({
-  useWorkspaceSettingsSection: () => ({ hostContext: null, canMutate: true }),
+vi.mock('@/app/(product)/_components/workspace/workspace-page/workspace-page', () => ({
+  LiveWorkspacePage: ({ children }: { children: ReactNode }) => children,
 }))
 vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
   const idle = { mutateAsync: vi.fn(), isPending: false }
@@ -39,6 +39,7 @@ vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
     useSession: () => ({ data: { user: { id: 'viewer' } } }),
     useSettingsSearch: () => ['', () => undefined],
     useUpdateWorkspacePermissions: () => idle,
+    useWorkspaceHostContextQuery: () => ({ data: { viewer: { permission: 'admin' } } }),
     useWorkspaceInvitePolicy: () => ({ inviteDisabledReason: null, isInvitationsDisabled: false }),
     useWorkspacePermissionsQuery: () => ({
       isPending: false,
@@ -72,7 +73,7 @@ vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
   }
 })
 
-import TeammatesSection from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/teammates/teammates-section'
+import { TeammatesTab } from '@/app/(product)/workspace/[workspaceId]/teammates/_components/teammates-tab/teammates-tab'
 
 let container: HTMLDivElement
 let root: Root
@@ -111,7 +112,7 @@ function view() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}
     >
-      <TeammatesSection workspaceId='ws' subpath={[]} />
+      <TeammatesTab workspaceId='ws' />
     </QueryClientProvider>
   )
 }

@@ -1,26 +1,36 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Button } from '@sim/emcn/button'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { OverflowText } from '@sim/emcn/overflow-text'
-import { type TabItem, Tabs } from '@sim/emcn/tabs'
+import { Button, type ButtonIcon } from '@sim/emcn/button'
+import { ScrollArea } from '@sim/emcn/scroll-area'
 import styles from '@/app/(product)/_components/chat/panel/panel-tabs.module.css'
 
+export interface PanelTab {
+  id: string
+  label: string
+  icon?: ButtonIcon
+  content: ReactNode
+}
+
 interface PanelTabsProps {
-  tabs: readonly TabItem[]
+  tabs: readonly PanelTab[]
   current: string
   expanded: boolean
   onSelect: (id: string) => void
   onRemove: (id: string) => void
   /** The current tab's own commands, before the panel's. */
   actions?: ReactNode
-  /** What opens a new tab, after the strip; absent when this surface has nothing to open one with. */
-  add?: ReactNode
+  /** Opens a new tab on the panel's launcher. */
+  onAdd: () => void
   onExpand: () => void
   onHide: () => void
 }
 
+/**
+ * The panel's frame (docs/platform-brief.md L503, L539–541): one row on the sidebar's top line with
+ * the tabs as wrap buttons that scroll sideways, each closed from the × always at its right, a +
+ * after them, and expand and close at the row's end; the current tab fills the rest.
+ */
 export function PanelTabs({
   tabs,
   current,
@@ -28,73 +38,49 @@ export function PanelTabs({
   onSelect,
   onRemove,
   actions,
-  add,
+  onAdd,
   onExpand,
   onHide,
 }: PanelTabsProps) {
-  const active = tabs.find((tab) => tab.id === current)
   return (
-    <Tabs
-      label='Chat panel tabs'
-      tabs={tabs}
-      current={current}
-      onSelect={onSelect}
-      onRemove={onRemove}
-      renderHeader={(tabList) => (
-        <header className={styles.header} data-expanded={expanded || undefined}>
-          <div className={styles.tabList}>{tabList}</div>
-          <span className={styles.title} data-type='T046'>
-            {active && <OverflowText text={active.label}>{active.label}</OverflowText>}
+    <>
+      <header className={styles.header} data-desktop-drag=''>
+        <div className={styles.strip}>
+          <ScrollArea label='Chat panel tabs' axis='horizontal' hideScrollbar>
+            <div className={styles.tabs}>
+              {tabs.map((tab) => (
+                <Button
+                  key={tab.id}
+                  iconLeft={tab.icon}
+                  selected={tab.id === current}
+                  onClick={() => onSelect(tab.id)}
+                  onRemove={() => onRemove(tab.id)}
+                  removeAt='end'
+                >
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
+          </ScrollArea>
+          <Button iconLeft='I074' label='New tab' onClick={onAdd} />
+        </div>
+        <div className={styles.actions}>
+          {actions}
+          <span className={styles.expand}>
+            <Button
+              iconLeft={expanded ? 'I053' : 'I060'}
+              label={expanded ? 'Restore split panel' : 'Expand panel'}
+              onClick={onExpand}
+            />
           </span>
-          {add}
-          <div className={styles.actions}>
-            {actions}
-            <div className={styles.expand}>
-              <Button
-                iconLeft={expanded ? 'I053' : 'I060'}
-                label={expanded ? 'Restore split panel' : 'Expand panel'}
-                onClick={onExpand}
-              />
-            </div>
-            <div className={styles.more}>
-              <ActionMenu
-                icon='I108'
-                label='Panel tabs'
-                actions={[
-                  ...tabs.map((tab) => ({
-                    id: tab.id,
-                    label: tab.label,
-                    checked: tab.id === current,
-                    onSelect: () => onSelect(tab.id),
-                  })),
-                  {
-                    id: 'close',
-                    label: 'Close current tab',
-                    separatorBefore: true,
-                    onSelect: () => onRemove(current),
-                  },
-                ]}
-              />
-            </div>
-            <Button iconLeft='I038' label='Close chat panel' onClick={onHide} />
-          </div>
-        </header>
-      )}
-    />
-  )
-}
-
-interface EmptyPanelHeaderProps {
-  onHide: () => void
-}
-
-/** The panel's header while it holds no tab: only the control that hides it again. */
-export function EmptyPanelHeader({ onHide }: EmptyPanelHeaderProps) {
-  return (
-    <header className={styles.header}>
-      <div className={styles.actions}>
-        <Button iconLeft='I038' label='Close chat panel' onClick={onHide} />
-      </div>
-    </header>
+          <Button iconLeft='I038' label='Close chat panel' onClick={onHide} />
+        </div>
+      </header>
+      {tabs.map((tab) => (
+        <div key={tab.id} className={styles.pane} hidden={tab.id !== current}>
+          {tab.content}
+        </div>
+      ))}
+    </>
   )
 }

@@ -2,12 +2,10 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Checkbox } from '@sim/emcn/checkbox'
 import { Disclosure } from '@sim/emcn/disclosure'
 import { SelectField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
@@ -22,6 +20,7 @@ import {
 import { ConnectorFields } from '@/app/(product)/_components/workspace/knowledge/connector-fields/connector-fields'
 import { ConnectorHistory } from '@/app/(product)/_components/workspace/knowledge/connector-history/connector-history'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-modal/connector-modal.module.css'
+import { ConnectorRemoveDialog } from '@/app/(product)/_components/workspace/knowledge/connector-remove-dialog/connector-remove-dialog'
 import {
   GitLabPermissionUploads,
   GitLabTokenChoice,
@@ -435,28 +434,12 @@ function ConnectorDialog({
           />
         )}
       </Modal>
-      <ConfirmDialog
-        target={actions.removal.open ? connector : null}
+      <ConnectorRemoveDialog
+        connector={actions.removal.open ? connector : null}
+        removal={actions.removal}
         onClose={() => actions.removal.onOpenChange(false)}
-        title='Remove connection'
-        description={
-          actions.removal.requiresDocumentDeletion
-            ? 'This removes the connection, stops future syncs, and deletes its synced documents from Sim.'
-            : 'This removes the connection and stops future syncs. Synced documents remain unless you delete them below.'
-        }
-        confirmLabel='Remove'
-        pendingLabel='Removing…'
         onConfirm={() => actions.removal.onConfirm()}
-      >
-        {!actions.removal.requiresDocumentDeletion && (
-          <Checkbox
-            label='Also delete synced documents'
-            checked={actions.removal.deleteDocuments}
-            disabled={actions.removal.pending}
-            onCheckedChange={actions.removal.setDeleteDocuments}
-          />
-        )}
-      </ConfirmDialog>
+      />
       {addingServiceAccount && form.serviceAccount && (
         <ServiceAccountModal
           open

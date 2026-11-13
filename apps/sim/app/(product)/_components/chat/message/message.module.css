@@ -1,180 +1,181 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): chat messages (docs/platform-brief.md L505–533). */
+
+/* A message is its lines, then its footer `--gap-item` beneath them. */
 .answer,
-.activityBody,
-.result,
 .user {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-section-gap);
+  gap: var(--gap-item);
+}
+/* Every line of an answer, and of the activity its run header expands, sits a heading gap from the
+ * next (L515). */
+.lines,
+.runActivity,
+.activity,
+.lane,
+.payloads {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-heading);
+}
+/* The run header's section reaches past the text edge; its activity pads back onto it. */
+.runActivity {
+  padding-inline: var(--padding-control);
 }
 /* A settled review hands focus back to the turn when the button it was decided from is gone. */
 .answer:focus-visible {
-  outline: var(--spacing-stroke-focus) solid var(--ui-ink);
-  outline-offset: var(--spacing-2);
-}
-.answer p,
-.result code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: var(--gap-item);
 }
 /* Marks searchable prose without becoming a box, so its blocks keep the answer's gap. */
 .findable {
   display: contents;
 }
-.answer p strong {
+
+.paragraph,
+.thinking,
+.status {
+  margin: 0;
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.paragraph {
+  color: var(--color-text);
+}
+.paragraph strong {
   font-weight: var(--font-weight-medium);
 }
-.user {
-  justify-self: end;
-  justify-items: end;
-  max-inline-size: min(100%, var(--container-chat-message));
-}
-.responseActions,
-.userActions,
-.result dt,
-.step summary,
-.name {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-row-gap);
-}
-.responseActions,
-.userActions {
-  gap: var(--ui-action-gap);
-}
-.responseActions time {
-  margin-inline-start: var(--ui-action-overhang);
-}
-.userActions time {
-  margin-inline-end: var(--ui-action-overhang);
-}
-.responseActions {
-  justify-self: start;
-  margin-inline-start: calc(-1 * var(--ui-action-overhang));
-}
-.userActions {
-  margin-inline-end: calc(var(--spacing-16) - var(--ui-action-overhang));
-}
-@media (hover: hover) {
-  .user:not(:hover) .userActions:not(:has([aria-describedby])),
-  .answer:not(:hover) .responseActions:not(:has([aria-describedby], [aria-expanded="true"])) time {
-    opacity: 0;
-  }
-}
-.status,
-.result dt,
-.responseActions,
-.userActions,
-.step time {
-  color: var(--ui-secondary);
-}
-.steps {
-  display: grid;
-  gap: var(--ui-section-gap);
+.thinking,
+.status {
+  color: var(--color-text-muted);
 }
 .runRule {
-  border: 0;
-  border-block-start: var(--ui-conversation-rule);
+  inline-size: 100%;
   margin: 0;
+  border: 0;
+  border-block-start: var(--stroke-border) solid var(--color-border);
 }
-.step summary {
-  color: var(--ui-secondary);
-  justify-content: space-between;
-  padding-inline: var(--ui-row-inset);
-  margin-inline: calc(-1 * var(--ui-row-inset));
-  cursor: pointer;
-  list-style: none;
-}
-.step summary::-webkit-details-marker {
-  display: none;
-}
-.name {
-  flex-wrap: wrap;
-  column-gap: var(--ui-row-gap);
-  row-gap: var(--ui-stack-gap);
-}
-.name svg {
-  opacity: 0;
-}
-.step summary:hover .name {
-  color: var(--ui-ink);
-}
-.step summary:hover svg {
-  opacity: 1;
-}
-.step[open] .name svg {
-  transform: rotate(90deg);
-}
-.result {
-  margin-block-start: var(--ui-section-gap);
-  padding-block: var(--ui-row-gap);
-  padding-inline-start: var(--spacing-16);
-  border-inline-start: var(--ui-conversation-rule);
-  color: var(--ui-ink);
-}
-.result div {
-  display: grid;
-  gap: var(--ui-row-gap);
-}
-.result dt {
-  justify-content: space-between;
-}
-.result dt > span {
-  margin-inline-end: calc(-1 * var(--ui-action-overhang));
-}
-.step time {
-  flex: none;
-}
-.retry {
-  justify-self: start;
-  margin-inline-start: calc(-1 * var(--ui-row-inset));
-}
-.stepRow {
+
+/* A tool call is set as a button's content (L519): its mark, then its title `--gap-icon` after it;
+ * the title muted, the mark in its own color, both on the first line's center. */
+.tool {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-row-gap);
-  color: var(--ui-secondary);
-}
-.stepRow time {
-  flex: none;
-}
-.lane {
-  display: grid;
+  align-items: flex-start;
+  gap: var(--gap-icon);
   min-inline-size: 0;
-  gap: var(--ui-section-gap);
 }
+.toolMark,
+.toolMeta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--leading-base);
+}
+.toolMark > :is(svg, img) {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.toolBody {
+  flex: 1;
+  min-inline-size: 0;
+}
+/* A call with nothing to expand is set as the expandable calls' titles are. */
+.toolTitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.toolMeta {
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+}
+.toolMeta time {
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+/* A call's input or response: its text on the payload header's text, scrolling past a set height. */
+.payload {
+  max-block-size: calc(8 * var(--size-control));
+  margin: 0;
+  overflow: auto;
+  padding: var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 .card {
   display: grid;
-  gap: var(--ui-row-gap);
-  padding: var(--spacing-12) var(--spacing-16);
-  border-radius: var(--radius-dialog);
-  background: var(--control-avatar);
-}
-.sourcesAnchor {
-  display: inline-flex;
-}
-.sources {
-  display: grid;
-  gap: var(--ui-stack-gap);
   justify-items: start;
-  inline-size: min(var(--container-440), calc(100vw - var(--spacing-32)));
-  padding: var(--ui-row-block) var(--ui-row-inset);
+  gap: var(--gap-heading);
+  padding: var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
-.sourceList {
-  display: grid;
-  gap: var(--ui-list-gap);
-  justify-self: stretch;
+.card p {
+  margin: 0;
 }
+
+/* A sent message wraps at a readable width rather than spanning the page (L531). */
+.user {
+  justify-self: end;
+  justify-items: end;
+  max-inline-size: min(80%, calc(20 * var(--size-control)));
+}
+
+/* Footers (L507, L525): `sm` time and buttons `--gap-item` apart in muted ink, each glyph on the
+ * message's edge; the time is padded as a glyph is, so every mark in the row sits evenly apart. */
+.responseActions,
+.userActions,
+.userFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+}
+.responseActions {
+  justify-self: start;
+  margin-inline-start: calc((var(--size-icon-sm) - var(--size-control-sm)) / 2);
+}
+.userActions,
+.userFooter {
+  justify-self: end;
+  margin-inline-end: calc((var(--size-icon-sm) - var(--size-control-sm)) / 2);
+}
+.time {
+  padding-inline: calc((var(--size-control-sm) - var(--size-icon-sm)) / 2);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+  white-space: nowrap;
+}
+/* An answer's buttons always show and only its time waits for hover; a sent message's whole footer
+ * does. Keyboard focus, an open menu or a tooltip keeps them shown. */
+@media (hover: hover) {
+  .user:not(:hover, :has(:focus-visible)) .userFooter:not(:has([aria-describedby])),
+  .answer:not(:hover, :has(:focus-visible))
+    .responseActions:not(:has([aria-describedby], [aria-expanded="true"]))
+    .time {
+    opacity: 0;
+  }
+}
+
 .pageContext {
   display: contents;
 }
 .pageContextText {
-  margin-inline: var(--ui-dialog-inset);
+  margin-inline: var(--padding-dialog);
   max-height: 60dvh;
   overflow: auto;
   white-space: pre-wrap;

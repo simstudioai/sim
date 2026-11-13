@@ -8,7 +8,6 @@ import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { sortActions } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
   OwnerCell,
@@ -16,10 +15,7 @@ import {
   type ResourceRow,
   ResourceTable,
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
-import {
-  LiveWorkspacePage,
-  WorkspaceEmpty,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -45,8 +41,8 @@ import { TestStatus } from '@/app/(product)/workspace/[workspaceId]/tests/_compo
 const EMPTY_TESTS: WorkflowTestRecord[] = []
 
 const COLUMNS: readonly ResourceColumn[] = [
-  { id: 'status', label: 'Status', width: 'compact' },
-  { id: 'cases', label: 'Cases', numeric: true, width: 'tight' },
+  { id: 'status', label: 'Status' },
+  { id: 'cases', label: 'Cases', numeric: true },
   { id: 'owner', label: 'Created by', optional: true },
   { id: 'lastRun', label: 'Last run', optional: true },
   { id: 'updated', label: 'Last updated', narrow: true },
@@ -135,7 +131,6 @@ export function TestList({ workspaceId }: TestListProps) {
     return {
       id: test.name,
       name: test.title,
-      icon: 'I136',
       href: hrefFor(`${workspacePath(workspaceId, 'tests')}/${encodeURIComponent(test.name)}`),
       cells: {
         status: <TestStatus status={test.status} />,
@@ -146,36 +141,6 @@ export function TestList({ workspaceId }: TestListProps) {
       },
     }
   })
-
-  const controls = (
-    <ControlBar
-      search={
-        <SearchField
-          variant='quiet'
-          label='Search tests'
-          placeholder='Search tests…'
-          value={searchValue}
-          onValueChange={setSearch}
-        />
-      }
-    >
-      <ActionMenu
-        label='Sort tests'
-        icon='I050'
-        align='end'
-        actions={sortActions({ columns: SORTS, sort, dir, onSort })}
-      />
-      <Button
-        variant='outline'
-        size='sm'
-        iconLeft='play'
-        disabled={runAllDisabled}
-        onClick={runAll}
-      >
-        {running ? 'Running…' : 'Run all'}
-      </Button>
-    </ControlBar>
-  )
 
   const read: WorkspaceRead = testsQuery.isError
     ? {
@@ -188,21 +153,43 @@ export function TestList({ workspaceId }: TestListProps) {
       ? { status: 'pending' }
       : { status: 'ready' }
 
-  const empty = term ? (
-    <WorkspaceEmpty
-      title='No matching tests'
-      action={{ label: 'Clear search', onClick: () => setSearch('') }}
-    />
-  ) : (
-    <WorkspaceEmpty
-      title='No tests yet'
-      description='Write tests to check your workflows behave before you deploy.'
-    />
-  )
-
   return (
-    <LiveWorkspacePage workspaceId={workspaceId} current='tests' controls={controls} read={read}>
-      <ResourceTable label='Tests' columns={COLUMNS} rows={rows} empty={empty} />
+    <LiveWorkspacePage
+      workspaceId={workspaceId}
+      current='tests'
+      read={read.status === 'pending' ? undefined : read}
+      table
+    >
+      <ResourceTable
+        label='Tests'
+        columns={COLUMNS}
+        rows={rows}
+        pending={read.status === 'pending'}
+        empty={term ? 'No matching tests' : 'No tests yet'}
+        search={
+          <SearchField
+            variant='quiet'
+            label='Search tests'
+            placeholder='Search tests…'
+            value={searchValue}
+            onValueChange={setSearch}
+          />
+        }
+        controls={
+          <>
+            <ActionMenu
+              label='Sort tests'
+              icon='I050'
+              triggerSize='default'
+              align='end'
+              actions={sortActions({ columns: SORTS, sort, dir, onSort })}
+            />
+            <Button variant='outline' disabled={runAllDisabled} onClick={runAll}>
+              {running ? 'Running…' : 'Run all'}
+            </Button>
+          </>
+        }
+      />
     </LiveWorkspacePage>
   )
 }

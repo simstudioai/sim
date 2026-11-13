@@ -1,0 +1,29 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A panel's resize edge (L645–647): a resize
+ * cursor over the boundary, whose line fades to Sim blue while pointed at or dragged. The caller's
+ * layout places it; it fills the height it is given. */
+.handle {
+  position: relative;
+  box-sizing: border-box;
+  inline-size: var(--padding-control);
+  block-size: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+.handle::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - var(--stroke-border) / 2);
+  inline-size: var(--stroke-focus);
+  background: var(--color-accent);
+  opacity: 0;
+  transition: opacity var(--duration-fade) var(--ease-standard);
+}
+.handle:hover::after,
+.handle[data-dragging]::after,
+.handle:focus-visible::after {
+  opacity: 1;
+}
+.handle:focus-visible {
+  outline: none;
+}

@@ -58,21 +58,23 @@
 .mark {
   color: var(--color-accent);
 }
+/* The tag's icon covers its hidden trigger character, so the tag keeps the text's exact advance and
+ * the caret never drifts: the icon sits `--gap-item` before the name and may only overhang the
+ * space every tag follows by as much again, which holds it a step under the small icon size. A `/`
+ * is half an `@`'s width, so its icon steps down once more. */
 .trigger {
   position: relative;
 }
 .trigger svg {
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-end: var(--spacing-2);
+  inset-inline-end: var(--gap-item);
   translate: 0 -50%;
-  width: var(--spacing-12);
-  height: var(--spacing-12);
+  inline-size: calc(var(--size-icon-sm) - var(--gap-item));
+  block-size: calc(var(--size-icon-sm) - var(--gap-item));
 }
-.trigger[data-trigger="/"] svg {
-  width: var(--spacing-10);
-  height: var(--spacing-10);
-}
-.trigger[data-trigger="/"] svg[data-interface-icon] {
+.trigger[data-trigger="slash"] svg {
   inset-inline-end: 0;
+  inline-size: calc(var(--size-icon-sm) - 2 * var(--gap-item));
+  block-size: calc(var(--size-icon-sm) - 2 * var(--gap-item));
 }

@@ -4,8 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
+import { Icon, type IconName } from '@sim/emcn/icon'
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { FailureNotice } from '@sim/emcn/status'
+import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -25,6 +28,13 @@ import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
+import {
+  DirectoryBack,
+  DirectoryPage,
+  DirectorySubject,
+} from '@/app/(product)/_components/resource-directory/resource-directory'
+import { FileAccess } from '@/app/(product)/_components/workspace/files/file-access/file-access'
+import styles from '@/app/(product)/_components/workspace/files/file-view/file-view.module.css'
 import { ShareModal } from '@/app/(product)/_components/workspace/files/share-modal/share-modal'
 import {
   LiveWorkspacePage,
@@ -33,8 +43,13 @@ import {
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
   type FileDownloadSource,
+  fileBrowserTypeLabel,
   filesParsers,
   filesUrlKeys,
+  fileViewParams,
+  fileViewUrlKeys,
+  formatFileSize,
+  isArchiveFileName,
   type SaveStatus,
   SIM_PAGE_CONTENT_TYPE,
   triggerFileDownload,
@@ -65,6 +80,15 @@ function filesListHref(workspaceId: string, folderId: string | null | undefined)
   return folderId ? `${base}?folderId=${encodeURIComponent(folderId)}` : base
 }
 
+/** The file's kind as its subject row's mark. */
+function fileIcon(file: WorkspaceFileRecord): IconName {
+  if (isArchiveFileName(file.name)) return 'I061'
+  if (file.type.startsWith('image/')) return 'I059'
+  if (file.type.startsWith('audio/')) return 'I083'
+  if (file.type.startsWith('text/') || /\.(md|txt|csv|json)$/i.test(file.name)) return 'I075'
+  return 'I015'
+}
+
 /** Edit → Split → Preview for a previewable text file, a two-way toggle otherwise. */
 function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
   const streamOnly = isCsvStreamOnly(file)
@@ -87,9 +111,10 @@ function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
 }
 
 /**
- * A workspace file opened from Files: the file's viewer or editor fills the page beneath its
- * location trail, which also carries the file's commands; the mode toggle and page actions end
- * the control bar.
+ * A workspace file opened from Files (docs/platform-brief.md L635–639): Back, the file as its
+ * subject with its actions and Invite on the right, then Details (the viewer or editor, with the
+ * mode toggle beside the tabs) and Access (who its share reaches). In a chat panel tab the viewer
+ * keeps its location trail and actions in a control bar.
  */
 export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const router = useRouter()
@@ -101,6 +126,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const recordState = workspaceFileRecordState(record)
   const file = record.data ?? null
   const [{ new: isNewFile }, setFilesParams] = useQueryStates(filesParsers, filesUrlKeys)
+  const [{ fileTab }, setFileView] = useQueryStates(fileViewParams, fileViewUrlKeys)
   /** `?new=1` is read once: it opens the editor for a file just created, then leaves the URL. */
   const [composing] = useState(isNewFile)
   const { data: folders } = useWorkspaceFileFolders(workspaceId)
@@ -278,53 +304,127 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       />
     )
 
+  const viewer = file && (
+    <FileViewer
+      key={file.id}
+      file={file}
+      workspaceId={workspaceId}
+      canEdit={access.canEdit}
+      previewMode={previewMode}
+      autoFocus={composing}
+      onDirtyChange={setIsDirty}
+      onSaveStatusChange={handleSaveStatusChange}
+      saveRef={saveRef}
+      downloadSourceRef={downloadSourceRef}
+      discardRef={discardRef}
+      onAddToChat={addToChat}
+      onDownload={() => void download()}
+      collaborative
+      onDeriveTitleFromHeading={deriveTitle}
+      enableFind
+      streamingContent={stream?.streamingContent}
+      isAgentEditing={stream?.isAgentEditing}
+      streamIsIncremental={stream?.streamIsIncremental}
+      streamOperation={stream?.streamOperation}
+      disableStreamingAutoScroll={stream?.disableStreamingAutoScroll}
+      previewContextKey={stream?.previewContextKey}
+    />
+  )
+
+  const subjectActions = file && (
+    <>
+      {access.canEdit && (
+        <Button variant='destructive' onClick={() => setDialog('delete')}>
+          Delete
+        </Button>
+      )}
+      {access.canEdit && <Button onClick={() => setDialog('rename')}>Rename</Button>}
+      <Button onClick={() => void download()}>Download</Button>
+      <Button onClick={copyLink}>{linkCopied ? 'Copied' : 'Copy link'}</Button>
+      {access.canEdit && (
+        <Button variant='outline' onClick={() => setDialog('share')}>
+          Invite
+        </Button>
+      )}
+    </>
+  )
+
   return (
     <FileDocRoomProvider>
-      <LiveWorkspacePage
-        workspaceId={workspaceId}
-        current='files'
-        layout='fill'
-        controls={controls}
-        read={
-          recordState === 'failed'
-            ? {
-                status: 'error',
-                message: getErrorMessage(record.error, 'This file could not be loaded.'),
-                retrying: record.isFetching,
-                onRetry: () => void record.refetch(),
-              }
-            : recordState === 'found'
-              ? { status: 'ready' }
-              : { status: 'pending' }
-        }
-      >
-        {file && (
-          <FileViewer
-            key={file.id}
-            file={file}
-            workspaceId={workspaceId}
-            canEdit={access.canEdit}
-            previewMode={previewMode}
-            autoFocus={composing}
-            onDirtyChange={setIsDirty}
-            onSaveStatusChange={handleSaveStatusChange}
-            saveRef={saveRef}
-            downloadSourceRef={downloadSourceRef}
-            discardRef={discardRef}
-            onAddToChat={addToChat}
-            onDownload={() => void download()}
-            collaborative
-            onDeriveTitleFromHeading={deriveTitle}
-            enableFind
-            streamingContent={stream?.streamingContent}
-            isAgentEditing={stream?.isAgentEditing}
-            streamIsIncremental={stream?.streamIsIncremental}
-            streamOperation={stream?.streamOperation}
-            disableStreamingAutoScroll={stream?.disableStreamingAutoScroll}
-            previewContextKey={stream?.previewContextKey}
-          />
-        )}
-      </LiveWorkspacePage>
+      {embedded ? (
+        <LiveWorkspacePage
+          workspaceId={workspaceId}
+          current='files'
+          layout='fill'
+          controls={controls}
+          read={
+            recordState === 'failed'
+              ? {
+                  status: 'error',
+                  message: getErrorMessage(record.error, 'This file could not be loaded.'),
+                  retrying: record.isFetching,
+                  onRetry: () => void record.refetch(),
+                }
+              : recordState === 'found'
+                ? { status: 'ready' }
+                : { status: 'pending' }
+          }
+        >
+          {viewer}
+        </LiveWorkspacePage>
+      ) : (
+        <DirectoryPage>
+          <DirectoryBack href={filesListHref(workspaceId, file?.folderId)} />
+          {recordState === 'failed' && (
+            <FailureNotice
+              message={getErrorMessage(record.error, 'This file could not be loaded.')}
+              retrying={record.isFetching}
+              onRetry={() => void record.refetch()}
+            />
+          )}
+          {file && (
+            <>
+              <DirectorySubject
+                leading={<Icon name={fileIcon(file)} />}
+                title={file.name}
+                detail={`${fileBrowserTypeLabel(file.type, file.name)} · ${formatFileSize(file.size, { includeBytes: true })}`}
+                actions={subjectActions}
+              />
+              <ContentTabs
+                label='File'
+                current={fileTab}
+                onSelect={(id) => void setFileView({ fileTab: id === 'access' ? 'access' : null })}
+                actions={
+                  fileTab === 'details' && (
+                    <>
+                      <FileDocAvatars />
+                      {modeAction && (
+                        <Button onClick={() => setChosenMode(modeAction.next)}>
+                          {modeAction.label}
+                        </Button>
+                      )}
+                    </>
+                  )
+                }
+                items={[
+                  {
+                    id: 'details',
+                    label: 'Details',
+                    content: <div className={styles.viewer}>{viewer}</div>,
+                  },
+                  {
+                    id: 'access',
+                    label: 'Access',
+                    content: (
+                      <FileAccess workspaceId={workspaceId} file={file} canEdit={access.canEdit} />
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
+        </DirectoryPage>
+      )}
       <RenameDialog
         target={file && dialog === 'rename' ? file : null}
         noun='file'

@@ -46,11 +46,11 @@
 .turn {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-product-section-gap);
+  gap: var(--gap-section);
   overflow-wrap: anywhere;
 }
 .turn:last-child {
-  margin-block-end: var(--ui-product-section-gap);
+  margin-block-end: var(--gap-section);
 }
 /* The composer ends on the sidebar's bottom padding line (L495). */
 .dock {
@@ -62,18 +62,20 @@
 .jump {
   position: absolute;
   display: flex;
-  inset-block-end: calc(100% + var(--ui-section-gap));
+  inset-block-end: calc(100% + var(--gap-form));
   inset-inline: 0;
   inline-size: max-content;
   margin-inline: auto;
 }
 .automated {
   justify-self: center;
-  color: var(--ui-secondary);
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
 .automated strong {
   font-weight: var(--font-weight-medium);
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 /* Places the shared find bar over the top of the thread, beneath the header. */
 .find {

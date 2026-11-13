@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { inferParserType } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
-  type DashboardStatsResponse,
   type LogTraceSpan,
   traceSpansSchema,
   type WorkflowLogDetail,
@@ -44,7 +43,6 @@ import {
   mergeNewLogsIntoSnapshot,
   trimLogsSnapshotToFirstPage,
   useCancelExecution,
-  useDashboardStats,
   useExecutionSnapshot,
   useLogByExecutionId,
   useLogDetail,
@@ -64,7 +62,6 @@ const PAGE_SIZE = 50
 /** How often an open run that is still going is read again, as legacy's details do. */
 const ACTIVE_RUN_REFRESH_MS = 3_000
 /** How often the runs dashboard reads its counts again, as legacy's does. */
-const DASHBOARD_REFRESH_MS = 10_000
 
 const TIME_RANGE: Record<RunListView['period'], TimeRange> = {
   all: 'All time',
@@ -649,18 +646,17 @@ export function useRunFilterOptions(workspaceId: string) {
  * place: with every row in view on the first page, the list drops to that page and later pages load
  * again as the reader nears the end; deeper in a newest-first list, runs that only started since
  * join the head and the later pages stay; otherwise every page held is read again. The list reports
- * the last row in view through `onRowsInView`. The dashboard view reads none of it.
+ * the last row in view through `onRowsInView`.
  */
 export function useLiveRuns(workspaceId: string, view: RunListView) {
   const queryClient = useQueryClient()
-  const enabled = view.view === 'runs'
   const filters = useMemo(() => listFilters(view), [view])
-  const snapshot = useLogsSnapshot(workspaceId, filters, { enabled })
+  const snapshot = useLogsSnapshot(workspaceId, filters)
   const first = snapshot.isPlaceholderData ? undefined : snapshot.data?.pages[0]
-  const newRuns = useNewLogCount(workspaceId, filters, first?.snapshotAt, { enabled }).data ?? 0
+  const newRuns = useNewLogCount(workspaceId, filters, first?.snapshotAt).data ?? 0
   const changedPage = snapshot.data?.pages.some((page) => page.snapshotChanged) === true
   const updated = useLogSnapshotUpdates(workspaceId, first, {
-    enabled: enabled && newRuns === 0 && !changedPage,
+    enabled: newRuns === 0 && !changedPage,
   }).data
   const stale = newRuns > 0 || updated === true || changedPage
   const onlyNewRuns = newRuns > 0 && updated !== true && !changedPage
@@ -668,7 +664,7 @@ export function useLiveRuns(workspaceId: string, view: RunListView) {
   const lastRowInView = useRef(0)
   const merging = useRef(false)
   useEffect(() => {
-    if (!enabled || !stale || isFetching || merging.current) return
+    if (!stale || isFetching || merging.current) return
     const firstPageRuns = first?.logs.filter((log) => log.executionId).length ?? 0
     if (lastRowInView.current < firstPageRuns) {
       trimLogsSnapshotToFirstPage(queryClient, workspaceId, filters)
@@ -686,7 +682,7 @@ export function useLiveRuns(workspaceId: string, view: RunListView) {
         merging.current = false
         if (!merged) void refetch()
       })
-  }, [enabled, stale, onlyNewRuns, isFetching, first, refetch, queryClient, workspaceId, filters])
+  }, [stale, onlyNewRuns, isFetching, first, refetch, queryClient, workspaceId, filters])
   const read = queryRead(snapshot, 'Runs could not be loaded.')
   const pages = snapshot.data?.pages
   const { runs, commands } = useMemo(() => {
@@ -748,79 +744,6 @@ export function useRunNeighbors(workspaceId: string, executionId: string, view: 
       const at = read.indexOf(executionId)
       return at >= 0 ? read[at + 1] : undefined
     },
-  }
-}
-
-/** A dashboard series point: the segment's start and its value. */
-export interface RunSeriesPoint {
-  at: number
-  value: number
-}
-
-export interface RunDashboardWorkflow {
-  id: string
-  name: string
-  runs: number
-  /** Successful runs as a share of all, 0–100. */
-  successRate: number
-  segments: readonly { at: number; runs: number; failed: number; avgDurationMs: number }[]
-}
-
-function latestRun(workflow: DashboardStatsResponse['workflows'][number]) {
-  for (let index = workflow.segments.length - 1; index >= 0; index--) {
-    const segment = workflow.segments[index]
-    if (segment.totalExecutions > 0) return Date.parse(segment.timestamp)
-  }
-  return 0
-}
-
-/**
- * Legacy's logs dashboard for the view's period and filters: runs, errors and average latency over
- * time, and each workflow's runs by segment, most recently run first. It reads again every few
- * seconds while open.
- */
-export function useRunDashboard(workspaceId: string, view: RunListView) {
-  const query = useDashboardStats(workspaceId, viewFilters(view), {
-    enabled: view.view === 'dashboard',
-    refetchInterval: DASHBOARD_REFRESH_MS,
-  })
-  const stats = query.data
-  const series = (pick: (segment: DashboardStatsResponse['aggregateSegments'][number]) => number) =>
-    stats?.aggregateSegments.map((segment) => ({
-      at: Date.parse(segment.timestamp),
-      value: pick(segment),
-    })) ?? []
-  return {
-    read: queryRead(query, 'The dashboard could not be loaded.'),
-    totals: stats && {
-      runs: stats.totalRuns,
-      errors: stats.totalErrors,
-      latencyMs: stats.avgLatency,
-    },
-    runs: series((segment) => segment.totalExecutions),
-    errors: series((segment) => segment.totalExecutions - segment.successfulExecutions),
-    latency: series((segment) => segment.avgDurationMs),
-    workflows: (stats?.workflows ?? [])
-      .map((workflow) => ({ workflow, latest: latestRun(workflow) }))
-      .sort(
-        (left, right) =>
-          right.latest - left.latest ||
-          left.workflow.workflowName.localeCompare(right.workflow.workflowName)
-      )
-      .map(
-        ({ workflow }): RunDashboardWorkflow => ({
-          id: workflow.workflowId,
-          name: workflow.workflowName,
-          runs: workflow.totalExecutions,
-          successRate: workflow.overallSuccessRate,
-          segments: workflow.segments.map((segment) => ({
-            at: Date.parse(segment.timestamp),
-            runs: segment.totalExecutions,
-            failed: segment.totalExecutions - segment.successfulExecutions,
-            avgDurationMs: segment.avgDurationMs,
-          })),
-        })
-      ),
   }
 }
 

@@ -53,7 +53,7 @@ export function MessageComposer({
     if (onSubmit({ text: text.trim(), attachments: files }) === false) return
     composer.clear()
   }
-  const hold = useSkillListHold({ composer, text, resync: () => refs.update(text), send })
+  const hold = useSkillListHold({ composer, text, resync: () => refs.update(refs.text), send })
   return (
     <div
       className={styles.composer}
@@ -67,12 +67,17 @@ export function MessageComposer({
       onDragLeave={drop?.onDragLeave}
       onDrop={drop?.onDrop}
     >
-      <MessageAttachments items={refs.attachments} onRemove={composer.removeAttachment} />
+      <MessageAttachments
+        items={refs.attachments}
+        onRemove={composer.removeAttachment}
+        layout='row'
+      />
       <ComposerInput
         label={placeholder}
         placeholder={placeholder}
         inputRef={refs.editor}
-        value={text}
+        value={refs.text}
+        copyText={refs.copyText}
         marks={refs.marks}
         caretAnchorRef={refs.anchor}
         anchorOffset={refs.trigger?.start}

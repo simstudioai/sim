@@ -1,54 +1,50 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The panel's top row copies the sidebar's
+ * top section (docs/platform-brief.md L503): `--padding-sidebar` around a control's height, so its
+ * buttons center on the chat title's line and the close button mirrors the sidebar's toggle. */
 .header {
   display: flex;
-  align-items: center;
   flex: none;
-  gap: var(--ui-action-gap);
-  padding-inline: max(var(--ui-navigation-inset), var(--spacing-12)) var(--spacing-12);
+  align-items: center;
+  gap: var(--gap-item);
+  box-sizing: border-box;
+  block-size: calc(var(--size-control) + 2 * var(--padding-sidebar));
   min-inline-size: 0;
-  height: var(--height-nav);
+  padding: var(--padding-sidebar);
 }
-[data-sim-desktop-title-bar] .header {
-  height: var(--spacing-48);
-  -webkit-app-region: drag;
+/* The tabs scroll beneath an edge fade; the + stays beside the last one, then at the row's end. */
+.strip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--gap-item);
+  min-inline-size: 0;
 }
-.header button {
-  -webkit-app-region: no-drag;
-}
-@container panel-frame (width > 48rem) {
-  .header:not([data-expanded]) {
-    padding-inline-start: var(--spacing-12);
-  }
-}
-.tabList {
-  min-width: 0;
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
 }
 .actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
-  margin-inline-start: auto;
+  gap: var(--gap-item);
 }
-.title,
-.more {
+.expand {
+  display: flex;
+}
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.pane[hidden] {
   display: none;
 }
-@container panel-frame (max-width: 48rem) {
-  .title,
-  .more {
-    display: block;
-  }
-  .title {
-    order: 1;
-    flex: 1;
-    min-inline-size: 0;
-    display: grid;
-    grid-template-columns: fit-content(100%);
-    justify-content: center;
-  }
-  .actions {
-    order: 2;
-  }
-  .tabList,
+/* A full-width panel has nothing to expand into. */
+@container panel-frame (width <= 48rem) {
   .expand {
     display: none;
   }

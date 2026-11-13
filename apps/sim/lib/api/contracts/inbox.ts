@@ -33,9 +33,6 @@ export const inboxConfigSchema = z.object({
   }),
 })
 
-export type InboxConfig = z.output<typeof inboxConfigSchema>
-export type InboxTaskStatus = z.output<typeof inboxTaskStatusSchema>
-
 export const updateInboxConfigBodySchema = inboxSettingsPatchSchema
 
 export const updateInboxConfigResponseSchema = z.object({
@@ -68,8 +65,6 @@ export const inboxSendersResponseSchema = z.object({
   workspaceMembers: z.array(inboxMemberSchema),
 })
 
-export type InboxSendersResponseBody = z.output<typeof inboxSendersResponseSchema>
-
 export const createInboxSenderBodySchema = z.object({
   email: z.string().email('Invalid email address'),
   label: z.string().max(100).optional(),
@@ -80,7 +75,7 @@ export const deleteInboxSenderBodySchema = z.object({
 })
 
 /** The most inbox tasks one page returns; the route clamps any larger `limit` to it. */
-export const INBOX_TASKS_PAGE_LIMIT = 50
+const INBOX_TASKS_PAGE_LIMIT = 50
 
 export const inboxTasksQuerySchema = z.object({
   status: inboxTaskStatusSchema.optional(),
@@ -112,8 +107,6 @@ export const inboxTaskSchema = z.object({
   completedAt: z.string().nullable(),
 })
 
-export type InboxTask = z.output<typeof inboxTaskSchema>
-
 export const inboxTasksResponseSchema = z.object({
   tasks: z.array(inboxTaskSchema),
   pagination: z.object({
@@ -122,8 +115,6 @@ export const inboxTasksResponseSchema = z.object({
     nextCursor: z.string().nullable(),
   }),
 })
-
-export type InboxTasksResponseBody = z.output<typeof inboxTasksResponseSchema>
 
 export const getInboxConfigContract = defineRouteContract({
   method: 'GET',
@@ -143,16 +134,6 @@ export const updateInboxConfigContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: updateInboxConfigResponseSchema,
-  },
-})
-
-export const listInboxSendersContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workspaces/[id]/inbox/senders',
-  params: inboxWorkspaceParamsSchema,
-  response: {
-    mode: 'json',
-    schema: inboxSendersResponseSchema,
   },
 })
 
@@ -182,16 +163,5 @@ export const removeInboxSenderContract = defineRouteContract({
     schema: z.object({
       ok: z.literal(true),
     }),
-  },
-})
-
-export const listInboxTasksContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workspaces/[id]/inbox/tasks',
-  params: inboxWorkspaceParamsSchema,
-  query: inboxTasksQuerySchema,
-  response: {
-    mode: 'json',
-    schema: inboxTasksResponseSchema,
   },
 })

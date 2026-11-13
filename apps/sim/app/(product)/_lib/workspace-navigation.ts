@@ -12,7 +12,8 @@ type WorkspaceTabFlag = 'dashboards' | 'changelog' | 'workflow-tests' | 'platfor
 export type WorkspaceTabFlags = Readonly<Partial<Record<WorkspaceTabFlag, boolean>>>
 
 /**
- * The workspace's pages, in tab order, with the data modes Platform serves each from. A page with
+ * The workspace's pages, in tab order (docs/platform-brief.md L563–571, L625): Workflows, Tables,
+ * Files, Knowledge bases, Logs, Teammates and Settings, with the data modes Platform serves each from. A page with
  * no live adapter yet is fixture-only; a page built on live data alone has no fixtures. A `preview`
  * page waits for its design pass: its route and views stay, and live data lists it only while the
  * `platform-preview` flag is on.
@@ -33,12 +34,13 @@ const WORKSPACE_TABS = [
     flag: 'changelog',
     preview: true,
   },
-  { section: 'logs', label: 'Logs', modes: ['fixture', 'live'] },
+  { section: 'workflows', label: 'Workflows', modes: ['live'] },
+  { section: 'tests', label: 'Tests', modes: ['live'], flag: 'workflow-tests', preview: true },
   { section: 'tables', label: 'Tables', modes: ['live'] },
   { section: 'files', label: 'Files', modes: ['live'] },
   { section: 'knowledge', label: 'Knowledge bases', modes: ['live'] },
-  { section: 'workflows', label: 'Workflows', modes: ['live'] },
-  { section: 'tests', label: 'Tests', modes: ['live'], flag: 'workflow-tests', preview: true },
+  { section: 'logs', label: 'Logs', modes: ['fixture', 'live'] },
+  { section: 'teammates', label: 'Teammates', modes: ['live'] },
   { section: 'settings', label: 'Settings', modes: ['fixture', 'live'] },
 ] as const satisfies readonly {
   section: string

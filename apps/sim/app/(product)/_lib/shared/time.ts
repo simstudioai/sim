@@ -79,6 +79,18 @@ export function formatRelativeTime(timestampMs: number, referenceMs: number | nu
     .join('')
 }
 
+/**
+ * How long something took, in its two largest whole units: `17s`, `2m 42s`, `1h 5m`. A negative
+ * span (clocks that disagree) reads as `0s`.
+ */
+export function formatElapsed(durationMs: number) {
+  const seconds = Math.max(0, Math.round(durationMs / 1000))
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ${seconds % 60}s`
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+}
+
 /** Format an instant on a clock. Pass the viewer's zone for locally composed messages. */
 export function formatClockTime(timestampMs: number, timeZone = 'UTC') {
   const clock =

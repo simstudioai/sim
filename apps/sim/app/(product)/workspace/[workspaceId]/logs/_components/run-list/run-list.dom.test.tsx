@@ -41,11 +41,11 @@ let root: Root
 
 beforeEach(() => {
   stubResizeObserver()
-  // jsdom lays nothing out; a mounted row measures as a real 40px run row does.
+  // jsdom lays nothing out; a mounted row measures as a real control-height run row does.
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
     this: HTMLElement
   ) {
-    return this.tagName === 'LI' ? 40 : 0
+    return this.tagName === 'TR' ? 30 : 0
   })
   vi.stubGlobal(
     'IntersectionObserver',
@@ -90,7 +90,7 @@ function list() {
 }
 
 function mountedRuns() {
-  return container.querySelectorAll('ol[aria-label="Runs"] a[href]')
+  return container.querySelectorAll('table[aria-label="Runs"] a[href]')
 }
 
 it('mounts only a window of rows for a long list', () => {

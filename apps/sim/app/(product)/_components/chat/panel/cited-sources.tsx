@@ -10,11 +10,11 @@ export function CitedSources({ sources }: { sources: readonly ChatSource[] }) {
   return (
     <section className={styles.sources} aria-label='Cited sources'>
       {sources.length ? (
-        <div className={styles.sourceList}>
+        <ul className={styles.sourceList}>
           {sources.map((source) => (
             <SourceRow key={source.id} row={source} />
           ))}
-        </div>
+        </ul>
       ) : (
         <EmptyState title='No cited sources are available for this response.' />
       )}

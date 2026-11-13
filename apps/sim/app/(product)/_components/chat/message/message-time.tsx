@@ -1,3 +1,4 @@
+import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { formatClockTime } from '@/app/(product)/_lib/shared/time'
 
 interface MessageTimeProps {
@@ -7,7 +8,7 @@ interface MessageTimeProps {
 
 export function MessageTime({ sentAt, timeZone }: MessageTimeProps) {
   return (
-    <time data-type='T052' dateTime={new Date(sentAt).toISOString()}>
+    <time className={styles.time} dateTime={new Date(sentAt).toISOString()}>
       {formatClockTime(sentAt, timeZone)}
     </time>
   )

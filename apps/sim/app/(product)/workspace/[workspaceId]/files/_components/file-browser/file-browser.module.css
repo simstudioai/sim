@@ -1,4 +1,5 @@
-/* The list and its overlays share one frame, so a desktop drop anywhere on it uploads. */
+/* Registry tokens (packages/emcn/src/styles/system.css). The list and its overlays share one frame,
+ * so a desktop drop anywhere on it uploads. */
 .browser {
   position: relative;
   display: flex;
@@ -9,11 +10,11 @@
 /* Find in list sits above the list's trailing edge and stays in view while the list scrolls under it. */
 .findFrame {
   position: sticky;
-  inset-block-start: var(--spacing-8);
-  z-index: 2;
+  inset-block-start: var(--gap-heading);
+  z-index: 3;
   display: flex;
   justify-content: flex-end;
-  padding-block-end: var(--spacing-8);
+  padding-block-end: var(--gap-heading);
 }
 .dropOverlay {
   position: absolute;
@@ -23,15 +24,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--ui-stack-gap);
-  border: var(--spacing-stroke-default) dashed var(--ui-border);
-  border-radius: var(--radius-item);
-  background: var(--ui-canvas);
-  color: var(--ui-ink);
+  gap: var(--gap-text);
+  border: var(--stroke-border) dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   pointer-events: none;
 }
 .dropHint {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .fileInput {
   display: none;

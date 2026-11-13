@@ -36,18 +36,16 @@ export function CommandPalette({ groups, label, onSelect }: CommandPaletteProps)
       autoHighlight='always'
       itemToStringValue={(item) => item.label}
     >
-      <div className={styles.field} data-type='T094'>
+      <div className={styles.field}>
         <Icon name='I089' />
         <Autocomplete.Input ref={queryEdges} aria-label={label} placeholder={`${label}…`} />
       </div>
-      <Autocomplete.Empty className={styles.empty} data-type='T052'>
-        No results found
-      </Autocomplete.Empty>
+      <Autocomplete.Empty className={styles.empty}>No matching results</Autocomplete.Empty>
       <Autocomplete.List ref={scrollEdges} aria-label='Search results' className={styles.results}>
         {(group: CommandGroup) => (
           <Autocomplete.Group key={group.label ?? ''} items={group.items} className={styles.group}>
             {group.label && (
-              <Autocomplete.GroupLabel className={popup.heading} data-type='T052'>
+              <Autocomplete.GroupLabel className={popup.heading}>
                 {group.label}
               </Autocomplete.GroupLabel>
             )}
@@ -57,7 +55,6 @@ export function CommandPalette({ groups, label, onSelect }: CommandPaletteProps)
                   key={item.id}
                   value={item}
                   className={popup.item}
-                  data-type='T060'
                   onClick={() => onSelect(item.value)}
                 >
                   {item.icon && <Icon name={item.icon} />}
@@ -68,16 +65,15 @@ export function CommandPalette({ groups, label, onSelect }: CommandPaletteProps)
           </Autocomplete.Group>
         )}
       </Autocomplete.List>
-      <footer className={styles.footer} data-type='T052'>
-        <span>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> Navigate
+      <footer className={styles.footer}>
+        <span className={styles.hint}>
+          <kbd>↑↓</kbd> Navigate
         </span>
-        <span>
-          <kbd>esc</kbd> Close
-        </span>
-        <span>
+        <span className={styles.hint}>
           <kbd>↵</kbd> Select
+        </span>
+        <span className={styles.hint}>
+          <kbd>esc</kbd> Close
         </span>
       </footer>
     </Autocomplete.Root>

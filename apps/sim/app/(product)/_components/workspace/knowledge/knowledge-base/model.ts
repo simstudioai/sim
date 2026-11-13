@@ -1,6 +1,4 @@
-import type { IconName } from '@sim/emcn/icon'
 import { workspacePath } from '@/lib/navigation/paths'
-import type { DocumentData } from '@/app/(product)/_lib/data/knowledge'
 
 type HrefFor = (path: string) => string
 
@@ -27,11 +25,6 @@ export function documentHref(
 ) {
   const path = `${workspacePath(workspaceId, 'knowledge')}/${encodeURIComponent(knowledgeBaseId)}/${encodeURIComponent(documentId)}`
   return hrefFor(chunkId ? `${path}?${new URLSearchParams({ chunk: chunkId })}` : path)
-}
-
-/** An image reads as one; every other document as a file. */
-export function documentIcon(document: Pick<DocumentData, 'mimeType'>): IconName {
-  return document.mimeType.startsWith('image/') ? 'I059' : 'I015'
 }
 
 /** Thousands read as `1.2k`, as the legacy list shows them. */

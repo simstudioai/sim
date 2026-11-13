@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
-import { matchPathPattern } from '@/lib/navigation/paths'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { matchPathPattern, workspacePath } from '@/lib/navigation/paths'
 import {
   isWorkspaceSettingsKey,
   workspaceSettingTitle,
@@ -10,6 +10,7 @@ import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
 import { WORKSPACE_SETTINGS_SUBPATHS } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 import {
   LiveWorkspaceSettings,
+  LiveWorkspaceSettingsIndex,
   WorkspaceSettings,
 } from '@/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings/workspace-settings'
 import { WorkspaceSettingsSection } from '@/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings-section/workspace-settings-section'
@@ -37,9 +38,18 @@ export default async function Page({
     return <WorkspaceSettings workspace={workspace} />
   }
   const [key, ...subpath] = path
-  if (!key || !isWorkspaceSettingsKey(key)) {
-    // Bare Settings opens the organization's General section; a section that moved, such as one
-    // now in organization Settings, redirects; others 404.
+  // Teammates is its own tab now (docs/platform-brief.md L625), where its old links land.
+  if (key === 'teammates' && subpath.length === 0) {
+    const search = new URLSearchParams()
+    for (const [name, value] of Object.entries(query))
+      if (typeof value === 'string') search.set(name, value)
+    const href = workspacePath(workspaceId, 'teammates')
+    permanentRedirect(search.size ? `${href}?${search}` : href)
+  }
+  // The Settings tab is one page of every section (docs/platform-brief.md L605–623).
+  if (!key) return <LiveWorkspaceSettingsIndex workspaceId={workspaceId} />
+  if (!isWorkspaceSettingsKey(key)) {
+    // A section that moved, such as one now in organization Settings, redirects; others 404.
     const { redirectLegacyWorkspaceUrl } = await import(
       '@/app/(product)/_lib/data/legacy-redirects'
     )

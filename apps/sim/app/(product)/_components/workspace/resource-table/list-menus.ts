@@ -126,18 +126,3 @@ export function filterSummary(
     return choices.find((choice) => choice.value === selected[0])?.label ?? all
   return `${selected.length} ${noun}`
 }
-
-/**
- * What a list of `noun` says when a search or filter matched nothing. Search spans every folder and
- * filters only the open one; saying so stops a reader going looking elsewhere for themselves.
- */
-export function noResults(search: string, filtered: boolean, noun: string) {
-  const term = search.trim()
-  return {
-    title: `No matching ${noun}`,
-    description: term
-      ? 'Searched every folder in this workspace.'
-      : 'Filters apply to this folder only.',
-    action: term && filtered ? 'Clear search and filters' : term ? 'Clear search' : 'Clear filters',
-  }
-}

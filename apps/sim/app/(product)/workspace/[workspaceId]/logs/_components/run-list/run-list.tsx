@@ -1,44 +1,24 @@
 'use client'
 
-import {
-  Fragment,
-  memo,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { DataTable } from '@sim/emcn/data-display'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { ActionMenu, ContextActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { PageOverflow } from '@sim/emcn-platform/page-column'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { ListEnd, type ListEndProps } from '@/app/(product)/_components/workspace/list-end/list-end'
 import {
   RUN_STATUS_LABEL,
   RunStatusText,
   RunTriggerLabel,
 } from '@/app/(product)/_components/workspace/logs/run-status/run-status'
-import {
-  useVirtualRows,
-  VirtualSpacer,
-} from '@/app/(product)/_components/workspace/resource-table/virtual-rows'
-import {
-  WorkspaceEmpty,
-  WorkspaceTabPage,
-} from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { WorkspaceTabPage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
   formatComputeUnits,
   formatDuration,
@@ -81,9 +61,14 @@ const PERIOD_LABEL: Record<(typeof RUN_PERIODS)[number], string> = {
   custom: 'Custom range',
 }
 
-const VIEW_OPTIONS = [
-  { value: 'runs', label: 'Runs' },
-  { value: 'dashboard', label: 'Dashboard' },
+const COLUMNS = [
+  { key: 'workflow', label: 'Workflow', kind: 'text', primary: true },
+  { key: 'status', label: 'Status', kind: 'status' },
+  { key: 'trigger', label: 'Trigger', kind: 'text', showFrom: 'wide' },
+  { key: 'duration', label: 'Duration', kind: 'number', showFrom: 'compact' },
+  // Wide enough for its caption, which is longer than a number column's values.
+  { key: 'cu', label: 'Compute Units', kind: 'number', showFrom: 'wide', share: '11%' },
+  { key: 'started', label: 'Started', kind: 'number' },
 ] as const
 
 export interface RunFilterOption {
@@ -119,14 +104,13 @@ interface RunListProps {
   rowActions?: (run: RunSummary) => RunRowActions
   /** Where Export downloads the view's runs as CSV, and whether the viewer may. */
   exportAction?: { href: string; disabled: boolean }
-  /** The runs dashboard for the same period and filters; without it the list has no Dashboard view. */
-  dashboard?: ReactNode
 }
 
 /**
- * Every run in the workspace, newest first, or the dashboard of the same runs. A row opens the run's
- * trace and carries its commands; the period, filters, sort and view live in the URL and shape both
- * views, and new runs join as the page refreshes.
+ * Every run in the workspace, newest first (docs/platform-brief.md L597–603): the resource tabs'
+ * DataTable with a single selection and no search. A row opens the run's trace; selecting one puts
+ * its commands at the top of the table, and its "…" and right-click carry legacy's menu. The
+ * period, filters and sort live in the URL, and new runs join as the page refreshes.
  */
 export function RunList({
   read,
@@ -140,12 +124,12 @@ export function RunList({
   onRowsInView,
   rowActions,
   exportAction,
-  dashboard,
 }: RunListProps) {
   const search = useSearchParams()
   const periodId = useId()
   const { copy } = useClipboard()
   const [choosingRange, setChoosingRange] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [view, setView] = useQueryStates(runListParams, { history: 'replace', shallow: true })
   const filtered =
     view.period !== 'all' ||
@@ -153,20 +137,12 @@ export function RunList({
     view.trigger.length > 0 ||
     view.workflow.length > 0 ||
     view.folder.length > 0
-  const showDashboard = dashboard !== undefined && view.view === 'dashboard'
   const customRange =
     view.period === 'custom' && view.start && view.end ? { start: view.start, end: view.end } : null
   const base = workspacePath(workspace.id, 'logs')
   const runPath = (id: string) => `${base}/${encodeURIComponent(id)}`
   const runHref = (id: string) => serializeRunList(platformHref(runPath(id), search), view)
   const revealedRun = useRevealedRecord()
-  const { listRef, virtualizer, entries, spaceAfter } = useVirtualRows(runs, {
-    pinnedId: revealedRun,
-  })
-  const lastRowInView = virtualizer.range?.endIndex ?? 0
-  useEffect(() => {
-    onRowsInView?.(lastRowInView)
-  }, [onRowsInView, lastRowInView])
   const clearFilters = () =>
     void setView({
       period: null,
@@ -224,250 +200,200 @@ export function RunList({
     ]
   }
 
-  const latestRowMenu = useRef(rowMenu)
-  useLayoutEffect(() => {
-    latestRowMenu.current = rowMenu
-  })
-  /** One identity for every row, so a memoized row skips renders; it reads the menu as it opens. */
-  const menuFor = useCallback((run: RunSummary) => latestRowMenu.current(run), [])
+  const selectedRun = runs.find((run) => run.id === selectedIds[0])
+  const selectedActions = selectedRun && rowActions?.(selectedRun)
 
-  const controls = (runs.length > 0 || filtered || showDashboard) && (
-    <ControlBar
-      leading={
-        <>
-          <ChoiceMenu
-            label='Status'
-            options={RUN_STATUSES.map((status) => ({
-              value: status,
-              label: status === 'all' ? 'All statuses' : RUN_STATUS_LABEL[status],
-            }))}
-            value={view.status}
-            onValueChange={(status) =>
-              void setView({
-                status: RUN_STATUSES.find((value) => value === status && value !== 'all') ?? null,
-              })
-            }
-          />
-          <MultiSelect
-            label='Trigger'
-            variant='text'
-            placeholder='All triggers'
-            searchLabel='Search triggers'
-            options={triggers}
-            value={view.trigger}
-            onValueChange={(trigger) => void setView({ trigger })}
-          />
-          <MultiSelect
-            label='Workflow'
-            variant='text'
-            placeholder='All workflows'
-            searchLabel='Search workflows'
-            options={workflows}
-            value={view.workflow}
-            onValueChange={(workflow) => void setView({ workflow })}
-          />
-          {folders.length > 0 && (
-            <MultiSelect
-              label='Folder'
-              variant='text'
-              placeholder='All folders'
-              searchLabel='Search folders'
-              options={folders}
-              value={view.folder}
-              onValueChange={(folder) => void setView({ folder })}
-            />
-          )}
-          <ChoiceMenu
-            id={periodId}
-            label='Period'
-            options={RUN_PERIODS.map((period) => ({ value: period, label: PERIOD_LABEL[period] }))}
-            value={choosingRange ? 'custom' : view.period}
-            onValueChange={(period) => {
-              const preset = RUN_PERIODS.find((value) => value === period && value !== 'custom')
-              setChoosingRange(!preset)
-              if (preset)
-                void setView({ period: preset === 'all' ? null : preset, start: null, end: null })
-            }}
-          />
-          {(choosingRange || view.period === 'custom') && (
-            <DateRangePicker
-              label='Custom range'
-              labelHidden
-              withTime
-              open={choosingRange}
-              onOpenChange={(open) => {
-                setChoosingRange(open)
-                if (!open && !customRange) document.getElementById(periodId)?.focus()
-              }}
-              value={customRange}
-              onValueChange={(range) => {
-                if (range) void setView({ period: 'custom', start: range.start, end: range.end })
-              }}
-            />
-          )}
-        </>
-      }
-    >
-      {dashboard !== undefined && (
-        <SegmentedControl
-          label='Logs view'
-          options={VIEW_OPTIONS}
-          value={view.view}
-          onSelect={(next) => void setView({ view: next === 'runs' ? null : next })}
+  const filters = (
+    <div className={styles.filters}>
+      <ChoiceMenu
+        label='Status'
+        size='default'
+        options={RUN_STATUSES.map((status) => ({
+          value: status,
+          label: status === 'all' ? 'All statuses' : RUN_STATUS_LABEL[status],
+        }))}
+        value={view.status}
+        onValueChange={(status) =>
+          void setView({
+            status: RUN_STATUSES.find((value) => value === status && value !== 'all') ?? null,
+          })
+        }
+      />
+      <MultiSelect
+        label='Trigger'
+        variant='text'
+        placeholder='All triggers'
+        searchLabel='Search triggers'
+        options={triggers}
+        value={view.trigger}
+        onValueChange={(trigger) => void setView({ trigger })}
+      />
+      <MultiSelect
+        label='Workflow'
+        variant='text'
+        placeholder='All workflows'
+        searchLabel='Search workflows'
+        options={workflows}
+        value={view.workflow}
+        onValueChange={(workflow) => void setView({ workflow })}
+      />
+      {folders.length > 0 && (
+        <MultiSelect
+          label='Folder'
+          variant='text'
+          placeholder='All folders'
+          searchLabel='Search folders'
+          options={folders}
+          value={view.folder}
+          onValueChange={(folder) => void setView({ folder })}
         />
       )}
+      <ChoiceMenu
+        id={periodId}
+        label='Period'
+        size='default'
+        options={RUN_PERIODS.map((period) => ({ value: period, label: PERIOD_LABEL[period] }))}
+        value={choosingRange ? 'custom' : view.period}
+        onValueChange={(period) => {
+          const preset = RUN_PERIODS.find((value) => value === period && value !== 'custom')
+          setChoosingRange(!preset)
+          if (preset)
+            void setView({ period: preset === 'all' ? null : preset, start: null, end: null })
+        }}
+      />
+      {(choosingRange || view.period === 'custom') && (
+        <DateRangePicker
+          label='Custom range'
+          labelHidden
+          withTime
+          open={choosingRange}
+          onOpenChange={(open) => {
+            setChoosingRange(open)
+            if (!open && !customRange) document.getElementById(periodId)?.focus()
+          }}
+          value={customRange}
+          onValueChange={(range) => {
+            if (range) void setView({ period: 'custom', start: range.start, end: range.end })
+          }}
+        />
+      )}
+    </div>
+  )
+
+  const controls = (
+    <>
+      {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
+      {filters}
+      <ActionMenu
+        label='Sort runs'
+        icon='I050'
+        triggerSize='default'
+        align='end'
+        actions={RUN_SORTS.map((sort) => ({
+          id: sort,
+          label: SORT_LABEL[sort],
+          checked: view.sort === sort,
+          onSelect: () => void setView({ sort: sort === 'newest' ? null : sort }),
+        }))}
+      />
       {exportAction && (
         <Button
-          size='sm'
-          iconLeft='I049'
+          variant='outline'
           disabled={exportAction.disabled}
           href={exportAction.disabled ? undefined : exportAction.href}
         >
           Export
         </Button>
       )}
-      {!showDashboard && (
-        <ActionMenu
-          label='Sort runs'
-          icon='I050'
-          actions={RUN_SORTS.map((sort) => ({
-            id: sort,
-            label: SORT_LABEL[sort],
-            checked: view.sort === sort,
-            onSelect: () => void setView({ sort: sort === 'newest' ? null : sort }),
-          }))}
-        />
-      )}
-    </ControlBar>
+    </>
   )
 
   return (
-    <WorkspaceTabPage read={read} workspace={workspace} current='logs' controls={controls}>
-      {showDashboard ? (
-        dashboard
-      ) : !runs.length ? (
-        filtered ? (
-          <WorkspaceEmpty
-            title='No matching runs'
-            description='Try another period, status, trigger, workflow or folder.'
-            action={{ label: 'Clear filters', onClick: clearFilters }}
-          />
-        ) : (
-          <WorkspaceEmpty
-            title='No runs yet'
-            description='Runs appear here when a workflow in this workspace runs.'
-          />
-        )
-      ) : (
-        <PageOverflow>
-          <div className={styles.table}>
-            <div
-              className={styles.header}
-              data-type='T050'
-              data-actions={rowActions ? '' : undefined}
-              aria-hidden='true'
-            >
-              <span>Workflow</span>
-              <span>Status</span>
-              <span data-optional=''>Trigger</span>
-              <span className={styles.numeric}>Duration</span>
-              <span className={styles.numeric} data-optional=''>
-                Compute Units
+    <WorkspaceTabPage
+      read={read?.status === 'pending' ? undefined : read}
+      workspace={workspace}
+      current='logs'
+      table
+    >
+      <DataTable
+        title='Runs'
+        titleHidden
+        empty={
+          read?.status === 'pending' ? 'No runs yet' : filtered ? 'No matching runs' : 'No runs yet'
+        }
+        toolbarEnd={controls}
+        virtualized={{ keepRowId: revealedRun, onRowsInView }}
+        rowActions={Boolean(rowActions)}
+        columns={COLUMNS}
+        selection={
+          rowActions
+            ? {
+                single: true,
+                selectedIds: selectedRun ? [selectedRun.id] : [],
+                onChange: setSelectedIds,
+                rowLabel: (row) => `the ${String(row.values.workflow ?? '')} run`,
+                actions: selectedActions && (
+                  <>
+                    {[...selectedActions.commands, ...selectedActions.links].map((action) =>
+                      action.children ? null : (
+                        <Button
+                          key={action.id}
+                          disabled={action.disabled}
+                          disabledReason={action.disabledReason}
+                          onClick={action.onSelect}
+                        >
+                          {action.label}
+                        </Button>
+                      )
+                    )}
+                  </>
+                ),
+              }
+            : undefined
+        }
+        rows={(read?.status === 'pending' ? [] : runs).map((run) => ({
+          id: run.id,
+          href: runHref(run.id),
+          values: { workflow: run.workflow.name },
+          cells: {
+            workflow: <RunName run={run} />,
+            status: <RunStatusText status={run.status} />,
+            trigger: (
+              <span className={styles.secondary}>
+                <RunTriggerLabel trigger={run.trigger} />
               </span>
-              <span className={styles.numeric}>Started</span>
-              {rowActions && <span />}
-            </div>
-            <ol ref={listRef} className={styles.rows} aria-label='Runs'>
-              {entries.map(({ key, index, row: run, spaceBefore }) => (
-                <Fragment key={key}>
-                  <VirtualSpacer blockSize={spaceBefore} />
-                  <li ref={virtualizer.measureElement} data-index={index}>
-                    <RunRow
-                      run={run}
-                      href={runHref(run.id)}
-                      referenceTime={referenceTime}
-                      menu={rowActions ? menuFor : undefined}
-                    />
-                  </li>
-                </Fragment>
-              ))}
-              <VirtualSpacer blockSize={spaceAfter} />
-            </ol>
-            <ListEnd
-              hasMore={more.hasMore}
-              onLoadMore={more.onLoadMore}
-              loading={more.loading}
-              error={more.error}
-            />
-          </div>
-        </PageOverflow>
+            ),
+            duration: <span className={styles.secondary}>{formatDuration(run.durationMs)}</span>,
+            cu: <span className={styles.secondary}>{formatComputeUnits(run.cu, 'compact')}</span>,
+            started: (
+              <span className={styles.secondary}>
+                {formatRelativeTime(run.startedAt, referenceTime)}
+              </span>
+            ),
+          },
+          menu: rowActions
+            ? { label: `Actions for the ${run.workflow.name} run`, actions: () => rowMenu(run) }
+            : undefined,
+        }))}
+      />
+      {read?.status !== 'pending' && (
+        <ListEnd
+          hasMore={more.hasMore}
+          onLoadMore={more.onLoadMore}
+          loading={more.loading}
+          error={more.error}
+        />
       )}
     </WorkspaceTabPage>
   )
 }
 
-interface RunRowProps {
-  run: RunSummary
-  href: string
-  referenceTime: number | null
-  /** A run's menu, built when it opens, so a closed row builds none of its commands. */
-  menu?: (run: RunSummary) => readonly MenuAction[]
-}
-
-/**
- * One run in Paper's RunRow lanes; the workflow name opens it across the whole row. The run last
- * stepped to in its details scrolls into view when the reader returns.
- */
-const RunRow = memo(function RunRow({ run, href, referenceTime, menu }: RunRowProps) {
-  const actions = menu && (() => menu(run))
-  const label = `Actions for the ${run.workflow.name} run`
+/** A run's workflow name: the run last stepped to in its details scrolls into view on return. */
+function RunName({ run }: { run: RunSummary }) {
   const revealRow = useRevealRow(run.id)
-  const row = (
-    <div ref={revealRow} className={styles.row} data-actions={actions ? '' : undefined}>
-      <span className={styles.workflow} data-type='T060'>
-        <Link
-          href={href}
-          className={styles.open}
-          aria-label={[
-            run.workflow.name,
-            RUN_STATUS_LABEL[run.status],
-            `trigger ${run.trigger.label}`,
-            `duration ${formatDuration(run.durationMs)}`,
-            run.cu === null
-              ? 'Compute Units unknown'
-              : `${formatComputeUnits(run.cu)} Compute Units`,
-            `started ${formatRelativeTime(run.startedAt, referenceTime)}`,
-          ].join(', ')}
-        >
-          <OverflowText text={run.workflow.name}>{run.workflow.name}</OverflowText>
-        </Link>
-      </span>
-      <span data-type='T060'>
-        <RunStatusText status={run.status} />
-      </span>
-      <span className={styles.secondary} data-type='T060' data-optional=''>
-        <RunTriggerLabel trigger={run.trigger} />
-      </span>
-      <span className={styles.number} data-type='T060'>
-        {formatDuration(run.durationMs)}
-      </span>
-      <span className={styles.number} data-type='T060' data-optional=''>
-        {formatComputeUnits(run.cu, 'compact')}
-      </span>
-      <span className={styles.number} data-type='T060'>
-        {formatRelativeTime(run.startedAt, referenceTime)}
-      </span>
-      {actions && (
-        <span className={styles.action}>
-          <ActionMenu label={label} icon='I108' triggerSize='sm' align='end' actions={actions} />
-        </span>
-      )}
-    </div>
-  )
-  if (!actions) return row
   return (
-    <ContextActionMenu label={label} actions={actions}>
-      {row}
-    </ContextActionMenu>
+    <span ref={revealRow} className={styles.name}>
+      <OverflowText text={run.workflow.name}>{run.workflow.name}</OverflowText>
+    </span>
   )
-})
+}

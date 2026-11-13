@@ -15,9 +15,6 @@ export {
   useUpdateWorkspacePermissions,
 } from '@/hooks/queries/invitations'
 export { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
-export {
-  useAdminWorkspaces,
-  useWorkspacePermissionsQuery,
-  useWorkspacesQuery,
-} from '@/hooks/queries/workspace'
+export { useWorkspacePermissionsQuery, useWorkspacesQuery } from '@/hooks/queries/workspace'
+export { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 export { useSettingsSearch } from '@/hooks/use-settings-search'
