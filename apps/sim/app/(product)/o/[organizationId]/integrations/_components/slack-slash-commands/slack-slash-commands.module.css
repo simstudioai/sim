@@ -2,13 +2,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .commands,
 .command {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-section-gap);
+  gap: var(--gap-form);
 }
 .commands:empty {
   display: none;

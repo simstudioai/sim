@@ -10,5 +10,5 @@
 .template {
   display: flex;
   justify-content: flex-end;
-  margin-inline-end: calc(-1 * var(--ui-action-overhang));
+  margin-inline-end: calc(-1 * calc((var(--size-control-sm) - var(--size-icon)) / 2));
 }

@@ -4,6 +4,7 @@ import { type ReactNode, useRef } from 'react'
 import { Combobox } from '@base-ui/react/combobox'
 import { Icon } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import picker from '#emcn/components/picker/picker.module.css'
 import { LoadMoreFooter } from '#emcn/components/scroll-area/load-more-footer'
 import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
@@ -96,7 +97,9 @@ export function SearchPopup({
                     data-type='T060'
                   >
                     {typeof option !== 'string' && option.leading}
-                    <span className={popup.label}>{optionKeys.getLabel(option)}</span>
+                    <span className={popup.label}>
+                      <OverflowText text={optionKeys.getLabel(option)} />
+                    </span>
                     <Combobox.ItemIndicator className={popup.indicator}>
                       <Icon name='I072' />
                     </Combobox.ItemIndicator>

@@ -12,7 +12,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: var(--stroke-border) solid var(--color-border);
-  border-radius: var(--radius-menu-shared);
+  border-radius: var(--radius-popup);
   color: var(--color-text);
 }
 
@@ -21,8 +21,8 @@
   flex: none;
   align-items: center;
   inline-size: 100%;
-  min-block-size: var(--spacing-app-chip);
-  padding: var(--ui-row-block) var(--padding-control);
+  min-block-size: var(--size-control);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
   gap: var(--gap-icon);
   border-radius: var(--radius-control);
   color: var(--color-text);
@@ -57,6 +57,6 @@
 }
 
 .note {
-  padding: var(--ui-row-block) var(--padding-control);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
   color: var(--color-text-muted);
 }

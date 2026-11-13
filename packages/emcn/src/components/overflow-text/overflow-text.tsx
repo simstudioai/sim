@@ -20,7 +20,11 @@ export function OverflowText({ text, fullValue = text, children }: OverflowTextP
     const outer = viewport.current
     const inner = content.current
     if (!outer || !inner) return
-    setInsideControl(Boolean(outer.closest('button, a[href], [role=button], [role=tab]')))
+    setInsideControl(
+      Boolean(
+        outer.closest('button, a[href], [role=button], [role=tab], [role^=menuitem], [role=option]')
+      )
+    )
     const measure = () =>
       setClipped(inner.getBoundingClientRect().width > outer.getBoundingClientRect().width)
     const observer = new ResizeObserver(measure)

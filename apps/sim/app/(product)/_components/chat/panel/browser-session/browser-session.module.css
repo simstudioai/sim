@@ -13,7 +13,7 @@
   gap: var(--gap-item);
   min-block-size: var(--padding-page-inline);
   padding-inline: var(--gap-form);
-  border-block-end: var(--ui-conversation-rule);
+  border-block-end: var(--stroke-border) solid var(--color-border);
 }
 .address {
   flex: 1;
@@ -22,8 +22,8 @@
 /* A host's imported favicon, sized as the row's glyph. */
 .favicon {
   flex: none;
-  inline-size: var(--ui-icon-size);
-  block-size: var(--ui-icon-size);
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
   border-radius: var(--radius-1);
 }
 .suggestionHost {
@@ -37,7 +37,7 @@
 }
 /* A finished download nobody has looked at yet. */
 .downloads[data-unviewed] {
-  color: var(--ui-icon-active);
+  color: var(--color-text);
 }
 /* Aggregate byte progress along the button's foot while downloads run. */
 .downloadProgress {

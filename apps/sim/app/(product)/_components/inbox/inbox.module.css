@@ -8,7 +8,7 @@
 .inboxHeader {
   display: flex;
   align-items: center;
-  padding: var(--ui-row-block) var(--padding-control);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
   gap: var(--gap-icon);
   justify-content: space-between;
 }

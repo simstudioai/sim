@@ -24,6 +24,7 @@ import { Icon } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/menu/menu.module.css'
 import popup from '#emcn/components/menu/popup.shared.module.css'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { MenuSearchField } from '#emcn/components/search-field/menu-search-field'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
@@ -467,7 +468,9 @@ function MenuSubmenu({ label, icon, children }: MenuSubmenuProps) {
         label={label}
       >
         {icon && <Icon name={icon} />}
-        <span className={popup.label}>{label}</span>
+        <span className={popup.label}>
+          <OverflowText text={label} />
+        </span>
         <span className={styles.trailing}>
           <Icon name='I032' />
         </span>
@@ -573,7 +576,9 @@ export function MenuItem({
   const content = (
     <>
       {icon && <Icon name={icon} />}
-      <span className={popup.label}>{label}</span>
+      <span className={popup.label}>
+        <OverflowText text={label} />
+      </span>
     </>
   )
   if (floating) {

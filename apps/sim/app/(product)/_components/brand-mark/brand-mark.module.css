@@ -3,6 +3,6 @@
 }
 .mark svg {
   flex: none;
-  width: var(--ui-glyph-size);
-  height: var(--ui-glyph-size);
+  width: var(--size-icon);
+  height: var(--size-icon);
 }

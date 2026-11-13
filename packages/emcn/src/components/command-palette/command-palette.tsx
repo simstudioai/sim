@@ -5,6 +5,7 @@ import styles from '#emcn/components/command-palette/command-palette.module.css'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 
 interface Command {
@@ -58,7 +59,9 @@ export function CommandPalette({ groups, label, onSelect }: CommandPaletteProps)
                   onClick={() => onSelect(item.value)}
                 >
                   {item.icon && <Icon name={item.icon} />}
-                  <span className={popup.label}>{item.label}</span>
+                  <span className={popup.label}>
+                    <OverflowText text={item.label} />
+                  </span>
                 </Autocomplete.Item>
               )}
             </Autocomplete.Collection>

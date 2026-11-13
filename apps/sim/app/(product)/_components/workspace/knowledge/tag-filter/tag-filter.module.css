@@ -16,7 +16,7 @@
   justify-content: space-between;
   justify-self: stretch;
   gap: var(--gap-icon);
-  min-block-size: var(--spacing-app-control-sm);
+  min-block-size: var(--size-control-sm);
 }
 .heading h2 {
   margin: 0;

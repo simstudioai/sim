@@ -11,7 +11,7 @@
 }
 
 .field:not([data-disabled]):hover {
-  border-color: var(--control-hover-border);
+  border-color: var(--color-border);
 }
 
 .field[data-invalid] {
@@ -80,7 +80,7 @@
 }
 
 .content textarea::selection {
-  background: var(--ui-selected);
+  background: var(--color-hover);
 }
 
 .field[data-disabled] .content > div {

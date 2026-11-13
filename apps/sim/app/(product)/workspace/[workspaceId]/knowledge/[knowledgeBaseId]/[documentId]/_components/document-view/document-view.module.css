@@ -10,7 +10,7 @@
   overscroll-behavior: contain;
   margin-inline: calc(-1 * var(--padding-control));
   padding-inline: var(--padding-control);
-  padding-block-end: var(--ui-page-inset-block);
+  padding-block-end: var(--padding-page-block);
 }
 .paging {
   display: flex;

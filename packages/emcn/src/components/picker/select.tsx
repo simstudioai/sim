@@ -6,6 +6,7 @@ import { FieldFrame, type FieldFrameProps } from '#emcn/components/field/frame'
 import type { ControlProps } from '#emcn/components/field/inputs'
 import { Icon } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import picker from '#emcn/components/picker/picker.module.css'
 import type { PickerOption } from '#emcn/components/picker/search-popup'
 import { usePickerValue } from '#emcn/components/picker/use-picker-value'
@@ -121,7 +122,9 @@ export function Select<Value extends string = string>({
                       className={popup.item}
                       data-type='T060'
                     >
-                      <BaseSelect.ItemText className={popup.label}>{text}</BaseSelect.ItemText>
+                      <BaseSelect.ItemText className={popup.label}>
+                        <OverflowText text={text} />
+                      </BaseSelect.ItemText>
                       <BaseSelect.ItemIndicator className={popup.indicator}>
                         <Icon name='I072' />
                       </BaseSelect.ItemIndicator>

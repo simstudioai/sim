@@ -6,7 +6,7 @@
   min-inline-size: 0;
 }
 .sentence {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   flex-wrap: wrap;
   vertical-align: middle;
 }

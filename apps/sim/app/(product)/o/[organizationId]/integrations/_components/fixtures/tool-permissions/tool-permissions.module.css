@@ -7,38 +7,38 @@
   min-inline-size: 0;
 }
 .section {
-  gap: var(--ui-section-gap);
+  gap: var(--gap-form);
   container: permission-tools / inline-size;
 }
 .intro,
 .copy {
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
 }
 .detail {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .group {
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
 }
 .tool {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .list {
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
 }
 .tool {
-  padding-block: var(--ui-row-block);
+  padding-block: calc((var(--size-control) - var(--leading-base)) / 2);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   max-inline-size: 100%;
 }
 .copy {

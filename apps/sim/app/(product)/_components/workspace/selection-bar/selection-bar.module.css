@@ -8,7 +8,7 @@
   gap: var(--gap-item);
   padding: var(--ui-popup-padding);
   border: var(--stroke-border) solid var(--color-border);
-  border-radius: var(--radius-menu);
+  border-radius: var(--radius-popup);
   pointer-events: auto;
 }
 .label {

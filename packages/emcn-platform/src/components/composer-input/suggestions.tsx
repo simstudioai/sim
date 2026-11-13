@@ -4,6 +4,7 @@ import { type ComponentProps, Fragment, type RefObject, useEffect, useRef } from
 import { Popover } from '@base-ui/react/popover'
 import { Icon, type IconName } from '@sim/emcn/icon'
 import popup from '@sim/emcn/menu/popup.shared.module.css'
+import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import styles from '#platform/components/composer-input/suggestions.module.css'
 
@@ -110,7 +111,9 @@ export function ComposerSuggestions({
                     ) : (
                       item.icon && <Icon name={item.icon} />
                     )}
-                    <span className={popup.label}>{item.name}</span>
+                    <span className={popup.label}>
+                      <OverflowText text={item.name} />
+                    </span>
                   </div>
                 </Fragment>
               ))}

@@ -14,13 +14,13 @@
   min-inline-size: 0;
   min-block-size: var(--spacing-36);
   padding-inline-start: var(--padding-control);
-  border-radius: var(--radius-item);
+  border-radius: var(--radius-control);
 }
 .row:hover {
   background: var(--color-hover);
 }
 .row[data-selected] {
-  background: var(--ui-selected);
+  background: var(--color-hover);
 }
 /*
  * One level of nesting, as wide as a disclosure. Its hairline sits under the ancestor's disclosure
@@ -36,7 +36,7 @@
   position: absolute;
   inset-block: calc(-1 * var(--gap-item)) 0;
   inset-inline-start: calc(50% - var(--stroke-border) / 2);
-  border-inline-start: var(--ui-conversation-rule);
+  border-inline-start: var(--stroke-border) solid var(--color-border);
   content: "";
 }
 .disclosure {
@@ -47,7 +47,7 @@
   inline-size: calc(2 * var(--gap-icon));
   block-size: calc(2 * var(--gap-icon));
   margin-inline-end: var(--gap-icon);
-  border-radius: var(--radius-item);
+  border-radius: var(--radius-control);
   color: var(--color-text-muted);
 }
 button.disclosure {
@@ -127,7 +127,7 @@ button.disclosure:hover {
   fill: var(--ui-plot-violet-2);
 }
 .bar[data-paint="mcp"] {
-  fill: var(--ui-muted);
+  fill: var(--color-text-muted);
 }
 .bar[data-paint="error"] {
   fill: var(--color-destructive);

@@ -38,7 +38,7 @@
   outline: none;
 }
 .input::placeholder {
-  color: var(--ui-muted);
+  color: var(--color-text-muted);
 }
 .token[data-tint="0"] {
   background: var(--status-info-soft);
@@ -50,7 +50,7 @@
   background: var(--status-warning-soft);
 }
 .token[data-tint="3"] {
-  background: var(--control-danger-soft);
+  background: var(--color-destructive-hover);
 }
 .footer {
   display: flex;

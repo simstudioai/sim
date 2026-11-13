@@ -115,7 +115,7 @@
   block-size: 100%;
 }
 .drawer::backdrop {
-  background: var(--ui-scrim);
+  background: var(--color-scrim);
 }
 @media (max-width: 48rem) {
   .shell {

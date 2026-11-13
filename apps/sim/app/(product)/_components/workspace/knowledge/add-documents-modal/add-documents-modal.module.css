@@ -33,5 +33,5 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--gap-item);
-  min-inline-size: var(--spacing-app-control-sm);
+  min-inline-size: var(--size-control-sm);
 }

@@ -5,7 +5,7 @@
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;
-  border-radius: var(--radius-item);
+  border-radius: var(--radius-control);
 }
 .tags {
   display: flex;

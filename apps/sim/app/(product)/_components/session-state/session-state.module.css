@@ -5,7 +5,7 @@
   gap: var(--gap-form);
   flex-wrap: wrap;
   padding: var(--gap-icon) calc(2 * var(--gap-icon));
-  background: var(--control-danger-soft);
+  background: var(--color-destructive-hover);
 }
 
 .takeover {

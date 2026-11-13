@@ -11,7 +11,7 @@
 }
 
 .envFrame:not([data-disabled]):hover {
-  border-color: var(--control-hover-border);
+  border-color: var(--color-border);
 }
 
 .envFrame[data-invalid] {
@@ -27,7 +27,7 @@
   grid-row: 1;
   grid-column: 1;
   min-inline-size: 0;
-  block-size: calc(var(--spacing-app-chip) - 2 * var(--stroke-border));
+  block-size: calc(var(--size-control) - 2 * var(--stroke-border));
   padding-inline: var(--gap-icon);
 }
 
@@ -76,7 +76,7 @@
 .headers {
   display: flex;
   flex-direction: column;
-  max-block-size: calc(var(--spacing-app-chip) * 4 + var(--gap-icon) * 3);
+  max-block-size: calc(var(--size-control) * 4 + var(--gap-icon) * 3);
   gap: var(--gap-icon);
   overflow-y: auto;
   overscroll-behavior: contain;

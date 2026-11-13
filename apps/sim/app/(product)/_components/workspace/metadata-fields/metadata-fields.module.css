@@ -35,9 +35,9 @@
   text-decoration: underline;
 }
 .link:focus-visible {
-  outline: var(--spacing-stroke-focus) solid var(--color-text);
+  outline: var(--stroke-focus) solid var(--color-text);
   outline-offset: var(--gap-item);
-  border-radius: var(--radius-item);
+  border-radius: var(--radius-control);
 }
 /* The copy action extends into the row's block margin, so it adds no height to the value line. */
 .action {

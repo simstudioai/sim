@@ -32,7 +32,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--gap-icon);
-  margin-inline-end: calc(-1 * var(--ui-action-overhang));
+  margin-inline-end: calc(-1 * calc((var(--size-control-sm) - var(--size-icon)) / 2));
 }
 .body {
   display: grid;
@@ -68,5 +68,5 @@
 }
 .code mark[data-current] {
   background: var(--status-warning);
-  color: var(--control-on-solid);
+  color: var(--color-on-primary);
 }
