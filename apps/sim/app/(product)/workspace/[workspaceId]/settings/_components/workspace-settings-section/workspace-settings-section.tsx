@@ -43,12 +43,6 @@ const SECTIONS: Record<WorkspaceSettingsKey, ComponentType<WorkspaceSettingsSect
         '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/custom-tools/custom-tools-section'
       )
   ),
-  mcp: dynamic(
-    () =>
-      import(
-        '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-section'
-      )
-  ),
   'workflow-mcp-servers': dynamic(
     () =>
       import(

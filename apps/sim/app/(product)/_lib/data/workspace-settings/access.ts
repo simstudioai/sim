@@ -70,7 +70,8 @@ export function useWorkspaceSettings(workspaceId: string) {
   }
 }
 
-const MCP_RESTRICTION = workspaceSettingRestriction('mcp')
+/** MCP servers moved to Connect (docs/platform-brief.md L483); the permission flag still withholds them. */
+const MCP_RESTRICTION: BooleanPermissionGroupConfigKey = 'disableMcpTools'
 const SECRETS_RESTRICTION = workspaceSettingRestriction('secrets')
 
 /**

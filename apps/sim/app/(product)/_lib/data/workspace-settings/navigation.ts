@@ -55,14 +55,6 @@ const WORKSPACE_SETTINGS = [
         restrictedBy: 'disableCustomTools',
       },
       {
-        key: 'mcp',
-        title: 'MCP tools',
-        icon: 'I126',
-        description: 'Connect MCP servers and use their tools in workflows',
-        mutate: 'write',
-        restrictedBy: 'disableMcpTools',
-      },
-      {
         key: 'workflow-mcp-servers',
         title: 'MCP servers',
         icon: 'I118',

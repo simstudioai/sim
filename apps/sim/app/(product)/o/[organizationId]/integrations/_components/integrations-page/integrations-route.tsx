@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { FailureNotice } from '@sim/emcn/status'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { SavedAccountModal } from '@/app/(product)/_components/service-account-modal/saved-account-modal'
 import {
@@ -17,11 +17,14 @@ import {
 import {
   centerParams,
   integrationCenterHref,
+  integrationsPageParams,
+  serializeIntegrationsPage,
 } from '@/app/(product)/_lib/integrations/center-navigation'
 import {
   findWorkspaceApp,
   type WorkspaceAppDetail,
 } from '@/app/(product)/_lib/integrations/workspace-catalog'
+import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { GENERIC_SECRETS_SEGMENT } from '@/app/(product)/_lib/shared/integrations'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 import { ConnectMcp } from '@/app/(product)/o/[organizationId]/integrations/_components/connect-mcp/connect-mcp'
@@ -32,6 +35,7 @@ import {
   IntegrationsHeading,
   IntegrationsPage,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/integrations-page/integrations-page'
+import { McpDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/mcp-details/mcp-details'
 import { MemberSecrets } from '@/app/(product)/o/[organizationId]/integrations/_components/member-secrets/member-secrets'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
 import { LiveGroup } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-list/resource-list'
@@ -77,7 +81,12 @@ export function IntegrationsRoute({
   workspaceDetail,
 }: IntegrationsRouteProps) {
   const params = useSearchParams()
-  const router = useRouter()
+  const pathname = usePathname()
+  const hrefFor = usePlatformHref()
+  const [pageView, setPageView] = useQueryStates(integrationsPageParams, {
+    history: 'replace',
+    shallow: true,
+  })
   const [connectingMcp, setConnectingMcp] = useState(false)
   const [{ q, order, tab, resource }] = useQueryStates(centerParams)
   const memberIntegrations = useMemberIntegrations(member ? organizationId : undefined)
@@ -121,6 +130,24 @@ export function IntegrationsRoute({
       )}
     </>
   )
+
+  /** An MCP server opens in place on the MCPs tab, as a skill does on the Skills tab (L483). */
+  const mcpLink = (resource: string | null) =>
+    serializeIntegrationsPage(hrefFor(pathname), { ...pageView, resource, resourceTab: null })
+  const openMcp = (resource: string | null) =>
+    void setPageView({ resource, resourceTab: null }, { history: 'push', scroll: false })
+  if (!section && tab === 'mcps' && resource && mcps && workspace)
+    return (
+      <IntegrationsPage>
+        <McpDetails
+          key={`${workspace.id}:${resource}`}
+          workspaceId={workspace.id}
+          serverId={resource}
+          backHref={mcpLink(null)}
+          onBack={() => openMcp(null)}
+        />
+      </IntegrationsPage>
+    )
 
   // A skill the URL opens waits for the permission group, so the index never shows first.
   if (!section && tab === 'skills' && resource && !restrictions.settled) return null
@@ -183,8 +210,8 @@ export function IntegrationsRoute({
           title='Shared'
           empty={q.trim() ? 'No matching MCPs' : 'No shared MCPs yet'}
           glyph='I126'
-          rows={servers}
-          onOpen={(server) => router.push(server.href)}
+          rows={servers.map((server) => ({ ...server, href: mcpLink(server.id) }))}
+          onOpen={(server) => openMcp(server.id)}
         />
       ),
     }

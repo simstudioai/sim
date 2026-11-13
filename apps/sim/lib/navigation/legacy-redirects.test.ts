@@ -62,6 +62,11 @@ describe('mapLegacyWorkspaceUrl', () => {
     ],
     ['settings/integrations', '/o/org-1/integrations?workspace=ws-1'],
     ['settings/skills', '/o/org-1/integrations?tab=skills&workspace=ws-1'],
+    ['settings/mcp', '/o/org-1/integrations?tab=mcps&workspace=ws-1'],
+    [
+      'settings/mcp?mcpServerId=srv-1',
+      '/o/org-1/integrations?tab=mcps&resource=srv-1&workspace=ws-1',
+    ],
   ])('sends /workspace/ws-1/%s to %s', (path, expected) => {
     expect(map(path)).toBe(expected)
   })

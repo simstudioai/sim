@@ -122,6 +122,19 @@ const SETTINGS_REDIRECTS: readonly SettingsRedirect[] = [
     legacy: 'settings/skills',
     target: ({ organizationId, workspaceId }) => skillsUrl(organizationId, workspaceId, null),
   },
+  /** MCP servers live in Connect (docs/platform-brief.md L483); a server link opens that server. */
+  {
+    legacy: 'settings/mcp',
+    target: ({ organizationId, workspaceId }, query) => {
+      const search = new URLSearchParams({ tab: 'mcps' })
+      const server = query.get('mcpServerId')
+      if (server) search.set('resource', server)
+      return withQuery(
+        organizationRoutes(organizationId).integrations,
+        inWorkspace(search, workspaceId)
+      )
+    },
+  },
 ]
 
 function matchSettingsRedirect(segments: readonly string[]) {

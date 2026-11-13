@@ -229,7 +229,7 @@ it('lists only the workspace’s own MCP servers, not those Search manages', asy
     mcpServer('connector', { managedConnectorId: 'granola' }),
   ]
   await render('?tab=mcps')
-  expect(linksIn('Shared').map((url) => url.searchParams.get('mcpServerId'))).toEqual(['own'])
+  expect(linksIn('Shared').map((url) => url.searchParams.get('resource'))).toEqual(['own'])
 })
 
 function buttonNamed(name: string) {
