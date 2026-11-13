@@ -3,9 +3,11 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/icon'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
+import { AddressBar } from '@/app/(product)/_components/chat/panel/address-bar'
 import { OpenPanel } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 import { PanelLauncher } from '@/app/(product)/_components/chat/panel/panel-launcher'
 import { PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
@@ -16,6 +18,7 @@ import {
   referenceOptions,
 } from '@/app/(product)/_components/composer/reference-options'
 import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
+import { canOpenPanelBrowser, openPanelBrowser } from '@/app/(product)/_lib/data/browser-open'
 import { useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useHomeRecents } from '@/app/(product)/_lib/data/home'
 import type { PanelResources } from '@/app/(product)/_lib/data/models/chat-panel'
@@ -60,6 +63,14 @@ interface ResourcePanelsProps {
  * page stays mounted only while its tab is the current one, as a resource's view does; where it is
  * survives in the launcher.
  */
+/** The browser menu's page rows (as `BrowserSession` lists them), unavailable until a page opens. */
+const NEW_PAGE_MENU = [
+  { id: 'find', label: 'Find in page', disabled: true },
+  { id: 'zoom-in', label: 'Zoom in', separatorBefore: true, disabled: true },
+  { id: 'zoom-out', label: 'Zoom out', disabled: true },
+  { id: 'zoom-reset', label: 'Actual size', disabled: true },
+] as const satisfies readonly MenuAction[]
+
 function LiveLauncher({
   options,
   visible,
@@ -81,15 +92,10 @@ function LiveLauncher({
   }, [visible, onOpen])
   const workspaces = options.filter((option) => option.group === 'Workspaces')
   const recents = useHomeRecents(useOrganization(), useViewerId())
-  return (
+  const recentItems = recents.state.status === 'ready' ? recents.state.items : []
+  const launcher = (
     <PanelLauncher
-      recents={
-        <RecentItems
-          label='Recents'
-          items={recents.state.status === 'ready' ? recents.state.items : []}
-          onRemove={recents.remove}
-        />
-      }
+      recents={<RecentItems label='Recents' items={recentItems} onRemove={recents.remove} />}
       workspaces={workspaces.map((option) => ({ id: option.id, name: option.name }))}
       page={(workspaceId, href, onNavigate) =>
         selected && (
@@ -101,6 +107,27 @@ function LiveLauncher({
         desktop && canOpenPanelTerminal() ? () => openPanelTerminal(desktopScopeId) : undefined
       }
     />
+  )
+  if (!desktop || !canOpenPanelBrowser()) return launcher
+  // On desktop a new tab is the browser's new page (L533–545): its bar on top, with no page yet to
+  // step through, and what it opens becomes a browser tab beside it.
+  return (
+    <>
+      <div className={styles.browserTools}>
+        <Button label='Previous browser page' iconLeft='I093' disabled />
+        <div className={styles.forward}>
+          <Button label='Next browser page' iconLeft='I093' disabled />
+        </div>
+        <Button label='Reload page' iconLeft='I065' disabled />
+        <AddressBar
+          address=''
+          links={recentItems.flatMap((item) => (item.href ? [item.href] : []))}
+          onVisit={(address) => openPanelBrowser(desktopScopeId, address)}
+        />
+        <Menu label='Browser menu' icon='I108' align='end' actions={NEW_PAGE_MENU} />
+      </div>
+      {launcher}
+    </>
   )
 }
 

@@ -174,10 +174,17 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
       'customer-operations'
     )
     await panel.getByRole('button', { name: 'New panel tab' }).click()
+    // A desktop tab opens on the browser's new page: its address bar suggests the links the panel
+    // knows as you type, and Escape closes them without leaving the page (L545).
+    const address = panel.getByRole('textbox', { name: 'Browser address' })
+    await address.fill('lin')
+    await expect(page.getByRole('option', { name: 'linear.app/homepage' })).toBeVisible()
+    await address.press('Escape')
+    await expect(page.getByRole('option', { name: 'linear.app/homepage' })).toBeHidden()
+    await address.fill('')
     await panel.getByRole('button', { name: 'Linear', exact: true }).click()
     await panel.getByRole('button', { name: 'Browser actions' }).click()
-    await page.getByRole('menuitem', { name: /Zoom/ }).hover()
-    await page.getByRole('menuitemradio', { name: '125%' }).click()
+    await page.getByRole('menuitem', { name: 'Zoom in' }).click()
     const image = panel.getByRole('img', { name: 'Linear homepage' })
     await expect(image).toBeVisible()
     await expect

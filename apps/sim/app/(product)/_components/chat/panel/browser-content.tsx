@@ -14,18 +14,24 @@ interface BrowserContentProps {
   children: ReactNode
   website?: PanelData['website']
   initialAddress?: string
+  /** The panel's recent website addresses, which the address bar suggests. */
+  recentLinks: readonly string[]
   showTools: boolean
 }
+
+/** The page zoom steps, as a browser's zoom in and out move through them. */
+const ZOOM_STEPS = [75, 100, 125, 150, 200] as const
 
 export function BrowserContent({
   children,
   website,
   initialAddress,
+  recentLinks,
   showTools,
 }: BrowserContentProps) {
   const [history, setHistory] = useState(initialAddress ? ['', initialAddress] : [''])
   const [index, setIndex] = useState(initialAddress ? 1 : 0)
-  const [zoom, setZoom] = useState(100)
+  const [zoom, setZoom] = useState<(typeof ZOOM_STEPS)[number]>(100)
   const [tool, setTool] = useState<'find' | 'downloads' | null>(null)
   const [query, setQuery] = useState('')
   const { copied, copy } = useClipboard()
@@ -33,18 +39,11 @@ export function BrowserContent({
   const zoomViewport = useScrollEdges<HTMLDivElement>('horizontal')
   const address = history[index]
   const links = [
-    ...new Set([...history].reverse().concat(website ? [website.address] : [])),
+    ...new Set([...[...history].reverse(), ...recentLinks, ...(website ? [website.address] : [])]),
   ].filter(Boolean)
+  const step = ZOOM_STEPS.indexOf(zoom)
   const sample =
     website && address.replace(/^https?:\/\//i, '').replace(/\/$/, '') === website.address
-  function zoomRow(percent: number) {
-    return {
-      id: `zoom-${percent}`,
-      label: `${percent}%`,
-      checked: zoom === percent,
-      onSelect: () => setZoom(percent),
-    }
-  }
   function visit(value: string) {
     if (value === address) return
     setHistory([...history.slice(0, index + 1), value])
@@ -90,15 +89,28 @@ export function BrowserContent({
             { id: 'open', label: 'Open in default browser', icon: 'I030', disabled: true },
             {
               id: 'find',
-              label: 'Find on page',
+              label: 'Find in page',
               icon: 'I089',
               onSelect: () => setTool(tool === 'find' ? null : 'find'),
             },
             {
-              id: 'zoom',
-              label: `Zoom ${zoom}%`,
-              icon: 'I089',
-              children: [zoomRow(75), zoomRow(100), zoomRow(125), zoomRow(150), zoomRow(200)],
+              id: 'zoom-in',
+              label: 'Zoom in',
+              separatorBefore: true,
+              disabled: !address || step === ZOOM_STEPS.length - 1,
+              onSelect: () => setZoom(ZOOM_STEPS[step + 1] ?? zoom),
+            },
+            {
+              id: 'zoom-out',
+              label: 'Zoom out',
+              disabled: !address || step === 0,
+              onSelect: () => setZoom(ZOOM_STEPS[step - 1] ?? zoom),
+            },
+            {
+              id: 'zoom-reset',
+              label: 'Actual size',
+              disabled: !address || zoom === 100,
+              onSelect: () => setZoom(100),
             },
             {
               id: 'downloads',
@@ -114,7 +126,7 @@ export function BrowserContent({
         <div className={styles.tool} data-type='T067'>
           {tool === 'find' ? (
             <>
-              <SearchField label='Find on page' onValueChange={setQuery} />
+              <SearchField label='Find in page' onValueChange={setQuery} />
               {query && (
                 <output>
                   {sample && website.name.toLowerCase().includes(query.toLowerCase())

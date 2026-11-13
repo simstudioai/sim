@@ -95,6 +95,9 @@ export function PanelContent({
         showTools={desktop}
         website={data?.website}
         initialAddress={resource?.address}
+        recentLinks={recents.flatMap((item) =>
+          item.destination === 'website' && item.address ? [item.address] : []
+        )}
       >
         {contents}
       </BrowserContent>
