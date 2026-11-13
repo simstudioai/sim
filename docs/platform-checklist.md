@@ -171,7 +171,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Desktop: only the necessary differences; styling shared (L27)
 - [x] /platform folded into the app (L29)
 - [x] Landing content archived and removed (L29)
-- [ ] Next.js best practice across `apps/sim` (L31)
+- [x] Next.js best practice across `apps/sim` (L31): App Router only, Server Component pages and layouts, no effect fetching, no loading.tsx skeletons, metadata on rendering pages
 - [x] Enterprise license and key, ee@sim.ai (L33–41)
 - [~] Settings › Sim Chat API key and docs (L43)
 - [x] auth-migration, dist, emails, enrichments, scripts, .env.example audited (L45–51)
