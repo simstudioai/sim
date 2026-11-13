@@ -7,37 +7,38 @@
 .field {
   position: relative;
 }
+/* The draft is set like a button's label: base text, regular weight, text ink (L289). The mirror
+ * draws the same text with marks, so both must share every metric or the caret drifts. */
 .composerInput,
 .mirror {
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
-  padding: 0 var(--spacing-4);
+  padding: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--ui-ink);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
+/* Two lines are always reserved (docs/platform-plan.md: the composer is two lines tall). */
 .composerInput {
   position: relative;
-  min-block-size: var(--spacing-48);
+  min-block-size: calc(2 * var(--leading-base));
   border: 0;
   background: transparent;
   field-sizing: content;
   overflow: hidden;
 }
-.composerInput[data-density="compact"] {
-  min-block-size: var(--spacing-40);
-}
 .composerInput[data-marked] {
   color: transparent;
-  caret-color: var(--ui-ink);
+  caret-color: var(--color-text);
 }
 .composerInput[data-marked]::selection {
   color: transparent;
   background-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
 .composerInput::placeholder {
-  color: var(--ui-muted);
+  color: var(--color-text-muted);
   opacity: 1;
 }
 .mirror {
@@ -50,8 +51,9 @@
 .hidden {
   visibility: hidden;
 }
+/* A reference tag reads in Sim blue at the draft's own weight, so it never shifts the caret (L305). */
 .mark {
-  color: var(--ui-secondary);
+  color: var(--color-accent);
 }
 .trigger {
   position: relative;

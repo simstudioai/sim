@@ -97,9 +97,8 @@ export async function chatChecks() {
       await page.goto(url(org.searchChat(MEMBER_CHATS.assistant.id)))
       await expect(modeRadio(page, 'Assistant')).toBeChecked()
       await expect(composer(page)).toHaveAttribute('placeholder', 'Ask a follow-up…')
-      // The Assistant takes images only: its attach button says so, and it offers no skills.
-      await expect(page.getByRole('button', { name: 'Attach image', exact: true })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Attach file', exact: true })).toHaveCount(0)
+      // The Assistant offers no skills; images still attach through the + menu.
+      await expect(page.getByRole('button', { name: 'Add attachment', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Skills', exact: true })).toHaveCount(0)
     })
   })

@@ -168,6 +168,8 @@ export function ResourceMenu({
     <ActionMenu
       label={label}
       icon='I074'
+      triggerSize='default'
+      triggerShape='round'
       actions={actions}
       search={{
         label: 'Search resources',

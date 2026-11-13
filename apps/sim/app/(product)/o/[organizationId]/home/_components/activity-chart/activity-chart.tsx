@@ -8,6 +8,7 @@ import { usePlotInspection } from '@sim/emcn/chart/use-plot-inspection'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
+import { Widget } from '@sim/emcn/widget'
 import type { ActivityPoint, HomeActivityState } from '@/app/(product)/_lib/shared/home'
 import { DAY_MS, formatCalendarDate } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/activity-chart/activity-chart.module.css'
@@ -43,7 +44,7 @@ function ActivitySeries({ title, points, initialPoint }: ActivitySeriesProps) {
   )
   return (
     <div className={styles.grid}>
-      <div aria-hidden='true' className={styles.scale} data-type='T034'>
+      <div aria-hidden='true' className={styles.scale}>
         {[peak, peak / 2, 0].map((n) => (
           <span key={n}>{chartTick(n)}</span>
         ))}
@@ -77,7 +78,7 @@ function ActivitySeries({ title, points, initialPoint }: ActivitySeriesProps) {
           </div>
         )}
       </div>
-      <ul className={styles.ticks} aria-label='Chart periods' data-type='T034'>
+      <ul className={styles.ticks} aria-label='Chart periods'>
         {labels.map((label) => (
           <li ref={tickEdges} key={label.date}>
             {formatCalendarDate(label.date)}
@@ -116,41 +117,33 @@ export function HomeActivityChart({
 }: HomeActivityChartProps) {
   const [range, setRange] = useState(RANGE_LABELS[0])
   if (hidden || state.status === 'hidden') return null
-  const ready = state.status === 'ready'
   const days = WINDOW_DAYS[RANGE_LABELS.indexOf(range)]
-  const points = ready ? calendarWindow(state.points, days) : []
+  // A chart with nothing to count yet, loading included, reads 0 (docs/platform-brief.md L339).
+  const points = state.status === 'ready' ? calendarWindow(state.points, days) : []
   const total = points.reduce((sum, point) => sum + point.value, 0)
   return (
-    <section className={styles.chart} aria-label={title}>
-      <header className={styles.header}>
-        <div className={styles.heading}>
-          <h2 data-type='T042'>{title}</h2>
-          {ready && (
-            <span className={styles.total} data-type='T076'>
-              {chartNumber.format(total)}
-            </span>
-          )}
-        </div>
-        {ready && (
-          <ChoiceMenu
-            label='Range'
-            options={RANGE_LABELS}
-            value={range}
-            defaultOpen={initiallyOpen}
-            onValueChange={setRange}
-          />
-        )}
-      </header>
-      {state.status === 'error' && (
+    <Widget
+      label={title}
+      figure={chartNumber.format(total)}
+      action={
+        <ChoiceMenu
+          label='Range'
+          options={RANGE_LABELS}
+          value={range}
+          defaultOpen={initiallyOpen}
+          onValueChange={setRange}
+        />
+      }
+    >
+      {state.status === 'error' ? (
         <FailureNotice
           message='This chart could not load.'
           retrying={state.retrying}
           onRetry={onRetry}
         />
-      )}
-      {ready && (
+      ) : (
         <ActivitySeries key={range} title={title} points={points} initialPoint={initialPoint} />
       )}
-    </section>
+    </Widget>
   )
 }

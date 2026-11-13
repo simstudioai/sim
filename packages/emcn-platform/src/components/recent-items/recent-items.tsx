@@ -1,17 +1,12 @@
-import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ControlRow } from '@sim/emcn/button/control-row'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
-import { ScrollArea } from '@sim/emcn/scroll-area'
-import Link from 'next/link'
-import styles from '#platform/components/recent-items/recent-items.module.css'
+import { Section } from '@sim/emcn/section'
 
 export interface RecentItem {
   id: string
   label: string
+  /** A source without its own mark shows the globe (docs/platform-brief.md L315). */
   icon?: IconName
-  /** A mark the caller draws, for one no icon name can express. */
-  leading?: ReactNode
   /** An external link opens independently of the current workspace. */
   href?: string
 }
@@ -19,50 +14,30 @@ export interface RecentItem {
 interface RecentItemsProps {
   label: string
   title?: string
+  /** Opens an item in place, such as the chat panel; without it an item follows its `href`. */
   onSelect?: (id: string) => void
   onRemove?: (id: string) => void
   items: readonly RecentItem[]
 }
 
+/**
+ * Recents (L311–317): a section whose items scroll horizontally as wrap buttons. Hovering an
+ * item's icon turns it into the × that removes it.
+ */
 export function RecentItems({ label, title = label, items, onSelect, onRemove }: RecentItemsProps) {
   return (
-    <section className={styles.recents}>
-      <h3 className={styles.heading} data-type='T067'>
-        {title}
-      </h3>
-      <ScrollArea axis='horizontal' label={label}>
-        <ul className={styles.recentLane} aria-label={label}>
-          {items.map((item) => (
-            <li key={item.id}>
-              <ControlRow
-                label={item.label}
-                icon={item.icon}
-                leading={item.leading}
-                actionSide={item.icon || item.leading ? 'start' : 'end'}
-                render={
-                  item.href ? (
-                    <Link href={item.href} target='_blank' rel='noopener noreferrer' />
-                  ) : onSelect ? (
-                    <button type='button' onClick={() => onSelect(item.id)} />
-                  ) : (
-                    <span />
-                  )
-                }
-                action={
-                  onRemove && (
-                    <Button
-                      iconLeft='I105'
-                      size='sm'
-                      label={`Remove ${item.label} from recents`}
-                      onClick={() => onRemove(item.id)}
-                    />
-                  )
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      </ScrollArea>
-    </section>
+    <Section label={title} layout='row' empty='No recents yet'>
+      {items.map((item) => (
+        <Button
+          key={item.id}
+          iconLeft={item.icon ?? 'I041'}
+          href={onSelect ? undefined : item.href}
+          onClick={onSelect ? () => onSelect(item.id) : undefined}
+          onRemove={onRemove && (() => onRemove(item.id))}
+        >
+          {item.label}
+        </Button>
+      ))}
+    </Section>
   )
 }

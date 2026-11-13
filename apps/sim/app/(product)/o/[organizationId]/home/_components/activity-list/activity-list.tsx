@@ -4,7 +4,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { FailureNotice } from '@sim/emcn/status'
-import { HomeSection } from '@/app/(product)/_components/home-section/home-section'
+import { Widget } from '@sim/emcn/widget'
 import type { AttentionItem, EmailItem } from '@/app/(product)/_lib/data/models/home'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -15,7 +15,6 @@ import styles from '@/app/(product)/o/[organizationId]/home/_components/activity
 
 interface EmailListProps {
   items: readonly EmailItem[]
-  asOf: number
   onOpen: (mail: EmailItem) => void
 }
 
@@ -23,7 +22,8 @@ function relativeTime(at: number | undefined, asOf: number) {
   return at === undefined ? undefined : formatRelativeTime(at, asOf)
 }
 
-export function EmailList({ items, asOf, onOpen }: EmailListProps) {
+/** Selectable email rows with nothing on their right (docs/platform-brief.md L347–351). */
+export function EmailList({ items, onOpen }: EmailListProps) {
   if (!items.length) return <EmptyState title='No email yet' />
   return (
     <div className={styles.viewport}>
@@ -37,7 +37,6 @@ export function EmailList({ items, asOf, onOpen }: EmailListProps) {
               count={mail.count}
               detailLead={mail.subject}
               detail={mail.excerpt}
-              textMetadata={relativeTime(mail.receivedAt, asOf)}
               onOpen={() => onOpen(mail)}
             />
           ))}
@@ -79,7 +78,7 @@ interface AttentionListProps {
 
 export function AttentionList({ state, asOf, onRetry }: AttentionListProps) {
   return (
-    <HomeSection title='Needs your attention'>
+    <Widget label='Needs your attention'>
       {state.status === 'error' && (
         <FailureNotice message='This could not load.' retrying={state.retrying} onRetry={onRetry} />
       )}
@@ -112,6 +111,6 @@ export function AttentionList({ state, asOf, onRetry }: AttentionListProps) {
           )}
         </>
       )}
-    </HomeSection>
+    </Widget>
   )
 }

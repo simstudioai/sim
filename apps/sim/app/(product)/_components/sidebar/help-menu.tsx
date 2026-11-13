@@ -36,7 +36,6 @@ export function HelpMenu({ help = SESSION_HELP }: HelpMenuProps) {
                 label: 'Sim for macOS',
                 icon: 'I113',
                 accent: true,
-                trailingIcon: 'I030',
                 onSelect: () => openLinkInNewTab(downloadUrl),
               },
             ],
@@ -47,7 +46,6 @@ export function HelpMenu({ help = SESSION_HELP }: HelpMenuProps) {
       id: 'documentation',
       label: 'Documentation',
       icon: 'I082',
-      trailingIcon: 'I030',
       onSelect: () => {
         help.onDocumentationOpened?.()
         openLinkInNewTab(help.documentationUrl)

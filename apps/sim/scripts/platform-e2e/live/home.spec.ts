@@ -173,12 +173,18 @@ test.describe('Home for the seeded administrator', () => {
     await expect(page.getByText('Here is what I found about Vendor renewals.')).toBeVisible()
   })
 
-  test('Search mode drops the activity chart and offers Search’s Get started', async ({ page }) => {
+  test('Search mode charts the viewer’s Searches in the activity chart’s place', async ({
+    page,
+  }) => {
     await signInAsAdmin(page, liveRoute('/home'))
     await expect(page.getByRole('region', { name: 'Tasks run', exact: true })).toBeVisible()
+    const activity = await page.request.get(
+      `/api/organizations/${organizationId()}/search/activity?startDate=2026-11-01&endDate=2026-11-07&timezone=UTC`
+    )
+    expect(activity.status()).toBe(200)
     await page.getByRole('radio', { name: 'Search' }).click()
+    await expect(page.getByRole('region', { name: 'Searches', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Tasks run', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'Searches', exact: true })).toHaveCount(0)
   })
 
   test('connecting Gmail starts the provider’s real authorization', async ({ page, context }) => {

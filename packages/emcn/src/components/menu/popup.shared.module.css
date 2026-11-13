@@ -8,6 +8,7 @@
   inline-size: min(var(--anchor-width), var(--available-width));
 }
 
+/* The popup surface; its glass comes from `data-material`. Items stack `--gap-item` apart (L245). */
 .popup {
   display: flex;
   flex-direction: column;
@@ -16,9 +17,10 @@
   max-block-size: var(--available-height);
   padding: var(--ui-popup-padding);
   overflow: hidden;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-menu-shared);
-  color: var(--ui-ink);
+  gap: var(--gap-item);
+  border: var(--stroke-border) solid var(--color-border);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
 }
 
 .list {
@@ -27,23 +29,30 @@
   overscroll-behavior: contain;
 }
 
+/* A menu section's header, spaced like a Section's: `--gap-heading` above its first item (L271). */
 .heading {
   display: flex;
   align-items: center;
-  min-block-size: var(--spacing-28);
-  padding-inline: var(--ui-row-inset);
-  color: var(--ui-secondary);
+  block-size: var(--leading-sm);
+  margin-block: var(--gap-item) calc(var(--gap-heading) - var(--gap-item));
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
 
+/* A menu item is a default button: its height, inset, gap, radius, type and hover (L125, L295). */
 .item {
   display: flex;
   align-items: center;
   inline-size: 100%;
-  min-block-size: var(--spacing-app-chip);
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  gap: var(--ui-row-gap);
-  border-radius: var(--ui-control-radius);
-  color: var(--ui-ink);
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   cursor: pointer;
   text-align: start;
 }
@@ -52,7 +61,7 @@
     [data-highlighted],
     :hover:not([role="option"])
   ) {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 
 .item:is(:disabled, [data-disabled], [aria-disabled="true"]) {
@@ -70,13 +79,14 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: var(--spacing-app-icon);
-  block-size: var(--spacing-app-icon);
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 
+/* Groups are told apart by space alone: one more item gap. */
 .separator {
   flex: none;
-  block-size: var(--ui-list-gap);
+  block-size: var(--gap-item);
   border: 0;
 }
 

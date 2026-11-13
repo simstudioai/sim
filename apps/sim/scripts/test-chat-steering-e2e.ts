@@ -1562,7 +1562,8 @@ const scenarios: Scenario[] = [
 
 async function attachFile(page: Page, filename: string, content: string) {
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Attach file', exact: true }).click()
+  await page.getByRole('button', { name: 'Add attachment', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Upload files', exact: true }).click()
   await (await chooser).setFiles({
     name: filename,
     mimeType: 'text/plain',

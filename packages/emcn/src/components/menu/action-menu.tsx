@@ -88,6 +88,8 @@ interface TriggeredMenuProps {
   search?: { label: string; value: string; onValueChange: (value: string) => void }
   triggerSize?: ButtonSize
   triggerVariant?: 'default' | 'outline'
+  /** A round trigger, for a control that sits among the composer's round buttons (L309). */
+  triggerShape?: 'round'
   /** A short visible trigger, such as a count, which `label` then names for assistive technology. */
   triggerText?: string
   children?: never
@@ -110,6 +112,7 @@ export function ActionMenu(props: ActionMenuProps | TriggeredMenuProps) {
         search={props.search}
         triggerSize={props.triggerSize}
         triggerVariant={props.triggerVariant}
+        triggerShape={props.triggerShape}
         triggerText={props.triggerText}
       />
     )
@@ -125,7 +128,7 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
     <Fragment key={action.id}>
       {action.separatorBefore && <Menu.Separator className={styles.separator} />}
       {action.headingBefore && (
-        <div className={popup.heading} role='presentation' data-type='T052'>
+        <div className={popup.heading} role='presentation'>
           {action.headingBefore}
         </div>
       )}
@@ -171,13 +174,20 @@ function TriggeredMenu({
   search,
   triggerSize = 'sm',
   triggerVariant = 'default',
+  triggerShape,
   triggerText,
 }: TriggeredMenuProps) {
   const { trigger, container, opener } = usePopoverContainer()
   const empty = typeof actions !== 'function' && !actions.length && !search
   const control = icon ? (
     <ButtonSlot.Provider value={{ render: <Menu.Trigger ref={trigger} /> }}>
-      <Button size={triggerSize} label={label} iconLeft={icon} disabled={disabled || empty} />
+      <Button
+        size={triggerSize}
+        shape={triggerShape}
+        label={label}
+        iconLeft={icon}
+        disabled={disabled || empty}
+      />
     </ButtonSlot.Provider>
   ) : (
     <ButtonSlot.Provider
@@ -217,11 +227,7 @@ function TriggeredMenu({
         align={align}
         searchLabel={search?.label}
       >
-        {heading && (
-          <div className={popup.heading} data-type='T052'>
-            {heading}
-          </div>
-        )}
+        {heading && <div className={popup.heading}>{heading}</div>}
         <MenuActionRows actions={actions} />
       </ActionMenuPopup>
     </Menu.Root>
@@ -408,9 +414,7 @@ export function ActionMenuPopup({
                       />
                     }
                   />
-                  <Menu.Empty className={popup.heading} data-type='T052'>
-                    No matches
-                  </Menu.Empty>
+                  <Menu.Empty className={popup.heading}>No matches</Menu.Empty>
                 </>
               )}
               <Menu.List ref={scrollEdges} className={popup.list} aria-label={label}>
@@ -441,7 +445,6 @@ export function SubmenuItem({ label, icon, children, detail }: SubmenuItemProps)
         nativeButton
         className={styles.menuItem}
         label={label}
-        data-type='T060'
       >
         {icon && <Icon name={icon} />}
         <span className={popup.label}>{label}</span>
@@ -557,7 +560,6 @@ export function MenuItem({
   const choice = value !== undefined || selected !== undefined
   const active =
     checked ?? (inline?.value === undefined ? selected : inline.value === (value ?? label))
-  const type = 'T060'
   function explain(item: ReactElement) {
     return disabled && disabledReason ? <Tooltip label={disabledReason}>{item}</Tooltip> : item
   }
@@ -588,7 +590,6 @@ export function MenuItem({
           render={<Link href={href} />}
           className={styles.menuItem}
           label={label}
-          data-type={type}
           closeOnClick
         >
           {content}
@@ -602,7 +603,6 @@ export function MenuItem({
           onClick={onSelect}
           label={label}
           className={styles.menuItem}
-          data-type={type}
         >
           {content}
           <Menu.CheckboxItemIndicator className={popup.indicator}>
@@ -620,7 +620,6 @@ export function MenuItem({
           label={label}
           className={styles.menuItem}
           data-option={value !== undefined || undefined}
-          data-type={type}
         >
           {content}
           <Menu.RadioItemIndicator className={popup.indicator}>
@@ -635,7 +634,6 @@ export function MenuItem({
         disabled={disabled}
         className={styles.menuItem}
         label={label}
-        data-type={type}
         onClick={onSelect}
       >
         {content}
@@ -662,7 +660,6 @@ export function MenuItem({
         data-accent={accent || undefined}
         disabled={disabled}
         aria-pressed={checked !== undefined || choice ? Boolean(active) : undefined}
-        data-type={type}
         onClick={choose}
       >
         {row}
@@ -674,7 +671,6 @@ export function MenuItem({
       data-accent={accent || undefined}
       disabled={disabled}
       className={styles.menuItem}
-      data-type={type}
       data-option={value !== undefined || undefined}
       role={checked !== undefined ? 'menuitemcheckbox' : choice ? 'menuitemradio' : 'menuitem'}
       aria-checked={choice || checked !== undefined ? Boolean(active) : undefined}
@@ -770,9 +766,7 @@ export function VisibilityMenu({ label, options, onChange }: VisibilityMenuProps
   const [choices, setChoices] = useState<Readonly<Record<string, boolean>>>({})
   return (
     <MenuSurface label={label} layout='visibility'>
-      <div className={popup.heading} data-type='T052'>
-        {label}
-      </div>
+      <div className={popup.heading}>{label}</div>
       {options.map((option) => {
         const checked = choices[option.id] ?? option.visible
         return (

@@ -1,0 +1,84 @@
+/* Every value is a registry token (styles/system.css). */
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  max-block-size: var(--size-widget);
+  gap: var(--gap-heading);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+}
+
+/* Title over figure, `--gap-text` apart (L231). */
+.heading {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--gap-text);
+}
+.title,
+.figure,
+.prompt {
+  margin: 0;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-block-size: var(--size-control);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+.icon > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.figure {
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-xl) / var(--leading-xl) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* The action sits on the title line; its button overhangs the line rather than adding height. */
+.action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--size-control);
+}
+
+/* Centered on both axes, its rows and columns the same gap apart (L325). */
+.connect {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--size-widget);
+  gap: var(--gap-heading);
+  padding: var(--padding-control);
+  text-align: center;
+}
+.prompt {
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap-heading);
+}

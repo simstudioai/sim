@@ -108,13 +108,11 @@ export function PanelContent({
               leading={<Icon name='I107' />}
               title='Terminal'
               detail='Run commands in this session'
-              showChevron={false}
               onOpen={() => onVisit('terminal')}
             />
             <ActivityRow
               title='Workspaces'
               detail='Open a workspace'
-              showChevron={false}
               onOpen={() => onVisit('workspaces')}
             />
           </ul>

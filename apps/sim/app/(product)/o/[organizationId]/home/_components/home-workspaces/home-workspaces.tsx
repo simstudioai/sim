@@ -5,7 +5,7 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { FailureNotice, Spinner } from '@sim/emcn/status'
-import { HomeSection } from '@/app/(product)/_components/home-section/home-section'
+import { Widget } from '@sim/emcn/widget'
 import type { HomeListState, HomeWorkspaceItem } from '@/app/(product)/_lib/shared/home'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/home-workspaces/home-workspaces.module.css'
@@ -31,7 +31,7 @@ export function HomeWorkspaces({ state, asOf, onRetry }: HomeWorkspacesProps) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   if (state.status === 'ready' && state.items.length === 0) return null
   return (
-    <HomeSection title='Workspaces'>
+    <Widget label='Workspaces'>
       {state.status === 'error' && (
         <FailureNotice
           message='Workspaces could not load.'
@@ -80,6 +80,6 @@ export function HomeWorkspaces({ state, asOf, onRetry }: HomeWorkspacesProps) {
           </div>
         </>
       )}
-    </HomeSection>
+    </Widget>
   )
 }

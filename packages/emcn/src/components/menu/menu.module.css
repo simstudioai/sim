@@ -6,20 +6,12 @@
   align-items: center;
 }
 
+/* Every menu has one width (L203); a long label wraps rather than widening it. */
 .menu {
   composes: popup from "./popup.shared.module.css";
-  inline-size: var(--menu-action-width);
-}
-/* A command menu keeps every label on one line, growing past its resting width up to the space available. */
-.menu:not([data-menu], [data-searchable]):not(:has(.menuItem[data-option])) {
-  inline-size: max-content;
-  min-inline-size: var(--menu-action-width);
-}
-.menu:not([data-menu]):has(.menuItem[data-option]) {
-  inline-size: var(--menu-choice-width);
+  inline-size: var(--size-menu);
 }
 .menu[data-searchable] {
-  inline-size: var(--menu-search-width);
   max-block-size: min(var(--available-height), var(--container-440));
 }
 .menu[data-searchable] .hint {
@@ -45,7 +37,7 @@
 .menuItem[data-popup-open]:not(:disabled, [data-disabled], [aria-disabled="true"]),
 .menu[data-navigating]
   .menuItem[tabindex="0"]:not(:disabled, [data-disabled], [aria-disabled="true"]) {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 .trailing {
   display: inline-flex;

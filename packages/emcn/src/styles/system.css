@@ -39,13 +39,18 @@
   --font-weight-regular: 450; /* the default for everything (L113) */
   --font-weight-medium: 500; /* headers (L225) */
 
-  /* Sizes — controls, icons and the dialog. */
+  /* Sizes — controls and icons. */
   --size-control-sm: 1.75rem; /* small buttons: section header actions, command palette footer (L137, L157) */
   --size-control: 1.875rem; /* every default button and row (L121) */
   --size-control-lg: 2.25rem; /* command palette search (L155) */
   --size-icon: 1rem;
   --size-icon-sm: 0.875rem;
+
+  /* Layout — fixed measures of whole surfaces. */
   --size-dialog: 35rem; /* every dialog's width */
+  --size-widget: 20rem; /* a Home widget's height limit; its list scrolls beyond it */
+  --size-page: 81rem; /* a reading page's widest text column */
+  --size-menu: 13.75rem; /* every menu's one width (L203) */
 
   /* Strokes. */
   --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */

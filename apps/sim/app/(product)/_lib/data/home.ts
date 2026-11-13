@@ -67,6 +67,7 @@ import {
   useOrganizationHomeEmail,
   useOrganizationHomeWorkspaceActivity,
 } from '@/hooks/queries/organization-home'
+import { useSearchActivity } from '@/hooks/queries/search-activity'
 import { useRemoveSearchHistorySource, useSearchHistory } from '@/hooks/queries/search-history'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useOrderedWorkspacesQuery } from '@/hooks/queries/workspace'
@@ -248,6 +249,35 @@ function useHomeActivity(
     return { state: { status: 'hidden' }, retry }
   if (summary.data) return { state: { status: 'ready', points: toTaskPoints(summary.data) }, retry }
   return { state: withoutResult(summary), retry }
+}
+
+/** Searches: the viewer's own, across the channels Sim Search records, behind Search's own gate. */
+function useHomeSearches(
+  organization: PlatformOrganization,
+  userId: string | undefined,
+  today: string,
+  timeZone: string,
+  hidden: boolean
+): { state: HomeActivityState; retry: () => void } {
+  const allowed = organization.searchAccess.memberScoped
+  const activity = useSearchActivity(
+    organization.organization.id,
+    userId,
+    { startDate: addCalendarDays(today, 1 - ACTIVITY_DAYS), endDate: today, timezone: timeZone },
+    { enabled: allowed && !hidden }
+  )
+  const retry = () => void activity.refetch()
+  if (!allowed || (activity.error && isRefusal(activity.error)))
+    return { state: { status: 'hidden' }, retry }
+  if (activity.data)
+    return {
+      state: {
+        status: 'ready',
+        points: activity.data.series.map(({ date, searches }) => ({ date, value: searches })),
+      },
+      retry,
+    }
+  return { state: withoutResult(activity), retry }
 }
 
 /**
@@ -459,6 +489,13 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
     timeZone,
     hiddenWidgets.includes('Activity')
   )
+  const searches = useHomeSearches(
+    organization,
+    session?.user?.id,
+    today,
+    timeZone,
+    hiddenWidgets.includes('Activity')
+  )
   const workspaces = useHomeWorkspaces(
     organizationId,
     !preview || hiddenWidgets.includes('Workspaces')
@@ -480,8 +517,8 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
       greeting: hydrated ? greetingAt(nowMs, timeZone) : '',
       firstName: firstNameOf(session?.user),
       attention: preview ? (hydrated ? attention.state : { status: 'loading' }) : undefined,
-      /** Search has no daily count anywhere to read, so its chart is hidden rather than estimated. */
-      activity: { Build: activity.state, Search: { status: 'hidden' } },
+      /** Build counts the organization's runs; Search counts the viewer's own searches. */
+      activity: { Build: activity.state, Search: searches.state },
       email: email.state,
       calendar: calendar.state,
       workspaces: preview ? workspaces.state : undefined,
@@ -498,7 +535,11 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
       },
       returnToToday: () => showDay(null),
       retryAttention: attention.retry,
-      retryActivity: activity.retry,
+      /** One chart shows either metric, so its Retry rereads whichever of the two failed. */
+      retryActivity: () => {
+        if (activity.state.status === 'error') activity.retry()
+        if (searches.state.status === 'error') searches.retry()
+      },
       retryWorkspaces: workspaces.retry,
       retryRecents: recents.retry,
       removeRecent: recents.remove,

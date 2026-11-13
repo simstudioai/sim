@@ -28,7 +28,6 @@
     "#platform/components/page-column/page-column": "./src/components/page-column/page-column.tsx",
     "#platform/components/page-column/page-column.module.css": "./src/components/page-column/page-column.module.css",
     "#platform/components/recent-items/recent-items": "./src/components/recent-items/recent-items.tsx",
-    "#platform/components/recent-items/recent-items.module.css": "./src/components/recent-items/recent-items.module.css",
     "#platform/components/surface/platform-surface": "./src/components/surface/platform-surface.tsx",
     "#platform/components/workspace-fields/workspace-fields": "./src/components/workspace-fields/workspace-fields.tsx",
     "#platform/components/workspace-fields/workspace-fields.module.css": "./src/components/workspace-fields/workspace-fields.module.css",

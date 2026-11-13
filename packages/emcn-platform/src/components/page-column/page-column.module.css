@@ -1,14 +1,13 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): one fixed page-x gutter, no breakpoints (L253–257). */
 .column {
   box-sizing: border-box;
   min-inline-size: 0;
-  inline-size: min(
-    var(--ui-page-max-size, 81rem),
-    calc(100% - 2 * var(--ui-page-inline-gutter, clamp(1rem, 4%, 3rem)))
-  );
+  inline-size: min(var(--size-page), calc(100% - 2 * var(--padding-page-inline)));
   margin-inline: auto;
 }
 
+/* A row's hover surface extends `--padding-control` past the text edge on both sides. */
 .overflow {
   min-inline-size: 0;
-  margin-inline: calc(-1 * var(--ui-row-inset, 0.5rem));
+  margin-inline: calc(-1 * var(--padding-control));
 }

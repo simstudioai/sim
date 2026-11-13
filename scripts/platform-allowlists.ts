@@ -14,8 +14,6 @@ function granted(reason: string, entries: readonly string[]): ReasonedAllowlist 
   return Object.fromEntries(entries.map((entry) => [entry, reason]))
 }
 
-const system = '../../packages/emcn-platform/src/'
-
 /**
  * Variants that carry no Paper key, by `Owner.prop=value`, with the reason each stands without one.
  * Every other variant names at least one reachable Paper key; a new code-first variant states its
@@ -34,6 +32,10 @@ const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
     'An avatar set in a line of text; a frozen EMCN variant its design owner keeps without a Paper key',
   'Avatar.size=row':
     "A row's leading avatar; a frozen EMCN variant its design owner keeps without a Paper key",
+  'Section.layout=list':
+    "The sidebar's stacked Workspaces and Chats (docs/platform-brief.md L133–137); the brief defines it, Paper has no key",
+  'Section.layout=row':
+    "Home's horizontally scrolling Recents (docs/platform-brief.md L313); the brief defines it, Paper has no key",
   'SearchField.variant=quiet':
     'The borderless toolbar search with its focus underline; a frozen EMCN variant its design owner keeps without a Paper key',
   'TextArea.defaultSize=regular':
@@ -188,12 +190,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
 }
 
 /** Frames that size a composer docked between surfaces, where foundation tokens do not reach. */
-const FRAMES_OUTSIDE_SURFACE: ReasonedAllowlist = {
-  [`${ORGANIZATION_ROUTES}home/_components/home-dashboard/home-dashboard.module.css`]:
-    "Home's dashboard frame sizes the composer it hosts",
-  [`${system}components/page-column/page-column.module.css`]:
-    'The page column measures the composer docked beneath it',
-}
+const FRAMES_OUTSIDE_SURFACE: ReasonedAllowlist = {}
 /** Row bleeds (`page-overflow`) a `PageOverflow` wrapper cannot express yet. */
 const ROW_BLEED_OWNERS: ReasonedAllowlist = {
   [`${ORGANIZATION_ROUTES}home/_components/activity-list/activity-list.module.css`]:

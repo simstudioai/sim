@@ -59,7 +59,6 @@ function AppEntry({ app, onNavigate }: AppEntryProps) {
         title={app.name}
         detail={app.description}
         textMetadata='Restricted'
-        showChevron={false}
       />
     )
   return (

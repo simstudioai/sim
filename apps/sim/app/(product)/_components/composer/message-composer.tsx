@@ -2,9 +2,6 @@
 
 import { useRef } from 'react'
 import { Button } from '@sim/emcn/button'
-import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { ComposerInput } from '@sim/emcn-platform/composer-input'
 import { ComposerSuggestions } from '@sim/emcn-platform/composer-input/suggestions'
 import styles from '@/app/(product)/_components/composer/composer.module.css'
@@ -30,6 +27,10 @@ interface MessageComposerProps {
   history?: readonly PromptHistoryEntry[]
 }
 
+/**
+ * The user input (docs/platform-brief.md L285–305): the draft over one toolbar of round buttons,
+ * `+` and `/` on the left, voice and send on the right. Only send is primary.
+ */
 export function MessageComposer({
   composer,
   placeholder,
@@ -38,8 +39,7 @@ export function MessageComposer({
   onStop,
   history,
 }: MessageComposerProps) {
-  const compact = useCompactViewport()
-  const { draft, settings, drop } = composer
+  const { draft, drop } = composer
   const { text, attachments: files } = draft
   const refs = useComposerReferences(composer)
   useComposerFocus(focusTarget, refs.editor)
@@ -54,7 +54,6 @@ export function MessageComposer({
     composer.clear()
   }
   const hold = useSkillListHold({ composer, text, resync: () => refs.update(text), send })
-  const settingsMenu = settings && <ComposerSettingsMenu settings={settings} />
   return (
     <div
       className={styles.composer}
@@ -70,7 +69,6 @@ export function MessageComposer({
     >
       <MessageAttachments items={refs.attachments} onRemove={composer.removeAttachment} />
       <ComposerInput
-        density={compact ? 'compact' : 'standard'}
         label={placeholder}
         placeholder={placeholder}
         inputRef={refs.editor}
@@ -115,7 +113,7 @@ export function MessageComposer({
           anchor={refs.anchor}
         />
       )}
-      <div className={styles.toolbar} data-type='T060'>
+      <div className={styles.toolbar}>
         <div className={styles.actions}>
           <ResourceMenu
             label='Add attachment'
@@ -128,44 +126,35 @@ export function MessageComposer({
             onUploadFiles={() => picker.current?.click()}
             onUploadFolder={() => folder.current?.click()}
           />
-          <Button
-            label={composer.referencesDisabled ? 'Attach image' : 'Attach file'}
-            iconLeft='I117'
-            onClick={() => picker.current?.click()}
-          />
           {!composer.referencesDisabled && (
-            <Button label='Skills' iconLeft='I044' onClick={refs.insertSlash} />
-          )}
-          {settings?.plan && (
-            <SegmentedControl
-              label='Mode'
-              options={[
-                { value: 'build', label: 'Build' },
-                { value: 'plan', label: 'Plan' },
-              ]}
-              value={settings.plan.active ? 'plan' : 'build'}
-              onSelect={(value) => settings.plan?.onChange(value === 'plan')}
-            />
+            <Button label='Skills' iconLeft='I044' shape='round' onClick={refs.insertSlash} />
           )}
         </div>
         <div className={styles.actions}>
-          {settingsMenu}
           {composer.voice ? (
             <Button
               label={composer.voice.listening ? 'Stop voice input' : 'Voice input'}
               iconLeft='I083'
+              shape='round'
               onClick={composer.voice.toggle}
             />
           ) : (
-            <Button label='Voice input' iconLeft='I083' disabled />
+            <Button label='Voice input' iconLeft='I083' shape='round' disabled />
           )}
           {onStop ? (
-            <Button label='Stop response' iconLeft='I035' variant='primary' onClick={onStop} />
+            <Button
+              label='Stop response'
+              iconLeft='I035'
+              variant='primary'
+              shape='round'
+              onClick={onStop}
+            />
           ) : (
             <Button
               label='Send message'
               iconLeft='I023'
               variant='primary'
+              shape='round'
               disabled={hold.holding || uploading || (!text.trim() && !files.length)}
               onClick={hold.submit}
             />
@@ -198,40 +187,4 @@ export function MessageComposer({
       />
     </div>
   )
-}
-
-interface ComposerSettingsMenuProps {
-  settings: NonNullable<ComposerController['settings']>
-}
-
-function ComposerSettingsMenu({ settings }: ComposerSettingsMenuProps) {
-  const { effort, model, fastMode } = settings
-  const actions: MenuAction[] = []
-  if (effort) {
-    const [first, ...rest] = effort.options.map((option) => ({
-      id: option.id,
-      label: option.label,
-      checked: option.id === effort.value,
-      onSelect: () => effort.onChange(option.id),
-    }))
-    if (first) actions.push({ id: 'effort', label: 'Reasoning effort', children: [first, ...rest] })
-  }
-  if (model) {
-    const [first, ...rest] = model.options.map((option) => ({
-      id: option.id,
-      label: option.label,
-      checked: option.id === model.value,
-      onSelect: () => model.onChange(option.id),
-    }))
-    if (first) actions.push({ id: 'model', label: 'Model', children: [first, ...rest] })
-  }
-  if (fastMode) {
-    actions.push({
-      id: 'fast',
-      label: 'Fast mode',
-      checked: fastMode.enabled,
-      onSelect: () => fastMode.onChange(!fastMode.enabled),
-    })
-  }
-  return actions.length ? <ActionMenu label='Model settings' icon='I069' actions={actions} /> : null
 }

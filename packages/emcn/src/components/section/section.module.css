@@ -63,6 +63,9 @@
   gap: var(--gap-item);
   min-inline-size: 0;
 }
+.items[data-layout="row"] {
+  flex-direction: row;
+}
 
 .empty {
   display: flex;
@@ -72,6 +75,10 @@
   padding-inline-start: var(--padding-control);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.empty[data-layout="row"] {
+  justify-content: center;
+  padding-inline: var(--padding-control);
 }
 
 .panel[hidden] {

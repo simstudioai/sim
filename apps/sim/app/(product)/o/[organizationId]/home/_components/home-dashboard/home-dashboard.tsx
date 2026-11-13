@@ -82,13 +82,13 @@ export function HomeDashboard({
           <PlatformSurface theme='system'>
             <div className={styles.lead}>
               <header className={styles.greeting}>
-                <div>
-                  <h1 data-type='T076'>
+                <div className={styles.heading}>
+                  <h1 className={styles.title}>
                     {view.greeting && view.firstName
                       ? `${view.greeting}, ${view.firstName}`
                       : view.greeting}
                   </h1>
-                  <p data-type='T048'>{prompt}</p>
+                  <p className={styles.description}>{prompt}</p>
                 </div>
                 <ActionMenu
                   label='Customize Home'
@@ -106,6 +106,8 @@ export function HomeDashboard({
               <div className={styles.composerHeading}>
                 <span className={styles.wordmark}>
                   <Icon name='I113' label='Sim' />
+                  {/* Search mode names itself beside the logo in Sim blue (L283). */}
+                  {mode === 'Search' && <span className={styles.searchMark}>search</span>}
                 </span>
                 {composerActions}
               </div>
@@ -118,77 +120,77 @@ export function HomeDashboard({
           </PageOverflow>
           <PlatformSurface theme='system'>
             <div className={styles.sections}>
-              {view.recents.status === 'error' && (
+              {/* Recents always shows, as its empty line while it loads (L311–323). */}
+              {view.recents.status === 'error' ? (
                 <FailureNotice
                   message='Recents could not load.'
                   retrying={view.recents.retrying}
                   onRetry={actions.retryRecents}
                 />
-              )}
-              {view.recents.status === 'ready' && view.recents.items.length > 0 && (
+              ) : (
                 <PageOverflow>
                   <RecentItems
                     label='Recents'
-                    items={view.recents.items}
+                    items={view.recents.status === 'ready' ? view.recents.items : []}
                     onRemove={actions.removeRecent}
                   />
                 </PageOverflow>
               )}
-              <div className={styles.columns}>
-                <div className={styles.column}>
-                  <HomeActivityChart
-                    title={metricTitle}
-                    state={activity}
-                    onRetry={actions.retryActivity}
-                    hidden={hiddenWidgets.includes('Activity')}
-                  />
-                  {workspaces && !hiddenWidgets.includes('Workspaces') && (
-                    <HomeWorkspaces
-                      state={workspaces}
-                      asOf={view.asOf}
-                      onRetry={actions.retryWorkspaces}
+              <PageOverflow>
+                <div className={styles.columns}>
+                  <div className={styles.column}>
+                    <HomeActivityChart
+                      title={metricTitle}
+                      state={activity}
+                      onRetry={actions.retryActivity}
+                      hidden={hiddenWidgets.includes('Activity')}
                     />
-                  )}
-                  {!hiddenWidgets.includes('Email') && (
-                    <ConnectedWidget
-                      title='Email'
-                      state={view.email}
-                      actions={actions.email}
-                      onHide={() => setVisible('Email', false)}
-                    >
-                      {(items) => (
-                        <EmailList items={items} asOf={view.asOf} onOpen={actions.openEmail} />
-                      )}
-                    </ConnectedWidget>
-                  )}
+                    {workspaces && !hiddenWidgets.includes('Workspaces') && (
+                      <HomeWorkspaces
+                        state={workspaces}
+                        asOf={view.asOf}
+                        onRetry={actions.retryWorkspaces}
+                      />
+                    )}
+                    {!hiddenWidgets.includes('Email') && (
+                      <ConnectedWidget
+                        title='Email'
+                        state={view.email}
+                        actions={actions.email}
+                        onHide={() => setVisible('Email', false)}
+                      >
+                        {(items) => <EmailList items={items} onOpen={actions.openEmail} />}
+                      </ConnectedWidget>
+                    )}
+                  </div>
+                  <div className={styles.column}>
+                    {view.attention && (
+                      <AttentionList
+                        state={view.attention}
+                        asOf={view.asOf}
+                        onRetry={actions.retryAttention}
+                      />
+                    )}
+                    {!hiddenWidgets.includes('Calendar') && (
+                      <ConnectedWidget
+                        title='Calendar'
+                        state={view.calendar}
+                        actions={actions.calendar}
+                        onHide={() => setVisible('Calendar', false)}
+                      >
+                        {(calendar) => (
+                          <CalendarDay
+                            calendar={calendar}
+                            onDayChange={actions.changeDay}
+                            onReturnToToday={actions.returnToToday}
+                            onRetry={actions.calendar.retry}
+                          />
+                        )}
+                      </ConnectedWidget>
+                    )}
+                  </div>
                 </div>
-                <div className={styles.column}>
-                  {view.attention && (
-                    <AttentionList
-                      state={view.attention}
-                      asOf={view.asOf}
-                      onRetry={actions.retryAttention}
-                    />
-                  )}
-                  {!hiddenWidgets.includes('Calendar') && (
-                    <ConnectedWidget
-                      title='Calendar'
-                      state={view.calendar}
-                      actions={actions.calendar}
-                      onHide={() => setVisible('Calendar', false)}
-                    >
-                      {(calendar) => (
-                        <CalendarDay
-                          calendar={calendar}
-                          onDayChange={actions.changeDay}
-                          onReturnToToday={actions.returnToToday}
-                          onRetry={actions.calendar.retry}
-                        />
-                      )}
-                    </ConnectedWidget>
-                  )}
-                </div>
-              </div>
+              </PageOverflow>
             </div>
           </PlatformSurface>
         </div>

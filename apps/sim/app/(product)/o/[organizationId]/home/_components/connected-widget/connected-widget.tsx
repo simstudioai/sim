@@ -7,14 +7,12 @@ import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
-import { HomeSection } from '@/app/(product)/_components/home-section/home-section'
+import { Widget } from '@sim/emcn/widget'
 import type {
   HomeAccountView,
   HomeWidgetActions,
   HomeWidgetState,
 } from '@/app/(product)/_lib/shared/home'
-import styles from '@/app/(product)/o/[organizationId]/home/_components/connected-widget/connected-widget.module.css'
 
 const DISCONNECT_NOTICE =
   'Sim will stop reading this account everywhere it is used, including Integrations. You can reconnect anytime.'
@@ -98,40 +96,43 @@ export function ConnectedWidget<T>({
   const { icon, noun } = COPY[title]
   const connected = 'accounts' in state ? state.accounts : []
   const several = connected.length > 1
-  const menu: MenuAction[] = [{ id: 'hide', label: `Hide ${title}`, onSelect: onHide }]
+  // Menu copy is sentence case: "Hide email", capitalized only for a product name such as
+  // "Hide Google Calendar" (docs/platform-brief.md L327).
+  const menu: MenuAction[] = [{ id: 'hide', label: `Hide ${noun}`, onSelect: onHide }]
   for (const account of connected) {
     menu.push({
       id: `disconnect-${account.id}`,
       destructive: true,
-      label: `Disconnect ${several ? account.label : title}`,
+      label: `Disconnect ${several ? account.label : noun}`,
+      separatorBefore: menu.length === 1,
       onSelect: () => setDisconnecting(account),
     })
   }
   const reconnectable =
     state.status === 'needs_reauth' ? state.accounts.filter((a) => a.canReconnect) : []
   return (
-    <HomeSection
-      title={title}
+    <Widget
+      label={title}
       icon={icon}
-      actions={<ActionMenu label={`${title} options`} icon='I108' align='end' actions={menu} />}
+      action={<ActionMenu label={`${title} options`} icon='I108' align='end' actions={menu} />}
+      connect={
+        state.status === 'not_connected'
+          ? {
+              title: `Connect your ${noun}`,
+              options: state.options.map(({ id, label, icon: mark }) => ({
+                label,
+                icon: mark,
+                onConnect: actions.connect ? () => actions.connect?.(id) : undefined,
+              })),
+            }
+          : undefined
+      }
     >
       {state.status === 'not_offered' && (
         <EmptyState
           title={`Your organization has not turned on ${noun}`}
           description='Ask an organization admin to set it up under Integrations.'
         />
-      )}
-      {state.status === 'not_connected' && (
-        <div className={styles.connect}>
-          <ConnectionPrompt
-            title={`Connect your ${noun}`}
-            options={state.options.map(({ id, label, icon: mark }) => ({
-              label,
-              icon: mark,
-              onConnect: actions.connect ? () => actions.connect?.(id) : undefined,
-            }))}
-          />
-        </div>
       )}
       {state.status === 'needs_reauth' && (
         <EmptyState
@@ -176,12 +177,12 @@ export function ConnectedWidget<T>({
       <ConfirmDialog
         target={disconnecting}
         onClose={() => setDisconnecting(null)}
-        title={(account) => `Disconnect ${several ? account.label : title}`}
+        title={(account) => `Disconnect ${several ? account.label : noun}`}
         description={DISCONNECT_NOTICE}
         confirmLabel='Disconnect'
         pendingLabel='Disconnecting…'
         onConfirm={(account) => actions.disconnect(account.id)}
       />
-    </HomeSection>
+    </Widget>
   )
 }

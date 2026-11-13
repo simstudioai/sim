@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { ActivityBody } from '#emcn/components/activity-row/activity-body'
 import styles from '#emcn/components/activity-row/activity-row.module.css'
 import { AvatarGroup } from '#emcn/components/avatar/avatar'
-import { Icon } from '#emcn/components/icon/icon'
 import { CountedLabel } from '#emcn/components/overflow-text/counted-label'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
@@ -20,7 +19,6 @@ interface ActivityRowProps {
   detailLead?: string
   /** Lets the detail take more lines, for a sentence a touch screen has no tooltip to finish. */
   wrapDetail?: boolean
-  showChevron?: boolean
   disabled?: boolean
   /** `comfortable` for a settings list, where each row is a resource rather than a line of activity. */
   density?: 'regular' | 'comfortable'
@@ -69,14 +67,12 @@ export function ActivityRow({
   metadataLeading,
   people,
   disabled = false,
-  showChevron = !disabled,
   density = 'regular',
   onOpen,
   href,
   render,
   readOnly,
 }: ActivityRowProps & ActivityTarget & ActivityMetadata) {
-  const chevron = showChevron && !readOnly
   const content = (
     <>
       <ActivityBody leading={leading}>
@@ -100,7 +96,7 @@ export function ActivityRow({
           </span>
         )}
       </ActivityBody>
-      {(textMetadata || people || chevron) && (
+      {(textMetadata || people) && (
         <span className={styles.meta} data-type='T052'>
           {textMetadata && (
             <span className={styles.metaLabel}>
@@ -111,7 +107,6 @@ export function ActivityRow({
           {people && (
             <AvatarGroup people={people.people} total={people.total} label={people.label} />
           )}
-          {chevron && <Icon name='I032' />}
         </span>
       )}
     </>

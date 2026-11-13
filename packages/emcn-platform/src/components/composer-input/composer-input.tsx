@@ -39,7 +39,6 @@ interface ComposerInputProps {
   label: string
   placeholder?: string
   defaultValue?: string
-  density?: 'standard' | 'compact'
 }
 
 const NO_MARKS: readonly ComposerMark[] = []
@@ -63,7 +62,6 @@ export function ComposerInput({
   caretAnchorRef,
   placeholder,
   defaultValue,
-  density = 'standard',
 }: ComposerInputProps) {
   const fallbackInput = useRef<HTMLTextAreaElement>(null)
   const field = inputRef ?? fallbackInput
@@ -199,8 +197,6 @@ export function ComposerInput({
           aria-activedescendant={activeOptionId}
           className={styles.composerInput}
           data-marked={marks.length > 0 || undefined}
-          data-density={density}
-          data-type='T048'
           rows={1}
           placeholder={placeholder}
           defaultValue={defaultValue}

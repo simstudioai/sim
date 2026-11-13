@@ -154,11 +154,12 @@ Product (not EMCN): control bar (L367), organization menu (L143), chat messages 
 ## Phase 4 — Pages (brief L101–653)
 | Section | Brief | Status |
 |---|---|---|
-| Sidebar | L103–250 | done except the invite modal (L211–249), which lands with `Dialog` and `Field` |
-| Home | L251–352 | not started |
+| Sidebar | L103–250 | done |
+| Home | L251–352 | in progress: header, gaps, Recents, Widget (chart, email, calendar, connect), composer toolbar, menus and Get started removal done; Searches metric in progress; Research mode awaits a decision; the composer stays a product component until its EMCN move |
 | Connect (renamed Integrations) | L353–492 | not started |
 | Chat and panel | L493–560 | not started |
 | Workspaces (Workflows, Tables, Files, Knowledge bases, Logs, Teammates, Settings; file, knowledge base and log details; resizable sidebar and panels) | L561–653 | not started |
 
 ## Open questions
-- None open. Add new ones here with the brief line they concern.
+- L279: what does Research do when sent? The backend has `agent` (Build), `assistant` (Search) and a flagged `plan` mode, and no research mode.
+- L301: the button that looked like feedback was the composer's model, reasoning-effort, Fast and Plan menu. It is removed per the brief; confirm that is intended.

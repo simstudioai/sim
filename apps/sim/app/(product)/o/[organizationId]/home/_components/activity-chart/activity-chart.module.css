@@ -1,37 +1,20 @@
-.chart {
-  display: grid;
-  gap: var(--ui-widget-content-gap);
-  min-inline-size: 0;
-  margin-inline: calc(-1 * var(--ui-row-inset));
-  padding-inline: var(--ui-row-inset);
-}
-
-.header,
+/* The chart's own layout; its colors, type and strokes are registry tokens (L337). */
 .ticks {
   display: flex;
   justify-content: space-between;
-  gap: var(--spacing-8);
+  gap: var(--gap-heading);
 }
 
-.header {
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.heading {
-  display: grid;
-  gap: var(--ui-heading-gap);
-}
-
-.total,
 .scale {
   font-variant-numeric: tabular-nums;
 }
 
+/* Inset like the widget title, so the axis starts on the shared text edge. */
 .grid {
   display: grid;
   grid-template-columns: var(--spacing-44) minmax(0, 1fr);
-  row-gap: var(--spacing-8);
+  row-gap: var(--gap-heading);
+  padding-inline: var(--padding-control);
 }
 
 .scale,
@@ -43,7 +26,8 @@
 
 .scale,
 .ticks {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }
 
 .plot {
@@ -63,7 +47,7 @@
 }
 
 .lines i {
-  border-block-start: var(--spacing-stroke-default) solid var(--activity-chart-grid);
+  border-block-start: var(--stroke-border) solid var(--color-border);
 }
 
 .ticks {
