@@ -2116,7 +2116,7 @@
     "family": "Control/TouchTarget",
     "theme": "D",
     "scope": "shared",
-    "owner": "TouchTarget",
+    "owner": "Button",
     "parts": ["C0385"],
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1F0-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZH3-0"]
@@ -2126,7 +2126,7 @@
     "family": "Control/TouchTarget",
     "theme": "D",
     "scope": "platform",
-    "owner": "TouchTarget",
+    "owner": "Button",
     "parts": ["C0517"],
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "2TV-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZGP-0"]
@@ -2136,7 +2136,7 @@
     "family": "Control/TouchTarget",
     "theme": "L",
     "scope": "shared",
-    "owner": "TouchTarget",
+    "owner": "Button",
     "parts": ["C0524"],
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-C-0", "3SC-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1RM9-0"]
@@ -2146,7 +2146,7 @@
     "family": "Control/TouchTarget",
     "theme": "L",
     "scope": "shared",
-    "owner": "TouchTarget",
+    "owner": "Button",
     "parts": ["C0389"],
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1SB-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3S5W-0"]
@@ -2156,7 +2156,7 @@
     "family": "Control/TouchTarget",
     "theme": "L",
     "scope": "platform",
-    "owner": "TouchTarget",
+    "owner": "Button",
     "parts": ["C0526"],
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2OR-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "27UK-0"]

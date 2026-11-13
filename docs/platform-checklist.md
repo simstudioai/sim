@@ -178,4 +178,4 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Feature flags trimmed to access, rollout and approval gates (L53–64)
 - [x] Empty folders removed (L66)
 - [ ] One frontend AGENTS.md, consolidated skills, blocking checks that cite the rules (L13–23)
-- [ ] EMCN names match Base UI; no file-specific components; minimal variants; no style or className (L78–84)
+- [x] EMCN names match Base UI; no file-specific components; minimal variants; no style or className (L78–84)

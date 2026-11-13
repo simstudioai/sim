@@ -1,7 +1,6 @@
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { TaggedText } from '@sim/emcn-platform/composer-input/marked-text'
-import { MessageBubble } from '@sim/emcn-platform/message-bubble'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { MessageTime } from '@/app/(product)/_components/chat/message/message-time'
 import { PageContext } from '@/app/(product)/_components/chat/message/page-context'
@@ -42,11 +41,11 @@ export function UserMessage({ turn }: UserMessageProps) {
       ))}
       <MessageAttachments items={attachments} layout='list' />
       {turn.prompt.text && (
-        <MessageBubble>
+        <p className={styles.bubble}>
           <span data-chat-find=''>
             <TaggedText text={tagged.text} marks={tagged.marks} />
           </span>
-        </MessageBubble>
+        </p>
       )}
       {turn.delivery && (
         <div className={styles.userActions} role='status'>

@@ -3781,13 +3781,6 @@
         },
         "params": {}
       },
-      "./icon/assets": {
-        "names": ["useAssetBasePath"],
-        "props": {},
-        "params": {
-          "useAssetBasePath": {}
-        }
-      },
       "./icon/provider-mark-ids.generated": {
         "names": ["providerMarkIds"],
         "props": {},
@@ -3802,136 +3795,6 @@
             "providerId": ["‹string›"]
           }
         }
-      },
-      "./identity-button": {
-        "names": ["IdentityButton"],
-        "props": {
-          "IdentityButton": {
-            "children": ["‹string›"],
-            "label": ["‹string›"],
-            "leading": ["‹ReactNode›"],
-            "onClick": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "render": ["‹ReactElement<unknown, string | JSXElementConstructor<any>>›"],
-            "trailingIcon": [
-              "I001",
-              "I003",
-              "I004",
-              "I005",
-              "I006",
-              "I007",
-              "I008",
-              "I014",
-              "I015",
-              "I017",
-              "I022",
-              "I023",
-              "I025",
-              "I030",
-              "I032",
-              "I033",
-              "I035",
-              "I036",
-              "I037",
-              "I038",
-              "I041",
-              "I044",
-              "I045",
-              "I046",
-              "I047",
-              "I049",
-              "I050",
-              "I051",
-              "I053",
-              "I055",
-              "I056",
-              "I057",
-              "I059",
-              "I060",
-              "I061",
-              "I064",
-              "I065",
-              "I066",
-              "I069",
-              "I070",
-              "I072",
-              "I073",
-              "I074",
-              "I075",
-              "I080",
-              "I082",
-              "I083",
-              "I084",
-              "I085",
-              "I088",
-              "I089",
-              "I090",
-              "I093",
-              "I100",
-              "I102",
-              "I104",
-              "I105",
-              "I106",
-              "I107",
-              "I108",
-              "I113",
-              "I116",
-              "I117",
-              "I118",
-              "I120",
-              "I123",
-              "I124",
-              "I126",
-              "I127",
-              "I128",
-              "I129",
-              "I130",
-              "I131",
-              "I132",
-              "I133",
-              "I134",
-              "I135",
-              "I136",
-              "I137",
-              "I138",
-              "I139",
-              "I140",
-              "apple",
-              "arrow-right",
-              "calendar",
-              "columns",
-              "duplicate",
-              "eye",
-              "eye-off",
-              "filter",
-              "fork",
-              "link",
-              "lock",
-              "menu",
-              "moon",
-              "play",
-              "search-wordmark",
-              "sparkles",
-              "sun",
-              "tag",
-              "trash",
-              "type-boolean",
-              "type-currency",
-              "type-json",
-              "type-number",
-              "type-text",
-              "type-ttl",
-              "unread",
-              "warning-circle",
-              "warning-triangle",
-              "workflow-x"
-            ]
-          }
-        },
-        "params": {}
       },
       "./layout/use-compact-viewport": {
         "names": ["useCompactViewport"],
@@ -3950,20 +3813,6 @@
             "inputs": {
               "[]": ["‹ClassValue›"]
             }
-          }
-        }
-      },
-      "./lib/feedback": {
-        "names": ["FEEDBACK_DURATION_MS"],
-        "props": {},
-        "params": {}
-      },
-      "./lib/navigation": {
-        "names": ["isAbsoluteHref"],
-        "props": {},
-        "params": {
-          "isAbsoluteHref": {
-            "href": ["‹string›"]
           }
         }
       },
@@ -5291,24 +5140,6 @@
           }
         },
         "params": {}
-      },
-      "./picker/use-picker-value": {
-        "names": ["usePickerValue"],
-        "props": {},
-        "params": {
-          "usePickerValue": {
-            "defaultValue": ["‹string›"],
-            "getValue": {
-              "()": {
-                "option": ["‹Option›"],
-                "⇒": ["‹string›"]
-              }
-            },
-            "options": {
-              "[]": ["‹Option›"]
-            }
-          }
-        }
       },
       "./popover": {
         "names": ["Popover"],
@@ -7536,15 +7367,6 @@
         },
         "params": {}
       },
-      "./touch-target": {
-        "names": ["TouchTarget"],
-        "props": {
-          "TouchTarget": {
-            "children": ["‹ReactElement<unknown, string | JSXElementConstructor<any>>›"]
-          }
-        },
-        "params": {}
-      },
       "./widget": {
         "names": ["Widget"],
         "props": {
@@ -8115,9 +7937,6 @@
         "tooltipHost": "dc006f109bb1",
         "tooltipPanel": "8a6a3b1e4453"
       },
-      "src/components/touch-target/touch-target.module.css": {
-        "touchTarget": "a3aa03f2b759"
-      },
       "src/components/widget/widget.module.css": {
         "action": "c76315307cff",
         "connect": "99587508afb4",
@@ -8197,7 +8016,6 @@
       "src/components/icon/interface-glyphs.tsx": "1a4d9af09ce5",
       "src/components/icon/provider-mark-ids.generated.ts": "80c91ff24fe0",
       "src/components/icon/provider-marks.ts": "82841291448d",
-      "src/components/identity-button/identity-button.tsx": "2bf4cf3d479d",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
       "src/components/menu/menu.module.css": "70ce3b28c104",
       "src/components/menu/menu.tsx": "00a6c5ebddd5",
@@ -8244,8 +8062,6 @@
       "src/components/toggle-group/toggle-group.tsx": "d366a30ab283",
       "src/components/tooltip/tooltip.module.css": "135c319c544d",
       "src/components/tooltip/tooltip.tsx": "7e3dad2fa413",
-      "src/components/touch-target/touch-target.module.css": "a3aa03f2b759",
-      "src/components/touch-target/touch-target.tsx": "826e0c725f93",
       "src/components/widget/widget.module.css": "74c744e9db44",
       "src/components/widget/widget.tsx": "5a5a13c3bff8",
       "src/fonts/OFL.txt": "e5e56b793839",
@@ -10011,21 +9827,6 @@
         },
         "params": {}
       },
-      "./message-bubble": {
-        "names": ["MessageBubble"],
-        "props": {
-          "MessageBubble": {
-            "children": ["‹ReactNode›"],
-            "label": ["‹string›"],
-            "onSelect": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            }
-          }
-        },
-        "params": {}
-      },
       "./page-column": {
         "names": ["PageColumn", "PageOverflow"],
         "props": {
@@ -10901,10 +10702,6 @@
         "steps": "cf04f006a550",
         "stepsTitle": "3177a304227d"
       },
-      "src/components/message-bubble/message-bubble.module.css": {
-        "bubble": "d2badecd9a72",
-        "preview": "12d63ca9ddf0"
-      },
       "src/components/page-column/page-column.module.css": {
         "column": "be2eae3b501f",
         "overflow": "9df2341c4d62"
@@ -10922,7 +10719,7 @@
     },
     "sources": {
       "src/catalog/component-recipe.tsx": "76ac620fcd33",
-      "src/catalog/evidence.json": "35c2148629a7",
+      "src/catalog/evidence.json": "01cfe1fe42ac",
       "src/catalog/recipes.json": "f1c1c5de9a63",
       "src/catalog/recipes.module.css": "1aa56c17132a",
       "src/catalog/variants.json": "60a134c432b7",
@@ -10937,8 +10734,6 @@
       "src/components/destination-tabs/destination-tabs.tsx": "cd13aa3802d0",
       "src/components/execution-steps/execution-steps.module.css": "99abf0a90a64",
       "src/components/execution-steps/execution-steps.tsx": "78298218af80",
-      "src/components/message-bubble/message-bubble.module.css": "3e88bc72712d",
-      "src/components/message-bubble/message-bubble.tsx": "da002e8affac",
       "src/components/page-column/page-column.module.css": "77b550e334d8",
       "src/components/page-column/page-column.tsx": "676c09641f00",
       "src/components/recent-items/recent-items.tsx": "741dd0d55862",

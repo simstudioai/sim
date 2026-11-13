@@ -3,10 +3,10 @@
 import { type ChangeEventHandler, useRef, useState } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
+import { ControlRow } from '@sim/emcn/button/control-row'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
-import { IdentityButton } from '@sim/emcn/identity-button'
 import { toast } from '@/lib/toast/sink'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import {
@@ -41,8 +41,9 @@ export function ProfileForm({
   return (
     <SettingsSection title='Profile'>
       <SettingsRow label='Picture' description='Set your profile picture'>
-        <IdentityButton
-          label={uploading ? 'Uploading profile picture' : 'Change profile picture'}
+        <ControlRow
+          render={<button type='button' />}
+          accessibleLabel={uploading ? 'Uploading profile picture' : 'Change profile picture'}
           onClick={uploading ? undefined : () => picker.current?.click()}
           leading={
             displayName ? (

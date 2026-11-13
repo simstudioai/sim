@@ -132,7 +132,10 @@ for (const [owner, props] of Object.entries(variants)) {
     }
   }
 }
+/** Paper's Control/TouchTarget: the touch box a quiet icon Button takes, recorded with its parts. */
+const TOUCH_TARGET_KEYS = ['C0404', 'C0405', 'C0406', 'C0407', 'C0408']
 const nativeOwners = {
+  Button: TOUCH_TARGET_KEYS,
   SettingsRow: ['C0999', 'C1000', 'C1002', 'C1003', 'C1004', 'C1005'],
   SettingsSection: ['C1006', 'C1007'],
   SettingsSurface: ['C1008', 'C1009', 'C1010', 'C1011'],
@@ -220,7 +223,6 @@ const nativeOwners = {
   ToggleGroup: ['C0967', 'C0968', 'C0969', 'C0970', 'C0979', 'C0980', 'C0981', 'C0982'],
   Toggle: ['C0955', 'C0956', 'C0957', 'C0958', 'C0963', 'C0964', 'C0965', 'C0966'],
   ScrollArea: ['C0922', 'C0924', 'C1082'],
-  TouchTarget: ['C0404', 'C0405', 'C0406', 'C0407', 'C0408'],
 }
 for (const [owner, keys] of Object.entries(nativeOwners))
   for (const key of keys) owners.set(key, owner)
@@ -428,7 +430,7 @@ for (const row of registry.components
   const contract = contracts[key]
   const owner = owners.get(key) ?? 'ComponentRecipe'
   const parts =
-    owner === 'TouchTarget' || owner === 'Menu' || owner === 'ScrollArea'
+    TOUCH_TARGET_KEYS.includes(key) || owner === 'Menu' || owner === 'ScrollArea'
       ? contract.parts.flatMap((part) => /^(?:Base|Use)\/(C\d+)\//.exec(part.name)?.[1] ?? [])
       : undefined
   const icon =
