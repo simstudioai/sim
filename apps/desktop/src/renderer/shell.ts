@@ -1,4 +1,3 @@
-import { focusChipModalContent } from '@sim/emcn-legacy'
 import type { ShellTheme, ShellThemeApi, ShellWindowApi } from '@/shared/shell'
 
 export const shellWindow = (window as Window & { simShell?: ShellWindowApi }).simShell
@@ -11,9 +10,11 @@ export async function initializeShellPage() {
   let receivedUpdate = false
   const syncTheme = () => {
     const dark = theme ? theme === 'dark' : system.matches
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.classList.toggle('light', !dark)
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+    const root = document.documentElement
+    root.classList.toggle('dark', dark)
+    root.classList.toggle('light', !dark)
+    root.dataset.theme = dark ? 'dark' : 'light'
+    root.style.colorScheme = dark ? 'dark' : 'light'
   }
   api?.onChange((next) => {
     receivedUpdate = true
@@ -27,41 +28,47 @@ export async function initializeShellPage() {
   system.addEventListener('change', syncTheme)
 }
 
-/** Fits the native window to the complete modal, including changing inline messages. */
-function observeShellSize(element: HTMLDivElement | null) {
-  if (!element || !shellWindow) return
-  const resize = () => {
-    const body = element.querySelector<HTMLElement>('[data-chip-modal-body]')
-    const overflow = body ? body.scrollHeight - body.clientHeight : 0
-    shellWindow.resizeContent(Math.ceil(element.getBoundingClientRect().height + overflow))
-  }
-  const observer = new ResizeObserver(resize)
-  observer.observe(element)
-  for (const child of element.querySelectorAll('[data-chip-modal-body] > *'))
-    observer.observe(child)
-  const mutations = new MutationObserver(resize)
-  mutations.observe(element, { childList: true, characterData: true, subtree: true })
-  resize()
-  return () => {
-    observer.disconnect()
-    mutations.disconnect()
-  }
+interface ShellSurfaceHost {
+  resize: (height: number) => void
+  dismiss: () => void
+  /** The control focus starts on; the surface itself when absent. */
+  initialFocus: (surface: HTMLElement) => HTMLElement | null | undefined
 }
 
-/** Native host lifecycle; Escape also works when a disabled control leaves focus on the document. */
-export function mountShellModal(element: HTMLDivElement | null, dismiss: () => void) {
+/**
+ * Native host lifecycle for a bundled window: sets the starting focus, keeps the window at the
+ * content's full height, counting what a clamped `data-shell-scroll` region hides, and dismisses
+ * on Escape even when a disabled control has left focus on the document.
+ */
+export function mountShellSurface(
+  element: HTMLElement | null,
+  { resize, dismiss, initialFocus }: ShellSurfaceHost
+) {
   if (!element) return
-  focusChipModalContent(element)
-  const stopSizing = observeShellSize(element)
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      dismiss()
-    }
+  const owner = element.ownerDocument
+  const initial = initialFocus(element)
+  initial?.focus()
+  if (owner.activeElement !== initial) element.focus()
+  const scroll = element.querySelector<HTMLElement>('[data-shell-scroll]')
+  const fitWindow = () => {
+    const hidden = scroll ? scroll.scrollHeight - scroll.clientHeight : 0
+    resize(Math.ceil(element.getBoundingClientRect().height + hidden))
   }
-  element.ownerDocument.addEventListener('keydown', onKeyDown)
+  const sizes = new ResizeObserver(fitWindow)
+  sizes.observe(element)
+  for (const child of scroll?.children ?? []) sizes.observe(child)
+  const mutations = new MutationObserver(fitWindow)
+  mutations.observe(element, { childList: true, characterData: true, subtree: true })
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    dismiss()
+  }
+  owner.addEventListener('keydown', onKeyDown)
+  fitWindow()
   return () => {
-    stopSizing?.()
-    element.ownerDocument.removeEventListener('keydown', onKeyDown)
+    sizes.disconnect()
+    mutations.disconnect()
+    owner.removeEventListener('keydown', onKeyDown)
   }
 }

@@ -1,14 +1,9 @@
-import { useRef, useState } from 'react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-  OverflowText,
-} from '@sim/emcn-legacy'
+import { type KeyboardEvent, useState } from 'react'
+import { ActionMenu, MenuItem } from '@sim/emcn/menu/action-menu'
+import popup from '@sim/emcn/menu/popup.shared.module.css'
+import { InlineNotice } from '@sim/emcn/status'
 import { createRoot } from 'react-dom/client'
-import { initializeShellPage } from '@/renderer/shell'
+import { initializeShellPage, mountShellSurface } from '@/renderer/shell'
 import type {
   CredentialPickerApi,
   CredentialPickerConfiguration,
@@ -16,17 +11,27 @@ import type {
 import '@/renderer/shell.css'
 
 const api = (window as Window & { simCredentialPicker?: CredentialPickerApi }).simCredentialPicker
+const FILL_FAILED = 'Could not fill this form. Select the field again.'
+
+/** Enter selects the focused account on keydown, as a menu row does, not on the button's keypress. */
+function selectOnEnter(event: KeyboardEvent<HTMLElement>) {
+  const row = event.target
+  if (event.key !== 'Enter' || !(row instanceof HTMLElement) || row.role !== 'menuitem') return
+  event.preventDefault()
+  row.click()
+}
 
 interface CredentialPickerProps {
   configuration: CredentialPickerConfiguration
   api: CredentialPickerApi
 }
 
+/** EMCN's menu fills the window: rows for the saved accounts under the site's heading. */
 function CredentialPicker({ configuration, api }: CredentialPickerProps) {
-  const firstItem = useRef<HTMLDivElement>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const select = async (id: string) => {
+
+  async function select(id: string) {
     setPending(true)
     setError(null)
     try {
@@ -34,74 +39,51 @@ function CredentialPicker({ configuration, api }: CredentialPickerProps) {
       if (result === 'filled') api.dismiss()
       else
         setError(
-          result === 'stale-target'
-            ? 'The form changed. Select the field again.'
-            : 'Could not fill this form. Select the field again.'
+          result === 'stale-target' ? 'The form changed. Select the field again.' : FILL_FAILED
         )
     } catch {
-      setError('Could not fill this form. Select the field again.')
+      setError(FILL_FAILED)
     } finally {
       setPending(false)
     }
   }
+
   return (
-    <DropdownMenu
-      open
-      modal={false}
-      onOpenChange={(open) => {
-        if (!open) api.dismiss()
-      }}
+    <div
+      ref={(element) =>
+        mountShellSurface(element, {
+          resize: (height) => api.resize(height),
+          dismiss: () => api.dismiss(),
+          initialFocus: (surface) =>
+            surface.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)'),
+        })
+      }
+      data-window-popup=''
+      onKeyDown={selectOnEnter}
     >
-      <DropdownMenuTrigger className='absolute top-0 left-0 size-0' tabIndex={-1} aria-hidden />
-      <DropdownMenuContent
-        align='start'
-        sideOffset={0}
-        avoidCollisions={false}
-        className='w-[320px] max-w-none max-md:max-w-none!'
-        aria-label='Saved passwords'
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          firstItem.current?.focus()
-        }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        ref={(element) => {
-          if (!element) return
-          const resize = () =>
-            api.resize(element.offsetHeight + element.scrollHeight - element.clientHeight)
-          const observer = new ResizeObserver(resize)
-          observer.observe(element)
-          resize()
-          return () => observer.disconnect()
-        }}
-      >
-        <DropdownMenuLabel>
-          <OverflowText label={new URL(configuration.origin).host} />
-        </DropdownMenuLabel>
-        {configuration.accounts.map((account, index) => (
-          <DropdownMenuItem
-            ref={index === 0 ? firstItem : undefined}
-            key={account.id}
-            disabled={pending || error !== null}
-            onSelect={(event) => {
-              event.preventDefault()
-              void select(account.id)
-            }}
-          >
-            {account.username || 'No username'}
-          </DropdownMenuItem>
-        ))}
-        {error && (
-          <p role='alert' className='px-2 py-1 text-[var(--text-error)] text-caption'>
-            {error}
-          </p>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      <ActionMenu label='Saved passwords'>
+        <div className={popup.heading} role='presentation'>
+          {new URL(configuration.origin).host}
+        </div>
+        <div className={popup.list} data-shell-scroll=''>
+          {configuration.accounts.map((account) => (
+            <MenuItem
+              key={account.id}
+              label={account.username || 'No username'}
+              disabled={pending || error !== null}
+              onSelect={() => void select(account.id)}
+            />
+          ))}
+        </div>
+        {error && <InlineNotice intent='danger' message={error} />}
+      </ActionMenu>
+    </div>
   )
 }
 
 const container = document.getElementById('root')
 if (!container || !api) throw new Error('Credential picker unavailable')
-void Promise.all([initializeShellPage(), api.configuration()]).then(([, configuration]) => {
-  createRoot(container).render(<CredentialPicker configuration={configuration} api={api} />)
+const picker = api
+void Promise.all([initializeShellPage(), picker.configuration()]).then(([, configuration]) => {
+  createRoot(container).render(<CredentialPicker configuration={configuration} api={picker} />)
 })

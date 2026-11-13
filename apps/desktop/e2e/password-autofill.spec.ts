@@ -257,11 +257,18 @@ test.describe('saved password autofill', () => {
       x: element.getBoundingClientRect().x,
       width: element.getBoundingClientRect().width,
       overflow: element.scrollHeight > element.clientHeight,
-      font: getComputedStyle(element).fontFamily,
       weight: getComputedStyle(element).fontWeight,
+      fontLoaded: [...document.fonts].some(
+        (face) => face.family.includes('EMCN Geist') && face.status === 'loaded'
+      ),
     }))
-    expect(geometry).toMatchObject({ x: 0, width: 320, overflow: false, weight: '400' })
-    expect(geometry.font).toContain('Season Sans')
+    expect(geometry).toMatchObject({
+      x: 0,
+      width: 240,
+      overflow: false,
+      weight: '425',
+      fontLoaded: true,
+    })
     if (SCREENSHOTS) {
       mkdirSync(SCREENSHOTS, { recursive: true })
       for (const theme of ['light', 'dark']) {
@@ -323,20 +330,19 @@ test.describe('saved password autofill', () => {
   })
 
   for (const count of [1, 3]) {
-    test(`keeps full account tooltips inside a ${count}-account picker`, async () => {
+    test(`keeps long account names whole inside a ${count}-account picker`, async () => {
       const prefix = 'person.with.a.long.name.and.department.for.signin'
       await seed(count, prefix)
       await clickField()
       const menu = await picker()
-      await menu.getByRole('menuitem').first().hover()
-      const tooltip = menu.locator('body > [data-native-surface-overlay][aria-hidden="true"]')
-      await expect(tooltip).toBeVisible()
-      await expect(tooltip).toHaveText(`${prefix}1@example.test`)
+      const row = menu.getByRole('menuitem').first()
+      await expect(row).toHaveAccessibleName(`${prefix}1@example.test`)
       await expect
         .poll(() =>
-          tooltip.evaluate((element) => {
+          row.evaluate((element) => {
             const rect = element.getBoundingClientRect()
             return (
+              element.scrollWidth <= element.clientWidth &&
               rect.left >= 0 &&
               rect.top >= 0 &&
               rect.right <= innerWidth &&
@@ -348,28 +354,6 @@ test.describe('saved password autofill', () => {
       if (SCREENSHOTS) {
         await menu.screenshot({ path: join(SCREENSHOTS, `password-picker-long-${count}.png`) })
       }
-      await app.evaluate(({ BrowserWindow }) => {
-        BrowserWindow.getAllWindows()
-          .find((window) => window.webContents.getURL().includes('credential-picker.html'))!
-          .setContentSize(800, 600)
-      })
-      await menu
-        .getByRole('menuitem')
-        .first()
-        .hover({ position: { x: 100, y: 14 } })
-      await expect
-        .poll(() =>
-          tooltip.evaluate((element) => {
-            const rect = element.getBoundingClientRect()
-            return (
-              rect.left >= 100 &&
-              rect.top >= 0 &&
-              rect.right <= innerWidth &&
-              rect.bottom <= innerHeight
-            )
-          })
-        )
-        .toBe(true)
     })
   }
 
