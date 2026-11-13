@@ -7647,6 +7647,7 @@
         "meta": "ab8d0ada45ff",
         "options": "4d7f48acffcc",
         "row": "17bdd8f06420",
+        "space": "d964a16b3d56",
         "title": "96b1817fe622"
       },
       "src/components/attachments/attachments.module.css": {
@@ -7955,8 +7956,8 @@
       "src/catalog/plots.module.css": "f2d44659ca55",
       "src/catalog/plots.tsx": "b47fa7d0977a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
-      "src/components/activity-row/activity-row.module.css": "80b508f4e364",
-      "src/components/activity-row/activity-row.tsx": "62dfd784cc27",
+      "src/components/activity-row/activity-row.module.css": "a92f36441ff3",
+      "src/components/activity-row/activity-row.tsx": "c119c2daaa48",
       "src/components/alert-dialog/alert-dialog.tsx": "07512bc63951",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
       "src/components/attachments/file-thumbnail.tsx": "928430dbf206",
@@ -8076,7 +8077,7 @@
       "src/styles/generated/tokens.css": "e1780fff1bb0",
       "src/styles/generated/typography.css": "4cf1459129a1",
       "src/styles/global.css": "33eef59c09b8",
-      "src/styles/system.css": "047993d703e0",
+      "src/styles/system.css": "7624c8cd3b18",
       "src/styles/theme.css": "addb06207618"
     }
   },

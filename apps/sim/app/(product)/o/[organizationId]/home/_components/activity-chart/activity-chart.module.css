@@ -12,7 +12,7 @@
 /* Inset like the widget title, so the axis starts on the shared text edge. */
 .grid {
   display: grid;
-  grid-template-columns: var(--spacing-44) minmax(0, 1fr);
+  grid-template-columns: calc(var(--size-control-lg) + var(--gap-icon)) minmax(0, 1fr);
   row-gap: var(--gap-heading);
   padding-inline: var(--padding-control);
 }
@@ -33,7 +33,7 @@
 .plot {
   position: relative;
   min-inline-size: 0;
-  block-size: calc(var(--spacing-chart-plot) + calc(var(--size-control) + var(--gap-item)));
+  block-size: calc(var(--size-widget) / 2 + var(--size-control) + var(--gap-item));
 }
 
 .plot > svg {
@@ -42,7 +42,7 @@
 
 .lines {
   position: absolute;
-  inset: var(--spacing-7) 0;
+  inset: calc(var(--leading-sm) / 2 - var(--gap-item)) 0;
   pointer-events: none;
 }
 
@@ -62,7 +62,7 @@
 
 .tooltipPosition {
   column-gap: var(--gap-form);
-  inline-size: min(100%, var(--chart-tooltip-width));
+  inline-size: min(100%, calc(var(--size-menu) * 0.75));
   position: absolute;
   z-index: 1;
   translate: 0 calc(-50% - calc(2 * var(--gap-item)));

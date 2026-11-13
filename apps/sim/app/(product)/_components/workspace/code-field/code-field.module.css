@@ -31,19 +31,19 @@
 }
 
 .gutter[data-digits="3"] {
-  inline-size: var(--spacing-30);
+  inline-size: calc(3 * var(--gap-icon) + 3 * var(--gap-item));
 }
 
 .gutter[data-digits="4"] {
-  inline-size: calc(var(--spacing-36) + var(--gap-item));
+  inline-size: calc(4 * var(--gap-icon) + 3 * var(--gap-item));
 }
 
 .gutter[data-digits="5"] {
-  inline-size: calc(var(--spacing-44) + var(--gap-item));
+  inline-size: calc(5 * var(--gap-icon) + 3 * var(--gap-item));
 }
 
 .gutter[data-digits="6"] {
-  inline-size: calc(var(--spacing-52) + var(--gap-item));
+  inline-size: calc(6 * var(--gap-icon) + 3 * var(--gap-item));
 }
 
 .lineNumber {
@@ -133,14 +133,14 @@
 .content [data-token~="atrule"],
 .content [data-token~="attr-value"],
 .content [data-token~="keyword"] {
-  color: var(--status-info);
+  color: var(--color-accent);
 }
 
 .content [data-token~="tag"],
 .content [data-token~="boolean"],
 .content [data-token~="number"],
 .content [data-token~="constant"] {
-  color: var(--status-success);
+  color: var(--color-success);
 }
 
 .content [data-token~="string"],
@@ -149,7 +149,7 @@
 .content [data-token~="inserted"],
 .content [data-token~="function"],
 .content [data-token~="class-name"] {
-  color: var(--status-warning);
+  color: var(--color-warning);
 }
 
 .content [data-token~="regex"],
@@ -159,11 +159,11 @@
 }
 
 .content [data-code-reference] {
-  color: var(--status-info);
+  color: var(--color-accent);
 }
 
 .content mark[data-code-search] {
-  border-radius: var(--radius-2);
-  background: var(--status-warning-soft);
+  border-radius: calc(var(--radius-control) / 4);
+  background: var(--color-warning-soft);
   color: inherit;
 }

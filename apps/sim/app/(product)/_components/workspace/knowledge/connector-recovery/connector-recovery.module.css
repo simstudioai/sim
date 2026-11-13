@@ -9,7 +9,7 @@
 }
 .copy {
   display: grid;
-  flex: 1 1 var(--spacing-128);
+  flex: 1 1 calc(var(--size-menu) / 2);
   min-inline-size: 0;
   gap: var(--gap-text);
   overflow-wrap: anywhere;

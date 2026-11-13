@@ -24,7 +24,7 @@
   flex: none;
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
-  border-radius: var(--radius-1);
+  border-radius: calc(var(--radius-control) / 8);
 }
 .suggestionHost {
   color: var(--color-text-muted);
@@ -44,7 +44,7 @@
   position: absolute;
   inset-inline: calc(3 * var(--gap-item));
   inset-block-end: calc(2 * var(--gap-item));
-  block-size: var(--spacing-0-5);
+  block-size: calc(var(--stroke-border) / 2);
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-full);
@@ -58,7 +58,7 @@
 .downloadProgress::-webkit-progress-value {
   border-radius: var(--radius-full);
   background: var(--color-text);
-  transition: inline-size var(--ui-motion-position) ease;
+  transition: inline-size var(--duration-fast) var(--ease-standard);
 }
 /* A page's request to open another app, beneath the toolbar and outside the live page. */
 .notice {
@@ -85,9 +85,9 @@
   display: grid;
   align-content: center;
   gap: var(--gap-form);
-  max-inline-size: var(--container-reading);
+  max-inline-size: var(--size-reading);
   margin-inline: auto;
-  padding: var(--gap-section) var(--spacing-22);
+  padding: var(--gap-section) var(--padding-page-inline);
 }
 .issue ul {
   padding-inline-start: calc(2 * var(--gap-icon));

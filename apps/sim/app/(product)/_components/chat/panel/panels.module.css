@@ -32,7 +32,7 @@
 }
 /* The narrowest the chat beside the panel may be; the resize hook clamps to the same rule. */
 .frame[data-panel-open="true"] > .conversation {
-  min-inline-size: min(var(--container-app-panel-start), 50%);
+  min-inline-size: min(var(--shell-panel-min), 50%);
 }
 /* The panel's leading edge: an 8px grab area centered on the rule, taking no layout space. */
 .divider {
@@ -121,7 +121,7 @@
 .article {
   margin-inline: auto;
   display: grid;
-  max-width: var(--container-reading);
+  max-width: var(--size-reading);
   gap: var(--gap-section);
 }
 .article dl {

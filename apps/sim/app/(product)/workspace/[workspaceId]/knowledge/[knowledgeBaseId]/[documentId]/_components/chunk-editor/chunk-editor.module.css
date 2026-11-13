@@ -19,7 +19,7 @@
   box-sizing: border-box;
   display: block;
   inline-size: 100%;
-  max-inline-size: calc(var(--container-640) + var(--spacing-128));
+  max-inline-size: var(--size-reading);
   min-block-size: 100%;
   margin-inline: auto;
   padding: var(--gap-section) calc(var(--size-control) + var(--gap-item));
@@ -41,13 +41,13 @@
   color: var(--color-text-muted);
 }
 .token[data-tint="0"] {
-  background: var(--status-info-soft);
+  background: var(--color-accent-hover);
 }
 .token[data-tint="1"] {
-  background: var(--status-success-soft);
+  background: var(--color-success-soft);
 }
 .token[data-tint="2"] {
-  background: var(--status-warning-soft);
+  background: var(--color-warning-soft);
 }
 .token[data-tint="3"] {
   background: var(--color-destructive-hover);

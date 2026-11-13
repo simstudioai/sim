@@ -45,7 +45,7 @@
 }
 .values {
   display: grid;
-  grid-template-columns: minmax(0, var(--spacing-96)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   min-inline-size: 0;
   gap: var(--gap-item);
 }
@@ -62,7 +62,7 @@
 }
 .values dd {
   min-inline-size: 0;
-  max-block-size: var(--spacing-128);
+  max-block-size: calc(4 * var(--size-control));
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

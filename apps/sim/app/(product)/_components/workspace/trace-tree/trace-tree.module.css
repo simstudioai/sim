@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  min-block-size: var(--spacing-36);
+  min-block-size: var(--size-control-lg);
   padding-inline-start: var(--padding-control);
   border-radius: var(--radius-control);
 }
@@ -61,12 +61,12 @@ button.disclosure:hover {
   display: grid;
   flex: 1;
   grid-template-columns:
-    calc(2 * var(--gap-icon)) minmax(0, 1fr) var(--spacing-56)
-    calc(var(--spacing-128) + var(--padding-page-inline));
+    calc(2 * var(--gap-icon)) minmax(0, 1fr) calc(2 * var(--size-control-sm))
+    calc(var(--size-menu) / 2 + var(--padding-page-inline));
   align-items: center;
   gap: var(--gap-icon);
   min-inline-size: 0;
-  min-block-size: var(--spacing-36);
+  min-block-size: var(--size-control-lg);
   padding: var(--gap-icon) var(--padding-control) var(--gap-icon) 0;
   text-align: start;
   cursor: pointer;
@@ -104,27 +104,27 @@ button.disclosure:hover {
   vector-effect: non-scaling-stroke;
 }
 .bar {
-  fill: var(--color-chart-series);
+  fill: var(--color-plot-neutral);
 }
 .bar[data-paint="agent"] {
-  fill: var(--status-success);
+  fill: var(--color-success);
 }
 .bar[data-paint="loop"] {
-  fill: var(--ui-plot-primary);
+  fill: var(--color-plot-1);
 }
 .bar[data-paint="iteration"] {
-  fill: var(--ui-plot-secondary);
+  fill: var(--color-plot-2);
 }
 .bar[data-paint="parallel"],
 .bar[data-paint="anthropic"],
 .bar[data-paint="handled"] {
-  fill: var(--status-warning);
+  fill: var(--color-warning);
 }
 .bar[data-paint="workflow"] {
-  fill: var(--ui-plot-violet-1);
+  fill: var(--color-plot-3);
 }
 .bar[data-paint="slack"] {
-  fill: var(--ui-plot-violet-2);
+  fill: var(--color-plot-4);
 }
 .bar[data-paint="mcp"] {
   fill: var(--color-text-muted);
@@ -135,14 +135,14 @@ button.disclosure:hover {
 @media (pointer: coarse) {
   button.disclosure::after {
     position: absolute;
-    inset: calc((calc(2 * var(--gap-icon)) - var(--spacing-app-touch-target)) / 2);
+    inset: calc((calc(2 * var(--gap-icon)) - calc(var(--size-control-lg) + var(--gap-icon))) / 2);
     content: "";
   }
 }
 /* Too narrow for a timeline column: the bar runs beneath the name and duration instead. */
 @container trace (width < 28rem) {
   .target {
-    grid-template-columns: calc(2 * var(--gap-icon)) minmax(0, 1fr) var(--spacing-56);
+    grid-template-columns: calc(2 * var(--gap-icon)) minmax(0, 1fr) calc(2 * var(--size-control-sm));
     row-gap: calc(2 * var(--gap-item));
   }
   .timeline {

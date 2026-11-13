@@ -1,7 +1,7 @@
 .shell {
   position: relative;
   display: grid;
-  grid-template-columns: var(--container-app-sidebar) minmax(0, 1fr);
+  grid-template-columns: var(--shell-sidebar) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   block-size: 100dvh;
   isolation: isolate;
@@ -47,14 +47,18 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.content[data-page-opener] {
-  margin-block-start: var(--shell-page-opener-space);
+/* Below 75rem the page's heading would sit under the floating sidebar opener, so it clears it: the
+ * opener's inset plus its height. */
+@container scrolling-shell (width < 75rem) {
+  .content[data-page-opener] {
+    margin-block-start: calc(var(--padding-sidebar) + 2 * var(--gap-item) + var(--size-control));
+  }
 }
 .openControl {
   position: absolute;
   grid-row: -2 / -1;
   z-index: 2;
-  inset-block-start: var(--shell-edge-inset);
+  inset-block-start: calc(var(--padding-sidebar) + 2 * var(--gap-item));
   inset-inline-start: var(--padding-control);
 }
 .pageContent {
@@ -83,9 +87,9 @@
   align-items: center;
   justify-content: flex-end;
   padding-inline: var(--padding-control);
-  inline-size: var(--container-app-sidebar);
+  inline-size: var(--shell-sidebar);
   block-size: 100%;
-  background: var(--ui-shell);
+  background: var(--color-background);
   border-inline-end: var(--stroke-border) solid var(--color-border);
 }
 .shell[data-sidebar-collapsed] .desktopSidebar {
@@ -94,7 +98,7 @@
   background: transparent;
 }
 [data-sim-desktop-title-bar="inset"] .desktopSidebar {
-  padding-inline-start: var(--spacing-80);
+  padding-inline-start: var(--shell-titlebar-inset);
 }
 .desktopTitle {
   min-inline-size: 0;
@@ -103,7 +107,7 @@
 }
 .drawer {
   inset: 0 auto 0 0;
-  inline-size: min(100%, var(--container-app-sidebar));
+  inline-size: min(100%, var(--shell-sidebar));
   max-inline-size: 100%;
   block-size: 100dvh;
   max-block-size: none;

@@ -116,6 +116,7 @@ export function ActivityRow({
         <span className={styles.title}>
           <CountedLabel label={title} count={count} />
         </span>
+        {(detail || detailContent) && <span className={styles.space}> </span>}
         {(detail || detailContent) && (
           <span className={styles.detail}>
             {wrapDetail ? (

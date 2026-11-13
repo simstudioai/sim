@@ -75,6 +75,15 @@
   min-inline-size: 0;
   color: var(--color-text);
 }
+/* Separates the title from the detail in the row's accessible name, without taking a grid track. */
+.space {
+  position: absolute;
+  inline-size: var(--stroke-border);
+  block-size: var(--stroke-border);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
 .detail,
 .meta {
   color: var(--color-text-muted);

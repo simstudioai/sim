@@ -62,11 +62,11 @@
   justify-self: start;
 }
 .code mark[data-search-match] {
-  border-radius: var(--radius-2);
-  background: var(--status-warning-soft);
+  border-radius: calc(var(--radius-control) / 4);
+  background: var(--color-warning-soft);
   color: inherit;
 }
 .code mark[data-current] {
-  background: var(--status-warning);
+  background: var(--color-warning);
   color: var(--color-on-primary);
 }

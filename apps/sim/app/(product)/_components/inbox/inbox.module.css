@@ -1,9 +1,9 @@
 .inbox {
   inline-size: min(
-    calc(var(--shell-inbox-width) - var(--spacing-10)),
+    calc(var(--shell-inbox) - var(--padding-sidebar) - var(--gap-item)),
     calc(100vw - var(--size-control-sm))
   );
-  padding: var(--ui-popup-padding);
+  padding: calc(2 * var(--gap-item));
 }
 .inboxHeader {
   display: flex;

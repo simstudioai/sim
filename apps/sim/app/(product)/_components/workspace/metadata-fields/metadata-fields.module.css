@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: repeat(
       auto-fill,
-      minmax(calc(var(--spacing-128) + calc(2 * var(--gap-icon))), 1fr)
+      minmax(calc(var(--size-menu) / 2 + calc(2 * var(--gap-icon))), 1fr)
     );
   min-inline-size: 0;
   gap: calc(2 * var(--gap-icon)) var(--gap-section);

@@ -6,7 +6,7 @@
   justify-content: center;
   max-inline-size: 100%;
   gap: var(--gap-item);
-  padding: var(--ui-popup-padding);
+  padding: calc(2 * var(--gap-item));
   border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-popup);
   pointer-events: auto;

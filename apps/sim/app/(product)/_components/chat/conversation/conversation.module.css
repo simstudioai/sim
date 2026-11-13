@@ -87,9 +87,9 @@
 }
 /* Find matches: every hit tinted, the active one underlined in the same hue. */
 .chat ::highlight(chat-find) {
-  background-color: var(--status-warning-soft);
+  background-color: var(--color-warning-soft);
 }
 .chat ::highlight(chat-find-active) {
-  background-color: var(--status-warning-soft);
-  text-decoration: underline var(--gap-item) var(--status-warning);
+  background-color: var(--color-warning-soft);
+  text-decoration: underline var(--gap-item) var(--color-warning);
 }

@@ -51,6 +51,15 @@
   --size-widget: 16.125rem; /* every Home widget's one height: the activity chart's; lists scroll inside it */
   --size-page: 81rem; /* a reading page's widest text column */
   --size-menu: 15rem; /* every menu's one width (L203) */
+  --size-popover: 20rem; /* a popover's widest and a scrolling list's tallest, as a menu caps its height (L531) */
+  --size-reading: 42.5rem; /* a document's reading measure: a file, a chunk editor, a page notice */
+
+  /* Shell — the frame's fixed tracks. */
+  --shell-sidebar: 17.5rem; /* the sidebar's width (L103) */
+  --shell-panel-min: 30rem; /* the narrowest the chat beside the panel may be (L535) */
+  --shell-notice: 22.5rem; /* the notification tray and consent banner */
+  --shell-inbox: 27rem; /* the notification inbox */
+  --shell-titlebar-inset: 5rem; /* desktop: the native window controls' clearance (L27) */
 
   /* Brand. */
   --size-logo: 1.5rem; /* the Sim logotype's height, i-dot to baseline; "search" beside it shares it (L283) */
@@ -76,6 +85,19 @@
   --color-destructive-hover: #c832321a;
   --color-accent: #06c; /* Sim blue: unread, the accent button, Search, resize (L192, L209, L283, L648) */
   --color-accent-hover: #0066cc1a;
+
+  /* Color — status: a run's and a check's outcome, beside destructive and accent. */
+  --color-success: #15803d;
+  --color-success-soft: #e7fcee;
+  --color-warning: #c2410c;
+  --color-warning-soft: #fff1e1; /* also a find-in-page match */
+
+  /* Color — plot: data marks only (charts, trace bars), never interface paint. */
+  --color-plot-neutral: #0a0a0a80;
+  --color-plot-1: #4d94db;
+  --color-plot-2: #a3c8ed;
+  --color-plot-3: #9b69f1;
+  --color-plot-4: #b691f5;
 
   /* Radius. */
   --radius-control: 0.5rem; /* buttons, rows, inputs (L145) */
@@ -115,6 +137,15 @@
   --color-destructive-hover: #f09a9a1f;
   --color-accent: #8abeff;
   --color-accent-hover: #8abeff1f;
+  --color-success: #8ed5a4;
+  --color-success-soft: #20382a;
+  --color-warning: #edb27b;
+  --color-warning-soft: #3e3024;
+  --color-plot-neutral: #969696;
+  --color-plot-1: #8abeff;
+  --color-plot-2: #58779c;
+  --color-plot-3: #c4a6f2;
+  --color-plot-4: #9d86c1;
   --shadow-popup: 0 10px 15px -3px #0006, 0 0 0 1px #383838;
   --shadow-dialog: 0 24px 48px -12px #0009, 0 0 0 1px #383838;
   --shadow-outline: 0 0 0 1px #383838;

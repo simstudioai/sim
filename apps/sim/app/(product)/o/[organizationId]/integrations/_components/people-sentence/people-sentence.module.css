@@ -2,7 +2,7 @@
 .segment {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: calc(2 * var(--gap-item));
   min-inline-size: 0;
 }
 .sentence {

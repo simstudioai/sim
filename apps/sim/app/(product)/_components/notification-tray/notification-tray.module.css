@@ -7,7 +7,7 @@
   inset-block-end: calc(var(--leading-base) + var(--shell-tray-lift) + env(safe-area-inset-bottom));
   inset-inline-end: calc(var(--leading-base) + env(safe-area-inset-right));
   inline-size: min(
-    var(--shell-notice-width),
+    var(--shell-notice),
     calc(
       100vw -
       calc(var(--size-control) + var(--gap-icon) + var(--gap-item)) -
@@ -16,7 +16,7 @@
     )
   );
   max-block-size: min(
-    var(--ui-widget-max-size),
+    var(--size-popover),
     calc(
       100dvh -
       calc(var(--size-control) + var(--gap-icon) + var(--gap-item)) -

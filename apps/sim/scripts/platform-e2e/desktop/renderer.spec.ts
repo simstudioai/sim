@@ -136,10 +136,10 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
     await waitUntilHydrated(page)
     await expect(page.locator('html')).toHaveAttribute('data-sim-desktop-title-bar', 'inset')
     await expect(
-      page.getByRole('list', { name: 'Recents' }).getByRole('link', { name: 'GitHub' })
+      page.getByRole('main').getByRole('link', { name: 'GitHub', exact: true })
     ).toBeVisible()
     const nav = page.getByRole('region', { name: 'Platform navigation' })
-    await nav.getByRole('link', { name: 'Integrations', exact: true }).click()
+    await nav.getByRole('link', { name: 'Connect', exact: true }).click()
     const memberPage = page.getByRole('main')
     await memberPage.getByRole('searchbox', { name: 'Search apps' }).fill('Gmail')
     await memberPage.getByRole('link', { name: /^Gmail / }).click()
@@ -165,15 +165,16 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
       .toBeLessThanOrEqual(1)
     await page.getByRole('button', { name: 'Open chat panel' }).press('Enter')
     const panel = page.getByRole('complementary', { name: 'Chat panel' })
-    await expect(panel.getByRole('button', { name: 'New panel tab' })).toBeFocused()
+    await expect(panel.getByRole('button', { name: 'New tab', exact: true })).toBeFocused()
     await panel.getByRole('button', { name: 'Terminal Run commands in this session' }).click()
-    await panel.getByRole('button', { name: 'Panel tabs' }).click()
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Terminal' })).toBeChecked()
-    await page.keyboard.press('Escape')
+    await expect(panel.getByRole('button', { name: 'Terminal', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
     await expect(panel.getByRole('region', { name: 'Terminal history' })).toContainText(
       'customer-operations'
     )
-    await panel.getByRole('button', { name: 'New panel tab' }).click()
+    await panel.getByRole('button', { name: 'New tab', exact: true }).click()
     // A desktop tab opens on the browser's new page: its address bar suggests the links the panel
     // knows as you type, and Escape closes them without leaving the page (L545).
     const address = panel.getByRole('textbox', { name: 'Browser address' })
@@ -196,9 +197,11 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
       .toBeCloseTo(1.25, 1)
     await page.screenshot({ path: testInfo.outputPath('desktop-chat.png') })
     await page.getByRole('button', { name: 'Collapse sidebar' }).click()
-    await expect(panel.getByRole('tab', { selected: true })).toHaveAccessibleName('Linear')
+    await expect(
+      panel.getByRole('button', { name: 'Linear', exact: true, pressed: true })
+    ).toBeVisible()
     await panel.getByRole('button', { name: 'Expand panel' }).click()
-    const firstTab = panel.getByRole('tab', { name: 'Terminal' })
+    const firstTab = panel.getByRole('button', { name: 'Terminal', exact: true })
     // The panel expands with a transition, so the gap is read until it settles, within a pixel.
     const expandSidebar = page.getByRole('button', { name: 'Expand sidebar' })
     await expect
@@ -214,7 +217,7 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
     await panel.getByRole('button', { name: 'Restore split panel' }).click()
     await window.evaluate((native) => native.setFullScreen(true))
     await expect(page.locator('html')).toHaveAttribute('data-sim-desktop-title-bar', 'fullscreen')
-    await panel.getByRole('tab', { name: 'Terminal' }).click()
+    await panel.getByRole('button', { name: 'Terminal', exact: true }).click()
     await expect(panel.getByRole('region', { name: 'Terminal history' })).toBeVisible()
   } catch (error) {
     await attachMainProcessState(app, mainProcessOutput, testInfo)

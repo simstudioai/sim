@@ -7,7 +7,7 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--gap-form);
-  inline-size: min(var(--container-440), calc(100vw - calc(var(--size-control) + var(--gap-item))));
+  inline-size: min(var(--shell-inbox), calc(100vw - calc(var(--size-control) + var(--gap-item))));
   padding: calc(2 * var(--gap-item));
 }
 .heading {
@@ -26,7 +26,7 @@
   grid-template-columns: minmax(0, 1fr);
   justify-self: stretch;
   gap: var(--gap-form);
-  max-block-size: var(--spacing-320);
+  max-block-size: var(--size-popover);
   margin: 0;
   padding: 0;
   overflow-y: auto;

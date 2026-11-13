@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-item);
-  max-block-size: var(--spacing-320);
+  max-block-size: var(--size-popover);
   margin: 0;
   padding: 0;
   overflow-y: auto;

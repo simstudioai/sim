@@ -5,10 +5,10 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  min-inline-size: calc(var(--spacing-224) + var(--spacing-56));
-  max-inline-size: calc(var(--spacing-320) + var(--spacing-80));
-  max-block-size: var(--spacing-320);
-  padding: var(--ui-popup-padding);
+  min-inline-size: var(--size-menu);
+  max-inline-size: var(--shell-inbox);
+  max-block-size: var(--size-popover);
+  padding: calc(2 * var(--gap-item));
   overflow-y: auto;
   overscroll-behavior: contain;
   border: var(--stroke-border) solid var(--color-border);
