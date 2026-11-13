@@ -34,7 +34,7 @@ export function HelpMenu({ help = SESSION_HELP }: HelpMenuProps) {
               {
                 id: 'macos',
                 label: 'Sim for macOS',
-                icon: 'apple',
+                icon: 'I113',
                 accent: true,
                 onSelect: () => openLinkInNewTab(downloadUrl),
               },

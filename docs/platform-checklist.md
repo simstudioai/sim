@@ -38,7 +38,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Chat options: Pin, Rename, Mark unread (blue dot), Copy link, Open in new tab, Archive (L189–195)
 - [x] Indicator priority: options on hover > loading/unread > pinned; one two-tone loading ring (L197)
 - [x] Account menu: Settings and Sign out; one menu width (L199–203)
-- [x] Help: no Join Slack, no Contact support; macOS app with Apple mark, blue only on hover (L205–209)
+- [x] Help: no Join Slack, no Contact support; Sim for macOS with the Sim logo at icon height and its own width, blue only on hover (L205–209)
 - [x] Invite modal: header, description, close; fields with labels; footer primary/secondary/tertiary; glass menu (L211–249)
 
 ## Home (L251–352)
