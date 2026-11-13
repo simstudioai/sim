@@ -55,11 +55,9 @@
   box-shadow: var(--choice-shadow);
 }
 .radio:disabled,
-.choice:has(.radio:disabled) {
-  cursor: default;
-}
-.radio:disabled:not(:checked) + .choiceLabel {
-  opacity: var(--opacity-disabled);
+/* Disabled shows only the cursor (L449). */
+  .choice:has(.radio:disabled) {
+  cursor: not-allowed;
 }
 .radio:focus-visible + .choiceLabel {
   outline: var(--spacing-stroke-focus) solid var(--ui-secondary);

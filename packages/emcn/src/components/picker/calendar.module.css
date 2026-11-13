@@ -69,8 +69,7 @@
 }
 
 .day[aria-disabled="true"] {
-  opacity: var(--opacity-disabled);
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .times {

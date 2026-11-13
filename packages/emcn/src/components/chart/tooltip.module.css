@@ -1,12 +1,12 @@
 .tooltip {
   display: grid;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
   inline-size: var(--chart-tooltip-width);
   max-inline-size: 100%;
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-menu-shared);
-  color: var(--ui-ink);
+  color: var(--color-text);
   background: var(--chart-tooltip-fill);
   backdrop-filter: var(--chart-tooltip-blur);
   box-shadow: var(--chart-tooltip-shadow);
@@ -14,7 +14,7 @@
 
 .tooltip > span,
 .detail > span:first-child {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .detail > span {
@@ -25,5 +25,5 @@
 .detail {
   display: flex;
   justify-content: space-between;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }

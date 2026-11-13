@@ -1,3 +1,4 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): the calendar's spacing and colors (L331). */
 .toolbar,
 .dayControls,
 .hour,
@@ -5,17 +6,17 @@
 .now {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .toolbar {
   flex: none;
   justify-content: space-between;
-  margin-inline-end: calc(-1 * var(--ui-row-inset));
-  color: var(--ui-secondary);
+  margin-inline-end: calc(-1 * var(--padding-control));
+  color: var(--color-text-muted);
 }
 .dayControls {
   block-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .dayControls [aria-label="Previous day"] svg {
   transform: scaleX(-1);
@@ -30,17 +31,17 @@
 }
 .timeline {
   display: grid;
-  grid-template-columns: var(--spacing-60) minmax(0, 1fr);
-  grid-auto-rows: calc(var(--spacing-64) / 60);
-  column-gap: var(--ui-row-gap);
-  padding-block: var(--ui-row-inset);
+  grid-template-columns: calc(2 * var(--size-control)) minmax(0, 1fr);
+  grid-auto-rows: calc(2 * var(--size-control) / 60);
+  column-gap: var(--gap-icon);
+  padding-block: var(--padding-control);
   min-inline-size: 0;
 }
 .hour,
 .now {
   grid-column: 1 / -1;
   align-self: start;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .hour {
   margin-block-start: -0.5lh;
@@ -49,23 +50,21 @@
 .now::after {
   content: "";
   flex: 1;
-  block-size: var(--spacing-stroke-default);
-  background: var(--ui-divider);
+  block-size: var(--stroke-border);
+  background: var(--color-border);
 }
 .event {
   position: relative;
   grid-column: 2;
   min-inline-size: 0;
   overflow: hidden;
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  border-radius: var(--ui-control-radius);
-  background: var(--control-muted-fill);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
 }
-.event:has(.eventName[href]:hover) {
-  background: var(--control-muted-hover);
-}
-.event:has(.eventName[href]:active) {
-  background: var(--control-muted-pressed);
+.event:has(.eventName[href]:hover),
+.allDayEvent:has(.eventName[href]:hover) {
+  box-shadow: var(--shadow-outline);
 }
 .event > :last-child {
   position: relative;
@@ -81,10 +80,10 @@
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .eventName small {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .now {
   align-self: center;
@@ -93,34 +92,28 @@
 .now::before {
   content: "";
   order: 1;
-  inline-size: var(--spacing-4);
-  block-size: var(--spacing-4);
+  inline-size: calc(2 * var(--gap-item));
+  block-size: calc(2 * var(--gap-item));
   border-radius: var(--radius-full);
-  background: var(--ui-secondary);
+  background: var(--color-text-muted);
 }
 .now::after {
   order: 2;
-  background: var(--ui-border);
+  background: var(--color-border);
 }
 .allDay {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
-  margin-block-end: var(--ui-list-gap);
-}
-.allDayEvent:has(.eventName[href]:hover) {
-  background: var(--control-muted-hover);
-}
-.allDayEvent:has(.eventName[href]:active) {
-  background: var(--control-muted-pressed);
+  margin-block-end: var(--gap-item);
 }
 .allDayEvent {
   position: relative;
   display: flex;
   min-inline-size: 0;
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  border-radius: var(--ui-control-radius);
-  background: var(--control-muted-fill);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
 }
 .event[data-lanes="2"] {
   inline-size: 50%;
@@ -136,4 +129,17 @@
 }
 .event[data-lanes="3"][data-lane="2"] {
   margin-inline-start: calc(200% / 3);
+}
+/* Type: the day label, hours and the clock in sm muted ink; an event's title in body text with its
+ * time in sm muted ink beneath, `--gap-text` apart. */
+.toolbar,
+.hour,
+.now,
+.eventName small {
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.allDayEvent,
+.eventName strong {
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }

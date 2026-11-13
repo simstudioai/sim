@@ -32,7 +32,7 @@
 }
 
 .fileDrop[data-disabled] {
-  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
 }
 
 .fileInput {

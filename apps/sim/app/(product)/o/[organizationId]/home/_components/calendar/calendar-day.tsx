@@ -131,7 +131,7 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
   return (
     <>
       <div className={styles.toolbar}>
-        <span data-type='T052'>{formatCalendarDate(calendar.date, 'weekday')}</span>
+        <span>{formatCalendarDate(calendar.date, 'weekday')}</span>
         <div className={styles.dayControls}>
           {(!today || !atNow) && (
             <Button size='sm' onClick={returnToNow}>
@@ -156,7 +156,7 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
           {calendar.allDay.length > 0 && (
             <ul className={styles.allDay} aria-label='All-day events'>
               {calendar.allDay.map((event) => (
-                <li key={event.id} className={styles.allDayEvent} data-type='T059'>
+                <li key={event.id} className={styles.allDayEvent}>
                   <a
                     className={styles.eventName}
                     href={externalUrl(event.providerUrl)}
@@ -174,7 +174,6 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
               <span
                 key={time}
                 className={styles.hour}
-                data-type='T035'
                 style={{
                   gridRow: timeSlot(index * 60, 60),
                   visibility:
@@ -204,10 +203,10 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
                   target='_blank'
                   rel='noopener noreferrer'
                 >
-                  <strong data-type='T059'>
+                  <strong>
                     <OverflowText text={event.title} />
                   </strong>
-                  <small data-type='T050'>
+                  <small>
                     {formatTimeRange(event.startMinute, event.startMinute + event.duration)}
                   </small>
                 </a>
@@ -219,7 +218,6 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
                 ref={now}
                 className={styles.now}
                 aria-label='Current time'
-                data-type='T021'
                 style={{ gridRow: timeSlot(calendar.nowMinute) }}
               >
                 {formatClockTime(calendar.nowMinute * 60_000)}

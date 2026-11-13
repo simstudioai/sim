@@ -1,6 +1,6 @@
+/* Disabled shows only the cursor (L449). */
 .inputFrame:is(:has(.input:disabled), [data-disabled]) {
-  opacity: var(--opacity-disabled);
-  cursor: default;
+  cursor: not-allowed;
 }
 
 /* A label is base text at the regular weight; "(optional)" follows it in muted ink (L223–227). */
