@@ -525,7 +525,6 @@ export function TextEditor({
             {
               id: 'cut',
               label: 'Cut',
-              shortcut: '⌘X',
               disabled: !hasSelection,
               separatorBefore: true,
               onSelect: () => run('editor.action.clipboardCutAction'),
@@ -534,7 +533,6 @@ export function TextEditor({
       {
         id: 'copy',
         label: 'Copy',
-        shortcut: '⌘C',
         disabled: !hasSelection,
         separatorBefore: readOnly,
         onSelect: () => run('editor.action.clipboardCopyAction'),
@@ -551,21 +549,18 @@ export function TextEditor({
             {
               id: 'paste',
               label: 'Paste',
-              shortcut: '⌘V',
               onSelect: () => run('editor.action.clipboardPasteAction'),
             },
           ]),
       {
         id: 'select-all',
         label: 'Select all',
-        shortcut: '⌘A',
         separatorBefore: true,
         onSelect: () => run('editor.action.selectAll'),
       },
       {
         id: 'find',
         label: 'Find',
-        shortcut: '⌘F',
         onSelect: () => void editor?.getAction('actions.find')?.run(),
       },
     ]

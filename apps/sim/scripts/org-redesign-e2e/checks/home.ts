@@ -33,14 +33,11 @@ import {
   composer,
   homeRegion,
   pageTurn,
-  searchField,
+  searchComposer,
   sidebar,
 } from '@/scripts/org-redesign-e2e/locators'
 import { stubSearch } from '@/scripts/org-redesign-e2e/stubs'
 
-/** The Search page's Search/Assistant switch, a radio group in the page header. */
-const searchMode = (page: Page, mode: 'Search' | 'Assistant') =>
-  page.getByRole('group', { name: 'Search mode' }).getByRole('radio', { name: mode })
 /** The conversation's control for its resource panel: Open and Close chat panel. */
 const panelToggle = (page: Page, action: 'Open' | 'Close') =>
   page.getByRole('button', { name: `${action} chat panel`, exact: true })
@@ -128,12 +125,11 @@ export async function homeChecks() {
         })
         const chatId = new URL(page.url()).pathname.split('/').at(-1)
         assert(chatId, 'The chat has an id in its URL')
-        await expect(searchMode(page, 'Assistant')).toBeChecked()
-        await composer(page).fill('An unsent follow-up')
-        await searchMode(page, 'Search').click()
+        // Search has no view switch; the URL names the view.
+        await page.goto(url(`${org.searchChat(chatId)}?mode=search`))
         await expect(page).toHaveURL(new RegExp(`/search/chat/${chatId}\\?mode=search`))
-        await expect(searchField(page)).toBeVisible()
-        await searchMode(page, 'Assistant').click()
+        await expect(searchComposer(page)).toBeVisible()
+        await page.goto(url(`${org.searchChat(chatId)}?mode=assistant`))
         await expect(page.getByText('Hello from the scripted agent.')).toBeVisible()
         await expect(
           sidebar(page)

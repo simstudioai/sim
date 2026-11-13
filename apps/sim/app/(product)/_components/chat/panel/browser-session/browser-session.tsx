@@ -53,27 +53,23 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
     {
       id: 'find',
       label: 'Find in page',
-      shortcut: '⌘F',
       onSelect: menu.afterClose(browser.openFind),
     },
     ...continueSignInActions(signIn, menu.afterClose),
     {
       id: 'zoom-in',
       label: 'Zoom in',
-      shortcut: '⌘+',
       separatorBefore: true,
       onSelect: menu.afterClose(() => menu.zoom('zoom-in')),
     },
     {
       id: 'zoom-out',
       label: 'Zoom out',
-      shortcut: '⌘−',
       onSelect: menu.afterClose(() => menu.zoom('zoom-out')),
     },
     {
       id: 'zoom-reset',
       label: 'Actual size',
-      shortcut: '⌘0',
       onSelect: menu.afterClose(() => menu.zoom('zoom-reset')),
     },
     {

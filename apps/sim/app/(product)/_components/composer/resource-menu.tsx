@@ -97,7 +97,8 @@ function browseRows(
     ]
     if (!first) return []
     return [
-      { id: workspace.id, label: workspace.name, icon: workspace.icon, children: [first, ...rest] },
+      // A workspace is named by its text alone (docs/platform-brief.md L295).
+      { id: workspace.id, label: workspace.name, children: [first, ...rest] },
     ]
   })
   return [...workspaceRows, ...familyRows(byWorkspace.get(undefined) ?? [], select)]

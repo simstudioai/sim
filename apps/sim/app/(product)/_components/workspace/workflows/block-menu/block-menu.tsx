@@ -146,7 +146,6 @@ export function BlockMenu({
     add({
       id: 'copy',
       label: 'Copy',
-      shortcut: '⌘C',
       onSelect: () => {
         onCopy()
         onClose()
@@ -155,7 +154,6 @@ export function BlockMenu({
     add({
       id: 'cut',
       label: 'Cut',
-      shortcut: '⌘X',
       disabled: disableEdit,
       onSelect: () => {
         onCut()
@@ -165,7 +163,6 @@ export function BlockMenu({
     add({
       id: 'paste',
       label: 'Paste',
-      shortcut: '⌘V',
       disabled: !userCanEdit || !hasClipboard,
       onSelect: () => {
         onPaste()
@@ -296,7 +293,6 @@ export function BlockMenu({
     add({
       id: 'delete',
       label: 'Delete',
-      shortcut: '⌫',
       destructive: true,
       disabled: disableEdit,
       onSelect: () => {

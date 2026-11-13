@@ -14,21 +14,13 @@
 .menu[data-searchable] {
   max-block-size: min(var(--available-height), var(--container-440));
 }
-.menu[data-searchable] .hint {
-  max-inline-size: 35%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .menuItem {
   composes: item from "./popup.shared.module.css";
 }
-.menuItem[data-accent],
-.menuItem[data-accent] svg {
-  color: var(--color-accent);
-}
+/* An accent row rests like any other and turns Sim blue on hover, as a destructive row turns red (L209). */
 .menuItem[data-accent]:not(:disabled, [data-disabled]):is(:hover, [data-highlighted]) {
   background: var(--color-accent-hover);
+  color: var(--color-accent);
 }
 .contextTrigger {
   display: grid;
@@ -44,12 +36,6 @@
   flex: none;
   align-items: center;
   justify-content: end;
-  inline-size: var(--spacing-32);
-}
-.hint {
-  min-width: var(--spacing-32);
-  text-align: end;
-  color: var(--ui-secondary);
 }
 
 .menu[data-menu="browser"] {

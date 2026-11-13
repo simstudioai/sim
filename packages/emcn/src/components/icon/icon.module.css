@@ -9,12 +9,11 @@
     width: auto;
   }
 
+  /* An icon takes the color of the text beside it and a stroke about that text's stem (L111). */
   .icon[data-interface-icon] {
-    color: var(--ui-icon-ink);
-    transition: color var(--ui-motion-color) ease-out;
     fill: none;
     stroke: currentColor;
-    stroke-width: var(--ui-icon-stroke);
+    stroke-width: var(--stroke-icon);
     stroke-linecap: round;
     stroke-linejoin: round;
   }

@@ -1,11 +1,15 @@
 /* Every value is a registry token (styles/system.css). */
 
+/* Every widget is one height (--size-widget), so neighbors line up; a list scrolls inside it. */
 .widget {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  max-block-size: var(--size-widget);
+  block-size: var(--size-widget);
   gap: var(--gap-heading);
+}
+.widget > :last-child {
+  min-block-size: 0;
 }
 
 .header {
@@ -68,7 +72,6 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-block-size: var(--size-widget);
   gap: var(--gap-heading);
   padding: var(--padding-dialog);
   border: var(--stroke-border) solid var(--color-border);

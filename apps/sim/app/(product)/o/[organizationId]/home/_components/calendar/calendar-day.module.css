@@ -20,9 +20,10 @@
 .dayControls [aria-label="Previous day"] svg {
   transform: scaleX(-1);
 }
+/* Fills what the widget's one height leaves below the toolbar, and scrolls its hours inside it. */
 .viewport {
   position: relative;
-  block-size: var(--ui-widget-max-size);
+  flex: 1;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: none;

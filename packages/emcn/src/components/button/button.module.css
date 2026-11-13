@@ -47,7 +47,6 @@
 .icon {
   display: inline-flex;
   flex: none;
-  color: var(--color-text-muted);
 }
 .icon > svg {
   inline-size: var(--size-icon);
@@ -82,14 +81,10 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
-.button[data-variant="primary"] .icon {
-  color: inherit;
-}
 .button[data-variant="primary"]:is(:enabled, a):hover {
   background: var(--color-primary-hover);
 }
-.button[data-variant="destructive"],
-.button[data-variant="destructive"] .icon {
+.button[data-variant="destructive"] {
   color: var(--color-destructive);
 }
 .button[data-variant="destructive"]:is(:enabled, a):hover {
@@ -98,9 +93,6 @@
 .button[data-variant="destructive"][data-solid] {
   background: var(--color-destructive);
   color: var(--color-on-primary);
-}
-.button[data-variant="destructive"][data-solid] .icon {
-  color: inherit;
 }
 
 /* Disabled shows only the cursor (L449); a primary send or submit also dims. */
@@ -132,6 +124,10 @@
 .frame[data-width="full"] {
   display: grid;
 }
+/* Pointing at a row's options or remove button keeps the row lit, so that button reads a shade darker. */
+.frame:hover > .button:is(:enabled, a) {
+  background: var(--color-hover);
+}
 .frame > * {
   grid-area: button;
 }
@@ -149,7 +145,6 @@
   place-items: center;
   inline-size: var(--size-control);
   block-size: var(--size-control);
-  color: var(--color-text-muted);
 }
 .frame[data-size="sm"] .slot {
   inline-size: var(--size-control-sm);
@@ -195,20 +190,26 @@
   justify-content: center;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--color-text-muted);
+  color: inherit;
   cursor: pointer;
+}
+.removeIcon:hover,
+.removeEnd:hover {
+  background: var(--color-hover);
 }
 .removeIcon > svg,
 .removeEnd > svg {
   inline-size: var(--size-icon);
   block-size: var(--size-icon);
 }
+/* The x takes the icon's place with a small target centered on it, shaded on hover like the options button. */
 .removeIcon {
   justify-self: start;
-  inline-size: var(--size-icon);
-  block-size: var(--size-icon);
-  margin-inline-start: var(--padding-control);
+  inline-size: calc(var(--size-icon) + var(--gap-icon));
+  block-size: calc(var(--size-icon) + var(--gap-icon));
+  margin-inline-start: calc(var(--padding-control) - var(--gap-icon) / 2);
   opacity: 0;
 }
 .frame:hover .removeIcon,
@@ -221,8 +222,4 @@
 .removeEnd {
   inline-size: 100%;
   block-size: 100%;
-  border-radius: var(--radius-control);
-}
-.removeEnd:hover {
-  background: var(--color-hover);
 }

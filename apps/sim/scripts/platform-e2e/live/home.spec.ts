@@ -110,7 +110,7 @@ test('a member whose permission group withholds Chat lands on Search, not an err
   const organization = noChatOrganizationId()
   await signIn(page, noChatMemberEmail(), liveRoute('/home', organization))
   await expect(page).toHaveURL(liveRoutePattern('/search', '', organization))
-  await expect(page.getByRole('textbox', { name: 'Search' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /Search your company/ })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveCount(0)
 })
@@ -123,7 +123,7 @@ test('a member whose permission group withholds Chat lands on Search from a deep
   for (const deepLink of [liveRoute('', organization), liveRoute('/chat/new', organization)]) {
     await page.goto(deepLink)
     await expect(page, deepLink).toHaveURL(liveRoutePattern('/search', '(?:\\?|$)', organization))
-    await expect(page.getByRole('textbox', { name: 'Search' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: /Search your company/ })).toBeVisible()
   }
   const create = await page.request.post('/api/mothership/chats', {
     data: { organizationId: organization, mode: 'agent' },

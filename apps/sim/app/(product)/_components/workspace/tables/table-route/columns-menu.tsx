@@ -75,8 +75,6 @@ export function ColumnsMenu({
         id: `group:${groupId}`,
         label: groupById.get(groupId)?.name ?? 'Workflow',
         icon: visibleCount > 0 ? 'eye' : 'eye-off',
-        detail:
-          visibleCount > 0 && !allVisible ? `${visibleCount} of ${childIds.length}` : undefined,
         separatorBefore: rows.length > 0,
         checked: allVisible,
         onSelect: () => toggle(childIds, allVisible),

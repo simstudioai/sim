@@ -76,7 +76,7 @@ function TerminalView({ terminalId, scopeId, active, visible, session }: Termina
             onSelect: view.copy,
           },
           { id: 'paste', label: 'Paste', onSelect: view.paste },
-          { id: 'clear', label: 'Clear', shortcut: '⌘R', onSelect: view.clear },
+          { id: 'clear', label: 'Clear', onSelect: view.clear },
           {
             id: 'theme',
             label: 'Theme',
@@ -85,28 +85,24 @@ function TerminalView({ terminalId, scopeId, active, visible, session }: Termina
           {
             id: 'zoom-in',
             label: 'Zoom in',
-            shortcut: '⌘+',
             separatorBefore: true,
             onSelect: () => view.zoom('in'),
           },
-          { id: 'zoom-out', label: 'Zoom out', shortcut: '⌘−', onSelect: () => view.zoom('out') },
+          { id: 'zoom-out', label: 'Zoom out', onSelect: () => view.zoom('out') },
           {
             id: 'zoom-reset',
             label: 'Actual size',
-            shortcut: '⌘0',
             onSelect: () => view.zoom('reset'),
           },
           {
             id: 'new',
             label: 'New tab',
-            shortcut: '⌘T',
             separatorBefore: true,
             onSelect: session.newTerminal,
           },
           {
             id: 'close',
             label: 'Close terminal',
-            shortcut: '⌘W',
             onSelect: () => session.close(terminalId),
           },
           {

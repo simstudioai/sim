@@ -5,22 +5,19 @@ import {
   MEMBER,
   NAMED_LINKS,
   ORGANIZATION_ID,
-  ORGANIZATION_NAME,
   SEEDED_SOURCE,
 } from '@/scripts/org-redesign-e2e/fixture'
 import {
   check,
-  DESKTOP,
   expect,
   org,
-  PHONE,
   refused,
   section,
   url,
   withSession,
   withTableHidden,
 } from '@/scripts/org-redesign-e2e/harness'
-import { clipboard, composer, menuEntry, searchField } from '@/scripts/org-redesign-e2e/locators'
+import { clipboard, composer, menuEntry, searchComposer } from '@/scripts/org-redesign-e2e/locators'
 import { searchResult, stubSearch } from '@/scripts/org-redesign-e2e/stubs'
 
 /** Search with its query string, built on the organization's Search route. */
@@ -29,21 +26,18 @@ const searchUrl = (params: Record<string, string> = {}) => {
   return url(query ? `${org.search}?${query}` : org.search)
 }
 
-/** The Search and Assistant switch: a radio group, in whichever view is showing. */
-const modeSwitch = (page: Page) => page.getByRole('group', { name: 'Search mode' })
-const modeRadio = (page: Page, name: 'Search' | 'Assistant') =>
-  modeSwitch(page).getByRole('radio', { name, exact: true })
+/** A search is a chat titled by its query, or Search before it has one. */
+const searchTitle = (page: Page, query: string) =>
+  page.getByRole('heading', { level: 1, name: query, exact: true })
 const historyRegion = (page: Page) => page.getByRole('region', { name: 'Search history' })
 
 export async function searchChecks() {
   section('3 Search: Search view')
-  await check('switch, landing heading, focused field, and history', async () => {
+  await check('title, composer, and history', async () => {
     await withSession(ADMIN, async ({ page }) => {
       await page.goto(searchUrl())
-      await expect(modeRadio(page, 'Search')).toBeChecked()
-      await expect(modeRadio(page, 'Assistant')).toBeVisible()
-      await expect(page.getByRole('heading', { name: `Search ${ORGANIZATION_NAME}` })).toBeVisible()
-      await expect(searchField(page)).toBeFocused()
+      await expect(searchTitle(page, 'Search')).toBeVisible()
+      await expect(searchComposer(page)).toBeVisible()
       const history = historyRegion(page)
       const viewed = history.getByRole('list', { name: 'Recently viewed' })
       const searches = history.getByRole('list', { name: 'Recent searches' })
@@ -55,42 +49,37 @@ export async function searchChecks() {
       await expect(page).toHaveURL(
         (address) => address.searchParams.get('q') === SEEDED_SOURCE.query
       )
+      await expect(searchTitle(page, SEEDED_SOURCE.query)).toBeVisible()
     })
   })
-  await check('Back returns across a mode switch, and the mode survives a reload', async () => {
+  await check('a bare Search URL opens the last mode, which survives a reload', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(searchUrl())
       await expect(page).toHaveURL(searchUrl({ mode: 'search' }))
-      await modeRadio(page, 'Assistant').click()
-      await expect(page).toHaveURL(searchUrl({ mode: 'assistant' }))
-      await page.goBack()
-      await expect(page).toHaveURL(searchUrl({ mode: 'search' }))
-      await expect(searchField(page)).toBeVisible()
-      await modeRadio(page, 'Assistant').click()
+      await expect(searchComposer(page)).toBeVisible()
+      await page.goto(searchUrl({ mode: 'assistant' }))
+      await expect(composer(page)).toHaveAttribute(
+        'placeholder',
+        'Ask about your company’s knowledge…'
+      )
       await page.goto(searchUrl())
       await expect(page).toHaveURL(searchUrl({ mode: 'assistant' }))
-      await expect(modeRadio(page, 'Assistant')).toBeChecked()
-      await modeRadio(page, 'Search').click()
+      await page.reload()
+      await expect(page).toHaveURL(searchUrl({ mode: 'assistant' }))
+      await expect(searchComposer(page)).toHaveCount(0)
     })
   })
-  await check('the one-line field submits on Enter, results follow the field', async () => {
+  await check('the composer submits on Enter, and the query titles the results', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await stubSearch(page)
       await page.goto(searchUrl({ mode: 'search' }))
-      const field = searchField(page)
-      // A one-line Input, not a growing textarea.
-      expect(await field.evaluate((element) => element.tagName)).toBe('INPUT')
+      const field = searchComposer(page)
       await field.fill('Parts recall')
       await field.press('Enter')
       await expect(page).toHaveURL((address) => address.searchParams.get('q') === 'Parts recall')
-      // The page header keeps its heading; the results take the column under the field.
-      await expect(page.getByRole('heading', { name: `Search ${ORGANIZATION_NAME}` })).toBeVisible()
+      await expect(searchTitle(page, 'Parts recall')).toBeVisible()
       await expect(page.getByRole('region', { name: 'Search results' })).toBeVisible()
-      const newSearch = page.getByRole('search').getByRole('button', { name: 'New search' })
-      await expect(newSearch).toBeVisible()
-      await newSearch.click()
-      await expect(page).toHaveURL(searchUrl({ mode: 'search' }))
-      await expect(searchField(page)).toHaveValue('')
+      await expect(field).toHaveValue('')
     })
   })
   await check('an unconnected member gets the connect prompt, not an empty result', async () => {
@@ -104,7 +93,7 @@ export async function searchChecks() {
       )
     })
   })
-  await check('results: filters, row menu, new tab link, keyboard movement', async () => {
+  await check('results: new tab link, keyboard movement', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await stubSearch(page)
       await page.goto(searchUrl({ mode: 'search', q: 'recall' }))
@@ -112,68 +101,10 @@ export async function searchChecks() {
       await expect(results.getByText('Service bulletin', { exact: true }).first()).toBeVisible()
       const links = results.locator('a[data-source-link]')
       await expect(links.first()).toHaveAttribute('target', '_blank')
-      const filters = page.getByRole('group', { name: 'Search filters' })
-      await filters.getByRole('button', { name: /^Filter by date/ }).click()
-      await page.getByRole('menuitemradio', { name: 'Past week' }).click()
-      await expect(page).toHaveURL((address) => address.searchParams.get('updated') === '7d')
-      await filters.getByRole('button', { name: /^Filter by source/ }).click()
-      await page.keyboard.press('Escape')
       await links.first().focus()
       await page.keyboard.press('ArrowDown')
       await expect(links.nth(1)).toBeFocused()
     })
-  })
-  for (const viewport of [DESKTOP, { ...DESKTOP, name: 'narrow', width: 900 }, PHONE]) {
-    await check(`field and results share one column (${viewport.name})`, async () => {
-      await withSession(
-        MEMBER,
-        async ({ page }) => {
-          await stubSearch(page)
-          await page.goto(searchUrl({ mode: 'search', q: 'recall' }))
-          const frame = page.getByRole('search')
-          const row = page
-            .getByRole('region', { name: 'Search results' })
-            .getByRole('article')
-            .filter({ has: page.getByRole('link', { name: 'Recall playbook' }) })
-          await expect(row).toBeVisible()
-          const [field, result] = [await frame.boundingBox(), await row.boundingBox()]
-          assert(field && result, 'The field and a result are on screen')
-          assert(Math.abs(field.x - result.x) <= 1, `Left ${field.x} and ${result.x}`)
-          assert(
-            Math.abs(field.x + field.width - (result.x + result.width)) <= 1,
-            `Right ${field.x + field.width} and ${result.x + result.width}`
-          )
-        },
-        { viewport }
-      )
-    })
-  }
-  // The coarse-pointer target extension was withdrawn with the design owner's Search markup; the
-  // parity ledger holds it as Open.
-  await check("a phone's Search button keeps its usual size", async () => {
-    const drawnHeight = async (page: Page) => {
-      await page.goto(searchUrl({ mode: 'search' }))
-      await searchField(page).fill('recall')
-      const button = page.getByRole('search').getByRole('button', { name: 'Search', exact: true })
-      const box = await button.boundingBox()
-      assert(box, 'The button is on screen')
-      return box.height
-    }
-    let desktopHeight = 0
-    await withSession(MEMBER, async ({ page }) => {
-      desktopHeight = await drawnHeight(page)
-    })
-    await withSession(
-      MEMBER,
-      async ({ page }) => {
-        assert.equal(
-          await drawnHeight(page),
-          desktopHeight,
-          'The phone draws the button at its usual size'
-        )
-      },
-      { viewport: PHONE }
-    )
   })
   await check(
     'row menu: Copy link, Copy sim/name when a link exists, Create link when not, none on failure',
@@ -292,7 +223,7 @@ export async function searchChecks() {
         await clear.click()
         await expect(historyRegion(page)).toHaveCount(0)
         await page.reload()
-        await expect(searchField(page)).toBeVisible()
+        await expect(searchComposer(page)).toBeVisible()
         await session.settle()
         await expect(historyRegion(page)).toHaveCount(0)
       })
@@ -300,27 +231,26 @@ export async function searchChecks() {
     // The read whose table the check hides.
     { allow: [refused(500, 'GET', `/api/organizations/${ORGANIZATION_ID}/search/history`)] }
   )
-  await check('a query keeps its edited draft on return', async () => {
+  await check('the composer keeps its unsent draft on return', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await stubSearch(page)
       await page.goto(searchUrl({ mode: 'search', q: 'recall' }))
-      await searchField(page).fill('recall edits')
+      await searchComposer(page).fill('recall edits')
       await page.goto(searchUrl({ mode: 'search', q: 'recall' }))
-      await expect(searchField(page)).toHaveValue('recall edits')
+      await expect(searchComposer(page)).toHaveValue('recall edits')
     })
   })
 
   section('3 Search: Assistant view')
-  await check('landing heading and composer', async () => {
+  await check('composer, and Search’s own composer', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(searchUrl({ mode: 'assistant' }))
-      await expect(page.getByRole('heading', { name: `Ask ${ORGANIZATION_NAME}` })).toBeVisible()
       await expect(composer(page)).toHaveAttribute(
         'placeholder',
         'Ask about your company’s knowledge…'
       )
       await page.goto(searchUrl({ mode: 'search' }))
-      await expect(searchField(page)).toBeVisible()
+      await expect(searchComposer(page)).toBeVisible()
     })
   })
   await check('chat URL keeps filters and mode', async () => {

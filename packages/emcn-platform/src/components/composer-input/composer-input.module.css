@@ -14,7 +14,8 @@
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
-  padding: 0;
+  /* Inset like a button's text, so the draft lines up with the toolbar's buttons (L301). */
+  padding: 0 var(--padding-control);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--color-text);

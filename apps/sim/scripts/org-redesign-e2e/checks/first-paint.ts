@@ -11,7 +11,7 @@ import {
   url,
   withSession,
 } from '@/scripts/org-redesign-e2e/harness'
-import { composer, searchField } from '@/scripts/org-redesign-e2e/locators'
+import { composer, searchComposer } from '@/scripts/org-redesign-e2e/locators'
 
 const PREFETCHED_ON_LAYOUT = [
   { label: 'chat list', pattern: /^\/api\/mothership\/chats\?(?=.*organizationId=)/ },
@@ -87,7 +87,7 @@ export async function firstPaintChecks() {
     {
       name: 'Search',
       path: `${org.search}?mode=search`,
-      primary: (page: Page) => searchField(page),
+      primary: (page: Page) => searchComposer(page),
       prefetched: [...PREFETCHED_ON_LAYOUT, ...PREFETCHED_HISTORY],
     },
     {

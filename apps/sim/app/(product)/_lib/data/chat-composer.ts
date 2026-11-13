@@ -159,6 +159,9 @@ function useComposerSettings(
   }
 }
 
+/** The draft keys a new Build or Assistant conversation opens on (`LiveChat`, Home's composer). */
+const NEW_CONVERSATION_DRAFT_KEYS: ReadonlySet<string> = new Set(['home', 'search-assistant'])
+
 /**
  * Before Home and Search's Assistant kept separate drafts, both kept one unsent draft under the `new`
  * slot, owned by whichever mode the viewer last chose. Returns that key when it holds a draft for
@@ -225,8 +228,12 @@ export function useLiveComposer({
   const [storageApplied, setStorageApplied] = useState(false)
   useEffect(() => {
     if (storageApplied) return
+    // Only a new conversation's composer inherits the legacy shared draft; Search's own composer,
+    // also an Assistant composer without a chat, must not take it.
     const legacyKey =
-      chatId || !userId ? null : legacySharedDraftKey(userId, organization.id, assistant)
+      chatId || !userId || !NEW_CONVERSATION_DRAFT_KEYS.has(draftKey)
+        ? null
+        : legacySharedDraftKey(userId, organization.id, assistant)
     if (legacyKey) useMothershipDraftsStore.getState().migrateDraft(legacyKey, initialKey)
     const stored = useMothershipDraftsStore.getState().drafts[initialKey]?.fileAttachments
     if (!attachedFiles.length && stored?.length)
@@ -235,6 +242,7 @@ export function useLiveComposer({
   }, [
     storageApplied,
     chatId,
+    draftKey,
     userId,
     organization.id,
     assistant,

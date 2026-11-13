@@ -22,8 +22,9 @@ export const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Mai
  */
 export const composer = (page: Page) =>
   page.getByRole('main').locator('[data-elevation="composer"]').getByRole('textbox').first()
-export const searchField = (page: Page) =>
-  page.getByRole('search').getByRole('textbox', { name: 'Search', exact: true })
+/** Search's composer: a search is a chat, and its composer is named by its fixed placeholder. */
+export const searchComposer = (page: Page) =>
+  page.getByRole('textbox', { name: 'Search your company’s knowledge…', exact: true })
 export const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name })
 export const orgChip = (page: Page) => page.getByRole('button', { name: 'Organization menu' })
 export const orgCard = (page: Page) => dialog(page, 'Organization menu')

@@ -5,6 +5,7 @@
 }
 .viewport {
   display: grid;
+  flex: 1;
   min-block-size: 0;
   margin-inline: calc(-1 * var(--ui-row-inset));
 }

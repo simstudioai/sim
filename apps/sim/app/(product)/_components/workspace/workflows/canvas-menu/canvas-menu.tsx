@@ -70,7 +70,6 @@ export function CanvasMenu({
       {
         id: 'undo',
         label: 'Undo',
-        shortcut: '⌘Z',
         disabled: disableEdit || !canUndo,
         onSelect: () => {
           onUndo()
@@ -80,7 +79,6 @@ export function CanvasMenu({
       {
         id: 'redo',
         label: 'Redo',
-        shortcut: '⌘⇧Z',
         disabled: disableEdit || !canRedo,
         onSelect: () => {
           onRedo()
@@ -90,7 +88,6 @@ export function CanvasMenu({
       {
         id: 'paste',
         label: 'Paste',
-        shortcut: '⌘V',
         disabled: disableEdit || !hasClipboard,
         onSelect: () => {
           onPaste()
@@ -101,7 +98,6 @@ export function CanvasMenu({
       {
         id: 'add-block',
         label: 'Add block',
-        shortcut: '⌘⌥F',
         separatorBefore: true,
         disabled: disableEdit,
         onSelect: () => {
@@ -112,7 +108,6 @@ export function CanvasMenu({
       {
         id: 'auto-layout',
         label: 'Auto-layout',
-        shortcut: '⇧L',
         disabled: disableEdit || hasLockedBlocks,
         disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto-layout' : undefined,
         onSelect: () => {
@@ -145,7 +140,6 @@ export function CanvasMenu({
       {
         id: 'search-replace',
         label: 'Search and replace',
-        shortcut: '⌘F',
         separatorBefore: true,
         onSelect: () => {
           onOpenSearchReplace()
@@ -155,7 +149,6 @@ export function CanvasMenu({
       {
         id: 'open-logs',
         label: 'Open logs',
-        shortcut: '⌘L',
         onSelect: () => {
           onOpenLogs()
           onClose()

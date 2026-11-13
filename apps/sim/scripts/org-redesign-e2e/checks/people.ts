@@ -20,7 +20,7 @@ import {
   navLabels,
   pageTurn,
   routePrefetched,
-  searchField,
+  searchComposer,
 } from '@/scripts/org-redesign-e2e/locators'
 
 const directoryPath = `${org.people}?view=directory`
@@ -61,7 +61,7 @@ export async function peoplePhaseChecks() {
       await pageTurn(page)
       const heading = page.getByRole('heading', { name: 'People', exact: true })
       try {
-        await expect(searchField(page)).toBeVisible()
+        await expect(searchComposer(page)).toBeVisible()
         await expect(heading).toHaveCount(0)
         await expect(page.getByRole('status', { name: /loading/i })).toHaveCount(0)
       } finally {

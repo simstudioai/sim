@@ -56,6 +56,8 @@ const question = 'What is the latest on the product launch?'
 const answer = 'The launch checklist is complete and ready for approval.'
 /** The Assistant composer is labelled by its placeholder, which follows the conversation's state. */
 const ASSISTANT_COMPOSER = /^(Ask about your company’s knowledge|Ask a follow-up|Add a follow-up)…$/
+/** A search is a chat: its composer runs the query, and the query titles it. */
+const SEARCH_COMPOSER = 'Search your company’s knowledge…'
 const HOME_COMPOSER = 'Ask about your business, or give Sim something to do…'
 const STAGES = {
   agentRedirect: 'Search URLs cannot change an agent conversation into an assistant',
@@ -105,18 +107,29 @@ function appUrl(path: string): string {
   return `${baseUrl.origin}${path}`
 }
 
-function searchMode(target: Page, mode: 'Search' | 'Assistant') {
-  return target
-    .getByRole('group', { name: 'Search mode' })
-    .getByRole('radio', { name: mode, exact: true })
+function searchComposer(target: Page) {
+  return target.getByRole('textbox', { name: SEARCH_COMPOSER, exact: true })
 }
 
-function searchField(target: Page) {
-  return target.getByRole('search').getByRole('textbox', { name: 'Search', exact: true })
+function searchTitle(target: Page, query: string) {
+  return target.getByRole('heading', { level: 1, name: query, exact: true })
 }
 
 function assistantComposer(target: Page) {
   return target.getByRole('textbox', { name: ASSISTANT_COMPOSER })
+}
+
+/**
+ * Search has no view switch: the URL or the remembered mode picks the view, and only that view's
+ * composer is on the page (a conversation kept mounted under Search is hidden).
+ */
+async function expectSearchView(target: Page, mode: 'search' | 'assistant') {
+  const [shown, absent] =
+    mode === 'search'
+      ? [searchComposer(target), assistantComposer(target)]
+      : [assistantComposer(target), searchComposer(target)]
+  await expect(shown).toBeVisible()
+  await expect(absent).toHaveCount(0)
 }
 
 function homeComposer(target: Page) {
@@ -566,50 +579,52 @@ try {
     verifyLegacyDraft('assistant', 'assistant', true)
   )
   await check(
-    'Search and Assistant preserve independent drafts across tabs and reloads',
+    'Search and Assistant preserve independent drafts across views and reloads',
     async () => {
-      await page.goto(appUrl(routes.search))
-      await expect(searchMode(page, 'Search')).toBeChecked()
-      const searchInput = searchField(page)
+      const searchUrl = appUrl(`${routes.search}?mode=search`)
+      const assistantUrl = appUrl(`${routes.search}?mode=assistant`)
+      await page.goto(searchUrl)
+      await expectSearchView(page, 'search')
+      await waitUntilHydrated(page)
+      const searchInput = searchComposer(page)
       await searchInput.fill('Launch notes')
-      await searchMode(page, 'Assistant').check()
+      await page.goto(assistantUrl)
+      await expectSearchView(page, 'assistant')
       const assistantInput = assistantComposer(page)
       await expect(assistantInput).toHaveValue('')
       await assistantInput.fill('Summarize launch readiness')
-      await searchMode(page, 'Search').check()
+      await page.goto(searchUrl)
       await expect(searchInput).toHaveValue('Launch notes')
-      await searchMode(page, 'Assistant').check()
+      await page.goto(assistantUrl)
       await expect(assistantInput).toHaveValue('Summarize launch readiness')
-      await expect(page).toHaveURL(
-        (url) => url.pathname === routes.search && url.searchParams.get('mode') === 'assistant'
-      )
       await page.reload()
-      await expect(searchMode(page, 'Assistant')).toBeChecked()
+      await expectSearchView(page, 'assistant')
       await expect(assistantInput).toHaveValue('Summarize launch readiness')
-      await searchMode(page, 'Search').check()
+      await page.goto(searchUrl)
       await expect(searchInput).toHaveValue('Launch notes')
     }
   )
   await check('Returning to Search restores the last selected view', async () => {
-    await page.goto(appUrl(routes.search))
     const navigation = page.getByRole('navigation', { name: 'Main navigation' })
-    for (const mode of ['Assistant', 'Search'] as const) {
-      const choice = searchMode(page, mode)
-      await choice.check()
-      await expect(choice).toBeChecked()
+    for (const mode of ['assistant', 'search'] as const) {
+      await page.goto(appUrl(`${routes.search}?mode=${mode}`))
+      await expectSearchView(page, mode)
+      // The view is remembered once the page has hydrated.
+      await waitUntilHydrated(page)
       await navigation.getByRole('link', { name: 'Home', exact: true }).click()
       await expect(page).toHaveURL(appUrl(routes.home))
       await navigation.getByRole('link', { name: 'Search', exact: true }).click()
-      await expect(choice).toBeChecked()
+      await expectSearchView(page, mode)
       await page.goto(appUrl(routes.search))
-      await expect(choice).toBeChecked()
+      await expectSearchView(page, mode)
     }
   })
   await check(
     'Traditional search submits the organization query and keeps results in Search',
     async () => {
-      await searchMode(page, 'Search').check()
-      const searchInput = searchField(page)
+      await page.goto(appUrl(`${routes.search}?mode=search`))
+      await waitUntilHydrated(page)
+      const searchInput = searchComposer(page)
       await searchInput.fill('Launch notes')
       const responsePromise = page.waitForResponse(
         (response) =>
@@ -622,6 +637,8 @@ try {
       const body = toRecord(response.request().postDataJSON())
       assert.equal(body.organizationId, organizationId)
       assert.equal(body.query, 'Launch notes')
+      await expect(searchTitle(page, 'Launch notes')).toBeVisible()
+      await expect(searchInput).toHaveValue('')
       // The seeded member has connected no account, so nothing was searched.
       await expect(
         page.getByText('No connected apps are available for this search.', { exact: true })
@@ -647,15 +664,16 @@ try {
   })
   await check('Changing Search views preserves the conversation, filters, and draft', async () => {
     const path = routes.searchChat(assistantId)
-    await page.goto(appUrl(`${path}?q=Launch&source=slack&updated=7d`))
+    const context = 'q=Launch&source=slack&updated=7d'
+    await page.goto(appUrl(`${path}?${context}`))
     const input = assistantComposer(page)
     await input.fill('Which owners still need to reply?')
-    await searchMode(page, 'Search').check()
+    await page.goto(appUrl(`${path}?${context}&mode=search`))
     await expect(page).toHaveURL(
       (url) => url.pathname === path && url.searchParams.get('mode') === 'search'
     )
-    await page.reload()
-    await searchMode(page, 'Assistant').check()
+    await expect(searchTitle(page, 'Launch')).toBeVisible()
+    await page.goto(appUrl(`${path}?${context}&mode=assistant`))
     await expect(page.getByText(answer, { exact: true })).toBeVisible()
     await expect(input).toHaveValue('Which owners still need to reply?')
     const restored = new URL(page.url())
@@ -671,13 +689,15 @@ try {
       const first = assistantTurnCount + 1
       try {
         await page.goto(appUrl(`${routes.search}?q=Launch&source=slack&updated=7d`))
-        await searchMode(page, 'Assistant').check()
-        const composer = assistantComposer(page)
-        await composer.fill('A new conversation before admission')
-        await composer.press('Enter')
+        // Summarize is Search's way into a new Assistant conversation; Back returns to Search
+        // while that first turn is still being admitted.
+        await page
+          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
+          .click()
+        await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
         await expect.poll(() => assistant.posts.length).toBe(1)
         await page.goBack()
-        await expect(searchMode(page, 'Search')).toBeChecked()
+        await expectSearchView(page, 'search')
         releaseAdmission.resolve()
         await expect(page).toHaveURL(
           (url) =>
@@ -688,98 +708,79 @@ try {
         assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
         assert.equal(new URL(page.url()).searchParams.get('updated'), '7d')
         await expect(page.getByText(assistantResponse(first), { exact: true })).not.toBeVisible()
-        await searchMode(page, 'Assistant').check()
+        const admittedChatId = assistant.createdChatIds[0]
+        assert(admittedChatId, 'The admitted conversation has an id')
+        await page.goto(appUrl(`${routes.searchChat(admittedChatId)}?mode=assistant`))
         await expect(page.getByText(assistantResponse(first), { exact: true })).toBeVisible()
       } finally {
         releaseAdmission.resolve()
       }
     })
   )
-  await check(
-    'Repeated summaries and pending view selections preserve mode, context and drafts',
-    () =>
-      withScriptedAssistant(async (assistant) => {
-        const first = assistantTurnCount + 1
-        const composer = assistantComposer(page)
-        const summaryStartedAt = Date.now()
-        await page.goto(appUrl(`${routes.search}?q=Launch&source=slack&updated=7d`))
-        await page
-          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
-          .click()
-        await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
-        await expect(page.getByText(assistantResponse(first), { exact: true })).toBeVisible()
-        const summaryChatId = assistant.createdChatIds[0]
-        assert.equal(assistant.posts[0]?.createNewChat, true)
-        assert.equal(assistant.posts[0]?.assistantSearchLevel, 'fast')
-        const { modifiedAfter: firstCutoff, ...firstSummaryFilters } = toRecord(
-          assistant.posts[0]?.assistantSearch
-        )
-        const { modifiedAfter: searchCutoff, ...searchFilters } = toRecord(
-          assistant.searchRequests.at(-1)?.filters
-        )
-        assert.equal(searchFilters.source, 'slack')
-        assert.deepEqual(firstSummaryFilters, {
-          ...searchFilters,
-          documentIds: [assistant.documentId],
-        })
-        assert.equal(typeof firstCutoff, 'string')
-        assert(Date.parse(String(firstCutoff)) >= summaryStartedAt - 7 * 24 * 60 * 60 * 1000)
-        assert(Date.parse(String(firstCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
-        await composer.fill('Keep this unsent draft')
-        await searchMode(page, 'Search').check()
-        await page
-          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
-          .click()
-        await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
-        await expect(page.getByText(assistantResponse(first + 1), { exact: true })).toBeVisible()
-        assert.equal(assistant.posts.length, 2)
-        assert.equal(assistant.posts[1]?.chatId, summaryChatId)
-        assert.equal(assistant.posts[1]?.createNewChat, false)
-        const { modifiedAfter: repeatedCutoff, ...repeatedSummaryFilters } = toRecord(
-          assistant.posts[1]?.assistantSearch
-        )
-        assert.deepEqual(repeatedSummaryFilters, firstSummaryFilters)
-        assert.equal(typeof repeatedCutoff, 'string')
-        assert(Date.parse(String(repeatedCutoff)) >= Date.parse(String(firstCutoff)))
-        assert(Date.parse(String(repeatedCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
-        await expect(composer).toHaveValue('Keep this unsent draft')
-        await capture('assistant-repeat-summary-preserves-draft')
-        for (const selectedMode of ['search', 'assistant'] as const) {
-          assistant.includeAdmissionHeader = selectedMode === 'search'
-          await page.goto(appUrl(`${routes.search}?mode=assistant&q=Launch&source=slack`))
-          await composer.fill(`Preserve the pending ${selectedMode} selection`)
-          const admission = createDeferred<void>()
-          assistant.held = admission.promise
-          const requestNumber = assistant.posts.length + 1
-          try {
-            await composer.press('Enter')
-            await expect.poll(() => assistant.posts.length).toBe(requestNumber)
-            if (selectedMode === 'assistant') {
-              await searchMode(page, 'Search').check()
-              await expect(page).toHaveURL((url) => url.searchParams.get('mode') === 'search')
-            }
-            const pausedAt = new Date()
-            await page.clock.setFixedTime(pausedAt)
-            await page.clock.pauseAt(pausedAt)
-            const selected = searchMode(page, selectedMode === 'assistant' ? 'Assistant' : 'Search')
-            await selected.click({ force: true })
-            await expect(selected).toBeChecked()
-            assert.notEqual(new URL(page.url()).searchParams.get('mode'), selectedMode)
-            admission.resolve()
-            await expect(page).toHaveURL(
-              (url) =>
-                isSearchChat(url, assistant.createdChatIds.at(-1)) &&
-                url.searchParams.get('mode') === selectedMode
-            )
-            assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
-          } finally {
-            admission.resolve()
-            assistant.held = undefined
-            await page.clock.setSystemTime(new Date())
-            await page.clock.resume()
-          }
-        }
+  await check('Repeated summaries and admissions preserve mode, context and drafts', () =>
+    withScriptedAssistant(async (assistant) => {
+      const first = assistantTurnCount + 1
+      const composer = assistantComposer(page)
+      const summaryStartedAt = Date.now()
+      await page.goto(appUrl(`${routes.search}?q=Launch&source=slack&updated=7d`))
+      await page.getByRole('button', { name: 'Actions for Launch checklist', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
+      await expect(page.getByText(assistantResponse(first), { exact: true })).toBeVisible()
+      const summaryChatId = assistant.createdChatIds[0]
+      assert.equal(assistant.posts[0]?.createNewChat, true)
+      assert.equal(assistant.posts[0]?.assistantSearchLevel, 'fast')
+      const { modifiedAfter: firstCutoff, ...firstSummaryFilters } = toRecord(
+        assistant.posts[0]?.assistantSearch
+      )
+      const { modifiedAfter: searchCutoff, ...searchFilters } = toRecord(
+        assistant.searchRequests.at(-1)?.filters
+      )
+      assert.equal(searchFilters.source, 'slack')
+      assert.deepEqual(firstSummaryFilters, {
+        ...searchFilters,
+        documentIds: [assistant.documentId],
       })
+      assert.equal(typeof firstCutoff, 'string')
+      assert(Date.parse(String(firstCutoff)) >= summaryStartedAt - 7 * 24 * 60 * 60 * 1000)
+      assert(Date.parse(String(firstCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
+      await composer.fill('Keep this unsent draft')
+      assert(summaryChatId, 'The summary conversation has an id')
+      await page.goto(
+        appUrl(`${routes.searchChat(summaryChatId)}?mode=search&q=Launch&source=slack&updated=7d`)
+      )
+      await expectSearchView(page, 'search')
+      await page.getByRole('button', { name: 'Actions for Launch checklist', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
+      await expect(page.getByText(assistantResponse(first + 1), { exact: true })).toBeVisible()
+      assert.equal(assistant.posts.length, 2)
+      assert.equal(assistant.posts[1]?.chatId, summaryChatId)
+      assert.equal(assistant.posts[1]?.createNewChat, false)
+      const { modifiedAfter: repeatedCutoff, ...repeatedSummaryFilters } = toRecord(
+        assistant.posts[1]?.assistantSearch
+      )
+      assert.deepEqual(repeatedSummaryFilters, firstSummaryFilters)
+      assert.equal(typeof repeatedCutoff, 'string')
+      assert(Date.parse(String(repeatedCutoff)) >= Date.parse(String(firstCutoff)))
+      assert(Date.parse(String(repeatedCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
+      await expect(composer).toHaveValue('Keep this unsent draft')
+      await capture('assistant-repeat-summary-preserves-draft')
+      for (const includeAdmissionHeader of [true, false]) {
+        assistant.includeAdmissionHeader = includeAdmissionHeader
+        await page.goto(appUrl(`${routes.search}?mode=assistant&q=Launch&source=slack`))
+        await composer.fill(
+          `Admit a conversation ${includeAdmissionHeader ? 'with' : 'without'} its header`
+        )
+        const requestNumber = assistant.posts.length + 1
+        await composer.press('Enter')
+        await expect.poll(() => assistant.posts.length).toBe(requestNumber)
+        await expect(page).toHaveURL(
+          (url) =>
+            isSearchChat(url, assistant.createdChatIds.at(-1)) &&
+            url.searchParams.get('mode') === 'assistant'
+        )
+        assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
+      }
+    })
   )
   await check(STAGES.bookmark, async () => {
     await page.goto(appUrl(routes.chat(assistantId)))
@@ -787,7 +788,7 @@ try {
     await expect(page.getByText(answer, { exact: true })).toBeVisible()
   })
   await check(
-    'Search protects edits during hydration and restores the prior draft on Back',
+    'Search titles its query before hydration, and its composer runs the next query',
     async () => {
       const releaseScripts = createDeferred<void>()
       const scripts = '**/_next/static/**/*.js'
@@ -795,36 +796,32 @@ try {
         await releaseScripts.promise
         await route.continue()
       })
-      const input = searchField(page)
+      const input = searchComposer(page)
       try {
         await page.goto(appUrl(`${routes.search}?q=Launch`), { waitUntil: 'commit' })
+        await expect(searchTitle(page, 'Launch')).toBeVisible()
         await expect(input).toBeVisible()
-        // The field takes typing before hydration; only submitting waits for it.
         await expect(input).toBeEditable()
-        await expect(input).toHaveValue('Launch')
-        await expect(
-          page.getByRole('search').getByRole('button', { name: 'Search', exact: true })
-        ).toBeDisabled()
+        await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled()
       } finally {
         releaseScripts.resolve()
         await page.unrouteAll({ behavior: 'wait' })
         await page.waitForLoadState()
       }
-      await expect(input).toBeFocused()
+      await waitUntilHydrated(page)
       await input.fill('Edited launch query')
-      await expect(input).toHaveValue('Edited launch query')
-      await page.getByRole('button', { name: 'New search', exact: true }).click()
-      await expect(page).toHaveURL(appUrl(`${routes.search}?mode=search`))
+      await input.press('Enter')
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === routes.search && url.searchParams.get('q') === 'Edited launch query'
+      )
+      await expect(searchTitle(page, 'Edited launch query')).toBeVisible()
       await expect(input).toHaveValue('')
-      await page.goBack()
-      await expect(input).toHaveValue('Edited launch query')
-      assert.equal(new URL(page.url()).searchParams.get('q'), 'Launch')
     }
   )
   await check(STAGES.agentRedirect, async () => {
     await page.goto(appUrl(routes.searchChat(agentId)))
     await expect(page).toHaveURL(appUrl(routes.chat(agentId)))
-    await expect(page.getByRole('group', { name: 'Search mode' })).toHaveCount(0)
   })
   await check(STAGES.denied, async () => {
     const documentResponse = await page.goto(appUrl(routes.searchChat(deniedChatId)))
@@ -895,8 +892,7 @@ try {
       await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
       for (const mode of ['search', 'assistant'] as const) {
         await page.goto(appUrl(`${routes.search}?mode=${mode}`))
-        await expect(searchMode(page, mode === 'search' ? 'Search' : 'Assistant')).toBeChecked()
-        await expect(mode === 'search' ? searchField(page) : assistantComposer(page)).toBeVisible()
+        await expectSearchView(page, mode)
         const dimensions = await page.evaluate(() => ({
           width: innerWidth,
           contentWidth: document.documentElement.scrollWidth,
@@ -952,15 +948,6 @@ try {
           .locator('a[data-source-link][href="https://wiki.example.test/launch"]')
         await expect(wikiResult).toBeVisible()
         await capture('search-populated-desktop')
-        await page.getByRole('button', { name: 'Filter by source: All sources' }).click()
-        await capture('search-source-filter')
-        await page.getByRole('menuitemradio', { name: 'Google Drive', exact: true }).click()
-        await expect(page).toHaveURL((url) => url.searchParams.get('source') === 'google_drive')
-        await expect(wikiResult).toHaveCount(0)
-        await capture('search-filtered')
-        await page.getByRole('button', { name: 'Filter by date: Any time' }).click()
-        await capture('search-date-filter')
-        await page.keyboard.press('Escape')
         await page.setViewportSize({ width: 390, height: 844 })
         await capture('search-populated-mobile')
         await page.setViewportSize({ width: 1440, height: 1000 })
@@ -1064,7 +1051,7 @@ try {
       where id = ${restrictedGroupId}`
     await page.goto(appUrl(routes.home))
     await expect(page).toHaveURL((url) => url.pathname === routes.search)
-    await expect(searchField(page)).toBeVisible()
+    await expect(searchComposer(page)).toBeVisible()
     await page.goto(appUrl(routes.chat(agentId)))
     await expect(page).toHaveURL((url) => url.pathname === routes.search)
     await page.goto(appUrl(routes.searchChat(assistantId)))

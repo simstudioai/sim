@@ -711,12 +711,6 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           icon: columnTypeGlyph(column.type),
           headingBefore: index === 0 ? 'Sort by' : undefined,
           checked: active?.column === getColumnId(column),
-          trailingIcon:
-            active?.column === getColumnId(column)
-              ? active.direction === 'asc'
-                ? 'I023'
-                : 'I102'
-              : undefined,
           // A new column starts descending; choosing the active one flips it.
           onSelect: () =>
             handleSortColumn(

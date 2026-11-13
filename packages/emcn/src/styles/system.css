@@ -36,7 +36,7 @@
   --leading-lg: 1.75rem;
   --leading-xl: 2rem;
   --tracking-tight: -0.02em; /* lg and xl only */
-  --font-weight-regular: 450; /* the default for everything (L113) */
+  --font-weight-regular: 425; /* the default for everything: a touch above the old 400 (L113), not as heavy as 450 */
   --font-weight-medium: 500; /* headers (L225) */
 
   /* Sizes — controls and icons. */
@@ -48,15 +48,15 @@
 
   /* Layout — fixed measures of whole surfaces. */
   --size-dialog: 35rem; /* every dialog's width */
-  --size-widget: 20rem; /* a Home widget's height limit; its list scrolls beyond it */
+  --size-widget: 16.125rem; /* every Home widget's one height: the activity chart's; lists scroll inside it */
   --size-page: 81rem; /* a reading page's widest text column */
-  --size-menu: 13.75rem; /* every menu's one width (L203) */
+  --size-menu: 15rem; /* every menu's one width (L203) */
 
   /* Brand. */
   --size-logo: 1.5rem; /* the Sim logotype's height, i-dot to baseline; "search" beside it shares it (L283) */
 
   /* Strokes. */
-  --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
+  --stroke-icon: 1.25px; /* one stroke for every interface icon, about the regular text's stem (L111) */
   --stroke-border: 1px; /* surface edges: the sidebar, panel splits, dividers */
   --stroke-focus: 2px; /* the keyboard focus ring */
 

@@ -355,7 +355,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'heading-1',
                     label: 'Heading 1',
-                    shortcut: '⌘⌥1',
                     checked: active.heading1,
                     disabled: !active.canHeading1,
                     onSelect: run(() => editor.chain().focus().toggleHeading({ level: 1 }).run()),
@@ -363,7 +362,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'heading-2',
                     label: 'Heading 2',
-                    shortcut: '⌘⌥2',
                     checked: active.heading2,
                     disabled: !active.canHeading2,
                     onSelect: run(() => editor.chain().focus().toggleHeading({ level: 2 }).run()),
@@ -371,7 +369,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'heading-3',
                     label: 'Heading 3',
-                    shortcut: '⌘⌥3',
                     checked: active.heading3,
                     disabled: !active.canHeading3,
                     onSelect: run(() => editor.chain().focus().toggleHeading({ level: 3 }).run()),
@@ -379,7 +376,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'bulleted-list',
                     label: 'Bulleted list',
-                    shortcut: '⌘⇧8',
                     checked: active.bulletList,
                     disabled: !active.canBulletList,
                     onSelect: run(() => editor.chain().focus().toggleBulletList().run()),
@@ -387,7 +383,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'numbered-list',
                     label: 'Numbered list',
-                    shortcut: '⌘⇧7',
                     checked: active.orderedList,
                     disabled: !active.canOrderedList,
                     onSelect: run(() => editor.chain().focus().toggleOrderedList().run()),
@@ -395,7 +390,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'checklist',
                     label: 'Checklist',
-                    shortcut: '⌘⇧9',
                     checked: active.taskList,
                     disabled: !active.canTaskList,
                     onSelect: run(() => editor.chain().focus().toggleTaskList().run()),
@@ -403,7 +397,6 @@ export function EditorBubbleMenu({
                   {
                     id: 'quote',
                     label: 'Quote',
-                    shortcut: '⌘⇧B',
                     checked: active.blockquote,
                     disabled: !active.canBlockquote,
                     onSelect: run(() => editor.chain().focus().toggleBlockquote().run()),
@@ -436,21 +429,18 @@ export function EditorBubbleMenu({
                   {
                     id: 'strike',
                     label: 'Strikethrough',
-                    shortcut: '⌘⇧S',
                     checked: active.strike,
                     onSelect: run(() => editor.chain().focus().toggleStrike().run()),
                   },
                   {
                     id: 'highlight',
                     label: 'Highlight',
-                    shortcut: '⌘⇧H',
                     checked: active.highlight,
                     onSelect: run(() => editor.chain().focus().toggleMark('highlight').run()),
                   },
                   {
                     id: 'code',
                     label: 'Code',
-                    shortcut: '⌘E',
                     checked: active.code,
                     onSelect: run(() => editor.chain().focus().toggleCode().run()),
                   },

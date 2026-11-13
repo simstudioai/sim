@@ -12,7 +12,7 @@ type MenuSearchFieldProps =
 export function MenuSearchField({ input, label }: MenuSearchFieldProps) {
   const queryEdges = useScrollEdges<HTMLInputElement>('horizontal')
   return (
-    <div className={styles.menuSearch} data-type='T060'>
+    <div className={styles.menuSearch}>
       <Icon name='I089' />
       {input ?? <input ref={queryEdges} type='search' aria-label={label} placeholder={label} />}
     </div>

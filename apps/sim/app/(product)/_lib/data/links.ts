@@ -116,7 +116,6 @@ export function useLinksPage(organizationId: string) {
         id,
         label,
         separatorBefore: Boolean(activeSort) && index === 0,
-        trailingIcon: direction ? (direction === 'asc' ? 'I023' : 'I102') : undefined,
         onSelect: () => onSort(id, direction === 'desc' ? 'asc' : 'desc'),
       } satisfies MenuAction
     }),

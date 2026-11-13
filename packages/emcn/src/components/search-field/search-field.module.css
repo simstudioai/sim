@@ -42,28 +42,36 @@
 .search:is(:hover, :focus-within) .queryFrame::after {
   border-block-end-color: var(--control-hover-border);
 }
+/* A menu's search is set exactly as a menu item is (L293): a button's height, inset, gap and type,
+ * with its placeholder and icon in muted ink and what is typed in text ink. */
 .menuSearch {
   display: flex;
   flex: none;
   align-items: center;
-  block-size: var(--spacing-app-control-md);
-  padding-inline: var(--spacing-8);
-  margin-block-end: var(--spacing-4);
-  gap: var(--spacing-8);
-  color: var(--ui-secondary);
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.menuSearch > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 .menuSearch input,
 .query {
   flex: 1;
   min-inline-size: 0;
   padding: 0;
+  border: 0;
   appearance: none;
-  color: var(--ui-ink);
+  color: var(--color-text);
+  font: inherit;
   background: transparent;
 }
 .menuSearch input::placeholder,
 .query::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .menuSearch input::-webkit-search-cancel-button,
 .query::-webkit-search-cancel-button {

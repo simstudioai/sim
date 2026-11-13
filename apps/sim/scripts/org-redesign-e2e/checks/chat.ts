@@ -18,17 +18,8 @@ import {
   url,
   withSession,
 } from '@/scripts/org-redesign-e2e/harness'
-import {
-  composer,
-  dialog,
-  hydrated,
-  menuEntry,
-  searchField,
-} from '@/scripts/org-redesign-e2e/locators'
+import { composer, dialog, hydrated, menuEntry } from '@/scripts/org-redesign-e2e/locators'
 
-/** Search's view switch: a radio group in whichever view is showing. */
-const modeRadio = (page: Page, name: 'Search' | 'Assistant') =>
-  page.getByRole('group', { name: 'Search mode' }).getByRole('radio', { name, exact: true })
 const assistantUrl = () => url(`${org.search}?${new URLSearchParams({ mode: 'assistant' })}`)
 const conversation = (page: Page) => page.getByRole('region', { name: 'Conversation' })
 const stopResponse = (page: Page) => page.getByRole('button', { name: 'Stop response' })
@@ -92,50 +83,18 @@ export async function chatChecks() {
       }
     }
   )
-  await check('assistant conversation under Search: switch, follow-up composer', async () => {
+  await check('assistant conversation under Search: title, follow-up composer', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(url(org.searchChat(MEMBER_CHATS.assistant.id)))
-      await expect(modeRadio(page, 'Assistant')).toBeChecked()
+      await expect(
+        page.getByRole('heading', { level: 1, name: MEMBER_CHATS.assistant.title, exact: true })
+      ).toBeVisible()
       await expect(composer(page)).toHaveAttribute('placeholder', 'Ask a follow-up…')
       // The Assistant offers no skills; images still attach through the + menu.
       await expect(page.getByRole('button', { name: 'Add attachment', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Skills', exact: true })).toHaveCount(0)
     })
   })
-  await check(
-    'a stream survives switching to the Search view: Assistant stays mounted, inert',
-    async () => {
-      await withSession(MEMBER, async ({ page }) => {
-        await page.goto(assistantUrl())
-        await composer(page).fill('Count slowly from 1 to 50, one number per line.')
-        await composer(page).press('Enter')
-        await expect(page).toHaveURL(
-          (address) => address.pathname.startsWith(`${org.search}/chat/`),
-          { timeout: 30_000 }
-        )
-        const stop = stopResponse(page)
-        await expect(stop).toBeVisible()
-        await modeRadio(page, 'Search').click()
-        await expect(page).toHaveURL((address) => address.searchParams.get('mode') === 'search')
-        await expect(searchField(page)).toBeVisible()
-        // Still mounted, behind the Search view where nothing can reach it, and still streaming.
-        const hidden = page.locator('[hidden]')
-        await expect(hidden.locator('[data-elevation="composer"] textarea')).toHaveCount(1)
-        await expect(hidden.getByText(/(^|\s)4(\s|$)/).first()).toBeAttached()
-        await modeRadio(page, 'Assistant').click()
-        await expect(stop).toBeVisible()
-        await expect(
-          conversation(page)
-            .getByText(/(^|\s)4(\s|$)/)
-            .first()
-        ).toBeVisible()
-        await stop.click()
-        await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeVisible({
-          timeout: 30_000,
-        })
-      })
-    }
-  )
   await check('a message during a turn steers it, without a second turn', async () => {
     await withSession(MEMBER, async ({ page }) => {
       const turns: string[] = []

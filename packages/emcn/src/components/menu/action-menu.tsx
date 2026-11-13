@@ -44,23 +44,20 @@ export type MenuAction = {
   label: string
   icon?: IconName
   headingBefore?: string
-  detail?: string
   separatorBefore?: boolean
 } & (
-  | { children: readonly [MenuAction, ...MenuAction[]]; onSelect?: never; trailingIcon?: never }
+  | { children: readonly [MenuAction, ...MenuAction[]]; onSelect?: never }
   | {
       children?: never
       onSelect?: () => void
       /** A row that navigates, such as a collapsed breadcrumb, as a link rather than a command. */
       href?: string
-      trailingIcon?: IconName
       checked?: boolean
       disabled?: boolean
       disabledReason?: string
       destructive?: boolean
       /** Sim blue, for the one row the menu wants noticed, such as the desktop app (L209). */
       accent?: boolean
-      shortcut?: string
     }
 )
 
@@ -133,21 +130,18 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
         </div>
       )}
       {action.children ? (
-        <SubmenuItem label={action.label} icon={action.icon} detail={action.detail}>
+        <SubmenuItem label={action.label} icon={action.icon}>
           {actionRows(action.children)}
         </SubmenuItem>
       ) : (
         <MenuItem
           label={action.label}
           icon={action.icon}
-          trailingIcon={action.trailingIcon}
-          detail={action.detail}
           checked={action.checked}
           disabled={action.disabled}
           disabledReason={action.disabledReason}
           destructive={action.destructive}
           accent={action.accent}
-          shortcut={action.shortcut}
           href={action.href}
           onSelect={action.onSelect}
         />
@@ -429,13 +423,13 @@ export function ActionMenuPopup({
 }
 
 interface SubmenuItemProps {
-  detail?: string
   label: string
   icon?: IconName
   children: ReactNode
 }
 
-export function SubmenuItem({ label, icon, children, detail }: SubmenuItemProps) {
+/** A group row: its only right-side mark is the chevron that opens it (docs/platform-brief.md L297). */
+export function SubmenuItem({ label, icon, children }: SubmenuItemProps) {
   const { trigger, container } = usePopoverContainer()
   return (
     <Menu.SubmenuRoot>
@@ -448,11 +442,6 @@ export function SubmenuItem({ label, icon, children, detail }: SubmenuItemProps)
       >
         {icon && <Icon name={icon} />}
         <span className={popup.label}>{label}</span>
-        {detail && (
-          <span className={styles.hint} data-type='T052'>
-            {detail}
-          </span>
-        )}
         <span className={styles.trailing}>
           <Icon name='I032' />
         </span>
@@ -527,9 +516,6 @@ interface MenuItemProps {
   accent?: boolean
   label: string
   icon?: IconName
-  shortcut?: string
-  detail?: string
-  trailingIcon?: IconName
   checked?: boolean
   disabled?: boolean
   disabledReason?: string
@@ -542,11 +528,8 @@ interface MenuItemProps {
 export function MenuItem({
   label,
   icon,
-  shortcut,
   destructive,
   accent,
-  detail,
-  trailingIcon,
   value,
   selected,
   checked,
@@ -567,20 +550,6 @@ export function MenuItem({
     <>
       {icon && <Icon name={icon} />}
       <span className={popup.label}>{label}</span>
-      {!(choice || checked !== undefined) && shortcut && (
-        <kbd className={styles.hint} data-type={inline?.layout === 'browser' ? 'T052' : 'T001'}>
-          {shortcut}
-        </kbd>
-      )}
-      {detail && (
-        <span className={styles.hint} data-type='T052'>
-          {detail}
-        </span>
-      )}
-      {(trailingIcon ||
-        (icon && !inline?.layout && !choice && checked === undefined && !detail && !shortcut)) && (
-        <span className={styles.trailing}>{trailingIcon && <Icon name={trailingIcon} />}</span>
-      )}
     </>
   )
   if (floating) {
@@ -707,14 +676,9 @@ export function BrowserActionsMenu({
         onSelect={() => address && void copy(address)}
       />
       <MenuItem icon='I030' label='Open in default browser' disabled />
-      <MenuItem
-        icon='I089'
-        label='Find on page'
-        shortcut='⌘F'
-        onSelect={() => onAction?.('find')}
-      />
+      <MenuItem icon='I089' label='Find on page' onSelect={() => onAction?.('find')} />
       {onZoom ? (
-        <SubmenuItem label='Zoom' icon='I089' detail={`${zoomPercent}%`}>
+        <SubmenuItem label={`Zoom ${zoomPercent}%`} icon='I089'>
           <Menu.RadioGroup
             value={String(zoomPercent)}
             onValueChange={(value) => onZoom(Number(value))}
@@ -725,13 +689,7 @@ export function BrowserActionsMenu({
           </Menu.RadioGroup>
         </SubmenuItem>
       ) : (
-        <MenuItem
-          icon='I089'
-          label='Zoom'
-          detail={`${zoomPercent}%`}
-          trailingIcon='I032'
-          onSelect={() => onAction?.('zoom')}
-        />
+        <MenuItem icon='I089' label={`Zoom ${zoomPercent}%`} onSelect={() => onAction?.('zoom')} />
       )}
       <hr className={styles.separator} />
       <MenuItem icon='I049' label='Downloads' onSelect={() => onAction?.('downloads')} />

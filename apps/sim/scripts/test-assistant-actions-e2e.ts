@@ -1525,9 +1525,10 @@ try {
         await page.keyboard.press('Enter')
         await expect.poll(() => decisionPersisted).toBe(true)
         await page.goto(`${appUrl(routes.search)}?mode=search`)
-        const search = page
-          .getByRole('search')
-          .getByRole('textbox', { name: 'Search', exact: true })
+        const search = page.getByRole('textbox', {
+          name: 'Search your company’s knowledge…',
+          exact: true,
+        })
         await search.fill('Continue searching')
         releaseResponse.resolve()
         await expect.poll(() => responseReleased).toBe(true)

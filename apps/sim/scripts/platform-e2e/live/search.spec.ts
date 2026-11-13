@@ -4,7 +4,7 @@ import { databaseNow, removeChatsStartedSince } from '@/scripts/platform-e2e/liv
 import { liveRoute, liveRoutePattern } from '@/scripts/platform-e2e/routes'
 import { test } from '@/scripts/platform-e2e/test'
 
-test('A query lands in the URL, searches under the viewer, and a filter narrows it', async ({
+test('A query lands in the URL, searches under the viewer, and titles the search', async ({
   page,
 }) => {
   await signInAsAdmin(page, liveRoute('/search'))
@@ -12,20 +12,18 @@ test('A query lands in the URL, searches under the viewer, and a filter narrows 
   const searched = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().includes('/api/knowledge/search')
   )
-  const field = page.getByRole('textbox', { name: 'Search' })
-  await field.fill('onboarding')
-  await field.press('Enter')
+  const composer = page.getByRole('textbox', { name: /Search your company/ })
+  await composer.fill('onboarding')
+  await composer.press('Enter')
   await expect(page).toHaveURL(/q=onboarding/)
   expect((await searched).postDataJSON().query).toBe('onboarding')
-
-  const filters = page.getByRole('group', { name: 'Search filters' })
-  await expect(filters).toBeVisible()
-  await filters.getByRole('button', { name: /^Filter by date:/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Past week' }).click()
-  await expect(page).toHaveURL(/updated=7d/)
+  // A search is a chat titled by its query.
+  const title = page.getByRole('heading', { level: 1, name: 'onboarding', exact: true })
+  await expect(title).toBeVisible()
+  await expect(composer).toHaveValue('')
 
   await page.reload()
-  await expect(field).toHaveValue('onboarding')
+  await expect(title).toBeVisible()
 })
 
 test('Home’s Search segment opens Search with the query', async ({ page }) => {
@@ -86,7 +84,12 @@ test('Summarize on a result switches to Assistant and asks about that document',
     const body = (await posted).postDataJSON()
     expect(body.message).toBe('Summarize "Renewal plan"')
     expect(body.assistantSearch.documentIds).toEqual(['doc-renewal'])
-    await expect(page.getByRole('radio', { name: 'Assistant' })).toBeChecked()
+    await expect(
+      page.getByRole('textbox', {
+        name: /^(Ask about your company’s knowledge|Ask a follow-up|Add a follow-up)…$/,
+      })
+    ).toBeVisible()
+    await expect(page.getByRole('textbox', { name: /Search your company/ })).toHaveCount(0)
   } finally {
     // The turn starts an Assistant chat, which would list above the seeded ones in every later check.
     await removeChatsStartedSince(adminEmail(), startedAt)

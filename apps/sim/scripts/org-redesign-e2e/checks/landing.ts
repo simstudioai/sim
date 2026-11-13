@@ -22,7 +22,7 @@ import {
   composer,
   expectPageNotFound,
   revealRailChat,
-  searchField,
+  searchComposer,
 } from '@/scripts/org-redesign-e2e/locators'
 
 export async function landingChecks() {
@@ -59,7 +59,7 @@ export async function landingChecks() {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(url(org.search))
       await expect(page).toHaveURL(url(`${org.search}?mode=search`))
-      await expect(searchField(page)).toBeVisible()
+      await expect(searchComposer(page)).toBeVisible()
     })
   })
   await check("a member's assistant chat opens under Search, from /chat too", async () => {
@@ -84,7 +84,7 @@ export async function landingChecks() {
         await page.goto(url(org.searchChat(MEMBER_CHATS.agent.id)))
         await expect(page).toHaveURL(url(org.chat(MEMBER_CHATS.agent.id)))
         await expect(transcript).toBeVisible()
-        await expect(searchField(page)).toHaveCount(0)
+        await expect(searchComposer(page)).toHaveCount(0)
         await page.goto(url(org.home))
         await revealRailChat(page, MEMBER_CHATS.agent.title)
       })
