@@ -76,10 +76,6 @@
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
-.empty[data-layout="row"] {
-  justify-content: center;
-  padding-inline: var(--padding-control);
-}
 
 .panel[hidden] {
   display: none;

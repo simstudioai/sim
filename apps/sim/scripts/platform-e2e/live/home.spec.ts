@@ -182,7 +182,7 @@ test.describe('Home for the seeded administrator', () => {
       `/api/organizations/${organizationId()}/search/activity?startDate=2026-11-01&endDate=2026-11-07&timezone=UTC`
     )
     expect(activity.status()).toBe(200)
-    await page.getByRole('radio', { name: 'Search' }).click()
+    await page.getByRole('radio', { name: 'Search', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Searches', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Tasks run', exact: true })).toHaveCount(0)
   })

@@ -174,5 +174,7 @@ export interface ComposerHost {
   useStartChat: () => (draft: ComposerDraft) => undefined | false
   /** Opens Search with a query, where Home's Search segment leads; null when the viewer can't. */
   useStartSearch: () => ((query: string) => void) | null
+  /** Starts an Assistant chat from Home's Research segment and enters it; null when the viewer can't. */
+  useStartResearch: () => ((draft: ComposerDraft) => undefined | false) | null
   useAppendHomePrompt: () => ((prompt: string) => void) | null
 }

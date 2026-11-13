@@ -1,7 +1,6 @@
 'use client'
 
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
-import { ActivityBody } from '@sim/emcn/activity-row/activity-body'
 import { Button } from '@sim/emcn/button'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
 import { Icon } from '@sim/emcn/icon'
@@ -137,7 +136,7 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
     >
       {display !== 'latest' && (
         <Button
-          size='sm'
+          variant='outline'
           onClick={() => setDisplay(display === 'expanded' ? 'minimized' : 'expanded')}
         >
           {`${items.length === 1 ? 'Notification' : 'Notifications'} ${items.length}`}
@@ -153,31 +152,27 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                 className={styles.notice}
                 data-material='floating'
               >
-                <ActivityBody
-                  leading={
-                    display === 'latest' && items.length > 1 ? (
-                      <Button
-                        label='View all notifications'
-                        iconLeft={item.icon}
-                        size='sm'
-                        onClick={() => setDisplay('expanded')}
-                      />
-                    ) : (
-                      <Icon name={item.icon} />
-                    )
-                  }
-                >
-                  <span data-type='T059'>{item.title}</span>
+                {display === 'latest' && items.length > 1 ? (
+                  <Button
+                    label='View all notifications'
+                    iconLeft={item.icon}
+                    onClick={() => setDisplay('expanded')}
+                  />
+                ) : (
+                  <span className={styles.icon}>
+                    <Icon name={item.icon} />
+                  </span>
+                )}
+                <p className={styles.copy}>
+                  <span className={styles.title}>{item.title}</span>
                   {item.description && (
-                    <span className={styles.description} data-type='T052'>
-                      {item.description}
-                    </span>
+                    <span className={styles.description}>{item.description}</span>
                   )}
-                </ActivityBody>
+                </p>
                 <div className={styles.actions}>
                   {item.action && (
                     <Button
-                      size='sm'
+                      variant='outline'
                       onClick={() => {
                         dismiss(item.id)
                         if ('onAction' in item) item.onAction?.()
@@ -189,7 +184,6 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                     </Button>
                   )}
                   <Button
-                    size='sm'
                     label={`Dismiss ${item.title}`}
                     iconLeft='I105'
                     onClick={() => {

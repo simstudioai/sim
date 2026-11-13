@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
@@ -40,7 +40,6 @@ import {
 } from '@/hooks/queries/search-history'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { useClientStored } from '@/hooks/use-client-stored'
-import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
 type SearchSourceRow = SearchResultsData['rows'][number]
@@ -348,71 +347,6 @@ export function useSearchSurface(chatId: string | undefined) {
         }
       },
     },
-  }
-}
-
-interface SearchFieldOptions {
-  /** The committed query the field opened on; its edits are kept apart from other queries'. */
-  query: string
-  searching: boolean
-  onSubmit: (value: string) => void
-  onStop: () => void
-}
-
-/**
- * Search's field: an editable draft kept per committed query, so a reload, Back to an earlier query
- * or a return to the same one restores what was typed. What is typed before the session is known
- * stays in the field until the next edit stores it. The field takes focus once hydrated.
- */
-export function useSearchField({ query, searching, onSubmit, onStop }: SearchFieldOptions) {
-  const organization = useOrganization()
-  const { data: session } = useSession()
-  const userId = session?.user?.id ?? ''
-  const hydrated = useHydrated()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const drafts = searchDraftKeys(userId, organization.organization.id)
-  const latest = useMothershipDraftsStore((state) => state.drafts[drafts.latest])
-  const owner = query || latest?.searchQuery || ''
-  const draftKey = drafts.query(owner)
-  const saved = useMothershipDraftsStore((state) => state.drafts[draftKey])
-  const stored = saved?.text ?? (latest?.searchQuery === owner ? latest.text : query)
-  const [unstored, setUnstored] = useState<string | null>(null)
-  // Server markup knows only the URL, so the saved draft appears once the page is interactive.
-  const value = unstored ?? (hydrated && userId ? stored : query)
-  useEffect(() => {
-    if (hydrated) inputRef.current?.focus()
-  }, [hydrated])
-  const setValue = (text: string) => {
-    if (!userId) {
-      setUnstored(text)
-      return
-    }
-    setUnstored(null)
-    const { setDraft } = useMothershipDraftsStore.getState()
-    const payload = { text, searchQuery: owner }
-    setDraft(draftKey, payload)
-    setDraft(drafts.latest, payload)
-  }
-  const submit = (text = value) => {
-    const next = text.trim()
-    if (!next || (searching && next === query.trim())) return
-    const { clearDraft } = useMothershipDraftsStore.getState()
-    if (next === value.trim()) {
-      clearDraft(draftKey)
-      if (latest?.searchQuery === owner) clearDraft(drafts.latest)
-    }
-    clearDraft(drafts.query(next))
-    setUnstored(null)
-    onSubmit(next)
-  }
-  return {
-    inputRef,
-    value,
-    setValue,
-    submit,
-    canSubmit: hydrated && value.trim().length > 0,
-    /** The field's action: Stop while this query runs, otherwise Search. */
-    submitOrStop: () => (searching ? onStop() : submit()),
   }
 }
 

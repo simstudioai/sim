@@ -10,8 +10,7 @@ import styles from '#emcn/components/section/section.module.css'
  * A titled group: a header with optional small actions, then a list of buttons or rows
  * (docs/platform-brief.md L133–137). The header sits `--gap-heading` above the list and the items
  * `--gap-item` apart. A section always renders, even empty, and never truncates its list behind
- * "see more" (L169): the list scrolls. A `row` section scrolls its items horizontally and centers
- * its empty line (L313, L323).
+ * "see more" (L169): the list scrolls. A `row` section scrolls its items horizontally (L313).
  */
 interface SectionProps {
   label: string
@@ -21,7 +20,7 @@ interface SectionProps {
   collapse?: { open: boolean; onOpenChange: (open: boolean) => void }
   /** `list` stacks items; `row` scrolls them horizontally (L313). */
   layout?: 'list' | 'row'
-  /** Text shown where the first item would be when the section has none (L389); centered in a row. */
+  /** Text shown where the first item would be, at a button's position, when the section has none (L389). */
   empty: string
   children?: ReactNode
 }
@@ -46,9 +45,7 @@ export function Section({
       <div className={styles.items}>{children}</div>
     )
   ) : (
-    <p className={styles.empty} data-layout={layout}>
-      {empty}
-    </p>
+    <p className={styles.empty}>{empty}</p>
   )
   const header = (title: ReactNode) => (
     <div className={styles.header}>

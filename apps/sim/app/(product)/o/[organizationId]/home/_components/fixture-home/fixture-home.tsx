@@ -101,6 +101,9 @@ export function FixtureHome({ data, recentLinks, workspaces }: FixtureHomeProps)
     attention: { status: 'ready', items: data?.attention ?? [] },
     activity: {
       Build: data ? { status: 'ready', points: metricPoints(data, 'tasks') ?? [] } : NO_ACTIVITY,
+      Research: data
+        ? { status: 'ready', points: metricPoints(data, 'searches') ?? [] }
+        : NO_ACTIVITY,
       Search: data
         ? { status: 'ready', points: metricPoints(data, 'searches') ?? [] }
         : NO_ACTIVITY,

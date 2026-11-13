@@ -1,6 +1,7 @@
 'use client'
 
 import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { useComposerHost } from '@/app/(product)/_components/session/composer-host'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import type { HomeActions, HomeView } from '@/app/(product)/_lib/data/models/home'
 import type { HomeWidget } from '@/app/(product)/_lib/data/models/shell'
@@ -27,6 +28,10 @@ export function ZoneHomeDashboard({
   onWidgetHiddenChange,
 }: ZoneHomeDashboardProps) {
   const preferences = useInterfacePreferences()
+  const host = useComposerHost()
+  // Research and Search are offered only where the viewer can start them.
+  const canResearch = host.useStartResearch() !== null
+  const canSearch = host.useStartSearch() !== null
   if (!preferences) throw new Error('Home needs interface preferences')
   const { profileName, homeMode, setHomeMode } = preferences
   const firstName = profileName?.split(/\s/u)[0] || view.firstName
@@ -42,7 +47,8 @@ export function ZoneHomeDashboard({
           label='Mode'
           options={[
             { value: 'Build', label: 'Build' },
-            { value: 'Search', label: 'Search' },
+            ...(canResearch ? [{ value: 'Research', label: 'Research' } as const] : []),
+            ...(canSearch ? [{ value: 'Search', label: 'Search' } as const] : []),
           ]}
           value={homeMode}
           onSelect={setHomeMode}

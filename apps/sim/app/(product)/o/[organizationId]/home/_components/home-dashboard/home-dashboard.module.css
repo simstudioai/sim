@@ -69,21 +69,21 @@
   text-wrap: pretty;
 }
 
-/* The Sim logo at the page header's size; Search mode adds the word beside it in Sim blue. */
+/* The Sim logotype, then Research and Search's blue "search" (L283). Both marks are drawn in the
+ * logotype's units at one height, so they share its baseline and scale and the logo never moves. */
 .wordmark {
   display: flex;
   align-items: center;
-  gap: var(--gap-icon);
   block-size: var(--leading-xl);
   color: var(--color-text);
 }
 .wordmark svg {
-  block-size: var(--text-xl);
+  block-size: var(--size-logo);
+  overflow: visible;
 }
 .searchMark {
+  display: flex;
   color: var(--color-accent);
-  font: var(--font-weight-medium) var(--text-xl) / var(--leading-xl) var(--font-sans);
-  letter-spacing: var(--tracking-tight);
 }
 
 /* `--gap-section` from the composer to Recents, as between every Home block (L269). */

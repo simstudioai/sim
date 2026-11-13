@@ -261,8 +261,6 @@ it('hydrates a bare Search URL as the server painted it, then applies the rememb
   await act(flushMacrotask)
 
   expect(hydrationErrors).toEqual([])
-  const selected = container.querySelector<HTMLInputElement>(
-    'fieldset[aria-label="Search mode"] input:checked'
-  )
-  expect(selected?.value).toBe('assistant')
+  // The remembered Assistant mode replaces the Search chat, whose composer then leaves the page.
+  expect(container.querySelector('[aria-label="Search your company’s knowledge…"]')).toBeNull()
 })

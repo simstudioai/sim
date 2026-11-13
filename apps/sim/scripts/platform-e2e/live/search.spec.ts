@@ -30,10 +30,19 @@ test('A query lands in the URL, searches under the viewer, and a filter narrows 
 
 test('Home’s Search segment opens Search with the query', async ({ page }) => {
   await signInAsAdmin(page, liveRoute('/home'))
-  await page.getByRole('radio', { name: 'Search' }).click()
+  await page.getByRole('radio', { name: 'Search', exact: true }).click()
   await page.getByRole('textbox', { name: /Search your company/ }).fill('renewal')
   await page.getByRole('button', { name: 'Send message' }).click()
   await expect(page).toHaveURL(liveRoutePattern('/search', '\\?.*q=renewal'))
+})
+
+test('Home’s Research segment hands the message to a new Assistant chat', async ({ page }) => {
+  await signInAsAdmin(page, liveRoute('/home'))
+  await page.getByRole('radio', { name: 'Research', exact: true }).click()
+  await page.getByRole('textbox', { name: /Ask about your company/ }).fill('renewal terms')
+  await page.getByRole('button', { name: 'Send message' }).click()
+  await expect(page).toHaveURL(liveRoutePattern('/search', '(?:\\?.*mode=assistant|/chat/)'))
+  await expect(page.getByText('renewal terms', { exact: true }).first()).toBeVisible()
 })
 
 test('Summarize on a result switches to Assistant and asks about that document', async ({

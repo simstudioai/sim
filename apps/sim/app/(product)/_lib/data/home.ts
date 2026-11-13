@@ -518,7 +518,8 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
       firstName: firstNameOf(session?.user),
       attention: preview ? (hydrated ? attention.state : { status: 'loading' }) : undefined,
       /** Build counts the organization's runs; Search counts the viewer's own searches. */
-      activity: { Build: activity.state, Search: searches.state },
+      // Research and Search both chart the viewer's searches.
+      activity: { Build: activity.state, Research: searches.state, Search: searches.state },
       email: email.state,
       calendar: calendar.state,
       workspaces: preview ? workspaces.state : undefined,

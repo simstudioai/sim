@@ -52,6 +52,9 @@
   --size-page: 81rem; /* a reading page's widest text column */
   --size-menu: 13.75rem; /* every menu's one width (L203) */
 
+  /* Brand. */
+  --size-logo: 1.5rem; /* the Sim logotype's height, i-dot to baseline; "search" beside it shares it (L283) */
+
   /* Strokes. */
   --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
   --stroke-border: 1px; /* surface edges: the sidebar, panel splits, dividers */

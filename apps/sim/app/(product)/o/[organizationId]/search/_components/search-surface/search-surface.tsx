@@ -1,88 +1,35 @@
 'use client'
 
-import type { FormEvent } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { Input } from '@sim/emcn/field/inputs'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { FailureNotice } from '@sim/emcn/status'
-import { PageColumn } from '@sim/emcn-platform/page-column'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
+import { ChatFrame } from '@/app/(product)/_components/chat/conversation/chat-frame'
 import { LiveChat } from '@/app/(product)/_components/chat/live/live-chat'
+import { MessageComposer } from '@/app/(product)/_components/composer/message-composer'
 import { SearchResults } from '@/app/(product)/_components/search/search-results'
 import type { OpenedChat } from '@/app/(product)/_lib/data/chat'
+import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
-import { useSearchField, useSearchSurface } from '@/app/(product)/_lib/data/search'
+import { useSearchSurface } from '@/app/(product)/_lib/data/search'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import styles from '@/app/(product)/o/[organizationId]/search/_components/search-surface/search-surface.module.css'
-
-interface SearchFormProps {
-  query: string
-  searching: boolean
-  onSubmit: (value: string) => void
-  onStop: () => void
-  newSearch?: { disabled: boolean; onStart: () => void }
-}
-
-/** Keyed by the committed query, so each query opens on its own saved draft. */
-function SearchForm({ query, searching, onSubmit, onStop, newSearch }: SearchFormProps) {
-  const field = useSearchField({ query, searching, onSubmit, onStop })
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    field.submit()
-  }
-  return (
-    <form className={styles.field} onSubmit={submit} role='search'>
-      <Input
-        label='Search'
-        placeholder='Search your company’s knowledge…'
-        value={field.value}
-        onChange={field.setValue}
-        inputRef={field.inputRef}
-      />
-      {searching ? (
-        <Button size='sm' onClick={field.submitOrStop}>
-          Stop
-        </Button>
-      ) : (
-        <Button
-          variant='primary'
-          size='sm'
-          disabled={!field.canSubmit}
-          onClick={field.submitOrStop}
-        >
-          Search
-        </Button>
-      )}
-      {newSearch && (
-        <Button size='sm' disabled={newSearch.disabled} onClick={newSearch.onStart}>
-          New search
-        </Button>
-      )}
-    </form>
-  )
-}
 
 interface SearchSurfaceProps {
   /** The Assistant chat its route's gate opened; absent on Search and a new conversation. */
   chat?: OpenedChat
 }
 
+/**
+ * Search and its Assistant, each as a chat (docs/platform-brief.md L279, L493): the Assistant is a
+ * chat like any other, and a search is a chat titled by its query whose thread is the links it found,
+ * as activity rows. Home's Research and Search segments lead here; there is no switch on the page.
+ */
 export function SearchSurface({ chat }: SearchSurfaceProps) {
   const surface = useSearchSurface(chat?.id)
   const scope = useSurfaceScope()
   const { mode, query, assistantAvailable, history } = surface
-  const modeSwitch = assistantAvailable && (
-    <SegmentedControl
-      label='Search mode'
-      options={[
-        { value: 'search', label: 'Search' },
-        { value: 'assistant', label: 'Assistant' },
-      ]}
-      value={mode}
-      onSelect={surface.setMode}
-    />
-  )
+  const composer = useLiveComposer({ draftKey: 'search-query', requestMode: 'assistant' })
   return (
     <main className={styles.surface}>
       {/* The conversation stays mounted under Search so a running turn keeps streaming. */}
@@ -96,65 +43,54 @@ export function SearchSurface({ chat }: SearchSurfaceProps) {
             searchView={mode}
             summaryRequest={surface.pendingSummary}
             onSummaryConsumed={surface.consumeSummary}
-            header={<div className={styles.switch}>{modeSwitch}</div>}
           />
         </div>
       )}
       {mode === 'search' && (
-        <div className={styles.search}>
-          <header className={styles.header} data-desktop-drag=''>
-            <h1 data-type='T039'>Search {surface.organizationName}</h1>
-            {modeSwitch}
-          </header>
-          <PageColumn>
-            <div className={styles.column}>
-              <SearchForm
-                key={query}
-                query={query}
-                searching={surface.searching}
-                onSubmit={surface.submit}
-                onStop={surface.stop}
-                newSearch={
-                  surface.canStartNew
-                    ? { disabled: surface.startingNew, onStart: surface.startNew }
-                    : undefined
-                }
-              />
-              {query || surface.filtered ? (
-                <SearchResults results={surface.results} />
-              ) : history.status === 'error' ? (
-                <FailureNotice message='Your history could not load.' onRetry={history.retry} />
-              ) : history.status === 'loading' ? null : !history.sources.length &&
-                !history.queries.length ? (
-                <EmptyState title='No search history yet' />
-              ) : (
-                <section className={styles.history} aria-label='Search history'>
-                  {history.sources.length > 0 && (
-                    <RecentItems
-                      label='Recently viewed'
-                      items={history.sources}
-                      onSelect={history.openSource}
-                    />
-                  )}
-                  {history.queries.length > 0 && (
-                    <RecentItems
-                      label='Recent searches'
-                      items={history.queries}
-                      onSelect={surface.submit}
-                    />
-                  )}
-                  <Button
-                    size='sm'
-                    disabled={history.clearing}
-                    onClick={() => void history.clear()}
-                  >
-                    Clear history
-                  </Button>
-                </section>
+        <ChatFrame
+          title={query || 'Search'}
+          composer={
+            <MessageComposer
+              composer={composer}
+              placeholder='Search your company’s knowledge…'
+              onSubmit={(draft) => {
+                if (!draft.text) return false
+                surface.submit(draft.text)
+                return undefined
+              }}
+              onStop={surface.searching ? surface.stop : undefined}
+            />
+          }
+        >
+          {query || surface.filtered ? (
+            <SearchResults results={surface.results} />
+          ) : history.status === 'error' ? (
+            <FailureNotice message='Your history could not load.' onRetry={history.retry} />
+          ) : history.status === 'loading' ? null : !history.sources.length &&
+            !history.queries.length ? (
+            <EmptyState title='No search history yet' />
+          ) : (
+            <section className={styles.history} aria-label='Search history'>
+              {history.sources.length > 0 && (
+                <RecentItems
+                  label='Recently viewed'
+                  items={history.sources}
+                  onSelect={history.openSource}
+                />
               )}
-            </div>
-          </PageColumn>
-        </div>
+              {history.queries.length > 0 && (
+                <RecentItems
+                  label='Recent searches'
+                  items={history.queries}
+                  onSelect={surface.submit}
+                />
+              )}
+              <Button disabled={history.clearing} onClick={() => void history.clear()}>
+                Clear history
+              </Button>
+            </section>
+          )}
+        </ChatFrame>
       )}
     </main>
   )

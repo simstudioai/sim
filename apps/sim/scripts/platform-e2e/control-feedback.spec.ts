@@ -8,15 +8,15 @@ test('either half of a binary mode control switches the composer without breakin
 }) => {
   await page.goto(fixtureUrl('/home?state=full'))
   const build = page.getByRole('radio', { name: 'Build' })
-  const search = page.getByRole('radio', { name: 'Search', exact: true })
+  const research = page.getByRole('radio', { name: 'Research', exact: true })
   await expect(build).toBeChecked()
   await build.click()
-  await expect(search).toBeChecked()
-  await expect(page.getByRole('textbox', { name: /Search your company/ })).toBeVisible()
-  await search.click()
+  await expect(research).toBeChecked()
+  await expect(page.getByRole('textbox', { name: /Ask about your company/ })).toBeVisible()
+  await research.click()
   await expect(build).toBeChecked()
   await build.press('ArrowRight')
-  await expect(search).toBeChecked()
+  await expect(research).toBeChecked()
 })
 
 test('a notice stays actionable while hovered and can be reopened after its feedback period', async ({

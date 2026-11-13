@@ -21,7 +21,11 @@ import styles from '@/app/(product)/o/[organizationId]/home/_components/home-das
 import { HomeWorkspaces } from '@/app/(product)/o/[organizationId]/home/_components/home-workspaces/home-workspaces'
 
 const WIDGETS: readonly HomeWidget[] = ['Activity', 'Workspaces', 'Email', 'Calendar']
-const ACTIVITY_METRIC_TITLES: Record<HomeMode, string> = { Build: 'Tasks run', Search: 'Searches' }
+const ACTIVITY_METRIC_TITLES: Record<HomeMode, string> = {
+  Build: 'Tasks run',
+  Research: 'Searches',
+  Search: 'Searches',
+}
 
 interface HomeDashboardProps {
   view: HomeView
@@ -106,8 +110,12 @@ export function HomeDashboard({
               <div className={styles.composerHeading}>
                 <span className={styles.wordmark}>
                   <Icon name='I113' label='Sim' />
-                  {/* Search mode names itself beside the logo in Sim blue (L283). */}
-                  {mode === 'Search' && <span className={styles.searchMark}>search</span>}
+                  {/* Research and Search set "search" beside the logo in Sim blue (L283). */}
+                  {mode !== 'Build' && (
+                    <span className={styles.searchMark}>
+                      <Icon name='search-wordmark' label='search' />
+                    </span>
+                  )}
                 </span>
                 {composerActions}
               </div>

@@ -471,6 +471,32 @@ function useLiveStartChat() {
   }
 }
 
+/**
+ * Home's Research entry: hand the draft to a new Assistant chat on Search, which sends it on mount.
+ * An Assistant chat needs chat and member-scoped Search, so it is null without either.
+ */
+function useLiveStartResearch() {
+  const surface = useOrganization()
+  const router = useRouter()
+  if (!surface.mothershipAvailable || !surface.searchAccess.memberScoped) return null
+  return (draft: ComposerDraft): false | undefined => {
+    if (draft.attachments.some((attachment) => attachment.uploading)) return false
+    const { files } = draftToSend(draft)
+    if (!draft.text && !files.length) return false
+    const stored = MothershipHandoffStorage.store(
+      {
+        message: draft.text,
+        ...(files.length ? { fileAttachments: files } : {}),
+        requestMode: 'assistant',
+      },
+      { organizationId: surface.organization.id }
+    )
+    if (!stored) return false
+    router.push(`${surfaceHref(surface, '/search')}?${new URLSearchParams({ mode: 'assistant' })}`)
+    return undefined
+  }
+}
+
 function useLiveAppendHomePrompt() {
   const { organization } = useOrganization()
   const { data: session } = useSession()
@@ -491,5 +517,6 @@ export const LIVE_COMPOSER_HOST: ComposerHost = {
   useComposer: useLiveComposer,
   useStartChat: useLiveStartChat,
   useStartSearch,
+  useStartResearch: useLiveStartResearch,
   useAppendHomePrompt: useLiveAppendHomePrompt,
 }

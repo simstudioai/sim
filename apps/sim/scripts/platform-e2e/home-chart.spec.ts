@@ -31,7 +31,7 @@ test('Home switches the activity metric while keeping its date window and widget
   await page.keyboard.press('End')
   const lastBuildPoint = await build.getByRole('tooltip').innerText()
 
-  await page.getByRole('radio', { name: 'Search', exact: true }).click()
+  await page.getByRole('radio', { name: 'Research', exact: true }).click()
   await expect(search.getByRole('button', { name: 'Range: Last 90 days' })).toBeVisible()
   await expect(build).toHaveCount(0)
   await expect(

@@ -1,18 +1,16 @@
 'use client'
 
-import { memo, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { InlineNotice } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
-import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import { FindBar } from '@/components/find-bar/find-bar'
+import { ChatFrame } from '@/app/(product)/_components/chat/conversation/chat-frame'
 import styles from '@/app/(product)/_components/chat/conversation/conversation.module.css'
 import { useChatFind } from '@/app/(product)/_components/chat/find/use-chat-find'
 import { ResponseMessage } from '@/app/(product)/_components/chat/message/response-message'
 import { UserMessage } from '@/app/(product)/_components/chat/message/user-message'
-import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 import { MessageComposer } from '@/app/(product)/_components/composer/message-composer'
 import { ChatRuntimeProvider } from '@/app/(product)/_components/session/chat-runtime'
 import type { ChatRuntime, PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
@@ -48,19 +46,9 @@ interface ConversationProps {
   runtime: ChatRuntime
   composer: ComposerController
   placeholders: { first: string; followUp: string; running: string }
-  /** Replaces the title, for a surface with its own header controls. */
-  header?: ReactNode
-  /** What a conversation with no turns yet shows above its composer. */
-  landing?: ReactNode
 }
 
-export function Conversation({
-  runtime,
-  composer,
-  placeholders,
-  header,
-  landing,
-}: ConversationProps) {
+export function Conversation({ runtime, composer, placeholders }: ConversationProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const reading = useScrollEdges('vertical', { viewport, tabStop: true })
   const [earlier, setEarlier] = useState(false)
@@ -87,67 +75,34 @@ export function Conversation({
   }, [earlier, find.isOpen])
   return (
     <ChatRuntimeProvider runtime={runtime}>
-      <div className={styles.chat} ref={find.containerRef} onKeyDown={find.onKeyDown}>
-        <header className={styles.header} data-desktop-drag=''>
-          {header ?? (
-            <h1 data-type='T039'>
-              <OverflowText text={title}>{title}</OverflowText>
-            </h1>
-          )}
-          <ChatPanelTrigger />
-        </header>
-        {find.isOpen && (
-          <div className={styles.find}>
-            <FindBar
-              label='Find in chat'
-              query={find.query}
-              onQueryChange={find.onQueryChange}
-              inputRef={find.inputRef}
-              results={find.results}
-              canStep={find.canStep}
-              onStep={find.step}
-              onClose={find.close}
-            />
-          </div>
-        )}
-        <div
-          className={styles.reading}
-          role='region'
-          aria-label='Conversation'
-          ref={reading}
-          onScroll={(event) => {
-            const el = event.currentTarget
-            setEarlier(el.scrollHeight - el.clientHeight - el.scrollTop > FOLLOW_SLACK)
-          }}
-        >
-          <PageColumn>
-            <div className={styles.thread} ref={thread}>
-              {runtime.loadFailed && (
-                <InlineNotice
-                  intent='danger'
-                  message='This conversation could not load.'
-                  action={
-                    <Button size='sm' onClick={() => window.location.reload()}>
-                      Reload
-                    </Button>
-                  }
-                />
-              )}
-              {!turns.length && !runtime.loadFailed && landing && (
-                <div className={styles.landing}>{landing}</div>
-              )}
-              {groupExchanges(turns).map((exchange) => (
-                <article key={exchange[0].id} className={styles.turn}>
-                  {exchange.map((turn) => (
-                    <Turn key={turn.id} turn={turn} />
-                  ))}
-                </article>
-              ))}
+      <ChatFrame
+        title={title}
+        containerRef={find.containerRef}
+        onKeyDown={find.onKeyDown}
+        readingRef={reading}
+        onReadingScroll={(event) => {
+          const el = event.currentTarget
+          setEarlier(el.scrollHeight - el.clientHeight - el.scrollTop > FOLLOW_SLACK)
+        }}
+        threadRef={thread}
+        overlay={
+          find.isOpen && (
+            <div className={styles.find}>
+              <FindBar
+                label='Find in chat'
+                query={find.query}
+                onQueryChange={find.onQueryChange}
+                inputRef={find.inputRef}
+                results={find.results}
+                canStep={find.canStep}
+                onStep={find.step}
+                onClose={find.close}
+              />
             </div>
-          </PageColumn>
-        </div>
-        <div className={styles.dock}>
-          {earlier && (
+          )
+        }
+        dockOverlay={
+          earlier && (
             <div className={styles.jump}>
               <Tooltip label='Jump to latest'>
                 <Button
@@ -158,30 +113,47 @@ export function Conversation({
                 />
               </Tooltip>
             </div>
-          )}
-          <PageColumn>
-            <PageOverflow>
-              <MessageComposer
-                composer={composer}
-                placeholder={
-                  running
-                    ? placeholders.running
-                    : turns.length
-                      ? placeholders.followUp
-                      : placeholders.first
-                }
-                onSubmit={runtime.send}
-                onStop={running ? runtime.stop : undefined}
-                history={turns.flatMap((turn) =>
-                  turn.role === 'user' && (turn.prompt.text || turn.prompt.attachments.length)
-                    ? [{ id: turn.id, draft: turn.prompt }]
-                    : []
-                )}
-              />
-            </PageOverflow>
-          </PageColumn>
-        </div>
-      </div>
+          )
+        }
+        composer={
+          <MessageComposer
+            composer={composer}
+            placeholder={
+              running
+                ? placeholders.running
+                : turns.length
+                  ? placeholders.followUp
+                  : placeholders.first
+            }
+            onSubmit={runtime.send}
+            onStop={running ? runtime.stop : undefined}
+            history={turns.flatMap((turn) =>
+              turn.role === 'user' && (turn.prompt.text || turn.prompt.attachments.length)
+                ? [{ id: turn.id, draft: turn.prompt }]
+                : []
+            )}
+          />
+        }
+      >
+        {runtime.loadFailed && (
+          <InlineNotice
+            intent='danger'
+            message='This conversation could not load.'
+            action={
+              <Button size='sm' onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            }
+          />
+        )}
+        {groupExchanges(turns).map((exchange) => (
+          <article key={exchange[0].id} className={styles.turn}>
+            {exchange.map((turn) => (
+              <Turn key={turn.id} turn={turn} />
+            ))}
+          </article>
+        ))}
+      </ChatFrame>
     </ChatRuntimeProvider>
   )
 }

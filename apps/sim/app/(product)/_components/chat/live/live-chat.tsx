@@ -1,6 +1,5 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import { useState } from 'react'
 import {
   LiveCredentialCard,
@@ -38,8 +37,6 @@ interface LiveChatProps {
   /** The chat its route's gate opened; absent for a new conversation. */
   chat?: OpenedChat
   destination: 'agent' | 'assistant'
-  /** A surface's own controls in place of the chat title. */
-  header?: ReactNode
   chatPath?: (chatId: string) => string
   /** For an Assistant chat under Search: which view the reader has chosen. */
   searchView?: 'search' | 'assistant'
@@ -50,7 +47,6 @@ interface LiveChatProps {
 function LiveConversation({
   chat: opened,
   destination,
-  header,
   chatPath,
   searchView,
   summaryRequest,
@@ -81,7 +77,6 @@ function LiveConversation({
     panel,
     controller,
   })
-  const { organization } = useOrganization()
   const hasChat = Boolean(chat.resolvedChatId ?? chatId) || runtime.turns.length > 0
   return (
     <ChatCardsProvider value={CARDS}>
@@ -91,10 +86,6 @@ function LiveConversation({
             runtime={runtime}
             composer={composer}
             placeholders={PLACEHOLDERS[destination]}
-            header={header}
-            landing={
-              destination === 'assistant' && <h1 data-type='T076'>Ask {organization.name}</h1>
-            }
           />
         </ResourcePanels>
       </SearchTabProvider>
@@ -109,7 +100,6 @@ function LiveConversation({
 export function LiveChat({
   chat,
   destination,
-  header,
   chatPath,
   searchView,
   summaryRequest,
@@ -125,7 +115,6 @@ export function LiveChat({
       key={`${userId}:${organization.id}:${chatId ?? 'new'}:${destination}`}
       chat={chat}
       destination={destination}
-      header={header}
       chatPath={chatPath}
       searchView={searchView}
       summaryRequest={summaryRequest}

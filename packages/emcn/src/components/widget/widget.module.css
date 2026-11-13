@@ -60,7 +60,8 @@
   min-block-size: var(--size-control);
 }
 
-/* Centered on both axes, its rows and columns the same gap apart (L325). */
+/* A bordered box on the shell surface, its prompt in muted text, centered on both axes with its rows
+ * and columns the same gap apart (L325). */
 .connect {
   display: flex;
   flex: 1;
@@ -69,11 +70,13 @@
   justify-content: center;
   min-block-size: var(--size-widget);
   gap: var(--gap-heading);
-  padding: var(--padding-control);
+  padding: var(--padding-dialog);
+  border: var(--stroke-border) solid var(--color-border);
+  border-radius: var(--radius-popup);
   text-align: center;
 }
 .prompt {
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
 .options {

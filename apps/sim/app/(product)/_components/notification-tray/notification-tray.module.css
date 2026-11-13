@@ -14,7 +14,7 @@
     var(--ui-widget-max-size),
     calc(100dvh - var(--spacing-40) - env(safe-area-inset-top) - env(safe-area-inset-bottom))
   );
-  gap: var(--ui-row-gap);
+  gap: var(--gap-item);
   pointer-events: none;
 }
 .stack > button {
@@ -27,28 +27,52 @@
   min-block-size: 0;
 }
 .surface {
-  border-radius: var(--radius-dialog);
+  border-radius: var(--radius-popup);
 }
 .notices {
   overflow-y: auto;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-item);
 }
+/* A notice is one outlined row (L349): its icon and title set like a button's, padded like an activity
+ * row, with its actions, an outline Undo and the dismiss x, on the right. */
 .notice,
 .actions {
   display: flex;
   align-items: center;
 }
 .notice {
-  gap: var(--ui-row-gap);
-  border: var(--spacing-stroke-default) solid var(--ui-divider);
-  border-radius: var(--radius-dialog);
-  padding: var(--spacing-12);
+  gap: var(--gap-icon);
+  padding: var(--gap-item) var(--gap-item) var(--gap-item) var(--padding-control);
+  border-radius: var(--radius-popup);
+  box-shadow: var(--shadow-outline);
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+.icon > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.copy {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  column-gap: var(--gap-icon);
+  min-inline-size: 0;
+  margin: 0;
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.title {
+  color: var(--color-text);
+}
 .actions {
-  gap: var(--ui-action-gap);
+  flex: none;
+  gap: var(--gap-item);
 }
 .description {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

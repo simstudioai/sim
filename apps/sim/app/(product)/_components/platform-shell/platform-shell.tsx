@@ -92,7 +92,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
       : conversation
         ? chatTitle || 'New chat'
         : searchPage
-          ? chatTitle || 'Search'
+          ? chatTitle || search.get('q') || 'Search'
           : integrations
             ? 'Integrations'
             : people

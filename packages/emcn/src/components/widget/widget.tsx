@@ -48,7 +48,7 @@ export function Widget({ label, icon, action, figure, connect, children }: Widge
         {action && <div className={styles.action}>{action}</div>}
       </header>
       {connect ? (
-        <div className={styles.connect}>
+        <div className={styles.connect} data-material='shell'>
           <p className={styles.prompt}>{connect.title}</p>
           <div className={styles.options}>
             {connect.options.map((option) => (
