@@ -5,6 +5,8 @@ import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
 import { Select } from '@sim/emcn/select'
+import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
+import { highlightSyntax } from '@/app/(product)/_components/workspace/code-field/highlight'
 import {
   type SubBlockConfig,
   useAccessibleReferencePrefixes,
@@ -21,8 +23,6 @@ import {
   parseInputFormatFiles,
   serializeInputFormatFiles,
 } from '@/app/(product)/_lib/data/workflow-editor/structured'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
 import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'

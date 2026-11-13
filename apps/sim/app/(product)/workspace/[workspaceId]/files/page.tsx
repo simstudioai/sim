@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ workspaceId: 
   if (resolvePlatformMode() !== 'live') notFound()
   const [{ workspaceId }, { FileBrowser }] = await Promise.all([
     params,
-    import('@/app/(product)/workspace/[workspaceId]/files/_components/file-browser/file-browser'),
+    import('@/app/(product)/_components/workspace/files/file-browser/file-browser'),
   ])
   return <FileBrowser workspaceId={workspaceId} />
 }

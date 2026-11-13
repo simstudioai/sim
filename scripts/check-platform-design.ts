@@ -1024,8 +1024,8 @@ function checkFixtureReach() {
 const SECTION_REGISTRIES = [
   `${ORGANIZATION_ROUTES}settings/_components/section-registry.ts`,
   `${ORGANIZATION_ROUTES}settings/_components/settings-section/settings-section.tsx`,
-  `${PRODUCT_ROUTES}workspace/[workspaceId]/settings/_components/section-registry.ts`,
-  `${PRODUCT_ROUTES}workspace/[workspaceId]/settings/_components/workspace-settings-section/workspace-settings-section.tsx`,
+  `${PRODUCT_ROUTES}_components/workspace/settings/section-registry.ts`,
+  `${PRODUCT_ROUTES}_components/workspace/settings/workspace-settings-section/workspace-settings-section.tsx`,
 ]
 const isFixturePath = (file: string) =>
   file === 'app/(product)/_fixtures' ||

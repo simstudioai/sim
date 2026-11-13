@@ -12,9 +12,7 @@ export default async function Page({ params }: ProductPageProps<{ workspaceId: s
   if (resolvePlatformMode() !== 'live') notFound()
   const [{ workspaceId }, { WorkflowsRoute }] = await Promise.all([
     params,
-    import(
-      '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/workflows-route'
-    ),
+    import('@/app/(product)/_components/workspace/workflows/workflows-route/workflows-route'),
   ])
   return <WorkflowsRoute workspaceId={workspaceId} />
 }

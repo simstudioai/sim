@@ -80,7 +80,7 @@ const LOADING_COPY_OWNERS: ReasonedAllowlist = {
     "The identifier field's spinner carries a visually hidden status for screen readers",
   [`${PRODUCT_ROUTES}_components/workspace/tables/table-grid/cell-render.tsx`]:
     "Predates the Waiting synonym: a workflow cell's run status while it waits on upstream columns",
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/_components/generate-prompt/generate-prompt.tsx`]:
+  [`${PRODUCT_ROUTES}_components/workspace/generate-prompt/generate-prompt.tsx`]:
     'Predates the Generating synonym: the prompt field shows its streaming generation, not a read',
 }
 
@@ -112,7 +112,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_components/workspace/tables/row-modal/row-modal.tsx#{column.name}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/select-field/select-field.tsx#{column.name}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/workflow-panel/input-mapping-fields.tsx#{field.name}`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal.tsx#Access`,
+      `${PRODUCT_ROUTES}_components/workspace/create-mcp-server-modal/create-mcp-server-modal.tsx#Access`,
       `${PRODUCT_ROUTES}_components/mcp-server-form/mcp-server-form.tsx#Client secret`,
       `${PRODUCT_ROUTES}_components/mcp-server-form/mcp-server-form.tsx#Server URL`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Chunking strategy`,
@@ -183,7 +183,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'Why invites are blocked, or the seat warning when invites exceed the open seats',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/sim-chat/sim-chat-section.tsx#Sim Chat key`]:
     'A one-time secret: the key is shown once, so the warning to copy it cannot live anywhere else',
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/_components/create-api-key-modal/create-api-key-modal.tsx#API key`]:
+  [`${PRODUCT_ROUTES}_components/workspace/create-api-key-modal/create-api-key-modal.tsx#API key`]:
     'One-time secret: the key is not shown again',
   [`${PRODUCT_ROUTES}_components/oauth-connect-modal/oauth-connect-modal.tsx#Environment`]:
     'Picking the wrong Salesforce login server fails as a plain bad-password error',
@@ -1082,7 +1082,7 @@ const TAB_OWNERS: ReasonedAllowlist = {
 const ALERT_OWNERS: ReasonedAllowlist = {
   [`${PRODUCT_ROUTES}_components/secrets-editor/secret-row.tsx`]:
     "A secret row's message spans the row's grid of bare Inputs, which have no error slot; InlineNotice cannot take that grid placement",
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-editor.tsx`]:
+  [`${PRODUCT_ROUTES}_components/workspace/custom-tool-editor/custom-tool-editor.tsx`]:
     "The schema and code editors have no error slot; their message sits inline in the editor's action bar beside Generate",
 }
 

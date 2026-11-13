@@ -1,19 +1,19 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { matchPathPattern, workspacePath } from '@/lib/navigation/paths'
+import { WORKSPACE_SETTINGS_SUBPATHS } from '@/app/(product)/_components/workspace/settings/section-registry'
+import {
+  LiveWorkspaceSettings,
+  LiveWorkspaceSettingsIndex,
+  WorkspaceSettings,
+} from '@/app/(product)/_components/workspace/settings/workspace-settings/workspace-settings'
+import { WorkspaceSettingsSection } from '@/app/(product)/_components/workspace/settings/workspace-settings-section/workspace-settings-section'
 import {
   isWorkspaceSettingsKey,
   workspaceSettingTitle,
 } from '@/app/(product)/_lib/data/workspace-settings'
 import { readScenario } from '@/app/(product)/_lib/navigation'
 import type { ProductPageProps } from '@/app/(product)/_lib/route-props'
-import { WORKSPACE_SETTINGS_SUBPATHS } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
-import {
-  LiveWorkspaceSettings,
-  LiveWorkspaceSettingsIndex,
-  WorkspaceSettings,
-} from '@/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings/workspace-settings'
-import { WorkspaceSettingsSection } from '@/app/(product)/workspace/[workspaceId]/settings/_components/workspace-settings-section/workspace-settings-section'
 
 export async function generateMetadata({
   params,

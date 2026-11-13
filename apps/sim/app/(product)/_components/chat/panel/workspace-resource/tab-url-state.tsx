@@ -7,8 +7,8 @@ import {
 } from 'nuqs/adapters/custom'
 
 /** One tab's query string, held in memory instead of the address bar. */
-function createSearchStore() {
-  let search = new URLSearchParams()
+function createSearchStore(initial: string) {
+  let search = new URLSearchParams(initial)
   const listeners = new Set<() => void>()
   return {
     subscribe(listener: () => void) {
@@ -29,21 +29,38 @@ function createSearchStore() {
 
 const SearchStore = createContext<ReturnType<typeof createSearchStore> | null>(null)
 
-function useTabAdapter(): AdapterInterface {
+function useTabSearchSource() {
   const store = useContext(SearchStore)
   if (!store) throw new Error('A panel tab reads its URL state inside TabUrlState')
-  const searchParams = useSyncExternalStore(store.subscribe, store.current, store.current)
+  return store
+}
+
+/** The tab's query string, which the links a page in the tab builds carry. */
+export function useTabSearch() {
+  const store = useTabSearchSource()
+  return useSyncExternalStore(store.subscribe, store.current, store.current)
+}
+
+function useTabAdapter(): AdapterInterface {
+  const store = useTabSearchSource()
+  const searchParams = useTabSearch()
   return { searchParams, updateUrl: store.update, getSearchParamsSnapshot: store.snapshot }
 }
 
 const TabAdapter = createAdapterProvider(useTabAdapter)
 
+interface TabUrlStateProps {
+  /** The query string the tab opens on, such as a folder or a run list's filters. */
+  initial?: string
+  children: ReactNode
+}
+
 /**
  * Gives a workspace page shown in a chat panel tab its own URL state. Its filters, sort, search and
  * pagination live with the tab, so they never write over the chat's address or another tab's.
  */
-export function TabUrlState({ children }: { children: ReactNode }) {
-  const [store] = useState(createSearchStore)
+export function TabUrlState({ initial = '', children }: TabUrlStateProps) {
+  const [store] = useState(() => createSearchStore(initial))
   return (
     <SearchStore.Provider value={store}>
       <TabAdapter>{children}</TabAdapter>

@@ -37,7 +37,7 @@ export default async function Page({
     )
   }
   const [{ LiveRuns }, { readIntegrationTriggerOptions }] = await Promise.all([
-    import('@/app/(product)/workspace/[workspaceId]/logs/_components/live-runs/live-runs'),
+    import('@/app/(product)/_components/workspace/logs/live-runs/live-runs'),
     import('@/app/(product)/_lib/data/workflows/trigger-options'),
   ])
   return (

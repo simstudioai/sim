@@ -154,6 +154,7 @@ export {
 export {
   useUserPermissionsContext,
   useWorkspacePermissionsContext,
+  WorkspacePermissionsProvider,
 } from '@/components/workspace-providers/workspace-permissions-provider'
 export { useSession } from '@/lib/auth/client'
 export { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'

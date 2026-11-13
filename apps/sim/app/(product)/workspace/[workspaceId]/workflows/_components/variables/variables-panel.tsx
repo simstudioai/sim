@@ -7,6 +7,8 @@ import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { Select } from '@sim/emcn/select'
+import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
+import { highlightSyntax } from '@/app/(product)/_components/workspace/code-field/highlight'
 import {
   type Variable,
   type VariableType,
@@ -22,8 +24,6 @@ import {
   useWorkflowRegistry,
   useWorkflowScope,
 } from '@/app/(product)/_lib/data/workflows'
-import { CodeField } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/code-field'
-import { highlightSyntax } from '@/app/(product)/workspace/[workspaceId]/_components/code-field/highlight'
 import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/variables/variables-panel.module.css'
 

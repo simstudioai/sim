@@ -7,6 +7,13 @@ import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { toast } from '@/lib/toast/sink'
+import { CustomToolCodeField } from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-code-field'
+import {
+  CUSTOM_TOOL_DELETE_DESCRIPTION,
+  CustomToolError,
+  CustomToolSchemaField,
+} from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-editor'
+import { GeneratePrompt } from '@/app/(product)/_components/workspace/generate-prompt/generate-prompt'
 import { useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type CustomToolDefinition,
@@ -21,13 +28,6 @@ import {
   useUpdateCustomTool,
   validateCustomToolSchema,
 } from '@/app/(product)/_lib/data/workflow-editor/tool-input'
-import { CustomToolCodeField } from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-code-field'
-import {
-  CUSTOM_TOOL_DELETE_DESCRIPTION,
-  CustomToolError,
-  CustomToolSchemaField,
-} from '@/app/(product)/workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-editor'
-import { GeneratePrompt } from '@/app/(product)/workspace/[workspaceId]/_components/generate-prompt/generate-prompt'
 import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
 
 type ToolSection = 'schema' | 'code'

@@ -8,6 +8,7 @@ import {
   GlobalCommandsProvider,
   useRegisterGlobalCommands,
 } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
+import { useWorkflowListOperations } from '@/app/(product)/_components/workspace/workflows/workflows-route/operations'
 import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
   createCommand,
@@ -30,7 +31,6 @@ import {
   WorkflowActions,
   WorkflowTrail,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-header/workflow-header'
-import { useWorkflowListOperations } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflows-route/operations'
 
 interface WorkflowEditorProps {
   workspaceId: string
