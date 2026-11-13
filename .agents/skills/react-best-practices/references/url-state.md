@@ -1,20 +1,14 @@
----
-description: Shareable client view-state lives in the URL via nuqs
-paths:
-  - "apps/sim/app/**/*.tsx"
-  - "apps/sim/app/(product)/**/*.ts"
-  - "apps/sim/app/(product)/_lib/**/*.ts"
-  - "apps/sim/ee/**"
-  - "apps/sim/hooks/**"
-  - "apps/sim/stores/**"
-  - "apps/sim/lib/url-state/**"
-  - "apps/sim/**/search-params.ts"
-  - "apps/sim/**/*navigation.ts"
----
-
 # URL / Query-Param State (nuqs)
 
-URL query state is managed with [`nuqs`](https://nuqs.dev). Each React tree mounts one `NuqsAdapter`, at its root: `apps/sim/app/_shell/site-root-layout.tsx` for the site, landing, auth and interface roots; `LiveProviders` (`apps/sim/app/(product)/_lib/data/providers.tsx`) for live Platform routes; and, for fixture sessions, which never mount `LiveProviders`, the fixture provider (`apps/sim/app/(product)/_lib/data/settings-providers.tsx`) or the fixture route component that renders the example page (`logs-route.tsx`). A feature component reads URL state under the adapter its root already provides. This rule is the source of truth for *what* belongs in the URL and *how* to wire it.
+URL query state is managed with [`nuqs`](https://nuqs.dev). Each React tree mounts one `NuqsAdapter`, at its root: `apps/sim/app/_shell/site-root-layout.tsx` for the site, landing, auth and interface roots; `LiveProviders` (`apps/sim/app/(product)/_lib/data/providers.tsx`) for live Platform routes; and, for fixture sessions, which never mount `LiveProviders`, the fixture provider (`apps/sim/app/(product)/_lib/data/settings-providers.tsx`) or the fixture route component that renders the example page (`logs-route.tsx`). A feature component reads URL state under the adapter its root already provides. This file is the source of truth for *what* belongs in the URL and *how* to wire it.
+
+## Read before analyzing
+
+1. This file: the decision framework, conventions, debounced-input pattern, sort convention, selected-entity deep-link pattern, and the workflow-editor carve-out
+2. https://nuqs.dev/docs/parsers — parsers (`parseAsString`/`parseAsInteger`/`parseAsBoolean`/`parseAsStringLiteral`/`parseAsArrayOf`/`createParser`)
+3. https://nuqs.dev/docs/options — `withDefault`, `history`, `shallow`, `clearOnDefault`
+4. https://nuqs.dev/docs/server-side — `createSearchParamsCache` for server reads
+5. https://nuqs.dev/docs/adapters — the App Router `NuqsAdapter`
 
 ## Decision framework — where does this state live?
 
@@ -23,20 +17,28 @@ Pick exactly one home for each piece of state (table below). Put state in the UR
 | Home | Trigger | Example |
 | --- | --- | --- |
 | **URL (nuqs)** | Client view-state worth a link: tab, filter, search, sort, pagination, selected-entity id, an open "view" modal/drawer that is a destination | `?tab=licenses`, `?category=Communication`, `?page=3`, `?skillId=abc` |
-| **React Query** | Server/remote data fetched from an endpoint (hook rules: `.claude/rules/sim-queries.md`) | `useMcpServers(workspaceId)`, `useSkills(workspaceId)` |
+| **React Query** | Server/remote data fetched from an endpoint (hook rules: `react-query.md`) | `useMcpServers(workspaceId)`, `useSkills(workspaceId)` |
 | **Zustand** | Cross-component client state that must NOT be in the URL: high-frequency, large, ephemeral, socket-synced | canvas pan/zoom, live cursor, drag state, resize widths, unsaved buffers |
 | **`useState`** | Purely local single-component UI; also the snappy mirror of a debounced URL search | a hover flag, a transient dialog target, the live text of a debounced search box |
 
-## Anti-patterns (forbidden)
+## Anti-patterns to detect
 
-- Direct `useSearchParams().get(...)` or `new URLSearchParams(window.location.search)` to **read** state.
-- Hand-built query strings + `router.replace`/`router.push` to **mutate** state. **If the target path equals the current path, it is a query mutation, not a navigation** — even when written as a full path template. Re-serializing the path by hand is lossy by construction: it drops every param the template forgets. Use the nuqs setter (`setParams({ key: null }, { history: 'replace', scroll: false })`) — `null` always removes the key, and only the params you name are touched. Both options are already nuqs defaults (see "Conventions"); write them explicitly because a group whose shared options set `history: 'push'` (e.g. `filesUrlKeys`) would otherwise push a back-stack entry for a strip.
-- `window.history.replaceState`/`pushState` to mutate a param.
-- Duplicating URL state into a store and syncing it with effects / `popstate` listeners.
-- High-frequency or large state in the URL (cursor, pan/zoom, un-debounced keystrokes, big JSON blobs).
-- `import { z } from 'zod'` in client code for param validation — use nuqs parsers (`parseAsString`, `parseAsInteger`, `parseAsBoolean`, `parseAsStringLiteral`, `parseAsArrayOf`) or a custom `createParser`.
+1. **Manual param reads for state**: `useSearchParams().get(...)` or `new URLSearchParams(window.location.search)` used to *read* view-state. Replace with `useQueryState`/`useQueryStates` bound to a `search-params.ts`. Read-once auth and redirect signals are not view-state ("Patterns that are correct").
+2. **Hand-built query mutation**: a hand-built query string + `router.replace`/`router.push` to change a param. **If the target path equals the current path, it is a query mutation, not a navigation** — even when written as a full path template. Re-serializing the path by hand is lossy by construction: it drops every param the template forgets. Use the nuqs setter (`setParams({ key: null }, { history: 'replace', scroll: false })`) — `null` always removes the key, and only the params you name are touched. Both options are already nuqs defaults (see "Conventions"); write them explicitly because a group whose shared options set `history: 'push'` (e.g. `filesUrlKeys`) would otherwise push a back-stack entry for a strip. A navigation that changes the route path, and an outbound URL builder, are fine ("Patterns that are correct").
+3. **`window.history.replaceState`/`pushState`** to mutate a param.
+4. **URL state duplicated into a store/useState and synced with an effect** or a `popstate` listener. The URL is the single source of truth; derive from it, don't mirror it. The one exception is the "Remembered list-preference exception" below.
+5. **Objects in the URL**: serializing a `TableDefinition`/`SkillDefinition`/etc. Store the id and derive the object from the loaded list ("Selected-entity deep-link").
+6. **High-frequency / large state in the URL**: cursor, pan/zoom, un-debounced keystrokes, big JSON blobs. Debounce text search ("Debounced text inputs"); keep canvas/presence/resize state in Zustand.
+7. **Shareable view-state trapped in `useState`**: a tab/filter/sort/pagination/selected-entity that should be a link but lives in local state. Migrate it to the URL.
+8. **Missing Suspense boundary**: a component newly calling `useQueryState`/`useQueryStates` whose page entry has no `<Suspense>` wrapper ("Suspense boundary").
+9. **`import { z } from 'zod'` in client code for param validation**: use nuqs parsers (`parseAsString`, `parseAsInteger`, `parseAsBoolean`, `parseAsStringLiteral`, `parseAsArrayOf`) or a custom `createParser`.
+10. **Re-implemented shared wiring**: a hand-rolled `SORT_DIRECTIONS`/default-sort constants/`activeSort` derivation instead of `createSortParams` + `useUrlSort` ("Sort convention"), or an inline debounced-search setter instead of `useDebouncedSearchSetter`/`useSettingsSearch` ("Debounced text inputs").
 
-These reads/mutations are **not** anti-patterns and stay as-is:
+For each finding, decide the correct home with the decision table; do not force URL state onto ephemeral, high-frequency or socket-synced state. A fix co-locates a `search-params.ts`, wires `useQueryState(s)` (sort via `createSortParams` + `useUrlSort`, search via `useDebouncedSearchSetter`), adds the Suspense boundary, and deletes the replaced state and sync effects.
+
+## Patterns that are correct
+
+These reads and mutations are **not** anti-patterns and stay as they are:
 
 - **Outbound URL builders** — `new URLSearchParams({...})` to construct a `href`, a download endpoint, an external WebSocket/API URL, or a `window.open(_, '_blank')` destination.
 - **Route navigations** — `router.push('/path/[id]?folderId=x')` that changes the route *path*, not just the current query. A nuqs setter only mutates the query on the current path; cross-path navigation stays on `router`.
@@ -60,7 +62,7 @@ Files, Tables, and Knowledge may persist their last-used filter/sort snapshot th
 
 Co-locate a `search-params.ts` next to the feature. Export the parser map (and shared options). Both the client (`useQueryStates`/`useQueryState`) and any server component (`createSearchParamsCache` from `nuqs/server`) import from this one file. Import parsers from `nuqs/server` so the module is safe to import in both client and server contexts.
 
-Conventions:
+### Conventions
 
 - `.withDefault(...)` on every parser so reads are non-null. A deliberately **nullable** parser (dynamic default, custom-range-only dates, nullable sort) must carry a comment saying why.
 - Filter / search / toggle / pagination options: `{ history: 'replace', clearOnDefault: true }` — clean URLs, no back-stack churn. Note all three of `history: 'replace'`, `clearOnDefault: true`, and `shallow: true` are already the nuqs v2 defaults — writing the first two explicitly is documentation (and guards the groups whose options differ, e.g. `history: 'push'`), and `shallow: true` may be omitted entirely.
@@ -142,7 +144,7 @@ If a client param must be re-read server-side after a change, set `shallow: fals
 
 **Platform product routes** (`app/(product)/**`) have no `loading.tsx` and paint nothing while loading: the shell's unkeyed `<Suspense fallback={null}>` around the page keeps the current page on screen through a client navigation, and a lazily loaded part sits in its own `<Suspense fallback={null}>` inside the page's chrome (`apps/sim/app/(product)/AGENTS.md`).
 
-**Every other route**: wrap the page entry with a real-chrome fallback so a suspend never flashes a blank frame. Never `fallback={null}` on a page entry. The route's co-located `loading.tsx` default export, or the section's loading view, *is* the correct fallback — one skeleton serves both the route-level navigation transition (which Next renders automatically) and the in-page suspend (which this boundary renders). If the segment has no `loading.tsx`, add one; the route transition needs it anyway. Import it absolutely (`sim-imports.md`):
+**Every other route**: wrap the page entry with a real-chrome fallback so a suspend never flashes a blank frame. Never `fallback={null}` on a page entry. The route's co-located `loading.tsx` default export, or the section's loading view, *is* the correct fallback — one skeleton serves both the route-level navigation transition (which Next renders automatically) and the in-page suspend (which this boundary renders). If the segment has no `loading.tsx`, add one; the route transition needs it anyway. Import it absolutely (`.claude/rules/sim-imports.md`):
 
 ```typescript
 import { CreditUsageLoading } from '@/components/settings/sections/credit-usage/credit-usage-loading'
@@ -157,14 +159,14 @@ Reference: `apps/sim/app/(site)/account/settings/billing/credit-usage/page.tsx`.
 
 The narrow exception is a continuity-focused peer switch that deliberately keeps the current
 view mounted and follows the full-route plus critical-data intent-prefetch rule in
-`sim-react-performance.md`. It still needs a real in-page Suspense fallback; it only omits the
+`performance.md`. It still needs a real in-page Suspense fallback; it only omits the
 route-level `loading.tsx` that would replace the current peer before the destination is ready.
 
-This applies to **page entries**. An inner `<Suspense>` wrapping a `lazy()` component is the exception: there `fallback={null}` is correct, precisely so the suspend resolves at the nearest boundary instead of flashing the whole route — see `sim-imports.md`, "Code-splitting through barrels".
+This applies to **page entries**. An inner `<Suspense>` wrapping a `lazy()` component is the exception: there `fallback={null}` is correct, precisely so the suspend resolves at the nearest boundary instead of flashing the whole route — see `.claude/rules/sim-imports.md`, "Code-splitting through barrels".
 
 ## Debounced text inputs
 
-Use `useDebouncedSearchSetter` from `@/hooks/use-debounced-search-setter` — never hand-roll a local `useState` mirror + `useDebounce` + a URL write-back effect, and never hand-roll the debounce wiring inline. The nuqs value updates instantly (the input is controlled directly by it and stays snappy); only the *URL write* is debounced via nuqs's built-in [`limitUrlUpdates: debounce(ms)`](https://nuqs.dev/docs/options), which the hook applies for you. Clearing (or a whitespace-only value) writes `null` immediately so the param strips without lingering.
+Use `useDebouncedSearchSetter` from `@/hooks/use-debounced-search-setter` — never hand-roll a local `useState` mirror + `useDebounce` + a URL write-back effect, and never hand-roll the debounce wiring inline (no inline `limitUrlUpdates`). The nuqs value updates instantly (the input is controlled directly by it and stays snappy); only the *URL write* is debounced via nuqs's built-in [`limitUrlUpdates: debounce(ms)`](https://nuqs.dev/docs/options), which the hook applies for you. Clearing (or a whitespace-only value) writes `null` immediately so the param strips without lingering.
 
 ```typescript
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -274,9 +276,3 @@ Borderline candidates that *look* shareable but currently stay in Zustand becaus
 - **The panel editor's `currentBlockId`** (`stores/panel/editor/store.ts` — a would-be "look at this block" deep link) — the only genuinely shareable candidate, but it is persisted and entangled with panel-open orchestration. Adding a URL param for it is a *new feature*, not a migration; ship it deliberately (with runtime verification against a live socket), not as part of a sweep.
 
 Rule of thumb for the editor: if state is socket-coupled, high-frequency, viewport-related, or a persisted resize/preference, it stays in Zustand. When in doubt, leave it and flag it — do not force fragile URL state into the canvas.
-
-## Docs
-
-- Adapters (App Router `NuqsAdapter`): https://nuqs.dev/docs/adapters
-- Parsers & options (`parseAsString`/`parseAsInteger`/`parseAsBoolean`/`parseAsStringLiteral`/`parseAsArrayOf`/`createParser`, `withDefault`, `history`, `shallow`, `clearOnDefault`): https://nuqs.dev/docs/parsers and https://nuqs.dev/docs/options
-- Server-side reads (`createSearchParamsCache`): https://nuqs.dev/docs/server-side

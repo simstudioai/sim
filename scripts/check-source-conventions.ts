@@ -11,12 +11,12 @@
  *   `./../x`), a side-effect import, and an import the barrel keeps for itself are all flagged.
  *   A verbatim Mothership contract copy in `lib/mothership/generated/` is exempt: its imports mirror
  *   the worker source it is synced from, so it cannot use the app's aliases.
- * - `text-size-literal` (`.claude/rules/sim-styling.md` "Tailwind" 3): an `apps/sim` string or
+ * - `text-size-literal` (`.agents/skills/implement-platform/references/legacy.md` "Tailwind" 3): an `apps/sim` string or
  *   template literal sets type size with `text-[Npx]` where the documented text scale has a token
  *   for that size (`text-[13px]` → `text-small`). The literal also drops the token's line-height.
  *   Sizes the scale does not cover (display headings such as `text-[32px]`) are a design-system
  *   gap, not a rename, so they are not counted. Comments are not code and are not counted.
- * - `static-inline-style` (`sim-styling.md` "Tailwind" 1): a JSX `style={{ … }}` whose every
+ * - `static-inline-style` (`.agents/skills/implement-platform/references/legacy.md` "Tailwind" 1): a JSX `style={{ … }}` whose every
  *   property is a literal that is not a CSS variable, so the whole object could be classes. A
  *   style with any dynamic value, spread, computed key or custom property is left alone, and so is
  *   a file that renders without the Tailwind stylesheet (react-email templates, `next/og` images).
@@ -99,9 +99,9 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'relative-import':
     'Import by absolute path (`@/…` or the `@sim/*` package); only a barrel index.ts may re-export its own folder relatively (.claude/rules/sim-imports.md).',
   'text-size-literal':
-    'Replace the literal with the token named on each line; type size is always a named token (.claude/rules/sim-styling.md "Text Scale").',
+    'Replace the literal with the token named on each line; type size is always a named token (.agents/skills/implement-platform/references/legacy.md "Text Scale").',
   'static-inline-style':
-    'Every value in this style object is static: replace it with Tailwind classes (on an SVG element, its presentation attribute, e.g. `stopColor=`). Inline `style` is only for a genuinely dynamic value or a CSS variable (.claude/rules/sim-styling.md "Tailwind" 1).',
+    'Every value in this style object is static: replace it with Tailwind classes (on an SVG element, its presentation attribute, e.g. `stopColor=`). Inline `style` is only for a genuinely dynamic value or a CSS variable (.agents/skills/implement-platform/references/legacy.md "Tailwind" 1).',
   'api-db-import':
     'Move the query into an application use case or manager and call it from the route; surface adapters never query protected data (CLAUDE.md "Application Operation Boundary"). Type-only imports are fine.',
   'bare-route-handler':
@@ -115,7 +115,7 @@ const HOW_TO_FIX: Record<Rule, string> = {
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
 /** A type-size arbitrary value, alone or behind variants (`md:`, `!`). Colors and vars don't match. */
 const TEXT_SIZE_LITERAL = /(?:^|[\s'"`:!{(])text-\[(\d+(?:\.\d+)?)px\]/g
-/** The documented scale (`sim-styling.md` "Text Scale"), from the `@theme` block in globals.css. */
+/** The documented scale (`.agents/skills/implement-platform/references/legacy.md` "Text Scale"), from the `@theme` block in globals.css. */
 const TEXT_SIZE_TOKENS: Record<string, string> = {
   '10': 'text-micro',
   '11': 'text-xs',

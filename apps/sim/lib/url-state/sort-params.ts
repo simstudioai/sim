@@ -40,7 +40,7 @@ export interface NullableSortParams<C extends string> {
 
 /**
  * Builds the canonical `sort` + `dir` URL param pair for a sortable list (see
- * `.claude/rules/sim-url-state.md`, "Sort convention"). Pass `defaultSort`
+ * `.agents/skills/react-best-practices/references/url-state.md`, "Sort convention"). Pass `defaultSort`
  * when the list has a fixed default ordering (the common case); omit it for
  * the nullable mode where "no active sort" is a distinct state. Consume with
  * `useUrlSort` from `@/hooks/use-url-sort`.

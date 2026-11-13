@@ -3,3 +3,6 @@ set -e
 
 bun run lint:check
 bun run type-check
+# The same audits CI runs, so a push that breaks a rule fails here first. Each failure names the
+# rule and the guidance that documents it.
+bun run check:audits

@@ -1,10 +1,3 @@
----
-description: Zustand store patterns and the workflow value state invariants
-paths:
-  - "apps/sim/**/store.ts"
-  - "apps/sim/**/stores/**/*.ts"
----
-
 # Zustand Store Patterns
 
 Stores live in `stores/`. Complex stores split into `store.ts` + `types.ts`.

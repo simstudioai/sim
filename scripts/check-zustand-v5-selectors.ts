@@ -430,7 +430,7 @@ function findPartialize(options: SyntaxNode): SyntaxNode | null {
 }
 
 /**
- * `.claude/rules/sim-stores.md`: every `persist` names its durable fields in `partialize`.
+ * `.agents/skills/react-best-practices/references/stores.md`: every `persist` names its durable fields in `partialize`.
  * Without one, zustand writes the whole state — transient flags, drag state, `_hasHydrated` —
  * to storage and rehydrates it on the next load.
  */
@@ -468,7 +468,7 @@ function auditPersist(file: string, source: string): Violation[] {
       line: lineNumberAt(source, node.start),
       description:
         leak ??
-        `persist has no partialize; add \`partialize: (state) => ({ <durable fields> })\` (sim-stores.md). If the options object is hoisted into a variable that has one, mark the call // ${SAFE_ANNOTATION} <where>`,
+        `persist has no partialize; add \`partialize: (state) => ({ <durable fields> })\` (react-best-practices references/stores.md). If the options object is hoisted into a variable that has one, mark the call // ${SAFE_ANNOTATION} <where>`,
       snippet: oneLineSnippet(source, node.start, Math.min(node.end, node.start + 180)),
     })
   })

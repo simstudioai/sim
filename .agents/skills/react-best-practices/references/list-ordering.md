@@ -1,13 +1,3 @@
----
-description: List and menu ordering that mirrors the toolbar or settings nav, encoded once, with one separator before the destructive action
-paths:
-  - "apps/sim/components/**/*.tsx"
-  - "apps/sim/ee/**/*.tsx"
-  - "apps/sim/app/_shell/**/*.tsx"
-  - "apps/sim/app/(interfaces)/**/*.tsx"
-  - "apps/sim/app/(site)/**/*.tsx"
----
-
 # List & Menu Ordering
 
 **A list orders itself the way the user already reads the same things somewhere else.** Dropdowns, context menus, tab strips, command palettes, and settings navs are all *second* presentations of a set the user has already seen — in a toolbar, in the settings nav, in a column-header row. When the second presentation reorders that set, the user re-reads it from scratch every time.

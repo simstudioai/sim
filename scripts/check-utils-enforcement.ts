@@ -3,7 +3,7 @@
  * Bans inline idioms that a shared helper or a written rule already replaces.
  *
  * Most patterns point at an `@sim/utils` helper (CLAUDE.md "Common utilities"). A few encode
- * render-path rules from `.claude/rules/sim-react-performance.md` and `sim-styling.md` that no
+ * render-path rules from `.agents/skills/react-best-practices/references/performance.md` and the legacy styling rules (`.agents/skills/implement-platform/references/legacy.md`) that no
  * linter covers: `useRef(new X())` allocating on every render, and `h-N w-N` where `size-N` is the
  * convention.
  *
@@ -202,7 +202,7 @@ const BANNED_PATTERNS: Array<{
     suggestion: 'escapeRegExp(value) from @sim/utils/string',
     replacesHelper: true,
   },
-  // Render-path rules (.claude/rules/sim-react-performance.md, sim-styling.md)
+  // Render-path rules (.agents/skills/react-best-practices/references/performance.md, .agents/skills/implement-platform/references/legacy.md)
   {
     // tsc rejects these under the ES2022 lib, except on an `any` receiver (`JSON.parse(s).toSorted()`).
     pattern: /\.(?:toSorted|toReversed|toSpliced)\s*\(/g,

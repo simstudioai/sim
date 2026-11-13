@@ -11,7 +11,6 @@ on:
     paths:
       - 'apps/sim/app/(product)/**'
       - '!apps/sim/app/(product)/_docs/**'
-      - '!apps/sim/app/(product)/README.md'
       - 'apps/sim/app/(product)/_docs/org-parity.md'
       - 'apps/sim/scripts/platform-e2e/**'
       - 'apps/sim/proxy.ts'

@@ -41,7 +41,7 @@
  * Fix: move the imported query-key factory / standalone fetcher / mapper /
  * constant into a non-`'use client'` module (e.g. `hooks/queries/utils/*-keys.ts`
  * or `hooks/queries/utils/fetch-*.ts`) and import it from there. See the rule in
- * `.claude/rules/sim-queries.md`.
+ * `.agents/skills/react-best-practices/references/react-query.md`.
  *
  * Escape hatch: `// client-boundary-allow: <reason>` on the line directly above
  * the import (reason required). Use only for a genuinely browser-only code path.
@@ -380,7 +380,7 @@ async function main() {
       `\n✗ ${violations.length} server file(s) import a runtime value from a 'use client' module.\n` +
         `  On the server these resolve to client-reference stubs and throw when called (e.g. 'X.list is not a function').\n` +
         `  Move the imported factory/fetcher/constant into a non-'use client' module (hooks/queries/utils/*-keys.ts or fetch-*.ts).\n` +
-        `  See .claude/rules/sim-queries.md. Escape hatch: // ${ALLOW_DIRECTIVE}: <reason> above the import.\n`
+        `  See .agents/skills/react-best-practices/references/react-query.md. Escape hatch: // ${ALLOW_DIRECTIVE}: <reason> above the import.\n`
     )
     for (const v of violations) {
       console.error(`  ${v.file}:${v.line}  imports from '${v.specifier}'`)

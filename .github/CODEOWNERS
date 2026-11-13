@@ -49,3 +49,17 @@ bunfig.toml @simstudioai/deps
 /scripts/check-emcn-surface.ts @emir-karabeg
 /scripts/emcn-packages.ts @emir-karabeg
 /scripts/platform-allowlists.ts @emir-karabeg
+
+# The frontend rules: the contract, its skill, the checks that enforce it and the hooks that run them.
+# Changing a rule means changing one of these, which the design owner reviews.
+/apps/sim/app/(product)/AGENTS.md @emir-karabeg
+/.agents/skills/implement-platform/ @emir-karabeg
+/.claude/rules/frontend.md @emir-karabeg
+/scripts/check-platform-design.ts @emir-karabeg
+/scripts/check-platform-css.ts @emir-karabeg
+/scripts/platform-source-rules.ts @emir-karabeg
+/scripts/platform-rule-docs.ts @emir-karabeg
+/scripts/platform-variant-usage.ts @emir-karabeg
+/scripts/run-audits.ts @emir-karabeg
+/.husky/ @emir-karabeg
+/biome.json @emir-karabeg

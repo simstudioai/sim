@@ -1,15 +1,6 @@
----
-description: Behavior-preserving React render-performance idioms
-paths:
-  - "apps/sim/**/*.ts"
-  - "apps/sim/**/*.tsx"
-  - "packages/emcn/**"
-  - "packages/workflow-renderer/**"
----
-
 # React & Render Performance
 
-Behavior-preserving performance idioms for components, hooks, and hot render paths. These are safe defaults — apply them freely. For the render-causing *effect/state* anti-patterns (derived state in effects, effect chains, state synced to a prop), use the dedicated skills: `/you-might-not-need-an-effect`, `/you-might-not-need-state`, `/you-might-not-need-a-memo`, `/you-might-not-need-a-callback`. Those refactors change render timing — verify them against the running UI, never mass-apply blind.
+Behavior-preserving performance idioms for components, hooks, and hot render paths. These are safe defaults — apply them freely. The render-causing *effect/state* anti-patterns (derived state in effects, effect chains, state synced to a prop) are in `effects.md`, `state.md`, `memo.md` and `callbacks.md`. Those refactors change render timing — verify them against the running UI, never mass-apply blind.
 
 ## Lazy-init refs that hold objects
 

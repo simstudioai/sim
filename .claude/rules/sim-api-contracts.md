@@ -92,7 +92,7 @@ Routes under `apps/sim/app/api/v1/**` use the shared middleware in `apps/sim/app
 
 ## Client boundary
 
-Every same-origin JSON call goes through `requestJson(contract, ...)` from `@/lib/api/client/request` instead of raw `fetch`. It parses params, query, body, and headers against the contract on the way out and validates the JSON response on the way back; callers always forward `signal`. Client code never imports `zod`. React Query hook patterns are in `.claude/rules/sim-queries.md`.
+Every same-origin JSON call goes through `requestJson(contract, ...)` from `@/lib/api/client/request` instead of raw `fetch`. It parses params, query, body, and headers against the contract on the way out and validates the JSON response on the way back; callers always forward `signal`. Client code never imports `zod`. React Query hook patterns are in `.agents/skills/react-best-practices/references/react-query.md`.
 
 ## Adding a boundary feature end-to-end
 

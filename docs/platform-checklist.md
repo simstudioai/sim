@@ -177,5 +177,5 @@ not yet verified in the browser, `[ ]` not done.
 - [x] auth-migration, dist, emails, enrichments, scripts, .env.example audited (L45–51)
 - [x] Feature flags trimmed to access, rollout and approval gates (L53–64)
 - [x] Empty folders removed (L66)
-- [ ] One frontend AGENTS.md, consolidated skills, blocking checks that cite the rules (L13–23)
+- [x] One frontend AGENTS.md, consolidated skills, blocking checks that cite the rules (L13–23)
 - [x] EMCN names match Base UI; no file-specific components; minimal variants; no style or className (L78–84)

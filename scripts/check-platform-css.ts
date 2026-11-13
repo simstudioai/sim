@@ -24,6 +24,7 @@ import ts from '@typescript/typescript6'
 import postcss, { type AcceptedPlugin, type AtRule } from 'postcss'
 import { emcnPackages, resolveEmcnImport } from './emcn-packages'
 import { PRODUCT_ROUTES } from './platform-product-routes'
+import { ruleDocumentation } from './platform-rule-docs'
 import { listRepoFiles } from './repo-files'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -221,6 +222,10 @@ if (import.meta.main) {
   if (findings.length > 0) {
     process.stderr.write(`check:platform-css found ${findings.length} escape(s):\n`)
     for (const finding of findings) process.stderr.write(`  [${finding.rule}] ${finding.detail}\n`)
+    const rules = [...new Set(findings.map((finding) => finding.rule))]
+    process.stderr.write(
+      `\nWhere each rule is documented:\n${rules.map((rule) => `  ${rule}: ${ruleDocumentation(ROOT, rule)}`).join('\n')}\n`
+    )
     process.exit(1)
   }
   process.stdout.write(

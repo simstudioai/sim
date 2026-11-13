@@ -28,7 +28,7 @@ export interface SettingsCreateSubview extends SettingsRecordSubview {
  * link reopens it. `idParam` is the URL key of the open record's id (`provider`) and `createParam`
  * the key of the create flow (`createProvider`), named only where the section has one. Opening
  * pushes a history entry; closing, and showing what a create made, replace it, so Back from the
- * list leaves the page instead of reopening the record (`sim-url-state.md`).
+ * list leaves the page instead of reopening the record (`.agents/skills/react-best-practices/references/url-state.md`).
  *
  * Open the detail only when `id` names a loaded record. While the list's first read is pending and
  * `id` or `creating` is set, render nothing rather than the list, so a deep link never flashes it.

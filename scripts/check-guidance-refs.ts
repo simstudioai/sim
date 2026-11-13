@@ -94,8 +94,7 @@ function guidanceFiles(files: string[]): string[] {
       /^\.claude\/rules\/[^/]+\.md$/.test(rel) ||
       /^\.agents\/skills\/.+\.md$/.test(rel) ||
       /^apps\/sim\/app\/\(product\)\/_docs\/.+\.md$/.test(rel) ||
-      /^apps\/sim\/scripts\/[^/]+\.md$/.test(rel) ||
-      ['apps/sim/app/(product)/README.md', 'packages/emcn/README.md'].includes(rel)
+      /^apps\/sim\/scripts\/[^/]+\.md$/.test(rel)
     // `.claude/skills` holds generated links to `.agents/skills`.
     if (!isGuidance || rel.startsWith('.claude/skills/')) continue
     const full = path.join(ROOT, rel)
