@@ -8,6 +8,16 @@ argument-hint: <flag-name>
 
 You add a **runtime feature flag** to Sim that can change on prod with no redeploy (AWS AppConfig). Prefer a global on/off flag unless the rollout actually needs per-workspace, per-organization, per-user, or platform-admin targeting. When AppConfig isn't the source of truth, the flag falls back to a single **secret** (on/off only).
 
+## Only three reasons for a flag
+
+A flag exists only as one of three gates, and its definition says which in `gate` (docs/platform-brief.md L53–64):
+
+- `access`: a feature most organizations do not have yet (Sim Search, Sim links, People).
+- `rollout`: holds a change until every pod runs it, or is the kill switch that rolls one back.
+- `approval`: waits on a provider's review (Slack, Google, Zoom) and serves only internal use until it lands.
+
+Anything else (a preference, a product decision, a per-deployment setting) is not a flag: make it a setting, decide it, or use `env-flags.ts`. Delete a flag once its gate has passed.
+
 ## When to use this vs `env-flags.ts`
 
 - **Feature flag** (`@/lib/core/config/feature-flags.ts`): runtime global on/off by default, optionally scoped by `workspaceId`/`userId`/`orgId`/admin. This skill.
@@ -41,11 +51,12 @@ Critically, **none of this is expressible in code** — gating (especially `admi
    - If the user chooses scoped gating but does not name the dimensions, ask which of workspace, organization, user, and platform admin it needs. Wire only the selected dimensions.
    - If the user wants a fixed per-deployment toggle rather than a runtime AppConfig flag, use `env-flags.ts` instead.
 
-2. **Define the flag.** Add one entry to the `FEATURE_FLAGS` registry in `apps/sim/lib/core/config/feature-flags.ts`. Each entry is the flag's whole definition — name (kebab-case key), `description`, and the `fallback` secret consulted when AppConfig isn't the source of truth (truthy ⇒ on globally):
+2. **Define the flag.** Add one entry to the `FEATURE_FLAGS` registry in `apps/sim/lib/core/config/feature-flags.ts`. Each entry is the flag's whole definition — name (kebab-case key), its `gate` (`access`, `rollout` or `approval`, above), `description`, and the `fallback` secret consulted when AppConfig isn't the source of truth (truthy ⇒ on globally):
 
    ```ts illustrative
    const FEATURE_FLAGS = {
      '<flag-name>': {
+       gate: 'access',
        description: '<what this gates>',
        fallback: '<FLAG_SECRET>',
      },

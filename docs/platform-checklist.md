@@ -107,7 +107,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Bright red only in a modal's primary slot; elsewhere destructive is red on hover only (L463)
 - [x] Templates go to the composer; integrations render as icon + name tokens in the composer (L465–467)
 - [x] Skill details aligned with credential details: activity row, tabs, no "made by", Delete/Save/Invite in the row, access DataTable (L469)
-- [~] MCPs: same pattern; connect an MCP here, not in Settings (L471) — connect is in place; server details still open in Settings
+- [x] MCPs: same pattern; connect an MCP here, not in Settings (L471)
 - [ ] Secrets: one credential wrapper per app with types; standalone generic secrets; modal with fields, not Settings (L473)
 - [x] Sorting and filtering aligned on Connect tabs (L475)
 - [x] Search page logic kept, hidden from the sidebar (L477)
@@ -174,7 +174,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Enterprise license and key, ee@sim.ai (L33–41)
 - [~] Settings › Sim Chat API key and docs (L43)
 - [x] auth-migration, dist, emails, enrichments, scripts, .env.example audited (L45–51)
-- [ ] Feature flags trimmed to access, rollout and approval gates (L53–64)
+- [x] Feature flags trimmed to access, rollout and approval gates (L53–64)
 - [x] Empty folders removed (L66)
 - [ ] One frontend AGENTS.md, consolidated skills, blocking checks that cite the rules (L13–23)
 - [ ] EMCN names match Base UI; no file-specific components; minimal variants; no style or className (L78–84)

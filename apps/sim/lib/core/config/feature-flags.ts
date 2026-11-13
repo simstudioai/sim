@@ -39,6 +39,14 @@ export type FeatureFlagContext = AppConfigGateContext
  * literal.
  */
 interface FeatureFlagDefinition {
+  /**
+   * Why the flag exists, and the only reasons one may (docs/platform-brief.md L53–64): `access`
+   * withholds a feature most organizations do not have yet; `rollout` holds a change until every
+   * pod runs it, or is the kill switch that rolls one back; `approval` waits on a provider's
+   * review (Slack, Google, Zoom) and serves only internal use until it lands. Anything else is a
+   * setting or a product decision, not a flag.
+   */
+  gate: 'access' | 'rollout' | 'approval'
   description: string
   /** Null means AppConfig-only; otherwise a truthy env/secret enables the fallback. */
   fallback: keyof typeof env | null
@@ -47,36 +55,43 @@ interface FeatureFlagDefinition {
 /** The single registry of known flags. To add a flag, add one entry here. */
 const FEATURE_FLAGS = {
   dashboards: {
+    gate: 'access',
     description:
       'Enable dashboard resources, rendering, analytics, and Mothership authoring. Supports global and organization rollout; disabled by default.',
     fallback: 'DASHBOARDS',
   },
   'workflow-tests': {
+    gate: 'access',
     description:
       'Enable workflow tests: the workspace Tests page, tests/<name>.test.js files, and the Sim tests tool. Supports global and organization rollout; disabled by default.',
     fallback: 'WORKFLOW_TESTS',
   },
   changelog: {
+    gate: 'access',
     description:
       'Enable the workspace Changelog: the Changelog page, changelog/<id>.md release bodies, and the Sim changelog tool. Supports global and organization rollout; disabled by default.',
     fallback: 'CHANGELOG',
   },
   'sim-links': {
+    gate: 'access',
     description:
       'Enable organization links: the Links page and sim/<name> and go/<name> redirects. Supports organization rollout; disabled by default.',
     fallback: 'SIM_LINKS',
   },
   'pause-personal-organizations': {
+    gate: 'rollout',
     description:
       'Stop creating personal organizations (at signup, in the product shell, on leaving a team, and through the backfill) and placing new personal workspaces in them. Turned on only to roll the release back, before running scripts/revert-personal-organizations.ts; off by default.',
     fallback: 'PAUSE_PERSONAL_ORGANIZATIONS',
   },
   people: {
+    gate: 'access',
     description:
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
   },
   'platform-preview': {
+    gate: 'access',
     description:
       "Show Platform UI held for its design pass: Home's Needs your attention and Workspaces " +
       'sections, and the workspace Dashboard, Issues, Changelog and Tests tabs with their entry ' +
@@ -84,22 +99,26 @@ const FEATURE_FLAGS = {
     fallback: 'PLATFORM_PREVIEW',
   },
   'mothership-model-selector': {
+    gate: 'rollout',
     description:
       'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
       'models. Global on/off only; disabled uses Astra with simplified effort labels.',
     fallback: 'MSHIP_MODEL_SELECTOR',
   },
   'agent-memory-history': {
+    gate: 'rollout',
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
     fallback: 'AGENT_MEMORY_HISTORY',
   },
   'zoom-search': {
+    gate: 'approval',
     description:
       'Enable Zoom Search setup, personal authorization and retrieval. Organization targeting only; disabled by default. Standard workflow Zoom OAuth is unchanged.',
     fallback: 'ZOOM_SEARCH',
   },
   'slack-search-shared-app': {
+    gate: 'approval',
     description:
       'Enable the official shared Slack app for existing Search customers. Supports orgId ' +
       'targeting for setup, personal connections, and bot execution. Off-AppConfig falls back ' +
@@ -107,6 +126,7 @@ const FEATURE_FLAGS = {
     fallback: 'SLACK_SEARCH_SHARED_APP',
   },
   'trigger-eu-region': {
+    gate: 'rollout',
     description:
       'Route Trigger.dev runs to eu-central-1 instead of the default us-east-1. Global on/off ' +
       'only — resolved without user/org context at every task-trigger call site via ' +
@@ -114,6 +134,7 @@ const FEATURE_FLAGS = {
     fallback: 'TRIGGER_EU_REGION',
   },
   projects: {
+    gate: 'access',
     description:
       'Expose Projects and Project-scoped features, including files and memories. Global on/off only; ' +
       'workspace creation assigns Projects and lifecycle protections apply either way. ' +
@@ -121,6 +142,7 @@ const FEATURE_FLAGS = {
     fallback: 'PROJECTS',
   },
   'knowledge-member-access': {
+    gate: 'access',
     description:
       'Organization Search (live) and the permission-aware workspace connector modes: members ' +
       '(per-member sync, which also requires the Credential Groups entitlement) and admin (source ACL ' +
@@ -132,6 +154,7 @@ const FEATURE_FLAGS = {
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
   },
   'isolated-vm-local-workers': {
+    gate: 'rollout',
     description:
       'Kill switch: run JavaScript sandbox workers as local child processes even where ' +
       'IVM_REMOTE_WORKER_URL names a dedicated worker host. Global on/off only; off by default, ' +
@@ -140,6 +163,7 @@ const FEATURE_FLAGS = {
     fallback: null,
   },
   'mothership-abandoned-run-takeover-disabled': {
+    gate: 'rollout',
     description:
       'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +
       're-running their interrupted tool. Global on/off only; on stops every takeover scan. ' +
