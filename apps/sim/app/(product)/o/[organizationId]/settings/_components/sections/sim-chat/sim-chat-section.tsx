@@ -51,10 +51,11 @@ function CreateKeyModal({ onClose }: CreateKeyModalProps) {
       title={created ? 'Your Sim Chat key' : 'Create Sim Chat key'}
       description={
         created
-          ? 'Set it as COPILOT_API_KEY on your deployment.'
-          : 'Connect a self-hosted Sim to Sim Chat.'
+          ? 'Set it as COPILOT_API_KEY on your deployment'
+          : 'Connect a self-hosted Sim to Sim Chat'
       }
-      confirmLabel={created ? 'Done' : 'Create key'}
+      confirmLabel={created ? undefined : 'Create key'}
+      cancelLabel={created ? 'Done' : undefined}
       confirmDisabled={!created && !name.trim()}
       onConfirm={
         created
