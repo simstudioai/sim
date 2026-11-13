@@ -1,7 +1,7 @@
 'use client'
 
 import { type RefObject, useEffect, useEffectEvent } from 'react'
-import { useDesktopCommands } from '@/app/(product)/_components/desktop/desktop-host'
+import { useDesktopCommands } from '@/app/(product)/_components/desktop-host/desktop-host'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   return (

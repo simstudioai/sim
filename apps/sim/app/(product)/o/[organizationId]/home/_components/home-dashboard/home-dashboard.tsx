@@ -12,7 +12,7 @@ import type { HomeActions, HomeView } from '@/app/(product)/_lib/data/models/hom
 import type { HomeMode, HomeWidget } from '@/app/(product)/_lib/data/models/shell'
 import { HomeActivityChart } from '@/app/(product)/o/[organizationId]/home/_components/activity-chart/activity-chart'
 import { EmailList } from '@/app/(product)/o/[organizationId]/home/_components/activity-list/activity-list'
-import { CalendarDay } from '@/app/(product)/o/[organizationId]/home/_components/calendar/calendar-day'
+import { CalendarDay } from '@/app/(product)/o/[organizationId]/home/_components/calendar-day/calendar-day'
 import { ConnectedWidget } from '@/app/(product)/o/[organizationId]/home/_components/connected-widget/connected-widget'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/home-dashboard/home-dashboard.module.css'
 

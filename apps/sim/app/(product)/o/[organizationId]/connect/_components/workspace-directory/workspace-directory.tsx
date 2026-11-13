@@ -23,7 +23,7 @@ import { useLiveSkills } from '@/app/(product)/o/[organizationId]/connect/_compo
 /** Credential kinds that hold a pasted secret, which the Credentials tab lists beside the secrets. */
 const SECRET_CREDENTIAL_TYPES: ReadonlySet<string> = new Set(['service_account', 'personal_token'])
 
-export interface IntegrationsWorkspaceScope {
+export interface ConnectWorkspaceScope {
   workspaces: readonly { id: string; name: string }[]
   /** The workspace the server judged the apps for; absent when the viewer has none. */
   workspaceId: string | null
@@ -41,7 +41,7 @@ export interface IntegrationsWorkspaceScope {
  */
 export function useWorkspaceDirectory(
   indexPath: string,
-  { workspaces, workspaceId, apps }: IntegrationsWorkspaceScope,
+  { workspaces, workspaceId, apps }: ConnectWorkspaceScope,
   tab: IntegrationTab | null
 ) {
   const params = useSearchParams()

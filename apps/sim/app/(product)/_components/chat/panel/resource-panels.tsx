@@ -17,7 +17,7 @@ import {
   type ComposerOption,
   referenceOptions,
 } from '@/app/(product)/_components/composer/reference-options'
-import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
+import { useDesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import { canOpenPanelBrowser, openPanelBrowser } from '@/app/(product)/_lib/data/browser-open'
 import { useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useHomeRecents } from '@/app/(product)/_lib/data/home'

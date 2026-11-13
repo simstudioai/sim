@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
 import { SuggestionListProvider } from '@/components/file-viewer/rich-markdown-editor/suggestion-list'
-import { DesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
+import { DesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import { EditorSuggestions } from '@/app/(product)/_components/editor-suggestions/editor-suggestions'
 import { NotificationSession } from '@/app/(product)/_components/notification-tray/notification-tray'
 import { PlatformShell } from '@/app/(product)/_components/platform-shell/platform-shell'

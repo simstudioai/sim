@@ -12,7 +12,7 @@ import {
   formatClockTime,
   formatTimeRange,
 } from '@/app/(product)/_lib/shared/time'
-import styles from '@/app/(product)/o/[organizationId]/home/_components/calendar/calendar-day.module.css'
+import styles from '@/app/(product)/o/[organizationId]/home/_components/calendar-day/calendar-day.module.css'
 
 interface CalendarDayProps {
   calendar: HomeCalendarDay

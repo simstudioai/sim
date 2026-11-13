@@ -33,7 +33,7 @@ import {
 import type { WorkspaceApp } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 import { ConnectRoute } from '@/app/(product)/o/[organizationId]/connect/_components/connect-page/connect-route'
-import type { IntegrationsWorkspaceScope } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-integrations/workspace-directory'
+import type { ConnectWorkspaceScope } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-directory/workspace-directory'
 
 const WORKSPACE = { id: '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f', name: 'Acme' }
 
@@ -51,7 +51,7 @@ const GMAIL: WorkspaceApp = {
   instanceLabels: {},
 }
 
-const IN_WORKSPACE: IntegrationsWorkspaceScope = {
+const IN_WORKSPACE: ConnectWorkspaceScope = {
   workspaces: [WORKSPACE],
   workspaceId: WORKSPACE.id,
   apps: [GMAIL],
@@ -181,7 +181,7 @@ async function settle() {
   for (let round = 0; round < 6; round++) await act(flushMacrotask)
 }
 
-async function render(search: string, workspace: IntegrationsWorkspaceScope = IN_WORKSPACE) {
+async function render(search: string, workspace: ConnectWorkspaceScope = IN_WORKSPACE) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   act(() =>
     root.render(

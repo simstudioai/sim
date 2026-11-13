@@ -14,7 +14,7 @@ import {
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { draftTitle, userTurn } from '@/app/(product)/_components/composer/user-turn'
-import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
+import { useDesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import { useChatChanges } from '@/app/(product)/_components/session/chat-changes'
 import { useComposerDraft } from '@/app/(product)/_components/session/composer-drafts'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'

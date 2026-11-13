@@ -300,7 +300,7 @@ const SETTINGS_PARTS = `${PRODUCT_ROUTES}_components/settings-parts/`
 /** The one table cell whose width is a caller's value, carried to its CSS as a custom property. */
 const COLUMN_WIDTH_OWNER = `${shared}components/data-display/data-display`
 /** The calendar day column, which places each event by its time through an inline style. */
-const CALENDAR_DAY = `${ORGANIZATION_ROUTES}home/_components/calendar/calendar-day.tsx`
+const CALENDAR_DAY = `${ORGANIZATION_ROUTES}home/_components/calendar-day/calendar-day.tsx`
 const seamRoots = ['hooks/queries', 'lib/api']
 const isServerOnly = (file: string) => /^import 'server-only'$/m.test(read(file))
 /** A seam module that runs only on the server, or a test, which no bundle includes. */
@@ -426,7 +426,7 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
       // Tests take the repo's shared mocks, which never ship.
       !(/\.test\.tsx?$/.test(file) && /^@sim\/testing(?:\/|$)/.test(specifier)) &&
       !(
-        file === `${PRODUCT_ROUTES}_components/desktop/desktop-host.tsx` &&
+        file === `${PRODUCT_ROUTES}_components/desktop-host/desktop-host.tsx` &&
         specifier === '@sim/desktop-bridge'
       ))
   ) {

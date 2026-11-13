@@ -43,14 +43,14 @@ import { LiveGroup } from '@/app/(product)/o/[organizationId]/connect/_component
 import { SkillDetails } from '@/app/(product)/o/[organizationId]/connect/_components/skill-details/skill-details'
 import { ToolPermissionsPanel } from '@/app/(product)/o/[organizationId]/connect/_components/tool-permissions/tool-permissions-panel'
 import {
+  type ConnectWorkspaceScope,
+  useWorkspaceDirectory,
+} from '@/app/(product)/o/[organizationId]/connect/_components/workspace-directory/workspace-directory'
+import {
   IntegrationAccessRequest,
   RestrictedIntegration,
 } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-integration-details/workspace-integration-details'
 import { WorkspaceSecretPage } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-integration-details/workspace-secret-page'
-import {
-  type IntegrationsWorkspaceScope,
-  useWorkspaceDirectory,
-} from '@/app/(product)/o/[organizationId]/connect/_components/workspace-integrations/workspace-directory'
 
 export interface ConnectRouteProps {
   organizationId: string
@@ -63,7 +63,7 @@ export interface ConnectRouteProps {
   /** The host's handoff from Slack onboarding, beside the heading. */
   handoff?: ReactNode
   /** The workspace whose apps, credentials, skills and MCPs the page lists. */
-  workspace: IntegrationsWorkspaceScope
+  workspace: ConnectWorkspaceScope
   /** The app the `[provider]` segment names in that workspace's catalog. */
   workspaceDetail?: WorkspaceAppDetail
 }

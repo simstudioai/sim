@@ -8,7 +8,7 @@ import { OpenPanel } from '@/app/(product)/_components/chat/panel/chat-panel-tri
 import { PanelContent } from '@/app/(product)/_components/chat/panel/panel-content'
 import { type PanelTab, PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
-import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
+import { useDesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import { useRecentHistory } from '@/app/(product)/_components/session/interface-preferences'
 import type { PanelData, PanelRecent } from '@/app/(product)/_lib/data/models/chat-panel'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'

@@ -211,7 +211,7 @@ const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {}
  */
 const OWN_GEOMETRY_OWNERS: ReasonedAllowlist = {
   ...granted('The calendar is a custom component pieced from registry values (L327)', [
-    `${ORGANIZATION_ROUTES}home/_components/calendar/calendar-day.module.css`,
+    `${ORGANIZATION_ROUTES}home/_components/calendar-day/calendar-day.module.css`,
   ]),
   ...granted('A chart defines its own plot geometry from registry values (L335)', [
     '../../packages/emcn/src/components/chart/charts.module.css',
