@@ -4,8 +4,9 @@
  * The credential page's access table proposes a whole member list, which the server applies as the
  * credential's explicit grants. Failure modes: the viewer revoking their own access sent as a
  * removal, which the server refuses for the last admin where leaving succeeds; an inherited
- * workspace-admin grant proposed as an explicit one; a pending grant managing the credential; and a
- * workspace secret or a credential without a provider listed on an app's page.
+ * workspace-admin grant proposed as an explicit one; a pending grant managing the credential; a
+ * workspace secret opening as a connection someone could reconnect; and a credential without a
+ * provider listed on an app's page.
  */
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceCredential } from '@/lib/api/contracts/credentials'
@@ -72,8 +73,15 @@ describe('toWorkspaceIntegrationCredential', () => {
   const project = (credential: WorkspaceCredential) =>
     toWorkspaceIntegrationCredential(credential, { appId: 'gmail', workspace, canReconnect: true })
 
-  it('keeps workspace secrets and provider-less credentials off an app’s page', () => {
-    expect(project({ ...base, type: 'env_workspace' })).toBeNull()
+  it('opens a workspace secret as a secret, and keeps other provider-less credentials off', () => {
+    const secret = project({
+      ...base,
+      type: 'env_workspace',
+      providerId: null,
+      envKey: 'GMAIL_KEY',
+    })
+    expect(secret?.type).toBe('secret')
+    expect(secret?.canReconnect).toBe(false)
     expect(project({ ...base, providerId: null })).toBeNull()
   })
 

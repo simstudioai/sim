@@ -10,7 +10,7 @@ import type {
 } from '@/app/(product)/_lib/integrations/credential-model'
 import type { IntegrationAccount } from '@/app/(product)/_lib/shared/integrations'
 
-/** The credential kinds an app's page lists; secrets belong to workspace Settings. */
+/** The connection kinds an app's page lists, beside the workspace secrets that hold API keys. */
 const APP_CREDENTIAL_TYPES = new Set(['oauth', 'service_account', 'personal_token'] as const)
 type AppCredentialType = typeof APP_CREDENTIAL_TYPES extends Set<infer T> ? T : never
 
@@ -20,9 +20,10 @@ function isAppCredentialType(type: string): type is AppCredentialType {
 
 /**
  * A workspace credential in the credential page's vocabulary. A personal token belongs to the
- * person who connected it; anything else is shared through the workspace. A grant still pending
- * confers no role beyond member. Members arrive with the credential's own read and stay empty
- * until then.
+ * person who connected it; anything else is shared through the workspace. A workspace secret opens
+ * as a secret under the app it holds a key for, named by its key, with nothing to reconnect; one
+ * that holds no app's key passes an empty `appId`. A grant still pending confers no role beyond
+ * member. Members arrive with the credential's own read and stay empty until then.
  */
 export function toWorkspaceIntegrationCredential(
   credential: WorkspaceCredential,
@@ -39,25 +40,37 @@ export function toWorkspaceIntegrationCredential(
     instanceLabel?: string
   }
 ): IntegrationCredential | null {
-  if (!isAppCredentialType(credential.type) || !credential.providerId) return null
-  return {
+  const shared = {
     id: credential.id,
     appId,
+    description: credential.description ?? '',
+    role: credential.status === 'pending' ? 'member' : (credential.role ?? 'member'),
+    status: 'active',
+    scope: { kind: 'workspace', id: workspace.id, name: workspace.name },
+    members: [],
+  } satisfies Partial<IntegrationCredential>
+  if (credential.type === 'env_workspace')
+    return {
+      ...shared,
+      providerId: appId,
+      type: 'secret',
+      displayName: credential.envKey ?? credential.displayName,
+      canReconnect: false,
+    }
+  if (!isAppCredentialType(credential.type) || !credential.providerId) return null
+  return {
+    ...shared,
     providerId: credential.providerId,
     type: credential.type,
     displayName: credential.displayName,
-    description: credential.description ?? '',
     instanceUrl: credential.instanceUrl,
     instanceLabel,
     expiresAt: credential.expiresAt,
-    role: credential.status === 'pending' ? 'member' : (credential.role ?? 'member'),
-    status: 'active',
     canReconnect,
     scope:
       credential.type === 'personal_token'
         ? { kind: 'personal', ownerId: credential.createdBy }
-        : { kind: 'workspace', id: workspace.id, name: workspace.name },
-    members: [],
+        : shared.scope,
   }
 }
 

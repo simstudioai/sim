@@ -59,8 +59,8 @@ interface IntegrationCenterProps {
   library?: ResourceLibrary
   skills?: LiveTab
   mcps?: LiveTab
-  /** Where a credential is created on live data, which the Credentials tab's Create opens. */
-  createCredentialHref?: string
+  /** Opens the dialog that creates a workspace secret, the Credentials tab's Create on live data. */
+  onCreateSecret?: () => void
   /** The choice every tab lists within, such as the workspace whose credentials and skills it shows. */
   scopeFilter?: ReactNode
 }
@@ -81,7 +81,7 @@ export function IntegrationCenter({
   library,
   skills,
   mcps,
-  createCredentialHref,
+  onCreateSecret,
   scopeFilter,
 }: IntegrationCenterProps) {
   const pathname = usePathname()
@@ -322,9 +322,9 @@ export function IntegrationCenter({
               ]}
             />
             {live?.actions}
-            {current === 'credentials' && !library && createCredentialHref && (
-              <Button variant='outline' href={createCredentialHref}>
-                Create credential
+            {current === 'credentials' && !library && onCreateSecret && (
+              <Button variant='outline' onClick={onCreateSecret}>
+                Create secret
               </Button>
             )}
             {current !== 'apps' && library && (

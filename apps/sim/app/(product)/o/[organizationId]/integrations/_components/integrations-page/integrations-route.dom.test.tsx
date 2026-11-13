@@ -6,8 +6,10 @@
  * tab offered with no workspace to hold a skill; tabs and secrets links the viewer's permission
  * group withholds in Settings (MCP tools, skills, the Secrets section) offered here anyway; and the
  * MCPs tab listing servers Search manages for a connected account or managed connector; and
- * Create skill or Connect MCP offered to a read-only member, whom the server refuses; and an open
- * skill mounting its own discard dialog beside the shell's, so leaving a draft stacks two.
+ * Create skill, Connect MCP or Create secret offered to a read-only member, whom the server refuses;
+ * an open skill mounting its own discard dialog beside the shell's, so leaving a draft stacks two;
+ * and a workspace secret created here never listing in Credentials, opening anywhere but its own
+ * page here, or losing the description typed with it.
  */
 import { act } from 'react'
 import { flushMacrotask } from '@sim/testing/helpers/async'
@@ -85,14 +87,34 @@ function mcpServer(id: string, extra: Record<string, string> = {}) {
   }
 }
 
+/** A workspace secret, which no app's provider names. */
+const SECRET_CREDENTIAL = {
+  ...GMAIL_CREDENTIAL,
+  id: 'cred-secret',
+  type: 'env_workspace',
+  displayName: 'OPENAI_KEY',
+  providerId: null,
+  envKey: 'OPENAI_KEY',
+  role: 'admin',
+  status: 'active',
+}
+
 let restrictions: Partial<typeof DEFAULT_PERMISSION_GROUP_CONFIG> = {}
+let workspaceCredentials: unknown[] = [GMAIL_CREDENTIAL]
+let writes: { method: string; path: string; body: unknown }[] = []
 let credentialsHeld: Promise<void> = Promise.resolve()
 let mcpServers: ReturnType<typeof mcpServer>[] = []
 let viewerPermission: 'read' | 'write' | 'admin' = 'write'
 let container: HTMLDivElement
 let root: Root
 
-async function respond(url: URL) {
+async function respond(url: URL, init?: RequestInit) {
+  const method = init?.method ?? 'GET'
+  if (method !== 'GET') {
+    writes.push({ method, path: url.pathname, body: JSON.parse(String(init?.body ?? 'null')) })
+    if (url.pathname === '/api/credentials') return Response.json({ credential: SECRET_CREDENTIAL })
+    return Response.json({ success: true })
+  }
   if (url.pathname === '/api/permission-groups/user')
     return Response.json({
       permissionGroupId: null,
@@ -104,8 +126,10 @@ async function respond(url: URL) {
     })
   if (url.pathname === '/api/credentials') {
     await credentialsHeld
-    return Response.json({ credentials: [GMAIL_CREDENTIAL] })
+    return Response.json({ credentials: workspaceCredentials })
   }
+  if (url.pathname === `/api/credentials/${SECRET_CREDENTIAL.id}/members`)
+    return Response.json({ members: [] })
   if (url.pathname === `/api/workspaces/${WORKSPACE.id}/permissions`)
     return Response.json({
       users: [],
@@ -121,14 +145,20 @@ async function respond(url: URL) {
 beforeEach(() => {
   stubResizeObserver()
   stubDialog()
+  Element.prototype.checkVisibility = () => true
   restrictions = {}
+  workspaceCredentials = [GMAIL_CREDENTIAL]
+  writes = []
   credentialsHeld = Promise.resolve()
   mcpServers = []
   viewerPermission = 'write'
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) =>
-      respond(new URL(String(input instanceof Request ? input.url : input), 'https://sim.test'))
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      respond(
+        new URL(String(input instanceof Request ? input.url : input), 'https://sim.test'),
+        init
+      )
     )
   )
   authClientMockFns.mockUseSession.mockReturnValue({
@@ -213,6 +243,7 @@ it('withholds the tabs and secrets links the viewer’s permission group withhol
   expect(offeredTabs()).not.toContain('mcps')
   const links = [...container.querySelectorAll('a[href]')].map((link) => link.getAttribute('href'))
   expect(links.filter((href) => href?.includes('settings/secrets'))).toEqual([])
+  expect(buttonNamed('Create secret')).toBeUndefined()
 })
 
 it('offers the tabs and secrets links a permission group leaves open', async () => {
@@ -220,6 +251,7 @@ it('offers the tabs and secrets links a permission group leaves open', async () 
   expect(offeredTabs()).toEqual(expect.arrayContaining(['skills', 'mcps']))
   const links = [...container.querySelectorAll('a[href]')].map((link) => link.getAttribute('href'))
   expect(links.some((href) => href?.includes('settings/secrets'))).toBe(true)
+  expect(buttonNamed('Create secret')).toBeDefined()
 })
 
 it('lists only the workspace’s own MCP servers, not those Search manages', async () => {
@@ -260,6 +292,79 @@ it('offers no Connect MCP to a read-only member', async () => {
   await render('?tab=mcps')
   expect(offeredTabs()).toContain('mcps')
   expect(buttonNamed('Connect MCP')).toBeUndefined()
+})
+
+it('offers no Create secret to a read-only member', async () => {
+  viewerPermission = 'read'
+  await render('?tab=credentials')
+  expect(buttonNamed('Create secret')).toBeUndefined()
+})
+
+it('lists a workspace secret in Credentials and opens its page there', async () => {
+  workspaceCredentials = [GMAIL_CREDENTIAL, SECRET_CREDENTIAL]
+  await render('?tab=credentials')
+  const link = linksIn('Shared').find((url) => url.searchParams.get('account') === 'cred-secret')
+  expect(link?.pathname).toBe('/o/org/integrations')
+  expect(link?.searchParams.get('tab')).toBe('credentials')
+
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render(`?tab=credentials&account=${SECRET_CREDENTIAL.id}`)
+  const form = container.querySelector('form[aria-label="Credential details"]')
+  expect(
+    [...(form?.querySelectorAll('input') ?? [])].some((input) => input.value === 'OPENAI_KEY')
+  ).toBe(true)
+})
+
+it('creates a secret from Credentials with its value and description', async () => {
+  await render('?tab=credentials')
+  const create = buttonNamed('Create secret')
+  if (!(create instanceof HTMLButtonElement)) throw new Error('Create secret is not offered')
+  act(() => create.click())
+  await settle()
+  const dialog = document.querySelector('dialog[open]')
+  if (!dialog) throw new Error('The create dialog did not open')
+  const fill = (label: string, value: string) => {
+    const labelled = [...dialog.querySelectorAll('label')].find(
+      (item) => item.textContent?.trim() === label
+    )
+    const control = labelled?.htmlFor
+      ? dialog.querySelector(`#${CSS.escape(labelled.htmlFor)}`)
+      : null
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement))
+      throw new Error(`No ${label} field`)
+    const prototype = Object.getPrototypeOf(control)
+    act(() => {
+      Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(control, value)
+      control.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  fill('Name', 'OPENAI_KEY')
+  fill('Value', 'sk-secret')
+  fill('Description (optional)', 'Embeddings')
+  const confirm = [...dialog.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Create secret'
+  )
+  act(() => confirm?.click())
+  await settle()
+
+  expect(writes).toEqual([
+    {
+      method: 'PUT',
+      path: `/api/workspaces/${WORKSPACE.id}/environment`,
+      body: { variables: { OPENAI_KEY: 'sk-secret' } },
+    },
+    {
+      method: 'POST',
+      path: '/api/credentials',
+      body: {
+        workspaceId: WORKSPACE.id,
+        type: 'env_workspace',
+        envKey: 'OPENAI_KEY',
+        description: 'Embeddings',
+      },
+    },
+  ])
 })
 
 it('opens a new skill read-only for a read-only member', async () => {

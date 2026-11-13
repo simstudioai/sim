@@ -146,24 +146,56 @@ export interface WorkspaceConnectedCredential {
   description: string | null
   /** The immutable host a GitLab personal token connects to. */
   instanceUrl?: string
+  /** A workspace secret's name, which its blocks reference. */
+  envKey?: string | null
 }
 
-/** Credential kinds an app connects; secrets belong to workspace Settings. */
+/** Credential kinds an app's connections add, which carry the connection's provider. */
 const APP_CREDENTIAL_TYPES: ReadonlySet<string> = new Set([
   'oauth',
   'service_account',
   'personal_token',
 ])
 
-/** The credentials an app lists: those whose provider the app's connections name. */
+/** What every secret an app keeps is named after: its id in capitals and an underscore. */
+function appSecretPrefix(appId: string) {
+  return `${appId.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_`
+}
+
+/** The name an app's API key is saved under unless the viewer changes it: `ONEPASSWORD_API_KEY`. */
+export function appSecretName(appId: string) {
+  return `${appSecretPrefix(appId)}API_KEY`
+}
+
+/**
+ * Whether a workspace secret is one of an app's API keys. An app the catalog lists no connection
+ * for keeps its key as a workspace secret, and the credential create stores no provider on a
+ * secret, so the secret's name ties it to the app: it starts with the app's id in capitals and an
+ * underscore (`ONEPASSWORD_` for 1Password). An app with a connection lists only its connections'
+ * credentials.
+ */
+export function isAppSecret(
+  app: Pick<WorkspaceApp, 'id' | 'credentialProviders'>,
+  credential: Pick<WorkspaceConnectedCredential, 'type' | 'envKey'>
+) {
+  return (
+    app.credentialProviders.length === 0 &&
+    credential.type === 'env_workspace' &&
+    Boolean(credential.envKey?.startsWith(appSecretPrefix(app.id)))
+  )
+}
+
+/**
+ * The credentials an app lists: those whose provider the app's connections name, or, for an app
+ * with no connection, the workspace secrets named for it.
+ */
 export function appCredentials<T extends WorkspaceConnectedCredential>(
-  app: Pick<WorkspaceApp, 'credentialProviders'>,
+  app: Pick<WorkspaceApp, 'id' | 'credentialProviders'>,
   credentials: readonly T[]
 ): T[] {
-  return credentials.filter(
-    (credential) =>
-      APP_CREDENTIAL_TYPES.has(credential.type) &&
-      credential.providerId !== null &&
-      app.credentialProviders.includes(credential.providerId)
+  return credentials.filter((credential) =>
+    APP_CREDENTIAL_TYPES.has(credential.type)
+      ? credential.providerId !== null && app.credentialProviders.includes(credential.providerId)
+      : isAppSecret(app, credential)
   )
 }

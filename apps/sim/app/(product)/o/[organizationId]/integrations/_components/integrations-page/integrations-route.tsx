@@ -28,6 +28,7 @@ import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { GENERIC_SECRETS_SEGMENT } from '@/app/(product)/_lib/shared/integrations'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 import { ConnectMcp } from '@/app/(product)/o/[organizationId]/integrations/_components/connect-mcp/connect-mcp'
+import { CreateSecretModal } from '@/app/(product)/o/[organizationId]/integrations/_components/create-secret-modal/create-secret-modal'
 import type { LiveTab } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-center/integration-center'
 import { IntegrationDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-details/integration-details'
 import { IntegrationList } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-list/integration-list'
@@ -45,6 +46,7 @@ import {
   IntegrationAccessRequest,
   RestrictedIntegration,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/workspace-integration-details'
+import { WorkspaceSecretPage } from '@/app/(product)/o/[organizationId]/integrations/_components/workspace-integration-details/workspace-secret-page'
 import {
   type IntegrationsWorkspaceScope,
   useWorkspaceDirectory,
@@ -68,8 +70,9 @@ export interface IntegrationsRouteProps {
 
 /**
  * Integrations on live data: one directory and one app page over the member's own accounts, where
- * the organization keeps them, and the chosen workspace's apps, credentials, skills and MCPs. Each
- * source reads, fails and retries on its own.
+ * the organization keeps them, and the chosen workspace's apps, credentials, skills and MCPs, with
+ * a workspace secret that holds no app's key opening in place on the Credentials tab. Each source
+ * reads, fails and retries on its own.
  */
 export function IntegrationsRoute({
   organizationId,
@@ -88,6 +91,7 @@ export function IntegrationsRoute({
     shallow: true,
   })
   const [connectingMcp, setConnectingMcp] = useState(false)
+  const [creatingSecret, setCreatingSecret] = useState(false)
   const [{ q, order, tab, resource }] = useQueryStates(centerParams)
   const memberIntegrations = useMemberIntegrations(member ? organizationId : undefined)
   const { genericSecrets, inventory, policies, secrets } = memberIntegrations
@@ -151,6 +155,21 @@ export function IntegrationsRoute({
 
   // A skill the URL opens waits for the permission group, so the index never shows first.
   if (!section && tab === 'skills' && resource && !restrictions.settled) return null
+
+  if (!section && tab === 'credentials' && account && workspace)
+    return (
+      <IntegrationsPage back={{ href: indexHref }}>
+        {failures}
+        <WorkspaceSecretPage
+          workspace={workspace}
+          credentialId={account}
+          credentials={directory.credentials}
+          credentialsHref={indexHref}
+          onDelete={connections.disconnect}
+          onLeft={clearAccount}
+        />
+      </IntegrationsPage>
+    )
 
   if (!section && skills?.detail)
     return (
@@ -233,7 +252,7 @@ export function IntegrationsRoute({
           }
           skills={skillsTab}
           mcps={mcpTab}
-          createCredentialHref={directory.createCredentialHref}
+          onCreateSecret={directory.canAddSecrets ? () => setCreatingSecret(true) : undefined}
           scopeFilter={
             workspace && (
               <ChoiceMenu
@@ -251,6 +270,15 @@ export function IntegrationsRoute({
         />
         {connectingMcp && workspace && (
           <ConnectMcp workspaceId={workspace.id} onClose={() => setConnectingMcp(false)} />
+        )}
+        {creatingSecret && workspace && (
+          <CreateSecretModal
+            workspaceId={workspace.id}
+            title='Create secret'
+            confirmLabel='Create secret'
+            describe
+            onClose={() => setCreatingSecret(false)}
+          />
         )}
         {directory.requested && workspace && (
           <IntegrationAccessRequest
@@ -295,7 +323,12 @@ export function IntegrationsRoute({
     workspaceDetail &&
     workspaceDetail.access !== 'restricted' &&
     !connections.credentials.error
-      ? { app: workspaceDetail, workspace, credentials: directory.credentials }
+      ? {
+          app: workspaceDetail,
+          workspace,
+          credentials: directory.credentials,
+          canAddSecret: directory.canAddSecrets,
+        }
       : undefined
   const integrationHref = named ? directory.appHref(named.id) : indexHref
   const onConnect = () => {
