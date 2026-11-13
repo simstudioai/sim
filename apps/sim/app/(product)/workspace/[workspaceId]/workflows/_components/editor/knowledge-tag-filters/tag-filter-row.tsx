@@ -1,7 +1,7 @@
 'use client'
 
 import { useId } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
@@ -121,12 +121,11 @@ export function TagFilterRow({
       actions={
         readOnly ? undefined : (
           <>
-            <IconButton label='Add filter' icon='I074' size='compact' tooltip onClick={onAdd} />
-            <IconButton
+            <Button label='Add filter' iconLeft='I074' size='sm' onClick={onAdd} />
+            <Button
               label={`Delete ${name.toLowerCase()}`}
-              icon='I105'
-              size='compact'
-              tooltip
+              iconLeft='I105'
+              size='sm'
               onClick={() => onRemove(filter.id)}
             />
           </>

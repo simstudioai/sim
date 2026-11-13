@@ -132,15 +132,16 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
 
   return (
     <>
-      <Button
-        size='compact'
-        render={<button type='button' onPointerEnter={prefetch} onFocus={prefetch} />}
-        disabled={isRegistryLoading || isDisabled}
-        disabledReason={isRegistryLoading ? 'Workflow is still loading' : reason}
-        onClick={() => void deploy()}
-      >
-        {label}
-      </Button>
+      <span onPointerEnter={prefetch} onFocus={prefetch}>
+        <Button
+          size='sm'
+          disabled={isRegistryLoading || isDisabled}
+          disabledReason={isRegistryLoading ? 'Workflow is still loading' : reason}
+          onClick={() => void deploy()}
+        >
+          {label}
+        </Button>
+      </span>
       <DeployModal
         key={activeWorkflowId ?? 'no-workflow'}
         open={open}

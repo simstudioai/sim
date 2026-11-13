@@ -49,7 +49,7 @@ export function CredentialInvite({ people, onAdd }: CredentialInviteProps) {
         value={role}
         onValueChange={(value) => setRole(value === 'admin' ? 'admin' : 'member')}
       />
-      <Button submit size='compact' variant='secondary' disabled={!available.length}>
+      <Button submit size='sm' variant='outline' disabled={!available.length}>
         Add people
       </Button>
     </form>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import fieldStyles from '@sim/emcn/field/field.shared.module.css'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -22,10 +22,10 @@ export function RecipientTag({ address, invalid, onRemove }: RecipientTagProps) 
     <span className={styles.tag} data-invalid={invalid || undefined} data-type='T052'>
       <OverflowText text={address}>{address}</OverflowText>
       {onRemove && (
-        <IconButton
-          size='inline'
+        <Button
+          size='sm'
           label={`Remove ${address}`}
-          icon='I105'
+          iconLeft='I105'
           onClick={() => onRemove(address)}
         />
       )}

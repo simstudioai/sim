@@ -5089,9 +5089,8 @@ export function TableGrid({
           {rowsReady && userPermissions.canEdit && (
             <div className={styles.addRow}>
               <Button
-                variant='quiet'
-                size='compact'
-                icon={locks?.insertLocked ? 'lock' : 'I074'}
+                size='sm'
+                iconLeft={locks?.insertLocked ? 'lock' : 'I074'}
                 disabled={Boolean(locks?.insertLocked)}
                 disabledReason={locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined}
                 onClick={handleAddRowClick}

@@ -2,7 +2,6 @@
 
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import Link from 'next/link'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
@@ -25,10 +24,7 @@ export function UpgradeNotice({ title, description, canUpgrade }: UpgradeNoticeP
       description={description}
       action={
         canUpgrade ? (
-          <Button
-            variant='primary'
-            render={<Link href={hrefFor(surfaceHref(scope, '/settings/billing/plans'))} />}
-          >
+          <Button variant='primary' href={hrefFor(surfaceHref(scope, '/settings/billing/plans'))}>
             Upgrade to Max
           </Button>
         ) : undefined

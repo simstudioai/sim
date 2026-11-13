@@ -164,9 +164,8 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
           {pending && (
             <div>
               <Button
-                variant='quiet'
-                destructive={!declining}
-                size='compact'
+                variant={declining ? undefined : 'destructive'}
+                size='sm'
                 onClick={() => setDeclining(!declining)}
               >
                 {declining ? 'Back to approval' : 'Decline instead'}

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { notFound, usePathname, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
@@ -90,7 +89,7 @@ export function RunSnapshot({ workspaceId, executionId, back, testBack }: RunSna
       back={testBack && testsShown ? testBack : back}
       actions={
         childHref && (
-          <Button variant='secondary' size='compact' render={<Link href={childHref} />}>
+          <Button variant='outline' size='sm' href={childHref}>
             Open child workflow
           </Button>
         )

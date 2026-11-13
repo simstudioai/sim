@@ -60,7 +60,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
       <div className={styles.actions}>
         <Button
           variant='primary'
-          size='compact'
+          size='sm'
           disabled={busy}
           onClick={() => void submit('allow', [tool.id])}
         >
@@ -84,12 +84,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
             },
           ]}
         />
-        <Button
-          variant='muted'
-          size='compact'
-          disabled={busy}
-          onClick={() => void submit('skip', [tool.id])}
-        >
+        <Button size='sm' disabled={busy} onClick={() => void submit('skip', [tool.id])}>
           Skip
         </Button>
       </div>
@@ -98,20 +93,10 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
           <span className={styles.quiet} data-type='T052'>
             {outstanding.length} tools need permission
           </span>
-          <Button
-            variant='muted'
-            size='compact'
-            disabled={busy}
-            onClick={() => void submit('allow', outstanding)}
-          >
+          <Button size='sm' disabled={busy} onClick={() => void submit('allow', outstanding)}>
             Allow all
           </Button>
-          <Button
-            variant='muted'
-            size='compact'
-            disabled={busy}
-            onClick={() => void submit('skip', outstanding)}
-          >
+          <Button size='sm' disabled={busy} onClick={() => void submit('skip', outstanding)}>
             Skip all
           </Button>
         </div>

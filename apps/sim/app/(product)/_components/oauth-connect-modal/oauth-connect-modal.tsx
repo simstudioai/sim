@@ -52,7 +52,7 @@ export function OAuthConnectModal({
         docsUrl
           ? {
               label: 'Setup guide',
-              variant: 'quiet',
+              variant: 'default',
               onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
             }
           : undefined

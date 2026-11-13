@@ -203,7 +203,6 @@
     "archiver": "8.0.0",
     "better-auth": "1.6.27",
     "binary-extensions": "3.2.0",
-    "browser-image-compression": "^2.0.2",
     "busboy": "1.6.0",
     "c15t": "2.3.0",
     "cheerio": "1.2.0",

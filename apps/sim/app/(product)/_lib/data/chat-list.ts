@@ -45,9 +45,7 @@ export function useChatListActions(organizationId: string): ShellChatActions {
   return useMemo<ShellChatActions>(() => {
     const reportFailure = { onError: (error: Error) => void toast.error(error.message) }
     return {
-      removeLabel: 'Delete',
-      removeDetail: (count) =>
-        `You can restore ${count === 1 ? 'it' : 'them'} from Recently deleted in Settings.`,
+      archiveDetail: 'You can restore it from Recently deleted in Settings.',
       rename: (chatId, title) => renameChat({ chatId, title }),
       async remove(ids) {
         try {

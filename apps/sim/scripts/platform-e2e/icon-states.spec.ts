@@ -49,7 +49,7 @@ test('quiet actions and menu rows preserve optical weight and distinguish their 
     expect(active.surface).toBe(hovered.surface)
     for (const mark of [hovered, row, active]) expect(mark.width).toBeCloseTo(quiet.width)
     await docs.press('ArrowUp')
-    const keyboard = await paint(page.getByRole('menuitem', { name: 'Contact support' }))
+    const keyboard = await paint(page.getByRole('menuitem', { name: 'Download apps' }))
     expect(keyboard).toEqual(active)
     await page.keyboard.press('Escape')
   }

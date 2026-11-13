@@ -85,10 +85,6 @@ export interface ShellData {
   /** So a list can tell loading and failure from empty. Absent means the data is simply there. */
   status?: { workspaces: ShellQueryStatus; chats: ShellQueryStatus; profile: ShellQueryStatus }
   workspaceCreation?: { canCreate: boolean; organizationId: string | null; reason: string | null }
-  /** Rows the Workspaces section shows before See more. Absent means every row. */
-  workspacePageSize?: number
-  /** Rows the Chats section shows before See more. Absent means every row. */
-  chatPageSize?: number
   /** False when the viewer's chat list would be refused, so the section is not offered. */
   chatsAvailable?: boolean
   /** Absent outside a live session. */
@@ -106,9 +102,8 @@ interface ChatRemoval {
 
 /** The optional members are the ones only a real backend can honour. */
 export interface ShellChatActions {
-  removeLabel: 'Archive' | 'Delete'
-  /** What happens to removed chats, when there is more to say than the label. */
-  removeDetail?: (count: number) => string
+  /** What happens to an archived chat, when there is more to say than the label. */
+  archiveDetail?: string
   rename: (id: string, title: string) => Promise<void>
   remove: (ids: readonly string[]) => Promise<ChatRemoval>
   setPinned: (id: string, pinned: boolean) => void
@@ -129,39 +124,15 @@ export interface ShellWorkspaceActions {
 }
 
 export interface ShellOrganizationActions {
-  canEditIdentity: boolean
   canInvite: boolean
-  logoAccept: string
-  rename: (name: string) => Promise<void>
-  uploadLogo: (file: File) => Promise<void>
 }
-
-interface ShellSupportRequest {
-  type: string
-  subject: string
-  message: string
-  images: readonly File[]
-}
-
-export type ShellSupport =
-  | { email: string; submit?: never }
-  | {
-      email?: never
-      imageAccept: string
-      requestTypes: readonly { value: string; label: string }[]
-      /** Validates and compresses one image; rejects with why it cannot be attached. */
-      prepareImage: (file: File) => Promise<File>
-      submit: (request: ShellSupportRequest) => Promise<void>
-    }
 
 export interface ShellHelp {
   documentationUrl: string
-  support: ShellSupport
-  slackUrl?: string
   downloadUrl?: string
   desktopUpdate?: { label: string; disabled: boolean; run: () => void }
   /** Records that the viewer followed a help link, on live data. */
-  onLinkOpened?: (link: 'documentation' | 'slack') => void
+  onDocumentationOpened?: () => void
 }
 
 /**

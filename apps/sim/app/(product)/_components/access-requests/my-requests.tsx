@@ -58,7 +58,7 @@ export function MyRequests({ scope, view, mine }: MyRequestsProps) {
               <SettingsRow key={row.id} label={row.title} description={row.date}>
                 <>
                   <StatusTag label={row.status.label} intent={row.status.intent} />
-                  <Button size='compact' variant='quiet' onClick={() => viewRequest(row.id)}>
+                  <Button size='sm' onClick={() => viewRequest(row.id)}>
                     View
                   </Button>
                 </>
@@ -90,14 +90,14 @@ export function MyRequests({ scope, view, mine }: MyRequestsProps) {
               <>
                 {entry.state === 'allowed' && <StatusTag label='Available' />}
                 {entry.state === 'requestable' && entry.pendingRequestId ? (
-                  <Button size='compact' onClick={() => viewRequest(entry.pendingRequestId ?? '')}>
+                  <Button size='sm' onClick={() => viewRequest(entry.pendingRequestId ?? '')}>
                     View request
                   </Button>
                 ) : (
                   entry.state === 'requestable' &&
                   mine.catalogEnabled && (
                     <Button
-                      size='compact'
+                      size='sm'
                       onClick={() => setAsking({ target: entry.target, label: entry.label })}
                     >
                       {entry.target.kind === 'usage_limit' ? 'Request increase' : 'Request access'}

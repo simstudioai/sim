@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentType } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
 import {
@@ -106,29 +106,26 @@ export function FallbackRow({
           <>
             {canMove && (
               <>
-                <IconButton
+                <Button
                   label='Move up'
-                  icon='I023'
-                  size='compact'
-                  tooltip
+                  iconLeft='I023'
+                  size='sm'
                   disabled={index === 0}
                   onClick={() => onMove(row.id, -1)}
                 />
-                <IconButton
+                <Button
                   label='Move down'
-                  icon='I102'
-                  size='compact'
-                  tooltip
+                  iconLeft='I102'
+                  size='sm'
                   disabled={isLast}
                   onClick={() => onMove(row.id, 1)}
                 />
               </>
             )}
-            <IconButton
+            <Button
               label='Remove fallback model'
-              icon='I105'
-              size='compact'
-              tooltip
+              iconLeft='I105'
+              size='sm'
               onClick={() => onRemove(row.id)}
             />
           </>

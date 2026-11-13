@@ -254,7 +254,7 @@ export function DashboardPanel({
       {query.isError ? (
         <div className={styles.panelError} role='alert' data-type='T052'>
           <span>{query.error.message}</span>
-          <Button variant='quiet' size='compact' onClick={() => void query.refetch()}>
+          <Button size='sm' onClick={() => void query.refetch()}>
             Retry
           </Button>
         </div>

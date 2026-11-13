@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import styles from '#emcn/components/field/file-field.module.css'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
 
@@ -99,10 +99,9 @@ export function FileField({
         />
         {selection && onClear && (
           <span className={styles.fileRemove}>
-            <IconButton
-              size='row'
+            <Button
               label={`Remove ${selection.name}`}
-              icon='I105'
+              iconLeft='I105'
               disabled={disabled}
               onClick={onClear}
             />

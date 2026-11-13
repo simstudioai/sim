@@ -206,8 +206,8 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
                 description='Authenticate the Sim API and SDKs as this workspace or as you'
               >
                 <Button
-                  size='compact'
-                  icon='I074'
+                  size='sm'
+                  iconLeft='I074'
                   disabled={!canCreate}
                   disabledReason='Personal API keys are turned off for this workspace'
                   onClick={() => setCreating(true)}

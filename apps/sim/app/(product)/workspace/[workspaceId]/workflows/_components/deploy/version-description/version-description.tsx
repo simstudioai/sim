@@ -89,7 +89,7 @@ export function VersionDescription({
         footerStartAction={{
           label: isGenerating ? 'Generating…' : 'Generate',
           icon: 'sparkles',
-          variant: 'quiet',
+          variant: 'default',
           disabled: isGenerating || updateMutation.isPending,
           onClick: generate,
         }}

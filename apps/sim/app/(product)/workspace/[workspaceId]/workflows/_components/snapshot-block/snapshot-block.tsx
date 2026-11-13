@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Disclosure } from '@sim/emcn/disclosure'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
@@ -313,10 +313,10 @@ function ConnectionsPane({ children }: ConnectionsPaneProps) {
         }}
       />
       <header className={styles.connectionsHeader}>
-        <IconButton
+        <Button
           label={collapsed ? 'Expand connections' : 'Collapse connections'}
-          icon={collapsed ? 'I032' : 'I051'}
-          size='compact'
+          iconLeft={collapsed ? 'I032' : 'I051'}
+          size='sm'
           onClick={() => setHeight(collapsed ? CONNECTIONS_DEFAULT_HEIGHT : CONNECTIONS_MIN_HEIGHT)}
         />
         <h3 className={styles.sectionHeading} data-type='T051'>

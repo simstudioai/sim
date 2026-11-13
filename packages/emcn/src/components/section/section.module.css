@@ -1,0 +1,79 @@
+/* Every value here is a registry token (styles/system.css). */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-heading);
+  min-inline-size: 0;
+}
+
+/*
+ * The header is a text line; its small actions overhang it equally above and below, so the
+ * heading gap is measured from the text, the same as a form label's (L229).
+ */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+  block-size: var(--leading-sm);
+  padding-inline-start: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+
+.title {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--gap-text);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.title[data-collapsible] {
+  cursor: pointer;
+}
+.chevron {
+  display: inline-flex;
+  visibility: hidden;
+}
+.chevron > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.header:hover .chevron,
+.title:focus-visible .chevron {
+  visibility: visible;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  margin: 0;
+  padding-inline-start: var(--padding-control);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+
+.panel[hidden] {
+  display: none;
+}

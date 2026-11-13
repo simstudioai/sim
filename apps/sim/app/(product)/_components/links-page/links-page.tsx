@@ -151,17 +151,17 @@ export function LinksPage({ organizationId }: LinksPageProps) {
           <ActionMenu
             label={links.sortLabel}
             icon={null}
-            triggerSize='compact'
+            triggerSize='sm'
             align='end'
             actions={links.sortActions}
           />
         )}
         {hosted && (
-          <Button icon='I041' onClick={openChromeStore}>
+          <Button iconLeft='I041' onClick={openChromeStore}>
             Install Sim for Chrome
           </Button>
         )}
-        <Button variant='primary' icon='I074' onClick={links.startCreate}>
+        <Button variant='primary' iconLeft='I074' onClick={links.startCreate}>
           New link
         </Button>
       </SectionToolbar>

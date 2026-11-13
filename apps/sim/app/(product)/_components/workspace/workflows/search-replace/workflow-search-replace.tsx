@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -641,15 +641,15 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
           <span className={styles.count} data-type='T052'>
             {matchCountLabel}
           </span>
-          <IconButton label='Close search' icon='I105' size='compact' onClick={close} />
+          <Button label='Close search' iconLeft='I105' size='sm' onClick={close} />
         </div>
       </div>
 
       <div ref={controlsEdges} className={styles.controls}>
         <div className={styles.grid}>
-          <IconButton
+          <Button
             label={isReplaceExpanded ? 'Hide replace controls' : 'Show replace controls'}
-            icon={isReplaceExpanded ? 'I051' : 'I090'}
+            iconLeft={isReplaceExpanded ? 'I051' : 'I090'}
             onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
           />
           <div
@@ -669,15 +669,15 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
               onChange={setQuery}
             />
           </div>
-          <IconButton
+          <Button
             label='Previous match'
-            icon='I023'
+            iconLeft='I023'
             disabled={hydratedMatches.length === 0}
             onClick={() => handleMoveActiveMatch(-1)}
           />
-          <IconButton
+          <Button
             label='Next match'
-            icon='I102'
+            iconLeft='I102'
             disabled={hydratedMatches.length === 0}
             onClick={() => handleMoveActiveMatch(1)}
           />

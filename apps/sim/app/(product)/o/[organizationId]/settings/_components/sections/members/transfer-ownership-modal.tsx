@@ -74,7 +74,7 @@ export function TransferOwnershipModal({
               message='Future charges will keep hitting the card you added. Open the Stripe billing portal to remove it before you leave.'
               action={
                 <Button
-                  size='compact'
+                  size='sm'
                   disabled={transfer.portalDisabled}
                   onClick={transfer.openBillingPortal}
                 >

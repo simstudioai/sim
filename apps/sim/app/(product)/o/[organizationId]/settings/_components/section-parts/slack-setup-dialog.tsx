@@ -26,7 +26,7 @@ function ManifestFailure({ flow }: { flow: SlackSetupFlow }) {
     <>
       <InlineNotice intent='danger' message={flow.manifestError} />
       <div>
-        <Button size='compact' disabled={flow.retrying} onClick={flow.retryManifest}>
+        <Button size='sm' disabled={flow.retrying} onClick={flow.retryManifest}>
           Retry
         </Button>
       </div>
@@ -88,20 +88,11 @@ export function SlackSetupDialog({ target, flow }: SlackSetupDialogProps) {
               {flow.manifest && (
                 <>
                   <Button
-                    size='compact'
-                    render={
-                      <a
-                        aria-label={appId ? 'Open app settings' : 'Create Slack app'}
-                        href={
-                          appId
-                            ? `https://api.slack.com/apps/${encodeURIComponent(appId)}`
-                            : flow.manifest.createAppUrl
-                        }
-                        target='_blank'
-                        rel='noopener noreferrer'
-                      >
-                        {appId ? 'Open app settings' : 'Create Slack app'}
-                      </a>
+                    size='sm'
+                    href={
+                      appId
+                        ? `https://api.slack.com/apps/${encodeURIComponent(appId)}`
+                        : flow.manifest.createAppUrl
                     }
                   >
                     {appId ? 'Open app settings' : 'Create Slack app'}

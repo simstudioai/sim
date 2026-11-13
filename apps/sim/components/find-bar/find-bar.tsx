@@ -1,7 +1,7 @@
 'use client'
 
 import { type KeyboardEvent, memo, type RefObject, useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import styles from '@/components/find-bar/find-bar.module.css'
 
@@ -98,10 +98,10 @@ export const FindBar = memo(function FindBar({
     >
       <div className={styles.row}>
         {replace && (
-          <IconButton
+          <Button
             label={showReplace ? 'Hide replace' : 'Show replace'}
-            icon={showReplace ? 'I051' : 'I032'}
-            size='compact'
+            iconLeft={showReplace ? 'I051' : 'I032'}
+            size='sm'
             onClick={() => setShowReplace((visible) => !visible)}
           />
         )}
@@ -116,10 +116,10 @@ export const FindBar = memo(function FindBar({
             inputRef={inputRef}
             trailing={
               query.length > 0 ? (
-                <IconButton
+                <Button
                   label='Clear search'
-                  icon='I105'
-                  size='compact'
+                  iconLeft='I105'
+                  size='sm'
                   onClick={() => {
                     onQueryChange('')
                     inputRef.current?.focus()
@@ -133,21 +133,21 @@ export const FindBar = memo(function FindBar({
         <span className={styles.tally} data-type='T052' aria-live='polite'>
           {tally}
         </span>
-        <IconButton
+        <Button
           label='Previous match'
-          icon='I023'
-          size='compact'
+          iconLeft='I023'
+          size='sm'
           disabled={!steppable}
           onClick={() => onStep(-1)}
         />
-        <IconButton
+        <Button
           label='Next match'
-          icon='I102'
-          size='compact'
+          iconLeft='I102'
+          size='sm'
           disabled={!steppable}
           onClick={() => onStep(1)}
         />
-        <IconButton label='Close find' icon='I105' size='compact' onClick={onClose} />
+        <Button label='Close find' iconLeft='I105' size='sm' onClick={onClose} />
       </div>
       {replace && showReplace && (
         <div className={styles.row}>
@@ -164,8 +164,7 @@ export const FindBar = memo(function FindBar({
             />
           </span>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             disabled={!hasMatches}
             onClick={() => {
               replace.onReplace()
@@ -175,8 +174,7 @@ export const FindBar = memo(function FindBar({
             Replace
           </Button>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             aria-label='Replace all matches'
             disabled={!hasMatches || Boolean(replace.replaceAllDisabledReason)}
             disabledReason={replace.replaceAllDisabledReason}

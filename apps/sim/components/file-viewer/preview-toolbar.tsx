@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import styles from '@/components/file-viewer/preview-toolbar.module.css'
 
 interface PreviewNavigation {
@@ -31,20 +31,20 @@ export function PreviewToolbar({ navigation, zoom }: PreviewToolbarProps) {
       <div className={styles.group}>
         {navigation && (
           <>
-            <IconButton
+            <Button
               label={`Previous ${navigation.label}`}
-              icon='I140'
-              size='compact'
+              iconLeft='I140'
+              size='sm'
               disabled={navigation.current <= 1}
               onClick={navigation.onPrevious}
             />
             <span className={styles.count} data-type='T060'>
               {navigation.total > 0 ? `${navigation.current} / ${navigation.total}` : '0 / 0'}
             </span>
-            <IconButton
+            <Button
               label={`Next ${navigation.label}`}
-              icon='I032'
-              size='compact'
+              iconLeft='I032'
+              size='sm'
               disabled={navigation.current >= navigation.total}
               onClick={navigation.onNext}
             />
@@ -54,24 +54,24 @@ export function PreviewToolbar({ navigation, zoom }: PreviewToolbarProps) {
       {zoom && (
         <div className={styles.group}>
           {zoom.onReset && (
-            <Button variant='quiet' size='compact' onClick={zoom.onReset}>
+            <Button size='sm' onClick={zoom.onReset}>
               Reset
             </Button>
           )}
-          <IconButton
+          <Button
             label='Zoom out'
-            icon='I134'
-            size='compact'
+            iconLeft='I134'
+            size='sm'
             disabled={zoom.canZoomOut === false}
             onClick={zoom.onZoomOut}
           />
           <span className={styles.count} data-type='T060' aria-live='polite'>
             {zoom.label}
           </span>
-          <IconButton
+          <Button
             label='Zoom in'
-            icon='I074'
-            size='compact'
+            iconLeft='I074'
+            size='sm'
             disabled={zoom.canZoomIn === false}
             onClick={zoom.onZoomIn}
           />

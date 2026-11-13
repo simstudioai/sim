@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { FieldFrame } from '@sim/emcn/field'
 import { TextArea } from '@sim/emcn/field/inputs'
@@ -41,12 +41,7 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
           }))}
         />
         {fork && turn.forkable && (
-          <IconButton
-            tooltip
-            label='Fork in new chat'
-            icon='I118'
-            onClick={() => void fork(turn.id)}
-          />
+          <Button label='Fork in new chat' iconLeft='I118' onClick={() => void fork(turn.id)} />
         )}
         {turn.sources && (
           <MessageSources

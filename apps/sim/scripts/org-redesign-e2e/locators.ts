@@ -68,42 +68,52 @@ export const railLink = (page: Page, label: string) =>
 export const accountChip = (page: Page, name: string) =>
   sidebar(page).locator('footer').getByRole('button', { name, exact: true })
 
-/** The row around a rail link: its status glyph sits beside the link, not in it. */
+/**
+ * The frame around a rail row: it holds the link and, beside it, the options button and the state
+ * glyph (Pinned, Unread) that sits in the button's place while neither pointer nor focus is on the row.
+ */
 export const railRow = (page: Page, label: string) =>
   sidebar(page)
-    .locator('[data-action-side]')
+    .locator('span')
     .filter({ has: page.getByRole('link', { name: label, exact: true }) })
+    .filter({ has: page.getByRole('button', { name: `Actions for ${label}`, exact: true }) })
+
+/**
+ * Takes the pointer and focus off the rail. A row hides its state glyph under its options while
+ * either is on it, and choosing a menu entry returns focus to the row's options button.
+ */
+export async function leaveRow(page: Page) {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  await parkMouse(page)
+}
 
 /** A collapsible sidebar section: a region named for it, holding its disclosure. */
 export const railRegion = (page: Page, name: string) =>
   sidebar(page).getByRole('region', { name, exact: true })
+/** The section's header, which collapses and reopens it. */
 export const railSection = (page: Page, name: string) =>
-  railRegion(page, name).locator('summary', { hasText: name })
+  railRegion(page, name).getByRole('button', { name, exact: true })
 
-/**
- * A chat's rail link, paging the Chats section with See more until it lists: the section shows a
- * page at a time by last activity, and a check that renames, pins, or messages a chat moves it.
- */
+/** A chat's rail link, scrolled into view: the section lists every chat in one scrolling region. */
 export async function revealRailChat(page: Page, title: string) {
-  const chats = railRegion(page, 'Chats')
-  const link = chats.getByRole('link', { name: title, exact: true })
-  await expect(async () => {
-    if ((await link.count()) === 0)
-      await chats.getByRole('button', { name: 'See more', exact: true }).click({ timeout: 1_000 })
-    await expect(link).toBeVisible({ timeout: 1_000 })
-  }).toPass({ timeout: 20_000 })
+  const link = railRegion(page, 'Chats').getByRole('link', { name: title, exact: true })
+  await link.scrollIntoViewIfNeeded()
+  await expect(link).toBeVisible()
   return link
 }
 
-/** Opens a chat row's options menu, paging the Chats section until the chat lists. */
+/** Opens a chat row's options menu, scrolling the chat into view first. */
 export async function openRailChatMenu(page: Page, title: string) {
   await revealRailChat(page, title)
   return openRowMenu(page, title)
 }
 
-/** Opens a section row's options menu: the button appears on hover. */
+/** Opens a section row's options menu: the button appears on hover, and answers once hydrated. */
 export async function openRowMenu(page: Page, label: string) {
   const link = railLink(page, label)
+  await hydrated(page)
   await link.hover()
   await sidebar(page)
     .getByRole('button', { name: `Actions for ${label}`, exact: true })

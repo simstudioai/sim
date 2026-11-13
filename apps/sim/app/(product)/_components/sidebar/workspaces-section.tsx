@@ -1,21 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, IconButton } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
-import { Icon } from '@sim/emcn/icon'
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ActionMenu, ContextActionMenu } from '@sim/emcn/menu/action-menu'
 import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { WORKSPACES_PATH, workspaceEntry } from '@/lib/navigation/paths'
+import { Section } from '@sim/emcn/section'
+import { FailureNotice } from '@sim/emcn/status'
+import { workspaceEntry } from '@/lib/navigation/paths'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { SidebarSortMenu } from '@/app/(product)/_components/sidebar/collection-order'
-import { pinAction } from '@/app/(product)/_components/sidebar/row-links'
-import { SectionStatus } from '@/app/(product)/_components/sidebar/section-status'
-import { useSeeMore } from '@/app/(product)/_components/sidebar/see-more'
-import styles from '@/app/(product)/_components/sidebar/sidebar-collections.module.css'
+import { linkMenuActions, pinAction } from '@/app/(product)/_components/sidebar/row-links'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import type {
   ShellActions,
@@ -23,7 +18,7 @@ import type {
   ShellWorkspace,
 } from '@/app/(product)/_lib/data/models/shell'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
-import { openInNewTabAction, readFormText } from '@/app/(product)/_lib/shared/row-links'
+import { readFormText } from '@/app/(product)/_lib/shared/row-links'
 
 const WORKSPACE_NAME_MAX_LENGTH = 100
 const CREATE_UNAVAILABLE = 'Workspace creation is unavailable.'
@@ -36,6 +31,11 @@ interface WorkspacesSectionProps {
   navigate: (href: string) => void
 }
 
+/**
+ * The sidebar's Workspaces (docs/platform-brief.md L169, L185–193): every workspace as a full-width
+ * button in the order the shell sorted them (pinned first), with Pin, Rename, Copy link and Open in
+ * new tab behind its options.
+ */
 export function WorkspacesSection({
   data,
   actions,
@@ -47,52 +47,35 @@ export function WorkspacesSection({
     useSidebarLayout()
   const [creating, setCreating] = useState(false)
   const [renamingId, setRenamingId] = useState<string | null>(null)
-  const [leaving, setLeaving] = useState<ShellWorkspace | null>(null)
   const workspaces = data?.workspaces ?? []
   const renaming = workspaces.find((workspace) => workspace.id === renamingId)
-  const { create, rename, leave, retry, setPinned } = actions.workspaces
+  const { create, rename, retry, setPinned } = actions.workspaces
   const policy = data?.workspaceCreation
   const canCreate = policy?.canCreate && policy.organizationId === data?.organization.id
-  const page = useSeeMore(workspaces, data?.workspacePageSize)
 
-  function rowActions(item: ShellWorkspace): MenuAction[] {
-    const href = item.href
+  function options(item: ShellWorkspace, href: string): MenuAction[] {
     return [
-      ...(href ? [openInNewTabAction(hrefFor(href))] : []),
-      ...(rename
+      pinAction(item, setPinned),
+      ...(rename && item.permissions === 'admin'
         ? [
             {
               id: 'rename',
               label: 'Rename',
               icon: 'I036',
-              disabled: item.permissions !== 'admin',
               onSelect: () => setRenamingId(item.id),
             } satisfies MenuAction,
           ]
         : []),
-      pinAction(item, setPinned),
-      ...(leave && item.canLeave
-        ? [
-            {
-              id: 'leave',
-              label: 'Leave',
-              icon: 'I132',
-              destructive: true,
-              separatorBefore: true,
-              onSelect: () => setLeaving(item),
-            } satisfies MenuAction,
-          ]
-        : []),
+      ...linkMenuActions(href),
     ]
   }
 
   return (
     <>
-      <Disclosure
-        variant='navigation'
+      <Section
         label='Workspaces'
-        open={workspacesOpen}
-        onOpenChange={setWorkspacesOpen}
+        collapse={{ open: workspacesOpen, onOpenChange: setWorkspacesOpen }}
+        empty='No workspaces yet'
         actions={
           <>
             <SidebarSortMenu
@@ -101,52 +84,36 @@ export function WorkspacesSection({
               onChange={setWorkspaceOrder}
             />
             {create && canCreate && (
-              <IconButton
-                tooltip
-                size='compact'
+              <Button
+                size='sm'
                 label='Add workspace'
-                icon='I074'
+                iconLeft='I074'
                 onClick={() => actions.requestLeave(() => setCreating(true))}
               />
             )}
           </>
         }
       >
-        <div className={styles.group}>
-          <SectionStatus
-            status={data?.status?.workspaces}
-            isEmpty={workspaces.length === 0}
-            items='workspaces'
-            onRetry={retry}
-          />
-          {page.visible.map((item) => {
-            const rows = rowActions(item)
+        {data?.status?.workspaces === 'error' ? (
+          <FailureNotice message='Could not load workspaces' onRetry={retry} />
+        ) : (
+          workspaces.map((item) => {
+            const href = hrefFor(item.href ?? workspaceEntry(item.id))
             return (
-              <ContextActionMenu key={item.id} label={`Actions for ${item.name}`} actions={rows}>
-                <Chip
-                  href={hrefFor(item.href ?? workspaceEntry(item.id))}
-                  selected={item.id === activeWorkspace}
-                  status={item.isPinned && <Icon name='I131' label='Pinned' />}
-                  replaceActionOnTouch={item.isPinned}
-                  action={
-                    <ActionMenu
-                      label={`Actions for ${item.name}`}
-                      tooltip={false}
-                      icon='I108'
-                      triggerSize='compact'
-                      align='end'
-                      actions={rows}
-                    />
-                  }
-                >
-                  {item.name}
-                </Chip>
-              </ContextActionMenu>
+              <Button
+                key={item.id}
+                width='full'
+                href={href}
+                selected={item.id === activeWorkspace}
+                indicator={item.isPinned ? 'pinned' : undefined}
+                options={() => options(item, href)}
+              >
+                {item.name}
+              </Button>
             )
-          })}
-          {page.control}
-        </div>
-      </Disclosure>
+          })
+        )}
+      </Section>
       {create && (
         <Modal
           open={creating}
@@ -169,22 +136,6 @@ export function WorkspacesSection({
             maxLength={WORKSPACE_NAME_MAX_LENGTH}
           />
         </Modal>
-      )}
-      {leave && (
-        <ConfirmDialog
-          target={leaving}
-          onClose={() => setLeaving(null)}
-          title='Leave workspace'
-          description={({ name }) =>
-            `You will lose access to ${name} until someone invites you back.`
-          }
-          confirmLabel='Leave'
-          pendingLabel='Leaving…'
-          onConfirm={async ({ id }) => {
-            await leave(id)
-            if (id === activeWorkspace) navigate(WORKSPACES_PATH)
-          }}
-        />
       )}
       {rename && (
         <RenameDialog

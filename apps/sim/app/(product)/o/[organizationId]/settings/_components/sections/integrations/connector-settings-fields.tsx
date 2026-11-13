@@ -156,7 +156,7 @@ export function ConnectorSettingsFields({
             <ActionRow>
               <Button
                 variant='primary'
-                size='compact'
+                size='sm'
                 onClick={onApplyAccess}
                 disabled={!accessComplete || !contentCredentialId || isSaving || !canAdmin}
               >
@@ -167,7 +167,7 @@ export function ConnectorSettingsFields({
                     : 'Change connection'}
               </Button>
               {accessDirty && (
-                <Button size='compact' onClick={onResetAccess} disabled={isSaving}>
+                <Button size='sm' onClick={onResetAccess} disabled={isSaving}>
                   Cancel
                 </Button>
               )}
@@ -208,7 +208,7 @@ export function ConnectorSettingsFields({
                   <div>
                     <Button
                       variant='primary'
-                      size='compact'
+                      size='sm'
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
                     >
@@ -224,7 +224,7 @@ export function ConnectorSettingsFields({
                   <ActionRow>
                     <Button
                       variant='primary'
-                      size='compact'
+                      size='sm'
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
                     >
@@ -234,7 +234,7 @@ export function ConnectorSettingsFields({
                           ? 'Change indexing account'
                           : 'Apply connection method'}
                     </Button>
-                    <Button size='compact' onClick={onResetAccess} disabled={isSaving}>
+                    <Button size='sm' onClick={onResetAccess} disabled={isSaving}>
                       {accessSetupHint ? 'Edit settings' : 'Cancel'}
                     </Button>
                   </ActionRow>

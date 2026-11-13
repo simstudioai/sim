@@ -203,7 +203,7 @@ export function DirectorySyncPage({
     <PageColumn>
       <main className={styles.page}>
         <div className={styles.back}>
-          <Button variant='quiet' icon='I093' onClick={onBack}>
+          <Button iconLeft='I093' onClick={onBack}>
             Back to people
           </Button>
         </div>
@@ -245,8 +245,7 @@ export function DirectorySyncPage({
                 </p>
                 <div>
                   <Button
-                    variant='quiet'
-                    destructive
+                    variant='destructive'
                     disabled={directory.pending}
                     onClick={() => {
                       directory.reset()

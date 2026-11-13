@@ -107,12 +107,7 @@ function ActionCard({ action, edits, error, disabled, onEdit, onDecide }: Action
           {action.title}
         </span>
         {action.fields.some((field) => field.editable) && (
-          <Button
-            variant='muted'
-            size='compact'
-            disabled={disabled}
-            onClick={() => setEditing((value) => !value)}
-          >
+          <Button size='sm' disabled={disabled} onClick={() => setEditing((value) => !value)}>
             {editing ? 'Done' : 'Edit'}
           </Button>
         )}
@@ -172,15 +167,14 @@ function ActionCard({ action, edits, error, disabled, onEdit, onDecide }: Action
       <div className={styles.actions}>
         <Button
           variant='primary'
-          size='compact'
+          size='sm'
           disabled={disabled || inactive || !action.account}
           onClick={(event) => onDecide('allow', event.currentTarget)}
         >
           Allow
         </Button>
         <Button
-          variant='muted'
-          size='compact'
+          size='sm'
           disabled={disabled}
           onClick={(event) => onDecide('skip', event.currentTarget)}
         >
@@ -208,8 +202,7 @@ export function Receipt({ receipt }: { receipt: AssistantReceipt }) {
         </span>
         <StatusTag label={receipt.stateLabel} intent={RECEIPT_INTENT[receipt.state] ?? 'neutral'} />
         <Button
-          variant='quiet'
-          size='compact'
+          size='sm'
           selected={expanded}
           aria-label={`${expanded ? 'Hide' : 'View'} ${receipt.title} receipt: ${receipt.stateLabel}`}
           onClick={() => setExpanded((value) => !value)}
@@ -364,7 +357,7 @@ export function AssistantReview({ turnId, turn }: AssistantReviewProps) {
             <div className={styles.actions} aria-busy={pending || undefined}>
               <Button
                 variant='primary'
-                size='compact'
+                size='sm'
                 disabled={allowDisabled || status === 'error'}
                 onClick={(event) =>
                   void run(
@@ -377,8 +370,7 @@ export function AssistantReview({ turnId, turn }: AssistantReviewProps) {
                 {`Allow ${actions.length} shown`}
               </Button>
               <Button
-                variant='muted'
-                size='compact'
+                size='sm'
                 disabled={pending || status === 'error'}
                 onClick={(event) =>
                   void run(

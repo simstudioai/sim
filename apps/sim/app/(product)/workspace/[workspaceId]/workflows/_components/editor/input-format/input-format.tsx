@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
@@ -234,8 +234,7 @@ export function InputFormat({
     if (!canUseUploader) return null
     return (
       <Button
-        variant='quiet'
-        size='compact'
+        size='sm'
         aria-label={mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'}
         disabled={isReadOnly}
         onClick={() =>
@@ -265,17 +264,17 @@ export function InputFormat({
             onToggle={isReadOnly ? undefined : () => toggleCollapse(field.id)}
             actions={
               <>
-                <IconButton
+                <Button
                   label={`Add ${TITLE.toLowerCase()}`}
-                  icon='I074'
-                  size='compact'
+                  iconLeft='I074'
+                  size='sm'
                   disabled={isReadOnly}
                   onClick={addField}
                 />
-                <IconButton
+                <Button
                   label={`Delete ${TITLE.toLowerCase()}`}
-                  icon='I105'
-                  size='compact'
+                  iconLeft='I105'
+                  size='sm'
                   disabled={isReadOnly}
                   onClick={() => removeField(field.id)}
                 />

@@ -115,7 +115,7 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
         {
           id: 'open-workflow',
           label: 'Open workflow',
-          icon: 'I037',
+          icon: 'I030',
           disabled: !openWorkflowId,
           onSelect: () => {
             if (openWorkflowId) openWorkflow(openWorkflowId)

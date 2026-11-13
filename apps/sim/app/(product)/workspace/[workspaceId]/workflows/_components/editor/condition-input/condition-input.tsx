@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
 import {
   checkTagTrigger,
@@ -352,35 +352,31 @@ export function ConditionInput({
               actions={
                 !isPreview && (
                   <>
-                    <IconButton
+                    <Button
                       label={`Add ${noun}`}
-                      icon='I074'
-                      size='compact'
-                      tooltip
+                      iconLeft='I074'
+                      size='sm'
                       disabled={disabled || isElse}
                       onClick={() => addBlock(block.id)}
                     />
-                    <IconButton
+                    <Button
                       label='Move up'
-                      icon='I023'
-                      size='compact'
-                      tooltip
+                      iconLeft='I023'
+                      size='sm'
                       disabled={disabled || index === 0 || isElse}
                       onClick={() => moveBlock(block.id, 'up')}
                     />
-                    <IconButton
+                    <Button
                       label='Move down'
-                      icon='I102'
-                      size='compact'
-                      tooltip
+                      iconLeft='I102'
+                      size='sm'
                       disabled={disabled || index === blocks.length - 1 || isNextElse || isElse}
                       onClick={() => moveBlock(block.id, 'down')}
                     />
-                    <IconButton
+                    <Button
                       label={`Delete ${noun}`}
-                      icon='I105'
-                      size='compact'
-                      tooltip
+                      iconLeft='I105'
+                      size='sm'
                       disabled={disabled || blocks.length <= minBlocks}
                       onClick={() => removeBlock(block.id)}
                     />

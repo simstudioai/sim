@@ -28,7 +28,7 @@ export function ConnectionPrompt({ title, options, setupGuideUrl }: ConnectionPr
           />
         )}
         {options.map(({ label, icon, onConnect }) => (
-          <Button key={label} icon={icon} onClick={onConnect} disabled={!onConnect}>
+          <Button key={label} iconLeft={icon} onClick={onConnect} disabled={!onConnect}>
             {label}
           </Button>
         ))}

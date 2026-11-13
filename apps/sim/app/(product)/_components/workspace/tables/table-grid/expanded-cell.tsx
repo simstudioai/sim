@@ -205,7 +205,7 @@ export function ExpandedCell({
           </div>
           <div className={styles.expandedFooter}>
             <span />
-            <Button variant='quiet' size='compact' onClick={onClose}>
+            <Button size='sm' onClick={onClose}>
               Close
             </Button>
           </div>
@@ -310,12 +310,12 @@ function ExpandedCellEditor({
           </span>
         )}
         <span className={styles.expandedActions}>
-          <Button variant='quiet' size='compact' onClick={onClose}>
+          <Button size='sm' onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant='primary'
-            size='compact'
+            size='sm'
             disabled={Boolean(saveBlockedReason)}
             disabledReason={saveBlockedReason}
             onClick={handleSave}

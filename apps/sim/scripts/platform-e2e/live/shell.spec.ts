@@ -35,47 +35,13 @@ async function open(page: Page, email: string) {
 
 const openAsAdmin = (page: Page) => open(page, adminEmail())
 
-test('an organization admin can rename the organization inline, and the name survives a reload', async ({
-  page,
-}) => {
-  const original = organizationName()
-  const renamed = `${original} renamed`
-  await openAsAdmin(page)
-  const menu = page.getByRole('button', { name: 'Organization menu' })
-
-  async function rename(name: string) {
-    await menu.click()
-    await page.getByRole('button', { name: 'Rename organization' }).click()
-    await page.getByRole('textbox', { name: 'Organization name' }).fill(name)
-    await page.getByRole('textbox', { name: 'Organization name' }).press('Enter')
-    await expect(menu).toContainText(name)
-    await page.keyboard.press('Escape')
-  }
-
-  try {
-    await rename(renamed)
-    await page.reload()
-    await expect(menu).toContainText(renamed)
-    await rename(original)
-  } finally {
-    // A rename that fails part-way must not leave every later check on another name.
-    await withLiveDatabase(
-      (sql) => sql`update organization set name = ${original} where id = ${organizationId()}`
-    )
-  }
-})
-
-test('a member sees no identity controls, and the server refuses the rename anyway', async ({
-  page,
-}) => {
+test('a member is offered no Invite, and the server refuses a rename anyway', async ({ page }) => {
   await open(page, memberEmail())
 
   await page.getByRole('button', { name: 'Organization menu' }).click()
   const card = page.getByRole('dialog', { name: 'Organization menu' })
   await expect(card.getByRole('button', { name: 'Settings' })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Invite' })).toHaveCount(0)
-  await expect(card.getByRole('button', { name: 'Rename organization' })).toHaveCount(0)
-  await expect(card.getByRole('button', { name: 'Change organization logo' })).toHaveCount(0)
 
   const rename = await page.request.put(`/api/organizations/${organizationId()}`, {
     data: { name: 'Not allowed' },
@@ -90,16 +56,15 @@ test('navigation lists what the surface grants, and leaves for legacy routes in 
   const surfaceResponse = await page.request.get('/api/organizations/surface')
   const surface = (await surfaceResponse.json()) as {
     mothershipAvailable: boolean
-    searchAccess: { memberScoped: boolean }
-    navFlags: { people: boolean; benchmark: boolean }
+    navFlags: { people: boolean }
   }
   const nav = page.getByRole('navigation', { name: 'Main navigation' })
   const granted: Record<string, boolean> = {
     Home: surface.mothershipAvailable,
-    Search: surface.searchAccess.memberScoped,
+    Connect: true,
     People: surface.navFlags.people,
-    Integrations: true,
-    Benchmark: surface.navFlags.benchmark,
+    Search: false,
+    Benchmark: false,
   }
   for (const [label, visible] of Object.entries(granted)) {
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveCount(visible ? 1 : 0)
@@ -128,7 +93,7 @@ test('creating a workspace opens it in the zone, on its Workflows tab', async ({
   }
 })
 
-test('a chat renames and deletes through the real API', async ({ page }) => {
+test('a chat renames and archives through the real API', async ({ page }) => {
   await openAsAdmin(page)
   const created = await page.request.post('/api/mothership/chats', {
     data: { organizationId: organizationId() },
@@ -150,10 +115,10 @@ test('a chat renames and deletes through the real API', async ({ page }) => {
     await expect(chats.getByRole('link', { name: title })).toBeVisible()
 
     await chats.getByRole('link', { name: title }).click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('menuitem', { name: 'Archive' }).click()
     await page
-      .getByRole('dialog', { name: 'Delete chat' })
-      .getByRole('button', { name: 'Delete', exact: true })
+      .getByRole('dialog', { name: `Archive ${title}` })
+      .getByRole('button', { name: 'Archive', exact: true })
       .click()
     await expect(chats.getByRole('link', { name: title })).toHaveCount(0)
 
@@ -161,7 +126,7 @@ test('a chat renames and deletes through the real API', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Organization menu' })).toBeVisible()
     await expect(chats.getByRole('link', { name: title })).toHaveCount(0)
   } finally {
-    // Deleting soft-deletes it into Recently deleted, which other checks read.
+    // Archiving soft-deletes it into Recently deleted, which other checks read.
     await withLiveDatabase((sql) => sql`delete from copilot_chats where id = ${id}`)
   }
 })

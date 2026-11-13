@@ -135,7 +135,7 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
   }
 
   const createGroup = (
-    <Button size='compact' icon='I074' onClick={() => setCreating(true)}>
+    <Button size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
       Create group
     </Button>
   )

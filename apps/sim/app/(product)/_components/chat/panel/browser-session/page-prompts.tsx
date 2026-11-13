@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { SelectField, TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
@@ -308,17 +308,16 @@ export function AppLaunchNotice({ notice, onRespond }: AppLaunchNoticeProps) {
       action={
         <>
           <Button
-            variant='muted'
-            size='compact'
+            size='sm'
             disabled={!armed}
             onClick={() => respond({ allowed: true, kind: 'app-launch-notice' })}
           >
             Open
           </Button>
-          <IconButton
+          <Button
             label={`Don't open ${notice.appName}`}
-            icon='I105'
-            size='compact'
+            iconLeft='I105'
+            size='sm'
             onClick={() => respond({ allowed: false })}
           />
         </>

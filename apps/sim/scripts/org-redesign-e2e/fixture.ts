@@ -109,7 +109,7 @@ export const GRANTS = {
  */
 const workspaceId = (order: number) => `0f0e0d0c-0b0a-4000-8000-00000000000${order}`
 
-/** More than one page of the rail's list, so its paging is on for an admin. */
+/** Enough workspaces that the rail proves it lists every one to an admin, with no first page. */
 export const WORKSPACES = [
   { id: workspaceId(4), name: 'Operations' },
   { id: workspaceId(3), name: 'Marketing' },
@@ -130,8 +130,6 @@ export const MEMBER_CHATS = {
   assistant: { id: uuid('1'), title: 'Warranty coverage', mode: 'assistant', seen: true },
   unread: { id: uuid('2'), title: 'Dealer onboarding', mode: 'assistant', seen: false },
   removable: { id: uuid('3'), title: 'Old parts question', mode: 'assistant', seen: true },
-  bulkOne: { id: uuid('4'), title: 'Bulk removal one', mode: 'assistant', seen: true },
-  bulkTwo: { id: uuid('5'), title: 'Bulk removal two', mode: 'assistant', seen: true },
   agent: { id: uuid('6'), title: 'Agent from before', mode: 'agent', seen: true },
 } as const
 

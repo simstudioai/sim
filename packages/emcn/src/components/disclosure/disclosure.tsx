@@ -11,7 +11,7 @@ type DisclosureProps = {
   children: ReactNode
 } & (
   | {
-      variant?: 'section' | 'navigation'
+      variant?: 'section'
       actions?: ReactNode
       introduction?: never
       /** Keeps the chevron shown, for a trigger that reads as plain text without it. */
@@ -79,7 +79,7 @@ export function Disclosure({
       {children}
     </details>
   )
-  if (!actions && variant !== 'navigation') return disclosure
+  if (!actions) return disclosure
   return (
     <section className={styles.collection} aria-label={label}>
       {disclosure}

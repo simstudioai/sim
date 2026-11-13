@@ -104,7 +104,7 @@ export function ResponseMessage({ turn }: ResponseMessageProps) {
           {failure && <p data-type='T048'>{failure}</p>}
           {retry && (
             <div className={styles.retry}>
-              <Button variant='muted' size='compact' icon='I055' onClick={() => retry(turn.id)}>
+              <Button size='sm' iconLeft='I055' onClick={() => retry(turn.id)}>
                 Retry
               </Button>
             </div>

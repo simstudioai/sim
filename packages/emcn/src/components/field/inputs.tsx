@@ -155,7 +155,6 @@ export function Input({
           <CopyButton
             label={`Copy ${label}`}
             text={value ?? defaultValue ?? ''}
-            size='compact'
             disabled={disabled}
           />
         </span>
@@ -221,7 +220,6 @@ export function TextArea({
           <CopyButton
             label={`Copy ${label}`}
             text={value ?? defaultValue ?? ''}
-            size='compact'
             disabled={disabled}
           />
         </span>

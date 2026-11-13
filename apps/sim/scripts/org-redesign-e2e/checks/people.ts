@@ -31,9 +31,9 @@ const MIN_PHONE_NAME_SHARE = 0.7
 export async function peoplePhaseChecks() {
   section('People with its flag on')
   // Links is a Settings section now (org-parity.md, "Sim Links entry"), so it leaves the nav.
-  await check('nav: People sits after Search', async () => {
+  await check('nav: People sits after Connect', async () => {
     await onHome(MEMBER, async ({ page }) => {
-      assert.deepEqual(await navLabels(page), ['Home', 'Search', 'People', 'Integrations'])
+      assert.deepEqual(await navLabels(page), ['Home', 'Connect', 'People'])
     })
   })
   // Loading paints nothing (app/(product)/AGENTS.md): People has no loading.tsx, so the shell keeps the

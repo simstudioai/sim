@@ -46,8 +46,8 @@ export function ColumnDropdown({
   return (
     <ActionMenu
       label='New column'
-      triggerSize='compact'
-      triggerVariant={placement === 'toolbar' ? 'secondary' : 'quiet'}
+      triggerSize='sm'
+      triggerVariant={placement === 'toolbar' ? 'outline' : 'default'}
       disabled={disabled || blocked}
       disabledReason={blocked ? LOCK_TOOLTIPS.schema : undefined}
       actions={actions}

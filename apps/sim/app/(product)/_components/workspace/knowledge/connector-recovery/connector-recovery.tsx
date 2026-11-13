@@ -40,12 +40,7 @@ function Notice({ title, detail, action }: NoticeProps) {
         )}
       </span>
       {action && (
-        <Button
-          variant='secondary'
-          size='compact'
-          disabled={action.disabled}
-          onClick={action.onClick}
-        >
+        <Button variant='outline' size='sm' disabled={action.disabled} onClick={action.onClick}>
           {action.label}
         </Button>
       )}

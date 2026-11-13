@@ -254,7 +254,7 @@ export function GroupMappings({
                     ' '
                   )} A member can belong to only one permission group per workspace. Review overlapping memberships in Permission groups, then reconcile.`}
                 action={
-                  <Button size='compact' disabled={reconciling} onClick={() => void onReconcile()}>
+                  <Button size='sm' disabled={reconciling} onClick={() => void onReconcile()}>
                     {reconciling ? 'Reconciling…' : 'Reconcile now'}
                   </Button>
                 }

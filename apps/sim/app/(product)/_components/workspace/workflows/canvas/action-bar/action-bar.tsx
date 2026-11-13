@@ -1,16 +1,6 @@
 'use client'
 
-import {
-  type ButtonHTMLAttributes,
-  cloneElement,
-  isValidElement,
-  type KeyboardEvent,
-  memo,
-  type ReactElement,
-  useCallback,
-  useRef,
-  useState,
-} from 'react'
+import { type KeyboardEvent, memo, useCallback, useRef, useState } from 'react'
 import { cn } from '@sim/emcn/lib/cn'
 import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
 import { Tooltip } from '@sim/emcn/tooltip'
@@ -28,7 +18,6 @@ import {
   LogOut,
   NOTE_COLOR_OPTIONS,
   type NoteColor,
-  Palette,
   PlayOutline,
   Square,
   selectRunFromBlockDependenciesSatisfied,
@@ -81,9 +70,6 @@ function RunningActionIcon() {
 }
 
 interface NoteColorMenuProps {
-  className: string
-  disabled: boolean
-  tooltipEnabled: boolean
   noteColor: NoteColor
   onNoteColorChange?: (color: NoteColor) => void
   onNoteColorMenuOpen?: () => void
@@ -93,14 +79,7 @@ interface NoteColorMenuProps {
  * The note palette: the swell's color button (canvas look) opening an EMCN popover of swatches. The
  * popup is chrome, so it takes the Platform's popover and roles instead of the legacy dropdown.
  */
-function NoteColorMenu({
-  className,
-  disabled,
-  tooltipEnabled,
-  noteColor,
-  onNoteColorChange,
-  onNoteColorMenuOpen,
-}: NoteColorMenuProps) {
+function NoteColorMenu({ noteColor, onNoteColorChange, onNoteColorMenuOpen }: NoteColorMenuProps) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const swatchesRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -124,19 +103,6 @@ function NoteColorMenu({
     next.focus()
   }
 
-  const renderTrigger = (button: ReactElement) => (
-    <Tooltip label='Color' enabled={tooltipEnabled}>
-      {isValidElement<ButtonHTMLAttributes<HTMLButtonElement>>(button)
-        ? cloneElement(button, {
-            className,
-            disabled,
-            onClick: (event) => event.stopPropagation(),
-            children: <Palette className={styles.icon} />,
-          })
-        : button}
-    </Tooltip>
-  )
-
   return (
     <span ref={anchorRef} className={styles.menuAnchor}>
       <AnchoredPopover
@@ -145,7 +111,7 @@ function NoteColorMenu({
         anchor={anchorRef}
         open={open}
         onOpenChange={handleOpenChange}
-        trigger={renderTrigger}
+        trigger={{ label: 'Color' }}
       >
         <div
           ref={swatchesRef}
@@ -475,11 +441,6 @@ export const ActionBar = memo(
 
           {isNoteBlock && (
             <NoteColorMenu
-              className={getActionButtonStyles('color')}
-              disabled={
-                isWorkflowRunning || disabled || isLocked || isParentLocked || !onNoteColorChange
-              }
-              tooltipEnabled={!isWorkflowRunning}
               noteColor={noteColor}
               onNoteColorChange={onNoteColorChange}
               onNoteColorMenuOpen={onNoteColorMenuOpen}

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { Button } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { ActionMenuPopup, MenuItem, SubmenuItem } from '#emcn/components/menu/action-menu'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
@@ -55,20 +56,21 @@ export function ChoiceMenu({
     onValueChange?.(next)
   }
   const control = (
-    <Button
-      render={
-        <Menu.Trigger
-          id={id}
-          ref={trigger}
-          aria-label={selected ? `${label}: ${selected.label}` : label}
-        />
-      }
-      disabled={disabled || !choices.length}
-      variant='quiet'
-      size='compact'
+    <ButtonSlot.Provider
+      value={{
+        render: (
+          <Menu.Trigger
+            id={id}
+            ref={trigger}
+            aria-label={selected ? `${label}: ${selected.label}` : label}
+          />
+        ),
+      }}
     >
-      {selected?.label || label}
-    </Button>
+      <Button disabled={disabled || !choices.length} size='sm'>
+        {selected?.label || label}
+      </Button>
+    </ButtonSlot.Provider>
   )
   return (
     <Menu.Root

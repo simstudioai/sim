@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import {
@@ -235,11 +235,10 @@ export function ResponseFormat({
     const { mode, canUseUploader } = fileFieldMode(field)
     if (!canUseUploader) return null
     return (
-      <IconButton
+      <Button
         label={mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'}
-        icon={mode === 'upload' ? 'type-json' : 'I117'}
-        size='compact'
-        tooltip
+        iconLeft={mode === 'upload' ? 'type-json' : 'I117'}
+        size='sm'
         disabled={isReadOnly}
         onClick={() =>
           setFileFieldModes((current) => ({
@@ -266,19 +265,17 @@ export function ResponseFormat({
             actions={
               isPreview ? undefined : (
                 <>
-                  <IconButton
+                  <Button
                     label='Add field'
-                    icon='I074'
-                    size='compact'
-                    tooltip
+                    iconLeft='I074'
+                    size='sm'
                     disabled={isReadOnly}
                     onClick={addField}
                   />
-                  <IconButton
+                  <Button
                     label='Delete field'
-                    icon='I105'
-                    size='compact'
-                    tooltip
+                    iconLeft='I105'
+                    size='sm'
                     disabled={isReadOnly}
                     onClick={() => removeField(field.id)}
                   />

@@ -25,12 +25,11 @@ export function FileSaveConflict({
         message='Saving paused: the file changed elsewhere. Your local draft is preserved. Reload replaces it with the latest version.'
         action={
           <>
-            <Button variant='quiet' size='compact' onClick={downloadDraft}>
+            <Button size='sm' onClick={downloadDraft}>
               Download local draft
             </Button>
             <Button
-              variant='quiet'
-              size='compact'
+              size='sm'
               disabled={isReloading}
               onClick={() => {
                 void reloadLatestContent().catch((error) =>

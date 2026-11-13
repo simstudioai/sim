@@ -5,7 +5,6 @@ import { Button } from '@sim/emcn/button'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { generateId } from '@sim/utils/id'
-import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
@@ -328,25 +327,18 @@ export function IntegrationDetails({
               ) : undefined
             }
           >
-            <Button
-              variant='quiet'
-              size='compact'
-              icon='I082'
-              render={
-                <Link href={integration.setupGuideUrl} target='_blank' rel='noopener noreferrer' />
-              }
-            >
+            <Button size='sm' iconLeft='I082' href={integration.setupGuideUrl}>
               Docs
             </Button>
             {hasOAuth && integration.canAddCredential && (
-              <Button variant='quiet' size='compact' onClick={() => setCreatingSecret(true)}>
+              <Button size='sm' onClick={() => setCreatingSecret(true)}>
                 Create credential
               </Button>
             )}
             {integration.canAddCredential && connections.length === 1 && hasOAuth ? (
               <Button
-                icon='I074'
-                size='compact'
+                iconLeft='I074'
+                size='sm'
                 onClick={() => setEnrollment({ connection: connections[0] })}
               >
                 {connectLabel}
@@ -354,10 +346,9 @@ export function IntegrationDetails({
             ) : integration.canAddCredential && connections.length > 0 ? (
               <ActionMenu
                 label={connectLabel}
-                triggerSize='compact'
-                triggerVariant='secondary'
+                triggerSize='sm'
+                triggerVariant='outline'
                 icon={null}
-                tooltip={false}
                 actions={[
                   ...connections.map((connection) => ({
                     id: connection.id,
@@ -376,7 +367,7 @@ export function IntegrationDetails({
                 ]}
               />
             ) : (
-              <Button size='compact' icon='I074' onClick={() => setCreatingSecret(true)}>
+              <Button size='sm' iconLeft='I074' onClick={() => setCreatingSecret(true)}>
                 Create credential
               </Button>
             )}

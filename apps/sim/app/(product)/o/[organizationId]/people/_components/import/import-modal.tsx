@@ -10,7 +10,6 @@ import { Modal } from '@sim/emcn/modal'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
-import Link from 'next/link'
 import { toast } from '@/lib/toast/sink'
 import { usePeopleViewer } from '@/app/(product)/_lib/data/people'
 import {
@@ -262,11 +261,7 @@ export function ImportModal({ organizationId, onClose, onOpenSync }: ImportModal
               </p>
               <div className={styles.links}>
                 {canOpenProvisioningSettings && (
-                  <Button
-                    variant='quiet'
-                    size='compact'
-                    render={<Link href={provisioningSettingsHref} />}
-                  >
+                  <Button size='sm' href={provisioningSettingsHref}>
                     {connection.active ? 'Manage provisioning' : 'Set up provisioning'}
                   </Button>
                 )}
@@ -275,12 +270,7 @@ export function ImportModal({ organizationId, onClose, onOpenSync }: ImportModal
                     Provisioning guide
                   </ExternalLink>
                 )}
-                <Button
-                  variant='quiet'
-                  size='compact'
-                  disabled={connection.fetching}
-                  onClick={connection.refresh}
-                >
+                <Button size='sm' disabled={connection.fetching} onClick={connection.refresh}>
                   Refresh
                 </Button>
               </div>
@@ -299,7 +289,7 @@ export function ImportModal({ organizationId, onClose, onOpenSync }: ImportModal
                 error={fileError}
               />
               <div>
-                <Button variant='quiet' size='compact' onClick={downloadImportTemplate}>
+                <Button size='sm' onClick={downloadImportTemplate}>
                   Download template
                 </Button>
               </div>

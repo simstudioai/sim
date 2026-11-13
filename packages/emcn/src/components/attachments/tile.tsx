@@ -1,6 +1,6 @@
 import styles from '#emcn/components/attachments/attachments.module.css'
 import { FileThumbnail } from '#emcn/components/attachments/file-thumbnail'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import { ControlRow } from '#emcn/components/button/control-row'
 
 export type AttachmentItem = {
@@ -40,9 +40,9 @@ export function AttachmentTile({ item, onPreview, onRemove }: AttachmentTileProp
         }
         action={
           onRemove && (
-            <IconButton
-              icon='I105'
-              size='compact'
+            <Button
+              iconLeft='I105'
+              size='sm'
               label={`Remove ${item.name}`}
               onClick={() => onRemove(item.id)}
             />

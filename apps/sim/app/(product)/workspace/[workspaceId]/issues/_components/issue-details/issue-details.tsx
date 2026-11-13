@@ -5,7 +5,6 @@ import { Button } from '@sim/emcn/button'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { type PropertyItem, PropertyList } from '@sim/emcn/property-list'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
-import Link from 'next/link'
 import { workspacePath } from '@/lib/navigation/paths'
 import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
@@ -87,8 +86,8 @@ export function IssueDetails({ issue, actions, back, read }: IssueDetailsProps) 
   const decision = (label: string, kind: IssueDecision) => (
     <Button
       key={kind}
-      variant='secondary'
-      size='compact'
+      variant='outline'
+      size='sm'
       disabled={busy}
       onClick={() => void decide(kind)}
     >
@@ -97,10 +96,9 @@ export function IssueDetails({ issue, actions, back, read }: IssueDetailsProps) 
   )
   const confirmable = (kind: 'deny' | 'cancel', label: string) => (
     <Button
+      variant='destructive'
       key={kind}
-      variant='quiet'
-      size='compact'
-      destructive
+      size='sm'
       disabled={busy}
       onClick={() => {
         setConfirmed(kind)
@@ -119,19 +117,12 @@ export function IssueDetails({ issue, actions, back, read }: IssueDetailsProps) 
       issue.blockedBy && (
         <Button
           key='reconnect'
-          variant='secondary'
-          size='compact'
+          variant='outline'
+          size='sm'
           disabled={busy}
-          render={
-            <Link
-              href={href(
-                surfaceHref(
-                  scope,
-                  `/integrations/${encodeURIComponent(issue.blockedBy.providerId)}`
-                )
-              )}
-            />
-          }
+          href={href(
+            surfaceHref(scope, `/integrations/${encodeURIComponent(issue.blockedBy.providerId)}`)
+          )}
         >
           Reconnect integration
         </Button>
@@ -142,18 +133,14 @@ export function IssueDetails({ issue, actions, back, read }: IssueDetailsProps) 
       issue.changelogEntryId && (
         <Button
           key='changelog'
-          variant='secondary'
-          size='compact'
-          render={
-            <Link
-              href={href(
-                workspacePath(
-                  issue.workspace.id,
-                  `changelog/${encodeURIComponent(issue.changelogEntryId)}`
-                )
-              )}
-            />
-          }
+          variant='outline'
+          size='sm'
+          href={href(
+            workspacePath(
+              issue.workspace.id,
+              `changelog/${encodeURIComponent(issue.changelogEntryId)}`
+            )
+          )}
         >
           See in changelog
         </Button>

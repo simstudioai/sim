@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
@@ -137,19 +137,17 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
             spellCheck={false}
             trailing={
               <>
-                <IconButton
+                <Button
                   label={revealed ? 'Hide password' : 'Show password'}
-                  icon={revealed ? 'eye-off' : 'eye'}
-                  size='compact'
-                  tooltip
+                  iconLeft={revealed ? 'eye-off' : 'eye'}
+                  size='sm'
                   disabled={busy}
                   onClick={() => void toggleReveal()}
                 />
-                <IconButton
+                <Button
                   label='Copy password'
-                  icon='I006'
-                  size='compact'
-                  tooltip
+                  iconLeft='I006'
+                  size='sm'
                   disabled={busy}
                   onClick={() => void copy()}
                 />
@@ -164,9 +162,8 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
           description='Delete the saved password for this site from this device'
         >
           <Button
-            variant='quiet'
-            destructive
-            size='compact'
+            variant='destructive'
+            size='sm'
             disabled={busy}
             onClick={() => setConfirmingDelete(true)}
           >

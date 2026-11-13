@@ -128,7 +128,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
                   {available && (
                     <Button
                       variant='primary'
-                      size='compact'
+                      size='sm'
                       disabled={prepare.isPending || setup.index.isPending}
                       onClick={() => setup.startSetup(type)}
                     >

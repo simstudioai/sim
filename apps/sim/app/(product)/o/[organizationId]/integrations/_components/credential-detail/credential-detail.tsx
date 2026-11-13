@@ -111,16 +111,16 @@ export function CredentialDetail({
           manageable ? (
             <>
               {onReplace && (
-                <Button variant='quiet' size='compact' onClick={onReplace}>
+                <Button size='sm' onClick={onReplace}>
                   Replace value
                 </Button>
               )}
               {onReconnect && (
-                <Button variant='quiet' size='compact' onClick={onReconnect}>
+                <Button size='sm' onClick={onReconnect}>
                   Reconnect
                 </Button>
               )}
-              <Button variant='quiet' destructive size='compact' onClick={onDisconnect}>
+              <Button variant='destructive' size='sm' onClick={onDisconnect}>
                 {credential.type === 'secret' ? 'Delete credential' : 'Disconnect'}
               </Button>
             </>
@@ -217,10 +217,10 @@ export function CredentialDetail({
                 )}
                 {editable && dirty && (
                   <div className={styles.actions}>
-                    <Button variant='quiet' size='compact' disabled={saving} onClick={discard}>
+                    <Button size='sm' disabled={saving} onClick={discard}>
                       Cancel
                     </Button>
-                    <Button size='compact' submit disabled={saving || !displayName.trim()}>
+                    <Button size='sm' submit disabled={saving || !displayName.trim()}>
                       Save
                     </Button>
                   </div>

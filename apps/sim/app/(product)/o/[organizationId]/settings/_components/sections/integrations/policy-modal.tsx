@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Chip } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
@@ -140,9 +140,9 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
           <FieldFrame label={provider === 'github' ? 'Repositories' : 'Projects and permissions'}>
             {integration.approved ? (
               <div>
-                <Chip href={providerHref}>
+                <Button width='full' href={providerHref}>
                   {provider === 'github' ? 'Manage GitHub repositories' : 'Manage GitLab projects'}
-                </Chip>
+                </Button>
               </div>
             ) : null}
           </FieldFrame>
@@ -229,7 +229,7 @@ function ServiceAccountSource({
       ) : sources.hasNextPage ? (
         <div>
           <Button
-            size='compact'
+            size='sm'
             disabled={sources.isFetchingNextPage}
             onClick={() => void sources.fetchNextPage()}
           >
@@ -239,8 +239,12 @@ function ServiceAccountSource({
       ) : null}
       {sourceId && (
         <ActionRow>
-          {canManage && <Chip href={sourceHref(sourceId)}>Edit connection</Chip>}
-          <Button size='compact' icon='I074' disabled={disabled} onClick={onAdd}>
+          {canManage && (
+            <Button width='full' href={sourceHref(sourceId)}>
+              Edit connection
+            </Button>
+          )}
+          <Button size='sm' iconLeft='I074' disabled={disabled} onClick={onAdd}>
             Add connection
           </Button>
         </ActionRow>

@@ -1,7 +1,7 @@
 'use client'
 
 import { type MutableRefObject, useId, useImperativeHandle, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
@@ -215,32 +215,32 @@ export function MessagesInput({
                 <span className={styles.actions}>
                   {rows.messages.length > 1 && (
                     <>
-                      <IconButton
+                      <Button
                         label='Delete message'
-                        icon='I105'
-                        size='compact'
+                        iconLeft='I105'
+                        size='sm'
                         onClick={() => deleteMessage(index)}
                       />
-                      <IconButton
+                      <Button
                         label='Move message up'
-                        icon='I023'
-                        size='compact'
+                        iconLeft='I023'
+                        size='sm'
                         disabled={index === 0}
                         onClick={() => moveMessage(index, -1)}
                       />
-                      <IconButton
+                      <Button
                         label='Move message down'
-                        icon='I102'
-                        size='compact'
+                        iconLeft='I102'
+                        size='sm'
                         disabled={index === rows.messages.length - 1}
                         onClick={() => moveMessage(index, 1)}
                       />
                     </>
                   )}
-                  <IconButton
+                  <Button
                     label='Add message below'
-                    icon='I074'
-                    size='compact'
+                    iconLeft='I074'
+                    size='sm'
                     onClick={() => addMessageAfter(index)}
                   />
                 </span>

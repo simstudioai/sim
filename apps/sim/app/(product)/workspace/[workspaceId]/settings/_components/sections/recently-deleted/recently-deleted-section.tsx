@@ -11,7 +11,6 @@ import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage } from '@sim/utils/errors'
-import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
@@ -270,19 +269,16 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
               }`}
             >
               {!canRestore ? null : restoringIds.has(resource.id) ? (
-                <Button size='compact' disabled>
+                <Button size='sm' disabled>
                   Restoring…
                 </Button>
               ) : isRestored ? (
-                <Button
-                  size='compact'
-                  render={<Link href={hrefFor(resourcePath(workspaceId, resource))} />}
-                >
+                <Button size='sm' href={hrefFor(resourcePath(workspaceId, resource))}>
                   View
                 </Button>
               ) : (
                 <Button
-                  size='compact'
+                  size='sm'
                   disabled={deleted.isPlaceholderData}
                   onClick={() => void restore(resource)}
                 >
@@ -325,7 +321,6 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
         <ActionMenu
           label='Sort deleted items'
           icon='I050'
-          tooltip
           align='end'
           actions={sortActions({ columns: SORT_COLUMNS, sort, dir, onSort })}
         />

@@ -1,10 +1,9 @@
 'use client'
 
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-documents/connector-documents.module.css'
 import { getDocumentIndexingStatus, useUpdateDocument } from '@/app/(product)/_lib/data/knowledge'
 import {
@@ -146,19 +145,15 @@ export function ConnectorDocuments({
                 </span>
                 <span className={styles.actions}>
                   {document.sourceUrl && (
-                    <IconButton
+                    <Button
                       label={`Open ${document.filename}`}
-                      icon='I037'
-                      tooltip
-                      render={
-                        <Link href={document.sourceUrl} target='_blank' rel='noopener noreferrer' />
-                      }
+                      iconLeft='I030'
+                      href={document.sourceUrl}
                     />
                   )}
                   {status === 'failed' && !document.userExcluded && (
                     <Button
-                      variant='quiet'
-                      size='compact'
+                      size='sm'
                       disabled={busy}
                       onClick={() => {
                         resetErrors()
@@ -173,8 +168,7 @@ export function ConnectorDocuments({
                     </Button>
                   )}
                   <Button
-                    variant='quiet'
-                    size='compact'
+                    size='sm'
                     disabled={busy}
                     onClick={() => {
                       resetErrors()
@@ -200,8 +194,7 @@ export function ConnectorDocuments({
       ) : more ? (
         <span className={styles.more}>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
           >

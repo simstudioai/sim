@@ -51,7 +51,7 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
   const atLimit = data.grants.length >= MAX_WORKSPACE_GRANTS
   const addWorkspace = (
     <Button
-      size='compact'
+      size='sm'
       disabled={!available.length || atLimit}
       disabledReason={
         atLimit
@@ -101,7 +101,7 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
             return (
               <SettingsRow key={workspace.id} label={workspace.name} description={description}>
                 <ActionRow>
-                  <Button size='compact' onClick={() => setEditing(grant)}>
+                  <Button size='sm' onClick={() => setEditing(grant)}>
                     Edit access
                   </Button>
                   <ActionMenu

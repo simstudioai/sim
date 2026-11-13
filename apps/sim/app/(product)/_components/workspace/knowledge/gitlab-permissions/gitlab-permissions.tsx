@@ -84,9 +84,8 @@ export function GitLabPermissionUploads({ form, disabled }: GitLabPermissionsPro
             />
             <span className={styles.template}>
               <Button
-                variant='quiet'
-                size='compact'
-                icon='I049'
+                size='sm'
+                iconLeft='I049'
                 aria-label={`Download ${definition.title.toLowerCase()} template`}
                 onClick={() => downloadTemplate(kind)}
               >

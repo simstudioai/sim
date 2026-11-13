@@ -55,7 +55,7 @@ export function ProviderConnections({ source, data, href, update }: ProviderProp
   const labels = source.connectionLabels
   const total = data.connections.filter((item) => item.provider === source.id).length
   const addConnection = source.approved ? (
-    <Button size='compact' icon='I074' onClick={() => setAdding(true)}>
+    <Button size='sm' iconLeft='I074' onClick={() => setAdding(true)}>
       {labels.add}
     </Button>
   ) : undefined
@@ -323,7 +323,7 @@ export function ConnectionDetails({ source, connection, href, update }: DetailsP
       <SettingsSection title='Connection'>
         <SettingsRow label='Search' description={connection.paused ? 'Paused' : 'Active'}>
           <Button
-            size='compact'
+            size='sm'
             disabled={changed}
             onClick={() => patch({ paused: !connection.paused })}
           >
@@ -332,9 +332,8 @@ export function ConnectionDetails({ source, connection, href, update }: DetailsP
         </SettingsRow>
         <SettingsRow label='Remove connection' description='Disconnect this source from Sim Search'>
           <Button
-            variant='quiet'
-            destructive
-            size='compact'
+            variant='destructive'
+            size='sm'
             disabled={changed}
             onClick={() => setRemoving(true)}
           >

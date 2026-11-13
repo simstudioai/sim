@@ -12,7 +12,6 @@ import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 export const SESSION_HELP: ShellHelp = {
   documentationUrl: 'https://docs.sim.ai',
-  support: { email: 'help@sim.ai' },
   downloadUrl: 'https://www.sim.ai/api/desktop/update/download',
 }
 
@@ -39,7 +38,6 @@ export function useSessionShell(data: ShellData | null) {
       setPinned: (id, pinned) => setWorkspacePins((previous) => ({ ...previous, [id]: pinned })),
     },
     chats: {
-      removeLabel: 'Archive',
       setPinned: (id, pinned) => setChatPins((previous) => ({ ...previous, [id]: pinned })),
       rename: async (id, title) => changes.rename(id, title),
       remove: async (ids) => {

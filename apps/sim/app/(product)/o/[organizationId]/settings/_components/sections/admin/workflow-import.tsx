@@ -48,7 +48,7 @@ export function WorkflowImport({ importer, inputs, onChange, onImported }: Workf
           <ActionRow>
             <Button
               submit
-              size='compact'
+              size='sm'
               variant='primary'
               disabled={locked || !workflow.trim() || !target.trim()}
             >

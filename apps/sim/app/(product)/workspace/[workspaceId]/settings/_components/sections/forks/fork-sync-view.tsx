@@ -308,7 +308,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               label='Deleted references'
               description='Accept losing every reference deleted in the source.'
             >
-              <Button variant='secondary' size='compact' onClick={controller.dropAllDeletedRefs}>
+              <Button variant='outline' size='sm' onClick={controller.dropAllDeletedRefs}>
                 Drop all deleted
               </Button>
             </SettingsRow>
@@ -334,8 +334,8 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 {droppable &&
                   (ownsDrop ? (
                     <Button
-                      variant='secondary'
-                      size='compact'
+                      variant='outline'
+                      size='sm'
                       onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, true)}
                     >
                       {uses > 1 ? `Drop from ${uses} fields` : 'Drop'}
@@ -361,8 +361,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               >
                 {dropped && (
                   <Button
-                    variant='quiet'
-                    size='compact'
+                    size='sm'
                     onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
                   >
                     Undo

@@ -242,7 +242,7 @@ Every row runs on live data through `_lib/data/members.ts`. Proof quotes a test 
 | Partial invite failure retains only the failed addresses, with reasons | `invite-modal.tsx` | Done | "a partial invite failure" |
 | Invite's workspace picker and External membership | `invite-modal.tsx` | Legacy | Only offered from a workspace entry, and none exists on this surface |
 | Invite acceptance | `app/(site)/invite/[id]` | Legacy | Stays at `/invite` by decision |
-| My pending invitations | `pending-invitations/` | Unverified | No live check yet. The organization menu's View invitations, live data only, shown while invitations are pending; `_components/pending-invitations/` over `_lib/data/invitations.ts` with legacy's hooks and contract |
+| My pending invitations | `pending-invitations/` | Declined | The organization menu holds only the organization, Invite and Settings (`docs/platform-brief.md` L147); an invitation still opens from its email link, over the same accept and reject routes |
 | No-organization recovery and create organization | `no-organization-view.tsx` | Legacy | Unreachable here: the surface requires membership |
 
 ## Requests
@@ -312,7 +312,7 @@ The shell lane's rows, one per row of its audit. `shell.spec` is `scripts/platfo
 | Unsaved settings guard on links and sign out | `settings-navigation-guard.tsx`, `settings-guarded-link.tsx` | Unverified | No live check yet. `_lib/data/settings-guard`, `settings-leave-guard.tsx`, `requestLeave` |
 | Unsaved settings guard on browser back and forward | `use-settings-browser-navigation.ts` | Unverified | No live check yet. `_lib/data/settings-guard`, the same hook as legacy |
 | Branded metadata and whitelabel theme | `app/_shell/site-root-layout.tsx` | Unverified | No live check yet. The product root's `metadata` is `generateBrandedMetadata()` in `app/(product)/layout.tsx` |
-| Analytics and telemetry, including `docs_opened` and `slack_community_opened` | `app/_shell/site-root-layout.tsx`, `organization-sidebar.tsx` | Unverified | The product root mounts `AppAnalytics` (PostHog under hosted consent). The help menu sends both events through `onLinkOpened` in `_lib/data/shell-actions.ts`. No live check |
+| Analytics and telemetry, including `docs_opened` and `slack_community_opened` | `app/_shell/site-root-layout.tsx`, `organization-sidebar.tsx` | Unverified | The product root mounts `AppAnalytics` (PostHog under hosted consent). The help menu sends both events through `onDocumentationOpened` in `_lib/data/shell-actions.ts`. No live check |
 | Error and success toasts | `@sim/emcn` `toast` | Unverified | No live check yet. Foundation: `lib/toast/sink.ts`, `useToastNotices` |
 | A pending-request toast (browser or desktop source connect, OAuth popup) cancels on Cancel or on dismissal | `@sim/emcn` `toast` (`onUserDismiss`) | Unverified | The tray runs a toast's `onUserDismiss` after its action and on ×, as the legacy toaster did, so dismissing "Continue connecting in your browser" cancels the request instead of leaving Connect disabled until the 10-minute timeout. The desktop source-connect e2e suite drives the native cancellation through the site toaster its fixture now connects (`app/_shell/toast-sink`); no live check of the tray |
 | Collapse toggle | `organization-sidebar.tsx` | Done | "Mod+B collapses the sidebar" |
@@ -338,45 +338,46 @@ The shell lane's rows, one per row of its audit. `shell.spec` is `scripts/platfo
 | Org chip with logo or initial | `organization-header.tsx` | Unverified | No live check yet. `organization-menu.tsx` |
 | Collapsed chip as expand control | `organization-header.tsx` | Hidden | Product decision: the opener control does this, with no rail to hold a chip |
 | Member count | `organization-header.tsx` | Unverified | No live check yet. Existing `organization-menu.tsx` |
-| Change logo | `organization-header.tsx` | Unverified | No live check yet. `organization-menu.tsx`, admin only |
-| Rename inline | `organization-header.tsx` | Done | "an organization admin can rename", "a member sees no identity controls" |
+| Change logo | `organization-header.tsx` | Declined | Removed from the organization menu (`docs/platform-brief.md` L147); the logo upload route stays for a Settings entry |
+| Rename inline | `organization-header.tsx` | Declined | Removed from the organization menu (`docs/platform-brief.md` L147); `PUT /api/organizations/[id]` stays for a Settings entry, and the server still refuses a member ("a member is offered no Invite, and the server refuses a rename anyway") |
 | Settings entry | `organization-header.tsx` | Unverified | No live check yet. Existing `organization-menu.tsx` |
-| Invite entry | `organization-header.tsx` | Done | "a member sees no identity controls" |
+| Invite entry | `organization-header.tsx` | Done | "a member is offered no Invite, and the server refuses a rename anyway" |
 | Invite form | `invite-modal.tsx` | Unverified | No live check yet. `_components/invite-modal/invite-modal.tsx` |
 | Workspace list, pinned then by visits | `use-organization-workspaces.ts` | Done | "a workspace pins and renames" |
 | Record a visit when a workspace opens, so the list orders by it | `use-workspace-management.ts` | Unverified | No live check yet. `_lib/data/workspace-visit.tsx`, mounted by the live `workspace/[workspaceId]/layout.tsx`, records through `useRecordWorkspaceVisit` once the session is known and on every workspace switch, moving the workspace to the front of the cached list. `workspace-visit.test.tsx` renders it |
 | Workspace logo tile | `workspace-list.tsx` | Hidden | Design contract: workspace names are text-only |
-| No workspaces yet, silent while loading, retry on failure | `workspace-list.tsx` | Unverified | No live check yet. `section-status.tsx` |
-| See more and See less | `workspace-list.tsx` | Unverified | No live check yet. `workspaces-section.tsx` |
+| No workspaces yet, retry on failure | `workspace-list.tsx` | Unverified | No live check yet. `Section`'s empty line, which also stands while the list loads (`docs/platform-brief.md`: loading is the empty state), and `FailureNotice` with Retry |
+| See more and See less | `workspace-list.tsx` | Declined | Banned on sections: every row lists and the sidebar scrolls (`docs/platform-brief.md` L169) |
 | Switch workspace | `workspace-list.tsx` | Unverified | No live check yet: "creating a workspace opens it" enters a new workspace from its dialog, not from the list |
 | Row options and right click | `workspace-list.tsx` | Unverified | No live check yet. `workspaces-section.tsx` |
 | Open in new tab | `workspace-list.tsx` | Unverified | No live check yet. `row-links.ts` |
 | Rename | `workspace-list.tsx` | Done | "a workspace pins and renames". Admin only |
 | Pin and unpin | `workspace-list.tsx` | Done | "a workspace pins and renames" |
+| Leave a workspace | `workspace-list.tsx` | Declined | The workspace options are Pin, Rename, Copy link and Open in new tab (`docs/platform-brief.md` L185–187); `leave` stays in `ShellWorkspaceActions` over legacy's hook, for a workspace Settings entry |
 | New workspace button with disabled reason | `workspaces-section.tsx` | Unverified | No live check yet. `workspaces-section.tsx` |
 | Create workspace, then enter it | `create-workspace-modal.tsx` | Done | "creating a workspace opens it" |
 | Section open and closed | `sidebar-section.tsx` | Unverified | No live check yet. Existing `sidebar-layout.tsx` |
 | Sort workspaces | None | Hidden | See the Shell rows above |
 | Chats section visibility | `organization-sidebar.tsx` | Unverified | No live check yet. `chatsAvailable` from `mothershipAvailable`: whoever may use chat |
-| Chat list | `use-organization-chats.ts` | Done | "a chat renames and deletes" |
+| Chat list | `use-organization-chats.ts` | Done | "a chat renames and archives" |
 | Mode-aware link | `use-organization-chats.ts` | Done | "an assistant chat opens under Search" |
-| Status dot and pin glyph | `chats-section.tsx` | Unverified | No live check yet. `chatStatus` in `chats-section.tsx`, through Chip's `status` slot, which keeps it beside the always-shown row action on touch |
-| No chats yet, silent while loading, retry on failure | `chats-section.tsx` | Unverified | No live check yet. `section-status.tsx` |
-| Chat row options and right click | `use-organization-chat-actions.ts` | Done | "a chat renames and deletes" |
-| Shift multi-select, background click clears | `use-chat-selection.ts` | Unverified | No live check yet. Local to `chats-section.tsx` |
-| Rename a chat | `use-organization-chat-actions.ts` | Done | "a chat renames and deletes" |
+| Status dot and pin glyph | `chats-section.tsx` | Unverified | No live check yet. Button's `indicator`: loading, then unread, then pinned, and the options trigger replaces it on hover (`docs/platform-brief.md` L197) |
+| No chats yet, retry on failure | `chats-section.tsx` | Unverified | No live check yet. `Section`'s empty line, which also stands while the list loads, and `FailureNotice` with Retry |
+| Chat row options and right click | `use-organization-chat-actions.ts` | Done | "a chat renames and archives" |
+| Shift multi-select, background click clears | `use-chat-selection.ts` | Declined | The chat options are one chat's Pin, Rename, Mark unread, Copy link, Open in new tab and Archive (`docs/platform-brief.md` L189–195) |
+| Rename a chat | `use-organization-chat-actions.ts` | Done | "a chat renames and archives" |
 | Pin and unpin a chat | `use-organization-chat-actions.ts` | Done | "a chat pins and marks unread" |
 | Mark read and unread | `use-organization-chat-actions.ts` | Done | "a chat pins and marks unread" |
 | Open in new tab, copy link | `use-organization-chat-actions.ts` | Unverified | No live check yet. `row-links.ts` |
-| Delete one or many, partial failure, redirect if current | `use-organization-chat-actions.ts` | Done | "a chat renames and deletes" for one. Bulk and partial failure have no live check |
+| Archive a chat, redirect if current | `use-organization-chat-actions.ts` | Done | "a chat renames and archives". Always labelled Archive (`docs/platform-brief.md` L113): it soft-deletes into Recently deleted. Bulk removal is declined with multi-select |
 | Prefetch chat on hover | `chat-navigation-link.tsx` | Unverified | No live check yet. `_lib/data/chat-list.ts`, on pointer dwell only. Legacy also reads on focus and press |
 | Sort chats by name | None | Unverified | No live check yet. Platform only, session scoped, keeps pinned first |
 | Account chip | `sidebar-footer.tsx` | Unverified | No live check yet. `account-menu.tsx`. Empty until the profile arrives, with no skeleton |
 | Account menu Settings | `sidebar-footer.tsx` | Unverified | No live check yet. `account-menu.tsx` |
 | Sign out | `sidebar-footer.tsx`, `lib/auth/sign-out.ts` | Done | "sign out ends the session" |
 | Docs | `sidebar-footer.tsx` | Unverified | No live check yet. `help-menu.tsx`, `DOCS_URL`. Event: see analytics |
-| Join Slack | `sidebar-footer.tsx` | Unverified | No live check yet. `help-menu.tsx`. Event: see analytics |
-| Contact support form with images | `help-modal.tsx` | Unverified | No live check yet. `support-modal.tsx`, shared `lib/help/request.ts` |
+| Join Slack | `sidebar-footer.tsx` | Declined | Removed from Help (`docs/platform-brief.md` L205) |
+| Contact support form with images | `help-modal.tsx` | Declined | Removed from Help (`docs/platform-brief.md` L205); `/api/help` stays |
 | Minimum desktop version takeover | `app/_shell/desktop-update-gate.tsx` | Unverified | No live check yet. `_components/desktop-update-gate` on the product root over the shared `useDesktopUpdateGate`, which the site root's gate uses too |
 | Desktop update item | `sidebar-footer.tsx` | Unverified | No live check yet. `_lib/data/shell-actions.ts`. The help trigger keeps its glyph, without the legacy update indicator |
 | Download apps | Platform only | Unverified | No live check yet. Hosted and outside the desktop app |

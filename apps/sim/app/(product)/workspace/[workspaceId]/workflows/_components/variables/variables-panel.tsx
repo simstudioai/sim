@@ -1,7 +1,7 @@
 'use client'
 
 import { type KeyboardEvent, useId, useMemo, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
@@ -145,10 +145,10 @@ function VariableEntry({
       collapsed={collapsed}
       onToggle={onToggle}
       actions={
-        <IconButton
+        <Button
           label={`Delete ${variable.name || `variable ${index + 1}`}`}
-          icon='trash'
-          size='compact'
+          iconLeft='trash'
+          size='sm'
           disabled={readOnly}
           onClick={onRemove}
         />
@@ -271,11 +271,10 @@ export function VariablesPanel() {
         <h2 className={styles.title} data-type='T059'>
           Variables
         </h2>
-        <IconButton
+        <Button
           label='Add variable'
-          icon='I074'
-          size='compact'
-          tooltip
+          iconLeft='I074'
+          size='sm'
           disabled={readOnly || !activeWorkflowId}
           onClick={addVariable}
         />

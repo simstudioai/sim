@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { useSubBlockValue, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
@@ -151,10 +151,10 @@ export function SkillInput({
                   }
                   actions={
                     editable && (
-                      <IconButton
+                      <Button
                         label={`Remove ${skillName}`}
-                        icon='I105'
-                        size='compact'
+                        iconLeft='I105'
+                        size='sm'
                         onClick={() => removeSkill(stored.skillId)}
                       />
                     )

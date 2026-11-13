@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
@@ -230,7 +230,7 @@ export function TableFilter({ columns, filter, onChange }: TableFilterProps) {
         ))}
       </div>
       <div className={styles.actions}>
-        <Button variant='quiet' size='compact' icon='I074' onClick={handleAdd}>
+        <Button size='sm' iconLeft='I074' onClick={handleAdd}>
           Add filter
         </Button>
       </div>
@@ -298,8 +298,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
       ) : (
         <span className={styles.logical}>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             aria-label={`Joined by ${rule.logicalOperator}; switch to ${otherOperator}`}
             onClick={() => onToggleLogical(rule.id)}
           >
@@ -341,7 +340,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
         />
       )}
 
-      <IconButton label='Remove filter' icon='I105' onClick={() => onRemove(rule.id)} />
+      <Button label='Remove filter' iconLeft='I105' onClick={() => onRemove(rule.id)} />
     </div>
   )
 })

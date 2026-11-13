@@ -19,7 +19,7 @@ export function openInNewTabAction(href: string): MenuAction {
   return {
     id: 'open-new-tab',
     label: 'Open in new tab',
-    icon: 'I037',
+    icon: 'I030',
     onSelect: () => openLinkInNewTab(href),
   }
 }

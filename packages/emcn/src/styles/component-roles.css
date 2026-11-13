@@ -83,21 +83,17 @@
 
 [data-emcn] [data-scroll-axis] {
   --fade-direction: to bottom;
-  --fade-start: linear-gradient(
-    var(--fade-direction),
-    transparent,
-    black var(--spacing-overflow-fade)
-  );
+  --fade-start: linear-gradient(var(--fade-direction), transparent, black var(--fade-size));
   --fade-end: linear-gradient(
     var(--fade-direction),
-    black calc(100% - var(--spacing-overflow-fade)),
+    black calc(100% - var(--fade-size)),
     transparent
   );
   --fade-both: linear-gradient(
     var(--fade-direction),
     transparent,
-    black var(--spacing-overflow-fade),
-    black calc(100% - var(--spacing-overflow-fade)),
+    black var(--fade-size),
+    black calc(100% - var(--fade-size)),
     transparent
   );
 }
@@ -161,14 +157,14 @@
     to bottom,
     black var(--ui-table-head),
     transparent var(--ui-table-head),
-    black calc(var(--ui-table-head) + var(--spacing-overflow-fade))
+    black calc(var(--ui-table-head) + var(--fade-size))
   );
   --fade-both: linear-gradient(
     to bottom,
     black var(--ui-table-head),
     transparent var(--ui-table-head),
-    black calc(var(--ui-table-head) + var(--spacing-overflow-fade)),
-    black calc(100% - var(--spacing-overflow-fade)),
+    black calc(var(--ui-table-head) + var(--fade-size)),
+    black calc(100% - var(--fade-size)),
     transparent
   );
 }

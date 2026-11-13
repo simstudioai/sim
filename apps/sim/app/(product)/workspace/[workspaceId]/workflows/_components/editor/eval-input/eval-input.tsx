@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
 import { generateId } from '@sim/utils/id'
 import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
@@ -120,19 +120,17 @@ export function EvalInput({
               actions={
                 !isPreview && (
                   <>
-                    <IconButton
+                    <Button
                       label='Add metric'
-                      icon='I074'
-                      size='compact'
-                      tooltip
+                      iconLeft='I074'
+                      size='sm'
                       disabled={disabled}
                       onClick={addMetric}
                     />
-                    <IconButton
+                    <Button
                       label='Delete metric'
-                      icon='I105'
-                      size='compact'
-                      tooltip
+                      iconLeft='I105'
+                      size='sm'
                       disabled={disabled || metrics.length === 1}
                       onClick={() => removeMetric(metric.id)}
                     />

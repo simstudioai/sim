@@ -140,11 +140,7 @@ export function StructuredValueDiff({ before, after, config, label }: Structured
         </tbody>
       </table>
       {visibleCount < rows.length && (
-        <Button
-          variant='quiet'
-          size='compact'
-          onClick={() => setVisibleCount((count) => count + ROWS_PER_PAGE)}
-        >
+        <Button size='sm' onClick={() => setVisibleCount((count) => count + ROWS_PER_PAGE)}>
           Show more rows
         </Button>
       )}

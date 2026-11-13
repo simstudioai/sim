@@ -278,8 +278,7 @@ export function CustomToolModal({
           isEditing && toolId
             ? {
                 label: 'Delete',
-                variant: 'quiet',
-                destructive: true,
+                variant: 'destructive',
                 onClick: () => setConfirmingDelete(true),
               }
             : undefined

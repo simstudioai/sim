@@ -115,20 +115,19 @@ export function ResourceDetails({
               <>
                 {resource && (
                   <Button
-                    size='compact'
-                    variant='quiet'
-                    destructive
+                    variant='destructive'
+                    size='sm'
                     onClick={() => setDeleting(true)}
                   >{`Delete ${noun}`}</Button>
                 )}
                 {editor.dirty && (
-                  <Button size='compact' variant='quiet' onClick={discard}>
+                  <Button size='sm' onClick={discard}>
                     Cancel
                   </Button>
                 )}
                 <Button
-                  size='compact'
-                  variant={resource ? 'quiet' : 'primary'}
+                  size='sm'
+                  variant={resource ? 'default' : 'primary'}
                   submit
                   disabled={Boolean(resource && !editor.dirty)}
                 >

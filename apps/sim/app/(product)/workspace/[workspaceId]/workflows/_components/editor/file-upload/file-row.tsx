@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { Spinner } from '@sim/emcn/status'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-upload.module.css'
@@ -66,10 +66,10 @@ export function FileRow({
               <Spinner />
             </span>
           ) : (
-            <IconButton
+            <Button
               label={`Remove ${name}`}
-              icon='I105'
-              size='compact'
+              iconLeft='I105'
+              size='sm'
               disabled={removeDisabled}
               onClick={onRemove}
             />

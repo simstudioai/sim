@@ -105,8 +105,8 @@ export function ModelFallbackList({
       action={
         readOnly ? undefined : (
           <Button
-            size='compact'
-            icon='I074'
+            size='sm'
+            iconLeft='I074'
             disabled={rows.length >= MAX_FALLBACK_MODELS}
             disabledReason={`Up to ${MAX_FALLBACK_MODELS} fallback models`}
             onClick={() => write((current) => addFallbackRow(current, generateShortId()))}

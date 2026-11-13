@@ -7,7 +7,6 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
-import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type Nullable, useQueryStates } from 'nuqs'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
@@ -314,7 +313,6 @@ export function IntegrationCenter({
             <ActionMenu
               label='Sort integrations'
               icon='I050'
-              tooltip
               actions={[
                 {
                   id: 'asc',
@@ -332,20 +330,15 @@ export function IntegrationCenter({
             />
             {live?.actions}
             {current === 'credentials' && !library && createCredentialHref && (
-              <Button
-                variant='secondary'
-                size='compact'
-                icon='I074'
-                render={<Link href={createCredentialHref} />}
-              >
+              <Button variant='outline' size='sm' iconLeft='I074' href={createCredentialHref}>
                 Create credential
               </Button>
             )}
             {current !== 'apps' && library && (
               <Button
-                variant='secondary'
-                size='compact'
-                icon='I074'
+                variant='outline'
+                size='sm'
+                iconLeft='I074'
                 onClick={() => {
                   if (current === 'credentials') setCreating('credential')
                   else

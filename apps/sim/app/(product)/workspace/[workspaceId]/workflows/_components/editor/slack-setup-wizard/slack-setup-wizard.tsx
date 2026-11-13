@@ -73,9 +73,9 @@ export function SlackSetupWizard({
   return (
     <>
       <Button
-        variant='secondary'
-        size='compact'
-        trailingIcon='I032'
+        variant='outline'
+        size='sm'
+        iconRight='I032'
         disabled={controlsDisabled}
         onClick={() => setOpen(true)}
       >
@@ -190,23 +190,15 @@ function WizardModal({
               <div className={styles.actions}>
                 {canCreate ? (
                   <Button
-                    variant='secondary'
-                    size='compact'
-                    trailingIcon='I030'
-                    render={
-                      <a
-                        href={buildSlackAppCreationUrl(manifestJson)}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                      >
-                        Create Slack app
-                      </a>
-                    }
+                    variant='outline'
+                    size='sm'
+                    iconRight='I030'
+                    href={buildSlackAppCreationUrl(manifestJson)}
                   >
                     Create Slack app
                   </Button>
                 ) : (
-                  <Button variant='secondary' size='compact' trailingIcon='I030' disabled>
+                  <Button variant='outline' size='sm' iconRight='I030' disabled>
                     Create Slack app
                   </Button>
                 )}

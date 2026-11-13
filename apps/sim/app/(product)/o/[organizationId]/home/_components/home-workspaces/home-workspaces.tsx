@@ -66,8 +66,7 @@ export function HomeWorkspaces({ state, asOf, onRetry }: HomeWorkspacesProps) {
             {state.items.length > PAGE_SIZE && (
               <span className={styles.more}>
                 <Button
-                  variant='quiet'
-                  size='compact'
+                  size='sm'
                   onClick={() =>
                     setVisibleCount(
                       state.items.length > visibleCount ? visibleCount + PAGE_SIZE : PAGE_SIZE

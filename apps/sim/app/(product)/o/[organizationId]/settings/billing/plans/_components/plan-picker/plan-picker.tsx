@@ -76,7 +76,7 @@ function Plans({ header, billingHref, host }: PlansProps) {
           action={
             picker.unavailable.retry && (
               <Button
-                variant='secondary'
+                variant='outline'
                 disabled={picker.unavailable.retry.pending}
                 onClick={picker.unavailable.retry.run}
               >
@@ -117,8 +117,8 @@ function Plans({ header, billingHref, host }: PlansProps) {
               >
                 {plan.current && <StatusTag label='Your plan' />}
                 <Button
-                  size='compact'
-                  variant={plan.cta.primary ? 'primary' : 'secondary'}
+                  size='sm'
+                  variant={plan.cta.primary ? 'primary' : 'outline'}
                   disabled={plan.cta.disabled}
                   onClick={plan.cta.onClick}
                   aria-label={`${plan.cta.label}: ${plan.name}`}
@@ -131,7 +131,7 @@ function Plans({ header, billingHref, host }: PlansProps) {
             </SettingsSection>
           ))}
           <div>
-            <Button variant='quiet' size='compact' onClick={() => setComparing((open) => !open)}>
+            <Button size='sm' onClick={() => setComparing((open) => !open)}>
               {comparing ? 'Hide all features' : 'Show all features'}
             </Button>
           </div>

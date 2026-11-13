@@ -35,7 +35,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
   const searching = search.trim().length > 0
   const requestConnections = (
     <Button
-      size='compact'
+      size='sm'
       onClick={() => {
         setRecipients([])
         setInvite(true)

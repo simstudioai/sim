@@ -100,7 +100,7 @@ export function AddMembersModal({
             onValueChange={setSearch}
           />
           <ActionRow>
-            <Button size='compact' onClick={toggleAll}>
+            <Button size='sm' onClick={toggleAll}>
               {allFilteredSelected ? 'Deselect all' : 'Select all'}
             </Button>
           </ActionRow>

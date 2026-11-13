@@ -22,7 +22,7 @@ function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
   const restore = useRestoreChat(organizationId)
   return (
     <SettingsRow label={chat.name} description={chat.deleted} leading={<Icon name='I073' />}>
-      <Button size='compact' disabled={restore.pending} onClick={() => restore.run(chat.id)}>
+      <Button size='sm' disabled={restore.pending} onClick={() => restore.run(chat.id)}>
         {restore.pending ? 'Restoring…' : 'Restore'}
       </Button>
     </SettingsRow>

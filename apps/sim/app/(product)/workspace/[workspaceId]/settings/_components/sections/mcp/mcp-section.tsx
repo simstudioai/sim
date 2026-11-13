@@ -266,7 +266,7 @@ export default function McpSection({ workspaceId }: WorkspaceSettingsSectionProp
   const query = search.trim().toLowerCase()
   const filtered = servers.filter((server) => server.name.toLowerCase().includes(query))
   const addServer = canEdit ? (
-    <Button size='compact' icon='I074' onClick={() => setAdding(true)}>
+    <Button size='sm' iconLeft='I074' onClick={() => setAdding(true)}>
       Add server
     </Button>
   ) : undefined

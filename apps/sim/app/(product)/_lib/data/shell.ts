@@ -27,7 +27,6 @@ import {
 } from '@/hooks/queries/workspace'
 
 /** The legacy sidebar's page size for its Workspaces section, which the Chats section shares. */
-const SIDEBAR_PAGE_SIZE = 5
 
 /** A workspace opens in the zone, on the page its live data serves first. */
 const liveWorkspaceHome = (workspaceId: string) => workspaceHomePath(workspaceId, 'live')
@@ -138,8 +137,6 @@ export function useShellData(navigation: ShellNavigation): LiveShell {
       unbacked: ['inbox'],
       status: { workspaces: workspacesStatus, chats: chatsStatus, profile: profileStatus },
       workspaceCreation: toWorkspaceCreation(policy),
-      workspacePageSize: SIDEBAR_PAGE_SIZE,
-      chatPageSize: SIDEBAR_PAGE_SIZE,
       chatsAvailable,
       surface: organization,
       destinations: navigation.destinations,

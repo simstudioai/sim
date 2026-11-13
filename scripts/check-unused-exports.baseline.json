@@ -475,7 +475,6 @@
   "apps/sim/hooks/queries/inbox.ts#InboxTasksResponse",
   "apps/sim/hooks/queries/inbox.ts#inboxKeys",
   "apps/sim/hooks/queries/invitations.ts#INVITATION_DETAILS_STALE_TIME",
-  "apps/sim/hooks/queries/invitations.ts#MY_INVITATIONS_STALE_TIME",
   "apps/sim/hooks/queries/invitations.ts#WORKSPACE_INVITATION_LIST_STALE_TIME",
   "apps/sim/hooks/queries/kb/connectors.ts#CONNECTOR_DETAIL_STALE_TIME",
   "apps/sim/hooks/queries/kb/connectors.ts#CONNECTOR_DOCUMENT_LIST_STALE_TIME",

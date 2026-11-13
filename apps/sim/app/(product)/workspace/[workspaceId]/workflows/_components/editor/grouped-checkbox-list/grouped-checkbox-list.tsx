@@ -86,15 +86,14 @@ export function GroupedCheckboxList({
   return (
     <>
       <Button
-        variant='secondary'
-        size='compact'
-        icon='I050'
-        count={noneSelected ? undefined : selectedValues.length}
+        variant='outline'
+        size='sm'
+        iconLeft='I050'
         aria-label={`Configure PII types, ${summary.toLowerCase()}`}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        Configure PII types
+        {noneSelected ? 'Configure PII types' : `Configure PII types ${selectedValues.length}`}
       </Button>
       <Modal open={open} onOpenChange={setOpen} title='Select PII types to detect'>
         <div className={styles.body}>
@@ -109,13 +108,11 @@ export function GroupedCheckboxList({
               }}
             />
             <Button
-              variant='quiet'
-              size='compact'
-              count={noneSelected ? undefined : selectedValues.length}
+              size='sm'
               disabled={!editable || noneSelected}
               onClick={() => setStoreValue([])}
             >
-              Clear
+              {noneSelected ? 'Clear' : `Clear ${selectedValues.length}`}
             </Button>
           </div>
           {groupedOptions.map(([groupName, groupOptions]) => (

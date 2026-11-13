@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { ActionMenu, type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
@@ -176,7 +176,7 @@ export const OutputPanel = memo(function OutputPanel({
       <div className={styles.header} onClick={toggleFromHeader(onToggleExpanded)}>
         <div className={styles.tabs} role='tablist' aria-label='Block data'>
           {isMobile && (
-            <IconButton label='Back to logs' icon='I093' size='compact' onClick={onBackToLogs} />
+            <Button label='Back to logs' iconLeft='I093' size='sm' onClick={onBackToLogs} />
           )}
           <ControlRow
             label='Output'
@@ -204,42 +204,33 @@ export const OutputPanel = memo(function OutputPanel({
           )}
         </div>
         <div className={styles.actions}>
-          <IconButton
+          <Button
             label={isSearchActive ? 'Close search' : 'Search in output'}
-            icon={isSearchActive ? 'I105' : 'I089'}
-            size='compact'
-            tooltip
+            iconLeft={isSearchActive ? 'I105' : 'I089'}
+            size='sm'
             onClick={isSearchActive ? closeSearch : activateSearch}
           />
-          <IconButton
+          <Button
             label={copied ? 'Copied' : 'Copy output'}
-            icon={copied ? 'I072' : 'I006'}
-            size='compact'
-            tooltip
+            iconLeft={copied ? 'I072' : 'I006'}
+            size='sm'
             onClick={copyAll}
           />
           {hasEntries && !isMobile && (
             <>
-              <IconButton
+              <Button
                 label='Export console CSV'
-                icon='I049'
-                size='compact'
-                tooltip
+                iconLeft='I049'
+                size='sm'
                 onClick={onExportConsole}
               />
-              <IconButton
-                label={clearLabel}
-                icon='trash'
-                size='compact'
-                tooltip
-                onClick={onClearConsole}
-              />
+              <Button label={clearLabel} iconLeft='trash' size='sm' onClick={onClearConsole} />
             </>
           )}
           <ActionMenu
             label='Terminal options'
             icon='I108'
-            triggerSize='compact'
+            triggerSize='sm'
             align='end'
             actions={options}
           />

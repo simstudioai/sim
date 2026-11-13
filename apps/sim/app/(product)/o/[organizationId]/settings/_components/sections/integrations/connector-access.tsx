@@ -7,7 +7,6 @@ import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { getErrorMessage } from '@sim/utils/errors'
-import Link from 'next/link'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   type ConnectorAccessMode,
@@ -111,13 +110,9 @@ export function ConnectorAccess({
         ) : accountsQuery.isSuccess && !access.configured && scope.kind === 'organization' ? (
           <div>
             <Button
-              size='compact'
-              render={
-                <Link
-                  href={surfaceHref(surface, '/settings/search-slack')}
-                  onClick={onSetupNavigate}
-                />
-              }
+              size='sm'
+              href={surfaceHref(surface, '/settings/search-slack')}
+              onClick={onSetupNavigate}
             >
               Set up Slack
             </Button>

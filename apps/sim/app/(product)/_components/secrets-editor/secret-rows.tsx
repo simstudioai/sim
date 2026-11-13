@@ -332,10 +332,10 @@ export function SecretRows({
           message='Your edits are still here and have not been saved. Keep them to save over the newer version, or use the latest and lose them.'
           action={
             <>
-              <Button size='compact' onClick={secrets.keepMine}>
+              <Button size='sm' onClick={secrets.keepMine}>
                 Keep my edits
               </Button>
-              <Button size='compact' variant='quiet' onClick={resetToSaved}>
+              <Button size='sm' onClick={resetToSaved}>
                 Use the latest
               </Button>
             </>
@@ -368,8 +368,8 @@ export function SecretRows({
                 title: scope.noun ? `No ${scope.noun} secrets yet` : 'No secrets yet',
                 action: canCreate ? (
                   <Button
-                    size='compact'
-                    icon='I074'
+                    size='sm'
+                    iconLeft='I074'
                     onClick={() => setAdding((current) => new Set(current).add(scopeIndex))}
                   >
                     Add secret

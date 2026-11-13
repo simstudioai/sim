@@ -81,7 +81,7 @@ function ClientSecretField({
           autoComplete='off'
         />
         <ActionRow>
-          <Button size='compact' onClick={onReplace}>
+          <Button size='sm' onClick={onReplace}>
             Replace
           </Button>
         </ActionRow>
@@ -101,7 +101,7 @@ function ClientSecretField({
       />
       {hasStoredSecret && (
         <ActionRow>
-          <Button size='compact' onClick={onKeepSaved}>
+          <Button size='sm' onClick={onKeepSaved}>
             Keep saved
           </Button>
         </ActionRow>

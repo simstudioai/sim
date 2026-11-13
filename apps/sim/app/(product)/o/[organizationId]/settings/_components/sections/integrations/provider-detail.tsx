@@ -8,7 +8,6 @@ import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { getErrorMessage } from '@sim/utils/errors'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -132,12 +131,12 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
               (needsSlackSetup || access.admin || (typeMeta.appInstallation && access.members)) && (
                 <Button
                   variant='primary'
-                  size='compact'
-                  icon='I074'
+                  size='sm'
+                  iconLeft='I074'
                   disabled={
                     pending || (typeMeta.slackApp && (accounts.isPending || accounts.isError))
                   }
-                  render={needsSlackSetup ? <Link href={slackHref} /> : undefined}
+                  href={needsSlackSetup ? slackHref : undefined}
                   onClick={needsSlackSetup ? undefined : startSource}
                 >
                   {needsSlackSetup
@@ -155,7 +154,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
                 <span>
                   <Button
                     variant='primary'
-                    size='compact'
+                    size='sm'
                     disabled={pending || (!access.admin && !access.members)}
                     onClick={() => router.push(sourcesHref)}
                   >
@@ -166,9 +165,8 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
             )}
             {canRemoveSlackSetup && (
               <Button
-                variant='quiet'
-                destructive
-                size='compact'
+                variant='destructive'
+                size='sm'
                 disabled={accounts.isFetching}
                 onClick={() => {
                   connections.resetSlackRemoval()
@@ -253,7 +251,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
             {sources.hasNextPage && !sources.isFetchNextPageError && (
               <ActionRow>
                 <Button
-                  size='compact'
+                  size='sm'
                   disabled={sources.isFetchingNextPage}
                   onClick={() => void sources.fetchNextPage()}
                 >

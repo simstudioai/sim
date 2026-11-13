@@ -197,7 +197,7 @@ function RetentionPolicies({ data, workspaces, onOpen, onCreate }: RetentionPoli
         label='Workspace override'
         description='Set a different policy for some workspaces'
       >
-        <Button icon='I074' disabled={!hasFreeWorkspace} onClick={onCreate}>
+        <Button iconLeft='I074' disabled={!hasFreeWorkspace} onClick={onCreate}>
           Add override
         </Button>
       </SettingsRow>

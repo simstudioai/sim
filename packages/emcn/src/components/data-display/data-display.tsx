@@ -3,7 +3,7 @@
 import { type CSSProperties, memo, type ReactNode, type Ref, useCallback, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import Link from 'next/link'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import { Checkbox } from '#emcn/components/checkbox/checkbox'
 import styles from '#emcn/components/data-display/data-display.module.css'
 import { Icon } from '#emcn/components/icon/icon'
@@ -28,7 +28,7 @@ export function MetricGroup({ metrics }: MetricGroupProps) {
               {label}
               {description && (
                 <Tooltip label={description}>
-                  <IconButton icon='I047' label={`About ${label.toLowerCase()}`} size='inline' />
+                  <Button iconLeft='I047' label={`About ${label.toLowerCase()}`} size='sm' />
                 </Tooltip>
               )}
             </dt>

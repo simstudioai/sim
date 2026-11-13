@@ -11,7 +11,6 @@ import { SearchField } from '@sim/emcn/search-field'
 import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
-import Link from 'next/link'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -154,16 +153,13 @@ export default function TeammatesSection({ workspaceId }: WorkspaceSettingsSecti
    */
   const inviteControl =
     isInvitationsDisabled && billingEnabled && inviteDisabledReason ? (
-      <Button
-        size='compact'
-        render={<Link href={hrefFor(surfaceHref(scope, '/settings/billing/plans?reason=seats'))} />}
-      >
+      <Button size='sm' href={hrefFor(surfaceHref(scope, '/settings/billing/plans?reason=seats'))}>
         View plans
       </Button>
     ) : (
       <Button
-        size='compact'
-        icon='I074'
+        size='sm'
+        iconLeft='I074'
         disabled={isInvitationsDisabled}
         disabledReason={inviteDisabledReason ?? 'Invitations are turned off for this workspace'}
         onClick={() => setInviting(true)}

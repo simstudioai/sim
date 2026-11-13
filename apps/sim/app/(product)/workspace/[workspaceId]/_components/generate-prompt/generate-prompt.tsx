@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import styles from '@/app/(product)/workspace/[workspaceId]/_components/generate-prompt/generate-prompt.module.css'
 
 interface GeneratePromptProps {
@@ -38,8 +38,7 @@ export function GeneratePrompt({
   if (!active)
     return (
       <Button
-        variant='quiet'
-        size='compact'
+        size='sm'
         disabled={busy}
         onClick={() => {
           setActive(true)
@@ -81,11 +80,11 @@ export function GeneratePrompt({
           }
         }}
       />
-      <IconButton
+      <Button
         label='Generate'
-        icon='I023'
-        size='compact'
-        variant='solid'
+        iconLeft='I023'
+        size='sm'
+        variant='primary'
         disabled={!prompt.trim() || isStreaming}
         onClick={submit}
       />

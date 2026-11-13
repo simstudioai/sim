@@ -4,7 +4,6 @@ import { Button } from '@sim/emcn/button'
 import { DataTable } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
   BLOCK_NAMES,
@@ -88,22 +87,16 @@ export function SecretUsage({ workspaceId, secretName, scope }: SecretUsageProps
         action: entry.lastExecutionId ? (
           entry.lastExecutionAvailable ? (
             <Button
-              size='compact'
-              variant='quiet'
-              render={
-                <Link
-                  href={hrefFor(
-                    workspacePath(workspaceId, `logs/${encodeURIComponent(entry.lastExecutionId)}`)
-                  )}
-                />
-              }
+              size='sm'
+              href={hrefFor(
+                workspacePath(workspaceId, `logs/${encodeURIComponent(entry.lastExecutionId)}`)
+              )}
             >
               View log
             </Button>
           ) : (
             <Button
-              size='compact'
-              variant='quiet'
+              size='sm'
               disabled
               disabledReason='This run’s log is past your workspace’s retention window'
             >

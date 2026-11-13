@@ -65,8 +65,8 @@ export function ComputerUseActivity({
           }
         >
           <Button
-            size='compact'
-            icon='I035'
+            size='sm'
+            iconLeft='I035'
             onClick={() =>
               void getDesktopBridge()
                 ?.computerUse?.cancel()
@@ -137,7 +137,7 @@ export function ComputerUseSettings({ enabled, computerUse }: ComputerUseSetting
               <StatusTag label='Allowed' intent='success' />
             ) : (
               <Button
-                size='compact'
+                size='sm'
                 aria-label={`Open System Settings for ${permission.label}`}
                 disabled={pending || !status?.enabled}
                 onClick={() =>
@@ -162,7 +162,7 @@ export function ComputerUseSettings({ enabled, computerUse }: ComputerUseSetting
           {approved.map((app) => (
             <SettingsRow key={app.bundleId} label={app.displayName} description={app.bundleId}>
               <Button
-                size='compact'
+                size='sm'
                 disabled={revoke.isPending}
                 onClick={() =>
                   revoke.mutate(app.bundleId, {

@@ -1,6 +1,5 @@
 import { Button } from '@sim/emcn/button'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
-import Link from 'next/link'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -76,10 +75,7 @@ export default function GeneralSection({ organization, query, fixture }: Setting
           label='Privacy settings'
           description='Control what Sim collects about how you use it'
         >
-          <Button
-            size='compact'
-            render={<Link href={generalHref(organization, query, 'privacy')} />}
-          >
+          <Button size='sm' href={generalHref(organization, query, 'privacy')}>
             Manage
           </Button>
         </SettingsRow>

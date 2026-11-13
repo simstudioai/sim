@@ -186,7 +186,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
         }
       >
         <Button
-          size='compact'
+          size='sm'
           disabled={!canViewUsage}
           disabledReason={
             isPersonal
@@ -198,7 +198,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
           See usage
         </Button>
         {isWorkspaceSecretAdmin && (
-          <Button size='compact' onClick={() => setSharing(true)}>
+          <Button size='sm' onClick={() => setSharing(true)}>
             Share
           </Button>
         )}

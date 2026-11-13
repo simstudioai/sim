@@ -119,7 +119,7 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
     <>
       {workspace && (
         <div className={styles.toolbar}>
-          <Button variant='quiet' icon='I093' onClick={toAllWorkspaces}>
+          <Button iconLeft='I093' onClick={toAllWorkspaces}>
             All workspaces
           </Button>
           <span data-type='T067'>{summary.workspaceName ?? 'Workspace activity'}</span>

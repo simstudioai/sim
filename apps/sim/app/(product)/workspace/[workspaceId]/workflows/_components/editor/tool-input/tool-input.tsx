@@ -1,7 +1,7 @@
 'use client'
 
 import { type DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { workspacePath } from '@/lib/navigation/paths'
@@ -1120,10 +1120,10 @@ export const ToolInput = memo(function ToolInput({
             ).length
           : 0
         const removeButton = (
-          <IconButton
+          <Button
             label='Remove tool'
-            icon='I105'
-            size='compact'
+            iconLeft='I105'
+            size='sm'
             disabled={isPreview || disabled}
             onClick={(event) => {
               event.stopPropagation()
@@ -1234,10 +1234,10 @@ export const ToolInput = memo(function ToolInput({
             actions={
               <>
                 {isCustomTool && hasToolBody && (
-                  <IconButton
+                  <Button
                     label='Edit custom tool'
-                    icon='I036'
-                    size='compact'
+                    iconLeft='I036'
+                    size='sm'
                     onClick={(event) => {
                       event.stopPropagation()
                       handleEditCustomTool(toolIndex)

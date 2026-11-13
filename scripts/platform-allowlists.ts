@@ -34,22 +34,12 @@ const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
     'An avatar set in a line of text; a frozen EMCN variant its design owner keeps without a Paper key',
   'Avatar.size=row':
     "A row's leading avatar; a frozen EMCN variant its design owner keeps without a Paper key",
-  'IconButton.size=inline':
-    'An action inside a line of text; a frozen EMCN variant its design owner keeps without a Paper key',
-  'IconButton.size=row':
-    "A ControlRow's trailing action; a frozen EMCN variant its design owner keeps without a Paper key",
-  'CopyButton.size=small':
-    'The standalone copy action; a frozen EMCN variant its design owner keeps without a Paper key',
-  'CopyButton.size=compact':
-    "A field's trailing copy action; a frozen EMCN variant its design owner keeps without a Paper key",
   'SearchField.variant=quiet':
     'The borderless toolbar search with its focus underline; a frozen EMCN variant its design owner keeps without a Paper key',
   'TextArea.defaultSize=regular':
     'The 76px default textarea; a frozen EMCN variant its design owner keeps without a Paper key',
   'TextArea.defaultSize=large':
     'The 240px skill instruction editor; a frozen EMCN variant its design owner keeps without a Paper key',
-  'Disclosure.variant=navigation':
-    "A navigation group's disclosure; a frozen EMCN variant its design owner keeps without a Paper key",
   'MultiSelect.variant=field':
     'The labelled form picker; a frozen EMCN variant its design owner keeps without a Paper key',
   'MultiSelect.variant=text':
@@ -370,7 +360,6 @@ const seamHelpers: ReasonedAllowlist = {
     'stores/in-flight-uploads/store',
     'lib/uploads/utils/file-size',
     'lib/uploads/client/download',
-    'lib/uploads/client/logo-file',
   ]),
   ...granted(
     'The chat hook and the pure modules around it, which the Platform drives rather than forks',
@@ -498,7 +487,6 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/branding',
       'lib/favicon/url',
       'lib/help-links',
-      'lib/help/request',
       'lib/invitations/error-messages',
       'lib/messaging/email/validation',
       'lib/navigation/paths',
@@ -1086,17 +1074,7 @@ const CONFIRM_OWNERS: ReasonedAllowlist = {
 }
 
 /** Views with a hand-built back button (`back-owner`), each held for its design owner. */
-const BACK_OWNERS: ReasonedAllowlist = {
-  ...granted(
-    "People's tab and header are hand-built for the design owner's pass (P8 people-frame)",
-    [
-      `${ORGANIZATION_ROUTES}people/_components/directory-sync/directory-sync-page.tsx`,
-      `${ORGANIZATION_ROUTES}people/_components/person/person.tsx`,
-    ]
-  ),
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/usage/activity.tsx`]:
-    "Usage's workspace drill-in is held for the design owner's pass (P13)",
-}
+const BACK_OWNERS: ReasonedAllowlist = {}
 
 /**
  * Views with hand-built tabs (`tab-owner`). `ContentTabs` unmounts a hidden panel and lays out its
@@ -1111,8 +1089,6 @@ const TAB_OWNERS: ReasonedAllowlist = {
 
 /** Views with a hand-built `role='alert'` (`alert-owner`), where no EMCN owner fits the message. */
 const ALERT_OWNERS: ReasonedAllowlist = {
-  [`${PRODUCT_ROUTES}_components/organization-menu/organization-menu.tsx`]:
-    "The menu's inline rename Input names this message in its describedBy; a TextField would add a visible label row",
   [`${PRODUCT_ROUTES}_components/secrets-editor/secret-row.tsx`]:
     "A secret row's message spans the row's grid of bare Inputs, which have no error slot; InlineNotice cannot take that grid placement",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/_components/custom-tool-editor/custom-tool-editor.tsx`]:

@@ -345,8 +345,7 @@ function DeployDialog({
       : null
   const undeployAction: FooterStartAction = {
     label: isUndeploying ? 'Undeploying…' : 'Undeploy',
-    variant: 'quiet',
-    destructive: true,
+    variant: 'destructive',
     disabled: isUndeploying || isSubmitting,
     onClick: () => setUndeploying(true),
   }
@@ -385,7 +384,7 @@ function DeployDialog({
           confirmDisabled: createKeyDisabled,
           start: {
             label: 'Edit API info',
-            variant: 'quiet',
+            variant: 'default',
             onClick: () => setEditingApiInfo(true),
           },
           onConfirm: () => {
@@ -400,8 +399,7 @@ function DeployDialog({
           start: chat.chatExists
             ? {
                 label: 'Delete',
-                variant: 'quiet',
-                destructive: true,
+                variant: 'destructive',
                 disabled: chat.submitting,
                 onClick: () => chat.setConfirmingDelete(true),
               }
@@ -418,7 +416,7 @@ function DeployDialog({
           confirmDisabled: mcpTool.submitting || !mcpTool.canSave,
           start: {
             label: 'Manage',
-            variant: 'quiet',
+            variant: 'default',
             onClick: () =>
               navigateToSettings({
                 section: 'workflow-mcp-servers',

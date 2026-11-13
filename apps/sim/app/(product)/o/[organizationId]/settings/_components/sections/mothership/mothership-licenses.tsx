@@ -9,7 +9,6 @@ import { CopyField } from '@sim/emcn/field/value-fields'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import {
   ActionRow,
   FieldStack,
@@ -66,7 +65,7 @@ function LicenseForm({ generate }: LicenseFormProps) {
             hint='This sample appears once and cannot activate a deployment.'
           />
           <ActionRow>
-            <Button size='compact' onClick={() => setSample('')}>
+            <Button size='sm' onClick={() => setSample('')}>
               Done
             </Button>
           </ActionRow>
@@ -97,7 +96,7 @@ function LicenseForm({ generate }: LicenseFormProps) {
           <ActionRow>
             <Button
               variant='primary'
-              size='compact'
+              size='sm'
               disabled={!name || !approval}
               onClick={() => {
                 setSample(generate(draft))
@@ -130,10 +129,7 @@ export function MothershipLicenses({ env }: LicensesProps) {
             label='Enterprise license'
             description='Issue a license using the approved order reference'
           >
-            <Button
-              size='compact'
-              render={<Link href={licenseGeneratorHref(env)}>Generate license</Link>}
-            >
+            <Button size='sm' href={licenseGeneratorHref(env)}>
               Generate license
             </Button>
           </SettingsRow>

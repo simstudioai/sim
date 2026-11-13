@@ -1,5 +1,4 @@
 import { Button } from '@sim/emcn/button'
-import Link from 'next/link'
 
 interface ExternalLinkProps {
   href: string
@@ -9,11 +8,7 @@ interface ExternalLinkProps {
 export function ExternalLink({ href, children }: ExternalLinkProps) {
   return (
     <div>
-      <Button
-        variant='quiet'
-        size='compact'
-        render={<Link href={href} target='_blank' rel='noreferrer' />}
-      >
+      <Button size='sm' href={href}>
         {children}
       </Button>
     </div>

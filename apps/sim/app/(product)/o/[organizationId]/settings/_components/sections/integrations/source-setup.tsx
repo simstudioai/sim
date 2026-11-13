@@ -129,12 +129,12 @@ export function SourceSetupForm({
         {(form.canConnectOAuth || serviceAccount) && (
           <ActionRow>
             {form.canConnectOAuth && (
-              <Button size='compact' onClick={form.connectOAuth}>
+              <Button size='sm' onClick={form.connectOAuth}>
                 {`Connect ${connectorConfig.name} account`}
               </Button>
             )}
             {serviceAccount && (
-              <Button size='compact' onClick={() => form.setServiceAccountField('content')}>
+              <Button size='sm' onClick={() => form.setServiceAccountField('content')}>
                 {serviceAccount.label}
               </Button>
             )}
@@ -166,15 +166,7 @@ export function SourceSetupForm({
         title={form.modalTitle}
       >
         {form.docsUrl && (
-          <Button
-            variant='quiet'
-            size='compact'
-            render={
-              <a href={form.docsUrl} target='_blank' rel='noopener noreferrer'>
-                Setup guide
-              </a>
-            }
-          >
+          <Button size='sm' href={form.docsUrl}>
             Setup guide
           </Button>
         )}
@@ -273,10 +265,7 @@ export function SourceSetupForm({
                       />
                       {serviceAccount && (
                         <div>
-                          <Button
-                            size='compact'
-                            onClick={() => form.setServiceAccountField('browsing')}
-                          >
+                          <Button size='sm' onClick={() => form.setServiceAccountField('browsing')}>
                             {serviceAccount.label}
                           </Button>
                         </div>

@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { InlineNotice } from '@sim/emcn/status'
@@ -127,7 +127,7 @@ export function Conversation({
                   intent='danger'
                   message='This conversation could not load.'
                   action={
-                    <Button variant='muted' size='compact' onClick={() => window.location.reload()}>
+                    <Button size='sm' onClick={() => window.location.reload()}>
                       Reload
                     </Button>
                   }
@@ -150,9 +150,9 @@ export function Conversation({
           {earlier && (
             <div className={styles.jump}>
               <Tooltip label='Jump to latest'>
-                <IconButton
-                  variant='floating'
-                  icon='I102'
+                <Button
+                  variant='outline'
+                  iconLeft='I102'
                   label='Jump to latest'
                   onClick={() => viewport.current?.scrollTo({ top: viewport.current.scrollHeight })}
                 />

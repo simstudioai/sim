@@ -58,7 +58,7 @@ export function PasswordsView({ initialImportOpen, onBack }: PasswordsViewProps)
     <>
       <DetailHeader backLabel='Browser' onBack={onBack} title='Passwords' description={DESCRIPTION}>
         {canImport && (
-          <Button variant='primary' icon='I074' onClick={() => setImportOpen(true)}>
+          <Button variant='primary' iconLeft='I074' onClick={() => setImportOpen(true)}>
             Import
           </Button>
         )}
@@ -129,12 +129,7 @@ function PasswordList({ credentials, onOpen }: PasswordListProps) {
           label='Delete all passwords'
           description='Delete every saved password from this device'
         >
-          <Button
-            variant='quiet'
-            destructive
-            size='compact'
-            onClick={() => setConfirmingDeleteAll(true)}
-          >
+          <Button variant='destructive' size='sm' onClick={() => setConfirmingDeleteAll(true)}>
             Delete all
           </Button>
         </SettingsRow>

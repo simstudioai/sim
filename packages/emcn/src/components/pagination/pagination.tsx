@@ -24,23 +24,13 @@ export function Pagination({
 }: PaginationProps) {
   return (
     <nav className={styles.pagination} aria-label={label}>
-      <Button
-        variant='quiet'
-        size='compact'
-        disabled={disabled || page <= 1}
-        onClick={() => onPageChange(page - 1)}
-      >
+      <Button size='sm' disabled={disabled || page <= 1} onClick={() => onPageChange(page - 1)}>
         Previous
       </Button>
       <span className={styles.position} data-type='T060' aria-live='polite'>
         {pageCount === undefined ? `Page ${page}` : `Page ${page} of ${pageCount}`}
       </span>
-      <Button
-        variant='quiet'
-        size='compact'
-        disabled={disabled || !hasNext}
-        onClick={() => onPageChange(page + 1)}
-      >
+      <Button size='sm' disabled={disabled || !hasNext} onClick={() => onPageChange(page + 1)}>
         Next
       </Button>
     </nav>

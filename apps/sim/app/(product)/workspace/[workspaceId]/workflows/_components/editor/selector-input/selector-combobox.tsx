@@ -1,7 +1,7 @@
 'use client'
 
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { type SubBlockConfig, useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
@@ -267,10 +267,10 @@ export function SelectorCombobox({
                   expanded={false}
                   actions={
                     interactive && (
-                      <IconButton
+                      <Button
                         label={`Remove ${selectedLabels[id]}`}
-                        icon='I105'
-                        size='compact'
+                        iconLeft='I105'
+                        size='sm'
                         onClick={() =>
                           setStoreValue(selectedValues.filter((value) => value !== id))
                         }
@@ -312,12 +312,7 @@ export function SelectorCombobox({
         />
       </span>
       {activeValue && interactive && (
-        <IconButton
-          label='Clear selection'
-          icon='I105'
-          size='row'
-          onClick={() => setStoreValue(null)}
-        />
+        <Button label='Clear selection' iconLeft='I105' onClick={() => setStoreValue(null)} />
       )}
     </div>
   )

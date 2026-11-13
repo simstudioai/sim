@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { SearchField } from '@sim/emcn/search-field'
 import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
@@ -54,9 +54,15 @@ export function SettingsNavigation({ section = 'general', groups = [] }: Setting
           {label}
         </h2>
         {items.map((entry) => (
-          <Chip key={entry.key} selected={entry.selected} href={entry.href} icon={entry.icon}>
+          <Button
+            width='full'
+            key={entry.key}
+            selected={entry.selected}
+            href={entry.href}
+            iconLeft={entry.icon}
+          >
             {entry.label}
-          </Chip>
+          </Button>
         ))}
       </div>
     )

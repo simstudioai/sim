@@ -35,7 +35,7 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
                 <StatusTag label='Active' intent='success' />
               ) : (
                 <Button
-                  size='compact'
+                  size='sm'
                   disabled={graphs.selecting || creating}
                   onClick={() => graphs.makeActive(graph.id)}
                 >
@@ -50,8 +50,8 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
           description='New chats use the active graph; existing chats keep theirs'
         >
           <Button
-            size='compact'
-            icon='I074'
+            size='sm'
+            iconLeft='I074'
             disabled={graphs.status !== 'success' || graphs.selecting}
             onClick={() => setCreating(true)}
           >

@@ -732,7 +732,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       }
     >
       {filtered && (
-        <Button variant='quiet' size='compact' onClick={preferences.clearFilters}>
+        <Button size='sm' onClick={preferences.clearFilters}>
           Clear filters
         </Button>
       )}
@@ -765,15 +765,13 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       <ActionMenu
         label='Sort knowledge bases'
         icon='I050'
-        tooltip
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
       {canEdit && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I100'
+          size='sm'
+          iconLeft='I100'
           disabled={createFolder.isPending}
           onClick={() => void handleCreateFolder()}
         >
@@ -781,7 +779,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         </Button>
       )}
       {canEdit && (
-        <Button variant='secondary' size='compact' icon='I074' onClick={() => setCreating(true)}>
+        <Button variant='outline' size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
           New base
         </Button>
       )}

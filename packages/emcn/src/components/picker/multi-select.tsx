@@ -3,6 +3,7 @@
 import { useId, useMemo } from 'react'
 import { Combobox } from '@base-ui/react/combobox'
 import { Button } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
 import { Icon } from '#emcn/components/icon/icon'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
@@ -69,24 +70,25 @@ export function MultiSelect({
         : (selectedLabels?.[only] ?? (onlyOption ? optionKeys.getLabel(onlyOption) : only))
   const control =
     variant === 'text' ? (
-      <Button
-        render={
-          <Combobox.Trigger
-            id={id}
-            ref={trigger}
-            aria-label={`${label}: ${summary}`}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={[`${id}-value`, fieldDescription(id, error, hint)]
-              .filter(Boolean)
-              .join(' ')}
-          />
-        }
-        variant='quiet'
-        size='compact'
-        disabled={disabled}
+      <ButtonSlot.Provider
+        value={{
+          render: (
+            <Combobox.Trigger
+              id={id}
+              ref={trigger}
+              aria-label={`${label}: ${summary}`}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={[`${id}-value`, fieldDescription(id, error, hint)]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          ),
+        }}
       >
-        {summary}
-      </Button>
+        <Button size='sm' disabled={disabled}>
+          {summary}
+        </Button>
+      </ButtonSlot.Provider>
     ) : (
       <Combobox.Trigger
         id={id}

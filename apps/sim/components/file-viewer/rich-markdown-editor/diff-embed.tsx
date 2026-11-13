@@ -1,13 +1,12 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon, type IconName } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { getErrorMessage } from '@sim/utils/errors'
 import { diffWordsWithSpace } from 'diff'
-import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import styles from '@/components/file-viewer/rich-markdown-editor/diff-embed.module.css'
 import {
@@ -173,7 +172,7 @@ interface CollapsedRunProps {
 function CollapsedRun({ count, onExpand, row }: CollapsedRunProps) {
   return (
     <div className={styles.collapsed} data-row={row}>
-      <Button variant='quiet' size='compact' onClick={onExpand}>
+      <Button size='sm' onClick={onExpand}>
         {`Show ${count} unchanged ${count === 1 ? 'line' : 'lines'}`}
       </Button>
     </div>
@@ -392,12 +391,7 @@ function SourceHeading({ heading, side }: { heading: CardHeading; side?: 'Before
             <OverflowText text={heading.title}>{heading.title}</OverflowText>
           </span>
           {heading.href && (
-            <IconButton
-              render={<Link href={heading.href} />}
-              label={`Open ${heading.title}`}
-              icon='I030'
-              size='compact'
-            />
+            <Button href={heading.href} label={`Open ${heading.title}`} iconLeft='I030' size='sm' />
           )}
         </div>
         {heading.meta && (

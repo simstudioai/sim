@@ -6,7 +6,6 @@ import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SearchField } from '@sim/emcn/search-field'
 import { SettingsRow } from '@sim/emcn/settings-section'
-import Link from 'next/link'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -79,7 +78,7 @@ export function SourcesList({
 }: SourcesListProps) {
   const [removing, setRemoving] = useState<SourceListRow | null>(null)
   const addSource = (
-    <Button size='compact' icon='I074' disabled={addDisabled} onClick={onAdd}>
+    <Button size='sm' iconLeft='I074' disabled={addDisabled} onClick={onAdd}>
       Add source
     </Button>
   )
@@ -125,12 +124,12 @@ export function SourcesList({
                 <ActionRow>
                   {row.primary &&
                     (row.primary.href !== undefined ? (
-                      <Button size='compact' render={<Link href={row.primary.href} />}>
+                      <Button size='sm' href={row.primary.href}>
                         {row.primary.label}
                       </Button>
                     ) : (
                       <Button
-                        size='compact'
+                        size='sm'
                         disabled={row.primary.disabled}
                         onClick={row.primary.onSelect}
                       >

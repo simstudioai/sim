@@ -110,7 +110,7 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
   }
   const memberList = members.data
   const addMembers = (
-    <Button size='compact' icon='I074' onClick={() => setAdding(true)}>
+    <Button size='sm' iconLeft='I074' onClick={() => setAdding(true)}>
       Add members
     </Button>
   )
@@ -443,7 +443,7 @@ export function GroupDetail({
           label='Delete permission group'
           description='Remove this group and its restrictions'
         >
-          <Button variant='quiet' destructive onClick={() => setConfirmingDelete(true)}>
+          <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
             Delete
           </Button>
         </SettingsRow>

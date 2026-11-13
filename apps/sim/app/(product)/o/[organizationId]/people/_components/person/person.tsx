@@ -154,14 +154,14 @@ export function PersonProfile({ organizationId, memberId }: PersonProfileProps) 
         <div className={styles.nav}>
           {!unavailable && (
             <div className={styles.back}>
-              <Button variant='quiet' icon='I093' render={<Link href={profile.backHref} />}>
+              <Button iconLeft='I093' href={profile.backHref}>
                 {profile.originView === 'chart' ? 'Back to org chart' : 'Back to directory'}
               </Button>
             </div>
           )}
           {data && (
             <Button
-              icon={copied ? 'I072' : 'I006'}
+              iconLeft={copied ? 'I072' : 'I006'}
               onClick={() =>
                 void copy(`${window.location.origin}${personHref(peoplePath, memberId)}`)
               }
@@ -173,9 +173,7 @@ export function PersonProfile({ organizationId, memberId }: PersonProfileProps) 
         {profile.error ? (
           unavailable ? (
             <ProfileUnavailable
-              action={
-                <Button render={<Link href={profile.directoryHref} />}>Back to directory</Button>
-              }
+              action={<Button href={profile.directoryHref}>Back to directory</Button>}
             />
           ) : (
             <FailureNotice
@@ -200,7 +198,7 @@ export function PersonProfile({ organizationId, memberId }: PersonProfileProps) 
                 </div>
               </div>
               <div className={styles.actions}>
-                <Button icon='I133' render={<Link href={profile.chartHref} />}>
+                <Button iconLeft='I133' href={profile.chartHref}>
                   View in org chart
                 </Button>
                 {canEdit && <Button onClick={() => setEditing(true)}>Edit</Button>}
@@ -243,7 +241,7 @@ export function PersonProfile({ organizationId, memberId }: PersonProfileProps) 
                   )}
                   {data.totalReports > data.reports.length && (
                     <div>
-                      <Button render={<Link href={profile.chartHref} />}>
+                      <Button href={profile.chartHref}>
                         {`Browse all ${data.totalReports} reports`}
                       </Button>
                     </div>

@@ -88,7 +88,7 @@ export function ForkSyncDetail({
         title={parent.name}
       >
         <Button
-          size='compact'
+          size='sm'
           disabled={!parent.viewerAccessible}
           disabledReason={parent.viewerAccessible ? undefined : NO_ACCESS_REASON}
           onClick={onOpenWorkspace}
@@ -97,7 +97,7 @@ export function ForkSyncDetail({
         </Button>
         <Button
           variant='primary'
-          size='compact'
+          size='sm'
           disabled={controller.syncDisabled || controller.saving}
           disabledReason={controller.syncDisabled ? controller.syncDisabledReason : undefined}
           onClick={() => setConfirmingSync(true)}

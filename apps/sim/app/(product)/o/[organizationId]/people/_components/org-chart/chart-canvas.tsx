@@ -2,7 +2,7 @@
 
 import { type MouseEvent, type ReactNode, useMemo } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { PageColumn } from '@sim/emcn-platform/page-column'
@@ -161,25 +161,25 @@ function ChartControls({ compact }: ChartControlsProps) {
     <div className={styles.controls} data-material='floating' data-elevation='control'>
       {!compact && (
         <>
-          <IconButton
+          <Button
             label='Zoom out'
-            icon='I134'
+            iconLeft='I134'
             disabled={zoom <= MIN_ZOOM}
             onClick={() => void zoomOut()}
           />
           <span className={styles.zoomLevel} data-type='T005'>
             {Math.round(zoom * 100)}%
           </span>
-          <IconButton
+          <Button
             label='Zoom in'
-            icon='I074'
+            iconLeft='I074'
             disabled={zoom >= MAX_ZOOM}
             onClick={() => void zoomIn()}
           />
           <span className={styles.controlsRule} aria-hidden='true' />
         </>
       )}
-      <IconButton label='Fit chart' icon='I060' onClick={() => void fitView(FIT)} />
+      <Button label='Fit chart' iconLeft='I060' onClick={() => void fitView(FIT)} />
     </div>
   )
 }

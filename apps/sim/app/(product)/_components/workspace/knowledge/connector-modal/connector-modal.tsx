@@ -166,7 +166,7 @@ function ConnectorDialog({
     <div className={styles.apply}>
       <Button
         variant='primary'
-        size='compact'
+        size='sm'
         disabled={!form.accessComplete || busy}
         onClick={() => void form.applyAccess()}
       >
@@ -181,7 +181,7 @@ function ConnectorDialog({
       <span className={styles.buttons}>
         <Button
           variant='primary'
-          size='compact'
+          size='sm'
           disabled={!form.accessComplete || busy}
           onClick={() => void form.applyAccess()}
         >
@@ -191,7 +191,7 @@ function ConnectorDialog({
               ? 'Change indexing account'
               : 'Apply connection method'}
         </Button>
-        <Button variant='quiet' size='compact' disabled={busy} onClick={form.resetAccess}>
+        <Button size='sm' disabled={busy} onClick={form.resetAccess}>
           {form.accessSetupHint ? 'Edit settings' : 'Cancel'}
         </Button>
       </span>
@@ -352,7 +352,7 @@ function ConnectorDialog({
           form.docsUrl && tab === 'settings'
             ? {
                 label: 'Setup guide',
-                variant: 'quiet',
+                variant: 'default',
                 onClick: () => window.open(form.docsUrl, '_blank', 'noopener,noreferrer'),
               }
             : undefined
@@ -377,8 +377,7 @@ function ConnectorDialog({
               <>
                 {syncAction && (
                   <Button
-                    variant='quiet'
-                    size='compact'
+                    size='sm'
                     disabled={syncAction.disabled}
                     disabledReason={syncAction.tooltip}
                     onClick={syncAction.onSelect}
@@ -388,8 +387,7 @@ function ConnectorDialog({
                 )}
                 {pauseAction && (
                   <Button
-                    variant='quiet'
-                    size='compact'
+                    size='sm'
                     disabled={pauseAction.disabled}
                     disabledReason={pauseAction.tooltip}
                     onClick={pauseAction.onSelect}
@@ -399,9 +397,8 @@ function ConnectorDialog({
                 )}
                 {removeAction && (
                   <Button
-                    variant='quiet'
-                    size='compact'
-                    destructive
+                    variant='destructive'
+                    size='sm'
                     disabled={removeAction.disabled}
                     onClick={removeAction.onSelect}
                   >

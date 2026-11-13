@@ -130,7 +130,7 @@ export function ApiTab({
           label='Request body'
           readOnly
           lineNumbers={false}
-          actions={<CopyButton label='Copy body' text={body} size='compact' />}
+          actions={<CopyButton label='Copy body' text={body} />}
         />
       </FieldFrame>
       {responseMode === 'async' && (

@@ -54,7 +54,7 @@ export function Article({ page, children, aside }: ArticleProps) {
           <Feedback key={page.url} page={page.url} />
           <a href={editUrl} className='flex items-center gap-1.5 hover:text-[var(--docs-heading)]'>
             Suggest an edit
-            <Icon name='I037' className='size-4' />
+            <Icon name='I030' className='size-4' />
           </a>
         </div>
         <nav

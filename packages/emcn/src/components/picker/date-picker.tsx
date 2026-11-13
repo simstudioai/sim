@@ -3,6 +3,7 @@
 import { type ReactNode, type RefObject, useId, useRef, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Button } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
 import { Input } from '#emcn/components/field/inputs'
 import { Icon } from '#emcn/components/icon/icon'
@@ -52,22 +53,23 @@ function DatePopover({
   const content = (
     <Popover.Root open={open} onOpenChange={onOpenChange} modal={false}>
       {variant === 'text' ? (
-        <Button
-          render={
-            <Popover.Trigger
-              id={id}
-              ref={trigger}
-              aria-label={`${label}: ${text}`}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={fieldDescription(id, error, hint)}
-            />
-          }
-          variant='quiet'
-          size='compact'
-          disabled={disabled}
+        <ButtonSlot.Provider
+          value={{
+            render: (
+              <Popover.Trigger
+                id={id}
+                ref={trigger}
+                aria-label={`${label}: ${text}`}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={fieldDescription(id, error, hint)}
+              />
+            ),
+          }}
         >
-          {text}
-        </Button>
+          <Button size='sm' disabled={disabled}>
+            {text}
+          </Button>
+        </ButtonSlot.Provider>
       ) : (
         <Popover.Trigger
           id={id}
@@ -202,7 +204,7 @@ export function DatePicker({
         />
         {clearable && day && (
           <div className={styles.footer}>
-            <Button variant='quiet' size='compact' onClick={() => commit(null)}>
+            <Button size='sm' onClick={() => commit(null)}>
               Clear
             </Button>
           </div>
@@ -360,13 +362,13 @@ export function DateRangePicker({
       )}
       <div className={styles.footer}>
         {clearable && value && (
-          <Button variant='quiet' size='compact' onClick={() => commit(null)}>
+          <Button size='sm' onClick={() => commit(null)}>
             Clear
           </Button>
         )}
         <Button
           variant='primary'
-          size='compact'
+          size='sm'
           disabled={!draft.start.day || !draft.end.day}
           onClick={apply}
         >

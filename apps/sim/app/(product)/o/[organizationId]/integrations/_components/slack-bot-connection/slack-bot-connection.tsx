@@ -116,20 +116,7 @@ export function SlackBotConnection({ initial, onClose, onSubmit }: SlackBotConne
           content: (
             <>
               <div className={styles.actions}>
-                <Button
-                  size='compact'
-                  trailingIcon='I030'
-                  render={
-                    <a
-                      aria-label='Open Slack apps'
-                      href='https://api.slack.com/apps'
-                      target='_blank'
-                      rel='noopener noreferrer'
-                    >
-                      Open Slack apps
-                    </a>
-                  }
-                >
+                <Button size='sm' iconRight='I030' href='https://api.slack.com/apps'>
                   Open Slack apps
                 </Button>
               </div>

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AvatarGroup } from '@sim/emcn/avatar'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
@@ -134,12 +134,12 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
         <span data-type='T052'>{formatCalendarDate(calendar.date, 'weekday')}</span>
         <div className={styles.dayControls}>
           {(!today || !atNow) && (
-            <Button variant='quiet' size='compact' onClick={returnToNow}>
+            <Button size='sm' onClick={returnToNow}>
               Now
             </Button>
           )}
-          <IconButton icon='I032' label='Previous day' tooltip onClick={() => onDayChange(-1)} />
-          <IconButton icon='I032' label='Next day' tooltip onClick={() => onDayChange(1)} />
+          <Button iconLeft='I032' label='Previous day' onClick={() => onDayChange(-1)} />
+          <Button iconLeft='I032' label='Next day' onClick={() => onDayChange(1)} />
         </div>
       </div>
       {calendar.status === 'error' && (

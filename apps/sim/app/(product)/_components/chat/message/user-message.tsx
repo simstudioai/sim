@@ -42,12 +42,12 @@ export function UserMessage({ turn }: UserMessageProps) {
         <div className={styles.userActions} data-type='T060' role='status'>
           {DELIVERY_LABELS[turn.delivery]}
           {turn.delivery === 'failed' && retryMessage && (
-            <Button variant='muted' size='compact' onClick={() => retryMessage(turn.id)}>
+            <Button size='sm' onClick={() => retryMessage(turn.id)}>
               Retry
             </Button>
           )}
           {turn.delivery === 'failed' && dismissMessage && (
-            <Button variant='muted' size='compact' onClick={() => dismissMessage(turn.id)}>
+            <Button size='sm' onClick={() => dismissMessage(turn.id)}>
               Dismiss
             </Button>
           )}

@@ -108,8 +108,7 @@ function LibraryResourceEditor({
           resource && onDelete && editor.editable
             ? {
                 label: removeLabel,
-                variant: 'quiet',
-                destructive: true,
+                variant: 'destructive',
                 onClick: () => setDeleting(true),
               }
             : undefined

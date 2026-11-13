@@ -24,7 +24,7 @@ export function LoadMoreFooter({ state }: LoadMoreFooterProps) {
         >
           <span>{state.error ?? 'Loading…'}</span>
           {state.error && retry && (
-            <Button variant='quiet' size='compact' onClick={retry}>
+            <Button size='sm' onClick={retry}>
               Retry
             </Button>
           )}

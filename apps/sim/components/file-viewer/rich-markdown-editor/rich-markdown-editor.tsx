@@ -1255,7 +1255,7 @@ function LoadedRichMarkdownEditor({
             <InlineNotice
               message='This document needs source editing to preserve its content or handle its size.'
               action={
-                <Button variant='quiet' size='compact' onClick={onEditSource}>
+                <Button size='sm' onClick={onEditSource}>
                   Edit source
                 </Button>
               }

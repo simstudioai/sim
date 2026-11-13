@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import { Icon } from '#emcn/components/icon/icon'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import styles from '#emcn/components/search-field/search-field.module.css'
@@ -90,10 +90,10 @@ export function SearchField({
         />
       </span>
       {query ? (
-        <IconButton
+        <Button
           label='Clear search'
-          icon='I105'
-          size='compact'
+          iconLeft='I105'
+          size='sm'
           onClick={() => {
             change('')
             input.current?.focus()

@@ -1,6 +1,6 @@
 'use client'
 
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { SelectionBar } from '@/app/(product)/_components/workspace/selection-bar/selection-bar'
 import styles from '@/app/(product)/_components/workspace/tables/table-route/table-route.module.css'
 
@@ -60,13 +60,11 @@ export function TableActionBar({
             : `Selected ${selectedCellCount} workflow cells`
         }
       >
-        {showPlay && <IconButton label={playLabel} icon='play' tooltip onClick={onPlay} />}
-        {showRefresh && <IconButton label={refreshLabel} icon='I065' tooltip onClick={onRefresh} />}
-        {runningCount > 0 && (
-          <IconButton label={stopLabel} icon='I035' tooltip onClick={onStopWorkflows} />
-        )}
+        {showPlay && <Button label={playLabel} iconLeft='play' onClick={onPlay} />}
+        {showRefresh && <Button label={refreshLabel} iconLeft='I065' onClick={onRefresh} />}
+        {runningCount > 0 && <Button label={stopLabel} iconLeft='I035' onClick={onStopWorkflows} />}
         {onViewExecution && (
-          <IconButton label='View execution' icon='eye' tooltip onClick={onViewExecution} />
+          <Button label='View execution' iconLeft='eye' onClick={onViewExecution} />
         )}
       </SelectionBar>
     </div>

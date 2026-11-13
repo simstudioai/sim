@@ -112,7 +112,7 @@ function SessionPolicyForm({ organizationId, policy }: SessionPolicyFormProps) {
         label='End all sessions'
         description='Members must sign in again; your current session stays active'
       >
-        <Button variant='quiet' destructive onClick={() => setConfirmingRevoke(true)}>
+        <Button variant='destructive' onClick={() => setConfirmingRevoke(true)}>
           Sign out all members
         </Button>
       </SettingsRow>

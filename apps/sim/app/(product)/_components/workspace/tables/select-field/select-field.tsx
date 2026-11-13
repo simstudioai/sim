@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { SelectField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
@@ -171,10 +171,9 @@ export function SelectOptionsEditor({ options, onChange, readOnly }: SelectOptio
             readOnly={readOnly}
           />
           {!readOnly && (
-            <IconButton
+            <Button
               label={`Remove ${option.name || 'option'}`}
-              icon='I105'
-              size='row'
+              iconLeft='I105'
               onClick={() => remove(option.id)}
             />
           )}

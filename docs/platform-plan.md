@@ -24,6 +24,8 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 | 2026-11-12 | Licensing boundary: the admin side of each enterprise feature lives in `ee/`; recording audit events and evaluating permissions stay Apache-2.0, so open source runs without a key. Workspace forks are free; organization usage stays enterprise. |
 | 2026-11-12 | Components are replaced in place: one Button, Menu and Dialog for the whole app with the brief's variants; out-of-scope pages (workflow editor, table page, org Settings) are codemodded onto them, and old components are deleted once unused. |
 | 2026-11-12 | Sidebar: only Home is fixed. The scroll area runs from Connect to the bottom of Chats, above the fixed Settings and help footer. At rest the spacing matches the unscrolled layout and only the bottom fade shows; the top fade appears once scrolled. |
+| 2026-11-12 | Sidebar menus hold exactly what the brief lists. Leave workspace, organization rename and logo, View invitations, Contact support and Join Slack lose their sidebar entry; their hooks and routes stay, so each can return on a Settings page. Chat removal is always "Archive" (it soft-deletes into Recently deleted), one chat at a time. |
+| 2026-11-12 | `Button` keeps `disabledReason` (the shared tooltip on a disabled control) although the brief does not name it: the codemod had dropped it from 35 call sites, losing every explanation of why an action is unavailable. A row's `options` also open on right click. |
 | 2026-11-12 | Desktop keeps every native capability. Only styling is aligned: one shared system, shifted for the traffic lights and for the desktop-only browser and terminal. Duplicate styling goes. |
 
 ## Phase 1 — Repo cleanup (brief L25–66)
@@ -140,8 +142,8 @@ One component replaces `Button`, `IconButton`, `Chip` and `ControlRow` (L121–1
 - `size`: `sm` · `default` · `lg`. Icon and text sizes follow the size; callers never size icons.
 - `width`: `wrap` (content width, fixed max) · `full` (fills the row; `default` only).
 - `iconLeft` (an icon, a provider mark, or `sim` for the logo case), `iconRight`.
-- `href` makes it a link; `selected` marks the current page; `disabled` shows only the not-allowed cursor (no opacity, except a disabled primary send or submit).
-- `options`: menu entries; a "…" button replaces the right edge on hover and opens the shared menu.
+- `href` makes it a link; `selected` marks the current page; `disabled` shows only the not-allowed cursor (no opacity, except a disabled primary send or submit); `disabledReason` explains it in the shared tooltip.
+- `options`: menu entries; a "…" button replaces the right edge on hover and opens the shared menu, and a right click opens the same menu.
 - `indicator`: `pinned` · `loading` · `unread` in the same slot; priority options-on-hover > loading/unread > pinned > none.
 - `onRemove`: the left icon becomes a × on hover (recents, attachments); `removeAt: 'end'` keeps the × at the right edge, always visible (panel tabs).
 - `shape: 'round'` for the composer's buttons.
@@ -152,7 +154,7 @@ Product (not EMCN): control bar (L367), organization menu (L143), chat messages 
 ## Phase 4 — Pages (brief L101–653)
 | Section | Brief | Status |
 |---|---|---|
-| Sidebar | L103–250 | not started |
+| Sidebar | L103–250 | done except the invite modal (L211–249), which lands with `Dialog` and `Field` |
 | Home | L251–352 | not started |
 | Connect (renamed Integrations) | L353–492 | not started |
 | Chat and panel | L493–560 | not started |

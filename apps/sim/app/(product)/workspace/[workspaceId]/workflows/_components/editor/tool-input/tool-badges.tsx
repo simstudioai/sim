@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { StatusTag } from '@sim/emcn/status'
 import { useUserPermissionsContext } from '@/app/(product)/_lib/data/workflow-editor'
 import {
@@ -25,11 +25,10 @@ export function McpIssueBadge({ issue, onOpenSettings }: McpIssueBadgeProps) {
         label={getIssueBadgeLabel(issue)}
         intent={getIssueBadgeVariant(issue) === 'red' ? 'danger' : 'warning'}
       />
-      <IconButton
+      <Button
         label={`${issue.message}: open server settings`}
-        icon='I116'
-        size='compact'
-        tooltip
+        iconLeft='I116'
+        size='sm'
         onClick={(event) => {
           event.stopPropagation()
           onOpenSettings()
@@ -64,8 +63,7 @@ export function WorkflowDeployBadge({ workflowId }: WorkflowDeployBadgeProps) {
         intent={isDeployed ? 'warning' : 'danger'}
       />
       <Button
-        variant='quiet'
-        size='compact'
+        size='sm'
         disabled={!canAdmin || isDeploying}
         disabledReason={canAdmin ? undefined : 'Admin permission required to deploy'}
         onClick={(event) => {

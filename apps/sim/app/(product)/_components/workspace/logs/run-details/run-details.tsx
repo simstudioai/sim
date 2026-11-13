@@ -240,17 +240,7 @@ export function RunFiles({ files }: { files: readonly RunFile[] }) {
               {file.detail}
             </span>
           </span>
-          <Button
-            variant='quiet'
-            size='compact'
-            icon='I049'
-            aria-label={`Download ${file.name}`}
-            render={
-              <a href={file.href} target='_blank' rel='noopener noreferrer'>
-                Download
-              </a>
-            }
-          >
+          <Button size='sm' iconLeft='I049' aria-label={`Download ${file.name}`} href={file.href}>
             Download
           </Button>
         </li>

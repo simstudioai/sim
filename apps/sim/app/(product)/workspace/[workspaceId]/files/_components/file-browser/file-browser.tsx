@@ -972,7 +972,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       }
     >
       {filtered && (
-        <Button variant='quiet' size='compact' onClick={preferences.clearFilters}>
+        <Button size='sm' onClick={preferences.clearFilters}>
           Clear filters
         </Button>
       )}
@@ -1009,26 +1009,18 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       <ActionMenu
         label='Sort files'
         icon='I050'
-        tooltip
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
       {canEdit && (
-        <Button
-          variant='quiet'
-          size='compact'
-          icon='I117'
-          disabled={uploading}
-          onClick={chooseFiles}
-        >
+        <Button size='sm' iconLeft='I117' disabled={uploading} onClick={chooseFiles}>
           {uploadLabel}
         </Button>
       )}
       {canEdit && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I100'
+          size='sm'
+          iconLeft='I100'
           disabled={createFolder.isPending}
           onClick={() => void handleCreateFolder()}
         >
@@ -1037,9 +1029,9 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       )}
       {canEdit && (
         <Button
-          variant='secondary'
-          size='compact'
-          icon='I074'
+          variant='outline'
+          size='sm'
+          iconLeft='I074'
           disabled={uploading || creatingFile}
           onClick={() => void handleCreateFile()}
         >

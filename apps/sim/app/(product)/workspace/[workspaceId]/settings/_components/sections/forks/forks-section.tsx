@@ -163,7 +163,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
   const filteredForks = forks.filter((fork) => fork.name.toLowerCase().includes(query))
 
   const createFork = canMutate ? (
-    <Button size='compact' icon='I074' onClick={() => setForking(true)}>
+    <Button size='sm' iconLeft='I074' onClick={() => setForking(true)}>
       Create fork
     </Button>
   ) : undefined
@@ -207,7 +207,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
                   ) : undefined
                 }
               >
-                <Button size='compact' onClick={() => activityView.open(ACTIVITY_VIEW)}>
+                <Button size='sm' onClick={() => activityView.open(ACTIVITY_VIEW)}>
                   See activity
                 </Button>
               </SectionToolbar>

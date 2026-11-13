@@ -1,7 +1,7 @@
 'use client'
 
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import {
   useAccessibleReferencePrefixes,
   useSubBlockInput,
@@ -160,11 +160,9 @@ export function Table({
           {!readOnly && (
             <span className={styles.action}>
               {rows.length > 1 && (
-                <IconButton
+                <Button
                   label={`Delete row ${rowIndex + 1}`}
-                  icon='I105'
-                  size='row'
-                  tooltip
+                  iconLeft='I105'
                   onClick={() => deleteRow(rowIndex)}
                 />
               )}

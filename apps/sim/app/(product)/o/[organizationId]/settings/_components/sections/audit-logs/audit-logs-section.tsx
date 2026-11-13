@@ -236,18 +236,12 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
           />
         )}
         {scope.chipLabel && (
-          <Button
-            variant='quiet'
-            size='compact'
-            onClick={feed.clearWorkspaceScope}
-            trailingIcon='I105'
-          >
+          <Button size='sm' onClick={feed.clearWorkspaceScope} iconRight='I105'>
             {scope.chipLabel}
           </Button>
         )}
         <Button
-          variant='quiet'
-          size='compact'
+          size='sm'
           disabled={
             !canExportAuditLogs({
               isScopeAnswerable: scope.isAnswerable,

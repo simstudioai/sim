@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame, TextField } from '@sim/emcn/field'
 import { generateId } from '@sim/utils/id'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/slack-slash-commands/slack-slash-commands.module.css'
@@ -38,8 +38,8 @@ export function SlackSlashCommands({ commands, onChange }: SlackSlashCommandsPro
     <FieldFrame label='Slash commands' optional error={slashCommandsError(commands)}>
       <div className={styles.heading}>
         <Button
-          size='compact'
-          icon='I074'
+          size='sm'
+          iconLeft='I074'
           disabled={commands.length >= 50}
           onClick={() =>
             onChange([
@@ -60,9 +60,9 @@ export function SlackSlashCommands({ commands, onChange }: SlackSlashCommandsPro
           >
             <div className={styles.heading}>
               <span data-type='T059'>Command {index + 1}</span>
-              <IconButton
+              <Button
                 label={`Remove slash command ${index + 1}`}
-                icon='I105'
+                iconLeft='I105'
                 onClick={() => onChange(commands.filter(({ id }) => id !== entry.id))}
               />
             </div>

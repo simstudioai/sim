@@ -231,20 +231,15 @@ export function ColumnConfigPanel({
       onClose={onClose}
       footer={
         <>
-          <Button variant='quiet' size='compact' onClick={onClose}>
+          <Button size='sm' onClick={onClose}>
             {readOnly ? 'Close' : 'Cancel'}
           </Button>
           {readOnly ? (
-            <Button variant='primary' size='compact' disabled disabledReason={readOnlyReason}>
+            <Button variant='primary' size='sm' disabled disabledReason={readOnlyReason}>
               Save
             </Button>
           ) : (
-            <Button
-              variant='primary'
-              size='compact'
-              onClick={() => void handleSave()}
-              disabled={saving}
-            >
+            <Button variant='primary' size='sm' onClick={() => void handleSave()} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           )}

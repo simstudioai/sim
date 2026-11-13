@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Disclosure } from '@sim/emcn/disclosure'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
@@ -430,11 +430,10 @@ export function EditorPanel() {
               currentBlock &&
               currentBlockId &&
               (userPermissions.canAdmin && currentBlock.locked && !isAncestorLocked ? (
-                <IconButton
+                <Button
                   label='Unlock block'
-                  icon='lock'
-                  size='compact'
-                  tooltip
+                  iconLeft='lock'
+                  size='sm'
                   onClick={() => collaborativeBatchToggleLocked([currentBlockId])}
                 />
               ) : (
@@ -445,22 +444,15 @@ export function EditorPanel() {
                 </Tooltip>
               ))}
             {currentBlock && (
-              <IconButton
+              <Button
                 label={isRenaming ? 'Save name' : 'Rename block'}
-                icon={isRenaming ? 'I072' : 'I036'}
-                size='compact'
-                tooltip
+                iconLeft={isRenaming ? 'I072' : 'I036'}
+                size='sm'
                 disabled={!canEditBlock}
                 onClick={isRenaming ? handleSaveRename : handleStartRename}
               />
             )}
-            <IconButton
-              label='Open docs'
-              icon='I082'
-              size='compact'
-              tooltip
-              onClick={handleOpenDocs}
-            />
+            <Button label='Open docs' iconLeft='I082' size='sm' onClick={handleOpenDocs} />
           </div>
         </header>
 

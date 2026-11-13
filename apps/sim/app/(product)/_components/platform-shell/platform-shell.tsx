@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { ScrollArea } from '@sim/emcn/scroll-area'
@@ -160,7 +160,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
 
   const openControl = (
     <Tooltip label='Expand sidebar'>
-      <IconButton label='Expand sidebar' icon='I066' size='row' onClick={toggle} />
+      <Button label='Expand sidebar' iconLeft='I066' onClick={toggle} />
     </Tooltip>
   )
   const webOpener = !desktop && (compact || collapsed) && (

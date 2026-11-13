@@ -108,7 +108,7 @@ export function LinkEditor({
         </div>
       </FieldFrame>
       <div>
-        <Button variant='quiet' size='compact' trailingIcon='I037' onClick={openLinkDocs}>
+        <Button size='sm' iconRight='I030' onClick={openLinkDocs}>
           Learn more
         </Button>
       </div>

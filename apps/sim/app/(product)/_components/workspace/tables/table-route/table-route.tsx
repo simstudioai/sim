@@ -761,9 +761,8 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           </span>
           {canEdit && (
             <Button
-              variant='quiet'
-              size='compact'
-              icon='I035'
+              size='sm'
+              iconLeft='I035'
               disabled={cancelRunsMutation.isPending}
               onClick={onStopAll}
             >
@@ -773,16 +772,14 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         </span>
       )}
       <Button
-        variant='quiet'
-        size='compact'
-        icon='filter'
-        count={activeRuleCount > 0 ? activeRuleCount : undefined}
+        size='sm'
+        iconLeft='filter'
         selected={filterOpen}
         onClick={() => setFilterOpen((open) => !open)}
       >
-        Filter
+        {activeRuleCount > 0 ? `Filter ${activeRuleCount}` : 'Filter'}
       </Button>
-      <ActionMenu label='Sort' triggerSize='compact' actions={sortActions} />
+      <ActionMenu label='Sort' triggerSize='sm' actions={sortActions} />
       <ColumnsMenu
         columns={columns}
         workflowGroups={tableWorkflowGroups}
@@ -790,9 +787,8 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         onChange={handleHiddenColumnsChange}
       />
       <Button
-        variant='quiet'
-        size='compact'
-        icon='I049'
+        size='sm'
+        iconLeft='I049'
         disabled={!tableData || tableData.rowCount === 0}
         onClick={() => void handleExportCsv()}
       >

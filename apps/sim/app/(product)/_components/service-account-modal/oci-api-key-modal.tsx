@@ -41,7 +41,7 @@ export function OciApiKeyModal({
       onConfirm={() => form.submit()}
       footerStartAction={{
         label: 'Setup guide',
-        variant: 'quiet',
+        variant: 'default',
         onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
       }}
     >

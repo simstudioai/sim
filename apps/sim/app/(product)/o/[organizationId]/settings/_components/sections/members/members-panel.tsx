@@ -180,7 +180,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
               description='Add people to your organization by email'
             >
               <Button
-                size='compact'
+                size='sm'
                 disabled={!members.canInvite}
                 disabledReason='Invitations are disabled'
                 onClick={() => setInviting(true)}
@@ -192,9 +192,8 @@ export function MembersPanel({ organization }: MembersPanelProps) {
           {members.canLeave && members.viewerId && (
             <SettingsRow label='Organization membership' description='Leave this organization'>
               <Button
-                size='compact'
-                variant='quiet'
-                destructive
+                variant='destructive'
+                size='sm'
                 onClick={() =>
                   setRemoval({
                     userId: members.viewerId ?? '',

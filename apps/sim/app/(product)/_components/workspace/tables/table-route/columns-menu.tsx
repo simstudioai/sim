@@ -99,7 +99,7 @@ export function ColumnsMenu({
   return (
     <ActionMenu
       label='Columns'
-      triggerSize='compact'
+      triggerSize='sm'
       triggerText={hiddenCount > 0 ? `Columns · ${hiddenCount} hidden` : 'Columns'}
       disabled={columns.length === 0}
       actions={actions}

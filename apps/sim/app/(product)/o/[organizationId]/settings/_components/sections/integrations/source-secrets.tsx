@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { SettingsRow } from '@sim/emcn/settings-section'
@@ -38,8 +38,8 @@ export function SecretSettings({ data, href, update }: SecretSettingsProps) {
   const discard = () => setRows(saved())
   const addSecret = (
     <Button
-      size='compact'
-      icon='I074'
+      size='sm'
+      iconLeft='I074'
       onClick={() =>
         setRows((items) => [...items, { id: generateId(), name: '', value: '', saved: false }])
       }
@@ -90,8 +90,8 @@ export function SecretSettings({ data, href, update }: SecretSettingsProps) {
                   )
                 }
               />
-              <IconButton
-                icon='I061'
+              <Button
+                iconLeft='I061'
                 label={`Remove ${row.name || 'secret'}`}
                 onClick={() => setRows((items) => items.filter((item) => item.id !== row.id))}
               />

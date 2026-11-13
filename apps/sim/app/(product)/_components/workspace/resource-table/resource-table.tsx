@@ -347,8 +347,7 @@ function ResourceRowView({
           <ActionMenu
             label={`Actions for ${rowLabel}`}
             icon='I108'
-            triggerSize='compact'
-            tooltip={false}
+            triggerSize='sm'
             align='end'
             actions={actions}
             onOpenChange={retarget}
@@ -455,9 +454,8 @@ function BulkBar({ count, limit, actions }: BulkBarProps) {
           ) : (
             <Button
               key={action.id}
-              variant='quiet'
-              size='compact'
-              destructive={action.destructive}
+              size='sm'
+              variant={action.destructive ? 'destructive' : undefined}
               disabled={overLimit || action.disabled}
               disabledReason={action.disabledReason}
               onClick={action.onSelect}

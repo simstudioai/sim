@@ -131,8 +131,7 @@ function ConnectorField({
         {control}
         <span className={styles.switch}>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             disabled={disabled}
             aria-label={`Switch ${label} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
             onClick={() => onToggleCanonicalMode(canonicalId)}

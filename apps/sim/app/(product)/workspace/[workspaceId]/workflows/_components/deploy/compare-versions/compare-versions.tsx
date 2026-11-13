@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -123,7 +123,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
           <h2 id={titleId} data-type='T083'>
             Compare versions
           </h2>
-          <IconButton label='Close' icon='I105' onClick={onClose} />
+          <Button label='Close' iconLeft='I105' onClick={onClose} />
         </header>
         <div className={styles.toolbar}>
           <ChoiceMenu

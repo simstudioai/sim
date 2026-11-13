@@ -74,10 +74,8 @@ export function BillingView({
         >
           {billing.showExplorePlans && (
             <Button
-              render={
-                billing.explorePlansHref ? <Link href={billing.explorePlansHref} /> : undefined
-              }
-              size='compact'
+              href={billing.explorePlansHref ? billing.explorePlansHref : undefined}
+              size='sm'
               disabled={!billing.explorePlansHref}
             >
               {billing.explorePlansLabel}
@@ -138,7 +136,7 @@ export function BillingView({
             description='Update your card and billing details, and see every invoice, in Stripe'
           >
             <Button
-              size='compact'
+              size='sm'
               disabled={!billing.canOpenPortal || billing.portalPending}
               onClick={billing.openPortal}
             >
@@ -157,7 +155,7 @@ export function BillingView({
               {billing.cancelled ? (
                 <Button
                   variant='primary'
-                  size='compact'
+                  size='sm'
                   disabled={!billing.canManage}
                   onClick={() => void billing.restore()}
                 >
@@ -166,7 +164,7 @@ export function BillingView({
               ) : (
                 <Button
                   variant='destructive'
-                  size='compact'
+                  size='sm'
                   disabled={!billing.canManage}
                   onClick={() => void billing.cancel()}
                 >

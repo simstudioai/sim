@@ -19,37 +19,19 @@ export function platformDestinations(scope: SurfaceScope) {
 }
 
 /**
- * The legacy navigation's gates and order. Benchmark stays on the legacy surface. Integrations is
- * every member's: an organization without member-scoped accounts manages workspace credentials and
- * skills there.
+ * The sidebar's destinations, in the brief's order (docs/platform-brief.md L171, L355): Home,
+ * Connect and People. Search stays reachable by URL but leaves the sidebar (L489); Settings lives
+ * in the account menu at the bottom (L199). People keeps its rollout flag.
  */
 export function resolveLiveDestinations(organization: PlatformOrganization): ShellDestination[] {
-  const { mothershipAvailable, searchAccess, navFlags } = organization
-  const [home, settings, integrations] = platformDestinations(organization)
-  const search = {
-    id: 'search',
-    label: 'Search',
-    icon: 'I089',
-    value: surfaceHref(organization, '/search'),
-  } as const
+  const { mothershipAvailable, navFlags } = organization
+  const [home, , integrations] = platformDestinations(organization)
+  const connect = { ...integrations, label: 'Connect' } as const
   const people = {
     id: 'people',
     label: 'People',
     icon: 'I133',
     value: surfaceHref(organization, '/people'),
   } as const
-  const benchmark = {
-    id: 'benchmark',
-    label: 'Benchmark',
-    icon: 'I046',
-    value: `/benchmark?${new URLSearchParams({ organization: organization.organization.id })}`,
-  } as const
-  return [
-    ...(mothershipAvailable ? [home] : []),
-    ...(searchAccess.memberScoped ? [search] : []),
-    ...(navFlags.people ? [people] : []),
-    integrations,
-    ...(navFlags.benchmark ? [benchmark] : []),
-    settings,
-  ]
+  return [...(mothershipAvailable ? [home] : []), connect, ...(navFlags.people ? [people] : [])]
 }

@@ -27,7 +27,7 @@ export function ContentTabs({ label, items, current, onSelect, actions }: Conten
     >
       <div className={styles.contentHeader}>
         <div className={styles.contentNavigation}>
-          <ScrollArea label={label} axis='horizontal' arrows>
+          <ScrollArea label={label} axis='horizontal'>
             <BaseTabs.List className={listStyles.lane} aria-label={label} activateOnFocus>
               {items.map((item) => (
                 <ControlRow

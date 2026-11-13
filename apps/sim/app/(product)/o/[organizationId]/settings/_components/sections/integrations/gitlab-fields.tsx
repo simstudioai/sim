@@ -64,8 +64,7 @@ export function GitLabCsvUploads({ form, disabled }: GitLabFieldsProps) {
               onFileChange={(file) => void form.selectFile(kind, file)}
             />
             <Button
-              variant='quiet'
-              size='compact'
+              size='sm'
               onClick={() =>
                 saveFile(
                   new Blob([definition.template], { type: 'text/csv;charset=utf-8' }),

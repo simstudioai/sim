@@ -80,7 +80,7 @@ function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
           />
           <CopyField label='Value' value={domain.txtRecordValue} />
           <ActionRow>
-            <Button size='compact' disabled={verifyDomain.isPending} onClick={() => void verify()}>
+            <Button size='sm' disabled={verifyDomain.isPending} onClick={() => void verify()}>
               {verifyDomain.isPending ? 'Checking…' : 'Verify'}
             </Button>
           </ActionRow>

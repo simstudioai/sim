@@ -1,7 +1,6 @@
 import type { MouseEvent, RefCallback } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import Link from 'next/link'
 import { usePeoplePath } from '@/app/(product)/_lib/data/people'
 import { type PersonSummary, personHref, useChartRoots } from '@/app/(product)/_lib/shared/people'
 
@@ -55,16 +54,11 @@ export function ChartEmptyState({
               Explore a team
             </Button>
           )}
-          <Button
-            render={
-              <Link
-                ref={currentPersonRef}
-                href={personHref(peoplePath, person.memberId, profileQuery)}
-              />
-            }
-          >
-            View profile
-          </Button>
+          <span ref={currentPersonRef}>
+            <Button href={personHref(peoplePath, person.memberId, profileQuery)}>
+              View profile
+            </Button>
+          </span>
         </>
       }
     />

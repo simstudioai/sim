@@ -62,7 +62,7 @@ function IdentityProviders({
     providerCountByDomain.set(domainKey, (providerCountByDomain.get(domainKey) ?? 0) + 1)
   }
   const addProvider = (
-    <Button size='compact' icon='I074' onClick={onCreate}>
+    <Button size='sm' iconLeft='I074' onClick={onCreate}>
       Add identity provider
     </Button>
   )

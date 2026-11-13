@@ -108,10 +108,10 @@ export function PeoplePage({ organizationId }: PeoplePageProps) {
                 Updated {formatRelativeTime(Date.parse(lastSuccessAt), now)}
               </span>
             )}
-            <Button icon='I065' onClick={openSync}>
+            <Button iconLeft='I065' onClick={openSync}>
               Directory sync
             </Button>
-            <Button icon='I117' onClick={openImport}>
+            <Button iconLeft='I117' onClick={openImport}>
               Import
             </Button>
           </>

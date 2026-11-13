@@ -83,7 +83,7 @@ export default function SandboxesSection({ workspaceId }: WorkspaceSettingsSecti
       )
     : sandboxes
   const createSandbox = canAdmin ? (
-    <Button size='compact' icon='I074' onClick={subview.create}>
+    <Button size='sm' iconLeft='I074' onClick={subview.create}>
       Create sandbox
     </Button>
   ) : undefined

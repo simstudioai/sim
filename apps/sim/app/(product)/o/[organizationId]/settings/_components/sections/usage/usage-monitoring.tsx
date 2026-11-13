@@ -6,7 +6,6 @@ import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
-import Link from 'next/link'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ActionRow, DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -89,7 +88,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
           onBack={() => void setState({ workspace: null, expanded: null })}
         >
           {(hosted || features.auditLogs) && (
-            <Button render={<Link href={view.auditLogsHref(workspace)} />}>Open logs</Button>
+            <Button href={view.auditLogsHref(workspace)}>Open logs</Button>
           )}
         </DetailHeader>
         <UsageCredits label={periodLabel} overview={workspaceOverview} />
@@ -154,7 +153,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
               dimension='model'
               list={{ ...models, data: topRows(models.data) }}
               control={
-                <Button variant='quiet' size='compact' onClick={() => view.selectTab('model')}>
+                <Button size='sm' onClick={() => view.selectTab('model')}>
                   View all
                 </Button>
               }
@@ -164,7 +163,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
               dimension='member'
               list={{ ...overview, data: overview.data?.members }}
               control={
-                <Button variant='quiet' size='compact' onClick={() => view.selectTab('member')}>
+                <Button size='sm' onClick={() => view.selectTab('member')}>
                   View all
                 </Button>
               }
@@ -193,9 +192,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
         />
       )}
       <ActionRow>
-        <Button render={<Link href={view.eventsHref} />} variant='quiet'>
-          All events
-        </Button>
+        <Button href={view.eventsHref}>All events</Button>
         <Button
           disabled={exporting}
           onClick={async () => {

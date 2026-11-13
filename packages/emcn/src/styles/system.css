@@ -14,6 +14,7 @@
   --padding-page-block: 4rem; /* page-y: above the page header and below the last block (L253) */
   --padding-dialog: 1rem; /* modal spacing (L235) */
   --padding-composer: 0.75rem; /* user input, top/bottom and sides (L301) */
+  --padding-control: 0.5rem; /* inside every button and row, before the icon and after the label */
 
   /* Gaps — between siblings. */
   --gap-item: 2px; /* div-gap: items in a list or group, buttons in a row (L149) */
@@ -21,6 +22,7 @@
   --gap-heading: 0.5rem; /* section header spacing: a header or label and what it heads (L229) */
   --gap-form: 0.75rem; /* form spacing: between fields, 1.5 × the heading gap (L237) */
   --gap-section: 1.5rem; /* between sections and page blocks (L131, L269) */
+  --gap-icon: 0.5rem; /* an icon and its text, in buttons, rows and tags */
 
   /* Type — one family, four sizes, two weights. */
   --font-sans: "EMCN Geist", ui-sans-serif, system-ui, sans-serif;
@@ -43,7 +45,11 @@
   --size-control-lg: 2.25rem; /* command palette search (L155) */
   --size-icon: 1rem;
   --size-icon-sm: 0.875rem;
+
+  /* Strokes. */
   --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
+  --stroke-border: 1px; /* surface edges: the sidebar, panel splits, dividers */
+  --stroke-focus: 2px; /* the keyboard focus ring */
 
   /* Color — neutral surfaces and text. */
   --color-background: #fff;
@@ -78,6 +84,7 @@
 
   /* Overflow and motion. */
   --fade-size: 1rem; /* the one overflow fade: clipped text and every scroll edge (L117, L139) */
+  --opacity-disabled: 0.4; /* only a disabled primary send or submit dims (L449) */
   --duration-fast: 120ms; /* hover and state colors */
   --duration-fade: 240ms; /* the resize line fading in and out (L648) */
   --duration-spin: 800ms; /* the loading ring (L197) */

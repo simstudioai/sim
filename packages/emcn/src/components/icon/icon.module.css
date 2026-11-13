@@ -5,6 +5,9 @@
     width: var(--ui-glyph-size);
     height: var(--ui-glyph-size);
   }
+  .icon[data-wide] {
+    width: auto;
+  }
 
   .icon[data-interface-icon] {
     color: var(--ui-icon-ink);
@@ -17,5 +20,9 @@
   }
   .icon[data-interface-icon] :is(path, rect, circle, line, polyline, polygon, ellipse) {
     vector-effect: non-scaling-stroke;
+  }
+  .icon[data-interface-icon] [data-accent] {
+    fill: var(--color-accent);
+    stroke: none;
   }
 }

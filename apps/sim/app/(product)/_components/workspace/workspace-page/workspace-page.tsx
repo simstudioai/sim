@@ -6,7 +6,6 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { PageColumn } from '@sim/emcn-platform/page-column'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
@@ -242,11 +241,11 @@ export function WorkspaceEmpty({ title, description, action }: WorkspaceEmptyPro
         action={
           action &&
           ('href' in action ? (
-            <Button variant='secondary' render={<Link href={action.href} />}>
+            <Button variant='outline' href={action.href}>
               {action.label}
             </Button>
           ) : (
-            <Button variant='secondary' onClick={action.onClick}>
+            <Button variant='outline' onClick={action.onClick}>
               {action.label}
             </Button>
           ))

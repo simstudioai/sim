@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { generateId } from '@sim/utils/id'
 import {
@@ -258,17 +258,17 @@ export function VariablesInput({
             }
             actions={
               <>
-                <IconButton
+                <Button
                   label='Add variable'
-                  icon='I074'
-                  size='compact'
+                  iconLeft='I074'
+                  size='sm'
                   disabled={isReadOnly || allVariablesAssigned}
                   onClick={addAssignment}
                 />
-                <IconButton
+                <Button
                   label='Delete variable'
-                  icon='I105'
-                  size='compact'
+                  iconLeft='I105'
+                  size='sm'
                   disabled={isReadOnly}
                   onClick={() => removeAssignment(assignment.id)}
                 />
@@ -296,8 +296,7 @@ export function VariablesInput({
               actions={
                 assignment.type === 'boolean' && (
                   <Button
-                    variant='quiet'
-                    size='compact'
+                    size='sm'
                     aria-label={isManualBoolean ? 'Switch to selector' : 'Switch to manual value'}
                     disabled={isReadOnly}
                     onClick={() =>

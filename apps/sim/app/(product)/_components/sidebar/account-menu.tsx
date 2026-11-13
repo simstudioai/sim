@@ -1,11 +1,8 @@
 'use client'
 
 import { type RefObject, useState } from 'react'
-import { Avatar } from '@sim/emcn/avatar'
-import { IdentityButton } from '@sim/emcn/identity-button'
 import { MenuItem } from '@sim/emcn/menu/action-menu'
 import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
-import styles from '@/app/(product)/_components/sidebar/sidebar.module.css'
 
 interface AccountMenuProps {
   anchor: RefObject<HTMLElement | null>
@@ -16,6 +13,7 @@ interface AccountMenuProps {
   onOpen?: () => void
 }
 
+/** The viewer's photo and name at the foot of the sidebar, opening Settings and Sign out (L201). */
 export function AccountMenu({
   anchor,
   name,
@@ -36,34 +34,24 @@ export function AccountMenu({
         if (next) onOpen?.()
         setOpen(next)
       }}
-      trigger={(button) => (
-        <IdentityButton
-          render={button}
-          label={name}
-          leading={<Avatar name={name} src={image ?? undefined} size='inline' />}
-        >
-          {name}
-        </IdentityButton>
-      )}
+      trigger={{ label: name, iconLeft: { avatar: name, src: image ?? undefined } }}
     >
-      <div className={styles.accountMenu}>
-        <MenuItem
-          label='Settings'
-          icon='I116'
-          onSelect={() => {
-            setOpen(false)
-            onSettings()
-          }}
-        />
-        <MenuItem
-          label='Sign out'
-          icon='I132'
-          onSelect={() => {
-            setOpen(false)
-            onSignOut()
-          }}
-        />
-      </div>
+      <MenuItem
+        label='Settings'
+        icon='I116'
+        onSelect={() => {
+          setOpen(false)
+          onSettings()
+        }}
+      />
+      <MenuItem
+        label='Sign out'
+        icon='I132'
+        onSelect={() => {
+          setOpen(false)
+          onSignOut()
+        }}
+      />
     </AnchoredPopover>
   )
 }

@@ -1,7 +1,6 @@
 'use client'
 
 import { type DragEvent, Fragment, useState } from 'react'
-import Link from 'next/link'
 import styles from '#emcn/components/breadcrumbs/breadcrumbs.module.css'
 import { Button } from '#emcn/components/button/button'
 import { Icon } from '#emcn/components/icon/icon'
@@ -122,7 +121,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
                       <OverflowText text={entry.item.label}>{entry.item.label}</OverflowText>
                     </span>
                   ) : (
-                    <Button variant='quiet' size='compact' render={<Link href={entry.item.href} />}>
+                    <Button size='sm' href={entry.item.href}>
                       {entry.item.label}
                     </Button>
                   )}

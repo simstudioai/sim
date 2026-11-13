@@ -6,7 +6,6 @@ import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { usePeopleViewer } from '@/app/(product)/_lib/data/people'
 import {
   SYNC_SOURCE_NAMES,
@@ -142,16 +141,12 @@ export function ConnectModal({ organizationId, source, onClose, onConnected }: C
           )}
           <div className={styles.quietActions}>
             {canOpenProvisioningSettings && (
-              <Button
-                variant='quiet'
-                size='compact'
-                render={<Link href={provisioningSettingsHref} />}
-              >
+              <Button size='sm' href={provisioningSettingsHref}>
                 Manage provisioning
               </Button>
             )}
             {!provisioning.fetching && !provisioning.ready && (
-              <Button variant='quiet' size='compact' onClick={provisioning.refresh}>
+              <Button size='sm' onClick={provisioning.refresh}>
                 Check again
               </Button>
             )}

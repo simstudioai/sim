@@ -103,7 +103,7 @@ export function SlackMemberSetup({
             </FieldFrame>
             {selectedApp && (
               <div>
-                <Button size='compact' disabled={setup.pending} onClick={setup.openAppSetup}>
+                <Button size='sm' disabled={setup.pending} onClick={setup.openAppSetup}>
                   Manage Sim Search app
                 </Button>
               </div>

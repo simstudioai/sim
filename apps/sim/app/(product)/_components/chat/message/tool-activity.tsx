@@ -144,8 +144,7 @@ function TerminalHandoff({ handoff }: { handoff: NonNullable<PlatformTool['hando
     <div className={styles.card} data-type='T048'>
       <p>{handoff.reason || 'Sim is waiting for you in the terminal.'}</p>
       <Button
-        variant='muted'
-        size='compact'
+        size='sm'
         disabled={done || !finishTerminalHandoff}
         onClick={() => {
           finishTerminalHandoff?.(handoff.terminalId)

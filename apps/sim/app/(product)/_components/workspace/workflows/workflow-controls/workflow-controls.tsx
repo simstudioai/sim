@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { PointActionMenu } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { Tooltip } from '@sim/emcn/tooltip'
@@ -110,22 +110,16 @@ export const WorkflowControls = memo(function WorkflowControls() {
         <span aria-hidden='true' className={styles.modeDivider} />
 
         <Tooltip label='Undo (⌘Z)'>
-          <IconButton label='Undo' icon='I055' disabled={!canUndo} onClick={() => void undo()} />
+          <Button label='Undo' iconLeft='I055' disabled={!canUndo} onClick={() => void undo()} />
         </Tooltip>
         <Tooltip label='Redo (⌘⇧Z)'>
-          <IconButton
-            label='Redo'
-            icon='I055'
-            mirrored
-            disabled={!canRedo}
-            onClick={() => void redo()}
-          />
+          <Button label='Redo' iconLeft='I055' disabled={!canRedo} onClick={() => void redo()} />
         </Tooltip>
 
         <span aria-hidden='true' className={styles.divider} />
 
         <Tooltip label='Fit to view (⌘⇧F)'>
-          <IconButton label='Fit to view' icon='I060' onClick={handleFitToView} />
+          <Button label='Fit to view' iconLeft='I060' onClick={handleFitToView} />
         </Tooltip>
       </div>
 

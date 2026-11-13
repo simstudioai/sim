@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import {
   FieldFrame,
@@ -201,11 +201,10 @@ function IdentifierField({
               <Icon name='I072' label='Name is available' />
             </span>
           ) : liveUrl ? (
-            <IconButton
+            <Button
               label='Open chat'
-              icon='I037'
-              size='compact'
-              tooltip
+              iconLeft='I030'
+              size='sm'
               onClick={() => window.open(liveUrl, '_blank', 'noopener,noreferrer')}
             />
           ) : undefined
@@ -286,23 +285,21 @@ function PasswordField({
         describedBy={fieldDescription(id, fieldError, hint)}
         trailing={
           <>
-            <IconButton
+            <Button
               label='Generate password'
-              icon='I065'
-              size='compact'
-              tooltip
+              iconLeft='I065'
+              size='sm'
               disabled={disabled}
               onClick={() => {
                 change(generatePassword())
                 setRevealed(true)
               }}
             />
-            {shown && <CopyButton label='Copy password' text={shown} size='compact' />}
-            <IconButton
+            {shown && <CopyButton label='Copy password' text={shown} />}
+            <Button
               label={revealed ? 'Hide password' : 'Show password'}
-              icon={revealed ? 'eye-off' : 'eye'}
-              size='compact'
-              tooltip
+              iconLeft={revealed ? 'eye-off' : 'eye'}
+              size='sm'
               disabled={disabled || reveal.isPending}
               onClick={() => void toggleReveal()}
             />

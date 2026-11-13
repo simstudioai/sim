@@ -60,7 +60,7 @@ export function ProfileForm({
         />
       </SettingsRow>
       <SettingsRow label='Name' description='Set your display name'>
-        <Button trailingIcon='I036' onClick={() => setEditing(true)}>
+        <Button iconRight='I036' onClick={() => setEditing(true)}>
           {name || 'Set name'}
         </Button>
         <Modal

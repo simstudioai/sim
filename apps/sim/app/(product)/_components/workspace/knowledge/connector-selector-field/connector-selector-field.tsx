@@ -99,8 +99,7 @@ export function ConnectorSelectorField({
           ...search,
           footer: canSelectAll ? (
             <Button
-              variant='quiet'
-              size='compact'
+              size='sm'
               disabled={
                 !selector.isEnabled ||
                 selector.hasSearch ||

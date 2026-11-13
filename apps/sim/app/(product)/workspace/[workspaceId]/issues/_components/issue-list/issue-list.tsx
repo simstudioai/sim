@@ -128,7 +128,6 @@ export function IssueList({ data, read }: IssueListProps) {
       <ActionMenu
         label='Sort issues'
         icon='I050'
-        tooltip
         actions={SORTS.map((sort) => ({
           id: sort.id,
           label: sort.label,

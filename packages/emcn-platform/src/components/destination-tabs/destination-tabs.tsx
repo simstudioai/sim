@@ -13,7 +13,7 @@ interface DestinationTabsProps {
 export function DestinationTabs({ label, destinations, currentHref }: DestinationTabsProps) {
   return (
     <nav aria-label={label} className={styles.destinations}>
-      <ScrollArea label={label} axis='horizontal' arrows>
+      <ScrollArea label={label} axis='horizontal'>
         <div className={listStyles.lane}>
           {destinations.map(({ label: text, href }) => (
             <ControlRow

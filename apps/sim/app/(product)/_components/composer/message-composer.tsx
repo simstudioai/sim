@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
@@ -128,14 +128,13 @@ export function MessageComposer({
             onUploadFiles={() => picker.current?.click()}
             onUploadFolder={() => folder.current?.click()}
           />
-          <IconButton
-            tooltip
+          <Button
             label={composer.referencesDisabled ? 'Attach image' : 'Attach file'}
-            icon='I117'
+            iconLeft='I117'
             onClick={() => picker.current?.click()}
           />
           {!composer.referencesDisabled && (
-            <IconButton tooltip label='Skills' icon='I044' onClick={refs.insertSlash} />
+            <Button label='Skills' iconLeft='I044' onClick={refs.insertSlash} />
           )}
           {settings?.plan && (
             <SegmentedControl
@@ -152,29 +151,21 @@ export function MessageComposer({
         <div className={styles.actions}>
           {settingsMenu}
           {composer.voice ? (
-            <IconButton
-              tooltip
+            <Button
               label={composer.voice.listening ? 'Stop voice input' : 'Voice input'}
-              icon='I083'
+              iconLeft='I083'
               onClick={composer.voice.toggle}
             />
           ) : (
-            <IconButton tooltip label='Voice input' icon='I083' disabled />
+            <Button label='Voice input' iconLeft='I083' disabled />
           )}
           {onStop ? (
-            <IconButton
-              tooltip
-              label='Stop response'
-              icon='I035'
-              variant='solid'
-              onClick={onStop}
-            />
+            <Button label='Stop response' iconLeft='I035' variant='primary' onClick={onStop} />
           ) : (
-            <IconButton
-              tooltip
+            <Button
               label='Send message'
-              icon='I023'
-              variant='solid'
+              iconLeft='I023'
+              variant='primary'
               disabled={hold.holding || uploading || (!text.trim() && !files.length)}
               onClick={hold.submit}
             />

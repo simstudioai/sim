@@ -154,8 +154,7 @@ function SuggestedSkillEditor({
           installed && editable
             ? {
                 label: 'Remove from skills',
-                variant: 'quiet',
-                destructive: true,
+                variant: 'destructive',
                 onClick: () => setRemoving(true),
               }
             : undefined

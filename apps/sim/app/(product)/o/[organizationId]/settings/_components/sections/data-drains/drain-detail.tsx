@@ -246,7 +246,7 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
       )}
       <SettingsSection title='Manage drain'>
         <SettingsRow label='Delete drain' description='Stop exporting and remove this drain'>
-          <Button variant='quiet' destructive onClick={() => setConfirmingDelete(true)}>
+          <Button variant='destructive' onClick={() => setConfirmingDelete(true)}>
             Delete
           </Button>
         </SettingsRow>

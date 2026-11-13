@@ -242,7 +242,7 @@ export function ByokProviderList({
                       {inherited && <StatusTag label='Inherited from organization' />}
                       {keys.length === 0 ? (
                         capabilities.add && (
-                          <Button size='compact' onClick={() => edit(provider)}>
+                          <Button size='sm' onClick={() => edit(provider)}>
                             Add key
                           </Button>
                         )
@@ -251,7 +251,7 @@ export function ByokProviderList({
                           <span className={styles.count} data-type='T060'>
                             {plural(keys.length, 'key')}
                           </span>
-                          <Button size='compact' onClick={() => onOpenProvider(provider.id)}>
+                          <Button size='sm' onClick={() => onOpenProvider(provider.id)}>
                             {canManageKeys ? 'Manage' : 'View'}
                           </Button>
                         </>
@@ -284,8 +284,8 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
   const keys = providerKeys(provider.id)
   const addKey = capabilities.add ? (
     <Button
-      size='compact'
-      icon='I074'
+      size='sm'
+      iconLeft='I074'
       disabled={keys.length >= MAX_BYOK_KEYS_PER_PROVIDER}
       disabledReason='Key limit reached'
       onClick={() => edit(provider)}
@@ -311,15 +311,14 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
             {(capabilities.update || capabilities.delete) && (
               <>
                 {capabilities.update && (
-                  <Button size='compact' onClick={() => edit(provider, key)}>
+                  <Button size='sm' onClick={() => edit(provider, key)}>
                     Update
                   </Button>
                 )}
                 {capabilities.delete && (
                   <Button
-                    size='compact'
-                    variant='quiet'
-                    destructive
+                    variant='destructive'
+                    size='sm'
                     onClick={() => remove({ providerId: provider.id, keyId: key.id })}
                   >
                     Delete

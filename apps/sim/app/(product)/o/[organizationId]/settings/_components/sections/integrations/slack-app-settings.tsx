@@ -2,7 +2,6 @@
 
 import { Button } from '@sim/emcn/button'
 import { Modal } from '@sim/emcn/modal'
-import Link from 'next/link'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -31,10 +30,7 @@ export function SlackAppSettings({ value, close, save }: SlackAppSettingsProps) 
             ? `Installed in ${value}. Verify member permissions before members connect their Slack accounts.`
             : 'Install the Sim Search app in your Slack workspace to connect member accounts.'}
         </Muted>
-        <Button
-          size='compact'
-          render={<Link href={hrefFor(surfaceHref(scope, '/settings/search-slack'))} />}
-        >
+        <Button size='sm' href={hrefFor(surfaceHref(scope, '/settings/search-slack'))}>
           {value ? 'Manage app' : 'Set up Sim Search in Slack'}
         </Button>
       </FieldStack>

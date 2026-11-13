@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { ScrollArea } from '@sim/emcn/scroll-area'
@@ -30,7 +30,7 @@ export function RecentItems({ label, title = label, items, onSelect, onRemove }:
       <h3 className={styles.heading} data-type='T067'>
         {title}
       </h3>
-      <ScrollArea axis='horizontal' arrows label={label}>
+      <ScrollArea axis='horizontal' label={label}>
         <ul className={styles.recentLane} aria-label={label}>
           {items.map((item) => (
             <li key={item.id}>
@@ -50,9 +50,9 @@ export function RecentItems({ label, title = label, items, onSelect, onRemove }:
                 }
                 action={
                   onRemove && (
-                    <IconButton
-                      icon='I105'
-                      size='compact'
+                    <Button
+                      iconLeft='I105'
+                      size='sm'
                       label={`Remove ${item.label} from recents`}
                       onClick={() => onRemove(item.id)}
                     />

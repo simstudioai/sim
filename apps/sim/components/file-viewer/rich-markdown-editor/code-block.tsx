@@ -165,7 +165,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
           {(isDiff || (!isRendered && editable)) && (
             <ToolbarButton label='Wrap' pressed={wrap} onClick={() => setWrap((value) => !value)} />
           )}
-          <CopyButton label={isDiff ? 'Copy diff' : 'Copy code'} text={text} size='compact' />
+          <CopyButton label={isDiff ? 'Copy diff' : 'Copy code'} text={text} />
         </div>
         <pre className={styles.codeSource} data-wrap={wrap} hidden={showRendered}>
           <NodeViewContent<'code'> as='code' />

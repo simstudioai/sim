@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
@@ -93,7 +93,7 @@ function RunTrace({ run, costDollars }: RunTraceProps) {
         {cost && <span>{cost}</span>}
         {firstErrorId && (
           <span className={styles.traceHeaderAction}>
-            <Button variant='quiet' size='compact' onClick={() => trace.select(firstErrorId)}>
+            <Button size='sm' onClick={() => trace.select(firstErrorId)}>
               Jump to error
             </Button>
           </span>
@@ -205,8 +205,7 @@ function ExecutionContent({ log, run, workspaceId, traceShown }: ExecutionConten
           action={
             failed && isLikelyExecution && troubleshoot.available ? (
               <Button
-                variant='quiet'
-                size='compact'
+                size='sm'
                 onClick={() =>
                   troubleshoot.troubleshoot({
                     workspaceId,
@@ -249,10 +248,9 @@ function ExecutionContent({ log, run, workspaceId, traceShown }: ExecutionConten
       current={showTraceTab ? tab : 'overview'}
       onSelect={(id) => setTab(id === 'trace' ? 'trace' : 'overview')}
       actions={
-        <IconButton
+        <Button
           label='Open in logs'
-          icon='I037'
-          tooltip
+          iconLeft='I030'
           onClick={() =>
             window.open(
               `${workspacePath(workspaceId, 'logs')}?executionId=${encodeURIComponent(executionId)}`,

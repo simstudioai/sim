@@ -9,7 +9,6 @@ import { Modal } from '@sim/emcn/modal'
 import { Select } from '@sim/emcn/picker/select'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -229,10 +228,7 @@ export function FixtureSources({ initial, subpath }: FixtureSourcesProps) {
                   leading={<Icon providerId={app.id} />}
                   description={app.account ?? 'No account connected'}
                 >
-                  <Button
-                    size='compact'
-                    render={<Link href={hrefFor(surfaceHref(scope, `/integrations/${app.id}`))} />}
-                  >
+                  <Button size='sm' href={hrefFor(surfaceHref(scope, `/integrations/${app.id}`))}>
                     {app.account ? 'Manage account' : 'Connect'}
                   </Button>
                 </SettingsRow>
@@ -244,7 +240,7 @@ export function FixtureSources({ initial, subpath }: FixtureSourcesProps) {
               >
                 <ActionMenu
                   label='Add app'
-                  triggerSize='compact'
+                  triggerSize='sm'
                   icon={null}
                   actions={apps
                     .filter((app) => !app.approved)
@@ -411,7 +407,7 @@ function SourcePolicy({
           />
         )}
         {managed && source.approved && (
-          <Button render={<Link href={href} />}>
+          <Button href={href}>
             {`Manage ${sourceTypeMeta(source.id).connections.toLowerCase()}`}
           </Button>
         )}

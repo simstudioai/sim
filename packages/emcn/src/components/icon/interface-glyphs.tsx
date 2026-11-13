@@ -2,6 +2,12 @@ import type { ReactNode } from 'react'
 
 /** Interface geometry without a Paper registration uses a semantic name. */
 export const interfaceGlyphs = {
+  /** The accent dot that marks an unread chat, wherever unread is offered (L195). */
+  unread: {
+    label: 'Unread',
+    viewBox: '0 0 24 24',
+    draw: (): ReactNode => <circle cx='12' cy='12' r='4' data-accent='' />,
+  },
   eye: {
     label: 'Eye',
     viewBox: '0 0 24 24',

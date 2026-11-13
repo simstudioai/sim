@@ -9,7 +9,7 @@ interface AvatarImageProps {
   name?: string
 }
 
-export function AvatarImage({ src, name = '' }: AvatarImageProps) {
+function AvatarImage({ src, name = '' }: AvatarImageProps) {
   return <img className={styles.avatarImage} alt={name} src={src} />
 }
 

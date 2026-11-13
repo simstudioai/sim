@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
-import Link from 'next/link'
 import { useSettingsHeading } from '@/app/(product)/_components/settings-parts/settings-heading'
 import styles from '@/app/(product)/_components/settings-parts/settings-parts.module.css'
 
@@ -118,12 +117,7 @@ export function DetailHeader({
   return (
     <header className={styles.detailHeader}>
       <div className={styles.back}>
-        <Button
-          variant='quiet'
-          size='compact'
-          render={backHref ? <Link href={backHref} /> : undefined}
-          onClick={onBack}
-        >
+        <Button size='sm' href={backHref ? backHref : undefined} onClick={onBack}>
           {backLabel}
         </Button>
       </div>

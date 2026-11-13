@@ -185,7 +185,7 @@ function EmbedView({ spec, workspaceId }: { spec: DashboardEmbedSpec; workspaceI
             <span>{caption}</span>
           </Tooltip>
           {time.zoomed && (
-            <Button variant='quiet' size='compact' onClick={time.reset}>
+            <Button size='sm' onClick={time.reset}>
               Reset
             </Button>
           )}

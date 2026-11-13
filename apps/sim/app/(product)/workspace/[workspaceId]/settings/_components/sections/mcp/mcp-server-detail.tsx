@@ -96,10 +96,10 @@ export function McpServerDetail({
       <DetailHeader backLabel='MCP tools' onBack={onBack} title={name}>
         {manageable && (
           <>
-            <Button size='compact' disabled={refresh.disabled} onClick={onRefresh}>
+            <Button size='sm' disabled={refresh.disabled} onClick={onRefresh}>
               {refresh.label}
             </Button>
-            <Button size='compact' onClick={onEdit}>
+            <Button size='sm' onClick={onEdit}>
               Edit
             </Button>
           </>
@@ -142,7 +142,7 @@ export function McpServerDetail({
         )}
         {manageable && server.authType === 'oauth' && server.connectionStatus !== 'connected' && (
           <SettingsRow label='Authentication' description='Sign in to this server to use its tools'>
-            <Button size='compact' variant='primary' onClick={onAuthorize}>
+            <Button size='sm' variant='primary' onClick={onAuthorize}>
               {authorizing ? 'Reopen authorization' : 'Authorize'}
             </Button>
           </SettingsRow>
@@ -174,7 +174,7 @@ export function McpServerDetail({
             label='Delete server'
             description='Remove this server and its tools from the workspace'
           >
-            <Button variant='quiet' destructive disabled={deleting} onClick={onDelete}>
+            <Button variant='destructive' disabled={deleting} onClick={onDelete}>
               Delete
             </Button>
           </SettingsRow>

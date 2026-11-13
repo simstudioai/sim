@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { ActionMenu, type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
@@ -560,28 +560,25 @@ export function Terminal() {
             {!selectedEntry && (
               <div className={styles.actions}>
                 {entries.length > 0 && (
-                  <IconButton
+                  <Button
                     label='Sort by time'
-                    icon={sortDirection === 'desc' ? 'I102' : 'I023'}
-                    size='compact'
-                    tooltip
+                    iconLeft={sortDirection === 'desc' ? 'I102' : 'I023'}
+                    size='sm'
                     onClick={toggleSort}
                   />
                 )}
                 {filteredEntries.length > 0 && (
                   <>
-                    <IconButton
+                    <Button
                       label='Export console CSV'
-                      icon='I049'
-                      size='compact'
-                      tooltip
+                      iconLeft='I049'
+                      size='sm'
                       onClick={exportConsole}
                     />
-                    <IconButton
+                    <Button
                       label={clearLabel}
-                      icon='trash'
-                      size='compact'
-                      tooltip
+                      iconLeft='trash'
+                      size='sm'
                       onClick={clearCurrentWorkflowConsole}
                     />
                   </>
@@ -589,7 +586,7 @@ export function Terminal() {
                 <ActionMenu
                   label='Terminal options'
                   icon='I108'
-                  triggerSize='compact'
+                  triggerSize='sm'
                   align='end'
                   actions={terminalActions}
                 />

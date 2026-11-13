@@ -6,7 +6,6 @@ import { SelectField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
 import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-access-field/connector-access-field.module.css'
 import {
   type ConnectorAccessMode,
@@ -175,11 +174,7 @@ export function ConnectorAccessField({
             <InlineNotice
               message='Members connect through your workspace’s Slack app. Set it up first.'
               action={
-                <Button
-                  variant='secondary'
-                  size='compact'
-                  render={<Link href={slackSetupHref} onClick={onSetupNavigate} />}
-                >
+                <Button variant='outline' size='sm' href={slackSetupHref} onClick={onSetupNavigate}>
                   Set up Slack
                 </Button>
               }

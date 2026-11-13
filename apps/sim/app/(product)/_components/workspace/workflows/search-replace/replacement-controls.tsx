@@ -91,8 +91,8 @@ export function ReplacementControls({
         </span>
         <div className={styles.replaceButtons}>
           <Button
-            variant='secondary'
-            size='compact'
+            variant='outline'
+            size='sm'
             disabled={disabled || isApplying || !canReplaceActive}
             onClick={onReplaceActive}
           >
@@ -100,7 +100,7 @@ export function ReplacementControls({
           </Button>
           <Button
             variant='primary'
-            size='compact'
+            size='sm'
             disabled={disabled || isApplying || !canReplaceAll}
             onClick={onReplaceAll}
           >

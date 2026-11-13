@@ -1,6 +1,6 @@
 'use client'
 
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { Select } from '@sim/emcn/picker/select'
 import type { ActiveSearchTarget } from '@/app/(product)/_lib/data/workflow-editor'
@@ -82,12 +82,11 @@ export function SortRuleRow({
       actions={
         readOnly ? undefined : (
           <>
-            <IconButton label='Add sort' icon='I074' size='compact' tooltip onClick={onAdd} />
-            <IconButton
+            <Button label='Add sort' iconLeft='I074' size='sm' onClick={onAdd} />
+            <Button
               label={`Delete ${name.toLowerCase()}`}
-              icon='I105'
-              size='compact'
-              tooltip
+              iconLeft='I105'
+              size='sm'
               onClick={() => onRemove(rule.id)}
             />
           </>

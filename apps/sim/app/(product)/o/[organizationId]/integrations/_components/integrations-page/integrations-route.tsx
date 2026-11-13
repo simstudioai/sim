@@ -5,7 +5,6 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { SavedAccountModal } from '@/app/(product)/_components/service-account-modal/saved-account-modal'
@@ -145,7 +144,7 @@ export function IntegrationsRoute({
       .sort((a, b) => (order === 'asc' ? 1 : -1) * compareText(a.name, b.name))
     const skillsTab: LiveTab | undefined = skills && {
       actions: skills.canCreate && (
-        <Button variant='secondary' size='compact' icon='I074' onClick={() => skills.open('new')}>
+        <Button variant='outline' size='sm' iconLeft='I074' onClick={() => skills.open('new')}>
           Create skill
         </Button>
       ),
@@ -168,12 +167,7 @@ export function IntegrationsRoute({
     }
     const mcpTab: LiveTab | undefined = mcps && {
       actions: mcps.connectHref && (
-        <Button
-          variant='secondary'
-          size='compact'
-          icon='I074'
-          render={<Link href={mcps.connectHref} />}
-        >
+        <Button variant='outline' size='sm' iconLeft='I074' href={mcps.connectHref}>
           Connect MCP
         </Button>
       ),

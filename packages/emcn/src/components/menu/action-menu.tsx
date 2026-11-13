@@ -17,7 +17,8 @@ import { ContextMenu } from '@base-ui/react/context-menu'
 import { Menu } from '@base-ui/react/menu'
 import { Toolbar } from '@base-ui/react/toolbar'
 import Link from 'next/link'
-import { Button, IconButton } from '#emcn/components/button/button'
+import { Button, type ButtonSize } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { useClipboard } from '#emcn/components/feedback/use-clipboard'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
@@ -57,6 +58,8 @@ export type MenuAction = {
       disabled?: boolean
       disabledReason?: string
       destructive?: boolean
+      /** Sim blue, for the one row the menu wants noticed, such as the desktop app (L209). */
+      accent?: boolean
       shortcut?: string
     }
 )
@@ -83,9 +86,8 @@ interface TriggeredMenuProps {
   align?: 'start' | 'end'
   heading?: string
   search?: { label: string; value: string; onValueChange: (value: string) => void }
-  triggerSize?: 'small' | 'row' | 'compact'
-  triggerVariant?: 'secondary' | 'quiet'
-  tooltip?: boolean
+  triggerSize?: ButtonSize
+  triggerVariant?: 'default' | 'outline'
   /** A short visible trigger, such as a count, which `label` then names for assistive technology. */
   triggerText?: string
   children?: never
@@ -108,7 +110,6 @@ export function ActionMenu(props: ActionMenuProps | TriggeredMenuProps) {
         search={props.search}
         triggerSize={props.triggerSize}
         triggerVariant={props.triggerVariant}
-        tooltip={props.tooltip}
         triggerText={props.triggerText}
       />
     )
@@ -142,6 +143,7 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
           disabled={action.disabled}
           disabledReason={action.disabledReason}
           destructive={action.destructive}
+          accent={action.accent}
           shortcut={action.shortcut}
           href={action.href}
           onSelect={action.onSelect}
@@ -167,31 +169,30 @@ function TriggeredMenu({
   align,
   heading,
   search,
-  triggerSize = 'small',
-  triggerVariant = 'quiet',
-  tooltip = true,
+  triggerSize = 'sm',
+  triggerVariant = 'default',
   triggerText,
 }: TriggeredMenuProps) {
   const { trigger, container, opener } = usePopoverContainer()
   const empty = typeof actions !== 'function' && !actions.length && !search
   const control = icon ? (
-    <IconButton
-      tooltip={tooltip && !(disabled && disabledReason)}
-      render={<Menu.Trigger ref={trigger} />}
-      size={triggerSize}
-      label={label}
-      icon={icon}
-      disabled={disabled || empty}
-    />
+    <ButtonSlot.Provider value={{ render: <Menu.Trigger ref={trigger} /> }}>
+      <Button size={triggerSize} label={label} iconLeft={icon} disabled={disabled || empty} />
+    </ButtonSlot.Provider>
   ) : (
-    <Button
-      render={<Menu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />}
-      variant={triggerVariant}
-      size={triggerText || triggerSize === 'compact' ? 'compact' : 'regular'}
-      disabled={disabled || empty}
+    <ButtonSlot.Provider
+      value={{
+        render: <Menu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />,
+      }}
     >
-      {triggerText ?? label}
-    </Button>
+      <Button
+        variant={triggerVariant}
+        size={triggerText ? 'sm' : triggerSize}
+        disabled={disabled || empty}
+      >
+        {triggerText ?? label}
+      </Button>
+    </ButtonSlot.Provider>
   )
   const menu = (
     <Menu.Root
@@ -520,6 +521,7 @@ function MenuSurface({ label, children, defaultValue, layout }: MenuSurfaceProps
 
 interface MenuItemProps {
   destructive?: boolean
+  accent?: boolean
   label: string
   icon?: IconName
   shortcut?: string
@@ -539,6 +541,7 @@ export function MenuItem({
   icon,
   shortcut,
   destructive,
+  accent,
   detail,
   trailingIcon,
   value,
@@ -628,6 +631,7 @@ export function MenuItem({
     return explain(
       <Menu.Item
         data-destructive-quiet={destructive || undefined}
+        data-accent={accent || undefined}
         disabled={disabled}
         className={styles.menuItem}
         label={label}
@@ -655,6 +659,7 @@ export function MenuItem({
         className={styles.menuItem}
         data-menu-row=''
         data-destructive-quiet={destructive || undefined}
+        data-accent={accent || undefined}
         disabled={disabled}
         aria-pressed={checked !== undefined || choice ? Boolean(active) : undefined}
         data-type={type}
@@ -666,6 +671,7 @@ export function MenuItem({
   return explain(
     <Toolbar.Button
       data-destructive-quiet={destructive || undefined}
+      data-accent={accent || undefined}
       disabled={disabled}
       className={styles.menuItem}
       data-type={type}
@@ -704,7 +710,7 @@ export function BrowserActionsMenu({
         disabled={!address}
         onSelect={() => address && void copy(address)}
       />
-      <MenuItem icon='I037' label='Open in default browser' disabled />
+      <MenuItem icon='I030' label='Open in default browser' disabled />
       <MenuItem
         icon='I089'
         label='Find on page'
@@ -743,12 +749,9 @@ export function BrowserActionsMenu({
     )
   return (
     <Menu.Root modal={false}>
-      <IconButton
-        tooltip
-        render={<Menu.Trigger ref={trigger} />}
-        label='Browser actions'
-        icon='I108'
-      />
+      <ButtonSlot.Provider value={{ render: <Menu.Trigger ref={trigger} /> }}>
+        <Button label='Browser actions' iconLeft='I108' />
+      </ButtonSlot.Provider>
       <ActionMenuPopup label='Browser actions' container={container} align='end' browser>
         {rows}
       </ActionMenuPopup>

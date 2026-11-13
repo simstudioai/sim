@@ -227,7 +227,7 @@ function DashboardDocument({ workspaceId, dashboardId, spec }: DashboardDocument
           }
         >
           {state.range !== null && (
-            <Button variant='quiet' size='compact' onClick={time.reset}>
+            <Button size='sm' onClick={time.reset}>
               Reset
             </Button>
           )}

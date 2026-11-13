@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import type { TabItem } from '@sim/emcn/tabs'
 import { generateShortId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
@@ -123,7 +123,7 @@ export function ChatPanels({ children, data, workspaces }: ChatPanelsProps) {
             expanded={expanded}
             onSelect={setCurrent}
             onRemove={remove}
-            add={<IconButton icon='I074' label='New panel tab' onClick={add} />}
+            add={<Button iconLeft='I074' label='New panel tab' onClick={add} />}
             onExpand={() => setExpanded((value) => !value)}
             onHide={hide}
           />

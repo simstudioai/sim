@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
-import Link from 'next/link'
 import { toast } from '@/lib/toast/sink'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { signOutAndLeave } from '@/app/(product)/_lib/data/session'
@@ -69,7 +68,7 @@ export function AccountSettingsRows({
         label={VIEWS['authorized-apps'].title}
         description={VIEWS['authorized-apps'].description}
       >
-        <Button size='compact' render={<Link href={authorizedAppsHref} />}>
+        <Button size='sm' href={authorizedAppsHref}>
           Manage
         </Button>
       </SettingsRow>
@@ -77,13 +76,13 @@ export function AccountSettingsRows({
         label={VIEWS['organization-accounts'].title}
         description={VIEWS['organization-accounts'].description}
       >
-        <Button size='compact' render={<Link href={organizationAccountsHref} />}>
+        <Button size='sm' href={organizationAccountsHref}>
           Manage
         </Button>
       </SettingsRow>
       <SettingsRow label='Reset password' description='Email yourself a password reset link'>
         <Button
-          size='compact'
+          size='sm'
           disabled={!email || actionsUnavailable}
           onClick={() => setDialog('reset')}
         >
@@ -92,7 +91,7 @@ export function AccountSettingsRows({
       </SettingsRow>
       <SettingsRow label='Sign out' description='End your session on this device'>
         <Button
-          size='compact'
+          size='sm'
           disabled={actionsUnavailable || signingOut}
           onClick={() => {
             setSigningOut(true)
@@ -112,9 +111,8 @@ export function AccountSettingsRows({
         description='Permanently delete your account and everything it owns'
       >
         <Button
-          variant='quiet'
-          destructive
-          size='compact'
+          variant='destructive'
+          size='sm'
           disabled={!email || actionsUnavailable}
           onClick={() => setDialog('delete')}
         >

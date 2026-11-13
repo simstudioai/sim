@@ -79,7 +79,7 @@ export function PageActions({ url }: PageActionsProps) {
                 rel='noreferrer'
                 className={docsMenuItemClass}
               >
-                <Icon name='I037' className='size-4' />
+                <Icon name='I030' className='size-4' />
                 View Markdown
               </Menu.LinkItem>
             </Menu.Popup>

@@ -14,7 +14,7 @@ function ImpersonationBanner() {
         Impersonating {name}
         {email ? ` (${email})` : ''}. Changes will apply to this account until you switch back.
       </span>
-      <Button size='compact' variant='destructive' disabled={stopping} onClick={stop}>
+      <Button size='sm' variant='destructive' disabled={stopping} onClick={stop}>
         {stopping ? 'Returning…' : 'Stop impersonating'}
       </Button>
     </div>

@@ -117,7 +117,7 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
   const query = search.trim().toLowerCase()
   const filtered = servers.filter((server) => server.name.toLowerCase().includes(query))
   const addServer = canManage ? (
-    <Button size='compact' icon='I074' onClick={() => setAdding(true)}>
+    <Button size='sm' iconLeft='I074' onClick={() => setAdding(true)}>
       Add server
     </Button>
   ) : undefined

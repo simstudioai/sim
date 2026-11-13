@@ -54,7 +54,7 @@ export function PersonalTokenModal({ workspaceId, replacing, onClose }: Personal
       }}
       footerStartAction={{
         label: 'Create a token',
-        variant: 'quiet',
+        variant: 'default',
         onClick: () => window.open(TOKEN_GUIDE_URL, '_blank', 'noopener,noreferrer'),
       }}
     >

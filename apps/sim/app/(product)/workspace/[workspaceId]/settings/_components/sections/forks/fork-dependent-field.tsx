@@ -113,12 +113,7 @@ function DependentFieldSelector({
         onRetry: () => list.refetch(),
         emptyMessage: `No ${noun} found`,
         footer: list.hasMore ? (
-          <Button
-            variant='quiet'
-            size='compact'
-            disabled={list.isLoadingAll}
-            onClick={() => void list.loadAll()}
-          >
+          <Button size='sm' disabled={list.isLoadingAll} onClick={() => void list.loadAll()}>
             {list.isLoadingAll ? 'Loading all…' : 'Load all'}
           </Button>
         ) : undefined,

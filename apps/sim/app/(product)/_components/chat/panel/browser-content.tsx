@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { BrowserActionsMenu } from '@sim/emcn/menu/action-menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -41,23 +41,23 @@ export function BrowserContent({
   return (
     <>
       <div className={styles.browserTools} hidden={!showTools}>
-        <IconButton
+        <Button
           label='Previous browser page'
-          icon='I093'
+          iconLeft='I093'
           disabled={index === 0}
           onClick={() => setIndex(index - 1)}
         />
         <div className={styles.forward}>
-          <IconButton
+          <Button
             label='Next browser page'
-            icon='I093'
+            iconLeft='I093'
             disabled={index === history.length - 1}
             onClick={() => setIndex(index + 1)}
           />
         </div>
-        <IconButton
+        <Button
           label='Reload page'
-          icon='I065'
+          iconLeft='I065'
           disabled={!address}
           onClick={() => setTool(null)}
         />
@@ -101,7 +101,7 @@ export function BrowserContent({
           ) : (
             <span>No downloads</span>
           )}
-          <IconButton label='Close browser tool' icon='I105' onClick={() => setTool(null)} />
+          <Button label='Close browser tool' iconLeft='I105' onClick={() => setTool(null)} />
         </div>
       )}
       {address ? (

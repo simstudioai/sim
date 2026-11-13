@@ -6,7 +6,6 @@ import { TextField } from '@sim/emcn/field'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SettingsSection } from '@sim/emcn/settings-section'
 import { InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
   ActionRow,
@@ -52,20 +51,14 @@ export function MothershipByok() {
         )}
         <ActionRow>
           {preview ? (
-            <Button size='compact' disabled={!id} onClick={() => setInspected(id)}>
+            <Button size='sm' disabled={!id} onClick={() => setInspected(id)}>
               View workspace BYOK keys
             </Button>
           ) : (
             <Button
-              size='compact'
+              size='sm'
               disabled={!id}
-              render={
-                id ? (
-                  <Link href={hrefFor(workspacePath(id, 'settings/byok'))}>
-                    Manage workspace BYOK keys
-                  </Link>
-                ) : undefined
-              }
+              href={id ? hrefFor(workspacePath(id, 'settings/byok')) : undefined}
             >
               Manage workspace BYOK keys
             </Button>

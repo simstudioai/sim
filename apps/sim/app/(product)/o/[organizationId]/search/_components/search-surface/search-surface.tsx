@@ -41,13 +41,13 @@ function SearchForm({ query, searching, onSubmit, onStop, newSearch }: SearchFor
         inputRef={field.inputRef}
       />
       {searching ? (
-        <Button variant='muted' size='compact' onClick={field.submitOrStop}>
+        <Button size='sm' onClick={field.submitOrStop}>
           Stop
         </Button>
       ) : (
         <Button
           variant='primary'
-          size='compact'
+          size='sm'
           disabled={!field.canSubmit}
           onClick={field.submitOrStop}
         >
@@ -55,12 +55,7 @@ function SearchForm({ query, searching, onSubmit, onStop, newSearch }: SearchFor
         </Button>
       )}
       {newSearch && (
-        <Button
-          variant='muted'
-          size='compact'
-          disabled={newSearch.disabled}
-          onClick={newSearch.onStart}
-        >
+        <Button size='sm' disabled={newSearch.disabled} onClick={newSearch.onStart}>
           New search
         </Button>
       )}
@@ -149,8 +144,7 @@ export function SearchSurface({ chat }: SearchSurfaceProps) {
                     />
                   )}
                   <Button
-                    variant='muted'
-                    size='compact'
+                    size='sm'
                     disabled={history.clearing}
                     onClick={() => void history.clear()}
                   >

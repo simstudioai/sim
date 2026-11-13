@@ -249,12 +249,12 @@ export function EnrichmentConfig({
       back={onBack ? { label: 'Back to enrichments', onBack } : undefined}
       footer={
         <>
-          <Button variant='quiet' size='compact' onClick={onClose}>
+          <Button size='sm' onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant='primary'
-            size='compact'
+            size='sm'
             onClick={() => void handleSave()}
             disabled={pending || Boolean(blockedReason)}
             disabledReason={pending ? undefined : blockedReason}

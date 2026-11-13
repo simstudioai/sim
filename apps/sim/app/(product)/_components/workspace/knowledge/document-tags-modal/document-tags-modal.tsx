@@ -349,7 +349,7 @@ export function DocumentTagsModal({
       cancelLabel='Close'
       footerStartAction={{
         label: 'Add tag',
-        variant: 'secondary',
+        variant: 'default',
         disabled: !canAdd || !document || baseFailed,
         onClick: startCreate,
       }}

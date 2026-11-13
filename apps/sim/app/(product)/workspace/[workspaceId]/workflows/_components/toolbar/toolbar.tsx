@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import { Disclosure } from '@sim/emcn/disclosure'
 import { Icon } from '@sim/emcn/icon'
@@ -315,7 +315,7 @@ interface SectionInfoProps {
 
 /** The section's explanation behind an info glyph, as the legacy section headers carried it. */
 function SectionInfo({ description }: SectionInfoProps) {
-  return <IconButton size='compact' icon='I047' label={description} tooltip />
+  return <Button size='sm' iconLeft='I047' label={description} />
 }
 
 interface ToolbarSectionProps {

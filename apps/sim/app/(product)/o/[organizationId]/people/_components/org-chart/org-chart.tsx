@@ -2,7 +2,7 @@
 
 import { Fragment, type MouseEvent, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { SearchCombobox } from '@sim/emcn/picker/search-combobox'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
@@ -226,7 +226,7 @@ export function OrgChart({ organizationId, firstUse, onConnect, onImport, onSync
           )}
           <div className={styles.position}>
             <Button
-              icon='I133'
+              iconLeft='I133'
               disabled={!focus && page === 1}
               onClick={(event) => focusPerson('', event)}
             >
@@ -258,9 +258,9 @@ export function OrgChart({ organizationId, firstUse, onConnect, onImport, onSync
             branch.totalReports > size && (
               <div className={styles.pager} aria-live='polite'>
                 <span ref={previousReports}>
-                  <IconButton
+                  <Button
                     label='Previous reports'
-                    icon='I093'
+                    iconLeft='I093'
                     disabled={branch.page === 1}
                     onClick={(event) => changePage(branch.page - 1, 'previous', event)}
                   />
@@ -272,9 +272,9 @@ export function OrgChart({ organizationId, firstUse, onConnect, onImport, onSync
                   of {branch.totalReports} direct reports
                 </span>
                 <span ref={nextReports}>
-                  <IconButton
+                  <Button
                     label='Next reports'
-                    icon='I032'
+                    iconLeft='I032'
                     disabled={branch.page * size >= branch.totalReports}
                     onClick={(event) => changePage(branch.page + 1, 'next', event)}
                   />

@@ -1,11 +1,10 @@
 'use client'
 
 import { type ComponentType, type ReactNode, useState } from 'react'
-import { Button, Chip } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import Link from 'next/link'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import { CredentialList } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-list/credential-list'
@@ -86,7 +85,11 @@ export function LiveIntegrationDetails({
         ) : (
           <EmptyState
             title='This account is no longer connected.'
-            action={<Chip href={integrationHref}>View integration</Chip>}
+            action={
+              <Button width='full' href={integrationHref}>
+                View integration
+              </Button>
+            }
           />
         )}
         <ConfirmDialog
@@ -112,32 +115,19 @@ export function LiveIntegrationDetails({
       />
       <IntegrationIdea providerId={app.providerId} name={app.name} example={app.example} />
       <ControlBar>
-        <Button
-          variant='quiet'
-          size='compact'
-          icon='I082'
-          render={
-            <Link
-              href={app.docsUrl}
-              target='_blank'
-              rel='noopener noreferrer'
-              aria-label='Docs (opens in a new tab)'
-            />
-          }
-        >
+        <Button size='sm' iconLeft='I082' href={app.docsUrl}>
           Docs
         </Button>
         {methods.length === 1 && hasOAuth ? (
-          <Button icon='I074' size='compact' disabled={pending} onClick={methods[0].onSelect}>
+          <Button iconLeft='I074' size='sm' disabled={pending} onClick={methods[0].onSelect}>
             {connectLabel}
           </Button>
         ) : methods.length > 0 ? (
           <ActionMenu
             label={connectLabel}
-            triggerSize='compact'
-            triggerVariant='secondary'
+            triggerSize='sm'
+            triggerVariant='outline'
             icon={null}
-            tooltip={false}
             disabled={pending}
             actions={methods.map((method) => ({
               id: method.id,
@@ -147,7 +137,7 @@ export function LiveIntegrationDetails({
           />
         ) : (
           unavailableReason && (
-            <Button size='compact' icon='I074' disabled disabledReason={unavailableReason}>
+            <Button size='sm' iconLeft='I074' disabled disabledReason={unavailableReason}>
               Connect integration
             </Button>
           )

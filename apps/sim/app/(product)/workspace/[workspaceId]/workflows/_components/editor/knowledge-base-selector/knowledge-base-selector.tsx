@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
@@ -149,10 +149,10 @@ export function KnowledgeBaseSelector({
                 expanded={false}
                 actions={
                   editable && (
-                    <IconButton
+                    <Button
                       label={`Remove ${labelOf(knowledgeBase)}`}
-                      icon='I105'
-                      size='compact'
+                      iconLeft='I105'
+                      size='sm'
                       onClick={() =>
                         setStoreValue(
                           storedSelection(selectedIds.filter((id) => id !== knowledgeBase.id))

@@ -45,7 +45,7 @@ export function ChangelogDetails({ entry, back, read, actions, notes }: Changelo
         (issueHref || actions) && (
           <>
             {issueHref && (
-              <Button variant='secondary' size='compact' render={<Link href={issueHref} />}>
+              <Button variant='outline' size='sm' href={issueHref}>
                 View issue
               </Button>
             )}

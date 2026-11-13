@@ -318,17 +318,10 @@ export function RunList({
       )}
       {exportAction && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I049'
+          size='sm'
+          iconLeft='I049'
           disabled={exportAction.disabled}
-          render={
-            exportAction.disabled ? undefined : (
-              <a href={exportAction.href} download>
-                Export
-              </a>
-            )
-          }
+          href={exportAction.disabled ? undefined : exportAction.href}
         >
           Export
         </Button>
@@ -337,7 +330,6 @@ export function RunList({
         <ActionMenu
           label='Sort runs'
           icon='I050'
-          tooltip
           actions={RUN_SORTS.map((sort) => ({
             id: sort,
             label: SORT_LABEL[sort],
@@ -467,14 +459,7 @@ const RunRow = memo(function RunRow({ run, href, referenceTime, menu }: RunRowPr
       </span>
       {actions && (
         <span className={styles.action}>
-          <ActionMenu
-            label={label}
-            icon='I108'
-            triggerSize='compact'
-            tooltip={false}
-            align='end'
-            actions={actions}
-          />
+          <ActionMenu label={label} icon='I108' triggerSize='sm' align='end' actions={actions} />
         </span>
       )}
     </div>

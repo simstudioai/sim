@@ -13,6 +13,7 @@ export function pinAction(
   }
 }
 
+/** Copy link, then Open in new tab, as every sidebar row menu lists them (docs/platform-brief.md L185–195). */
 export function linkMenuActions(href: string): MenuAction[] {
-  return [openInNewTabAction(href), copyLinkAction(href)]
+  return [copyLinkAction(href), openInNewTabAction(href)]
 }

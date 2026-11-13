@@ -597,12 +597,11 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           }}
         />
       )}
-      <ActionMenu label='Sort documents' icon='I050' tooltip actions={sortActions} />
+      <ActionMenu label='Sort documents' icon='I050' actions={sortActions} />
       {!access.exportDisabled && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I049'
+          size='sm'
+          iconLeft='I049'
           onClick={() => downloadKnowledgeBaseExport(knowledgeBaseId)}
         >
           Export
@@ -610,9 +609,8 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       )}
       {(canEdit || access.isLoading) && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I074'
+          size='sm'
+          iconLeft='I074'
           disabled={!canEdit || !knowledgeBase}
           onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
         >
@@ -621,9 +619,9 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       )}
       {(canEdit || access.isLoading) && (
         <Button
-          variant='secondary'
-          size='compact'
-          icon='I117'
+          variant='outline'
+          size='sm'
+          iconLeft='I117'
           disabled={!canEdit}
           onClick={() => setUploading(true)}
         >

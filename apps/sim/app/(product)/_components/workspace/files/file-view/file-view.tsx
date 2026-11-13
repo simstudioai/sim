@@ -236,35 +236,28 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           <FileDocAvatars />
           {modeAction && (
             <Button
-              variant='quiet'
-              size='compact'
-              icon={modeAction.icon}
+              size='sm'
+              iconLeft={modeAction.icon}
               onClick={() => setChosenMode(modeAction.next)}
             >
               {modeAction.label}
             </Button>
           )}
-          <Button
-            variant='quiet'
-            size='compact'
-            icon={linkCopied ? 'I072' : 'link'}
-            onClick={copyLink}
-          >
+          <Button size='sm' iconLeft={linkCopied ? 'I072' : 'link'} onClick={copyLink}>
             {linkCopied ? 'Copied' : 'Copy link'}
           </Button>
-          <Button variant='quiet' size='compact' icon='I049' onClick={() => void download()}>
+          <Button size='sm' iconLeft='I049' onClick={() => void download()}>
             Download
           </Button>
           {access.canEdit && (
             <>
-              <Button variant='quiet' size='compact' icon='I030' onClick={() => setDialog('share')}>
+              <Button size='sm' iconLeft='I030' onClick={() => setDialog('share')}>
                 Share
               </Button>
               <Button
-                variant='quiet'
-                size='compact'
-                destructive
-                icon='I061'
+                variant='destructive'
+                size='sm'
+                iconLeft='I061'
                 onClick={() => setDialog('delete')}
               >
                 Delete

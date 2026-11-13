@@ -1,7 +1,7 @@
 'use client'
 
 import type { MutableRefObject, ReactNode } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { Icon } from '@sim/emcn/icon'
 import { Tooltip } from '@sim/emcn/tooltip'
@@ -66,9 +66,7 @@ export function SubBlockLabel({
       }
       actions={
         <>
-          {copyValue && !isPreview && (
-            <CopyButton label='Copy value' text={copyValue} size='compact' />
-          )}
+          {copyValue && !isPreview && <CopyButton label='Copy value' text={copyValue} />}
           {showWand && (
             <GeneratePrompt
               isLoading={false}
@@ -78,18 +76,16 @@ export function SubBlockLabel({
             />
           )}
           {linkedResource && !isPreview && (
-            <IconButton
+            <Button
               label={linkedResource.label}
-              icon='I037'
-              size='compact'
-              tooltip
+              iconLeft='I030'
+              size='sm'
               onClick={linkedResource.onOpen}
             />
           )}
           {canonicalToggle && !isPreview && (
             <Button
-              variant='quiet'
-              size='compact'
+              size='sm'
               aria-label={
                 canonicalToggle.mode === 'advanced' ? 'Switch to selector' : 'Switch to manual ID'
               }

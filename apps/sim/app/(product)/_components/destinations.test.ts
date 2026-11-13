@@ -95,9 +95,10 @@ describe('Integrations for every organization', () => {
   const personal = { memberScoped: false, connectedAccountsAvailable: false, personal: true }
   const enterprise = { memberScoped: true, connectedAccountsAvailable: true }
 
-  it('lists Integrations for a personal organization, and keeps Search Enterprise-only', () => {
+  it('lists Integrations (Connect) for every organization, and Search for none (brief L489)', () => {
     expect(navigation(personal)).toContain('integrations')
+    expect(navigation(enterprise)).toContain('integrations')
     expect(navigation(personal)).not.toContain('search')
-    expect(navigation(enterprise)).toEqual(expect.arrayContaining(['search', 'integrations']))
+    expect(navigation(enterprise)).not.toContain('search')
   })
 })

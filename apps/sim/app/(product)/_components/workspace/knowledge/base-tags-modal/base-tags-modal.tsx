@@ -227,7 +227,7 @@ export function BaseTagsModal({
             canEdit
               ? {
                   label: 'New tag',
-                  variant: 'secondary',
+                  variant: 'default',
                   disabled: available.length === 0,
                   onClick: startCreate,
                 }

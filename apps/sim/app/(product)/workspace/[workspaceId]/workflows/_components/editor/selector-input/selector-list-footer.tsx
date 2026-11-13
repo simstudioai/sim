@@ -29,7 +29,7 @@ function SelectorListFooter({ onSearchAll, searchingAll, partial }: SelectorList
   if (onSearchAll)
     return (
       <div className={styles.listFooter}>
-        <Button variant='quiet' size='compact' disabled={searchingAll} onClick={onSearchAll}>
+        <Button size='sm' disabled={searchingAll} onClick={onSearchAll}>
           {searchingAll ? 'Searching options…' : 'Search all options'}
         </Button>
       </div>

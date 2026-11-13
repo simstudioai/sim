@@ -301,8 +301,7 @@ function MappingEntry({
       {canEditConfigured && (
         <div className={styles.entryEnd}>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             selected={showConfigured}
             onClick={() => setShowConfigured((value) => !value)}
           >

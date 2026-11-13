@@ -72,12 +72,7 @@ function Segment({ segment }: { segment: PlatformSegment }) {
       return (
         <div className={styles.options}>
           {segment.options.map((option) => (
-            <Button
-              key={option.id}
-              variant='muted'
-              size='compact'
-              onClick={() => runtime.sendText(option.label)}
-            >
+            <Button key={option.id} size='sm' onClick={() => runtime.sendText(option.label)}>
               {option.label}
             </Button>
           ))}
@@ -103,8 +98,7 @@ function Segment({ segment }: { segment: PlatformSegment }) {
     case 'resource':
       return (
         <Button
-          variant='muted'
-          size='compact'
+          size='sm'
           disabled={!runtime.openResource}
           onClick={() =>
             runtime.openResource?.({

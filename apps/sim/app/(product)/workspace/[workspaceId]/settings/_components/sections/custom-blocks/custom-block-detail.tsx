@@ -526,8 +526,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
             description='Remove this block for everyone who uses it'
           >
             <Button
-              variant='quiet'
-              destructive
+              variant='destructive'
               disabled={remove.isPending}
               onClick={() => {
                 setConfirmationText('')

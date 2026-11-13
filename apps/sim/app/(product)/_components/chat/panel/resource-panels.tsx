@@ -1,9 +1,8 @@
 'use client'
 
 import { type ReactNode, useRef, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import Link from 'next/link'
 import { OpenPanel } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 import { EmptyPanelHeader, PanelTabs } from '@/app/(product)/_components/chat/panel/panel-tabs'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
@@ -114,11 +113,10 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
               actions={
                 currentResource?.href &&
                 currentResource.workspaceId && (
-                  <IconButton
-                    icon='I037'
+                  <Button
+                    iconLeft='I030'
                     label={`Open ${currentResource.title}`}
-                    tooltip
-                    render={<Link href={currentResource.href} />}
+                    href={currentResource.href}
                   />
                 )
               }

@@ -2,7 +2,7 @@
 
 import { type KeyboardEvent, type RefObject, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import styles from '#emcn/components/picker/calendar.module.css'
 
 const MONTHS = [
@@ -123,18 +123,18 @@ export function Calendar({ label, start, end, min, max, focusTarget, onSelect }:
     <div className={styles.calendar}>
       <div className={styles.header}>
         <span className={styles.previous}>
-          <IconButton
+          <Button
             label='Previous month'
-            icon='I032'
+            iconLeft='I032'
             onClick={() => setCursor(clamp(addMonths(cursor, -1)))}
           />
         </span>
         <span aria-live='polite' data-type='T059'>
           {monthTitle}
         </span>
-        <IconButton
+        <Button
           label='Next month'
-          icon='I032'
+          iconLeft='I032'
           onClick={() => setCursor(clamp(addMonths(cursor, 1)))}
         />
       </div>

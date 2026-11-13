@@ -44,7 +44,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
           description='Connect your workspace to ask questions in Slack'
         >
           <Button
-            size='compact'
+            size='sm'
             variant='primary'
             disabled={!canSetUp}
             onClick={() => setSetup(slackSetupFor(list))}
@@ -83,7 +83,6 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
                 <ActionMenu
                   icon='I108'
                   label={`${botName(bot)} actions`}
-                  tooltip={false}
                   actions={[
                     {
                       id: 'connect',

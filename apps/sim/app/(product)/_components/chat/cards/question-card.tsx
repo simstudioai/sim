@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Chip, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Input } from '@sim/emcn/field/inputs'
 import styles from '@/app/(product)/_components/chat/cards/cards.module.css'
@@ -97,24 +97,24 @@ export function QuestionCard({ questions, answers: stored, onSubmit }: QuestionC
         <span className={styles.actions}>
           {questions.length > 1 && (
             <>
-              <IconButton
+              <Button
                 label='Previous question'
-                icon='I093'
+                iconLeft='I093'
                 disabled={step === 0}
                 onClick={() => setStep(step - 1)}
               />
               <span data-type='T052'>
                 {step + 1} of {questions.length}
               </span>
-              <IconButton
+              <Button
                 label='Next question'
-                icon='I090'
+                iconLeft='I090'
                 disabled={isLast}
                 onClick={() => setStep(step + 1)}
               />
             </>
           )}
-          <IconButton label='Dismiss question' icon='I105' onClick={() => setDismissed(true)} />
+          <Button label='Dismiss question' iconLeft='I105' onClick={() => setDismissed(true)} />
         </span>
       </div>
       <div className={styles.options}>
@@ -127,13 +127,14 @@ export function QuestionCard({ questions, answers: stored, onSubmit }: QuestionC
               onCheckedChange={() => toggle(option.label)}
             />
           ) : (
-            <Chip
+            <Button
+              width='full'
               key={option.id}
               selected={selected[step]?.includes(option.label) ?? false}
               onClick={() => choose(option.label)}
             >
               {option.label}
-            </Chip>
+            </Button>
           )
         )}
       </div>
@@ -149,7 +150,7 @@ export function QuestionCard({ questions, answers: stored, onSubmit }: QuestionC
         {(multi || typed.trim()) && (
           <Button
             variant='primary'
-            size='compact'
+            size='sm'
             disabled={multi && !typed.trim() && !selected[step]?.length}
             onClick={() => finish(selected, custom)}
           >

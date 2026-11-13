@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { FieldFrame, fieldDescription } from '@sim/emcn/field'
@@ -50,26 +50,24 @@ function SharePasswordField({ value, onChange, keepsCurrent, disabled }: SharePa
         describedBy={fieldDescription(id, undefined, hint)}
         trailing={
           <>
-            <IconButton
+            <Button
               label='Generate password'
-              icon='I065'
-              size='compact'
-              tooltip
+              iconLeft='I065'
+              size='sm'
               disabled={disabled}
               onClick={() => {
                 onChange(generatePassword())
                 setRevealed(true)
               }}
             />
-            <IconButton
+            <Button
               label={revealed ? 'Hide password' : 'Show password'}
-              icon={revealed ? 'eye-off' : 'eye'}
-              size='compact'
-              tooltip
+              iconLeft={revealed ? 'eye-off' : 'eye'}
+              size='sm'
               disabled={disabled}
               onClick={() => setRevealed((current) => !current)}
             />
-            {value && <CopyButton label='Copy password' text={value} size='compact' />}
+            {value && <CopyButton label='Copy password' text={value} />}
           </>
         }
       />

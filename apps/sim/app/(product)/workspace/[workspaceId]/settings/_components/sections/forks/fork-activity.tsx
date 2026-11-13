@@ -310,13 +310,7 @@ export function ForkActivity({
     <SectionStack>
       <DetailHeader backLabel='Workspace forks' onBack={onBack} title='Activity'>
         {undoable && (
-          <Button
-            variant='quiet'
-            destructive
-            size='compact'
-            disabled={rollingBack}
-            onClick={onRollback}
-          >
+          <Button variant='destructive' size='sm' disabled={rollingBack} onClick={onRollback}>
             Undo last sync
           </Button>
         )}

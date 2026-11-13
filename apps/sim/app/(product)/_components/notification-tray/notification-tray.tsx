@@ -2,7 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { ActivityBody } from '@sim/emcn/activity-row/activity-body'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
 import { Icon } from '@sim/emcn/icon'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -137,12 +137,10 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
     >
       {display !== 'latest' && (
         <Button
-          size='compact'
-          count={items.length}
-          render={<button type='button' aria-expanded={display === 'expanded'} />}
+          size='sm'
           onClick={() => setDisplay(display === 'expanded' ? 'minimized' : 'expanded')}
         >
-          {items.length === 1 ? 'Notification' : 'Notifications'}
+          {`${items.length === 1 ? 'Notification' : 'Notifications'} ${items.length}`}
         </Button>
       )}
       {shown.length > 0 && (
@@ -158,10 +156,10 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                 <ActivityBody
                   leading={
                     display === 'latest' && items.length > 1 ? (
-                      <IconButton
+                      <Button
                         label='View all notifications'
-                        icon={item.icon}
-                        size='compact'
+                        iconLeft={item.icon}
+                        size='sm'
                         onClick={() => setDisplay('expanded')}
                       />
                     ) : (
@@ -179,7 +177,7 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                 <div className={styles.actions}>
                   {item.action && (
                     <Button
-                      size='compact'
+                      size='sm'
                       onClick={() => {
                         dismiss(item.id)
                         if ('onAction' in item) item.onAction?.()
@@ -190,10 +188,10 @@ export function NotificationTray({ history, navigate }: NotificationTrayProps) {
                       {item.action}
                     </Button>
                   )}
-                  <IconButton
-                    size='compact'
+                  <Button
+                    size='sm'
                     label={`Dismiss ${item.title}`}
-                    icon='I105'
+                    iconLeft='I105'
                     onClick={() => {
                       dismiss(item.id)
                       if ('onUserDismiss' in item) item.onUserDismiss?.()

@@ -7,7 +7,6 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
-import Link from 'next/link'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
@@ -169,16 +168,11 @@ function AccountActions({
       {permissionAccounts.map((account) => (
         <Button
           key={account.credentialId}
-          size='compact'
-          variant='quiet'
-          render={
-            <Link
-              href={surfaceHref(
-                surface,
-                `/integrations/accounts/${encodeURIComponent(account.credentialId)}`
-              )}
-            />
-          }
+          size='sm'
+          href={surfaceHref(
+            surface,
+            `/integrations/accounts/${encodeURIComponent(account.credentialId)}`
+          )}
         >
           {`Tool permissions${suffix(account)}`}
         </Button>

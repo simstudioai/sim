@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { type TabItem, Tabs } from '@sim/emcn/tabs'
@@ -50,8 +50,8 @@ export function PanelTabs({
           <div className={styles.actions}>
             {actions}
             <div className={styles.expand}>
-              <IconButton
-                icon={expanded ? 'I053' : 'I060'}
+              <Button
+                iconLeft={expanded ? 'I053' : 'I060'}
                 label={expanded ? 'Restore split panel' : 'Expand panel'}
                 onClick={onExpand}
               />
@@ -76,7 +76,7 @@ export function PanelTabs({
                 ]}
               />
             </div>
-            <IconButton icon='I038' label='Close chat panel' onClick={onHide} />
+            <Button iconLeft='I038' label='Close chat panel' onClick={onHide} />
           </div>
         </header>
       )}
@@ -93,7 +93,7 @@ export function EmptyPanelHeader({ onHide }: EmptyPanelHeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.actions}>
-        <IconButton icon='I038' label='Close chat panel' onClick={onHide} />
+        <Button iconLeft='I038' label='Close chat panel' onClick={onHide} />
       </div>
     </header>
   )

@@ -5,7 +5,6 @@ import { Button } from '@sim/emcn/button'
 import { Modal } from '@sim/emcn/modal'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { SettingsRow } from '@sim/emcn/settings-section'
-import Link from 'next/link'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
@@ -69,7 +68,7 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
             description='Verify member permissions. Members will need to reconnect if their app or permissions change.'
           />
         )}
-        <Button render={<Link href={hrefFor(surfaceHref(scope, '/settings/search-slack'))} />}>
+        <Button href={hrefFor(surfaceHref(scope, '/settings/search-slack'))}>
           {selectedTeam ? 'Manage Sim Search app' : 'Install Sim Search'}
         </Button>
       </FieldStack>

@@ -2,7 +2,7 @@
 
 import { type ReactNode, useRef } from 'react'
 import { Tabs as BaseTabs } from '@base-ui/react/tabs'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import { ControlRow } from '#emcn/components/button/control-row'
 import type { IconName } from '#emcn/components/icon/icon'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
@@ -60,9 +60,9 @@ export function Tabs({ label, tabs, current, onSelect, onRemove, renderHeader }:
                   />
                 }
                 action={
-                  <IconButton
-                    icon='I105'
-                    size='compact'
+                  <Button
+                    iconLeft='I105'
+                    size='sm'
                     label={`Close ${tab.label} tab`}
                     onClick={() => closeTab(tab.id)}
                   />

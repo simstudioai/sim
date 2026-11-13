@@ -2,7 +2,6 @@
 
 import { Button } from '@sim/emcn/button'
 import { InlineNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { useSlackSearchHandoff } from '@/app/(product)/_lib/data/integration-handoff'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/slack-search-actions/slack-search-actions.module.css'
 
@@ -20,7 +19,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
   if (handoff.stage === 'elsewhere')
     return (
       <div className={styles.handoff}>
-        <Button render={<Link href={handoff.finishHref} />}>Finish Slack setup</Button>
+        <Button href={handoff.finishHref}>Finish Slack setup</Button>
       </div>
     )
   return (
@@ -35,10 +34,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
             Check connection
           </Button>
         ))}
-      <Button
-        variant={handoff.retried ? 'primary' : 'secondary'}
-        render={<Link href={handoff.slackUrl} referrerPolicy='no-referrer' />}
-      >
+      <Button variant={handoff.retried ? 'primary' : 'outline'} href={handoff.slackUrl}>
         Return to Slack
       </Button>
       {handoff.retryError && <InlineNotice intent='danger' message={handoff.retryError} />}

@@ -75,7 +75,7 @@ export default function CustomToolsSection({ workspaceId }: WorkspaceSettingsSec
   )
 
   const createTool = canEdit ? (
-    <Button size='compact' icon='I074' onClick={subview.create}>
+    <Button size='sm' iconLeft='I074' onClick={subview.create}>
       Create tool
     </Button>
   ) : undefined

@@ -69,7 +69,7 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
   )
 
   const createDrain = (
-    <Button size='compact' icon='I074' onClick={subview.create}>
+    <Button size='sm' iconLeft='I074' onClick={subview.create}>
       Create drain
     </Button>
   )

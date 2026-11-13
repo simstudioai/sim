@@ -242,9 +242,8 @@ export function SkillDetails({
               <>
                 {skill ? (
                   <Button
-                    size='compact'
-                    variant='quiet'
-                    destructive
+                    variant='destructive'
+                    size='sm'
                     disabled={remove.isPending}
                     onClick={() => setDeleting(true)}
                   >
@@ -252,8 +251,7 @@ export function SkillDetails({
                   </Button>
                 ) : (
                   <Button
-                    size='compact'
-                    variant='quiet'
+                    size='sm'
                     disabled={importing || pending}
                     onClick={() => fileInput.current?.click()}
                   >
@@ -261,13 +259,13 @@ export function SkillDetails({
                   </Button>
                 )}
                 {dirty && (
-                  <Button size='compact' variant='quiet' disabled={pending} onClick={discard}>
+                  <Button size='sm' disabled={pending} onClick={discard}>
                     Cancel
                   </Button>
                 )}
                 <Button
-                  size='compact'
-                  variant={skill ? 'quiet' : 'primary'}
+                  size='sm'
+                  variant={skill ? 'default' : 'primary'}
                   submit
                   disabled={!dirty || pending || !workspaceId}
                 >
@@ -415,8 +413,8 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
             disabledReason='Everyone in this workspace can already edit this skill.'
           />
           <Button
-            size='compact'
-            variant='secondary'
+            size='sm'
+            variant='outline'
             disabled={!selected.length || adding}
             onClick={() => void add()}
           >
@@ -462,8 +460,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
                   <ActionMenu
                     label={`Manage ${name}`}
                     icon='I108'
-                    triggerSize='row'
-                    tooltip={false}
+                    triggerSize='default'
                     align='end'
                     actions={[
                       {

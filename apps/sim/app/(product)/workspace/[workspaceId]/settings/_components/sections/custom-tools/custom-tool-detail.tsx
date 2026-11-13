@@ -298,8 +298,7 @@ export function CustomToolDetail({
             description='Remove this tool from the workspace and its workflows'
           >
             <Button
-              variant='quiet'
-              destructive
+              variant='destructive'
               disabled={deleteTool.isPending}
               onClick={() => setConfirmingDelete(true)}
             >

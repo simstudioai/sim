@@ -162,14 +162,13 @@ export function TestList({ workspaceId }: TestListProps) {
       <ActionMenu
         label='Sort tests'
         icon='I050'
-        tooltip
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort })}
       />
       <Button
-        variant='secondary'
-        size='compact'
-        icon='play'
+        variant='outline'
+        size='sm'
+        iconLeft='play'
         disabled={runAllDisabled}
         onClick={runAll}
       >

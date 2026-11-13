@@ -50,10 +50,10 @@ export function GitHubConnectionField({
     <FieldFrame label='GitHub' hint={installations.length > 0 ? undefined : hint}>
       {connecting ? (
         <ActionRow>
-          <Button size='compact' disabled={isChecking} onClick={onCheckConnection}>
+          <Button size='sm' disabled={isChecking} onClick={onCheckConnection}>
             {isChecking ? 'Checking GitHub…' : 'Check connection'}
           </Button>
-          <Button size='compact' variant='quiet' onClick={onCancel}>
+          <Button size='sm' onClick={onCancel}>
             Cancel
           </Button>
         </ActionRow>
@@ -84,7 +84,7 @@ export function GitHubConnectionField({
         />
       ) : isLoading ? null : (
         <div>
-          <Button size='compact' disabled={disabled} onClick={onConnect}>
+          <Button size='sm' disabled={disabled} onClick={onConnect}>
             Connect GitHub
           </Button>
         </div>

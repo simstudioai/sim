@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useEffectEvent } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { getErrorMessage } from '@sim/utils/errors'
-import Link from 'next/link'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
@@ -148,19 +147,17 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
         <>
           {steps.stepping && (
             <>
-              <IconButton
+              <Button
                 label='Previous run'
-                icon='I023'
-                size='compact'
-                tooltip
+                iconLeft='I023'
+                size='sm'
                 disabled={!steps.canPrevious}
                 onClick={steps.previous}
               />
-              <IconButton
+              <Button
                 label='Next run'
-                icon='I102'
-                size='compact'
-                tooltip
+                iconLeft='I102'
+                size='sm'
                 disabled={!steps.canNext}
                 onClick={() => void steps.next()}
               />
@@ -168,46 +165,35 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {openWorkflowId && (
             <Button
-              variant='secondary'
-              size='compact'
-              render={
-                <Link
-                  href={platformHref(
-                    workspacePath(workspaceId, `workflows/${encodeURIComponent(openWorkflowId)}`),
-                    search
-                  )}
-                />
-              }
+              variant='outline'
+              size='sm'
+              href={platformHref(
+                workspacePath(workspaceId, `workflows/${encodeURIComponent(openWorkflowId)}`),
+                search
+              )}
             >
               Open workflow
             </Button>
           )}
           {live.hasSnapshot && (
             <Button
-              variant='secondary'
-              size='compact'
-              render={
-                <Link
-                  href={withRunListView(
-                    platformHref(
-                      workspacePath(
-                        workspaceId,
-                        `workflows/runs/${encodeURIComponent(executionId)}`
-                      ),
-                      search
-                    ),
-                    Object.fromEntries(search.entries())
-                  )}
-                />
-              }
+              variant='outline'
+              size='sm'
+              href={withRunListView(
+                platformHref(
+                  workspacePath(workspaceId, `workflows/runs/${encodeURIComponent(executionId)}`),
+                  search
+                ),
+                Object.fromEntries(search.entries())
+              )}
             >
               View snapshot
             </Button>
           )}
           {run.status === 'failed' && live.commands.snapshot && commands.canTroubleshoot && (
             <Button
-              variant='secondary'
-              size='compact'
+              variant='outline'
+              size='sm'
               onClick={() => commands.troubleshoot(executionId, run.workflow.name)}
             >
               Troubleshoot in chat
@@ -215,8 +201,8 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {stoppable && workflowId && commands.canStop && (
             <Button
-              variant='secondary'
-              size='compact'
+              variant='outline'
+              size='sm'
               disabled={stopping}
               onClick={() => void stop(workflowId)}
             >
@@ -225,8 +211,8 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {retryable && workflowId && (
             <Button
-              variant='secondary'
-              size='compact'
+              variant='outline'
+              size='sm'
               disabled={commands.retrying}
               onClick={() => void retry(workflowId)}
             >

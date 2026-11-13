@@ -1,8 +1,9 @@
 'use client'
 
-import type { ReactElement, ReactNode, RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Popover } from '@base-ui/react/popover'
-import { IconButton } from '#emcn/components/button/button'
+import { Button, type ButtonIcon } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
@@ -18,7 +19,16 @@ type AnchoredPopoverProps = {
   open: boolean
   onOpenChange: (open: boolean, trigger?: Element) => void
 } & (
-  | { trigger: (button: ReactElement) => ReactElement; icon?: never }
+  | {
+      /** A labelled trigger button; with `width: 'full'` it fills its row, as the sidebar's menus do. */
+      trigger: {
+        label: string
+        iconLeft?: ButtonIcon
+        iconRight?: IconName
+        width?: 'wrap' | 'full'
+      }
+      icon?: never
+    }
   | { trigger?: never; icon: IconName }
 )
 
@@ -38,15 +48,17 @@ export function AnchoredPopover({
   return (
     <Popover.Root open={open} onOpenChange={(next, details) => onOpenChange(next, details.trigger)}>
       {icon ? (
-        <IconButton
-          render={<Popover.Trigger ref={portal.trigger} />}
-          tooltip
-          label={label}
-          icon={icon}
-          size='row'
-        />
+        <ButtonSlot.Provider value={{ render: <Popover.Trigger ref={portal.trigger} /> }}>
+          <Button label={label} iconLeft={icon} />
+        </ButtonSlot.Provider>
       ) : (
-        trigger(<Popover.Trigger ref={portal.trigger} aria-label={triggerLabel} />)
+        <ButtonSlot.Provider
+          value={{ render: <Popover.Trigger ref={portal.trigger} aria-label={triggerLabel} /> }}
+        >
+          <Button width={trigger.width} iconLeft={trigger.iconLeft} iconRight={trigger.iconRight}>
+            {trigger.label}
+          </Button>
+        </ButtonSlot.Provider>
       )}
       {portal.container && (
         <Popover.Portal container={portal.container}>
@@ -55,7 +67,9 @@ export function AnchoredPopover({
             align='start'
             anchor={anchor}
             sideOffset={presentation === 'panel' ? 8 : 4}
-            collisionPadding={8}
+            // Under the sidebar's 8px inset: Base UI flips alignment at its padding plus 1px, so
+            // an 8px padding would flip a menu anchored to the sidebar's edge to the other side.
+            collisionPadding={4}
             positionMethod='fixed'
           >
             <Popover.Popup

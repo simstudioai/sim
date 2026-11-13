@@ -1,7 +1,7 @@
 'use client'
 
 import { type DragEvent, type MouseEvent, useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import type { EnrichmentMark } from '@/app/(product)/_components/workspace/tables/column-types/enrichment-marks'
@@ -145,11 +145,10 @@ export function GroupHeader({
           <OverflowText text={name}>{name}</OverflowText>
         </span>
         {canRun && (
-          <IconButton
+          <Button
             label='Run group'
-            icon='play'
-            size='inline'
-            tooltip
+            iconLeft='play'
+            size='sm'
             onClick={(e) => {
               e.stopPropagation()
               const rect = e.currentTarget.getBoundingClientRect()

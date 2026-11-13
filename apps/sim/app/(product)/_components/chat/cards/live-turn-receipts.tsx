@@ -78,12 +78,7 @@ export function LiveTurnReceipts({
             Action details unavailable
           </p>
           {recovery.failed && (
-            <Button
-              variant='muted'
-              size='compact'
-              disabled={recovery.fetching}
-              onClick={recovery.retry}
-            >
+            <Button size='sm' disabled={recovery.fetching} onClick={recovery.retry}>
               Retry
             </Button>
           )}
@@ -91,12 +86,7 @@ export function LiveTurnReceipts({
       )}
       {history.more && (
         <div className={styles.actions}>
-          <Button
-            variant='muted'
-            size='compact'
-            disabled={history.loadingMore}
-            onClick={history.loadMore}
-          >
+          <Button size='sm' disabled={history.loadingMore} onClick={history.loadMore}>
             More action history
           </Button>
         </div>

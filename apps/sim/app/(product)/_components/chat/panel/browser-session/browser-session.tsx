@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { useRouter } from 'next/navigation'
@@ -116,15 +116,14 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
   return (
     <div ref={browser.panelRef} className={styles.session}>
       <div className={styles.toolbar}>
-        <IconButton label='Back' icon='I093' disabled={!page?.canGoBack} onClick={browser.back} />
-        <IconButton
+        <Button label='Back' iconLeft='I093' disabled={!page?.canGoBack} onClick={browser.back} />
+        <Button
           label='Forward'
-          icon='I093'
-          mirrored
+          iconLeft='I093'
           disabled={!page?.canGoForward}
           onClick={browser.forward}
         />
-        <IconButton label='Reload page' icon='I065' disabled={!page} onClick={browser.reload} />
+        <Button label='Reload page' iconLeft='I065' disabled={!page} onClick={browser.reload} />
         <AddressBar browser={browser} />
         {browser.downloads && <DownloadsMenu downloads={browser.downloads} />}
         <span ref={menuAnchor} className={styles.menu}>
@@ -199,7 +198,7 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
               {page.issue.code}
             </p>
             <div>
-              <Button variant='muted' size='compact' icon='I065' onClick={browser.reload}>
+              <Button size='sm' iconLeft='I065' onClick={browser.reload}>
                 Reload
               </Button>
             </div>

@@ -52,7 +52,7 @@ export function PermissionBulkSelect({ targets, controls }: PermissionBulkSelect
   return (
     <ActionMenu
       label='Set shown to…'
-      triggerSize='compact'
+      triggerSize='sm'
       icon={null}
       disabled={!editable.length}
       disabledReason={!editable.length ? 'No editable permissions are shown' : undefined}

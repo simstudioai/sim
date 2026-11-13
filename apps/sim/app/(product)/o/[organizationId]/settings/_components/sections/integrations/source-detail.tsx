@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
@@ -96,7 +96,9 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
           account mode in Sources
         </Muted>
         <ActionRow>
-          <Chip href={backHref}>Manage sources</Chip>
+          <Button width='full' href={backHref}>
+            Manage sources
+          </Button>
         </ActionRow>
       </>
     )

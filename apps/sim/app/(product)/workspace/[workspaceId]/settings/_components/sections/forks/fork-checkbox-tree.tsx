@@ -71,9 +71,8 @@ function TreeNode({ node, tree }: { node: CheckboxTreeNode; tree: CheckboxTreePr
           onCheckedChange={() => onToggle(ids, !all)}
         />
         <Button
-          variant='quiet'
-          size='compact'
-          trailingIcon={expanded ? 'I051' : 'I090'}
+          size='sm'
+          iconRight={expanded ? 'I051' : 'I090'}
           onClick={() => setExpanded((value) => !value)}
         >
           {`${node.label} (${selected > 0 ? `${selected}/${ids.length}` : ids.length})`}

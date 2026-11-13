@@ -1,7 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import styles from '@/app/(product)/_components/platform-shell/platform-shell.module.css'
 
 interface WindowHistory extends EventTarget {
@@ -26,11 +26,11 @@ export function WindowHistoryButtons() {
   const forward = useSyncExternalStore(subscribe, supportsForward, initial)
   return (
     <>
-      <IconButton label='Back' icon='I093' disabled={!back} onClick={() => window.history.back()} />
+      <Button label='Back' iconLeft='I093' disabled={!back} onClick={() => window.history.back()} />
       <span className={styles.forward}>
-        <IconButton
+        <Button
           label='Forward'
-          icon='I093'
+          iconLeft='I093'
           disabled={!forward}
           onClick={() => window.history.forward()}
         />

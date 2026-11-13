@@ -594,7 +594,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       {
         id: 'open-new-tab',
         label: 'Open in new tab',
-        icon: 'I037',
+        icon: 'I030',
         // A new window takes the URL as written, so it needs the base path the router adds.
         onSelect: () => void window.open(editorHref(workflow.id), '_blank'),
       },
@@ -832,15 +832,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       <ActionMenu
         label='Sort workflows'
         icon='I050'
-        tooltip
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort })}
       />
       {canEdit && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I117'
+          size='sm'
+          iconLeft='I117'
           disabled={currentLocked || ops.isImporting}
           onClick={() => fileInput.current?.click()}
         >
@@ -849,9 +847,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I100'
+          size='sm'
+          iconLeft='I100'
           disabled={currentLocked || ops.isCreatingFolder}
           onClick={() => void createFolderIn(folderId)}
         >
@@ -860,9 +857,9 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       )}
       {canEdit && (
         <Button
-          variant='secondary'
-          size='compact'
-          icon='I074'
+          variant='outline'
+          size='sm'
+          iconLeft='I074'
           disabled={currentLocked || ops.isCreatingWorkflow}
           onClick={() => ops.createWorkflow(folderId)}
         >

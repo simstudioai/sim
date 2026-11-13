@@ -709,7 +709,7 @@ export function TableList({ workspaceId }: TableListProps) {
       }
     >
       {filtered && (
-        <Button variant='quiet' size='compact' onClick={clearFilters}>
+        <Button size='sm' onClick={clearFilters}>
           Clear filters
         </Button>
       )}
@@ -737,15 +737,13 @@ export function TableList({ workspaceId }: TableListProps) {
       <ActionMenu
         label='Sort tables'
         icon='I050'
-        tooltip
         align='end'
         actions={sortActions({ columns: SORTS, sort, dir, onSort: preferences.setSort })}
       />
       {canEdit && (
         <Button
-          variant='quiet'
-          size='compact'
-          icon='I100'
+          size='sm'
+          iconLeft='I100'
           disabled={createFolder.isPending}
           onClick={() => void handleCreateFolder()}
         >
@@ -754,9 +752,9 @@ export function TableList({ workspaceId }: TableListProps) {
       )}
       {canEdit && (
         <Button
-          variant='secondary'
-          size='compact'
-          icon='I074'
+          variant='outline'
+          size='sm'
+          iconLeft='I074'
           disabled={createTable.isPending}
           onClick={() => void handleCreateTable()}
         >

@@ -32,9 +32,8 @@ export function PageContext({ snapshot, label }: PageContextProps) {
       }}
     >
       <Button
-        variant='muted'
-        size='compact'
-        icon='I041'
+        size='sm'
+        iconLeft='I041'
         aria-label={`Review page context: ${title}${snapshot.truncated ? ' (partial capture)' : ''}`}
         onClick={() => setOpen(true)}
       >

@@ -50,24 +50,24 @@ export function ConsentBanner() {
         <div className={styles.footer}>
           <div className={styles.actions}>
             {!expanded && allowedActions.includes('customize') && (
-              <Button size='compact' variant='quiet' onClick={() => customize()}>
+              <Button size='sm' onClick={() => customize()}>
                 Customize
               </Button>
             )}
           </div>
           <div className={styles.actions}>
             {allowedActions.includes('reject') && (
-              <Button size='compact' onClick={() => void choose('reject')}>
+              <Button size='sm' onClick={() => void choose('reject')}>
                 Reject all
               </Button>
             )}
             {allowedActions.includes('accept') && (
-              <Button size='compact' onClick={() => void choose('accept')}>
+              <Button size='sm' onClick={() => void choose('accept')}>
                 Accept all
               </Button>
             )}
             {expanded && (
-              <Button size='compact' variant='primary' onClick={() => void save()}>
+              <Button size='sm' variant='primary' onClick={() => void save()}>
                 Save
               </Button>
             )}

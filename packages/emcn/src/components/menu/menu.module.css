@@ -31,6 +31,13 @@
 .menuItem {
   composes: item from "./popup.shared.module.css";
 }
+.menuItem[data-accent],
+.menuItem[data-accent] svg {
+  color: var(--color-accent);
+}
+.menuItem[data-accent]:not(:disabled, [data-disabled]):is(:hover, [data-highlighted]) {
+  background: var(--color-accent-hover);
+}
 .contextTrigger {
   display: grid;
   min-inline-size: 0;

@@ -53,7 +53,7 @@ function AccountNotices({ accounts, onReconnect, onRetry }: AccountNoticesProps)
           }
           action={
             account.canReconnect && onReconnect ? (
-              <Button size='compact' onClick={() => onReconnect(account.id)}>
+              <Button size='sm' onClick={() => onReconnect(account.id)}>
                 Reconnect
               </Button>
             ) : undefined
@@ -146,7 +146,7 @@ export function ConnectedWidget<T>({
               ? reconnectable.map((account) => (
                   <Button
                     key={account.id}
-                    size='compact'
+                    size='sm'
                     onClick={() => actions.reconnect?.(account.id)}
                   >
                     {reconnectable.length > 1 ? `Reconnect ${account.label}` : 'Reconnect'}

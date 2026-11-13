@@ -1,5 +1,6 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { Button, IconButton } from '#emcn/components/button/button'
+import type { ReactNode } from 'react'
+import { Button } from '#emcn/components/button/button'
+import type { IconName } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/modal/modal.module.css'
 
 interface ModalHeaderProps {
@@ -29,7 +30,7 @@ export function ModalHeader({
           </p>
         )}
       </div>
-      <IconButton label='Close' icon='I105' onClick={onClose} />
+      <Button label='Close' iconLeft='I105' onClick={onClose} />
     </header>
   )
 }
@@ -64,11 +65,13 @@ interface ModalFooterProps {
   disabled?: boolean
   cancelDisabled?: boolean
   progress?: string
-  footerStartAction?: Pick<
-    ComponentProps<typeof Button>,
-    'variant' | 'destructive' | 'icon' | 'disabled' | 'onClick'
-  > & {
+  /** The tertiary action at the footer's start (L249); never an outline button. */
+  footerStartAction?: {
     label: string
+    variant?: 'default' | 'destructive' | 'primary'
+    icon?: IconName
+    disabled?: boolean
+    onClick?: () => void
   }
 }
 
@@ -88,8 +91,7 @@ export function ModalFooter({
         <div className={styles.footerStart}>
           <Button
             variant={footerStartAction.variant}
-            destructive={footerStartAction.destructive}
-            icon={footerStartAction.icon}
+            iconLeft={footerStartAction.icon}
             disabled={cancelDisabled || footerStartAction.disabled}
             onClick={footerStartAction.onClick}
           >
@@ -103,7 +105,7 @@ export function ModalFooter({
         </span>
       )}
       <div className={styles.footerEnd} data-modal-actions=''>
-        <Button variant='quiet' disabled={cancelDisabled} onClick={onPrevious}>
+        <Button disabled={cancelDisabled} onClick={onPrevious}>
           {cancelLabel}
         </Button>
         {confirmLabel && (

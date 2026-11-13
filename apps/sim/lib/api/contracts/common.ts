@@ -4,7 +4,7 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const NO_EMAIL_HEADER_CONTROL_CHARS_REGEX = /^[^\r\n\u0000-\u001F\u007F]+$/
 
-export const HELP_REQUEST_TYPES = ['bug', 'feedback', 'feature_request', 'other'] as const
+const HELP_REQUEST_TYPES = ['bug', 'feedback', 'feature_request', 'other'] as const
 
 export const helpFormBodySchema = z.object({
   subject: z
@@ -15,7 +15,6 @@ export const helpFormBodySchema = z.object({
   message: z.string().min(1, 'Message is required'),
   type: z.enum(HELP_REQUEST_TYPES),
 })
-export type HelpFormBody = z.input<typeof helpFormBodySchema>
 
 export const getAllowedProvidersContract = defineRouteContract({
   method: 'GET',

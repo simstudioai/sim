@@ -41,8 +41,7 @@ export function TextDiff({ oldText, newText }: TextDiffProps) {
             {foldCount} changed {foldCount === 1 ? 'region' : 'regions'}
           </span>
           <Button
-            variant='quiet'
-            size='compact'
+            size='sm'
             onClick={() => {
               // One switch for every fold: collapsing also closes folds opened one by one.
               setExpanded(new Set())

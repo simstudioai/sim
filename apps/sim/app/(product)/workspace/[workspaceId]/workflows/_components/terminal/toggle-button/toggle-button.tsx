@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 
 interface ToggleButtonProps {
   isExpanded: boolean
@@ -9,12 +9,10 @@ interface ToggleButtonProps {
 /** The terminal's collapse control, with the open and folded chevrons EMCN's Disclosure shows. */
 export function ToggleButton({ isExpanded, onToggle }: ToggleButtonProps) {
   return (
-    <IconButton
-      render={<button type='button' aria-expanded={isExpanded} />}
+    <Button
       label={isExpanded ? 'Collapse terminal' : 'Expand terminal'}
-      icon={isExpanded ? 'I051' : 'I090'}
-      size='compact'
-      tooltip
+      iconLeft={isExpanded ? 'I051' : 'I090'}
+      size='sm'
       onClick={onToggle}
     />
   )

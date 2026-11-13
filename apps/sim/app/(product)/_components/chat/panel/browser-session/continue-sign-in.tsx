@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import type { MenuAction } from '@sim/emcn/menu/action-menu'
 import { InlineNotice } from '@sim/emcn/status'
 import type { useContinueSignIn } from '@/app/(product)/_lib/data/browser-sign-in'
@@ -57,15 +57,10 @@ export function ContinueSignInNotice({ signIn }: ContinueSignInNoticeProps) {
         message={`Finish signing in to ${pending.site} in ${pending.browserLabel}, then bring the session back. macOS may ask to allow access to ${pending.browserLabel} Safe Storage.`}
         action={
           <>
-            <Button
-              variant='muted'
-              size='compact'
-              disabled={importing}
-              onClick={() => void signIn.bringBack()}
-            >
+            <Button size='sm' disabled={importing} onClick={() => void signIn.bringBack()}>
               {importing ? 'Bringing back…' : 'Bring session back'}
             </Button>
-            <Button variant='quiet' size='compact' disabled={importing} onClick={signIn.cancel}>
+            <Button size='sm' disabled={importing} onClick={signIn.cancel}>
               Cancel
             </Button>
           </>
@@ -79,18 +74,13 @@ export function ContinueSignInNotice({ signIn }: ContinueSignInNoticeProps) {
       message={`Signing in with a passkey? Finish in ${profile.browserLabel} and bring the session back.`}
       action={
         <>
-          <Button
-            variant='muted'
-            size='compact'
-            disabled={starting}
-            onClick={() => void signIn.continueIn(profile)}
-          >
+          <Button size='sm' disabled={starting} onClick={() => void signIn.continueIn(profile)}>
             {`Continue in ${profile.label}`}
           </Button>
-          <IconButton
+          <Button
             label='Dismiss sign-in hint'
-            icon='I105'
-            size='compact'
+            iconLeft='I105'
+            size='sm'
             onClick={signIn.dismissHint}
           />
         </>

@@ -115,8 +115,7 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
               <>
                 <StatusTag label={row.status.label} intent={row.status.intent} />
                 <Button
-                  size='compact'
-                  variant='quiet'
+                  size='sm'
                   onClick={() => void setParams({ 'request-id': row.id }, { history: 'push' })}
                 >
                   Review

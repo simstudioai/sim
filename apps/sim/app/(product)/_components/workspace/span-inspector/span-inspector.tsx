@@ -131,7 +131,7 @@ function PayloadBody({ content, search }: PayloadBodyProps) {
       </pre>
       {long && (
         <span className={styles.more}>
-          <Button variant='quiet' size='compact' onClick={() => setExpanded(!expanded)}>
+          <Button size='sm' onClick={() => setExpanded(!expanded)}>
             {expanded ? 'Show less' : `Show all ${lines.length.toLocaleString('en-US')} lines`}
           </Button>
         </span>

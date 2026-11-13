@@ -583,7 +583,6 @@ function InlineSelectEditor({ value, column, readOnly, onSave, onCancel }: Inlin
       <ActionMenu
         label={`Edit ${column.name}`}
         icon='I051'
-        tooltip={false}
         open={open}
         onOpenChange={(next) => {
           if (!next) close()

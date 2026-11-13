@@ -221,7 +221,7 @@ export function LinkHoverCard({ editor }: { editor: Editor }) {
               {rawHref}
             </span>
           )}
-          <CopyButton label='Copy link' text={rawHref} size='compact' />
+          <CopyButton label='Copy link' text={rawHref} />
           {canEdit && <ToolbarButton label='Edit link' icon='I036' onClick={startEdit} />}
           {canEdit && <ToolbarButton label='Remove link' onClick={removeLink} />}
         </>

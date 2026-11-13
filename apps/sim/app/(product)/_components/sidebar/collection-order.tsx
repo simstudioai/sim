@@ -35,7 +35,7 @@ export function SidebarSortMenu({ section, order, onChange }: SidebarSortMenuPro
   return (
     <ActionMenu
       label={`Sort ${section}`}
-      triggerSize='compact'
+      triggerSize='sm'
       icon='I050'
       actions={ORDERS.map((value) => ({
         id: value,

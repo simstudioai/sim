@@ -261,9 +261,8 @@ export function TestDetails({ workspaceId, name }: TestDetailsProps) {
         />
       )}
       <Button
-        variant='quiet'
-        size='compact'
-        icon={layoutAction.icon}
+        size='sm'
+        iconLeft={layoutAction.icon}
         onClick={() => {
           setLayout(layoutAction.next)
           setSourceDirty(false)
@@ -272,9 +271,9 @@ export function TestDetails({ workspaceId, name }: TestDetailsProps) {
         {layoutAction.label}
       </Button>
       <Button
-        variant='secondary'
-        size='compact'
-        icon='play'
+        variant='outline'
+        size='sm'
+        iconLeft='play'
         disabled={!canEdit || busy || unsaved}
         disabledReason={unsaved && !busy ? 'The test has unsaved changes.' : undefined}
         onClick={() =>

@@ -114,7 +114,7 @@ function SandboxStatus({
         <StatusTag label={status.label} intent={status.intent} live />
         {failed && onRetry && (
           <Button
-            size='compact'
+            size='sm'
             disabled={retrying || retryDisabled}
             disabledReason={retryDisabled ? 'Save or discard changes before retrying' : undefined}
             onClick={onRetry}
@@ -334,8 +334,7 @@ export function SandboxEditor({
         <SettingsSection title='Manage sandbox'>
           <SettingsRow label='Delete sandbox' description='Remove this sandbox from the workspace'>
             <Button
-              variant='quiet'
-              destructive
+              variant='destructive'
               disabled={deleteSandbox.isPending}
               onClick={() => setConfirmingDelete(true)}
             >

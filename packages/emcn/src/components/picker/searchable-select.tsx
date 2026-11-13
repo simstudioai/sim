@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useMemo, useRef } from 'react'
 import { Combobox } from '@base-ui/react/combobox'
 import { Button } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
 import { Icon } from '#emcn/components/icon/icon'
 import popup from '#emcn/components/menu/popup.shared.module.css'
@@ -79,24 +80,25 @@ export function SearchableSelect({
     selectedLabel ?? (selectedOption ? optionKeys.getLabel(selectedOption) : (placeholder ?? label))
   const control =
     variant === 'text' ? (
-      <Button
-        render={
-          <Combobox.Trigger
-            id={id}
-            ref={selection.trigger}
-            aria-label={`${label}: ${text}`}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={[`${id}-value`, fieldDescription(id, error, hint)]
-              .filter(Boolean)
-              .join(' ')}
-          />
-        }
-        variant='quiet'
-        size='compact'
-        disabled={disabled}
+      <ButtonSlot.Provider
+        value={{
+          render: (
+            <Combobox.Trigger
+              id={id}
+              ref={selection.trigger}
+              aria-label={`${label}: ${text}`}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={[`${id}-value`, fieldDescription(id, error, hint)]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          ),
+        }}
       >
-        {text}
-      </Button>
+        <Button size='sm' disabled={disabled}>
+          {text}
+        </Button>
+      </ButtonSlot.Provider>
     ) : (
       <Combobox.Trigger
         id={id}

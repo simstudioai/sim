@@ -1,7 +1,7 @@
 'use client'
 
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { escapeHtml, escapeRegExp } from '@sim/utils/string'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -334,11 +334,10 @@ export function CodeViewer({
             {showFolds && (
               <span className={styles.fold}>
                 {canFold && (
-                  <IconButton
-                    render={<button type='button' aria-expanded={!collapsed} />}
+                  <Button
                     label={collapsed ? 'Expand' : 'Collapse'}
-                    icon={collapsed ? 'I090' : 'I051'}
-                    size='inline'
+                    iconLeft={collapsed ? 'I090' : 'I051'}
+                    size='sm'
                     onClick={() => toggle(lineIndex)}
                   />
                 )}

@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
 import { AccessBoundary } from '@/app/(product)/_components/workspace/access-required/access-boundary'
@@ -55,19 +54,15 @@ function Release({ workspaceId, releaseId, back }: LiveReleaseProps) {
           access.canEdit && (
             <>
               <Button
-                variant='secondary'
-                size='compact'
-                render={
-                  <Link
-                    href={hrefFor(
-                      workspacePath(workspaceId, `files/${encodeURIComponent(release.fileId)}`)
-                    )}
-                  />
-                }
+                variant='outline'
+                size='sm'
+                href={hrefFor(
+                  workspacePath(workspaceId, `files/${encodeURIComponent(release.fileId)}`)
+                )}
               >
                 Edit notes
               </Button>
-              <Button variant='secondary' size='compact' onClick={() => setEditing(true)}>
+              <Button variant='outline' size='sm' onClick={() => setEditing(true)}>
                 Edit release
               </Button>
             </>

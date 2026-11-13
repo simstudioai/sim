@@ -1,62 +1,69 @@
+/* Registry tokens only (packages/emcn/src/styles/system.css). */
+
+/* One padding on every side (L105–107); the header and footer add nothing of their own. */
 .sidebar {
   display: flex;
   flex-direction: column;
   min-block-size: 0;
   min-inline-size: 0;
-  padding: var(--shell-edge-inset) var(--ui-row-inset);
-  border-inline-end: var(--spacing-stroke-default) solid var(--ui-divider);
+  padding: var(--padding-sidebar);
+  border-inline-end: var(--stroke-border) solid var(--color-border);
 }
-.sidebarHeader,
-.actions,
-.sidebarFooter {
+
+.header,
+.footer {
   display: flex;
+  flex: none;
   align-items: center;
-}
-.sidebarHeader {
   justify-content: space-between;
-  margin-block-end: var(--ui-product-section-gap);
+  gap: var(--gap-item);
 }
-.sidebarFooter {
-  gap: var(--ui-row-gap);
-  min-block-size: var(--spacing-app-chip);
-  margin-block-start: var(--shell-edge-inset);
+.header {
+  margin-block-end: var(--gap-section);
+}
+.footer {
+  margin-block-start: var(--padding-sidebar);
 }
 .help {
   display: flex;
+  flex: none;
   margin-inline-start: auto;
 }
-.accountPhoto {
-  display: inline-flex;
-  inline-size: var(--ui-icon-size);
-  block-size: var(--ui-icon-size);
-  overflow: hidden;
-  border-radius: var(--radius-full);
-}
+
+/* The search and collapse buttons beside the organization menu. */
 .actions {
-  gap: var(--ui-action-gap);
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--gap-item);
 }
-.sidebarBody {
+
+.body {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-block-size: 0;
 }
-.nav,
-.group,
-.destination {
+
+/*
+ * Home stays put and the region under it scrolls (L163). The region starts `--gap-item` below Home,
+ * so at rest the list sits where it would without a scroller and no top fade shows (L139).
+ */
+.nav {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--gap-item);
+  min-block-size: 0;
   min-inline-size: 0;
 }
-.nav {
-  gap: var(--ui-product-section-gap);
+.sections {
+  display: grid;
+  gap: var(--gap-section);
+  min-inline-size: 0;
 }
-.group {
-  gap: var(--ui-list-gap);
-}
-.accountMenu {
-  inline-size: min(
-    calc(var(--shell-org-menu-width) - 2 * var(--ui-popup-padding)),
-    calc(100vw - var(--spacing-32))
-  );
+.destinations,
+.prefetch {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
 }

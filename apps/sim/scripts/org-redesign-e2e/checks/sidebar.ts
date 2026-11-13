@@ -22,7 +22,6 @@ import {
   onHome,
   org,
   PHONE,
-  pathOf,
   section,
   sql,
   url,
@@ -34,6 +33,8 @@ import {
   clipboard,
   composer,
   dialog,
+  hydrated,
+  leaveRow,
   mainNav,
   menuEntry,
   navigateWithinDocument,
@@ -53,13 +54,20 @@ import {
   sidebar,
 } from '@/scripts/org-redesign-e2e/locators'
 
+const helpMenu = (page: Page) =>
+  openMenu(
+    sidebar(page).getByRole('button', { name: 'Help', exact: true }),
+    page.getByRole('menu', { name: 'Help', exact: true })
+  )
+
 export async function sidebarChecks() {
   section('2 Sidebar: nav')
-  // Links is a Settings section on the product, not a nav row (app/(product)/_docs/org-parity.md:289).
+  // Links is a Settings section on the product, not a nav row (app/(product)/_docs/org-parity.md:289),
+  // and Search stays reachable by URL but leaves the sidebar (docs/platform-brief.md L489).
   // Home is for everyone who may chat, whatever their role (org-parity.md, "Home page gate").
   // The live suite's landing spec checks the seeded owner, admin and member with People on; only
   // this suite has a member of a narrower group, and People off.
-  for (const [persona, rows] of [[NARROW, ['Home', 'Search', 'Integrations']]] as const) {
+  for (const [persona, rows] of [[NARROW, ['Home', 'Connect']]] as const) {
     await check(`${persona.key}: nav rows in today's order`, async () => {
       await onHome(persona, async ({ page }) => {
         assert.deepEqual(await navLabels(page), rows)
@@ -68,11 +76,10 @@ export async function sidebarChecks() {
   }
   await check('the current row is lit on descendants, and none on an agent chat', async () => {
     await withSession(ADMIN, async ({ page }) => {
-      await page.goto(url(org.searchChat(ADMIN_CHATS.assistant.id)))
-      await expect(mainNav(page).getByRole('link', { name: 'Search' })).toHaveAttribute(
-        'aria-current',
-        'page'
-      )
+      await page.goto(url(org.integration('gmail')))
+      await expect(
+        mainNav(page).getByRole('link', { name: 'Connect', exact: true })
+      ).toHaveAttribute('aria-current', 'page')
       await page.goto(url(org.chat(ADMIN_CHATS.agent.id)))
       // The open chat's own row in the Chats section is current; no destination row is. A scoped
       // locator matches ancestors only below its scope, so the sections are named without the nav.
@@ -81,10 +88,10 @@ export async function sidebarChecks() {
     })
   })
   await check(
-    'right click on a nav row: Open in new tab and Copy link with the full URL',
+    'right click on a nav row: Copy link and Open in new tab with the full URL',
     async () => {
       await onHome(MEMBER, async ({ page, context }) => {
-        const row = mainNav(page).getByRole('link', { name: 'Integrations', exact: true })
+        const row = mainNav(page).getByRole('link', { name: 'Connect', exact: true })
         await row.click({ button: 'right' })
         await menuEntry(page, 'Copy link').click()
         await expect.poll(() => clipboard(page)).toBe(url(org.integrations))
@@ -95,7 +102,7 @@ export async function sidebarChecks() {
       })
     }
   )
-  await check('hover warms Integrations through its own reads', async () => {
+  await check('hover warms Connect through its own reads', async () => {
     await withSession(MEMBER, async (session) => {
       const { page } = session
       // Home reads the member's accounts itself, so the hover starts from Search, which does not.
@@ -106,7 +113,7 @@ export async function sidebarChecks() {
         'Search must not read the accounts the hover is meant to warm'
       )
       session.requests.length = 0
-      await mainNav(page).getByRole('link', { name: 'Integrations', exact: true }).hover()
+      await mainNav(page).getByRole('link', { name: 'Connect', exact: true }).hover()
       await expect
         .poll(() => session.requests.some(({ path }) => path.includes('/connected-accounts')))
         .toBe(true)
@@ -229,9 +236,9 @@ export async function sidebarChecks() {
         await expect(drawer).toBeHidden()
         await page.getByRole('button', { name: 'Expand sidebar', exact: true }).tap()
         await expect(drawer).toBeVisible()
-        const integrations = mainNav(page).getByRole('link', { name: 'Integrations', exact: true })
-        await expect(integrations).toBeVisible()
-        await integrations.tap()
+        const connect = mainNav(page).getByRole('link', { name: 'Connect', exact: true })
+        await expect(connect).toBeVisible()
+        await connect.tap()
         await expect(page).toHaveURL(url(org.integrations))
         await expect(drawer).toBeHidden()
       },
@@ -252,117 +259,18 @@ export async function sidebarChecks() {
 
   section('2 Sidebar: org card')
   await check(
-    'chip names the organization; a member gets a read-only card with Settings',
+    'chip names the organization; the card counts its people, and a member gets Settings and no Invite',
     async () => {
       await onHome(MEMBER, async ({ page }) => {
-        const chip = orgChip(page)
-        await expect(chip).toContainText(ORGANIZATION_NAME)
+        await expect(orgChip(page)).toContainText(ORGANIZATION_NAME)
         const card = await openOrgCard(page)
-        await expect(card.getByText(/\d+ members?/)).toBeVisible()
-        await expect(card.getByRole('button', { name: 'Rename organization' })).toHaveCount(0)
-        await expect(card.getByRole('button', { name: 'Change organization logo' })).toHaveCount(0)
+        await expect(card.getByText(ORGANIZATION_NAME, { exact: true })).toBeVisible()
+        await expect(card.getByText(/^\d+ (person|people)$/)).toBeVisible()
         await expect(card.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0)
         await card.getByRole('button', { name: 'Settings', exact: true }).click()
         await expect(page).toHaveURL(url(org.settingsSection('members')))
       })
     }
-  )
-  await check('an admin renames inline: Enter saves, Escape cancels, and it survives reload', () =>
-    withRestore(
-      () => sql`update organization set name = ${ORGANIZATION_NAME} where id = ${ORGANIZATION_ID}`,
-      () =>
-        onHome(ADMIN, async ({ page }) => {
-          const chip = orgChip(page)
-          const card = orgCard(page)
-          const renameItem = card.getByRole('button', { name: 'Rename organization' })
-          async function startRename() {
-            await renameItem.click()
-            return card.getByRole('textbox', { name: 'Organization name' })
-          }
-          const renamed = `${ORGANIZATION_NAME} Group`
-          await openOrgCard(page)
-          const field = await startRename()
-          await field.fill('Discarded name')
-          await field.press('Escape')
-          await expect(card.getByText(ORGANIZATION_NAME, { exact: true })).toBeVisible()
-          await expect(renameItem).toBeFocused()
-          const again = await startRename()
-          await again.fill(renamed)
-          await again.press('Enter')
-          await expect(chip).toContainText(renamed)
-          await expect(renameItem).toBeFocused()
-          await page.reload()
-          await expect(chip).toContainText(renamed)
-          await openOrgCard(page)
-          const restore = await startRename()
-          await restore.fill(ORGANIZATION_NAME)
-          await restore.press('Enter')
-          await expect
-            .poll(
-              async () =>
-                (await sql`select name from organization where id = ${ORGANIZATION_ID}`)[0]?.name
-            )
-            .toBe(ORGANIZATION_NAME)
-          await expect(chip).toContainText(ORGANIZATION_NAME)
-        })
-    )
-  )
-  await check(
-    'a failed rename shows inline and holds the menu open',
-    async () => {
-      await withSession(ADMIN, async ({ page }) => {
-        await page.route(`**/api/organizations/${ORGANIZATION_ID}`, (route) =>
-          route.request().method() === 'PATCH' || route.request().method() === 'PUT'
-            ? route.fulfill({ status: 400, json: { error: 'That name is taken' } })
-            : route.continue()
-        )
-        await page.goto(url(org.home))
-        await openOrgCard(page)
-        const card = orgCard(page)
-        await card.getByRole('button', { name: 'Rename organization' }).click()
-        const field = card.getByRole('textbox', { name: 'Organization name' })
-        await field.fill('Taken name')
-        await field.press('Enter')
-        await expect(card.getByRole('alert')).toBeVisible()
-        await expect(card).toBeVisible()
-      })
-    },
-    { allow: [/400 (PATCH|PUT) \/api\/organizations\//] }
-  )
-  await check('an admin can change the logo from the card', () =>
-    withRestore(
-      () => sql`update organization set logo = null where id = ${ORGANIZATION_ID}`,
-      () =>
-        onHome(ADMIN, async ({ page }) => {
-          await openOrgCard(page)
-          const card = orgCard(page)
-          await expect(card.getByRole('button', { name: 'Change organization logo' })).toBeEnabled()
-          const started = page.waitForResponse(
-            (response) =>
-              response.request().method() === 'POST' &&
-              pathOf(response.url()) === '/api/files/uploads'
-          )
-          await page.getByLabel('Organization logo').setInputFiles({
-            name: 'logo.png',
-            mimeType: 'image/png',
-            buffer: Buffer.from(
-              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-              'base64'
-            ),
-          })
-          const response = await started
-          assert(
-            response.ok(),
-            `Starting the upload answered ${response.status()}: ${await response.text()}`
-          )
-          await expect
-            .poll(
-              async () =>
-                (await sql`select logo from organization where id = ${ORGANIZATION_ID}`)[0]?.logo
-            )
-            .toBeTruthy()
-        })
-    )
   )
   await check('Invite follows the default group, and an admin invites when it allows', async () => {
     await onHome(ADMIN, async ({ page }) => {
@@ -428,62 +336,60 @@ export async function sidebarChecks() {
       await expect(sidebar(page).getByText('No workspaces yet')).toBeVisible()
     })
   })
-  await check('an admin pages through workspaces and the section collapses', async () => {
-    await onHome(ADMIN, async ({ page }) => {
-      const rail = sidebar(page)
-      await expect(rail.getByRole('link', { name: WORKSPACES[4].name })).toBeVisible()
-      await expect(rail.getByRole('link', { name: WORKSPACES[6].name })).toHaveCount(0)
-      await rail.getByRole('button', { name: 'See more' }).click()
-      await expect(rail.getByRole('link', { name: WORKSPACES[6].name })).toBeVisible()
-      await rail.getByRole('button', { name: 'See less' }).click()
-      await expect(rail.getByRole('link', { name: WORKSPACES[6].name })).toHaveCount(0)
-      await railSection(page, 'Workspaces').click()
-      await expect(railLink(page, WORKSPACES[0].name)).toBeHidden()
-    })
-  })
   await check(
-    'workspace menu: Open in new tab, Pin, Rename gated; Leave, behind a confirmation, only for a non-owner non-admin',
+    'an admin sees every workspace listed, and the section collapses and reopens',
+    async () => {
+      await onHome(ADMIN, async ({ page }) => {
+        const region = railRegion(page, 'Workspaces')
+        for (const workspace of WORKSPACES)
+          await expect(region.getByRole('link', { name: workspace.name, exact: true })).toHaveCount(
+            1
+          )
+        const last = railLink(page, WORKSPACES[6].name)
+        await last.scrollIntoViewIfNeeded()
+        await expect(last).toBeVisible()
+        await hydrated(page)
+        await railSection(page, 'Workspaces').click()
+        await expect(railLink(page, WORKSPACES[0].name)).toBeHidden()
+        await railSection(page, 'Workspaces').click()
+        await expect(railLink(page, WORKSPACES[0].name)).toBeVisible()
+      })
+    }
+  )
+  await check(
+    'workspace menu: Pin, Rename only for a workspace admin, Copy link, Open in new tab',
     async () => {
       await onHome(MEMBER, async ({ page, context }) => {
         const writeMenu = await openRowMenu(page, MEMBER_WRITE_WORKSPACE.name)
-        await expect(menuEntry(page, 'Rename')).toBeDisabled()
         await expect(writeMenu.getByRole('menuitem')).toHaveText([
-          'Open in new tab',
-          'Rename',
           'Pin',
-          'Leave',
+          'Copy link',
+          'Open in new tab',
         ])
-        await menuEntry(page, 'Leave').click()
-        const confirm = dialog(page, 'Leave workspace')
-        await expect(confirm).toContainText(MEMBER_WRITE_WORKSPACE.name)
-        await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
-        await expect(confirm).toHaveCount(0)
-        await expect(railLink(page, MEMBER_WRITE_WORKSPACE.name)).toBeVisible()
+        await page.keyboard.press('Escape')
         const adminMenu = await openRowMenu(page, MEMBER_ADMIN_WORKSPACE.name)
-        await expect(menuEntry(page, 'Rename')).toBeEnabled()
         await expect(adminMenu.getByRole('menuitem')).toHaveText([
-          'Open in new tab',
-          'Rename',
           'Pin',
-          'Leave',
+          'Rename',
+          'Copy link',
+          'Open in new tab',
         ])
+        const pinned = railRow(page, MEMBER_ADMIN_WORKSPACE.name).getByRole('img', {
+          name: 'Pinned',
+        })
         await menuEntry(page, 'Pin').click()
-        await expect(
-          railRow(page, MEMBER_ADMIN_WORKSPACE.name).getByRole('img', { name: 'Pinned' })
-        ).toBeVisible()
+        await leaveRow(page)
+        await expect(pinned).toBeVisible()
         await openRowMenu(page, MEMBER_ADMIN_WORKSPACE.name)
         await menuEntry(page, 'Unpin').click()
+        await leaveRow(page)
+        await expect(pinned).toHaveCount(0)
         await openRowMenu(page, MEMBER_ADMIN_WORKSPACE.name)
         const popup = context.waitForEvent('page')
         await menuEntry(page, 'Open in new tab').click()
         await expect(await popup).toHaveURL((address) =>
           address.pathname.startsWith(workspaceEntry(MEMBER_ADMIN_WORKSPACE.id))
         )
-      })
-      // An organization administrator keeps access to every workspace, so there is nothing to leave.
-      await onHome(ADMIN, async ({ page }) => {
-        const menu = await openRowMenu(page, MEMBER_WRITE_WORKSPACE.name)
-        await expect(menu.getByRole('menuitem')).toHaveText(['Open in new tab', 'Rename', 'Pin'])
       })
     }
   )
@@ -555,25 +461,30 @@ export async function sidebarChecks() {
       await expect(sidebar(page).getByText('No chats yet')).toBeVisible()
     })
   })
-  await check('unread dot, hidden on the chat itself; Mark as read and unread work', async () => {
+  await check('unread dot, hidden on the chat itself; Mark read and Mark unread work', async () => {
     await onHome(MEMBER, async ({ page }) => {
-      const row = railRow(page, MEMBER_CHATS.unread.title)
-      await revealRailChat(page, MEMBER_CHATS.unread.title)
-      await expect(row.getByRole('img', { name: 'Unread' })).toBeVisible()
-      await openRailChatMenu(page, MEMBER_CHATS.unread.title)
-      await menuEntry(page, 'Mark as read').click()
-      await expect(row.getByRole('img', { name: 'Unread' })).toHaveCount(0)
-      await openRailChatMenu(page, MEMBER_CHATS.unread.title)
-      await menuEntry(page, 'Mark as unread').click()
-      await expect(row.getByRole('img', { name: 'Unread' })).toBeVisible()
-      await railLink(page, MEMBER_CHATS.unread.title).click()
+      const title = MEMBER_CHATS.unread.title
+      const unread = railRow(page, title).getByRole('img', { name: 'Unread' })
+      await revealRailChat(page, title)
+      await leaveRow(page)
+      await expect(unread).toBeVisible()
+      await openRailChatMenu(page, title)
+      await menuEntry(page, 'Mark read').click()
+      await leaveRow(page)
+      await expect(unread).toHaveCount(0)
+      await openRailChatMenu(page, title)
+      await menuEntry(page, 'Mark unread').click()
+      await leaveRow(page)
+      await expect(unread).toBeVisible()
+      await railLink(page, title).click()
       await expect(page).toHaveURL(
         (address) => address.pathname === org.searchChat(MEMBER_CHATS.unread.id)
       )
-      await expect(row.getByRole('img', { name: 'Unread' })).toHaveCount(0)
+      await leaveRow(page)
+      await expect(unread).toHaveCount(0)
     })
   })
-  await check('menu: Copy link, Pin, Rename inline, right click opens the same menu', () =>
+  await check('menu: right click opens it; Copy link, Pin, Rename and Open in new tab work', () =>
     withRestore(
       () =>
         sql`update copilot_chats set title = ${MEMBER_CHATS.assistant.title} where id = ${MEMBER_CHATS.assistant.id}`,
@@ -581,14 +492,15 @@ export async function sidebarChecks() {
         onHome(MEMBER, async ({ page, context }) => {
           const title = MEMBER_CHATS.assistant.title
           const row = await revealRailChat(page, title)
+          await hydrated(page)
           await row.click({ button: 'right' })
           await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
-            'Open in new tab',
-            'Copy link',
-            'Rename',
             'Pin',
-            'Mark as unread',
-            'Delete',
+            'Rename',
+            'Mark unread',
+            'Copy link',
+            'Open in new tab',
+            'Archive',
           ])
           await menuEntry(page, 'Copy link').click()
           await expect
@@ -596,6 +508,7 @@ export async function sidebarChecks() {
             .toBe(url(org.searchChat(MEMBER_CHATS.assistant.id)))
           await openRailChatMenu(page, title)
           await menuEntry(page, 'Pin').click()
+          await leaveRow(page)
           await expect(railRow(page, title).getByRole('img', { name: 'Pinned' })).toBeVisible()
           await openRailChatMenu(page, title)
           await menuEntry(page, 'Unpin').click()
@@ -616,64 +529,21 @@ export async function sidebarChecks() {
         })
     )
   )
-  await check('deleting the open chat returns to where its mode lives', async () => {
+  await check('archiving the open chat returns to where its mode lives', async () => {
     await withSession(MEMBER, async ({ page }) => {
-      await page.goto(url(org.searchChat(MEMBER_CHATS.removable.id)))
-      // A conversation mounting after the delete reads a chat that is gone; open it first.
-      await expect(
-        page.getByText(`Here is what I found about ${MEMBER_CHATS.removable.title}.`)
-      ).toBeVisible()
-      await openRailChatMenu(page, MEMBER_CHATS.removable.title)
-      await menuEntry(page, 'Delete').click()
-      const modal = dialog(page, 'Delete chat')
-      await expect(modal.getByText(MEMBER_CHATS.removable.title)).toBeVisible()
-      await modal.getByRole('button', { name: 'Delete', exact: true }).click()
+      const { id, title } = MEMBER_CHATS.removable
+      await page.goto(url(org.searchChat(id)))
+      // A conversation mounting after the archive reads a chat that is gone; open it first.
+      await expect(page.getByText(`Here is what I found about ${title}.`)).toBeVisible()
+      await openRailChatMenu(page, title)
+      await menuEntry(page, 'Archive').click()
+      await dialog(page, `Archive ${title}`)
+        .getByRole('button', { name: 'Archive', exact: true })
+        .click()
       await expect(page).toHaveURL((address) => address.pathname === org.search)
-      await expect(
-        sidebar(page).getByRole('link', { name: MEMBER_CHATS.removable.title })
-      ).toHaveCount(0)
+      await expect(railLink(page, title)).toHaveCount(0)
     })
   })
-  await check(
-    'shift click selects a range, background click clears, bulk delete keeps failed rows',
-    async () => {
-      await onHome(MEMBER, async ({ page }) => {
-        const first = await revealRailChat(page, MEMBER_CHATS.bulkOne.title)
-        const second = await revealRailChat(page, MEMBER_CHATS.bulkTwo.title)
-        await first.click({ modifiers: ['Shift'] })
-        await second.click({ modifiers: ['Shift'] })
-        await second.click({ button: 'right' })
-        await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Delete 2 chats'])
-        await page.keyboard.press('Escape')
-        await sidebar(page)
-          .locator('nav')
-          .first()
-          .evaluate((node) => node.parentElement?.click())
-        await second.click({ button: 'right' })
-        await expect(page.getByRole('menu').getByRole('menuitem').last()).toHaveText('Delete')
-        await page.keyboard.press('Escape')
-        await first.click({ modifiers: ['Shift'] })
-        await page.route(`**/api/mothership/chats/${MEMBER_CHATS.bulkTwo.id}`, (route) =>
-          route.request().method() === 'DELETE'
-            ? route.fulfill({ status: 500, json: { error: 'No' } })
-            : route.continue()
-        )
-        await second.click({ button: 'right' })
-        await menuEntry(page, 'Delete 2 chats').click()
-        const modal = dialog(page, 'Delete 2 chats')
-        await modal.getByRole('button', { name: 'Delete', exact: true }).click()
-        await expect(first).toHaveCount(0)
-        await expect(second).toBeVisible()
-        await expect(dialog(page, 'Delete chat')).toBeVisible()
-        await page.unrouteAll()
-        await dialog(page, 'Delete chat')
-          .getByRole('button', { name: 'Delete', exact: true })
-          .click()
-        await expect(second).toHaveCount(0)
-      })
-    },
-    { allow: [/500 DELETE \/api\/mothership\/chats\//] }
-  )
 
   section('2 Sidebar: footer')
   await check('account chip and menu: Settings and Sign out', async () => {
@@ -706,39 +576,20 @@ export async function sidebarChecks() {
         })
     )
   )
-  await check(
-    'Help menu: Documentation, Join Slack, and a support request posted with its fields',
-    async () => {
-      await withSession(MEMBER, async ({ page, context }) => {
-        await context.route(/docs\.sim\.ai|sim\.ai\/slack|slack\.com/, (route) =>
-          route.fulfill({ status: 200, contentType: 'text/html', body: 'stand-in' })
-        )
-        await page.goto(url(org.home))
-        const help = sidebar(page).getByRole('button', { name: 'Help', exact: true })
-        await help.click()
-        await expect(menuEntry(page, 'Join Slack')).toBeVisible()
-        const docs = context.waitForEvent('page')
-        await menuEntry(page, 'Documentation').click()
-        await (await docs).close()
-        await help.click()
-        await menuEntry(page, 'Contact support').click()
-        const modal = dialog(page, 'Contact support')
-        await page.route('**/api/help', (route) =>
-          route.fulfill({ status: 200, json: { success: true } })
-        )
-        await modal.getByRole('textbox', { name: 'Subject' }).fill('A question')
-        await modal.getByRole('textbox', { name: 'Message' }).fill('The details')
-        const sent = page.waitForRequest((request) => request.url().endsWith('/api/help'))
-        await modal.getByRole('button', { name: 'Send', exact: true }).click()
-        const request = await sent
-        assert.match(request.headers()['content-type'] ?? '', /multipart\/form-data/)
-        const posted = request.postData() ?? ''
-        assert.match(posted, /A question/, 'The request carries its subject')
-        assert.match(posted, /The details/, 'The request carries its message')
-        await expect(modal).toHaveCount(0)
-      })
-    }
-  )
+  await check('Help menu: Documentation opens the docs in a new tab', async () => {
+    await withSession(MEMBER, async ({ page, context }) => {
+      await context.route(/docs\.sim\.ai/, (route) =>
+        route.fulfill({ status: 200, contentType: 'text/html', body: 'stand-in' })
+      )
+      await page.goto(url(org.home))
+      await helpMenu(page)
+      const docs = context.waitForEvent('page')
+      await menuEntry(page, 'Documentation').click()
+      const opened = await docs
+      await expect(opened).toHaveURL(/^https:\/\/docs\.sim\.ai/)
+      await opened.close()
+    })
+  })
   await check('Help menu: the macOS app is offered on a Mac browser only', async () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
     const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
@@ -751,9 +602,12 @@ export async function sidebarChecks() {
           Object.defineProperty(navigator, 'userAgent', { get: () => agent })
         }, userAgent)
         await page.goto(url(org.home))
-        await sidebar(page).getByRole('button', { name: 'Help', exact: true }).click()
-        await expect(menuEntry(page, 'Contact support')).toBeVisible()
+        await helpMenu(page)
+        await expect(menuEntry(page, 'Documentation')).toBeVisible()
         await expect(menuEntry(page, 'Download apps')).toHaveCount(offered)
+        if (!offered) return
+        await menuEntry(page, 'Download apps').click()
+        await expect(menuEntry(page, 'Sim for macOS')).toBeVisible()
       })
     }
   })

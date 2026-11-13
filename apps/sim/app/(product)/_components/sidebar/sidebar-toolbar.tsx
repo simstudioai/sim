@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { Inbox } from '@/app/(product)/_components/inbox/inbox'
 import styles from '@/app/(product)/_components/sidebar/sidebar.module.css'
@@ -25,11 +25,11 @@ export function SidebarToolbar({
   return (
     <div ref={toolbar} className={styles.actions}>
       <Tooltip label='Search (⌘K)'>
-        <IconButton size='row' label='Search' icon='I089' onClick={onSearch} />
+        <Button label='Search' iconLeft='I089' onClick={onSearch} />
       </Tooltip>
       {showInbox && <Inbox anchor={toolbar} items={items} navigate={navigate} />}
       <Tooltip label='Collapse sidebar'>
-        <IconButton size='row' label='Collapse sidebar' icon='I066' onClick={onCollapse} />
+        <Button label='Collapse sidebar' iconLeft='I066' onClick={onCollapse} />
       </Tooltip>
     </div>
   )

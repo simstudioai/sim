@@ -337,8 +337,8 @@ export function CredentialSelector({
           action={
             dataversePolicy.hasInvalidEnvironment ? undefined : (
               <Button
-                variant='secondary'
-                size='compact'
+                variant='outline'
+                size='sm'
                 onClick={() => {
                   if (dataversePolicy.requiresSeparateCredential) {
                     setConnectOpen(true)

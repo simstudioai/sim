@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
@@ -195,22 +195,13 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
         anchor={anchor}
         open={open}
         onOpenChange={setOpen}
-        trigger={(button) => (
-          <Button
-            render={button}
-            variant='quiet'
-            size='compact'
-            count={active > 0 ? active : undefined}
-          >
-            Tags
-          </Button>
-        )}
+        trigger={{ label: active > 0 ? `Tags ${active}` : 'Tags' }}
       >
         <div className={styles.panel}>
           <div className={styles.heading}>
             <h2 data-type='T059'>Filter by tags</h2>
             {active > 0 && (
-              <Button variant='quiet' size='compact' onClick={() => onChange([])}>
+              <Button size='sm' onClick={() => onChange([])}>
                 Clear all
               </Button>
             )}
@@ -244,9 +235,9 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
                       }))}
                     />
                   )}
-                  <IconButton
+                  <Button
                     label='Remove tag filter'
-                    icon='I105'
+                    iconLeft='I105'
                     onClick={() => onChange(shown.filter((item) => item.id !== entry.id))}
                   />
                 </div>
@@ -257,9 +248,9 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
             ))}
           </ol>
           <Button
-            variant='secondary'
-            size='compact'
-            icon='I074'
+            variant='outline'
+            size='sm'
+            iconLeft='I074'
             onClick={() => onChange([...shown, emptyEntry()])}
           >
             Add filter

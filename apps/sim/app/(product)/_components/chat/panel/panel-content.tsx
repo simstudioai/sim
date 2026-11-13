@@ -1,7 +1,7 @@
 'use client'
 
 import { ActivityRow } from '@sim/emcn/activity-row'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { useCompactViewport } from '@sim/emcn/layout/use-compact-viewport'
 import { ScrollArea } from '@sim/emcn/scroll-area'
@@ -93,7 +93,7 @@ export function PanelContent({
         {view === 'workspaces' ? (
           <div className={styles.workspaceList}>
             {desktop && (
-              <IconButton label='Back to launcher' icon='I093' onClick={() => onVisit('start')} />
+              <Button label='Back to launcher' iconLeft='I093' onClick={() => onVisit('start')} />
             )}
             <WorkspaceList
               target={compact ? 'touch' : 'standard'}

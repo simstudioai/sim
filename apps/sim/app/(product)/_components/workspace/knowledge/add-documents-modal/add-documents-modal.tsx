@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FileField } from '@sim/emcn/field/file-field'
 import { Modal } from '@sim/emcn/modal'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -173,16 +173,16 @@ export function AddDocumentsModal({
                   ) : (
                     <>
                       {isFailed && (
-                        <IconButton
+                        <Button
                           label={`Retry ${file.name}`}
-                          icon='I055'
+                          iconLeft='I055'
                           disabled={upload.isUploading}
                           onClick={() => void send([file]).catch(() => {})}
                         />
                       )}
-                      <IconButton
+                      <Button
                         label={`Remove ${file.name}`}
-                        icon='I105'
+                        iconLeft='I105'
                         disabled={upload.isUploading}
                         onClick={() => remove(file)}
                       />

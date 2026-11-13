@@ -11,6 +11,12 @@ import { cn } from '#emcn/lib/cn'
 const interfaceGeometry = { ...glyphs, ...interfaceGlyphs }
 export type IconName = keyof typeof interfaceGeometry
 
+/** A wordmark wider than it is tall, such as the Sim logotype, keeps the icon height and its own width. */
+function isWide(viewBox: string | undefined) {
+  const [, , width = 0, height = 0] = viewBox?.split(' ').map(Number) ?? []
+  return width > height * 1.25
+}
+
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'style' | 'css' | 'sx'> & {
   label?: string
 } & ({ name: IconName; providerId?: never } | { providerId: string; name?: never })
@@ -25,6 +31,7 @@ export function Icon({ name, providerId, label, className, ...props }: IconProps
       {...props}
       className={cn(styles.icon, className)}
       data-interface-icon={glyph && !('artwork' in glyph) ? '' : undefined}
+      data-wide={isWide(glyph?.viewBox) ? '' : undefined}
       viewBox={glyph?.viewBox}
       fill={glyph ? undefined : 'currentColor'}
       aria-hidden={

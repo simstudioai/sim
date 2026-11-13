@@ -80,8 +80,7 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
           <div className={styles.statusRow}>
             <StatusText label='Disabled' intent='warning' />
             <Button
-              variant='quiet'
-              size='compact'
+              size='sm'
               disabled={isPreview || !workflowId || redeploy.isPending}
               onClick={handleRedeploy}
             >

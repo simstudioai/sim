@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FieldFrame, TextField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { SecretField } from '@sim/emcn/field/value-fields'
@@ -122,20 +122,11 @@ export function SlackBotModal({
             <>
               <div className={styles.actions}>
                 {form.createAppUrl ? (
-                  <Button
-                    variant='secondary'
-                    size='compact'
-                    trailingIcon='I030'
-                    render={
-                      <a href={form.createAppUrl} target='_blank' rel='noopener noreferrer'>
-                        Create Slack app
-                      </a>
-                    }
-                  >
+                  <Button variant='outline' size='sm' iconRight='I030' href={form.createAppUrl}>
                     Create Slack app
                   </Button>
                 ) : (
-                  <Button variant='secondary' size='compact' trailingIcon='I030' disabled>
+                  <Button variant='outline' size='sm' iconRight='I030' disabled>
                     Create Slack app
                   </Button>
                 )}
@@ -199,7 +190,7 @@ function SlashCommandsEditor({
   return (
     <FieldFrame label='Slash commands' optional error={error}>
       <div className={styles.actions}>
-        <Button size='compact' icon='I074' disabled={!canAdd} onClick={onAdd}>
+        <Button size='sm' iconLeft='I074' disabled={!canAdd} onClick={onAdd}>
           Add
         </Button>
       </div>
@@ -230,9 +221,9 @@ function SlashCommandsEditor({
                   maxLength={1000}
                 />
               </div>
-              <IconButton
+              <Button
                 label={`Remove slash command ${index + 1}`}
-                icon='trash'
+                iconLeft='trash'
                 onClick={() => onRemove(entry.id)}
               />
             </div>

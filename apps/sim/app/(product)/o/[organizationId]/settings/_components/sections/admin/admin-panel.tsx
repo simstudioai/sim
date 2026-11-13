@@ -5,7 +5,6 @@ import { Button } from '@sim/emcn/button'
 import { Select } from '@sim/emcn/picker/select'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import type { AdminConsole, ImportInputs } from '@/app/(product)/_lib/data/admin-model'
@@ -48,7 +47,7 @@ export function AdminPanel({ console: admin }: { console: AdminConsole }) {
               />
               {settings.superUserModeEnabled && admin.benchmarkAvailable && (
                 <SettingsRow label='Benchmarks' description='Open the agent benchmark runs'>
-                  <Button size='compact' render={<Link href={BENCHMARK_HREF} />}>
+                  <Button size='sm' href={BENCHMARK_HREF}>
                     Open benchmarks
                   </Button>
                 </SettingsRow>

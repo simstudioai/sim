@@ -430,12 +430,12 @@ function WorkflowPanelForm({
       back={isEnrichment && onBack ? { label: 'Back to enrichments', onBack } : undefined}
       footer={
         <>
-          <Button variant='quiet' size='compact' onClick={onClose}>
+          <Button size='sm' onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant='primary'
-            size='compact'
+            size='sm'
             onClick={() => void handleSave()}
             disabled={pending || !depsValid}
             disabledReason={
@@ -480,9 +480,8 @@ function WorkflowPanelForm({
           {deployedState && !isEnrichment && (
             <span className={styles.previewOpen}>
               <Button
-                variant='quiet'
-                size='compact'
-                trailingIcon='I037'
+                size='sm'
+                iconRight='I030'
                 onClick={() =>
                   window.open(
                     `${workspacePath(workspaceId, 'workflows')}/${encodeURIComponent(selectedWorkflowId)}`,

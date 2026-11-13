@@ -160,7 +160,7 @@ export function Versions({
           label={`Actions for v${version.version}`}
           icon='I108'
           align='end'
-          triggerSize='compact'
+          triggerSize='sm'
           disabled={isPromotingVersion}
           actions={actions}
         />

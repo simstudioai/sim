@@ -223,7 +223,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                     <ActionMenu
                       label='Change access'
                       icon={null}
-                      triggerSize='compact'
+                      triggerSize='sm'
                       disabled={!selected.length}
                       actions={ROLES.map(({ value, label }) => ({
                         id: value,
@@ -236,9 +236,8 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                       }))}
                     />
                     <Button
-                      variant='quiet'
-                      destructive
-                      size='compact'
+                      variant='destructive'
+                      size='sm'
                       disabled={!proposed(selectedKeys, null)}
                       disabledReason='Keep at least one directly assigned admin with access.'
                       onClick={() => setRemovingIds(selectedKeys)}
@@ -294,8 +293,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                 <ActionMenu
                   label={`Manage access for ${member.name}`}
                   icon='I108'
-                  triggerSize='row'
-                  tooltip={false}
+                  triggerSize='default'
                   align='end'
                   actions={[
                     {

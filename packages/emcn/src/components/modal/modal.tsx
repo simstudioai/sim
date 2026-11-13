@@ -134,7 +134,7 @@ function ModalSurface({
   return (
     <>
       {triggerLabel && (
-        <Button variant='secondary' trailingIcon={triggerIcon} onClick={() => setInternal(true)}>
+        <Button variant='outline' iconRight={triggerIcon} onClick={() => setInternal(true)}>
           {triggerLabel}
         </Button>
       )}

@@ -1,5 +1,4 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
@@ -21,7 +20,6 @@ import {
   type RosterWorkspaceAccess,
   removeOrganizationMemberContract,
   transferOwnershipContract,
-  updateOrganizationContract,
   updateOrganizationMemberRoleContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
@@ -170,30 +168,6 @@ export function useOrganization(orgId: string) {
   return useQuery({
     ...organizationDetailQueryOptions(orgId),
     enabled: !!orgId,
-  })
-}
-
-interface RenameOrganizationParams {
-  orgId: string
-  name: string
-}
-
-/**
- * Renames an organization. The organization surface reads its identity from the
- * server layout, so a successful rename also refreshes the route.
- */
-export function useRenameOrganization() {
-  const queryClient = useQueryClient()
-  const router = useRouter()
-
-  return useMutation({
-    mutationFn: ({ orgId, name }: RenameOrganizationParams) =>
-      requestJson(updateOrganizationContract, { params: { id: orgId }, body: { name } }),
-    onSuccess: () => router.refresh(),
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: organizationKeys.detail(variables.orgId) })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-    },
   })
 }
 

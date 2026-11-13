@@ -61,8 +61,7 @@ export function ToolUsageControl({
       label='Permission mode'
       actions={
         <Button
-          variant='quiet'
-          size='compact'
+          size='sm'
           aria-label={advanced ? 'Switch to selector' : 'Switch to variable'}
           disabled={disabled}
           onClick={onModeToggle}

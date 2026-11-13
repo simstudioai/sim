@@ -98,7 +98,7 @@ export function FailureNotice({
       message={message}
       action={
         onRetry && (
-          <Button variant='quiet' size='compact' disabled={retrying} onClick={onRetry}>
+          <Button size='sm' disabled={retrying} onClick={onRetry}>
             {retrying ? 'Retrying…' : 'Retry'}
           </Button>
         )

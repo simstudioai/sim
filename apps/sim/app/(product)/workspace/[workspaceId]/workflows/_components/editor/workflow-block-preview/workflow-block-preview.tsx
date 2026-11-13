@@ -1,9 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { workspacePath } from '@/lib/navigation/paths'
 import { WorkflowPreview } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview'
 import { useWorkflowState } from '@/app/(product)/_lib/data/workflow-editor'
@@ -81,12 +80,11 @@ export function WorkflowBlockPreview({ workspaceId, workflowId }: WorkflowBlockP
       workspaceId={workspaceId}
       workflowState={child.data}
       action={
-        <IconButton
+        <Button
           label='Open workflow'
-          icon='I037'
-          size='compact'
-          variant='floating'
-          tooltip
+          iconLeft='I030'
+          size='sm'
+          variant='outline'
           onClick={() =>
             window.open(
               `${workspacePath(workspaceId, 'workflows')}/${workflowId}`,
@@ -126,13 +124,12 @@ export function FrozenWorkflowBlockPreview({
       unavailable={unavailable}
       action={
         expandHref && (
-          <IconButton
+          <Button
             label='Expand workflow'
-            icon='I060'
-            size='compact'
-            variant='floating'
-            tooltip
-            render={<Link href={expandHref} />}
+            iconLeft='I060'
+            size='sm'
+            variant='outline'
+            href={expandHref}
           />
         )
       }

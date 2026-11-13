@@ -69,7 +69,7 @@ export function UsageLedger({
         description={description}
       >
         <Button
-          icon='I049'
+          iconLeft='I049'
           disabled={rows.length === 0 || dimmed || exporting}
           onClick={async () => {
             setExporting(true)

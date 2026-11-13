@@ -87,8 +87,7 @@ function SearchRow({
   return (
     <div className={styles.row}>
       <Button
-        variant='muted'
-        size='compact'
+        size='sm'
         disabled={
           connection.isLoading ||
           connection.isStarting ||
@@ -100,7 +99,7 @@ function SearchRow({
         {label}
       </Button>
       {connection.pending && (
-        <Button variant='muted' size='compact' onClick={connection.cancel}>
+        <Button size='sm' onClick={connection.cancel}>
           Cancel
         </Button>
       )}
@@ -115,8 +114,7 @@ function FolderRow({ item }: { item: PlatformCredentialRequest }) {
   if (!access) return null
   return (
     <Button
-      variant='muted'
-      size='compact'
+      size='sm'
       disabled={granted}
       onClick={async () => {
         if (await access(item.name)) setGranted(true)
@@ -267,12 +265,7 @@ export function LiveCredentialCard({
         {organizationGate && <InlineNotice message={organizationGate} />}
         {isCard && (secretRows.length > 0 || integrationRows.length > 0) && (
           <div className={styles.actions}>
-            <Button
-              variant='primary'
-              size='compact'
-              disabled={saving}
-              onClick={() => void submit()}
-            >
+            <Button variant='primary' size='sm' disabled={saving} onClick={() => void submit()}>
               Submit
             </Button>
           </div>
@@ -310,7 +303,7 @@ export function LiveUsageNotice({ action, reason, message }: UsageNoticeProps) {
               trailingIcon='I030'
             />
           ) : memberLimit ? (
-            <Button variant='muted' size='compact' onClick={() => setRequesting(true)}>
+            <Button size='sm' onClick={() => setRequesting(true)}>
               Request increase
             </Button>
           ) : undefined

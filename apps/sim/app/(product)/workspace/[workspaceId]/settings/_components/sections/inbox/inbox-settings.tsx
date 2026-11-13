@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
@@ -128,7 +128,7 @@ export function InboxSettings({
   const [removingSender, setRemovingSender] = useState<{ id: string; email: string } | null>(null)
 
   const addSender = (
-    <Button size='compact' icon='I074' onClick={() => setDialog('add-sender')}>
+    <Button size='sm' iconLeft='I074' onClick={() => setDialog('add-sender')}>
       Add sender
     </Button>
   )
@@ -138,7 +138,7 @@ export function InboxSettings({
       {address && (
         <SettingsSection title='Sim’s email'>
           <SettingsRow label='Address' description={address}>
-            <Button size='compact' onClick={() => setDialog('change-address')}>
+            <Button size='sm' onClick={() => setDialog('change-address')}>
               Change address
             </Button>
           </SettingsRow>
@@ -166,9 +166,9 @@ export function InboxSettings({
                 label={sender.email}
                 description={sender.label ?? undefined}
               >
-                <IconButton
+                <Button
                   label={`Remove ${sender.email}`}
-                  icon='I105'
+                  iconLeft='I105'
                   onClick={() => setRemovingSender({ id: sender.id, email: sender.email })}
                 />
               </SettingsRow>

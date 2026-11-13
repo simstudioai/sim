@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { FieldFrame, SelectField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
@@ -81,9 +81,9 @@ function CustomPatternsEditor({
                 value={pattern.replacement}
                 onChange={(replacement) => update(index, { replacement })}
               />
-              <IconButton
+              <Button
                 label='Remove pattern'
-                icon='I105'
+                iconLeft='I105'
                 onClick={() => {
                   setKeys(keys.filter((_, i) => i !== index))
                   onChange(patterns.filter((_, i) => i !== index))
@@ -95,8 +95,8 @@ function CustomPatternsEditor({
       })}
       <ActionRow>
         <Button
-          size='compact'
-          icon='I074'
+          size='sm'
+          iconLeft='I074'
           disabled={patterns.length >= MAX_CUSTOM_PII_PATTERNS}
           onClick={() => {
             setKeys([...keys, generateShortId()])
@@ -289,7 +289,7 @@ export function PolicyDetail({
                 label='Remove override'
                 description='Use the organization defaults for these workspaces'
               >
-                <Button variant='quiet' destructive onClick={() => setConfirmingRemove(true)}>
+                <Button variant='destructive' onClick={() => setConfirmingRemove(true)}>
                   Remove override
                 </Button>
               </SettingsRow>
@@ -341,7 +341,7 @@ export function PolicyDetail({
                 />
                 <ActionRow>
                   <Button
-                    size='compact'
+                    size='sm'
                     disabled={draft.piiStages[activeStage].entityTypes.length === 0}
                     onClick={() =>
                       // Clearing entity types leaves custom patterns, so the stage may stay on.

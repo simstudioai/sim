@@ -135,7 +135,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
   const searching = search.trim().length > 0
   const addIntegration = (
     <Button
-      size='compact'
+      size='sm'
       disabled={!available.length}
       disabledReason='Every available integration is already added'
       onClick={() => {
@@ -176,7 +176,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
             >
               <ActionRow>
                 {(item.provider === 'slack' || item.provider === 'databricks') && (
-                  <Button size='compact' onClick={() => setConfiguration(item)}>
+                  <Button size='sm' onClick={() => setConfiguration(item)}>
                     Configure
                   </Button>
                 )}
@@ -200,7 +200,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
               label='App configurations'
               description='Apply this deployment’s current app settings; accounts whose app changed reconnect'
             >
-              <Button size='compact' onClick={() => void actions.updateConfigurations()}>
+              <Button size='sm' onClick={() => void actions.updateConfigurations()}>
                 Update configurations
               </Button>
             </SettingsRow>

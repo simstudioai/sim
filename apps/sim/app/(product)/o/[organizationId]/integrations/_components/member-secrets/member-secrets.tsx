@@ -1,4 +1,4 @@
-import { Chip } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
 import type { GenericSecrets } from '@/app/(product)/_lib/shared/integrations'
 
@@ -9,7 +9,12 @@ interface MemberSecretsProps {
 }
 
 export function MemberSecrets({ source, editorHref }: MemberSecretsProps) {
-  if (source.mode === 'member') return <Chip href={editorHref}>Manage secrets</Chip>
+  if (source.mode === 'member')
+    return (
+      <Button width='full' href={editorHref}>
+        Manage secrets
+      </Button>
+    )
   return (
     <ConnectionPrompt
       title='Your organization’s administrators manage these credentials.'

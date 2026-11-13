@@ -1,7 +1,7 @@
 'use client'
 
 import type { PointerEvent, ReactNode, Ref } from 'react'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import type { IconName } from '@sim/emcn/icon'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
@@ -83,19 +83,17 @@ export function ToolbarButton({
 }: ToolbarButtonProps) {
   if (icon && pressed === undefined)
     return (
-      <IconButton
+      <Button
         label={shortcut ? `${label} (${shortcut})` : label}
-        icon={icon}
-        size='compact'
-        tooltip
+        iconLeft={icon}
+        size='sm'
         disabled={disabled}
         onClick={onClick}
       />
     )
   const action = (
     <Button
-      variant='quiet'
-      size='compact'
+      size='sm'
       selected={pressed}
       aria-label={shortcut ? `${label} (${shortcut})` : undefined}
       disabled={disabled}
@@ -136,7 +134,7 @@ export function ToolbarMenu({ label, triggerText, actions }: ToolbarMenuProps) {
         label={label}
         triggerText={triggerText}
         icon={triggerText ? null : 'I108'}
-        triggerSize='compact'
+        triggerSize='sm'
         actions={actions}
       />
     </span>

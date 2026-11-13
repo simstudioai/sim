@@ -127,9 +127,8 @@ export function CredentialMembers({
                 />
                 {isViewer ? (
                   <Button
-                    size='compact'
-                    variant='quiet'
-                    destructive
+                    variant='destructive'
+                    size='sm'
                     disabled={actionDisabled}
                     disabledReason={
                       lockReason ??
@@ -142,8 +141,7 @@ export function CredentialMembers({
                 ) : (
                   isAdmin && (
                     <Button
-                      size='compact'
-                      variant='quiet'
+                      size='sm'
                       disabled={actionDisabled}
                       disabledReason={lockReason ?? undefined}
                       onClick={() => void remove(member.userId)}

@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { useNotificationTrayClearance } from '@/app/(product)/_components/notification-tray/tray-clearance'
 import styles from '@/app/(product)/_components/workspace/tables/side-panel/side-panel.module.css'
@@ -31,12 +31,12 @@ export function SidePanel({ title, onClose, back, footer, children }: SidePanelP
     <aside className={styles.panel} aria-label={title}>
       <header className={styles.header}>
         <span className={styles.heading}>
-          {back && <IconButton label={back.label} icon='I093' onClick={back.onBack} />}
+          {back && <Button label={back.label} iconLeft='I093' onClick={back.onBack} />}
           <h2 className={styles.title} data-type='T059'>
             {title}
           </h2>
         </span>
-        <IconButton label='Close' icon='I105' onClick={onClose} />
+        <Button label='Close' iconLeft='I105' onClick={onClose} />
       </header>
       <div ref={body} className={styles.body}>
         {children}

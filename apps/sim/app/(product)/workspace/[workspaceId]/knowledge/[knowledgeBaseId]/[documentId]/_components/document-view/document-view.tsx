@@ -2,7 +2,7 @@
 
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
-import { Button, IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
@@ -556,17 +556,15 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         <>
           {!creating && (
             <>
-              <IconButton
+              <Button
                 label='Previous chunk'
-                icon='I023'
-                tooltip
+                iconLeft='I023'
                 disabled={!canPrevious}
                 onClick={() => guard(() => void navigate('previous').catch(reportArrivalFailure))}
               />
-              <IconButton
+              <Button
                 label='Next chunk'
-                icon='I102'
-                tooltip
+                iconLeft='I102'
                 disabled={!canNext}
                 onClick={() => guard(() => void navigate('next').catch(reportArrivalFailure))}
               />
@@ -574,8 +572,8 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           )}
           {(creating || editable) && (
             <Button
-              variant='secondary'
-              size='compact'
+              variant='outline'
+              size='sm'
               disabled={!dirty || (creating ? createStatus : saveStatus) === 'saving'}
               onClick={() => void save().catch(() => {})}
             >
@@ -597,11 +595,11 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               })
             }}
           />
-          <ActionMenu label='Sort chunks' icon='I050' tooltip actions={sortActions} />
+          <ActionMenu label='Sort chunks' icon='I050' actions={sortActions} />
           <Button
-            variant='secondary'
-            size='compact'
-            icon='I074'
+            variant='outline'
+            size='sm'
+            iconLeft='I074'
             disabled={newChunkDisabled}
             onClick={startNewChunk}
           >

@@ -1,10 +1,7 @@
 'use client'
 
 import { Activity, type ReactNode, useRef } from 'react'
-import { Avatar, AvatarImage } from '@sim/emcn/avatar'
-import { Chip } from '@sim/emcn/button'
-import { Icon } from '@sim/emcn/icon'
-import { IdentityButton } from '@sim/emcn/identity-button'
+import { Button } from '@sim/emcn/button'
 import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { platformDestinations } from '@/app/(product)/_components/destinations'
@@ -37,6 +34,11 @@ interface SidebarProps {
   onNavigate: () => void
 }
 
+/**
+ * The Platform sidebar (docs/platform-brief.md L103–209). From the top: the organization menu with
+ * search and collapse, Home (always visible), then one scrolling region from the other destinations
+ * to the end of Chats, and the account and help buttons fixed at the foot. Every control is a Button.
+ */
 export function Sidebar({
   data,
   actions,
@@ -53,24 +55,50 @@ export function Sidebar({
   const activeWorkspace = workspaceLocation(pathname)?.id
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
-  const sidebarHeader = useRef<HTMLDivElement>(null)
-  const sidebarFooter = useRef<HTMLElement>(null)
+  const header = useRef<HTMLDivElement>(null)
+  const footer = useRef<HTMLElement>(null)
   const cancelWarm = useRef<(() => void) | null>(null)
   const preferences = useInterfacePreferences()
-  const accountPhoto = preferences?.picture ?? data?.user.image
+  const accountPhoto = preferences?.picture ?? data?.user.image ?? undefined
   const accountName = preferences?.profileName ?? data?.user.name ?? ''
   const destinations: readonly ShellDestination[] =
     data?.destinations ?? platformDestinations(scope)
+  const home = destinations.find((item) => item.id === 'home')
+  const rest = destinations.filter((item) => item.id !== 'home' && item.id !== 'settings')
+
+  function destination(item: ShellDestination) {
+    const selected = pathname === item.value || pathname.startsWith(`${item.value}/`)
+    return (
+      <ContextActionMenu
+        key={item.id}
+        label={`Actions for ${item.label}`}
+        actions={() => linkMenuActions(item.value)}
+      >
+        <div
+          className={styles.prefetch}
+          onPointerEnter={() => {
+            if (!selected) cancelWarm.current = actions.warmDestination?.(item.id) ?? null
+          }}
+          onPointerLeave={() => cancelWarm.current?.()}
+        >
+          <Button width='full' href={hrefFor(item.value)} selected={selected} iconLeft={item.icon}>
+            {item.label}
+          </Button>
+        </div>
+      </ContextActionMenu>
+    )
+  }
+
   return (
     <aside className={styles.sidebar} data-material='shell' aria-label='Platform sidebar'>
-      <div ref={sidebarHeader} className={styles.sidebarHeader}>
+      <div ref={header} className={styles.header}>
         {settings ? (
-          <IdentityButton label='Back to app' leading={<Icon name='I093' />} onClick={onBack}>
+          <Button iconLeft='I093' onClick={onBack}>
             Back to app
-          </IdentityButton>
+          </Button>
         ) : (
           <OrganizationMenu
-            anchor={sidebarHeader}
+            anchor={header}
             organization={data?.organization}
             actions={actions.organization}
             onSettings={() => navigate(surfaceHref(scope, '/settings/members'))}
@@ -80,60 +108,37 @@ export function Sidebar({
         {toolbar}
       </div>
       <div
-        className={styles.sidebarBody}
+        className={styles.body}
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest('a[href]')) onNavigate()
         }}
       >
         <Activity mode={settings ? 'hidden' : 'visible'}>
-          <ScrollArea label='Platform navigation' hideScrollbar>
-            <nav className={styles.nav} aria-label='Main navigation'>
-              <div className={styles.group}>
-                {destinations
-                  .filter((item) => item.id !== 'settings')
-                  .map((item) => {
-                    const selected =
-                      pathname === item.value || pathname.startsWith(`${item.value}/`)
-                    return (
-                      <ContextActionMenu
-                        key={item.id}
-                        label={`Actions for ${item.label}`}
-                        actions={linkMenuActions(item.value)}
-                      >
-                        <div
-                          className={styles.destination}
-                          onPointerEnter={() => {
-                            if (selected) return
-                            cancelWarm.current = actions.warmDestination?.(item.id) ?? null
-                          }}
-                          onPointerLeave={() => cancelWarm.current?.()}
-                        >
-                          <Chip href={hrefFor(item.value)} selected={selected} icon={item.icon}>
-                            {item.label}
-                          </Chip>
-                        </div>
-                      </ContextActionMenu>
-                    )
-                  })}
-              </div>
-              <WorkspacesSection
-                data={data}
-                actions={actions}
-                activeWorkspace={activeWorkspace}
-                navigate={navigate}
-              />
-              {data?.chatsAvailable !== false && (
-                <ChatsSection
-                  chats={chats}
-                  pageSize={data?.chatPageSize}
-                  status={data?.status?.chats}
-                  activeChat={activeChat}
-                  actions={actions.chats}
+          <nav className={styles.nav} aria-label='Main navigation'>
+            {home && destination(home)}
+            <ScrollArea label='Platform navigation' hideScrollbar>
+              <div className={styles.sections}>
+                {rest.length > 0 && (
+                  <div className={styles.destinations}>{rest.map(destination)}</div>
+                )}
+                <WorkspacesSection
+                  data={data}
+                  actions={actions}
+                  activeWorkspace={activeWorkspace}
                   navigate={navigate}
                 />
-              )}
-            </nav>
-          </ScrollArea>
+                {data?.chatsAvailable !== false && (
+                  <ChatsSection
+                    chats={chats}
+                    status={data?.status?.chats}
+                    activeChat={activeChat}
+                    actions={actions.chats}
+                    navigate={navigate}
+                  />
+                )}
+              </div>
+            </ScrollArea>
+          </nav>
         </Activity>
         {settings && (
           <ScrollArea label='Settings navigation' hideScrollbar>
@@ -141,13 +146,13 @@ export function Sidebar({
           </ScrollArea>
         )}
       </div>
-      <footer ref={sidebarFooter} className={styles.sidebarFooter}>
+      <footer ref={footer} className={styles.footer}>
         {!settings &&
           data &&
           accountName &&
           (actions.signOut ? (
             <AccountMenu
-              anchor={sidebarFooter}
+              anchor={footer}
               name={accountName}
               image={accountPhoto}
               onSettings={() => navigate(surfaceHref(scope, '/settings'))}
@@ -155,21 +160,12 @@ export function Sidebar({
               onOpen={() => actions.warmSettings?.('general')}
             />
           ) : (
-            <IdentityButton
-              label={accountName}
-              leading={
-                accountPhoto ? (
-                  <span className={styles.accountPhoto}>
-                    <AvatarImage src={accountPhoto} name={accountName} />
-                  </span>
-                ) : (
-                  <Avatar name={accountName} size='inline' />
-                )
-              }
+            <Button
+              iconLeft={{ avatar: accountName, src: accountPhoto }}
               onClick={() => navigate(surfaceHref(scope, '/settings'))}
             >
               {accountName}
-            </IdentityButton>
+            </Button>
           ))}
         <div className={styles.help}>
           <HelpMenu help={actions.help} />

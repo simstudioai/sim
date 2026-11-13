@@ -14,7 +14,7 @@ import {
   useState,
   type WheelEvent,
 } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { MenuSearchField } from '@sim/emcn/search-field/menu-search-field'
 import { useReactFlow } from '@xyflow/react'
@@ -545,10 +545,9 @@ export const ComboBox = memo(function ComboBox({
                     }}
                     onMouseDown={(event) => event.preventDefault()}
                   >
-                    <IconButton
+                    <Button
                       label={listOpen ? 'Hide options' : 'Show options'}
-                      icon='I051'
-                      size='row'
+                      iconLeft='I051'
                       onClick={() => {
                         // The popup already dismissed itself on this press, as it was outside it.
                         const closes = chevronClosesRef.current || listOpen

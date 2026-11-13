@@ -1,7 +1,7 @@
 'use client'
 
 import { type MouseEvent, memo, useMemo, useRef } from 'react'
-import { IconButton } from '@sim/emcn/button'
+import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { CellContent } from '@/app/(product)/_components/workspace/tables/table-grid/cell-render'
 import { inlineStyle } from '@/app/(product)/_components/workspace/tables/table-grid/inline-style'
@@ -256,11 +256,10 @@ export const DataRow = memo(function DataRow({
             </span>
           </div>
           {hasWorkflowColumns && (
-            <IconButton
+            <Button
               label={runLabel}
-              icon={runningCount > 0 ? 'I035' : 'play'}
-              size='inline'
-              tooltip
+              iconLeft={runningCount > 0 ? 'I035' : 'play'}
+              size='sm'
               onClick={() => {
                 if (runningCount > 0) onStopRow(row.id)
                 else onRunRow(row.id)

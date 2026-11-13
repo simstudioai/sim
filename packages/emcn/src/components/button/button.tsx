@@ -1,219 +1,232 @@
 'use client'
 
-import type { ComponentProps, MouseEventHandler, ReactElement, ReactNode } from 'react'
+import { type MouseEventHandler, type ReactNode, useContext } from 'react'
 import { useRender } from '@base-ui/react/use-render'
 import Link from 'next/link'
-import styles from '#emcn/components/button/button.shared.module.css'
-import { ControlRow } from '#emcn/components/button/control-row'
+import { Avatar } from '#emcn/components/avatar/avatar'
+import styles from '#emcn/components/button/button.module.css'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
-import { CountedLabel } from '#emcn/components/overflow-text/counted-label'
+import { ActionMenu, ContextActionMenu, type MenuAction } from '#emcn/components/menu/action-menu'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
+import { Spinner } from '#emcn/components/status/status'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 import { isAbsoluteHref } from '#emcn/lib/navigation'
 
-interface ButtonProps {
-  render?: ReactElement
-  children: string
-  count?: number
-  /** Replaces the label below 48rem. Give the button an `aria-label` so its name holds at any width. */
-  narrowLabel?: string
-  variant?: 'primary' | 'secondary' | 'quiet' | 'destructive' | 'muted'
-  /** Give a quiet action the menu's destructive hover and press treatment. */
-  destructive?: boolean
-  /** Makes a quiet action a toggle that stays pressed while its state is on, as a Chip does. */
+type ButtonVariant = 'default' | 'outline' | 'primary' | 'destructive'
+export type ButtonSize = 'sm' | 'default'
+/**
+ * An interface icon, a provider's mark, `sim` for the Sim logo case (L207), or an avatar: a
+ * person's photo (full radius) or an organization's logo (logo radius) at icon size (L145).
+ */
+export type ButtonIcon =
+  | IconName
+  | { providerId: string }
+  | 'sim'
+  | { avatar: string; src?: string; organization?: boolean }
+
+interface ButtonBase {
+  size?: ButtonSize
+  /** Rounded ends, for the composer's controls (L309). */
+  shape?: 'round'
+  iconLeft?: ButtonIcon
+  iconRight?: IconName
+  /** Navigates instead of acting: a same-origin path or an absolute URL (opened in a new tab). */
+  href?: string
+  /** Marks the current page or the open item. */
   selected?: boolean
-  size?: 'regular' | 'compact'
-  submit?: boolean
-  icon?: IconName | { providerId: string }
-  trailingIcon?: IconName
   disabled?: boolean
-  /** Explain an unavailable action through the shared pointer and keyboard tooltip. */
+  /** Why a disabled button is unavailable, in the shared tooltip for pointer and keyboard. */
   disabledReason?: string
+  submit?: boolean
+  onClick?: MouseEventHandler<HTMLButtonElement>
+  /** Menu entries behind a "…" that replaces the button's right edge on hover, and on a secondary click (L121, L185). */
+  options?: readonly MenuAction[] | (() => readonly MenuAction[])
+  /** A state in the options slot: options-on-hover > loading/unread > pinned (L197). */
+  indicator?: 'pinned' | 'loading' | 'unread'
+  /** Removes the item: the left icon turns into × on hover, or with `removeAt: 'end'` a × always sits at the right (L311, L535). */
+  onRemove?: () => void
+  removeAt?: 'icon' | 'end'
   /** Names the action when several identical buttons sit side by side. */
   'aria-label'?: string
-  onClick?: MouseEventHandler<HTMLButtonElement>
 }
 
+/** Only the default (quiet) button may fill its row; a shadow-border button never does (L143). */
+type ButtonWidth =
+  | { variant?: 'default'; width?: 'wrap' | 'full' }
+  | { variant: Exclude<ButtonVariant, 'default'>; width?: 'wrap' }
+
+/** A visible label, or an icon-only button named by `label`. */
+type ButtonLabel =
+  | { children: string; label?: never }
+  | { children?: never; label: string; iconLeft: ButtonIcon }
+
+export type ButtonProps = ButtonBase & ButtonWidth & ButtonLabel
+
+function ButtonIconMark({ icon }: { icon: ButtonIcon }) {
+  if (icon === 'sim') return <Icon name='I113' />
+  if (typeof icon === 'string') return <Icon name={icon} />
+  if ('avatar' in icon)
+    return (
+      <Avatar
+        name={icon.avatar}
+        src={icon.src}
+        organization={icon.organization}
+        size='inline'
+        decorative
+      />
+    )
+  return <Icon providerId={icon.providerId} />
+}
+
+function Indicator({ kind }: { kind: 'pinned' | 'loading' | 'unread' }) {
+  if (kind === 'loading') return <Spinner />
+  if (kind === 'unread') return <span className={styles.unread} aria-label='Unread' role='img' />
+  return <Icon name='I131' label='Pinned' />
+}
+
+/**
+ * The one button of the design system (docs/platform-brief.md L121). Every action, row, nav
+ * destination and icon control is a Button; its look comes only from these props and the token
+ * registry (`styles/system.css`), never from the caller.
+ */
 export function Button({
-  render,
   children,
-  count,
-  narrowLabel,
-  variant = 'secondary',
-  destructive,
+  label,
+  variant = 'default',
+  width = 'wrap',
+  size = 'default',
+  shape,
+  iconLeft,
+  iconRight,
+  href,
   selected,
-  size = 'regular',
-  submit,
-  icon,
-  trailingIcon,
   disabled,
   disabledReason,
-  'aria-label': ariaLabel,
+  submit,
   onClick,
-}: ButtonProps) {
+  options,
+  indicator,
+  onRemove,
+  removeAt = 'icon',
+  'aria-label': ariaLabel,
+}: ButtonProps): ReactNode {
+  const slot = useContext(ButtonSlot)
+  const name = children ?? label ?? ''
+  const showLabel = children !== undefined
+  const element =
+    slot?.render ??
+    (href ? (
+      isAbsoluteHref(href) ? (
+        <a href={href} target='_blank' rel='noopener noreferrer'>
+          {name}
+        </a>
+      ) : (
+        <Link href={href} aria-current={selected ? 'page' : undefined} />
+      )
+    ) : undefined)
   const button = useRender({
     defaultTagName: 'button',
-    render,
+    render: element,
     props: {
-      type: submit ? 'submit' : 'button',
+      type: element ? undefined : submit ? 'submit' : 'button',
       className: styles.button,
       'data-variant': variant,
-      'data-destructive-quiet': (variant === 'quiet' && destructive) || undefined,
-      'data-solid': variant === 'primary' || variant === 'destructive' || undefined,
       'data-size': size,
-      'data-elevation': variant === 'secondary' ? 'control' : undefined,
-      'data-type': 'T060',
-      'aria-pressed': selected,
-      'aria-label':
-        ariaLabel ??
-        (disabled && disabledReason
-          ? count === undefined
-            ? children
-            : `${children} ${count}`
-          : undefined),
+      'data-width': width,
+      'data-shape': shape,
+      'data-icon-only': showLabel ? undefined : '',
+      'data-solid': slot?.solid || undefined,
+      'data-removable': onRemove && removeAt === 'icon' ? '' : undefined,
+      'aria-label': ariaLabel ?? (showLabel ? undefined : name),
+      'aria-pressed': !href && !slot && selected !== undefined ? selected : undefined,
       disabled,
       onClick,
       children: (
         <>
-          {icon &&
-            (typeof icon === 'string' ? (
-              <Icon name={icon} />
-            ) : (
-              <Icon providerId={icon.providerId} />
-            ))}
-          {narrowLabel ? (
-            <>
-              <span className={styles.wideLabel}>
-                <CountedLabel label={children} count={count} />
-              </span>
-              <span className={styles.narrowLabel}>
-                <CountedLabel label={narrowLabel} count={count} />
-              </span>
-            </>
-          ) : (
-            <CountedLabel label={children} count={count} />
+          {iconLeft && (
+            <span className={styles.icon}>
+              <ButtonIconMark icon={iconLeft} />
+            </span>
           )}
-          {trailingIcon && <Icon name={trailingIcon} />}
+          {showLabel && (
+            <span className={styles.label}>
+              <OverflowText text={name}>{name}</OverflowText>
+            </span>
+          )}
+          {iconRight && (
+            <span className={styles.icon}>
+              <Icon name={iconRight} />
+            </span>
+          )}
         </>
       ),
     },
   })
-  return disabled && disabledReason ? (
-    <Tooltip label={disabledReason} disabledControl>
-      {button}
-    </Tooltip>
+  const explained =
+    disabled && disabledReason ? (
+      <Tooltip label={disabledReason} disabledControl>
+        {button}
+      </Tooltip>
+    ) : (
+      button
+    )
+  // A trigger's own content never reads the slot it was given.
+  const frame = slot ? (
+    <ButtonSlot.Provider value={null}>{explained}</ButtonSlot.Provider>
   ) : (
-    button
+    explained
   )
-}
-
-interface IconButtonProps {
-  render?: ReactElement
-  label: string
-  icon: IconName
-  size?: 'small' | 'row' | 'compact' | 'inline'
-  variant?: 'quiet' | 'solid' | 'floating'
-  disabled?: boolean
-  onClick?: MouseEventHandler<HTMLButtonElement>
-  tooltip?: boolean
-  /** Points the glyph the other way, for the opposite of a directional action. */
-  mirrored?: boolean
-  'aria-describedby'?: string
-}
-
-export function IconButton({
-  render,
-  label,
-  icon,
-  size = 'small',
-  variant = 'quiet',
-  disabled,
-  onClick,
-  tooltip,
-  mirrored,
-  'aria-describedby': describedBy,
-}: IconButtonProps) {
-  const button = useRender({
-    defaultTagName: 'button',
-    render,
-    props: {
-      type: 'button',
-      className: styles.iconButton,
-      'aria-label': label,
-      'aria-describedby': describedBy,
-      'data-type': 'T060',
-      'data-size': size,
-      'data-variant': variant,
-      'data-mirrored': mirrored || undefined,
-      'data-solid': variant === 'solid' || undefined,
-      'data-material': variant === 'floating' ? 'reading' : undefined,
-      'data-elevation': variant === 'floating' ? 'composer' : undefined,
-      disabled,
-      onClick,
-      children: <Icon name={icon} />,
-    },
-  })
-  return tooltip ? <Tooltip label={label}>{button}</Tooltip> : button
-}
-
-type ChipProps = {
-  children: string
-  icon?: IconName
-  selected?: boolean
-} & (
-  | {
-      href: string
-      onNavigate?: ComponentProps<typeof Link>['onNavigate']
-      onClick?: never
-      action?: ReactNode
-      status?: ReactNode
-      replaceActionOnTouch?: boolean
-    }
-  | {
-      href?: never
-      onNavigate?: never
-      onClick?: MouseEventHandler<HTMLButtonElement>
-      action?: never
-      status?: never
-      replaceActionOnTouch?: never
-    }
-)
-
-export function Chip({
-  children,
-  icon,
-  selected = false,
-  onClick,
-  href,
-  onNavigate,
-  action,
-  status,
-  replaceActionOnTouch,
-}: ChipProps) {
+  if (!options && !indicator && !onRemove) return frame
+  const framed = (
+    <span
+      className={styles.frame}
+      data-width={width}
+      data-size={size}
+      data-slot={options || indicator || (onRemove && removeAt === 'end') ? '' : undefined}
+    >
+      {frame}
+      {onRemove && removeAt === 'icon' && (
+        <button
+          type='button'
+          className={styles.removeIcon}
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
+        >
+          <Icon name='I105' />
+        </button>
+      )}
+      {(options || indicator || (onRemove && removeAt === 'end')) && (
+        <span className={styles.slot}>
+          {indicator && (
+            <span className={styles.indicator} data-hide-on-hover={options ? '' : undefined}>
+              <Indicator kind={indicator} />
+            </span>
+          )}
+          {options && (
+            <span className={styles.options}>
+              <ActionMenu label={`Actions for ${name}`} icon='I108' actions={options} />
+            </span>
+          )}
+          {onRemove && removeAt === 'end' && (
+            <button
+              type='button'
+              className={styles.removeEnd}
+              aria-label={`Remove ${name}`}
+              onClick={onRemove}
+            >
+              <Icon name='I105' />
+            </button>
+          )}
+        </span>
+      )}
+    </span>
+  )
+  if (!options) return framed
   return (
-    <ControlRow
-      label={children}
-      icon={icon}
-      action={action}
-      status={status}
-      replaceActionOnTouch={replaceActionOnTouch}
-      render={
-        href ? (
-          isAbsoluteHref(href) ? (
-            <a href={href} aria-current={selected ? 'page' : undefined}>
-              {children}
-            </a>
-          ) : (
-            <Link
-              href={href}
-              onNavigate={onNavigate}
-              aria-current={selected ? 'page' : undefined}
-            />
-          )
-        ) : (
-          <button type='button' aria-pressed={selected} onClick={onClick} />
-        )
-      }
-    />
+    <ContextActionMenu label={`Actions for ${name}`} actions={options}>
+      {framed}
+    </ContextActionMenu>
   )
 }

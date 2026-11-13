@@ -31,11 +31,7 @@ export function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         anchor={anchor}
         open={open}
         onOpenChange={setOpen}
-        trigger={(button) => (
-          <Button variant='quiet' size='compact' icon='I082' render={button}>
-            {label}
-          </Button>
-        )}
+        trigger={{ label, iconLeft: 'I082' }}
       >
         <div className={styles.sources}>
           <div className={styles.sourceList}>
@@ -45,9 +41,8 @@ export function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
           </div>
           {onViewAll && (
             <Button
-              variant='quiet'
-              size='compact'
-              icon='I082'
+              size='sm'
+              iconLeft='I082'
               onClick={() => {
                 setOpen(false)
                 onViewAll()

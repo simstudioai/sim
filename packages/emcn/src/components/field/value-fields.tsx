@@ -1,7 +1,7 @@
 'use client'
 
 import { type Ref, type SyntheticEvent, useId, useState } from 'react'
-import { IconButton } from '#emcn/components/button/button'
+import { Button } from '#emcn/components/button/button'
 import { CopyButton } from '#emcn/components/button/copy-button'
 import { FieldFrame, fieldDescription } from '#emcn/components/field/frame'
 import { Input, type TextValueProps } from '#emcn/components/field/inputs'
@@ -97,17 +97,14 @@ export function SecretField({
         onSelect={onSelect}
         trailing={
           <>
-            <IconButton
+            <Button
               label={`${revealed ? 'Hide' : 'Show'} ${label}`}
-              icon={revealed ? 'eye-off' : 'eye'}
-              size='compact'
-              tooltip
+              iconLeft={revealed ? 'eye-off' : 'eye'}
+              size='sm'
               disabled={disabled}
               onClick={() => setRevealed((current) => !current)}
             />
-            {copyable && value && (
-              <CopyButton label={`Copy ${label}`} text={value} size='compact' />
-            )}
+            {copyable && value && <CopyButton label={`Copy ${label}`} text={value} />}
           </>
         }
       />

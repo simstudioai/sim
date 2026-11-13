@@ -1,0 +1,228 @@
+/* Every value here is a registry token (styles/system.css); a button never defines its own. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button[data-width="full"] {
+  display: flex;
+  inline-size: 100%;
+}
+.button[data-width="wrap"]:not([data-icon-only]) {
+  max-inline-size: calc(8 * var(--size-control));
+}
+
+.button[data-size="sm"] {
+  block-size: var(--size-control-sm);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.button[data-icon-only] {
+  justify-content: center;
+  inline-size: var(--size-control);
+  padding: 0;
+}
+.button[data-icon-only][data-size="sm"] {
+  inline-size: var(--size-control-sm);
+}
+.button[data-shape="round"] {
+  border-radius: var(--radius-full);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+.icon > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.button[data-size="sm"] .icon > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.icon > svg[data-wide] {
+  inline-size: auto;
+}
+
+.label {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Variants (L121, L143, L243, L475). */
+.button:is(:enabled, a):hover,
+.button[aria-pressed="true"],
+.button[aria-current="page"],
+.button[aria-expanded="true"] {
+  background: var(--color-hover);
+}
+.button[data-variant="outline"] {
+  background: var(--color-background);
+  box-shadow: var(--shadow-outline);
+}
+.button[data-variant="primary"] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.button[data-variant="primary"] .icon {
+  color: inherit;
+}
+.button[data-variant="primary"]:is(:enabled, a):hover {
+  background: var(--color-primary-hover);
+}
+.button[data-variant="destructive"],
+.button[data-variant="destructive"] .icon {
+  color: var(--color-destructive);
+}
+.button[data-variant="destructive"]:is(:enabled, a):hover {
+  background: var(--color-destructive-hover);
+}
+.button[data-variant="destructive"][data-solid] {
+  background: var(--color-destructive);
+  color: var(--color-on-primary);
+}
+.button[data-variant="destructive"][data-solid] .icon {
+  color: inherit;
+}
+
+/* Disabled shows only the cursor (L449); a primary send or submit also dims. */
+.button:disabled {
+  cursor: not-allowed;
+}
+.button:disabled:hover {
+  background: transparent;
+}
+.button[data-variant="primary"]:disabled {
+  background: var(--color-primary);
+  opacity: var(--opacity-disabled);
+}
+
+.button:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
+}
+
+/* A button with an options, indicator or remove slot (L121, L195, L311, L535). */
+.frame {
+  position: relative;
+  display: inline-grid;
+  grid-template-areas: "button";
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.frame[data-width="full"] {
+  display: grid;
+}
+.frame > * {
+  grid-area: button;
+}
+.frame[data-slot] > .button {
+  padding-inline-end: var(--size-control);
+}
+.frame[data-size="sm"][data-slot] > .button {
+  padding-inline-end: var(--size-control-sm);
+}
+
+.slot {
+  display: inline-grid;
+  grid-template-areas: "slot";
+  justify-self: end;
+  place-items: center;
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+  color: var(--color-text-muted);
+}
+.frame[data-size="sm"] .slot {
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+}
+.slot > * {
+  grid-area: slot;
+}
+.indicator {
+  display: inline-flex;
+  pointer-events: none;
+}
+.indicator > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.options {
+  display: inline-flex;
+  opacity: 0;
+}
+.frame:hover .options,
+.frame:has(:focus-visible) .options,
+.options:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+.frame:hover .indicator[data-hide-on-hover],
+.frame:has(:focus-visible) .indicator[data-hide-on-hover],
+.frame:has([aria-expanded="true"]) .indicator[data-hide-on-hover] {
+  visibility: hidden;
+}
+
+.unread {
+  inline-size: calc(var(--size-icon) / 2);
+  block-size: calc(var(--size-icon) / 2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.removeIcon,
+.removeEnd {
+  display: inline-flex;
+  place-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.removeIcon > svg,
+.removeEnd > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.removeIcon {
+  justify-self: start;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin-inline-start: var(--padding-control);
+  opacity: 0;
+}
+.frame:hover .removeIcon,
+.removeIcon:focus-visible {
+  opacity: 1;
+}
+.frame:hover > .button[data-removable] > .icon:first-child {
+  visibility: hidden;
+}
+.removeEnd {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: var(--radius-control);
+}
+.removeEnd:hover {
+  background: var(--color-hover);
+}

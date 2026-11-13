@@ -97,7 +97,7 @@ export function ServerDetail({
       title={detail.data?.server.name ?? listed.name}
     >
       {canManage && detail.data && (
-        <Button size='compact' onClick={() => setDialog({ kind: 'edit-server' })}>
+        <Button size='sm' onClick={() => setDialog({ kind: 'edit-server' })}>
           Edit server
         </Button>
       )}
@@ -174,7 +174,7 @@ export function ServerDetail({
               description='Use this server’s tools in other workflows through the MCP block'
             >
               <Button
-                size='compact'
+                size='sm'
                 variant='primary'
                 disabled={addToWorkspace.isPending || addedAt !== null}
                 onClick={addServerToWorkspace}
@@ -208,12 +208,8 @@ export function ServerDetail({
               <ActionRow>
                 {client === 'cursor' && (
                   <Button
-                    size='compact'
-                    render={
-                      <a href={getCursorInstallUrl(serverUrl, server.isPublic, server.name)}>
-                        Add to Cursor
-                      </a>
-                    }
+                    size='sm'
+                    href={getCursorInstallUrl(serverUrl, server.isPublic, server.name)}
                   >
                     Add to Cursor
                   </Button>
@@ -234,7 +230,7 @@ export function ServerDetail({
                 }
               >
                 {canManage && (
-                  <Button size='compact' onClick={() => setDialog({ kind: 'create-api-key' })}>
+                  <Button size='sm' onClick={() => setDialog({ kind: 'create-api-key' })}>
                     Create API key
                   </Button>
                 )}
@@ -249,7 +245,7 @@ export function ServerDetail({
             label='Delete server'
             description='Stop serving these workflows to every connected client'
           >
-            <Button variant='quiet' destructive disabled={deleting} onClick={onDelete}>
+            <Button variant='destructive' disabled={deleting} onClick={onDelete}>
               Delete
             </Button>
           </SettingsRow>
@@ -260,8 +256,8 @@ export function ServerDetail({
 
   const addWorkflows = canManage ? (
     <Button
-      size='compact'
-      icon='I074'
+      size='sm'
+      iconLeft='I074'
       disabled={availableWorkflows.length === 0}
       disabledReason={
         deployedWorkflows.length === 0

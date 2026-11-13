@@ -4,7 +4,6 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { useCreditUsageLog, useCreditUsageSummary } from '@/app/(product)/_lib/data/credit-usage'
 import { PeriodPicker } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/period-picker'
@@ -28,7 +27,7 @@ export function CreditUsageGlance() {
   return (
     <SettingsSection title={TITLE}>
       <SettingsRow label={summary.total} description='Last 30 days'>
-        <Button size='compact' render={<Link href={summary.href} />}>
+        <Button size='sm' href={summary.href}>
           View usage logs
         </Button>
       </SettingsRow>

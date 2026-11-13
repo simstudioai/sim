@@ -50,9 +50,7 @@ export function SearchConnectionRequest({
       />
       {connection.pending && (
         <div>
-          <Button variant='quiet' onClick={connection.cancel}>
-            Cancel
-          </Button>
+          <Button onClick={connection.cancel}>Cancel</Button>
         </div>
       )}
       {connection.error && (

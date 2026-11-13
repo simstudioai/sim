@@ -1,7 +1,6 @@
-import type { ComponentProps, ReactNode, Ref } from 'react'
-import { Chip } from '@sim/emcn/button'
+import type { MouseEventHandler, ReactNode, Ref } from 'react'
+import { Button } from '@sim/emcn/button'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
-import type Link from 'next/link'
 import styles from '@/app/(product)/_components/resource-directory/resource-directory.module.css'
 
 interface DirectoryContentProps {
@@ -53,15 +52,16 @@ export function DirectoryHeading({
 interface DirectoryBackProps {
   href: string
   label: string
-  onNavigate?: ComponentProps<typeof Link>['onNavigate']
+  /** Runs before the link navigates; `event.preventDefault()` keeps the page in place. */
+  onNavigate?: MouseEventHandler<HTMLButtonElement>
 }
 export function DirectoryBack({ href, label, onNavigate }: DirectoryBackProps) {
   return (
     <PageOverflow>
       <nav aria-label={`${label} navigation`}>
-        <Chip href={href} icon='I093' onNavigate={onNavigate}>
+        <Button width='full' href={href} iconLeft='I093' onClick={onNavigate}>
           {label}
-        </Chip>
+        </Button>
       </nav>
     </PageOverflow>
   )

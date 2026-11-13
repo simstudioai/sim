@@ -422,11 +422,7 @@ export const Code = memo(function Code({
         onFocus={handleFocus}
         onBlur={handleBlur}
         onDrop={acceptsDrop ? handleDrop : undefined}
-        actions={
-          showCopyButton && code ? (
-            <CopyButton label='Copy code' text={code} size='compact' />
-          ) : undefined
-        }
+        actions={showCopyButton && code ? <CopyButton label='Copy code' text={code} /> : undefined}
       >
         {showEnvVars && pickersAllowed && (
           <EnvVarDropdown
