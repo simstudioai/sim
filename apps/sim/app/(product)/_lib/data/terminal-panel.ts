@@ -54,6 +54,8 @@ import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
 const logger = createLogger('TerminalPanel')
 const EMPTY_TERMINAL_TABS: TerminalTabsState = { tabs: [], activeTerminalId: null }
 const TERMINAL_BASE_FONT_SIZE = registry.textSm
+/** The registry's small type step, as the ratio xterm takes. */
+const TERMINAL_LINE_HEIGHT = registry.leadingSm / registry.textSm
 const TERMINAL_ZOOM_BOUNDS = { min: 50, max: 300 } as const
 /** How long the panel must stop changing size before the PTY hears about it, covering a drag. */
 const RESIZE_SETTLE_MS = 120
@@ -345,18 +347,30 @@ export function useTerminalView({
   useEffect(() => {
     if (!host) return
     let disposed = false
+    const fontFamily = getComputedStyle(host).getPropertyValue('--font-mono').trim() || 'monospace'
     const terminal = new Terminal({
       allowProposedApi: true,
       cursorBlink: true,
       fontSize: (TERMINAL_BASE_FONT_SIZE * zoomRef.current) / 100,
-      fontFamily:
-        'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-      lineHeight: 1.35,
+      fontFamily,
+      lineHeight: TERMINAL_LINE_HEIGHT,
       scrollback: 10_000,
       theme: paletteRef.current,
     })
     const fitAddon = new FitAddon()
     terminal.loadAddon(fitAddon)
+    // xterm measures its cells once, so a web font that arrives after it opens needs a re-measure.
+    const fontSpec = `${TERMINAL_BASE_FONT_SIZE}px ${fontFamily}`
+    if ('fonts' in document && !document.fonts.check(fontSpec))
+      void document.fonts.load(fontSpec).then(() => {
+        if (disposed) return
+        terminal.options.fontFamily = 'monospace'
+        terminal.options.fontFamily = fontFamily
+        if (!onscreenRef.current || host.clientWidth <= 0 || host.clientHeight <= 0) return
+        try {
+          fitTerminal(fitAddon)
+        } catch {}
+      })
     terminal.loadAddon(new WebLinksAddon())
     terminal.loadAddon(new Unicode11Addon())
     terminal.unicode.activeVersion = '11'
