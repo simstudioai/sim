@@ -10736,7 +10736,7 @@
       "src/components/execution-steps/execution-steps.tsx": "78298218af80",
       "src/components/page-column/page-column.module.css": "77b550e334d8",
       "src/components/page-column/page-column.tsx": "676c09641f00",
-      "src/components/recent-items/recent-items.tsx": "741dd0d55862",
+      "src/components/recent-items/recent-items.tsx": "cb6c38c55d2f",
       "src/components/surface/platform-surface.tsx": "a5ae7a89ee77",
       "src/components/workspace-fields/workspace-fields.module.css": "039591ce156b",
       "src/components/workspace-fields/workspace-fields.tsx": "2195252878b7",
