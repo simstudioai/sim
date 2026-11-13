@@ -45,6 +45,20 @@ function createStartupFailureProc(): MockProc {
   return proc
 }
 
+/** A worker whose native module cannot load in this runtime, as after a Node.js ABI mismatch. */
+function createModuleLoadFailureProc(): MockProc {
+  const proc = createBaseProc()
+  setImmediate(() => {
+    proc.stderr.emit(
+      'data',
+      Buffer.from("Error: dlopen(isolated_vm.node): symbol not found in flat namespace '__ZN2v8'")
+    )
+    proc.connected = false
+    proc.emit('exit', 1)
+  })
+  return proc
+}
+
 function createReadyProc(result: unknown): MockProc {
   const proc = createBaseProc()
   proc.send = (message: unknown) => {
@@ -338,6 +352,30 @@ describe('isolated-vm scheduler', () => {
     expect(result.error).toBeUndefined()
     expect(result.result).toBe('ok')
     expect(spawnMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('fails queued work at once when the native module cannot load, instead of waiting out the queue', async () => {
+    const { executeInIsolatedVM } = await loadExecutionModule({
+      envOverrides: { IVM_QUEUE_TIMEOUT_MS: '60000' },
+      spawns: [
+        createModuleLoadFailureProc,
+        createModuleLoadFailureProc,
+        createModuleLoadFailureProc,
+      ],
+    })
+
+    const result = await executeInIsolatedVM({
+      code: 'return 1',
+      params: {},
+      envVars: {},
+      contextVariables: {},
+      timeoutMs: 100,
+      requestId: 'req-native',
+    })
+
+    expect(result.result).toBeNull()
+    expect(result.error?.isSystemError).toBe(true)
+    expect(result.error?.message).toContain('isolated-vm native module')
   })
 
   it('disposes the worker execution when the host timeout fires', async () => {

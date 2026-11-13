@@ -412,6 +412,11 @@ export class LoopOrchestrator {
     scope: LoopScope,
     iteration?: number
   ): Promise<boolean> {
+    // A for or forEach loop's condition is its own counter, never user code, so it is compared here:
+    // a plain loop must not wait on a sandbox worker, or stop when the sandbox cannot run.
+    if (scope.loopType === 'for' || scope.loopType === 'forEach') {
+      return (iteration ?? scope.iteration) < (scope.maxIterations ?? 0)
+    }
     if (!scope.condition) {
       logger.warn('No condition defined for loop')
       return false

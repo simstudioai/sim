@@ -218,6 +218,12 @@ interface WorkerInfo {
   retiring: boolean
 }
 
+/**
+ * A worker that cannot start in this runtime at all, such as one whose native module fails to load.
+ * Respawning cannot help, so the executions waiting on it fail instead of waiting out the queue.
+ */
+class WorkerUnavailableError extends Error {}
+
 interface QueuedExecution {
   id: number
   ownerKey: string
@@ -1213,7 +1219,9 @@ function spawnWorker(): Promise<WorkerInfo> {
             if (!settleSpawnInProgress()) return
 
             let errorMessage = proc.exitReason ?? 'Worker process exited unexpectedly'
-            if (stderrData.includes('isolated_vm') || stderrData.includes('MODULE_NOT_FOUND')) {
+            const moduleFailed =
+              stderrData.includes('isolated_vm') || stderrData.includes('MODULE_NOT_FOUND')
+            if (moduleFailed) {
               errorMessage =
                 'Code execution requires the isolated-vm native module which failed to load. ' +
                 'This usually means the module needs to be rebuilt for your Node.js version. ' +
@@ -1224,7 +1232,9 @@ function spawnWorker(): Promise<WorkerInfo> {
               logger.error('Worker process failed', { stderr: stderrData, workerId })
             }
 
-            reject(new Error(errorMessage))
+            reject(
+              moduleFailed ? new WorkerUnavailableError(errorMessage) : new Error(errorMessage)
+            )
             return
           }
 
@@ -1533,6 +1543,21 @@ function enqueueExecution(
   drainQueue()
 }
 
+/** Settles every queued execution with `message` as a system error. */
+function failQueuedExecutions(message: string) {
+  for (const queueId of [...queueNodes.keys()]) {
+    const queued = removeQueuedExecutionById(queueId)
+    if (!queued) continue
+    clearTimeout(queued.queueTimeout)
+    queued.state.queueId = undefined
+    queued.resolve({
+      result: null,
+      stdout: '',
+      error: { message, name: 'Error', isSystemError: true },
+    })
+  }
+}
+
 /**
  * Called after every completion or worker spawn — dispatches queued
  * executions to available workers.
@@ -1551,6 +1576,11 @@ function drainQueue() {
           })
           .catch((err) => {
             logger.error('Failed to spawn worker during drain', { err })
+            const anyReady = [...workers.values()].some((w) => w.ready && !w.retiring)
+            if (err instanceof WorkerUnavailableError && !anyReady) {
+              failQueuedExecutions(err.message)
+              return
+            }
             scheduleDrainRetry()
           })
       }

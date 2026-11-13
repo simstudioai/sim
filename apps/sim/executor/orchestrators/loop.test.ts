@@ -187,6 +187,38 @@ describe('LoopOrchestrator', () => {
     expect(scope.items).toEqual(['item-1', 'item-2', 'item-3'])
   })
 
+  it.each([
+    { loopType: 'for', items: undefined },
+    { loopType: 'forEach', items: ['a', 'b'] },
+  ])(
+    'runs the next iteration of a $loopType loop when the sandbox cannot evaluate conditions',
+    async ({ loopType, items }) => {
+      const { orchestrator } = createOrchestrator()
+      mockExecuteInIsolatedVM.mockResolvedValue({
+        result: null,
+        error: { message: 'isolated-vm failed to load', name: 'Error', isSystemError: true },
+      })
+      const scope = {
+        iteration: 0,
+        currentIterationOutputs: new Map([['body', { ok: true }]]),
+        allIterationOutputs: [],
+        loopType,
+        items,
+        maxIterations: 2,
+        condition: '<loop.index> < 2',
+      }
+      const ctx = createContext(scope)
+
+      const next = await orchestrator.evaluateLoopContinuation(ctx, 'loop-1')
+      expect(next).toMatchObject({ shouldContinue: true, selectedRoute: EDGE.LOOP_CONTINUE })
+      expect(scope.iteration).toBe(1)
+
+      scope.currentIterationOutputs.set('body', { ok: true })
+      const last = await orchestrator.evaluateLoopContinuation(ctx, 'loop-1')
+      expect(last).toMatchObject({ shouldContinue: false, shouldExit: true })
+    }
+  )
+
   it('marks empty forEach loops as skipped at the initial condition check', async () => {
     const { orchestrator, setBlockOutput } = createOrchestrator()
     const scope = {
