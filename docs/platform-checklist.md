@@ -137,7 +137,7 @@ not yet verified in the browser, `[ ]` not done.
 - [~] Panel search bar: back, forward, refresh, search with link suggestions, … on the right (L545)
 - [x] Panel recents: the same Recents as Home (L547)
 - [x] Panel x and y gaps equal the chat's (L549)
-- [~] Panel center: Terminal and Workspaces as activity rows; Workspaces lists workspaces, then a workspace's Workflows/Tables/Files/Logs/Settings with a Back button (L551–555)
+- [x] Panel center: Terminal and Workspaces as activity rows; Workspaces lists workspaces, then a workspace's Workflows/Tables/Files/Logs/Settings with a Back button (L551–555)
 - [x] Web (not desktop): no browser or terminal; tabs and recents; center goes straight to the workspace list (L557–559)
 
 ## Workspaces (L561–653)

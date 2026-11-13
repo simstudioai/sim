@@ -116,7 +116,7 @@
 }
 .article,
 .transcript {
-  padding-inline: var(--spacing-22);
+  padding-inline: var(--padding-page-inline);
 }
 .article {
   margin-inline: auto;
@@ -181,7 +181,7 @@
   width: 200%;
 }
 .website p {
-  padding-inline: var(--spacing-22);
+  padding-inline: var(--padding-page-inline);
   color: var(--color-text-muted);
 }
 @container panel-frame (max-width: 48rem) {
@@ -198,7 +198,7 @@
 }
 .sources {
   overflow-y: auto;
-  padding: calc(2 * var(--gap-icon)) var(--spacing-14);
+  padding: calc(2 * var(--gap-icon)) var(--padding-page-inline);
 }
 .sourceList {
   display: grid;

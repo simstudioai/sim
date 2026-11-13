@@ -15,10 +15,12 @@ import {
   type ComposerOption,
   referenceOptions,
 } from '@/app/(product)/_components/composer/reference-options'
+import { useDesktopHost } from '@/app/(product)/_components/desktop/desktop-host'
 import { useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useHomeRecents } from '@/app/(product)/_lib/data/home'
 import type { PanelResources } from '@/app/(product)/_lib/data/models/chat-panel'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { canOpenPanelTerminal, openPanelTerminal } from '@/app/(product)/_lib/data/terminal-open'
 
 /** Each resource kind's mark on its tab. */
 const RESOURCE_ICONS: Partial<Record<string, IconName>> = {
@@ -62,15 +64,18 @@ function LiveLauncher({
   options,
   visible,
   selected,
+  desktopScopeId,
   onOpen,
   onPageOpen,
 }: {
   options: readonly ComposerOption[]
   visible: boolean
   selected: boolean
+  desktopScopeId: string
   onOpen: () => void
   onPageOpen: () => void
 }) {
+  const desktop = useDesktopHost()
   useEffect(() => {
     if (visible) onOpen()
   }, [visible, onOpen])
@@ -92,6 +97,9 @@ function LiveLauncher({
         )
       }
       onPageOpen={onPageOpen}
+      onTerminal={
+        desktop && canOpenPanelTerminal() ? () => openPanelTerminal(desktopScopeId) : undefined
+      }
     />
   )
 }
@@ -167,6 +175,7 @@ export function ResourcePanels({ panel, alwaysOpenable, children }: ResourcePane
       content: (
         <LiveLauncher
           options={options}
+          desktopScopeId={panel.desktopScopeId}
           visible={!collapsed && id === current}
           selected={id === current}
           onOpen={picker.onOpen}
