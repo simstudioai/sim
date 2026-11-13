@@ -80,11 +80,11 @@ export interface DashboardTable extends BlockBase {
 export interface DashboardRow extends BlockBase {
   row: DashboardBlock[]
 }
-export interface DashboardTabs extends BlockBase {
+interface DashboardTabs extends BlockBase {
   tabs: Record<string, DashboardBlock[]>
 }
 export type DashboardDataBlock = DashboardStat | DashboardChart | DashboardTable
-export type DashboardBlock = DashboardText | DashboardDataBlock | DashboardRow | DashboardTabs
+type DashboardBlock = DashboardText | DashboardDataBlock | DashboardRow | DashboardTabs
 export interface DashboardSpec {
   title: string
   time?: DashboardTime
@@ -385,23 +385,6 @@ export function parseDashboardEmbed(content: string): ParseResult<DashboardEmbed
   } catch (error) {
     return { error: getErrorMessage(error, 'Invalid dashboard embed') }
   }
-}
-
-/** Every table a dashboard's data blocks read, for scoping refresh and fetch state. */
-export function dashboardTableIds(
-  blocks: readonly DashboardBlock[],
-  defaults: DashboardSource | undefined
-): Set<string> {
-  const ids = new Set<string>()
-  const visit = (children: readonly DashboardBlock[]) => {
-    for (const block of children) {
-      if ('row' in block) visit(block.row)
-      else if ('tabs' in block) Object.values(block.tabs).forEach(visit)
-      else if (!('text' in block)) ids.add(resolveDashboardSource(defaults, block.source).tableId)
-    }
-  }
-  visit(blocks)
-  return ids
 }
 
 export function dashboardSelection(source: ResolvedDashboardSource): AnalyticsSelection {

@@ -13,7 +13,7 @@ bun run --cwd apps/sim dev                             # live data: sign in as a
 SIM_PLATFORM_FIXTURES=1 bun run --cwd apps/sim dev     # fixture data: no sign-in
 ```
 
-The fixture switch is read when the app compiles, so restart the server to change modes; a normal build always serves live data. Fixture pages live under the organization `sim`: [Home](http://localhost:3000/o/sim/home), [Chat](http://localhost:3000/o/sim/chat/weekly-review?state=full), [Settings](http://localhost:3000/o/sim/settings), [Integrations](http://localhost:3000/o/sim/integrations?state=full) and a workspace's [Dashboard](http://localhost:3000/workspace/it/dashboards?state=full). Add `?state=empty` or `?state=stress` for the empty and stress scenarios; Settings billing also takes `plan=team` or `plan=free`.
+The fixture switch is read when the app compiles, so restart the server to change modes; a normal build always serves live data. Fixture pages live under the organization `sim`: [Home](http://localhost:3000/o/sim/home), [Chat](http://localhost:3000/o/sim/chat/weekly-review?state=full), [Settings](http://localhost:3000/o/sim/settings), [Integrations](http://localhost:3000/o/sim/integrations?state=full) and a workspace's [Logs](http://localhost:3000/workspace/it/logs?state=full). Add `?state=empty` or `?state=stress` for the empty and stress scenarios; Settings billing also takes `plan=team` or `plan=free`.
 
 ### In Sim Desktop
 

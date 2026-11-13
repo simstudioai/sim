@@ -92,7 +92,6 @@ export async function loadConversationData(scenario: Scenario) {
   return {
     home: { ...home, composerInventory: inventory },
     chat: { ...chat, composerInventory: inventory },
-    workspaces: shellScenarios[scenario].workspaces,
   }
 }
 export async function loadIntegrationsData(
@@ -160,52 +159,6 @@ export async function loadWorkspaceSummary(scenario: Scenario, workspaceId: stri
   return (await import('@/app/(product)/_fixtures/workspace-data')).workspaceSummary(
     scenario,
     workspace
-  )
-}
-export async function loadWorkspaceDashboard(scenario: Scenario, workspaceId: string) {
-  const workspace = await shellWorkspace(scenario, workspaceId)
-  if (!workspace) return null
-  return (await import('@/app/(product)/_fixtures/workspace-data')).workspaceDashboard(
-    scenario,
-    workspace
-  )
-}
-export async function loadWorkspaceIssues(scenario: Scenario, workspaceId: string) {
-  const workspace = await shellWorkspace(scenario, workspaceId)
-  if (!workspace) return null
-  return (await import('@/app/(product)/_fixtures/workspace-data')).workspaceIssues(
-    scenario,
-    workspace
-  )
-}
-export async function loadWorkspaceIssue(scenario: Scenario, workspaceId: string, issueId: string) {
-  const workspace = await shellWorkspace(scenario, workspaceId)
-  if (!workspace) return null
-  return (await import('@/app/(product)/_fixtures/workspace-data')).workspaceIssue(
-    scenario,
-    workspace,
-    issueId
-  )
-}
-export async function loadWorkspaceChangelog(scenario: Scenario, workspaceId: string) {
-  const workspace = await shellWorkspace(scenario, workspaceId)
-  if (!workspace) return null
-  return (await import('@/app/(product)/_fixtures/workspace-data')).workspaceChangelog(
-    scenario,
-    workspace
-  )
-}
-export async function loadWorkspaceChangelogEntry(
-  scenario: Scenario,
-  workspaceId: string,
-  entryId: string
-) {
-  const workspace = await shellWorkspace(scenario, workspaceId)
-  if (!workspace) return null
-  return (await import('@/app/(product)/_fixtures/workspace-data')).workspaceChangelogEntry(
-    scenario,
-    workspace,
-    entryId
   )
 }
 export async function loadWorkspaceRuns(scenario: Scenario, workspaceId: string) {

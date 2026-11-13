@@ -1,7 +1,6 @@
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { FALLBACK_PROVIDER_MARK, providerMark } from '@sim/emcn/icon/provider-marks'
 import type { RecentItem } from '@sim/emcn-platform/recent-items'
-import type { AccessRequestRecord } from '@/lib/api/contracts/access-requests'
 import type { SearchHistoryResponse } from '@/lib/api/contracts/knowledge/search-history'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationActivitySummary } from '@/lib/api/contracts/organization-activity'
@@ -9,7 +8,6 @@ import type {
   HomeWidgetAccount,
   OrganizationHomeCalendar,
   OrganizationHomeEmail,
-  OrganizationHomeWorkspaceActivity,
 } from '@/lib/api/contracts/organization-home'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { getWallClockParts, zonedWallClock } from '@/lib/core/utils/timezone'
@@ -19,7 +17,7 @@ import {
   getCredentialGroupProviderId,
 } from '@/lib/credential-groups/providers'
 import { requiresScopedRetrieval } from '@/lib/sim-search/live/policy-schema'
-import type { AttentionItem, EmailItem } from '@/app/(product)/_lib/data/models/home'
+import type { EmailItem } from '@/app/(product)/_lib/data/models/home'
 import { placeMeeting } from '@/app/(product)/_lib/shared/calendar-meeting'
 import type {
   CalendarMeeting,
@@ -27,7 +25,6 @@ import type {
   HomeCalendarDay,
   HomeConnectOption,
   HomeWidgetState,
-  HomeWorkspaceItem,
 } from '@/app/(product)/_lib/shared/home'
 import { groupRecentSources } from '@/app/(product)/_lib/shared/recent-sources'
 
@@ -228,122 +225,4 @@ export function greetingAt(nowMs: number, timeZone: string): string {
   const { hour } = getWallClockParts(new Date(nowMs), timeZone)
   if (hour < 12) return 'Good morning'
   return hour < 18 ? 'Good afternoon' : 'Good evening'
-}
-
-/** A chat row: its link depends on its mode, so the caller, which knows the mode, supplies it. */
-interface AttentionChat {
-  id: string
-  title: string
-  href: string
-  isUnread: boolean
-  updatedAt: number
-}
-
-interface AttentionInput {
-  entries: readonly MemberIntegration[]
-  readAccounts: readonly HomeAccountView[]
-  chats: readonly AttentionChat[]
-  requests: readonly AccessRequestRecord[]
-  reconnect: ((accountId: string) => void) | undefined
-  requestsHref: string
-}
-
-/** What is waiting on the viewer. Items with no moment of their own lead the list. */
-export function toAttentionItems({
-  entries,
-  readAccounts,
-  chats,
-  requests,
-  reconnect,
-  requestsHref,
-}: AttentionInput): AttentionItem[] {
-  const reconnects = new Map<string, Pick<AttentionItem, 'title' | 'detail'>>()
-  for (const entry of entries) {
-    for (const account of entry.accounts) {
-      if (
-        account.status === 'needs_reauth' &&
-        entry.reconnectAccountIds.includes(account.credentialId)
-      )
-        reconnects.set(account.credentialId, {
-          title: `Reconnect ${entry.name}`,
-          detail: account.displayName,
-        })
-    }
-  }
-  for (const account of readAccounts) {
-    if (account.problem === 'needs_reauth' && account.canReconnect && !reconnects.has(account.id))
-      reconnects.set(account.id, {
-        title: `Reconnect ${account.label}`,
-        detail: 'Sim can no longer read this account',
-      })
-  }
-  const items: AttentionItem[] = [...reconnects].map(([id, copy]) => ({
-    ...copy,
-    id: `reconnect-${id}`,
-    icon: 'I070',
-    onOpen: () => reconnect?.(id),
-  }))
-  for (const chat of chats) {
-    if (!chat.isUnread) continue
-    items.push({
-      id: `chat-${chat.id}`,
-      title: chat.title,
-      detail: 'New reply in this chat',
-      occurredAt: chat.updatedAt,
-      icon: 'I050',
-      href: chat.href,
-    })
-  }
-  for (const request of requests) {
-    items.push({
-      id: `request-${request.id}`,
-      title: `${request.requester.name || request.requester.email} asked for ${request.targetLabel}`,
-      detail: request.reason ?? 'Waiting for your review',
-      occurredAt: Date.parse(request.createdAt),
-      icon: 'I015',
-      href: requestsHref,
-    })
-  }
-  return items.sort(
-    (left, right) =>
-      (right.occurredAt ?? Number.POSITIVE_INFINITY) - (left.occurredAt ?? Number.POSITIVE_INFINITY)
-  )
-}
-
-type WorkspaceActivity = OrganizationHomeWorkspaceActivity['workspaces'][number]
-
-function workspaceDetail({ status, statusWorkflowName, lastRun }: WorkspaceActivity) {
-  if (status) return statusWorkflowName ?? undefined
-  if (!lastRun) return 'No recent workflow runs'
-  const label = lastRun.failed ? 'Last run failed' : 'Last run'
-  return lastRun.workflowName ? `${label}: ${lastRun.workflowName}` : label
-}
-
-const STATUS_RANK = { review: 0, running: 1 } as const
-const WITHOUT_STATUS_RANK = 2
-
-function workspaceRank(item: HomeWorkspaceItem) {
-  return item.status ? STATUS_RANK[item.status] : WITHOUT_STATUS_RANK
-}
-
-/**
- * The sidebar's rows and order, with what needs a person first, then what is live. A workspace the
- * read did not cover keeps its place among the rest and claims nothing.
- */
-export function toHomeWorkspaceItems(
-  workspaces: readonly Pick<HomeWorkspaceItem, 'id' | 'name' | 'href'>[],
-  activity: OrganizationHomeWorkspaceActivity | undefined
-): HomeWorkspaceItem[] {
-  const byWorkspace = new Map(activity?.workspaces.map((row) => [row.workspaceId, row]))
-  const items = workspaces.map((workspace): HomeWorkspaceItem => {
-    const row = byWorkspace.get(workspace.id)
-    if (!row) return { ...workspace }
-    return {
-      ...workspace,
-      detail: workspaceDetail(row),
-      ...(row.status ? { status: row.status } : {}),
-      ...(!row.status && row.lastRun ? { lastRunAt: Date.parse(row.lastRun.startedAt) } : {}),
-    }
-  })
-  return items.sort((left, right) => workspaceRank(left) - workspaceRank(right))
 }

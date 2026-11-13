@@ -11,22 +11,6 @@ import {
  * records' detail pages, whose Back link returns to the same filtered, sorted list.
  */
 
-const ISSUE_STATUSES = ['all', 'review', 'progress', 'merged', 'closed'] as const
-const ISSUE_SORTS = ['newest', 'oldest', 'title-asc', 'title-desc'] as const
-
-export const issueListParams = {
-  q: parseAsString.withDefault(''),
-  status: parseAsStringLiteral(ISSUE_STATUSES).withDefault('all'),
-  sort: parseAsStringLiteral(ISSUE_SORTS).withDefault('newest'),
-}
-
-export const CHANGELOG_PERIODS = ['all', '7d', '30d', '90d'] as const
-
-export const changelogParams = {
-  period: parseAsStringLiteral(CHANGELOG_PERIODS).withDefault('all'),
-  contributor: parseAsString.withDefault('all'),
-}
-
 export const RUN_STATUSES = [
   'all',
   'completed',
@@ -72,26 +56,12 @@ export const runSnapshotParams = {
   child: parseAsIds,
 }
 
-export const serializeIssueList = createSerializer(issueListParams)
-export const serializeChangelog = createSerializer(changelogParams)
 export const serializeRunList = createSerializer(runListParams)
 export const serializeRunSnapshot = createSerializer(runSnapshotParams)
 
-const loadIssueList = createLoader(issueListParams)
-const loadChangelog = createLoader(changelogParams)
 const loadRunList = createLoader(runListParams)
 
 type SearchRecord = Record<string, string | string[] | undefined>
-
-/** `href` with the issue list's search, status and sort from `search`, dropping defaults. */
-export function withIssueListView(href: string, search: SearchRecord) {
-  return serializeIssueList(href, loadIssueList(search))
-}
-
-/** `href` with the changelog's period and contributor from `search`. */
-export function withChangelogView(href: string, search: SearchRecord) {
-  return serializeChangelog(href, loadChangelog(search))
-}
 
 /** `href` with the run list's search, filters and sort from `search`. */
 export function withRunListView(href: string, search: SearchRecord) {

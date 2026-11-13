@@ -2,8 +2,8 @@ import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { getErrorMessage } from '@sim/utils/errors'
 
 /**
- * The records the workspace's Changelog and Logs pages show, shared by their views, the server-gated
- * fixtures and the live adapters in `lib/data`, which map the existing contracts onto them.
+ * The records the workspace's Logs pages show, shared by their views, the server-gated fixtures and
+ * the live adapters in `lib/data`, which map the existing contracts onto them.
  */
 
 /**
@@ -13,58 +13,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 export type TabWorkspace =
   | { id: string; name: string; description?: string }
   | { id: string; live: true }
-
-export interface WorkspacePerson {
-  id: string
-  name: string
-  src?: string
-}
-
-/** A workspace item an issue or a shipped change touched. */
-export interface WorkspaceChange {
-  id: string
-  name: string
-  /** What kind of item it is, written for people: `Workflow`, `Table`, `Notion page`. */
-  type: string
-  /** Where it lives: a product path inside this app or an absolute provider URL. Absent when it has no page. */
-  href?: string
-  icon?: IconName
-  providerId?: string
-}
-
-/* Changelog */
-
-export interface ChangelogEntry {
-  id: string
-  title: string
-  description: string
-  appliedAt: number
-  /** Who applied it; a release Sim published has none. */
-  contributor?: WorkspacePerson
-  /** The issue it came from; a release Sim published has none. */
-  issueId?: string
-  /** A published release's version label, `1.4.0`. */
-  version?: string
-}
-
-export interface ChangelogData {
-  workspace: TabWorkspace
-  referenceTime: number
-  updatedAt: number
-  entries: readonly ChangelogEntry[]
-}
-
-export interface ChangelogDetail extends ChangelogEntry {
-  workspace: { id: string; name: string }
-  referenceTime: number
-  /** Paragraphs that follow the description. */
-  body: readonly string[]
-  /** What changed, one line each; a line made in a chat links to it. */
-  changes?: readonly { id: string; text: string; href?: string }[]
-  workspaceChanges: readonly WorkspaceChange[]
-}
-
-/* Logs */
 
 export type RunStatus = 'completed' | 'failed' | 'waiting' | 'running' | 'cancelled'
 

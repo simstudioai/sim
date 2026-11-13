@@ -8,7 +8,6 @@ export interface WorkspaceFeatureFlags {
   'workflow-tests': boolean
   'mothership-model-selector': boolean
   'mothership-plan-mode': boolean
-  'platform-preview'?: boolean
 }
 
 const FeatureFlagsContext = createContext<WorkspaceFeatureFlags | null>(null)

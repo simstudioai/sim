@@ -10,7 +10,7 @@ import type {
 
 /** Home's three modes (docs/platform-brief.md L279): Build starts an agent chat, Research an Assistant chat, Search a link search. */
 export type HomeMode = 'Build' | 'Research' | 'Search'
-export type HomeWidget = 'Activity' | 'Workspaces' | 'Email' | 'Calendar'
+export type HomeWidget = 'Activity' | 'Email' | 'Calendar'
 
 export interface InboxItem extends ShellItem {
   description: string

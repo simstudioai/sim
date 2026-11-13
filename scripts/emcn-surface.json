@@ -1990,20 +1990,8 @@
         "params": {}
       },
       "./catalog/plots": {
-        "names": ["DonutPlot", "StackPlot", "TrendPlot"],
+        "names": ["StackPlot", "TrendPlot"],
         "props": {
-          "DonutPlot": {
-            "label": ["‹string›"],
-            "onInspect": {
-              "()": {
-                "index": ["‹number›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "values": {
-              "[]": ["‹number›"]
-            }
-          },
           "StackPlot": {
             "highlighted": ["‹number›"],
             "label": ["‹string›"],
@@ -2027,7 +2015,7 @@
         "params": {}
       },
       "./chart/charts": {
-        "names": ["BarChart", "DonutChart", "TrendChart"],
+        "names": ["BarChart", "TrendChart"],
         "props": {
           "BarChart": {
             "bars": {
@@ -2046,17 +2034,6 @@
             },
             "seriesTotals": ["‹Readonly<Record<string, string>>›"],
             "title": ["‹string›"]
-          },
-          "DonutChart": {
-            "control": ["‹ReactNode›"],
-            "segments": {
-              "[]": {
-                "label": ["‹string›"],
-                "value": ["‹number›"]
-              }
-            },
-            "title": ["‹string›"],
-            "totalLabel": ["‹string›"]
           },
           "TrendChart": {
             "control": ["‹ReactNode›"],
@@ -6655,7 +6632,7 @@
         }
       },
       "./property-list": {
-        "names": ["PropertyItem", "PropertyList"],
+        "names": ["PropertyList"],
         "props": {
           "PropertyList": {
             "properties": {
@@ -8786,17 +8763,15 @@
     },
     "classes": {
       "src/catalog/plots.module.css": {
-        "arc": "e925ac0ba823",
         "area": "d34df75d3981",
         "bar": "46dff3cefe94",
         "column": "c804b4f719f4",
         "columns": "7bdedb7b40a7",
         "guide": "6c1cd920cee4",
         "line": "5edd391f8a9f",
-        "plot": "8814b04f2e72",
         "point": "b815387fe810",
         "stackLayer": "93a215335090",
-        "trend": "b4e43e9385d1"
+        "trend": "93aceb4e91e4"
       },
       "src/components/activity-row/activity-row.module.css": {
         "actions": "0f85a250a659",
@@ -8855,19 +8830,13 @@
         "chart": "e18579b5cd11",
         "control": "e47f7be56f60",
         "coordinates": "18f766a0c7e7",
-        "distribution": "912765015679",
-        "header": "c1932f03b7f4",
-        "legend": "8cbc20379667",
-        "legendItem": "d23d13aa29c4",
-        "ring": "81f13bccad34",
-        "scale": "9d709c4a0ab4",
-        "series": "5ee244a201e2",
+        "header": "dc8d2c1a9f59",
+        "scale": "055634b0f52e",
+        "series": "335fcd4a3e17",
         "seriesTotal": "668c21d970d3",
-        "share": "2d916b7c8f17",
-        "swatch": "d45955f0c634",
-        "ticks": "8c53c15bf3cf",
-        "tooltip": "5579194f69d0",
-        "total": "e15b118b4193"
+        "swatch": "968a2c781afe",
+        "ticks": "f224bbd7cabf",
+        "tooltip": "5579194f69d0"
       },
       "src/components/chart/tooltip.module.css": {
         "detail": "d7d972c8d0f1",
@@ -9134,8 +9103,8 @@
     },
     "sources": {
       "src/catalog/icon-geometry.tsx": "cfba4938f3ca",
-      "src/catalog/plots.module.css": "15c346510c1c",
-      "src/catalog/plots.tsx": "f6d3cfd1ef6a",
+      "src/catalog/plots.module.css": "f2d44659ca55",
+      "src/catalog/plots.tsx": "b47fa7d0977a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
       "src/components/activity-row/activity-row.module.css": "80b508f4e364",
       "src/components/activity-row/activity-row.tsx": "62dfd784cc27",
@@ -9156,8 +9125,8 @@
       "src/components/button/control-row.tsx": "cdfec065fb9e",
       "src/components/button/copy-button.tsx": "628564bdff25",
       "src/components/button/trigger-slot.ts": "9de97c886911",
-      "src/components/chart/charts.module.css": "5e013746c2be",
-      "src/components/chart/charts.tsx": "bed3d14029fe",
+      "src/components/chart/charts.module.css": "e3fc1b7d6087",
+      "src/components/chart/charts.tsx": "976a39c3e8eb",
       "src/components/chart/format.ts": "3de62978f974",
       "src/components/chart/tooltip.module.css": "baeecb5a5cdb",
       "src/components/chart/tooltip.tsx": "577df488fd18",
@@ -9221,7 +9190,7 @@
       "src/components/picker/select.tsx": "a9176d99f7b9",
       "src/components/picker/use-picker-value.ts": "9fbb5a36f1b3",
       "src/components/property-list/property-list.module.css": "36b5710b2041",
-      "src/components/property-list/property-list.tsx": "25153d6fc5d2",
+      "src/components/property-list/property-list.tsx": "dca23ebcdc5e",
       "src/components/scroll-area/load-more-footer.tsx": "50d64e4839e2",
       "src/components/scroll-area/scroll-area.module.css": "ef4e34b04c19",
       "src/components/scroll-area/scroll-area.tsx": "66ff03518993",
@@ -11926,7 +11895,7 @@
     },
     "sources": {
       "src/catalog/component-recipe.tsx": "76ac620fcd33",
-      "src/catalog/evidence.json": "7dec8f139d13",
+      "src/catalog/evidence.json": "ebe58db5b84b",
       "src/catalog/recipes.json": "f1c1c5de9a63",
       "src/catalog/recipes.module.css": "1aa56c17132a",
       "src/catalog/variants.json": "c9ebf82bab8f",

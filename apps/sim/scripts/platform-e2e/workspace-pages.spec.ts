@@ -73,18 +73,18 @@ test('a workspace opens beside the organization sidebar, which stays as it is', 
   const it = workspaces.getByRole('link', { name: 'IT operations', exact: true })
   const finance = workspaces.getByRole('link', { name: 'Finance', exact: true })
   await it.click()
-  await expect(page).toHaveURL(/\/workspace\/it\/dashboards\?state=full/)
+  await expect(page).toHaveURL(/\/workspace\/it\/logs\?state=full/)
   await expect(main(page).getByRole('heading', { level: 1, name: 'IT operations' })).toBeVisible()
   await expect(navigation.getByRole('link', { name: 'Home', exact: true })).toBeVisible()
   await expect(navigation.getByRole('link', { name: 'Integrations', exact: true })).toBeVisible()
   await expect(it).toHaveAttribute('aria-current', 'page')
   await expect(sidebar.getByRole('link', { name: 'Back', exact: true })).toHaveCount(0)
-  await main(page).getByRole('link', { name: 'Logs', exact: true }).click()
-  await expect(page).toHaveURL(/\/workspace\/it\/logs\?state=full/)
+  await main(page).getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page).toHaveURL(/\/workspace\/it\/settings\?state=full/)
   await expect(it).toHaveAttribute('aria-current', 'page')
   await finance.click()
   await expect(main(page).getByRole('heading', { level: 1, name: 'Finance' })).toBeVisible()
-  await expect(page).toHaveURL(/\/workspace\/[^/]+\/dashboards\?state=full/)
+  await expect(page).toHaveURL(/\/workspace\/[^/]+\/logs\?state=full/)
   await expect(finance).toHaveAttribute('aria-current', 'page')
   await expect(it).not.toHaveAttribute('aria-current', 'page')
   await expect(navigation.getByRole('link', { name: 'Home', exact: true })).toBeVisible()
@@ -97,40 +97,24 @@ test('workspace tabs share the Integrations heading, tab row and control positio
   const reference = {
     heading: await box(page, 'main h1'),
     tabs: await box(page, 'main nav'),
-    search: await box(page, 'main input'),
     sort: await box(page, 'main button[aria-label^="Sort"]'),
   }
-  for (const [tab, searched, sorted] of [
-    ['issues', true, true],
-    ['logs', false, true],
-    ['dashboards', false, false],
-    ['changelog', false, false],
-  ] as const) {
-    await page.goto(fixtureUrl(`/workspace/it/${tab}?state=full`))
-    await expect(main(page).getByRole('heading', { level: 1, name: 'IT operations' })).toBeVisible()
-    const heading = await box(page, 'main h1')
-    const tabs = await box(page, 'main nav')
-    expect(heading.x).toBe(reference.heading.x)
-    expect(heading.y).toBe(reference.heading.y)
-    expect(tabs.x).toBe(reference.tabs.x)
-    expect(tabs.y).toBe(reference.tabs.y)
-    if (searched) {
-      expect((await box(page, 'main input')).x).toBe(reference.search.x)
-      expect((await box(page, 'main input')).y).toBe(reference.search.y)
-    }
-    if (sorted)
-      expect((await box(page, 'main button[aria-label^="Sort"]')).x).toBe(reference.sort.x)
-  }
+  await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
+  await expect(main(page).getByRole('heading', { level: 1, name: 'IT operations' })).toBeVisible()
+  const heading = await box(page, 'main h1')
+  const tabs = await box(page, 'main nav')
+  expect(heading.x).toBe(reference.heading.x)
+  expect(heading.y).toBe(reference.heading.y)
+  expect(tabs.x).toBe(reference.tabs.x)
+  expect(tabs.y).toBe(reference.tabs.y)
+  expect((await box(page, 'main button[aria-label^="Sort"]')).x).toBe(reference.sort.x)
 })
 
 test('tab changes keep a heading on screen and mark the current tab', async ({ page }) => {
-  await page.goto(fixtureUrl('/workspace/it/dashboards?state=full'))
+  await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
   const tabs = main(page).getByRole('navigation', { name: 'IT operations pages' })
-  await expect(tabs.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  )
-  for (const name of ['Issues', 'Changelog', 'Logs', 'Dashboard']) {
+  await expect(tabs.getByRole('link', { name: 'Logs' })).toHaveAttribute('aria-current', 'page')
+  for (const name of ['Settings', 'Logs']) {
     const frames = await watchFrames(page, async () => {
       await tabs.getByRole('link', { name, exact: true }).click()
       await expect(tabs.getByRole('link', { name, exact: true })).toHaveAttribute(
@@ -141,44 +125,6 @@ test('tab changes keep a heading on screen and mark the current tab', async ({ p
     expect(frames.length, `${name} changed nothing on screen`).toBeGreaterThan(0)
     expect(frames.filter((frame) => frame.blank || !frame.heading)).toEqual([])
   }
-})
-
-test('a dashboard section choice changes only that section; the period changes the snapshot', async ({
-  page,
-}) => {
-  await page.goto(fixtureUrl('/workspace/it/dashboards?state=full'))
-  const requests = main(page).getByRole('region', { name: 'Requests', exact: true })
-  const mix = main(page).getByRole('region', { name: 'Request mix', exact: true })
-  const mixLegend = await mix.getByRole('list', { name: 'Distribution legend' }).innerText()
-  const before = await requests.locator('[aria-hidden="true"]').first().innerText()
-  await requests.getByRole('button', { name: /Agent/ }).click()
-  await page.getByRole('menuitemradio', { name: 'Incident digest' }).click()
-  await expect(requests.locator('[aria-hidden="true"]').first()).not.toHaveText(before)
-  expect(await mix.getByRole('list', { name: 'Distribution legend' }).innerText()).toBe(mixLegend)
-  const total = mix.getByText(/^[\d,]+$/).first()
-  const weekTotal = (await total.textContent()) ?? ''
-  await main(page)
-    .getByRole('button', { name: /Period/ })
-    .click()
-  await page.getByRole('menuitemradio', { name: 'Last 90 days' }).click()
-  await expect(page).toHaveURL(/period=90d/)
-  await expect(total).not.toHaveText(weekTotal)
-})
-
-test('chart points open the shared tooltip by pointer and by keyboard', async ({ page }) => {
-  await page.goto(fixtureUrl('/workspace/it/dashboards?state=full'))
-  const plot = main(page).getByRole('group', { name: 'Requests data' })
-  await plot.hover({ position: { x: 40, y: 40 } })
-  await expect(page.getByRole('tooltip')).toBeVisible()
-  await page.mouse.move(0, 0)
-  await expect(page.getByRole('tooltip')).toBeHidden()
-  await plot.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('tooltip')).toContainText('Requests')
-  const grouped = main(page).getByRole('group', { name: 'Handle time by agent data' })
-  await grouped.focus()
-  await page.keyboard.press('End')
-  await expect(page.getByRole('tooltip')).toContainText('This period')
 })
 
 test('long lists page quietly with edge fades only where content continues', async ({ page }) => {
@@ -202,47 +148,11 @@ test('long lists page quietly with edge fades only where content continues', asy
   await expect(main(page).getByText(/Loading|Load more/)).toHaveCount(0)
 })
 
-test('pages refresh themselves, keeping only when they last updated', async ({ page }) => {
-  for (const tab of ['dashboards', 'changelog']) {
-    await page.goto(fixtureUrl(`/workspace/it/${tab}?state=full`))
-    await expect(main(page).getByText(/^Updated /)).toBeVisible()
-    await expect(main(page).getByRole('button', { name: /refresh/i })).toHaveCount(0)
-  }
+test('logs refresh themselves, with no refresh or new-runs button', async ({ page }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
   const rows = main(page).getByRole('list', { name: 'Runs' }).getByRole('listitem')
   await expect(rows.first()).toContainText('Running')
   await expect(main(page).getByRole('button', { name: /new runs?$/ })).toHaveCount(0)
-})
-
-test('a record keeps its identifiers in its facts, and the rail line spans only them', async ({
-  page,
-}) => {
-  await page.goto(fixtureUrl('/workspace/it/issues/IT-136?state=full'))
-  const facts = page.getByRole('complementary', { name: 'Facts' })
-  await expect(facts.locator('dd', { hasText: /^IT-136$/ })).toBeVisible()
-  const bar = recordBar(page, 'Issues')
-  await expect(bar).toContainText('Approve')
-  await expect(bar).not.toContainText('IT-136')
-  const rail = await facts.evaluate((aside) => {
-    const box = aside.getBoundingClientRect()
-    const first = aside.firstElementChild?.getBoundingClientRect()
-    const last = aside.lastElementChild?.getBoundingClientRect()
-    const reading = aside.previousElementSibling?.getBoundingClientRect()
-    const heading = document.querySelector('main h1')?.getBoundingClientRect()
-    if (!first || !last || !reading || !heading) return null
-    return {
-      above: first.top - box.top,
-      below: box.bottom - last.bottom,
-      height: box.height,
-      reading: reading.height,
-      level: Math.abs(first.top - heading.top),
-    }
-  })
-  if (!rail) throw new Error('Rail geometry is unavailable')
-  expect(rail.height).toBeLessThan(rail.reading / 2)
-  expect(rail.above).toBeGreaterThan(0)
-  expect(Math.abs(rail.above - rail.below)).toBeLessThanOrEqual(1)
-  expect(rail.level).toBeLessThanOrEqual(1)
 })
 
 test('a run opens its trace and selected step, with its execution ID among its facts', async ({
@@ -331,7 +241,7 @@ test('logs filter from the leading edge of the bar, with no search', async ({ pa
   await expect(main(page).getByRole('searchbox')).toHaveCount(0)
   const tabs = await main(page)
     .getByRole('navigation', { name: /pages$/ })
-    .getByRole('link', { name: 'Dashboard' })
+    .getByRole('link', { name: 'Logs' })
     .boundingBox()
   const status = await main(page)
     .getByRole('button', { name: /Status/ })
@@ -340,51 +250,15 @@ test('logs filter from the leading edge of the bar, with no search', async ({ pa
   expect(Math.abs(status.x - tabs.x)).toBeLessThanOrEqual(1)
 })
 
-test('the changelog ends each entry with its ticket, under the time', async ({ page }) => {
-  await page.goto(fixtureUrl('/workspace/it/changelog?state=full'))
-  const entry = main(page).getByRole('listitem').first()
-  const time = await entry.locator('time').boundingBox()
-  const ticket = await entry.getByRole('link', { name: /^[A-Z]+-\d+$/ }).boundingBox()
-  const person = await entry
-    .getByText(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
-    .first()
-    .boundingBox()
-  if (!time || !ticket || !person) throw new Error('Entry geometry is unavailable')
-  expect(Math.abs(ticket.x + ticket.width - (time.x + time.width))).toBeLessThanOrEqual(1)
-  expect(
-    Math.abs(ticket.y + ticket.height / 2 - (person.y + person.height / 2))
-  ).toBeLessThanOrEqual(1)
-})
-
-test('the changelog labels each day once and links each change to its issue', async ({ page }) => {
-  await page.goto(fixtureUrl('/workspace/it/changelog?state=full'))
-  const days = await main(page).locator('section h2').allInnerTexts()
-  expect(new Set(days).size).toBe(days.length)
-  expect(days[0]).toBe('Today')
-  const entry = main(page).getByRole('listitem').first()
-  const issue = await entry.getByRole('link', { name: /^[A-Z]+-\d+$/ }).innerText()
-  await entry.getByRole('link', { name: issue }).click()
-  await expect(page).toHaveURL(new RegExp(`/issues/${issue}`))
-  await expect(page.getByRole('complementary', { name: 'Facts' })).toContainText('Merged')
-})
-
-test('empty workspaces show one centered empty state per tab', async ({ page }) => {
-  for (const [tab, title, action] of [
-    ['dashboards', 'No dashboard yet', 'New chat'],
-    ['issues', 'No issues yet', 'New chat'],
-    ['changelog', 'No changes yet', 'View issues'],
-    ['logs', 'No runs yet', undefined],
-  ] as const) {
-    await page.goto(fixtureUrl(`/workspace/it/${tab}?state=empty`))
-    const heading = main(page).getByRole('heading', { level: 2, name: title })
-    await expect(heading).toBeVisible()
-    if (action) await expect(main(page).getByRole('link', { name: action })).toBeVisible()
-    await expect(main(page).getByRole('searchbox')).toHaveCount(0)
-    const tabs = await box(page, 'main nav')
-    const empty = await heading.locator('xpath=ancestor::section[1]').boundingBox()
-    const viewport = page.viewportSize()
-    if (!tabs || !empty || !viewport) throw new Error('Empty state geometry is unavailable')
-    const below = (tabs.y + tabs.height + viewport.height) / 2
-    expect(Math.abs(empty.y + empty.height / 2 - below)).toBeLessThan(48)
-  }
+test('an empty workspace shows one centered empty state in Logs', async ({ page }) => {
+  await page.goto(fixtureUrl('/workspace/it/logs?state=empty'))
+  const heading = main(page).getByRole('heading', { level: 2, name: 'No runs yet' })
+  await expect(heading).toBeVisible()
+  await expect(main(page).getByRole('searchbox')).toHaveCount(0)
+  const tabs = await box(page, 'main nav')
+  const empty = await heading.locator('xpath=ancestor::section[1]').boundingBox()
+  const viewport = page.viewportSize()
+  if (!tabs || !empty || !viewport) throw new Error('Empty state geometry is unavailable')
+  const below = (tabs.y + tabs.height + viewport.height) / 2
+  expect(Math.abs(empty.y + empty.height / 2 - below)).toBeLessThan(48)
 })

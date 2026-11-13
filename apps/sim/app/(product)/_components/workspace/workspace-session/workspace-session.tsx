@@ -11,23 +11,17 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { IssueState } from '@/app/(product)/_components/workspace/workspace-session/model'
 import type { PlatformMode } from '@/app/(product)/_lib/data/mode'
-import type { WorkspaceTabFlags } from '@/app/(product)/_lib/workspace-navigation'
 
 /**
- * What a reader changes in a workspace during one product session: example decisions on issues and
- * how far each list was read. Nothing leaves the browser tab, and a new fixture scenario starts a
- * fresh session.
+ * What a reader changes in a workspace during one product session: how far each list was read.
+ * Nothing leaves the browser tab, and a new fixture scenario starts a fresh session.
  */
 function useSessionState() {
-  const [decisions, setDecisions] = useState<Readonly<Record<string, IssueState>>>({})
   const revealed = useRef<Map<string, number> | null>(null)
   revealed.current ??= new Map()
   const scrolled = useRef<Map<string, number> | null>(null)
   scrolled.current ??= new Map()
-  const openGroups = useRef<Map<string, Readonly<Record<string, boolean>>> | null>(null)
-  openGroups.current ??= new Map()
   /** The list most recently left, so a record's Back link restores only the list it came from. */
   const lastLeft = useRef<string | null>(null)
   /** Where Back, Forward or a record's Back link is returning, until that page restores its position. */
@@ -44,12 +38,9 @@ function useSessionState() {
   }, [])
   return {
     scrolled: scrolled.current,
-    openGroups: openGroups.current,
     lastLeft,
     historyTarget,
     reveal,
-    decisions,
-    setDecisions,
     revealed: revealed.current,
   }
 }
@@ -66,36 +57,19 @@ const Session = createContext<ReturnType<typeof useSessionState> | null>(null)
 
 const DataMode = createContext<PlatformMode>('fixture')
 
-const NO_TAB_FLAGS: WorkspaceTabFlags = {}
-
-const TabFlags = createContext<WorkspaceTabFlags>(NO_TAB_FLAGS)
-
 interface WorkspaceSessionProps {
   /** Where this server's workspace data comes from, which decides the tabs it serves. */
   mode: PlatformMode
-  /** The organization's rollout flags a tab depends on; a flag left out hides its tab. */
-  tabFlags?: WorkspaceTabFlags
   children: ReactNode
 }
 
-export function WorkspaceSession({
-  mode,
-  tabFlags = NO_TAB_FLAGS,
-  children,
-}: WorkspaceSessionProps) {
+export function WorkspaceSession({ mode, children }: WorkspaceSessionProps) {
   const state = useSessionState()
   return (
     <DataMode.Provider value={mode}>
-      <TabFlags.Provider value={tabFlags}>
-        <Session.Provider value={state}>{children}</Session.Provider>
-      </TabFlags.Provider>
+      <Session.Provider value={state}>{children}</Session.Provider>
     </DataMode.Provider>
   )
-}
-
-/** The rollout flags that decide which flagged tabs this organization sees. */
-export function useWorkspaceTabFlags() {
-  return useContext(TabFlags)
 }
 
 /** Whether the workspace pages read example or live data on this server. */
@@ -107,17 +81,6 @@ function useSession() {
   const session = useContext(Session)
   if (!session) throw new Error('Workspace pages render inside the workspace layout')
   return session
-}
-
-/** An issue's state after any decision made in this session. */
-export function useIssueDecisions() {
-  const { decisions, setDecisions } = useSession()
-  const decide = useCallback(
-    (issueId: string, state: IssueState) =>
-      setDecisions((current) => ({ ...current, [issueId]: state })),
-    [setDecisions]
-  )
-  return { decisions, decide }
 }
 
 /** How many records a paged list shows, remembered so Back returns to the same reading position. */
@@ -137,27 +100,6 @@ export function useRevealedCount(key: string, pageSize: number) {
     })
   }, [key, pageSize, revealed])
   return [count, more] as const
-}
-
-/** Which of a list's groups the reader opened or closed, remembered so Back shows the same groups. */
-export function useOpenGroups(key: string) {
-  const { openGroups } = useSession()
-  const [toggled, setToggled] = useState(() => openGroups.get(key) ?? {})
-  const [shownKey, setShownKey] = useState(key)
-  if (shownKey !== key) {
-    setShownKey(key)
-    setToggled(openGroups.get(key) ?? {})
-  }
-  const toggle = useCallback(
-    (group: string, open: boolean) =>
-      setToggled((current) => {
-        const next = { ...current, [group]: open }
-        openGroups.set(key, next)
-        return next
-      }),
-    [key, openGroups]
-  )
-  return [toggled, toggle] as const
 }
 
 /**

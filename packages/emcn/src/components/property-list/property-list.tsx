@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Avatar } from '#emcn/components/avatar/avatar'
 import styles from '#emcn/components/property-list/property-list.module.css'
 
-export type PropertyItem = { id: string; label: string } & (
+type PropertyItem = { id: string; label: string } & (
   | { kind: 'text' | 'metadata'; value: string }
   | { kind: 'link'; value: string; href: string }
   | { kind: 'person'; value: string; src?: string }

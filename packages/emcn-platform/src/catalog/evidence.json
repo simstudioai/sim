@@ -5313,26 +5313,6 @@
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "PD2-0"]
   },
   {
-    "key": "C1324",
-    "family": "DashboardDonut",
-    "theme": "L",
-    "scope": "shared",
-    "owner": "DonutChart",
-    "icon": "I080",
-    "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-B-0", "CVG-0"],
-    "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-2-0", "KKB-0"]
-  },
-  {
-    "key": "C1325",
-    "family": "DashboardDonut",
-    "theme": "D",
-    "scope": "shared",
-    "owner": "DonutChart",
-    "icon": "I080",
-    "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-8-0", "BIM-0"],
-    "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "P6Q-0"]
-  },
-  {
     "key": "C1326",
     "family": "DashboardText",
     "theme": "L",

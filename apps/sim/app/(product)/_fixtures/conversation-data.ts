@@ -1,6 +1,6 @@
 import 'server-only'
 import type { ConversationData } from '@/app/(product)/_components/chat/conversation/model'
-import { FIXTURE_ROUTE_PREFIX, type Scenario } from '@/app/(product)/_fixtures'
+import type { Scenario } from '@/app/(product)/_fixtures'
 import { FIXTURE_NOW } from '@/app/(product)/_fixtures/clock'
 import nina from '@/app/(product)/_fixtures/media/attendee-1.jpg'
 import alex from '@/app/(product)/_fixtures/media/attendee-2.jpg'
@@ -8,7 +8,6 @@ import maya from '@/app/(product)/_fixtures/media/attendee-3.jpg'
 import dashboard from '@/app/(product)/_fixtures/media/dashboard-preview.jpg'
 import type { ChatAttachment, ChatTurn } from '@/app/(product)/_lib/data/models/composer'
 import type { HomeData } from '@/app/(product)/_lib/data/models/home'
-import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 
 const people = ['Nina Patel', 'Alex Chen', 'Maya Ross', 'Daniel Kim'].map((name, index) => ({
   name,
@@ -34,23 +33,6 @@ const fullHome: HomeData = {
   address: 'emir@example.test',
   connected: true,
   activity,
-  attention: [
-    {
-      id: 'onboarding',
-      title: 'Review the onboarding process',
-      detail: 'Approval requested in Wiki',
-      occurredAt: FIXTURE_NOW - 17 * 60 * 60_000,
-      icon: 'I082',
-    },
-    {
-      id: 'salesforce',
-      title: 'Reconnect Salesforce',
-      href: surfaceHref({ routePrefix: FIXTURE_ROUTE_PREFIX }, '/integrations/salesforce'),
-      detail: 'Connection expired',
-      occurredAt: FIXTURE_NOW - 12 * 60_000,
-      icon: 'I084',
-    },
-  ],
   email: [
     {
       id: 'checklist',
@@ -437,7 +419,6 @@ const chat: Omit<ConversationData, 'composerInventory'> = {
 const emptyHome: HomeData = {
   ...fullHome,
   connected: false,
-  attention: [],
   email: [],
   calendar: { ...fullHome.calendar, meetings: [] },
   activity: activity.map(({ date }) => ({ date, tasks: 0, searches: 0 })),
@@ -466,11 +447,6 @@ export const conversationScenarios: Record<
     home: {
       ...fullHome,
       activity: activity.filter((day) => new Date(day.date).getUTCDay() !== 0),
-      attention: Array.from({ length: 12 }, (_, i) => ({
-        ...fullHome.attention[i % 2],
-        id: `review-${i}`,
-        title: `Review international operating request ${i + 1} and coordinate the next steps`,
-      })),
     },
     chat: {
       ...chat,

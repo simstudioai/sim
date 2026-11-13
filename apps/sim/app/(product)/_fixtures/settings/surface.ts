@@ -70,12 +70,10 @@ export function settingsSurface(scenario: Scenario, plan: PreviewPlan): Platform
     featureFlags: {
       dashboards: true,
       'workflow-tests': true,
-      changelog: true,
       'mothership-model-selector': true,
       'mothership-plan-mode': platformAdmin,
       'mothership-memory-spaces': platformAdmin,
       projects: true,
-      'platform-preview': true,
     },
   }
   return { ...surface, settingsSections: previewSettingsSections(surface) }

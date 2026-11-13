@@ -82,7 +82,7 @@ SCIM's production app uses a `sim.ai` fixture hostname mapped to loopback, since
 
 The browser extension groups start the live suite's scripted worker (`scripts/platform-e2e/live/support/scripted-agent.ts`) at `SIM_AGENT_API_URL`, so the one workspace-chat turn the extension suite lets the server admit completes; every other send is still answered in the browser. Editing the scripted worker selects the extension and org-redesign groups.
 
-The live suite refuses to start unless `PLATFORM_LIVE_ORIGIN` resolves to loopback (`scripts/platform-e2e/live/support/global-setup.ts`), since it signs session cookies with the app's secret and writes to its database. Its environment turns on `DASHBOARDS`, `CHANGELOG` and `WORKFLOW_TESTS` and leaves `PLATFORM_PREVIEW` off, as production does, so a held-back tab the suite finds hidden is hidden by `platform-preview` alone.
+The live suite refuses to start unless `PLATFORM_LIVE_ORIGIN` resolves to loopback (`scripts/platform-e2e/live/support/global-setup.ts`), since it signs session cookies with the app's secret and writes to its database. Its environment turns on `DASHBOARDS`, `CHANGELOG` and `WORKFLOW_TESTS`, the rollout flags of the workspace tabs the Platform removed, so the suite proves no flag brings those tabs back.
 
 The long-import and lease-expiration checks remain: they prove distinct survival/uncertain-outcome behavior across real process failure. Likewise, the two integration provision paths remain because migrations create constraints/triggers that schema push does not.
 

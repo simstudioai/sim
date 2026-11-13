@@ -49,25 +49,7 @@ export interface HomeCalendarDay {
 export type HomeListState<T> =
   | { status: 'loading' }
   | { status: 'error'; retrying: boolean }
-  | {
-      status: 'ready'
-      items: readonly T[]
-      partial?: boolean
-      /** The rows are final, but what they report is still being read. */
-      settling?: boolean
-    }
-
-/** A Home Workspaces row: one of the sidebar's workspaces, with what its runs are doing. */
-export interface HomeWorkspaceItem {
-  id: string
-  name: string
-  href: string
-  /** Absent while the viewer's activity read has nothing to say about this workspace. */
-  detail?: string
-  status?: 'review' | 'running'
-  /** Shown in place of a status, as when the newest run started. */
-  lastRunAt?: number
-}
+  | { status: 'ready'; items: readonly T[] }
 
 export interface ActivityPoint {
   date: string

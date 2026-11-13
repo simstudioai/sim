@@ -3,39 +3,13 @@ import type { PlatformMode } from '@/app/(product)/_lib/data/mode'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 
 /**
- * A runtime flag the tabs depend on, resolved on the server with the surface: a tab's own rollout
- * flag, or `platform-preview`, which shows the tabs held for their design pass.
- */
-type WorkspaceTabFlag = 'dashboards' | 'changelog' | 'workflow-tests' | 'platform-preview'
-
-/** The flags the tabs depend on; a flag left out is off. */
-export type WorkspaceTabFlags = Readonly<Partial<Record<WorkspaceTabFlag, boolean>>>
-
-/**
  * The workspace's pages, in tab order (docs/platform-brief.md L563–571, L625): Workflows, Tables,
- * Files, Knowledge bases, Logs, Teammates and Settings, with the data modes Platform serves each from. A page with
- * no live adapter yet is fixture-only; a page built on live data alone has no fixtures. A `preview`
- * page waits for its design pass: its route and views stay, and live data lists it only while the
- * `platform-preview` flag is on.
+ * Files, Knowledge bases, Logs, Teammates and Settings, with the data modes Platform serves each
+ * from. A page with no live adapter yet is fixture-only; a page built on live data alone has no
+ * fixtures.
  */
 const WORKSPACE_TABS = [
-  {
-    section: 'dashboards',
-    label: 'Dashboard',
-    modes: ['fixture', 'live'],
-    flag: 'dashboards',
-    preview: true,
-  },
-  { section: 'issues', label: 'Issues', modes: ['fixture'], preview: true },
-  {
-    section: 'changelog',
-    label: 'Changelog',
-    modes: ['fixture', 'live'],
-    flag: 'changelog',
-    preview: true,
-  },
   { section: 'workflows', label: 'Workflows', modes: ['live'] },
-  { section: 'tests', label: 'Tests', modes: ['live'], flag: 'workflow-tests', preview: true },
   { section: 'tables', label: 'Tables', modes: ['live'] },
   { section: 'files', label: 'Files', modes: ['live'] },
   { section: 'knowledge', label: 'Knowledge bases', modes: ['live'] },
@@ -46,38 +20,21 @@ const WORKSPACE_TABS = [
   section: string
   label: string
   modes: readonly PlatformMode[]
-  flag?: WorkspaceTabFlag
-  preview?: boolean
 }[]
 
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number]['section']
 
-/**
- * The tabs a server in `mode` serves, in order. On live data a tab whose rollout flag is off is left
- * out, and so is a preview tab while `platform-preview` is off; example data shows every tab it
- * serves.
- */
-export function workspaceTabs(mode: PlatformMode, flags: WorkspaceTabFlags = {}) {
-  return WORKSPACE_TABS.filter(
-    (tab) =>
-      (tab.modes as readonly PlatformMode[]).includes(mode) &&
-      (mode === 'fixture' ||
-        ((!('preview' in tab) || flags['platform-preview'] === true) &&
-          (!('flag' in tab) || flags[tab.flag as WorkspaceTabFlag] === true)))
-  )
+/** The tabs a server in `mode` serves, in order. */
+export function workspaceTabs(mode: PlatformMode) {
+  return WORKSPACE_TABS.filter((tab) => (tab.modes as readonly PlatformMode[]).includes(mode))
 }
 
 /**
- * Whether live data lists `section` for these flags. Nothing on live data links or opens into a tab
- * it does not list, so the same flags restore every entry point at once.
+ * The page a workspace opens on: the first tab the server's data serves, Workflows on live data as
+ * legacy does and Logs on example data.
  */
-export function isWorkspaceTabShown(section: WorkspaceTab, flags: WorkspaceTabFlags): boolean {
-  return workspaceTabs('live', flags).some((tab) => tab.section === section)
-}
-
-/** The page a workspace opens on: Dashboard on example data, Workflows on live data, as legacy does. */
 function workspaceHome(mode: PlatformMode): WorkspaceTab {
-  return mode === 'live' ? 'workflows' : 'dashboards'
+  return workspaceTabs(mode)[0].section
 }
 
 /** The page a workspace opens on for a server's data, linked directly so no redirect sits in between. */

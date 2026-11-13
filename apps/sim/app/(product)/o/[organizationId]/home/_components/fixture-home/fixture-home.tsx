@@ -13,7 +13,6 @@ import type {
   HomeData,
   HomeView,
 } from '@/app/(product)/_lib/data/models/home'
-import type { ShellWorkspace } from '@/app/(product)/_lib/data/models/shell'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import type {
@@ -23,7 +22,6 @@ import type {
   HomeWidgetState,
 } from '@/app/(product)/_lib/shared/home'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
-import { workspaceHomePath } from '@/app/(product)/_lib/workspace-navigation'
 import { ZoneHomeDashboard } from '@/app/(product)/o/[organizationId]/home/_components/home-dashboard/zone-home-dashboard'
 
 const NO_ACTIVITY = { status: 'ready', points: [] } as const
@@ -73,12 +71,10 @@ function metricPoints(data: HomeData | null, field: 'tasks' | 'searches') {
 interface FixtureHomeProps {
   data: HomeData | null
   recentLinks: readonly RecentItem[]
-  /** The sidebar's example workspaces, which Home's Workspaces lists without claiming any activity. */
-  workspaces: readonly ShellWorkspace[]
 }
 
 /** The session implementation of Home's view: edits last as long as the product session. */
-export function FixtureHome({ data, recentLinks, workspaces }: FixtureHomeProps) {
+export function FixtureHome({ data, recentLinks }: FixtureHomeProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
@@ -98,7 +94,6 @@ export function FixtureHome({ data, recentLinks, workspaces }: FixtureHomeProps)
     asOf: data?.asOf ?? 0,
     greeting: 'Good morning',
     firstName: data?.firstName,
-    attention: { status: 'ready', items: data?.attention ?? [] },
     activity: {
       Build: data ? { status: 'ready', points: metricPoints(data, 'tasks') ?? [] } : NO_ACTIVITY,
       Research: data
@@ -122,14 +117,6 @@ export function FixtureHome({ data, recentLinks, workspaces }: FixtureHomeProps)
           calendarForOffset(data, dayOffset)
         )
       : { status: 'not_connected', options: CONNECT_OPTIONS.Calendar },
-    workspaces: {
-      status: 'ready',
-      items: workspaces.map(({ id, name }) => ({
-        id,
-        name,
-        href: hrefFor(workspaceHomePath(id, 'fixture')),
-      })),
-    },
     recents: { status: 'ready', items: recents },
     composerInventory: data?.composerInventory,
   }
@@ -139,9 +126,7 @@ export function FixtureHome({ data, recentLinks, workspaces }: FixtureHomeProps)
     openEmail: () => router.push(hrefFor(surfaceHref(scope, '/home'))),
     changeDay: (delta) => setDayOffset((offset) => offset + delta),
     returnToToday: () => setDayOffset(0),
-    retryAttention: () => {},
     retryActivity: () => {},
-    retryWorkspaces: () => {},
     retryRecents: () => {},
     removeRecent,
   }

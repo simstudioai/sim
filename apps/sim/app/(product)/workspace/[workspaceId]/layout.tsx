@@ -22,24 +22,19 @@ export default async function WorkspaceLayout({ children, params }: WorkspaceLay
     { workspaceId },
     { readWorkspaceShellOrganizationId },
     { WorkspaceRealtime },
-    { readWorkspaceTabFlags },
     { WorkspaceVisit },
     { UploadGuard },
   ] = await Promise.all([
     params,
     import('@/app/(product)/_lib/data/shell-scope'),
     import('@/app/(product)/_lib/data/realtime'),
-    import('@/app/(product)/_lib/data/workspace-tab-flags'),
     import('@/app/(product)/_lib/data/workspace-visit'),
     import('@/app/(product)/_lib/data/upload-guard'),
   ])
-  const [organizationId, tabFlags] = await Promise.all([
-    readWorkspaceShellOrganizationId(workspaceId),
-    readWorkspaceTabFlags(),
-  ])
+  const organizationId = await readWorkspaceShellOrganizationId(workspaceId)
   if (!organizationId) notFound()
   return (
-    <WorkspaceSession mode='live' tabFlags={tabFlags}>
+    <WorkspaceSession mode='live'>
       <WorkspaceVisit workspaceId={workspaceId} />
       <UploadGuard />
       <WorkspaceRealtime>{children}</WorkspaceRealtime>

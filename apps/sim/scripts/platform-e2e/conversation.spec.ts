@@ -97,7 +97,6 @@ test('Home fills the available chart column and keeps calendar day controls on t
   await page.goto(fixtureUrl('/home?state=full'))
   const chart = page.getByRole('region', { name: 'Tasks run' })
   const email = page.getByRole('region', { name: 'Email', exact: true })
-  const tasks = page.getByRole('region', { name: 'Needs your attention' })
   const calendar = page.getByRole('region', { name: 'Calendar', exact: true })
   await expect(chart).toBeVisible()
   for (const width of [390, 768, 1040, 1440]) {
@@ -105,7 +104,6 @@ test('Home fills the available chart column and keeps calendar day controls on t
     await expect(async () => {
       const sections = await chart
         .or(email)
-        .or(tasks)
         .or(calendar)
         .evaluateAll((elements) =>
           elements.map((el) => {
@@ -120,16 +118,11 @@ test('Home fills the available chart column and keeps calendar day controls on t
           return y + height / 2
         })
       )
-      expect(sections.map((section) => section.label)).toEqual([
-        'Tasks run',
-        'Email',
-        'Needs your attention',
-        'Calendar',
-      ])
+      expect(sections.map((section) => section.label)).toEqual(['Tasks run', 'Email', 'Calendar'])
       if (width < 1440) expect(sections[1].y).toBeLessThan(sections[2].y)
       else {
         expect(sections[0].y).toBeCloseTo(sections[2].y, 0)
-        expect(sections[1].x).toBeLessThan(sections[3].x)
+        expect(sections[1].x).toBeLessThan(sections[2].x)
       }
       expect(centers).toHaveLength(2)
       expect(sections[0].width).toBeGreaterThan(0)

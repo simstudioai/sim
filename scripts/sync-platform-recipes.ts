@@ -147,7 +147,6 @@ const nativeOwners = {
   PropertyList: ['C1362', 'C1363'],
   TrendChart: ['C1320', 'C1321'],
   BarChart: ['C1322', 'C1323'],
-  DonutChart: ['C1324', 'C1325'],
   BrowserActionsMenu: ['C0633'],
   VisibilityMenu: ['C0647'],
   OverflowText: ['C0806', 'C0807'],

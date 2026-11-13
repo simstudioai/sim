@@ -7,12 +7,7 @@ import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { requestTerminalFocus } from '@/lib/terminal/focus'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
-import {
-  grouped,
-  useDashboardsShown,
-  useMentionBrowse,
-  useTestsShown,
-} from '@/app/(product)/_lib/data/chat-mentions'
+import { grouped, useMentionBrowse } from '@/app/(product)/_lib/data/chat-mentions'
 import {
   isPanelFamily,
   livesInWorkspace,
@@ -159,9 +154,7 @@ export function usePanelResources({
   useBrowserTabResources(panel.desktopTabResourceOptions)
   useTerminalTabResources(panel.desktopTabResourceOptions)
   const scope = useOrganization()
-  const dashboardsShown = useDashboardsShown()
-  const testsShown = useTestsShown()
-  const picker = usePanelPicker(panel, dashboardsShown)
+  const picker = usePanelPicker(panel)
   const locked = useAgentFileEditLock(chat.previewSession?.status === 'streaming', chat.isSending)
   const resources: PlatformResource[] = chat.resources.map((stored) => {
     const resource =
@@ -173,7 +166,7 @@ export function usePanelResources({
       type: resource.type,
       title: resource.title,
       workspaceId: resource.workspaceId,
-      href: resourceHref(scope, resource, { dashboards: dashboardsShown, tests: testsShown }),
+      href: resourceHref(scope, resource),
       executionId: resource.executionId,
       active: resource.id === chat.activeResourceId,
       search: resource.search,
@@ -210,15 +203,12 @@ export function usePanelResources({
 
 /**
  * The panel's + picker over the organization's mention reads: each workspace with its most recently
- * updated tables, files, knowledge bases, workflows, logs and (while their tab is shown) dashboards,
- * and the menu's search answered by the server. A workspace is not itself a pick, so one with none
+ * updated tables, files, knowledge bases, workflows and logs, and the menu's search answered by the
+ * server. A workspace is not itself a pick, so one with none
  * of those is not listed. Nothing is read until the picker first opens; a pick opens its tab and
  * shows it.
  */
-function usePanelPicker(
-  panel: ReturnType<typeof useChatResourcePanel>,
-  dashboardsShown: boolean
-): PanelPicker {
+function usePanelPicker(panel: ReturnType<typeof useChatResourcePanel>): PanelPicker {
   const { organization } = useOrganization()
   const [enabled, setEnabled] = useState(false)
   const browse = useMentionBrowse(enabled, organization.id)
@@ -239,7 +229,7 @@ function usePanelPicker(
     )
   )
   return {
-    items: grouped(rows, dashboardsShown),
+    items: grouped(rows),
     onOpen: () => setEnabled(true),
     onSearchChange: browse.onBrowseSearch,
     onSelect: (item) => {

@@ -90,14 +90,6 @@ const FEATURE_FLAGS = {
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
   },
-  'platform-preview': {
-    gate: 'access',
-    description:
-      "Show Platform UI held for its design pass: Home's Needs your attention and Workspaces " +
-      'sections, and the workspace Dashboard, Issues, Changelog and Tests tabs with their entry ' +
-      'points. Global on/off only; disabled by default.',
-    fallback: 'PLATFORM_PREVIEW',
-  },
   'mothership-model-selector': {
     gate: 'rollout',
     description:

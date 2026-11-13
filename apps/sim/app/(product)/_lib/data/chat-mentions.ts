@@ -7,22 +7,31 @@ import {
   type MentionFamily,
   type MentionRow,
 } from '@/lib/api/contracts/organization-mentions'
-import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import type { ChatContext } from '@/app/(product)/_lib/data/chat-types'
 import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
-import { isWorkspaceTabShown } from '@/app/(product)/_lib/workspace-navigation'
 import {
   useMentionsFollowMutations,
   useOrganizationMentions,
 } from '@/hooks/queries/organization-mentions'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
+/**
+ * A family the pickers offer. Dashboards are not offered: the Platform has no page a dashboard opens
+ * into.
+ */
+type OfferedFamily = Exclude<MentionFamily, 'dashboards'>
+
+type OfferedRow = MentionRow & { family: OfferedFamily }
+
+function isOffered(row: MentionRow): row is OfferedRow {
+  return row.family !== 'dashboards'
+}
+
 /** The picker group each family lists under. */
-const GROUPS: Record<MentionFamily, string> = {
+const GROUPS: Record<OfferedFamily, string> = {
   workspaces: 'Workspaces',
   chats: 'Chats',
-  dashboards: 'Dashboards',
   tables: 'Tables',
   files: 'Files',
   file_folders: 'File Folders',
@@ -44,7 +53,7 @@ interface MentionReference {
   family?: string
 }
 
-function mentionReference(row: MentionRow): MentionReference {
+function mentionReference(row: OfferedRow): MentionReference {
   const owner = row.workspaceId
   const owned = (id: string, name: string) => ({
     id: owner ? `${owner}:${id}` : id,
@@ -91,11 +100,6 @@ function mentionReference(row: MentionRow): MentionReference {
         ...owned(row.id, row.name),
         context: { kind: 'knowledge', knowledgeId: row.id, label: row.name, workspaceId: owner },
       }
-    case 'dashboards':
-      return {
-        ...owned(row.id, row.name),
-        context: { kind: 'dashboard', dashboardId: row.id, label: row.name, workspaceId: owner },
-      }
     case 'file_folders':
       return {
         ...owned(row.id, row.name),
@@ -123,31 +127,11 @@ function mentionReference(row: MentionRow): MentionReference {
 /** Whether the `/` list has landed, which a message naming a `/skill` waits for. */
 export type SkillListStatus = 'pending' | 'landed' | 'failed'
 
-/**
- * Whether the Dashboard tab is shown, which decides whether a dashboard is offered as a reference
- * and whether a dashboard the chat opened links into it.
- */
-export function useDashboardsShown(): boolean {
-  const dashboards = useFeatureFlag('dashboards')
-  const preview = useFeatureFlag('platform-preview')
-  return isWorkspaceTabShown('dashboards', { dashboards, 'platform-preview': preview })
-}
-
-/** Whether the Tests tab is shown, which decides whether a test the chat opened links into it. */
-export function useTestsShown(): boolean {
-  const tests = useFeatureFlag('workflow-tests')
-  const preview = useFeatureFlag('platform-preview')
-  return isWorkspaceTabShown('tests', { 'workflow-tests': tests, 'platform-preview': preview })
-}
-
-/**
- * Mention rows as the pickers list them, in groups by family. A dashboard is offered only while the
- * Dashboard tab it opens into is shown.
- */
-export function grouped(rows: readonly MentionRow[] | undefined, dashboardsShown: boolean) {
+/** Mention rows as the pickers list them, in groups by family. */
+export function grouped(rows: readonly MentionRow[] | undefined) {
   const groups = new Map<string, MentionReference[]>()
   for (const row of rows ?? []) {
-    if (row.family === 'dashboards' && !dashboardsShown) continue
+    if (!isOffered(row)) continue
     const group = GROUPS[row.family]
     const items = groups.get(group)
     const item = mentionReference(row)
@@ -214,17 +198,16 @@ export function useMentionInventory(
     { enabled: wanted.skills }
   )
   const { rows, onBrowseSearch } = useMentionBrowse(wanted.resources, organizationId)
-  const dashboardsShown = useDashboardsShown()
   const skillList: SkillListStatus = skills.data ? 'landed' : skills.isError ? 'failed' : 'pending'
   return {
-    references: grouped(suggestions.data?.rows, dashboardsShown),
+    references: grouped(suggestions.data?.rows),
     referencesLoading:
       wanted.resources &&
       (suggestions.isPending || search.trim() !== query || suggestions.isFetching),
-    skills: grouped(skills.data?.rows, dashboardsShown).flatMap(({ items }) => items),
+    skills: grouped(skills.data?.rows).flatMap(({ items }) => items),
     skillsLoading: wanted.skills && skills.isPending,
     skillList,
-    browse: grouped(rows, dashboardsShown),
+    browse: grouped(rows),
     onBrowseSearch,
   }
 }

@@ -14,7 +14,7 @@ paths:
 
 # URL / Query-Param State (nuqs)
 
-URL query state is managed with [`nuqs`](https://nuqs.dev). Each React tree mounts one `NuqsAdapter`, at its root: `apps/sim/app/_shell/site-root-layout.tsx` for the site, landing, auth and interface roots; `LiveProviders` (`apps/sim/app/(product)/_lib/data/providers.tsx`) for live Platform routes; and, for fixture sessions, which never mount `LiveProviders`, the fixture provider (`apps/sim/app/(product)/_lib/data/settings-providers.tsx`) or the fixture route component that renders the example page (`issues-route.tsx`, `logs-route.tsx`). A feature component reads URL state under the adapter its root already provides. This rule is the source of truth for *what* belongs in the URL and *how* to wire it.
+URL query state is managed with [`nuqs`](https://nuqs.dev). Each React tree mounts one `NuqsAdapter`, at its root: `apps/sim/app/_shell/site-root-layout.tsx` for the site, landing, auth and interface roots; `LiveProviders` (`apps/sim/app/(product)/_lib/data/providers.tsx`) for live Platform routes; and, for fixture sessions, which never mount `LiveProviders`, the fixture provider (`apps/sim/app/(product)/_lib/data/settings-providers.tsx`) or the fixture route component that renders the example page (`logs-route.tsx`). A feature component reads URL state under the adapter its root already provides. This rule is the source of truth for *what* belongs in the URL and *how* to wire it.
 
 ## Decision framework — where does this state live?
 

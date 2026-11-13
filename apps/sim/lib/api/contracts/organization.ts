@@ -560,13 +560,10 @@ const organizationSurfaceResponseSchema = z.object({
   featureFlags: z.object({
     dashboards: z.boolean(),
     'workflow-tests': z.boolean(),
-    changelog: z.boolean(),
     'mothership-model-selector': z.boolean(),
     'mothership-plan-mode': z.boolean(),
     'mothership-memory-spaces': z.boolean(),
     projects: z.boolean(),
-    /** Platform UI held for its design pass, shown only while this is on. */
-    'platform-preview': z.boolean(),
   }),
   /** Settings sections the viewer may reach, from the same rule the legacy settings sidebar uses. */
   settingsSections: z.array(z.string().min(1)),
