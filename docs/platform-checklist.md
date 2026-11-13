@@ -167,7 +167,7 @@ not yet verified in the browser, `[ ]` not done.
 ## Repo (L1–66)
 
 - [x] Dotfolders consolidated; Cursor removed (L25)
-- [ ] Desktop: only the necessary differences; styling shared (L27)
+- [x] Desktop: only the necessary differences; styling shared (L27)
 - [x] /platform folded into the app (L29)
 - [x] Landing content archived and removed (L29)
 - [ ] Next.js best practice across `apps/sim` (L31)
