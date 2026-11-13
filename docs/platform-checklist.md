@@ -6,10 +6,11 @@ not yet verified in the browser, `[ ]` not done.
 
 ## Global (L68–101, L653–700)
 
-- [x] One set of tokens in `packages/emcn/src/styles/system.css`; categories kept small (L677)
-- [x] Every page imports only EMCN components and registry tokens; no page defines padding, gaps, radii, colors, fades or icons (L667)
-- [x] Loading paints the empty state; no skeletons (L687)
-- [x] Delete UI the brief does not name (L670)
+- [x] One set of tokens in `packages/emcn/src/styles/system.css`, each category six names or fewer (L674)
+- [x] Every page and every EMCN component reads only registry tokens; none defines padding, gaps, radii, colors, fades or icons of its own; `unknown-token` enforces it outside the three exempt pages (L660, L674)
+- [x] Type is the registry's four sizes in two weights; `type-scale` enforces it, and rendered text on Home, Connect, an app page and workspace Settings shows only those styles (L259–267, L674)
+- [x] Loading paints the empty state; no skeletons (L678)
+- [x] Delete UI the brief does not name (L662)
 - [x] Long text never wraps a control: fade at the end of the first line, full text in a tooltip; tooltips have a line limit; modal titles and descriptions stay on one line (L491)
 
 ## Sidebar (L103–250)
@@ -61,7 +62,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Email uses activity rows (L333)
 - [x] Connect screen: bordered box, muted text, outline buttons, centered (L331)
 - [x] Get started deleted (L337)
-- [x] Search/Research chart Searches from a real read (L337)
+- [x] Search/Research chart Searches from a real read: on screen, matching the activity API day by day, and its integration test against Postgres (L333)
 - [x] Chart styled from the registry (L339)
 - [x] Empty chart reads 0; connect shows connect (L341–345)
 - [x] Activity rows: no chevron; selectable or not; right side is outline buttons or nothing (L349–351)
@@ -134,7 +135,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Composer attachments: wrap buttons (icon or preview + name, max width), × on hover, horizontal scroll above the text with toolbar padding; in a sent message they wrap (L531)
 - [x] User message wraps at a readable width (L531)
 - [x] Panel (desktop): tabs (wrap buttons, × always at the right), + for a new tab, expand and close on the top right (L535–543)
-- [x] Panel search bar: back, forward, refresh, search with link suggestions, … on the right (L545)
+- [x] Panel search bar: back, forward, refresh, search with link suggestions, … on the right; seen in the real Electron window (L537)
 - [x] Panel recents: the same Recents as Home (L539)
 - [x] Panel x and y gaps equal the chat's (L549)
 - [x] Panel center: Terminal and Workspaces as activity rows; Workspaces lists workspaces, then a workspace's Workflows/Tables/Files/Logs/Settings with a Back button (L551–555)
