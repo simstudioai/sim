@@ -300,8 +300,6 @@ const SETTINGS_PARTS = `${PRODUCT_ROUTES}_components/settings-parts/`
 const COLUMN_WIDTH_OWNER = `${shared}components/data-display/data-display`
 /** The calendar day column, which places each event by its time through an inline style. */
 const CALENDAR_DAY = `${ORGANIZATION_ROUTES}home/_components/calendar/calendar-day.tsx`
-/** The org chart's canvas, whose nodes and edges are styled through React Flow's own props. */
-const FLOW_CANVAS = `${ORGANIZATION_ROUTES}people/_components/org-chart/chart-canvas.tsx`
 const seamRoots = ['hooks/queries', 'lib/api']
 const isServerOnly = (file: string) => /^import 'server-only'$/m.test(read(file))
 /** A seam module that runs only on the server, or a test, which no bundle includes. */
@@ -820,7 +818,6 @@ function checkProps(name: string, node: ts.Node, file: string, owner: boolean) {
       const prop = member.getName()
       if (
         ['style', 'className', 'css', 'sx'].includes(prop) &&
-        file !== FLOW_CANVAS &&
         !(
           prop === 'className' &&
           (svgOwners.get(file)?.includes(name) ||
@@ -1404,7 +1401,6 @@ function checkJs(file: string, content: string) {
             )
           if (
             !calendarPlacement &&
-            !(file === FLOW_CANVAS && attr === 'className' && localClass) &&
             !(file.startsWith(COLUMN_WIDTH_OWNER) && attr === 'style') &&
             !(native && attr === 'className' && owner && localClass) &&
             !(ownsSvg(node) && attr === 'className')

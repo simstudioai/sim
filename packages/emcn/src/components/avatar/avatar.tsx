@@ -13,13 +13,13 @@ function AvatarImage({ src, name = '' }: AvatarImageProps) {
   return <img className={styles.avatarImage} alt={name} src={src} />
 }
 
-const AVATAR_TYPE = { inline: 'T021', row: 'T050', card: 'T042', hero: 'T076' } as const
+const AVATAR_TYPE = { inline: 'T021', row: 'T050' } as const
 
 interface AvatarProps {
   name: string
   src?: string
   organization?: boolean
-  size?: 'inline' | 'row' | 'card' | 'hero'
+  size?: 'inline' | 'row'
   /** Beside a visible name, which already says who this is. */
   decorative?: boolean
 }

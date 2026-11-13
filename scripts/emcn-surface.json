@@ -382,7 +382,7 @@
             "decorative": ["false", "true"],
             "name": ["‹string›"],
             "organization": ["false", "true"],
-            "size": ["card", "hero", "inline", "row"],
+            "size": ["inline", "row"],
             "src": ["‹string›"]
           },
           "AvatarGroup": {
@@ -6483,68 +6483,6 @@
         },
         "params": {}
       },
-      "./picker/search-combobox": {
-        "names": ["SearchCombobox"],
-        "props": {
-          "SearchCombobox": {
-            "emptyLabel": ["‹string›"],
-            "enterHint": ["‹string›"],
-            "heading": ["‹string›"],
-            "label": ["‹string›"],
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "onSelect": {
-              "()": {
-                "value": ["‹string›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "options": {
-              "[]": {
-                "details": {
-                  "[]": ["‹string›"]
-                },
-                "label": ["‹string›"],
-                "leading": ["‹ReactNode›"],
-                "value": ["‹string›"]
-              }
-            },
-            "placeholder": ["‹string›"],
-            "search": {
-              "emptyMessage": ["‹string›"],
-              "error": ["‹string›"],
-              "footer": ["‹ReactNode›"],
-              "hasMore": ["false", "true"],
-              "loading": ["false", "true"],
-              "onLoadMore": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onQueryChange": {
-                "()": {
-                  "details": {
-                    "reason": ["‹string›"]
-                  },
-                  "query": ["‹string›"],
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onRetry": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "query": ["‹string›"]
-            }
-          }
-        },
-        "params": {}
-      },
       "./picker/search-popup": {
         "names": ["PickerOption", "PickerServerSearch", "SearchPopup", "optionKeys"],
         "props": {
@@ -8878,7 +8816,7 @@
         "thumbnail": "570934662bad"
       },
       "src/components/avatar/avatar.module.css": {
-        "avatar": "b74305a41d5a",
+        "avatar": "9ff75e4f8a3a",
         "avatarImage": "ef62e00240b8",
         "initial": "b22f109a30d3",
         "peopleHeading": "e4c4496d8a7f",
@@ -9206,8 +9144,8 @@
       "src/components/attachments/grid.tsx": "87964a99524c",
       "src/components/attachments/tile.tsx": "51b172680d84",
       "src/components/attachments/use-file-url.ts": "2e58e3c5862e",
-      "src/components/avatar/avatar.module.css": "9fdaf677dff3",
-      "src/components/avatar/avatar.tsx": "98bc65a73cad",
+      "src/components/avatar/avatar.module.css": "206c2c17dcd3",
+      "src/components/avatar/avatar.tsx": "d24bbe4a4720",
       "src/components/brand/provider-icon.tsx": "3cc21f1ba9ef",
       "src/components/brand/wordmark.tsx": "a53f5d267c65",
       "src/components/breadcrumbs/breadcrumbs.module.css": "e11b4ff84c54",
@@ -9278,7 +9216,6 @@
       "src/components/picker/date-picker.tsx": "2b29cc74d511",
       "src/components/picker/multi-select.tsx": "6f5b2404e038",
       "src/components/picker/picker.module.css": "e0a75b8a2eb6",
-      "src/components/picker/search-combobox.tsx": "3833c36dcdfe",
       "src/components/picker/search-popup.tsx": "4d85177adfae",
       "src/components/picker/searchable-select.tsx": "3d6086693252",
       "src/components/picker/select.tsx": "a9176d99f7b9",
@@ -11992,7 +11929,7 @@
       "src/catalog/evidence.json": "7dec8f139d13",
       "src/catalog/recipes.json": "f1c1c5de9a63",
       "src/catalog/recipes.module.css": "1aa56c17132a",
-      "src/catalog/variants.json": "f0f9ebe065a5",
+      "src/catalog/variants.json": "c9ebf82bab8f",
       "src/components/composer-input/composer-input.module.css": "b9c69f540373",
       "src/components/composer-input/composer-input.tsx": "96ad08339f0b",
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",

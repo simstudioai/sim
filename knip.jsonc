@@ -31,6 +31,10 @@
         // Started by .github/scripts/http-e2e.sh as the live suite's scripted worker.
         "scripts/platform-e2e/live/support/scripted-agent.ts",
         "background/**/*.ts",
+        // People's data layer, kept while its page is blank for the design pass (Emir, 2026-11-12:
+        // "Delete all the UI for now and keep the logic"). Remove this entry when People's UI returns.
+        "app/(product)/_lib/data/people.ts",
+        "app/(product)/_lib/shared/people.ts",
         "scripts/**/*.{ts,tsx}",
         "**/*.integration.ts",
         "vitest.integration.setup.ts",

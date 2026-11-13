@@ -24,10 +24,6 @@ const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
     "Settings' roomier row; a frozen EMCN variant its design owner keeps without a Paper key",
   'ActivityRow.density=regular':
     'The default row density; a frozen EMCN variant its design owner keeps without a Paper key',
-  'Avatar.size=card':
-    "A card's avatar; a frozen EMCN variant its design owner keeps without a Paper key",
-  'Avatar.size=hero':
-    "A profile header's avatar; a frozen EMCN variant its design owner keeps without a Paper key",
   'Avatar.size=inline':
     'An avatar set in a line of text; a frozen EMCN variant its design owner keeps without a Paper key',
   'Avatar.size=row':
@@ -211,12 +207,7 @@ const ROW_BLEED_OWNERS: ReasonedAllowlist = {
     "The scroll viewport is bounded by its section's height; a wrapper would break that min-block-size chain",
 }
 /** Pages that measure their own chrome for a table's scroller, or theme React Flow through its variables. */
-const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {
-  [`${ORGANIZATION_ROUTES}people/_components/directory/directory.module.css`]:
-    "People's directory measures its own toolbar for the table's sticky scroller",
-  [`${ORGANIZATION_ROUTES}people/_components/org-chart/org-chart.module.css`]:
-    'The org chart themes React Flow through its custom properties',
-}
+const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {}
 
 /**
  * The application use cases and server helpers a server-only seam module runs in process, as the
