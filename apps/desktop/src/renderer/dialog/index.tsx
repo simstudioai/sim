@@ -1,68 +1,84 @@
-import {
-  ChipModalBody,
-  ChipModalDescription,
-  ChipModalFooter,
-  ChipModalHeader,
-  ChipModalSurface,
-} from '@sim/emcn-legacy'
+import { ModalFooter, ModalHeader } from '@sim/emcn/modal/parts'
 import { createRoot } from 'react-dom/client'
-import { initializeShellPage, mountShellModal, shellWindow } from '@/renderer/shell'
-import type { ShellDialogConfiguration } from '@/shared/shell'
+import { initializeShellPage, mountShellSurface, shellWindow } from '@/renderer/shell'
+import type { ShellDialogConfiguration, ShellWindowApi } from '@/shared/shell'
 import '@/renderer/shell.css'
 
 interface ShellDialogProps {
+  host: ShellWindowApi
   configuration: ShellDialogConfiguration
 }
 
-function ShellDialog({ configuration }: ShellDialogProps) {
-  const { text, buttons, defaultId, cancelId } = configuration
-  const primaryId = buttons.length === 1 ? 0 : buttons.findIndex((_, index) => index !== cancelId)
-  const respond = (response: number) => shellWindow?.respond(response)
-  const close = () => respond(cancelId)
+/**
+ * A native message box on EMCN's dialog parts: Cancel and the confirm action at the end (a solid
+ * destructive confirm when asked), one other choice at the start. Focus starts on the configured
+ * default; a long message scrolls while the title and actions stay in view.
+ */
+function ShellDialog({ host, configuration }: ShellDialogProps) {
+  const { title, text, buttons, defaultId, cancelId, primaryVariant } = configuration
+  const primaryId = buttons.length === 1 ? cancelId : buttons.findIndex((_, i) => i !== cancelId)
+  const others = buttons.flatMap((_, i) => (i !== primaryId && i !== cancelId ? [i] : []))
+  if (others.length > 1) throw new Error('A shell dialog has at most three buttons')
+  const startId = others[0]
+  const cancel = () => host.respond(cancelId)
 
   return (
-    <ChipModalSurface
-      ref={(element) => mountShellModal(element, close)}
+    <form
+      ref={(element) =>
+        mountShellSurface(element, {
+          resize: (height) => host.resizeContent(height),
+          dismiss: cancel,
+          initialFocus: (surface) =>
+            Array.from(surface.querySelectorAll('button')).find(
+              (button) => button.textContent === buttons[defaultId]
+            ),
+        })
+      }
       role='dialog'
       aria-modal='true'
       aria-labelledby='dialog-title'
       aria-describedby={text ? 'dialog-message' : undefined}
-      className='max-h-screen'
+      tabIndex={-1}
+      data-material='floating'
+      className='flex max-h-screen flex-col gap-3 p-4'
+      onSubmit={(event) => {
+        event.preventDefault()
+        host.respond(primaryId)
+      }}
     >
-      <ChipModalHeader
-        onClose={close}
-        className='[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
-      >
-        <span id='dialog-title'>{configuration.title}</span>
-      </ChipModalHeader>
-      <ChipModalBody>
-        {text ? <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription> : null}
-      </ChipModalBody>
-      <ChipModalFooter
-        defaultAction={defaultId === primaryId ? 'primary' : 'dismiss'}
-        {...(buttons.length > 1
-          ? { onCancel: close, cancelLabel: buttons[cancelId] }
-          : { hideCancel: true })}
-        primaryAction={{
-          label: buttons[primaryId],
-          variant: configuration.primaryVariant,
-          onClick: () => respond(primaryId),
-        }}
-        secondaryActions={buttons.flatMap((label, index) =>
-          index !== primaryId && index !== cancelId
-            ? [{ label, onClick: () => respond(index) }]
-            : []
-        )}
+      <div data-window-drag=''>
+        <ModalHeader title={title} titleId='dialog-title' onClose={cancel} />
+      </div>
+      {text ? (
+        <p
+          id='dialog-message'
+          data-shell-scroll=''
+          className='overflow-y-auto whitespace-pre-wrap break-words'
+        >
+          {text}
+        </p>
+      ) : null}
+      <ModalFooter
+        cancelLabel={buttons[cancelId]}
+        onPrevious={cancel}
+        confirmLabel={primaryId === cancelId ? undefined : buttons[primaryId]}
+        destructive={primaryVariant === 'destructive'}
+        footerStartAction={
+          startId === undefined
+            ? undefined
+            : { label: buttons[startId], onClick: () => host.respond(startId) }
+        }
       />
-    </ChipModalSurface>
+    </form>
   )
 }
 
 const container = document.getElementById('root')
 if (!container || !shellWindow) throw new Error('Dialog host is unavailable')
-void Promise.all([initializeShellPage(), shellWindow.getDialogConfiguration()]).then(
+const host = shellWindow
+void Promise.all([initializeShellPage(), host.getDialogConfiguration()]).then(
   ([, configuration]) => {
     document.title = configuration.title
-    createRoot(container).render(<ShellDialog configuration={configuration} />)
+    createRoot(container).render(<ShellDialog host={host} configuration={configuration} />)
   }
 )

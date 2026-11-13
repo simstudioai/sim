@@ -135,7 +135,7 @@ function findVisibleDefaultPolicy(content: HTMLElement): string | null {
  * falls back to the safe dismiss action; a `none` policy focuses the dialog
  * itself so no button is accidentally armed.
  */
-export function focusChipModalContent(content: HTMLElement | null): void {
+function focusChipModalContent(content: HTMLElement | null): void {
   if (!content) return
   if (focusFirstTextInputIn(content)) return
 

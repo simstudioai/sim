@@ -39,7 +39,6 @@ export {
   ChipModalHeader,
   ChipModalSurface,
   ChipModalTabs,
-  focusChipModalContent,
 } from './chip-modal/chip-modal'
 export { ChipSelect } from './chip-select/chip-select'
 export { ChipSwitch } from './chip-switch/chip-switch'

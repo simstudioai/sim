@@ -246,14 +246,19 @@ test.describe('desktop shell smoke', () => {
     await expect(prompt.getByRole('dialog')).toBeVisible()
     await expect(prompt.locator('html')).toHaveClass('dark')
     await expect(prompt.locator('html')).toHaveCSS('color-scheme', 'dark')
-    await expect(prompt.locator('#dialog-message')).toHaveCSS('-webkit-font-smoothing', 'auto')
-    await expect(prompt.locator('#dialog-message')).toHaveCSS('font-weight', '400')
+    await expect(prompt.locator('#dialog-message')).toHaveCSS('color', 'rgb(230, 230, 230)')
+    await expect(prompt.locator('#dialog-message')).toHaveCSS(
+      '-webkit-font-smoothing',
+      'antialiased'
+    )
+    await expect(prompt.locator('#dialog-message')).toHaveCSS('font-weight', '425')
     await expect(prompt.locator('#dialog-message')).toHaveCSS('font-size', '14px')
     await window.evaluate(() => {
       document.documentElement.className = 'light'
     })
     await expect(prompt.locator('html')).toHaveClass('light')
     await expect(prompt.locator('html')).toHaveCSS('color-scheme', 'light')
+    await expect(prompt.locator('#dialog-message')).toHaveCSS('color', 'rgba(10, 10, 10, 0.8)')
     await prompt.getByRole('button', { name: 'Wait', exact: true }).click()
   })
 
