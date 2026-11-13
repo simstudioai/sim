@@ -17,10 +17,13 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { AwsAccountModal } from '@/components/integrations/connect-service-account-modal/aws-account-modal'
 import { ClientCredentialAccountModal } from '@/components/integrations/connect-service-account-modal/client-credential-account-modal'
+import { ClientCredentialsFields } from '@/components/integrations/connect-service-account-modal/client-credentials-fields'
+import { DatabaseConnectionAccountModal } from '@/components/integrations/connect-service-account-modal/database-connection-account-modal'
 import { DatabricksAccountModal } from '@/components/integrations/connect-service-account-modal/databricks-account-modal'
 import {
   buildGoogleKeylessConfig,
-  EMPTY_GOOGLE_KEYLESS_INPUT,
+  emptyGoogleKeylessInput,
+  GOOGLE_DELEGATION_SERVICE_NAMES,
   GoogleKeylessFields,
   type GoogleKeylessInput,
   isGoogleKeylessInputComplete,
@@ -46,11 +49,17 @@ import {
   getClientCredentialAccountDescriptor,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import {
-  GOOGLE_KEYLESS_SERVICES,
+  type DatabaseConnectionProviderId,
+  getDatabaseConnectionDescriptor,
+} from '@/lib/credentials/database-connections/descriptors'
+import {
+  googleDelegationServiceFor,
   googleKeylessOffer,
+  isGoogleKeylessService,
 } from '@/lib/credentials/google-workload-identity'
 import type { ServiceAccountSecretFields } from '@/lib/credentials/service-account-secret'
 import {
+  CLIENT_CREDENTIALS_AUTH_METHOD,
   getTokenServiceAccountDescriptor,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
   type TokenServiceAccountProviderId,
@@ -83,6 +92,7 @@ export type ServiceAccountProviderId =
   | typeof AWS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID
+  | DatabaseConnectionProviderId
   | TokenServiceAccountProviderId
   | ClientCredentialAccountProviderId
 
@@ -127,7 +137,17 @@ const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   duplicate_display_name: 'A credential with that name already exists in this workspace.',
   atlassian_unavailable:
     "We couldn't reach Atlassian to verify these credentials. Try again in a moment.",
+  provider_unavailable:
+    "We couldn't reach Atlassian to verify these credentials. Try again in a moment.",
 }
+
+/** Copy that differs when the service account signs in with an OAuth 2.0 credential. */
+const ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES: Record<string, string> = {
+  invalid_credentials:
+    "We couldn't authenticate with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.",
+}
+
+type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
 const FALLBACK_ERROR_MESSAGE = "We couldn't add this service account. Try again in a moment."
 
@@ -138,11 +158,13 @@ function normalizeAtlassianDomain(raw: string): string {
     .replace(/\/+$/, '')
 }
 
-function messageForAtlassianError(err: unknown): string {
-  if (isApiClientError(err) && err.code && ATLASSIAN_ERROR_MESSAGES[err.code]) {
-    return ATLASSIAN_ERROR_MESSAGES[err.code]
-  }
-  return FALLBACK_ERROR_MESSAGE
+function messageForAtlassianError(err: unknown, authMethod: AtlassianAuthMethod | null): string {
+  if (!isApiClientError(err) || !err.code) return FALLBACK_ERROR_MESSAGE
+  const clientMessage =
+    authMethod === CLIENT_CREDENTIALS_AUTH_METHOD
+      ? ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES[err.code]
+      : undefined
+  return clientMessage ?? ATLASSIAN_ERROR_MESSAGES[err.code] ?? FALLBACK_ERROR_MESSAGE
 }
 
 interface ConnectServiceAccountModalProps {
@@ -163,8 +185,9 @@ interface ConnectServiceAccountModalProps {
   /** Existing display name, used to seed reconnect-capable modals. */
   credentialDisplayName?: string
   /**
-   * The OAuth service the dialog was opened for (`google-bigquery`). A Google service account
-   * offers keyless setup only for a Google Cloud service.
+   * The OAuth service or provider id the dialog was opened for (`google-bigquery`, `gmail` or
+   * `google-email`). A Google service account offers keyless setup only for a Google Cloud
+   * service or a Workspace service it can delegate.
    */
   oauthServiceId?: string
   /** Called with the new credential id after a successful create (token-paste providers). */
@@ -258,6 +281,24 @@ export function ConnectServiceAccountModal({
         credentialId={credentialId}
         initialDisplayName={credentialDisplayName}
         onCreated={onCreated}
+      />
+    )
+  }
+  const databaseConnectionDescriptor = getDatabaseConnectionDescriptor(serviceAccountProviderId)
+  if (databaseConnectionDescriptor) {
+    return (
+      <DatabaseConnectionAccountModal
+        open={open}
+        onOpenChange={onOpenChange}
+        workspaceId={workspaceId}
+        organizationId={organizationId}
+        descriptor={databaseConnectionDescriptor}
+        serviceIcon={serviceIcon}
+        credentialId={credentialId}
+        initialDisplayName={credentialDisplayName}
+        onCreated={onCreated}
+        onSubmitCredentials={onSubmitCredentials}
+        submitPending={submitPending}
       />
     )
   }
@@ -610,9 +651,10 @@ type GoogleAuthType = 'json_key' | 'workload_identity'
 /**
  * Google service-account flow. Accepts the raw JSON key (paste or drag/drop)
  * and validates against the shared `serviceAccountJsonSchema` so the same
- * shape errors render here as in the server route. For a Google Cloud service
- * (or a keyless credential being reconnected) on a deployment that can sign
- * workload-identity tokens, it also offers keyless Workload Identity Federation.
+ * shape errors render here as in the server route. For a Google Cloud service,
+ * a Workspace service it can delegate (or a keyless credential being
+ * reconnected) on a deployment that can sign workload-identity tokens, it also
+ * offers keyless Workload Identity Federation.
  */
 function GoogleServiceAccountModal(props: GoogleServiceAccountModalProps) {
   if (!props.open) return null
@@ -636,13 +678,14 @@ function GoogleServiceAccountModalForm({
   oauthServiceId,
   onCreated,
 }: GoogleServiceAccountModalProps) {
-  const cloudService = Boolean(oauthServiceId && GOOGLE_KEYLESS_SERVICES.has(oauthServiceId))
+  const delegableService = googleDelegationServiceFor(oauthServiceId)
+  const keylessService = Boolean(oauthServiceId && isGoogleKeylessService(oauthServiceId))
   const keyless = useKeylessSetup({
     provider: 'google',
     workspaceId,
     organizationId,
     credentialId,
-    enabled: cloudService || Boolean(credentialId),
+    enabled: keylessService || Boolean(credentialId),
   })
   const keylessSubmit = useSavedConnectionSubmit({
     providerId: GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -662,7 +705,11 @@ function GoogleServiceAccountModalForm({
   const authType: GoogleAuthType = offerKeyless
     ? (selectedAuthType ?? keyless.reconnectAuthType ?? 'json_key')
     : 'json_key'
-  const [keylessInput, setKeylessInput] = useState<GoogleKeylessInput>(EMPTY_GOOGLE_KEYLESS_INPUT)
+  // Untouched, the form follows the reconnected credential's stored delegation, which
+  // arrives with the keyless setup the keyless fields wait for.
+  const [editedKeylessInput, setKeylessInput] = useState<GoogleKeylessInput | null>(null)
+  const keylessInput =
+    editedKeylessInput ?? emptyGoogleKeylessInput(oauthServiceId, keyless.reconnectDelegation)
   const [jsonInput, setJsonInput] = useState('')
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null)
   const [displayName, setDisplayName] = useState(initialDisplayName ?? '')
@@ -757,7 +804,7 @@ function GoogleServiceAccountModalForm({
   const isDisabled =
     cloudOnly ||
     (authType === 'workload_identity'
-      ? isPending || !keyless.ready || !isGoogleKeylessInputComplete(keylessInput)
+      ? isPending || !keyless.ready || !isGoogleKeylessInputComplete(keylessInput, delegableService)
       : !jsonInput.trim() || isPending)
   const submitError = authType === 'workload_identity' ? keylessSubmit.error : error
 
@@ -789,6 +836,11 @@ function GoogleServiceAccountModalForm({
               },
             ]}
             required
+            hint={
+              authType === 'workload_identity'
+                ? 'No key is stored. Sim signs a short-lived token your workload identity provider trusts, then impersonates the service account: Google Cloud APIs, and Google Workspace services through domain-wide delegation.'
+                : undefined
+            }
           />
         )}
 
@@ -805,8 +857,9 @@ function GoogleServiceAccountModalForm({
 
         {cloudOnly && (
           <ChipModalDescription>
-            This keyless credential works only with Google Cloud services (BigQuery, Vertex AI).
-            Reconnect it from one of those integrations or from the credential’s own page.
+            This keyless credential works only with Google Cloud services (BigQuery, Vertex AI) and,
+            through domain-wide delegation, {GOOGLE_DELEGATION_SERVICE_NAMES}. Reconnect it from one
+            of those integrations or from the credential’s own page.
           </ChipModalDescription>
         )}
 
@@ -932,7 +985,16 @@ function AtlassianServiceAccountModalForm({
   initialDisplayName,
   onCreated,
 }: AtlassianServiceAccountModalProps) {
+  /**
+   * A reconnect cannot pre-select the sign-in: the stored one lives inside the encrypted secret
+   * and is never returned to the client, so the admin restates it while retyping the secret.
+   */
+  const [authMethod, setAuthMethod] = useState<AtlassianAuthMethod | null>(
+    credentialId ? null : 'api_token'
+  )
   const [apiToken, setApiToken] = useState('')
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
   const [domain, setDomain] = useState('')
   const [displayName, setDisplayName] = useState(initialDisplayName ?? '')
   const [description, setDescription] = useState('')
@@ -941,26 +1003,41 @@ function AtlassianServiceAccountModalForm({
   const createCredential = useCreateScopedCredential()
   const updateCredential = useUpdateScopedCredential()
 
+  const usesClientCredentials = authMethod === CLIENT_CREDENTIALS_AUTH_METHOD
   const trimmedToken = apiToken.trim()
   const normalizedDomain = normalizeAtlassianDomain(domain)
   const showDomainHint =
     normalizedDomain.length > 0 && !ATLASSIAN_DOMAIN_HINT_REGEX.test(normalizedDomain)
 
   const isPending = createCredential.isPending || updateCredential.isPending
-  const isDisabled = !trimmedToken || !normalizedDomain || isPending
+  const isDisabled =
+    !authMethod ||
+    (usesClientCredentials ? !clientId.trim() || !clientSecret.trim() : !trimmedToken) ||
+    !normalizedDomain ||
+    isPending
+
+  const clearError = () => {
+    if (error) setError(null)
+  }
 
   const handleSubmit = async () => {
     setError(null)
     if (isDisabled) return
+    const secretFields = usesClientCredentials
+      ? {
+          authMethod: CLIENT_CREDENTIALS_AUTH_METHOD,
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          domain: normalizedDomain,
+        }
+      : { apiToken: trimmedToken, domain: normalizedDomain }
     try {
       let connectedCredentialId = credentialId
       if (credentialId) {
         await updateCredential.mutateAsync({
           ...resourceScopeFields(resourceScopeFromOwner({ workspaceId, organizationId })),
           credentialId,
-          apiToken: trimmedToken,
-          domain: normalizedDomain,
-
+          ...secretFields,
           displayName: displayName.trim() || undefined,
           description: description.trim() || undefined,
         })
@@ -969,8 +1046,7 @@ function AtlassianServiceAccountModalForm({
           ...resourceScopeFields(resourceScopeFromOwner({ workspaceId, organizationId })),
           type: 'service_account',
           providerId: ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
-          apiToken: trimmedToken,
-          domain: normalizedDomain,
+          ...secretFields,
           atlassianProduct,
           displayName: displayName.trim() || undefined,
           description: description.trim() || undefined,
@@ -980,7 +1056,7 @@ function AtlassianServiceAccountModalForm({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(messageForAtlassianError(err))
+      setError(messageForAtlassianError(err, authMethod))
       logger.error('Failed to add Atlassian service account credential', err)
     }
   }
@@ -996,33 +1072,77 @@ function AtlassianServiceAccountModalForm({
       </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
-          type='custom'
-          title='API token'
+          type='dropdown'
+          title='Authentication'
+          value={authMethod ?? undefined}
+          onChange={(value) => {
+            setAuthMethod(value as AtlassianAuthMethod)
+            clearError()
+          }}
+          options={[
+            { value: 'api_token', label: 'Scoped API token' },
+            {
+              value: CLIENT_CREDENTIALS_AUTH_METHOD,
+              label: 'OAuth 2.0 credential (client credentials)',
+            },
+          ]}
           required
           hint={
-            atlassianProduct === 'confluence'
-              ? 'Use a service-account token with Confluence access. Required scopes are listed in the setup guide.'
-              : ATLASSIAN_COVERAGE_HINT
+            usesClientCredentials
+              ? 'Atlassian supports these credentials for Jira and Confluence.'
+              : undefined
           }
-        >
-          {(aria) => (
-            <SecretInput
-              {...aria}
-              value={apiToken}
-              onChange={(value) => {
-                setApiToken(value)
-                if (error) setError(null)
-              }}
-              placeholder='Paste API token'
-              name='atlassian_service_account_api_token'
-              autoComplete='new-password'
-              autoCorrect='off'
-              autoCapitalize='off'
-              data-lpignore='true'
-              data-form-type='other'
-            />
-          )}
-        </ChipModalField>
+        />
+
+        {usesClientCredentials ? (
+          <ClientCredentialsFields
+            clientId={clientId}
+            clientSecret={clientSecret}
+            onClientIdChange={(value) => {
+              setClientId(value)
+              clearError()
+            }}
+            onClientSecretChange={(value) => {
+              setClientSecret(value)
+              clearError()
+            }}
+            clientIdHint={
+              atlassianProduct === 'confluence'
+                ? 'Use an OAuth 2.0 credential with Confluence scopes. Required scopes are listed in the setup guide.'
+                : 'Use an OAuth 2.0 credential with Jira scopes. Jira Service Management needs a scoped API token.'
+            }
+            secretInputName='atlassian_service_account_client_secret'
+          />
+        ) : authMethod === 'api_token' ? (
+          <ChipModalField
+            type='custom'
+            title='API token'
+            required
+            hint={
+              atlassianProduct === 'confluence'
+                ? 'Use a service-account token with Confluence access. Required scopes are listed in the setup guide.'
+                : ATLASSIAN_COVERAGE_HINT
+            }
+          >
+            {(aria) => (
+              <SecretInput
+                {...aria}
+                value={apiToken}
+                onChange={(value) => {
+                  setApiToken(value)
+                  clearError()
+                }}
+                placeholder='Paste API token'
+                name='atlassian_service_account_api_token'
+                autoComplete='new-password'
+                autoCorrect='off'
+                autoCapitalize='off'
+                data-lpignore='true'
+                data-form-type='other'
+              />
+            )}
+          </ChipModalField>
+        ) : null}
 
         <ChipModalField
           type='input'

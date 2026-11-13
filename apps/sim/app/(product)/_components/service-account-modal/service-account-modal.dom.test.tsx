@@ -566,8 +566,8 @@ it('adds a keyless Google Cloud service account from BigQuery, with the gcloud c
   })
 })
 
-it('never offers keyless Google setup for a Google Workspace service', async () => {
-  const dialog = await open('google-service-account', 'Google', { oauthServiceId: 'google-drive' })
+it('never offers keyless Google setup for a Google Workspace service it cannot delegate', async () => {
+  const dialog = await open('google-service-account', 'Google', { oauthServiceId: 'google-forms' })
 
   expect(dialog.querySelector('[aria-label="Authentication"]')).toBeNull()
   expect(input(dialog, 'JSON key')).toBeTruthy()

@@ -113,7 +113,7 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Access`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Allowed emails`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Password`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/add-connector-modal/add-connector-modal.tsx#{members ? 'Account for browsing' : form.canConnectOAuth ? 'Account' : 'Service account'}`,
+      `${PRODUCT_ROUTES}_components/workspace/knowledge/add-connector-modal/add-connector-modal.tsx#{members ? 'Account for browsing' : form.canConnectOAuth ? 'Account' : (form.savedCredentialConfig?.label ?? 'Service account')}`,
       `${PRODUCT_ROUTES}_components/workspace/knowledge/add-connector-modal/add-connector-modal.tsx#Sync frequency`,
       `${PRODUCT_ROUTES}_components/workspace/knowledge/add-documents-modal/add-documents-modal.tsx#Documents`,
       `${PRODUCT_ROUTES}_components/workspace/knowledge/connector-modal/connector-modal.tsx#{isSearchIndex ? form.requiresServiceAccount ? 'Service account' : 'Account' : 'Indexing account'}`,
@@ -331,6 +331,13 @@ const platformHostModules: ReasonedAllowlist = {
  * closure before adding it.
  */
 const seamHelpers: ReasonedAllowlist = {
+  ...granted('Saved-token expiry captions: pure date math the credential views show', [
+    'lib/credentials/expiry-label',
+  ]),
+  ...granted(
+    "The viewer's integration access, which the editor's credential picker checks before Connect",
+    ['hooks/use-integration-access']
+  ),
   ...granted('Chart and dashboard specs, themes and time windows the Dashboards views render', [
     'lib/dashboards/spec',
     'lib/dashboards/time',
@@ -468,6 +475,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/sim-search/live/policy-schema',
       'lib/organization-secrets/validation',
       'lib/integrations/credential-display',
+      'lib/credentials/database-connections/descriptors',
       'lib/credential-groups/providers',
       'lib/credential-groups/credential-types',
       'hooks/use-oauth-return',

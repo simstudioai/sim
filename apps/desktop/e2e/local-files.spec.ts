@@ -67,7 +67,7 @@ import { NotificationSession, NotificationTray } from '@/app/(product)/_componen
 import DesktopSection from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/desktop-section';
 import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope';
 const router = { bfcacheId: 'fixture', back: () => history.back(), forward: () => history.forward(), refresh: () => location.reload(), push: url => location.assign(url), replace: url => location.replace(url), prefetch: () => {} };
-const organization = { featureFlags: { 'mothership-computer-use': false } };
+const organization = { viewer: { canUseComputerUse: false } };
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 createRoot(document.getElementById('settings')).render(
   <QueryClientProvider client={queryClient}>

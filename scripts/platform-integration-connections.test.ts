@@ -1,8 +1,9 @@
 /**
  * The Platform catalog's connection methods for the credentials #9869 added. Failure modes: an
  * integration whose service names a service account the Platform dialog can set up lists no way to
- * add it; Snowflake loses its programmatic access token or never offers the keyless service user;
- * keyless Google setup reaches a Google Workspace integration, which can never use it; and a
+ * add it; Snowflake loses its programmatic access token, key pair or keyless service user;
+ * keyless Google setup reaches a Google Workspace integration domain-wide delegation cannot reach;
+ * and a
  * service account connection loses the OAuth service the dialog gates keyless Google on.
  */
 import { describe, expect, it } from 'vitest'
@@ -42,10 +43,14 @@ describe('connections #9869 adds', () => {
     expect(authTypes(type, oauthServiceId)).toEqual(['federated', 'client_secret', 'certificate'])
   })
 
-  it('offers Snowflake a keyless service user and its programmatic access token', () => {
+  it('offers Snowflake a keyless service user, a key pair and its programmatic access token', () => {
     const snowflake = serviceAccount('snowflake')
     expect(snowflake.label).toBe('Add Snowflake connection')
-    expect(authTypes('snowflake')).toEqual(['workload_identity', 'programmatic_access_token'])
+    expect(authTypes('snowflake')).toEqual([
+      'workload_identity',
+      'key_pair',
+      'programmatic_access_token',
+    ])
     expect(snowflake.fields.find((field) => field.id === 'apiToken')?.visibleWhen).toEqual({
       field: 'authType',
       values: ['programmatic_access_token'],
@@ -62,10 +67,10 @@ describe('connections #9869 adds', () => {
     )
   })
 
-  it('never offers keyless Google setup to a Google Workspace integration', () => {
-    const drive = serviceAccount('google_drive', 'google-drive')
-    expect(drive.fields.map((field) => field.id)).toEqual(['serviceAccountJson'])
-    expect(drive.oauthServiceId).toBe('google-drive')
+  it('never offers keyless Google setup to a Workspace integration delegation cannot reach', () => {
+    const forms = serviceAccount('google_forms', 'google-forms')
+    expect(forms.fields.map((field) => field.id)).toEqual(['serviceAccountJson'])
+    expect(forms.oauthServiceId).toBe('google-forms')
   })
 
   it.each([

@@ -15,6 +15,7 @@ import {
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -550,6 +551,7 @@ export function TableGrid({
     rows,
     rowTotal,
     isLoadingRows,
+    rowsError,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -4776,7 +4778,9 @@ export function TableGrid({
     virtualItems.length > 0
       ? rowVirtualizer.getTotalSize() - (virtualItems[virtualItems.length - 1].end - scrollMargin)
       : 0
-  const rowsReady = !isLoadingTable && !isLoadingRows
+  /** A rejected first page (a filter the server refuses) shows its reason, never an empty grid. */
+  const rowsFailed = !isLoadingTable && !isLoadingRows && rowsError !== null
+  const rowsReady = !isLoadingTable && !isLoadingRows && !rowsFailed
 
   return (
     <div
@@ -4985,6 +4989,16 @@ export function TableGrid({
                 )}
               </thead>
               <tbody ref={tbodyRef}>
+                {rowsFailed && (
+                  <tr>
+                    <td colSpan={displayColumns.length + 1}>
+                      <FailureNotice
+                        message={rowsError?.message ?? 'Could not load rows'}
+                        onRetry={refetchRows}
+                      />
+                    </td>
+                  </tr>
+                )}
                 {rowsReady && paddingTop > 0 && (
                   <tr aria-hidden>
                     <td

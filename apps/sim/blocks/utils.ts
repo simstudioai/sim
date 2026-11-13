@@ -62,6 +62,7 @@ interface SavedCredentialPicker {
   type: 'oauth-input'
   serviceId: SavedCredentialService
   title: string
+  credentialKind?: 'service-account' | 'any'
 }
 
 interface SavedCredentialOptions {
@@ -75,8 +76,12 @@ interface SavedCredentialOptions {
    * endpoints, keyless self-hosted servers) passes a condition or `false`.
    */
   required?: SubBlockConfig['required']
-  /** Where the picker shows. Defaults to the replaced secret's own `condition`. */
-  condition?: SubBlockConfig['condition']
+  /**
+   * Where the picker shows. Defaults to the replaced secret's own `condition`;
+   * `null` shows it in every operation, for a block whose replaced fields show
+   * differently (a key every operation sends beside one only some send).
+   */
+  condition?: SubBlockConfig['condition'] | null
 }
 
 /**
@@ -116,7 +121,7 @@ export function withSavedCredential(
   if (new Set(legacy.subBlocks.filter(isReplaced).map(inherited)).size > 1) {
     throw new Error(`Block "${legacy.type}": the replaced secrets show or require differently`)
   }
-  const condition = options.condition ?? secretCondition
+  const condition = options.condition === null ? undefined : (options.condition ?? secretCondition)
   const conditionFields = (value: SubBlockConfig['condition']): string[] =>
     value && typeof value !== 'function'
       ? [value.field, ...conditionFields(value.and as SubBlockConfig['condition'])]
@@ -156,7 +161,7 @@ export function withSavedCredential(
     0,
     {
       ...picker,
-      credentialKind: 'service-account',
+      credentialKind: picker.credentialKind ?? 'service-account',
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       // 'AWS Credential' → 'Select AWS credential': sentence case, brand casing kept.
@@ -476,7 +481,7 @@ export function getCohereRerankerApiKeyCondition() {
 
 /**
  * Whether `model` can only run with credentials that live on the block beyond an
- * API key: a Vertex OAuth credential, Bedrock AWS keys, or an Azure endpoint,
+ * API key: a Vertex credential, Bedrock AWS keys, or an Azure endpoint,
  * unless the deployment supplies them server-side (the same env flags that hide
  * those fields). The fields render only while the block's own `model` is in
  * that provider family, so nothing outside the family can inherit them.
@@ -508,12 +513,144 @@ function getModelProviderCondition(...providerIds: ProviderId[]) {
 }
 
 /**
+ * Whether a block's Bedrock call signs with a saved AWS credential. The one rule
+ * behind both the fields a block shows and serializes and the credential its
+ * call uses: only an explicit `bedrockAuthMode: 'credential'` selects one, so a
+ * block saved before the mode existed (no `bedrockAuthMode`) keeps its access keys.
+ */
+function usesSavedBedrockCredential(values: { bedrockAuthMode?: unknown } | undefined): boolean {
+  return values?.bedrockAuthMode === 'credential'
+}
+
+/**
+ * Bedrock fields shown for one AWS authentication mode, decided by
+ * {@link usesSavedBedrockCredential}. Like {@link getModelProviderCondition}, the
+ * answer is folded into a single `model` clause.
+ */
+function getBedrockAuthModeCondition(mode: 'access_keys' | 'credential') {
+  return (values?: Record<string, unknown>) => {
+    const model = typeof values?.model === 'string' ? values.model : ''
+    return buildModelVisibilityCondition(
+      model,
+      findProviderFromModel(model.trim()) === 'bedrock' &&
+        usesSavedBedrockCredential(values) === (mode === 'credential')
+    )
+  }
+}
+
+/**
+ * The saved AWS credential ID a block's Bedrock call signs with, or undefined
+ * when the block uses access keys (see {@link usesSavedBedrockCredential}). A
+ * block set to a saved credential whose ID resolves blank (an empty reference)
+ * is refused, so its call never falls back to inline keys or the deployment's
+ * own AWS credentials.
+ */
+export function getSelectedBedrockCredential(values: {
+  bedrockAuthMode?: unknown
+  bedrockCredential?: unknown
+}): string | undefined {
+  if (!usesSavedBedrockCredential(values)) return undefined
+  const credentialId =
+    typeof values.bedrockCredential === 'string' ? values.bedrockCredential.trim() : ''
+  if (credentialId) return credentialId
+  throw new Error(
+    'Select an AWS credential for Bedrock, or switch AWS Authentication to access keys'
+  )
+}
+
+/**
+ * The Bedrock fields of {@link getProviderCredentialSubBlocks}. With
+ * `savedCredential`, an AWS Authentication choice swaps the access keys for a
+ * saved AWS credential; without it the block keeps its access keys alone.
+ */
+function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig[] {
+  const accessKeyCondition = savedCredential
+    ? getBedrockAuthModeCondition('access_keys')
+    : getModelProviderCondition('bedrock')
+  const savedCredentialSubBlocks: SubBlockConfig[] = [
+    {
+      id: 'bedrockAuthMode',
+      title: 'AWS Authentication',
+      type: 'dropdown',
+      options: [
+        { label: 'Access keys', id: 'access_keys' },
+        { label: 'Saved AWS credential', id: 'credential' },
+      ],
+      value: () => 'access_keys',
+      connectionDroppable: false,
+      condition: getModelProviderCondition('bedrock'),
+    },
+    {
+      id: 'bedrockCredential',
+      title: 'AWS Credential',
+      type: 'oauth-input',
+      serviceId: 'aws',
+      canonicalParamId: 'bedrockCredential',
+      credentialKind: 'service-account',
+      mode: 'basic',
+      placeholder: 'Select AWS credential',
+      required: true,
+      condition: getBedrockAuthModeCondition('credential'),
+    },
+    {
+      id: 'bedrockManualCredential',
+      title: 'AWS Credential',
+      type: 'short-input',
+      canonicalParamId: 'bedrockCredential',
+      mode: 'advanced',
+      placeholder: 'Enter credential ID',
+      required: true,
+      condition: getBedrockAuthModeCondition('credential'),
+    },
+  ]
+  return [
+    ...(savedCredential ? savedCredentialSubBlocks : []),
+    {
+      id: 'bedrockAccessKeyId',
+      title: 'AWS Access Key ID',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Access Key ID',
+      connectionDroppable: false,
+      required: true,
+      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      condition: accessKeyCondition,
+    },
+    {
+      id: 'bedrockSecretKey',
+      title: 'AWS Secret Access Key',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Secret Access Key',
+      connectionDroppable: false,
+      required: true,
+      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      condition: accessKeyCondition,
+    },
+    {
+      id: 'bedrockRegion',
+      title: 'AWS Region',
+      type: 'short-input',
+      placeholder: 'us-east-1',
+      connectionDroppable: false,
+      condition: getModelProviderCondition('bedrock'),
+    },
+  ]
+}
+
+/**
  * Returns the standard provider credential subblocks used by LLM-based blocks.
  * This includes: Vertex AI OAuth, API Key, Azure (OpenAI + Anthropic), Vertex AI config, and Bedrock config.
  *
+ * Pass `bedrockSavedCredential` only from a block that forwards
+ * {@link getSelectedBedrockCredential} to its Bedrock call and spreads
+ * {@link BEDROCK_SAVED_CREDENTIAL_INPUTS}; any other block keeps Bedrock access keys only.
+ *
  * Usage: Spread into your block's subBlocks array after block-specific fields
  */
-export function getProviderCredentialSubBlocks(): SubBlockConfig[] {
+export function getProviderCredentialSubBlocks(
+  options: { bedrockSavedCredential?: boolean } = {}
+): SubBlockConfig[] {
   return [
     {
       id: 'vertexCredential',
@@ -521,6 +658,7 @@ export function getProviderCredentialSubBlocks(): SubBlockConfig[] {
       type: 'oauth-input',
       serviceId: 'vertex-ai',
       canonicalParamId: 'vertexCredential',
+      credentialKind: 'any',
       mode: 'basic',
       requiredScopes: getScopesForService('vertex-ai'),
       placeholder: 'Select Google Cloud account',
@@ -585,36 +723,7 @@ export function getProviderCredentialSubBlocks(): SubBlockConfig[] {
       required: true,
       condition: getModelProviderCondition('vertex'),
     },
-    {
-      id: 'bedrockAccessKeyId',
-      title: 'AWS Access Key ID',
-      type: 'short-input',
-      password: true,
-      placeholder: 'Enter your AWS Access Key ID',
-      connectionDroppable: false,
-      required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
-      condition: getModelProviderCondition('bedrock'),
-    },
-    {
-      id: 'bedrockSecretKey',
-      title: 'AWS Secret Access Key',
-      type: 'short-input',
-      password: true,
-      placeholder: 'Enter your AWS Secret Access Key',
-      connectionDroppable: false,
-      required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
-      condition: getModelProviderCondition('bedrock'),
-    },
-    {
-      id: 'bedrockRegion',
-      title: 'AWS Region',
-      type: 'short-input',
-      placeholder: 'us-east-1',
-      connectionDroppable: false,
-      condition: getModelProviderCondition('bedrock'),
-    },
+    ...getBedrockCredentialSubBlocks(options.bedrockSavedCredential ?? false),
   ]
 }
 
@@ -630,11 +739,29 @@ export const PROVIDER_CREDENTIAL_INPUTS = {
   vertexLocation: { type: 'string', description: 'Google Cloud location for Vertex AI' },
   vertexCredential: {
     type: 'string',
-    description: 'Google Cloud OAuth credential ID for Vertex AI',
+    description:
+      'Google Cloud credential ID for Vertex AI (OAuth account or Google service account)',
   },
   bedrockAccessKeyId: { type: 'string', description: 'AWS Access Key ID for Bedrock' },
   bedrockSecretKey: { type: 'string', description: 'AWS Secret Access Key for Bedrock' },
   bedrockRegion: { type: 'string', description: 'AWS region for Bedrock' },
+} as const
+
+/**
+ * Input definitions for a saved AWS credential on Bedrock. Spread only by a
+ * block that also passes `bedrockSavedCredential` to
+ * {@link getProviderCredentialSubBlocks} and forwards the credential to its call.
+ */
+export const BEDROCK_SAVED_CREDENTIAL_INPUTS = {
+  bedrockAuthMode: {
+    type: 'string',
+    description: "How Bedrock authenticates: 'access_keys' (default) or 'credential'",
+  },
+  bedrockCredential: {
+    type: 'string',
+    description:
+      "Saved AWS credential ID for Bedrock, used instead of access keys when bedrockAuthMode is 'credential'",
+  },
 } as const
 
 /**
@@ -702,6 +829,60 @@ export function parseOptionalJsonInput<T = unknown>(value: unknown, label: strin
 
   return value as T
 }
+
+const COLUMN_SELECTION_LABEL = 'Columns to Return'
+
+function parseColumnSelection(raw: unknown): string[] | undefined {
+  const parsed = parseOptionalJsonInput<unknown>(raw, COLUMN_SELECTION_LABEL)
+  if (parsed === undefined || parsed === null) return undefined
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Invalid ${COLUMN_SELECTION_LABEL}: expected a list of column ids or names`)
+  }
+  if (parsed.length === 0) return undefined
+  const columns = parsed.map((column) => (typeof column === 'string' ? column.trim() : ''))
+  if (columns.some((column) => column.length === 0)) {
+    throw new Error(
+      `Invalid ${COLUMN_SELECTION_LABEL}: every entry must be a non-empty column id or name`
+    )
+  }
+  return columns
+}
+
+/**
+ * Resolves a Table block's "Columns to Return" for a query. The canvas selection wins; a
+ * model-supplied `columns` (Agent tool use) is the fallback, so an empty canvas value does not
+ * clobber it. Only an absent value (`undefined`, `null`, `''`, or `[]`) means "all columns";
+ * anything else must be a list of column ids/names, and a malformed value fails fast rather than
+ * silently widening a deliberately narrowed query. A JSON string is accepted because an
+ * agent-authored block config serializes arrays that way.
+ */
+export function resolveTableColumnSelection(params: {
+  outputColumns?: unknown
+  columns?: unknown
+}): string[] | undefined {
+  return parseColumnSelection(params.outputColumns) ?? parseColumnSelection(params.columns)
+}
+
+/** The Table blocks' "Columns to Return" picker, shown for Query Rows. */
+export const TABLE_OUTPUT_COLUMNS_SUBBLOCK: SubBlockConfig = {
+  id: 'outputColumns',
+  title: COLUMN_SELECTION_LABEL,
+  type: 'dropdown',
+  selectorKey: 'table.outputColumns',
+  multiSelect: true,
+  searchable: true,
+  preserveLabelCase: true,
+  placeholder: 'All columns',
+  description: 'Only include these columns in each returned row. Leave empty for all columns.',
+  dependsOn: { any: ['tableSelector', 'manualTableId'] },
+  condition: { field: 'operation', value: 'query_rows' },
+}
+
+/** Block input entry for {@link TABLE_OUTPUT_COLUMNS_SUBBLOCK}. */
+export const TABLE_OUTPUT_COLUMNS_INPUT = {
+  type: 'array',
+  description: 'Table columns to include in each queried row; omit for all columns',
+} as const
 
 /**
  * Parses an optional numeric block input value.

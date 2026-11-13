@@ -49,6 +49,7 @@ export function toWorkspaceIntegrationCredential(
     description: credential.description ?? '',
     instanceUrl: credential.instanceUrl,
     instanceLabel,
+    expiresAt: credential.expiresAt,
     role: credential.status === 'pending' ? 'member' : (credential.role ?? 'member'),
     status: 'active',
     canReconnect,

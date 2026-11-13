@@ -36,6 +36,8 @@ export interface IntegrationCredential {
   instanceUrl?: string
   /** What the connection calls `instanceUrl`, such as GitLab host or Environment URL. */
   instanceLabel?: string
+  /** ISO time the saved token stops working, when its vendor stated one. */
+  expiresAt?: string
   role: 'admin' | 'member'
   status: 'active' | 'needs_reauth'
   canReconnect: boolean

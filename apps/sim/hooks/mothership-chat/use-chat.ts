@@ -734,7 +734,6 @@ export function useChat(
   options?: UseChatOptions
 ): UseChatReturn {
   const modelSelectorEnabled = useFeatureFlag('mothership-model-selector')
-  const computerUseEnabled = useFeatureFlag('mothership-computer-use')
   /** The open chat's workspace; on an organization surface, only for a workspace chat it opened. */
   const workspaceId = typeof owner === 'string' ? owner : owner.workspaceId
   const organizationId = typeof owner === 'string' ? undefined : owner.organizationId
@@ -3830,10 +3829,7 @@ export function useChat(
         const desktopChatCapabilities =
           options?.requestMode === 'assistant'
             ? {}
-            : await getDesktopChatCapabilities(
-                desktopScopeIdRef.current,
-                computerUseEnabled ? requestScope : null
-              )
+            : await getDesktopChatCapabilities(desktopScopeIdRef.current)
 
         const response = await fetch(apiPathRef.current, {
           method: 'POST',
@@ -4183,7 +4179,6 @@ export function useChat(
       queryClient,
       upsertChatHistory,
       modelSelectorEnabled,
-      computerUseEnabled,
       processSSEStream,
       finalize,
       resumeOrFinalize,

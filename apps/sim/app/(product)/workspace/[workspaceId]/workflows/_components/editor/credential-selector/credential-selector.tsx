@@ -21,6 +21,7 @@ import {
   useSubBlockValue,
   useWorkflowRegistry,
   useWorkflowScope,
+  useWorkflowStore,
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   consumeOAuthReturnContext,
@@ -32,6 +33,8 @@ import {
   type OAuthProvider,
   resolveMicrosoftDataverseCredentialPolicy,
   useCredentialRefreshTriggers,
+  useIntegrationAccess,
+  useIntegrationAvailability,
   useOAuthCredentials,
   useServiceAccountTarget,
   useWorkspaceCredential,
@@ -85,6 +88,7 @@ export function CredentialSelector({
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
+  const blockType = useWorkflowStore((state) => state.blocks[blockId]?.type)
   const [storeValue, setStoreValue] = useSubBlockValue<string | null>(blockId, subBlock.id)
   const [connectOpen, setConnectOpen] = useState(false)
   const [reauthorizeOpen, setReauthorizeOpen] = useState(false)
@@ -123,6 +127,18 @@ export function CredentialSelector({
 
   const credentialKind = subBlock.credentialKind
   const isMergedKinds = credentialKind === 'any'
+  /** Connecting an account needs the block allowed here and its provider's OAuth configured. */
+  const checksOAuthConnect = !isAllCredentials && credentialKind !== 'service-account'
+  const { getAccess } = useIntegrationAccess(workspaceId, { enabled: checksOAuthConnect })
+  const { data: integrationAvailability, isSuccess: isAvailabilityReady } =
+    useIntegrationAvailability({ enabled: checksOAuthConnect })
+  const oauthConnectAvailable =
+    Boolean(blockType && getAccess(blockType) === 'available') &&
+    isAvailabilityReady &&
+    (integrationAvailability?.oauthServiceAvailability.some(
+      ({ providerId, available }) => providerId === provider && available
+    ) ??
+      false)
 
   // A service-account picker lists only service accounts, a merged picker both kinds, and a trigger
   // leaves service accounts out unless the block allows them.
@@ -220,14 +236,16 @@ export function CredentialSelector({
       ? serviceAccountConnectHidden || !serviceAccountTarget
         ? null
         : { label: serviceAccountLabel, run: setUpServiceAccount }
-      : {
-          label: isMergedKinds
-            ? (labels?.oauthConnect ?? `Connect ${providerName} account`)
-            : credentials.length > 0
-              ? `Connect another ${providerName} account`
-              : `Connect ${providerName} account`,
-          run: () => setConnectOpen(true),
-        }
+      : oauthConnectAvailable
+        ? {
+            label: isMergedKinds
+              ? (labels?.oauthConnect ?? `Connect ${providerName} account`)
+              : credentials.length > 0
+                ? `Connect another ${providerName} account`
+                : `Connect ${providerName} account`,
+            run: () => setConnectOpen(true),
+          }
+        : null
 
   const options = useMemo(() => {
     if (isAllCredentials)
@@ -335,7 +353,8 @@ export function CredentialSelector({
           intent='warning'
           message={dataversePolicy.message}
           action={
-            dataversePolicy.hasInvalidEnvironment ? undefined : (
+            dataversePolicy.hasInvalidEnvironment ||
+            (dataversePolicy.requiresSeparateCredential && !oauthConnectAvailable) ? undefined : (
               <Button
                 variant='outline'
                 size='sm'

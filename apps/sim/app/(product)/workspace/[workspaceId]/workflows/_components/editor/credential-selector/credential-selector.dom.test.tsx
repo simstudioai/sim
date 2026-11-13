@@ -27,6 +27,8 @@ vi.mock('@/app/(product)/_lib/data/workflow-editor', () => ({
   useWorkflowRegistry: (select: (state: { activeWorkflowId: string }) => unknown) =>
     select({ activeWorkflowId: 'workflow-1' }),
   useWorkflowScope: () => ({ workspaceId: WORKSPACE_ID }),
+  useWorkflowStore: (select: (state: { blocks: Record<string, { type: string }> }) => unknown) =>
+    select({ blocks: {} }),
 }))
 
 vi.mock('@/app/(product)/_lib/data/workflow-editor/selectors', async (importActual) => ({

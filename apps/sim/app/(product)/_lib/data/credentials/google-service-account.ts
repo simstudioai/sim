@@ -56,8 +56,9 @@ interface UseGoogleServiceAccountOptions {
   scope: ResourceScope
   onCreated: (credentialId: string) => void
   /**
-   * The OAuth service the dialog is opened for. A Google Cloud service (BigQuery, Vertex AI) also
-   * offers keyless Workload Identity Federation; a Google Workspace service never can use it.
+   * The OAuth service or provider id the dialog is opened for. A Google Cloud service (BigQuery,
+   * Vertex AI) or a Workspace service keyless can delegate (Gmail, Google Drive, …) also offers
+   * keyless Workload Identity Federation; any other Google Workspace service never can use it.
    */
   oauthServiceId?: string
 }
@@ -66,7 +67,8 @@ interface UseGoogleServiceAccountOptions {
  * Adds a Google service account from its JSON key, pasted or read from a `.json` file, and seeds the
  * display name from the key's `client_email`. The key is checked against the same schema the server
  * route applies, so `submit` rejects with that schema's first message before any request is sent.
- * For a Google Cloud service, an auth type choice also offers keyless Workload Identity Federation,
+ * For a Google Cloud service or a delegable Workspace service, an auth type choice also offers
+ * keyless Workload Identity Federation, with optional domain-wide delegation to one Workspace user,
  * whose fields and trust values `keylessFields` lists. Each opening starts from an empty draft.
  */
 export function useGoogleServiceAccount({
@@ -108,7 +110,7 @@ export function useGoogleServiceAccount({
 
   const isPending = createCredential.isPending
 
-  const submitKeyless = async (config: Record<string, string>) => {
+  const submitKeyless = async (config: Record<string, unknown>) => {
     try {
       const created = await createCredential.mutateAsync({
         ...resourceScopeFields(scope),

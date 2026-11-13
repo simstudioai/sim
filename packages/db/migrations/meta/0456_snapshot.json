@@ -1,5 +1,5 @@
 {
-  "id": "d8de1b2e-f1d6-45c9-a3b1-db63d6114ac3",
+  "id": "b8d5fbd7-96f6-4c95-bb70-f2562c0c83de",
   "prevId": "47f71127-867a-4c55-8869-0e00cd2c4429",
   "version": "7",
   "dialect": "postgresql",
@@ -1250,6 +1250,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "organization_linked_at": {
+          "name": "organization_linked_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "contact_email": {
           "name": "contact_email",
           "type": "text",
@@ -1426,6 +1438,255 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.aws_marketplace_usage_report": {
+      "name": "aws_marketplace_usage_report",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "license_id": {
+          "name": "license_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dimension": {
+          "name": "dimension",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hour_start": {
+          "name": "hour_start",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "aws_marketplace_usage_report_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metering_record_id": {
+          "name": "metering_record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "aws_marketplace_usage_report_license_dimension_hour_unique": {
+          "name": "aws_marketplace_usage_report_license_dimension_hour_unique",
+          "columns": [
+            {
+              "expression": "license_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dimension",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hour_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "aws_marketplace_usage_report_status_hour_idx": {
+          "name": "aws_marketplace_usage_report_status_hour_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hour_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "aws_marketplace_usage_report_organization_id_idx": {
+          "name": "aws_marketplace_usage_report_organization_id_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "aws_marketplace_usage_report_organization_id_organization_id_fk": {
+          "name": "aws_marketplace_usage_report_organization_id_organization_id_fk",
+          "tableFrom": "aws_marketplace_usage_report",
+          "tableTo": "organization",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "aws_marketplace_usage_report_license_id_aws_marketplace_license_id_fk": {
+          "name": "aws_marketplace_usage_report_license_id_aws_marketplace_license_id_fk",
+          "tableFrom": "aws_marketplace_usage_report",
+          "tableTo": "aws_marketplace_license",
+          "columnsFrom": ["license_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.aws_marketplace_usage_tally": {
+      "name": "aws_marketplace_usage_tally",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dimension": {
+          "name": "dimension",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_start": {
+          "name": "period_start",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted_from": {
+          "name": "counted_from",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_usd": {
+          "name": "cost_usd",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "units": {
+          "name": "units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "aws_marketplace_usage_tally_organization_id_organization_id_fk": {
+          "name": "aws_marketplace_usage_tally_organization_id_organization_id_fk",
+          "tableFrom": "aws_marketplace_usage_tally",
+          "tableTo": "organization",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "aws_marketplace_usage_tally_organization_id_dimension_period_start_pk": {
+          "name": "aws_marketplace_usage_tally_organization_id_dimension_period_start_pk",
+          "columns": ["organization_id", "dimension", "period_start"]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -15829,14 +16090,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
         },
         "logo": {
           "name": "logo",
@@ -32477,6 +32730,11 @@
       "schema": "public",
       "values": ["pending", "active", "inactive"]
     },
+    "public.aws_marketplace_usage_report_status": {
+      "name": "aws_marketplace_usage_report_status",
+      "schema": "public",
+      "values": ["pending", "reported", "rejected"]
+    },
     "public.background_work_kind": {
       "name": "background_work_kind",
       "schema": "public",
@@ -32613,11 +32871,6 @@
       "name": "managed_oauth_credential_status",
       "schema": "public",
       "values": ["active", "needs_reauth", "revoked"]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": ["personal", "team"]
     },
     "public.permission_type": {
       "name": "permission_type",

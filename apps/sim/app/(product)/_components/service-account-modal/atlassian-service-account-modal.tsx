@@ -1,6 +1,6 @@
 'use client'
 
-import { TextAreaField, TextField } from '@sim/emcn/field'
+import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
 import {
@@ -23,9 +23,10 @@ interface AtlassianServiceAccountModalProps {
 }
 
 /**
- * Adds an Atlassian service account from an API token and site domain. The domain field warns when
- * it does not look like an Atlassian site, and the server's verification failure reads as what to
- * fix: the token, the domain or Atlassian's availability.
+ * Adds an Atlassian service account from a site domain and a scoped API token or, chosen in the
+ * Authentication select, an OAuth 2.0 credential's client ID and secret. The domain field warns
+ * when it does not look like an Atlassian site, and the server's verification failure reads as
+ * what to fix: the token or client credentials, the domain or Atlassian's availability.
  */
 export function AtlassianServiceAccountModal({
   open,
@@ -60,17 +61,46 @@ export function AtlassianServiceAccountModal({
         onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
       }}
     >
-      <SecretField
-        label='API token'
-        value={form.apiToken}
-        onChange={form.setApiToken}
-        placeholder='Paste API token'
-        name='atlassian_service_account_api_token'
-        autoComplete='new-password'
-        hint={form.apiTokenHint}
-        maskAsText
-        required
+      <SelectField
+        label='Authentication'
+        value={form.authMethod}
+        onValueChange={form.setAuthMethod}
+        options={form.authMethodOptions}
       />
+      {form.usesClientCredentials ? (
+        <>
+          <TextField
+            label='Client ID'
+            value={form.clientId}
+            onChange={form.setClientId}
+            placeholder='Paste the client ID'
+            autoComplete='off'
+            required
+          />
+          <SecretField
+            label='Client secret'
+            value={form.clientSecret}
+            onChange={form.setClientSecret}
+            placeholder='Paste the client secret'
+            name='atlassian_service_account_client_secret'
+            autoComplete='new-password'
+            maskAsText
+            required
+          />
+        </>
+      ) : (
+        <SecretField
+          label='API token'
+          value={form.apiToken}
+          onChange={form.setApiToken}
+          placeholder='Paste API token'
+          name='atlassian_service_account_api_token'
+          autoComplete='new-password'
+          hint={form.apiTokenHint}
+          maskAsText
+          required
+        />
+      )}
       <TextField
         label='Site domain'
         value={form.domain}

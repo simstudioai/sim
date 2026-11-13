@@ -2,7 +2,9 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { serviceAccountJsonSchema } from '@/lib/api/contracts/credentials'
 import { getValidationErrorMessage } from '@/lib/api/server'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import { mintAtlassianServiceAccountToken } from '@/lib/credentials/atlassian-client-credentials'
 import {
+  AtlassianValidationError,
   normalizeAtlassianDomain,
   validateAtlassianServiceAccount,
 } from '@/lib/credentials/atlassian-service-account'
@@ -23,6 +25,15 @@ import {
   type ClientCredentialAccountFields,
   getClientCredentialAccountMinter,
 } from '@/lib/credentials/client-credential-accounts/server'
+import { invalidateCoordinatedClientToken } from '@/lib/credentials/coordinated-client-token'
+import {
+  DATABASE_CONNECTION_DESCRIPTORS,
+  type DatabaseConnectionProviderId,
+} from '@/lib/credentials/database-connections/descriptors'
+import {
+  DatabaseConnectionVerificationError,
+  verifyAndEncryptDatabaseConnection,
+} from '@/lib/credentials/database-connections/server'
 import {
   DatabricksCredentialError,
   verifyAndEncryptDatabricksCredential,
@@ -46,16 +57,31 @@ import {
 import type { AtlassianProduct } from '@/lib/credentials/service-account-fields'
 import {
   SnowflakeCredentialError,
-  verifyAndEncryptSnowflakeKeylessCredential,
+  verifyAndEncryptSnowflakeConnection,
 } from '@/lib/credentials/snowflake-service-account.server'
+import { getTokenClientCredentialMinter } from '@/lib/credentials/token-service-accounts/client-credentials'
 import {
+  CLIENT_CREDENTIALS_AUTH_METHOD,
   getTokenServiceAccountDescriptor,
+  isTokenServiceAccountFieldRequired,
   isTokenServiceAccountProviderId,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
+  TOKEN_AUTH_METHOD,
   TOKEN_SERVICE_ACCOUNT_SECRET_TYPE,
+  type TokenServiceAccountAuthMethod,
+  type TokenServiceAccountDescriptor,
+  type TokenServiceAccountField,
+  tokenFieldBelongsToAuthMethod,
 } from '@/lib/credentials/token-service-accounts/descriptors'
-import type { TokenServiceAccountSecretBlob } from '@/lib/credentials/token-service-accounts/secret-blob'
-import { getTokenServiceAccountValidator } from '@/lib/credentials/token-service-accounts/server'
+import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
+import type {
+  TokenServiceAccountClientCredentialBlob,
+  TokenServiceAccountSecretBlob,
+} from '@/lib/credentials/token-service-accounts/secret-blob'
+import {
+  getTokenServiceAccountValidator,
+  type TokenServiceAccountValidator,
+} from '@/lib/credentials/token-service-accounts/server'
 import {
   KeylessCredentialRefusedError,
   type WorkloadIdentityCredentialOwner,
@@ -121,6 +147,11 @@ export interface ServiceAccountSecretResult {
   /** Slack custom bot: the derived bot user id (for reaction self-drop). */
   botUserId?: string
   /**
+   * When the vendor stops accepting the saved token, for a pasted token whose vendor states it at
+   * verification. Absent when the token never expires or the vendor does not say.
+   */
+  tokenExpiresAt?: Date
+  /**
    * Keyless AWS, Databricks, Snowflake, Microsoft app, or Google: a subject this save binds that
    * the credential did not already hold, which must not belong to another credential of the owner.
    */
@@ -141,7 +172,11 @@ export class ServiceAccountSecretError extends Error {
 async function buildAtlassianServiceAccountSecret(
   fields: ServiceAccountSecretFields
 ): Promise<ServiceAccountSecretResult> {
-  const { apiToken, domain } = fields
+  if (fields.authMethod?.trim() === CLIENT_CREDENTIALS_AUTH_METHOD) {
+    return buildAtlassianClientCredentialSecret(fields)
+  }
+  const apiToken = fields.apiToken?.trim()
+  const { domain } = fields
   if (!apiToken || !domain) {
     throw new ServiceAccountSecretError(
       'apiToken and domain are required for Atlassian service account credentials'
@@ -181,6 +216,83 @@ async function buildAtlassianServiceAccountSecret(
 }
 
 /**
+ * Proves a client-credentials token with the provider's own identity check. Minted tokens are
+ * shared across every credential for one application, so the token served can have been revoked
+ * before its stated expiry (an app reinstall, a scope change). When the provider rejects it, that
+ * token is expired and one freshly minted token is proven instead, so saving or reconnecting the
+ * credential always recovers from a revoked token.
+ */
+async function proveMintedToken<T>(
+  mint: () => Promise<{ accessToken: string }>,
+  prove: (accessToken: string) => Promise<T>
+): Promise<T> {
+  const { accessToken } = await mint()
+  try {
+    return await prove(accessToken)
+  } catch (error) {
+    const rejected =
+      (error instanceof TokenServiceAccountValidationError ||
+        error instanceof AtlassianValidationError) &&
+      error.code === 'invalid_credentials'
+    if (!rejected) throw error
+    await invalidateCoordinatedClientToken(accessToken)
+    return prove((await mint()).accessToken)
+  }
+}
+
+/**
+ * Builds an Atlassian service-account secret for an OAuth 2.0 credential: mints a token with the
+ * client ID and secret, proves it against the product's identity endpoint exactly as a scoped
+ * API token is proven, and stores the client credentials so execution re-mints.
+ */
+async function buildAtlassianClientCredentialSecret(
+  fields: ServiceAccountSecretFields
+): Promise<ServiceAccountSecretResult> {
+  const clientId = fields.clientId?.trim()
+  const clientSecret = fields.clientSecret?.trim()
+  const domain = fields.domain?.trim()
+  if (!clientId || !clientSecret || !domain) {
+    throw new ServiceAccountSecretError(
+      'clientId, clientSecret, and domain are required for Atlassian OAuth 2.0 credentials'
+    )
+  }
+  const product = fields.atlassianProduct ?? 'jira'
+  const normalizedDomain = normalizeAtlassianDomain(domain)
+  const validation = await proveMintedToken(
+    () => mintAtlassianServiceAccountToken(clientId, clientSecret),
+    (accessToken) => validateAtlassianServiceAccount(accessToken, normalizedDomain, product)
+  )
+  const principal: ServiceAccountPrincipal = {
+    kind: 'user',
+    id: validation.accountId,
+    ...(validation.emailAddress ? { label: validation.emailAddress } : {}),
+  }
+  const blob = JSON.stringify({
+    type: ATLASSIAN_SERVICE_ACCOUNT_SECRET_TYPE,
+    authMethod: CLIENT_CREDENTIALS_AUTH_METHOD,
+    clientId,
+    clientSecret,
+    domain: normalizedDomain,
+    cloudId: validation.cloudId,
+    atlassianProduct: product,
+    atlassianAccountId: validation.accountId,
+    metadata: serviceAccountPrincipalMetadata(principal),
+  })
+  const { encrypted } = await encryptSecret(blob)
+  return {
+    providerId: ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
+    encryptedServiceAccountKey: encrypted,
+    displayName: validation.displayName,
+    auditMetadata: {
+      atlassianDomain: normalizedDomain,
+      atlassianCloudId: validation.cloudId,
+      ...serviceAccountPrincipalMetadata(principal),
+    },
+    principal,
+  }
+}
+
+/**
  * Builds a custom Slack bot secret. The workspace/team identity is derived via
  * `auth.test` and never trusted from the client.
  */
@@ -191,6 +303,14 @@ async function buildSlackCustomBotSecret(
   if (!signingSecret || !botToken) {
     throw new ServiceAccountSecretError(
       'signingSecret and botToken are required for a custom Slack bot credential'
+    )
+  }
+  // Rotation-enabled apps issue `xoxe.`-prefixed access tokens that expire in 12 hours and
+  // `xoxe-` refresh tokens; refreshing needs the app's client ID and secret, which Sim
+  // never holds, so such a token would pass auth.test today and fail every run tomorrow.
+  if (/^\s*xoxe[.-]/.test(botToken)) {
+    throw new ServiceAccountSecretError(
+      'This Slack app has token rotation turned on, so its tokens expire within 12 hours and Sim cannot refresh them. Use the Bot User OAuth Token (xoxb-) of a Slack app with token rotation off.'
     )
   }
   let teamId: string
@@ -274,7 +394,10 @@ async function buildGoogleServiceAccountSecret(
   }
 }
 
-/** A keyless Google Cloud credential: Workload Identity Federation, no stored key. */
+/**
+ * A keyless Google credential: Workload Identity Federation, no stored key,
+ * optionally with domain-wide delegation to one Workspace user.
+ */
 async function buildGoogleWorkloadIdentitySecret(
   serviceAccountJson: string,
   owner: ServiceAccountSecretFields['owner']
@@ -300,6 +423,12 @@ async function buildGoogleWorkloadIdentitySecret(
     auditMetadata: {
       googleClientEmail: result.serviceAccountEmail,
       googleWorkloadIdentityProvider: result.workloadIdentityProvider,
+      ...(result.delegation
+        ? {
+            googleDelegatedUser: result.delegation.user,
+            googleDelegatedServices: result.delegation.services.join(','),
+          }
+        : {}),
       ...serviceAccountPrincipalMetadata(principal),
     },
     principal,
@@ -424,6 +553,37 @@ async function buildOracleDatabaseServiceAccountSecret(
   }
 }
 
+/**
+ * Builds a saved PostgreSQL, MySQL, or SQL Server connection: the submitted
+ * connection JSON is proven with `SELECT 1` and stored encrypted.
+ */
+function databaseConnectionSecretBuilder(
+  providerId: DatabaseConnectionProviderId
+): ServiceAccountSecretBuilder {
+  const { label } = DATABASE_CONNECTION_DESCRIPTORS[providerId]
+  return async (fields) => {
+    if (!fields.serviceAccountJson)
+      throw new ServiceAccountSecretError(`${label} connection configuration is required`)
+    let result
+    try {
+      result = await verifyAndEncryptDatabaseConnection(providerId, fields.serviceAccountJson)
+    } catch (error) {
+      if (!(error instanceof DatabaseConnectionVerificationError)) throw error
+      throw new ServiceAccountSecretError(
+        `Could not verify the ${label} connection. Check the connection details, network access, and database permissions.`
+      )
+    }
+    const principal: ServiceAccountPrincipal = { kind: 'user', id: result.username }
+    return {
+      providerId,
+      encryptedServiceAccountKey: result.encryptedServiceAccountKey,
+      displayName: result.displayName,
+      auditMetadata: serviceAccountPrincipalMetadata(principal),
+      principal,
+    }
+  }
+}
+
 async function buildOciApiKeyServiceAccountSecret(
   fields: ServiceAccountSecretFields
 ): Promise<ServiceAccountSecretResult> {
@@ -469,27 +629,120 @@ async function buildTokenServiceAccountSecret(
       `No validator registered for service-account provider ${providerId}`
     )
   }
-  const apiToken = fields.apiToken?.trim()
-  const domain = fields.domain?.trim()
-  const requiresDomain = descriptor.fields.some((field) => field.id === 'domain')
+  if (
+    descriptor.clientCredentials &&
+    fields.authMethod?.trim() === CLIENT_CREDENTIALS_AUTH_METHOD
+  ) {
+    return buildTokenClientCredentialSecret(descriptor, validator, fields)
+  }
+  const apiToken = descriptor.fields.find((field) => field.id === 'apiToken')?.preserveWhitespace
+    ? fields.apiToken
+    : fields.apiToken?.trim()
+  const domainField = tokenModeField(descriptor, 'domain', TOKEN_AUTH_METHOD)
+  const domain = fields.domain?.trim() || domainField?.defaultValue
+  const requiresDomain = Boolean(
+    domainField && isTokenServiceAccountFieldRequired(domainField, TOKEN_AUTH_METHOD)
+  )
   const providerWorkspaceId = fields.providerWorkspaceId?.trim()
-  const requiresWorkspace = descriptor.fields.some((field) => field.id === 'providerWorkspaceId')
-  if (!apiToken || (requiresDomain && !domain) || (requiresWorkspace && !providerWorkspaceId)) {
-    const required = descriptor.fields.map((field) => field.id).join(' and ')
+  const workspaceField = tokenModeField(descriptor, 'providerWorkspaceId', TOKEN_AUTH_METHOD)
+  const requiresWorkspace = Boolean(
+    workspaceField && isTokenServiceAccountFieldRequired(workspaceField, TOKEN_AUTH_METHOD)
+  )
+  if (
+    !apiToken ||
+    !apiToken.trim() ||
+    (requiresDomain && !domain) ||
+    (requiresWorkspace && !providerWorkspaceId)
+  ) {
+    const requiredFields = descriptor.fields.filter((field) =>
+      isTokenServiceAccountFieldRequired(field, TOKEN_AUTH_METHOD)
+    )
     throw new ServiceAccountSecretError(
-      `${required} ${descriptor.fields.length > 1 ? 'are' : 'is'} required for ${descriptor.serviceLabel} service account credentials`
+      `${requiredFields.map((field) => field.id).join(' and ')} ${requiredFields.length > 1 ? 'are' : 'is'} required for ${descriptor.serviceLabel} service account credentials`
     )
   }
   const validation = await validator({ apiToken, domain, providerWorkspaceId })
+  const storedDomain = validation.normalizedDomain ?? domain
+  const storedWorkspaceId = validation.normalizedWorkspaceId ?? providerWorkspaceId
   const principalMetadata = serviceAccountPrincipalMetadata(validation.principal)
   const blob: TokenServiceAccountSecretBlob = {
     type: TOKEN_SERVICE_ACCOUNT_SECRET_TYPE,
     providerId,
     apiToken,
-    ...(requiresDomain ? { domain: validation.normalizedDomain ?? domain } : {}),
-    ...(requiresWorkspace
-      ? { providerWorkspaceId: validation.normalizedWorkspaceId ?? providerWorkspaceId }
+    ...(domainField && (requiresDomain || storedDomain) ? { domain: storedDomain } : {}),
+    ...(workspaceField && (requiresWorkspace || storedWorkspaceId)
+      ? { providerWorkspaceId: storedWorkspaceId }
       : {}),
+    metadata: { ...validation.storedMetadata, ...principalMetadata },
+  }
+  const { encrypted } = await encryptSecret(JSON.stringify(blob))
+  return {
+    providerId,
+    encryptedServiceAccountKey: encrypted,
+    displayName: validation.displayName,
+    auditMetadata: { ...validation.auditMetadata, ...principalMetadata },
+    principal: validation.principal,
+    ...(validation.expiresAt ? { tokenExpiresAt: validation.expiresAt } : {}),
+  }
+}
+
+/** The descriptor field with this id that the given sign-in mode shows and stores. */
+function tokenModeField(
+  descriptor: TokenServiceAccountDescriptor,
+  id: TokenServiceAccountField['id'],
+  authMethod: TokenServiceAccountAuthMethod
+): TokenServiceAccountField | undefined {
+  return descriptor.fields.find(
+    (field) => field.id === id && tokenFieldBelongsToAuthMethod(field, authMethod)
+  )
+}
+
+/**
+ * Builds a token provider's client-credentials secret: mints a token with the submitted client
+ * ID and secret, proves it with the provider's own token check (the same request the pasted-token
+ * mode verifies with), and stores the client credentials instead of a token so execution re-mints.
+ */
+async function buildTokenClientCredentialSecret(
+  descriptor: TokenServiceAccountDescriptor,
+  validator: TokenServiceAccountValidator,
+  fields: ServiceAccountSecretFields
+): Promise<ServiceAccountSecretResult> {
+  const { providerId } = descriptor
+  const mint = getTokenClientCredentialMinter(providerId)
+  if (!mint) {
+    throw new ServiceAccountSecretError(
+      `No client-credentials grant registered for service-account provider ${providerId}`
+    )
+  }
+  const clientId = fields.clientId?.trim()
+  const clientSecret = fields.clientSecret?.trim()
+  const domainField = tokenModeField(descriptor, 'domain', CLIENT_CREDENTIALS_AUTH_METHOD)
+  const domain = domainField ? fields.domain?.trim() || domainField.defaultValue : undefined
+  const requiresDomain = Boolean(
+    domainField && isTokenServiceAccountFieldRequired(domainField, CLIENT_CREDENTIALS_AUTH_METHOD)
+  )
+  if (!clientId || !clientSecret || (requiresDomain && !domain)) {
+    throw new ServiceAccountSecretError(
+      `clientId, clientSecret${requiresDomain ? ', and domain are' : ' are'} required for ${descriptor.serviceLabel} client credentials`
+    )
+  }
+  const validation = await proveMintedToken(
+    () => mint({ clientId, clientSecret, ...(domain ? { domain } : {}) }),
+    (accessToken) =>
+      validator({
+        apiToken: accessToken,
+        ...(domain ? { domain } : {}),
+        authMethod: CLIENT_CREDENTIALS_AUTH_METHOD,
+      })
+  )
+  const principalMetadata = serviceAccountPrincipalMetadata(validation.principal)
+  const blob: TokenServiceAccountClientCredentialBlob = {
+    type: TOKEN_SERVICE_ACCOUNT_SECRET_TYPE,
+    providerId,
+    authMethod: CLIENT_CREDENTIALS_AUTH_METHOD,
+    clientId,
+    clientSecret,
+    ...(domain ? { domain: validation.normalizedDomain ?? domain } : {}),
     metadata: { ...validation.storedMetadata, ...principalMetadata },
   }
   const { encrypted } = await encryptSecret(JSON.stringify(blob))
@@ -504,9 +757,10 @@ async function buildTokenServiceAccountSecret(
 
 /**
  * Builds a Snowflake secret. A JSON configuration is the keyless mode (no
- * stored secret); otherwise the pasted programmatic access token goes through
- * the token-paste builder exactly as before. Snowflake's own refusals keep the
- * shared validation codes so callers report them like any token check.
+ * stored secret) or the key-pair mode, as its `authType` says; otherwise the
+ * pasted programmatic access token goes through the token-paste builder
+ * exactly as before. Snowflake's own refusals keep the shared validation codes
+ * so callers report them like any token check.
  */
 async function buildSnowflakeServiceAccountSecret(
   fields: ServiceAccountSecretFields
@@ -516,12 +770,12 @@ async function buildSnowflakeServiceAccountSecret(
   }
   if (fields.apiToken) {
     throw new ServiceAccountSecretError(
-      'Send either a programmatic access token or a keyless configuration, not both'
+      'Send either a programmatic access token or a connection configuration, not both'
     )
   }
   if (!fields.owner) throw new ServiceAccountSecretError('Snowflake credential owner is required')
   try {
-    const result = await verifyAndEncryptSnowflakeKeylessCredential(
+    const result = await verifyAndEncryptSnowflakeConnection(
       fields.serviceAccountJson,
       fields.owner
     )
@@ -581,6 +835,7 @@ async function buildClientCredentialAccountSecret(
       : undefined,
     privateKey: usesField('privateKey') ? fields.privateKey?.trim() || undefined : undefined,
     username: usesField('username') ? fields.username?.trim() || undefined : undefined,
+    apiToken: usesField('apiToken') ? fields.apiToken?.trim() || undefined : undefined,
   }
 
   // Requirements are per-auth-method, not per-provider: Salesforce's JWT
@@ -633,6 +888,12 @@ const SERVICE_ACCOUNT_SECRET_BUILDERS: Record<string, ServiceAccountSecretBuilde
   [DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID]: buildDatabricksServiceAccountSecret,
   [MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID]: buildMicrosoftAppServiceAccountSecret,
   [SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID]: buildSnowflakeServiceAccountSecret,
+  ...Object.fromEntries(
+    Object.values(DATABASE_CONNECTION_DESCRIPTORS).map(({ providerId }) => [
+      providerId,
+      databaseConnectionSecretBuilder(providerId),
+    ])
+  ),
 }
 
 /**

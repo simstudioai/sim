@@ -1,5 +1,11 @@
 import { toArray, toRecord } from '@sim/utils/object'
-import { validateOktaDomain, validateSupabaseProjectId } from '@/lib/core/security/input-validation'
+import {
+  normalizeHttpBaseUrl,
+  refuseUnsafeTypedUrl,
+  validateOktaDomain,
+  validateSupabaseProjectId,
+} from '@/lib/core/security/input-validation'
+import { CLIENT_CREDENTIALS_AUTH_METHOD } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   fetchProvider,
   TokenServiceAccountValidationError,
@@ -11,21 +17,27 @@ import type {
 } from '@/lib/credentials/token-service-accounts/server'
 import {
   allowedDomain,
-  normalizeHttpBaseUrl,
   readJsonBody,
-  refuseUnsafeTypedUrl,
   tokenCheckValidator,
 } from '@/lib/credentials/token-service-accounts/validators/http'
+import { githubTokenExpiration, gitlabTokenExpiration } from '@/lib/credentials/vendor-token-expiry'
 import { buildJupyterAuthHeaders, normalizeJupyterServerUrl } from '@/lib/internal/jupyter/protocol'
+import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
+import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
 import { normalizeGitLabHost } from '@/tools/gitlab/utils'
+import { gongAuthorization } from '@/tools/gong/utils'
 import { GRANOLA_API_BASE, granolaHeaders } from '@/tools/granola/utils'
+import { DEFAULT_HEX_HOST, hexApiBase, normalizeHexHost } from '@/tools/hex/utils'
 import { buildJotformHeaders, buildJotformUrl, JOTFORM_REGION_HOSTS } from '@/tools/jotform/utils'
+import { buildKalshiAuthHeaders, buildKalshiUrl } from '@/tools/kalshi/types'
+import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
+import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
 import {
   getLogfireBaseUrl,
   LOGFIRE_READ_TOKEN_INFO_PATH,
@@ -33,11 +45,24 @@ import {
 } from '@/tools/logfire/utils'
 import type { MailgunRegion } from '@/tools/mailgun/types'
 import { getMailgunApiBaseUrl } from '@/tools/mailgun/utils'
-import { getNerdGraphEndpoint, newRelicHeaders } from '@/tools/new_relic/utils'
+import { getNerdGraphEndpoint, NEW_RELIC_REGIONS, newRelicHeaders } from '@/tools/new_relic/utils'
 import { oktaHeaders } from '@/tools/okta/utils'
 import { planeApiUrl, planeHeaders } from '@/tools/plane/utils'
+import {
+  isPlanetScaleTokenPart,
+  PLANETSCALE_API_ORIGIN,
+  planetScaleHeaders,
+} from '@/tools/planetscale/utils'
+import { RAILWAY_GRAPHQL_URL, railwayHeaders } from '@/tools/railway/utils'
+import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
+import { SENTRY_REGIONS } from '@/tools/sentry/utils'
+import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/servicenow/utils'
+import type { CredentialRegions } from '@/tools/shared/credential-regions'
+import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
+import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
+import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
 import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
 
 /**
@@ -51,6 +76,18 @@ import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
 /** Regions for vendors with one US and one EU API host. */
 const US_OR_EU: ReadonlySet<string> = new Set(['us', 'eu'])
 
+/**
+ * The connection fields of a credential whose domain is one of the vendor's fixed regions: only a
+ * listed region is accepted, and the default one is the host the vendor always used.
+ */
+function vendorRegion(regions: CredentialRegions<string>) {
+  return {
+    domain: allowedDomain(regions),
+    defaultDomain: regions.defaultRegion,
+    domainIsFixedChoice: true,
+  }
+}
+
 /** Affinity's whoami endpoint answers 200 for a valid key and 401 otherwise. */
 export const validateAffinityServiceAccount = tokenCheckValidator({
   serviceLabel: 'Affinity',
@@ -60,9 +97,24 @@ export const validateAffinityServiceAccount = tokenCheckValidator({
   }),
 })
 
-/** Listing one AgentMail inbox answers 200 for a valid key and 403 otherwise. */
+/**
+ * The AgentMail 403 codes its docs give for a valid key whose permissions or scope do not
+ * cover the request: https://docs.agentmail.to/knowledge-base/api-403-error
+ */
+const AGENTMAIL_SCOPED_KEY_CODES: ReadonlySet<unknown> = new Set([
+  'missing_permission',
+  'forbidden',
+])
+
+/**
+ * Listing one AgentMail inbox answers 200 for a valid key. A valid key that lacks the
+ * inbox-read permission or is scoped to a pod or inbox gets a 403 coded `missing_permission`
+ * or `forbidden`, and can still run the tools its scope covers. Every other refusal, from
+ * the gateway's bare `{"message":"Forbidden"}` to a suspended account, rejects the key.
+ */
 export const validateAgentMailServiceAccount = tokenCheckValidator({
   serviceLabel: 'AgentMail',
+  provesKey: (errorBody) => AGENTMAIL_SCOPED_KEY_CODES.has(toRecord(errorBody).code),
   request: ({ apiToken }) => ({
     url: 'https://api.agentmail.to/v0/inboxes?limit=1',
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
@@ -120,6 +172,43 @@ export const validateAlgoliaServiceAccount = tokenCheckValidator({
       })
     }
     return true
+  },
+})
+
+/** Printable ASCII without a colon: what an Amplitude API key can be as a Basic username. */
+const AMPLITUDE_API_KEY = /^[\x21-\x39\x3b-\x7e]{1,256}$/
+/** Printable ASCII, so the Basic credential encodes exactly as the tools' `btoa` does. */
+const AMPLITUDE_SECRET_KEY = /^[\x21-\x7e]{1,256}$/
+
+/**
+ * Amplitude's Dashboard REST API lists a project's visible events for the API key and secret key
+ * sent as HTTP Basic credentials, on the region's host the tools build with `getDashboardHost`.
+ * Amplitude answers 403 when either key is invalid (401 is a malformed header), so the check
+ * proves the pair and its region together; it is a read with no billing cost. The region is one of
+ * Amplitude's own hosts, and the API key reaches only the Basic header, never the host or path, so
+ * it is checked with the secret key rather than as an account id that could steer the request.
+ * https://amplitude.com/docs/apis/analytics/dashboard-rest
+ */
+export const validateAmplitudeServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Amplitude',
+  domain: allowedDomain(US_OR_EU),
+  defaultDomain: 'us',
+  domainIsFixedChoice: true,
+  request: ({ apiToken, providerWorkspaceId, domain }) => {
+    const apiKey = (providerWorkspaceId ?? '').trim()
+    if (!AMPLITUDE_API_KEY.test(apiKey) || !AMPLITUDE_SECRET_KEY.test(apiToken)) {
+      throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
+        step: 'verify',
+        reason: 'invalid Amplitude API key or secret key',
+      })
+    }
+    return {
+      url: `${getDashboardHost(domain)}/api/2/events/list`,
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${apiKey}:${apiToken}`).toString('base64')}`,
+        Accept: 'application/json',
+      },
+    }
   },
 })
 
@@ -269,6 +358,41 @@ export const validateBufferServiceAccount = tokenCheckValidator({
   },
 })
 
+/** A CB Insights client ID: printable ASCII, sent only in the authorize request body. */
+const CBINSIGHTS_CLIENT_ID = /^[\x21-\x7e]{1,256}$/
+
+/**
+ * Exchanging the client ID and secret for an access token at `POST /v2/authorize`, the call the
+ * tools make before their first request, proves the pair; a success without a token is not
+ * proof. The token is discarded: the tools mint their own on each run.
+ * https://api-docs.cbinsights.com/portal/docs/CBI-API/Authentication
+ */
+export const validateCbInsightsServiceAccount = tokenCheckValidator({
+  serviceLabel: 'CB Insights',
+  workspaceId: ({ providerWorkspaceId }) => {
+    const clientId = (providerWorkspaceId ?? '').trim()
+    if (!CBINSIGHTS_CLIENT_ID.test(clientId)) throw new Error('invalid client ID')
+    return clientId
+  },
+  errorBodyEchoesToken: true,
+  request: ({ apiToken, providerWorkspaceId = '' }) => ({
+    url: `${CBINSIGHTS_API_BASE}/v2/authorize`,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ clientId: providerWorkspaceId, clientSecret: apiToken }),
+  }),
+  acceptsBody: (body) => {
+    const token = toRecord(body).token
+    if (typeof token !== 'string' || !token) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'CB Insights authorization returned no token',
+      })
+    }
+    return true
+  },
+})
+
 /**
  * Calendly's current-user endpoint answers 200 for a valid token and 401
  * otherwise; a valid token without the `users:read` scope gets a JSON 403.
@@ -376,9 +500,11 @@ export const validateDaytonaServiceAccount = tokenCheckValidator({
 
 /**
  * Listing one session of the organization is the tools' own read on their host and auth: 200
- * proves the key and its access to that organization. Devin answers an unknown key, or a key
- * from another organization, with a problem+json 403, so a 403 rejects. The id must survive
- * URL encoding unchanged, so it can never steer the tools' unencoded path.
+ * proves the key and its access to that organization (it needs `ViewOrgSessions`). Devin
+ * answers an invalid key with 401, and both a key outside the organization and one without the
+ * permission with the same problem+json 403; nothing documented tells those two apart, so a
+ * 403 rejects. The id must survive URL encoding unchanged, so it can never steer the tools'
+ * unencoded path.
  */
 export const validateDevinServiceAccount = tokenCheckValidator({
   serviceLabel: 'Devin',
@@ -607,6 +733,8 @@ export const validateGitHubServiceAccount = tokenCheckValidator({
     }
     return { displayName: `${login.trim()} (GitHub)` }
   },
+  expiresAt: ({ headers }) =>
+    githubTokenExpiration(headers.get('github-authentication-token-expiration')),
 })
 
 /**
@@ -621,8 +749,11 @@ const BITBUCKET_REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,254}\/[A-Za-z0-9_-][A-
  * Reading one repository the token can see is the request Atlassian documents for all
  * three kinds (`GET /2.0/repositories/{workspace}/{repository}` with the `repository`
  * scope): 200 with the repository, 401 for a bad token, 403 without the scope, and 404 for
- * a repository that does not exist or that the token cannot reach.
+ * a repository that does not exist or that the token cannot reach. An Atlassian API token
+ * created for Bitbucket passes the same read, since Bitbucket takes it as a Bearer token
+ * without the account email.
  * https://support.atlassian.com/bitbucket-cloud/docs/using-access-tokens/
+ * https://support.atlassian.com/bitbucket-cloud/docs/using-api-tokens/
  */
 export const validateBitbucketServiceAccount = tokenCheckValidator({
   serviceLabel: 'Bitbucket',
@@ -676,6 +807,38 @@ export const validateGitLabServiceAccount = tokenCheckValidator({
       token.scopes.some((scope) => GITLAB_API_SCOPES.has(String(scope)))
     const name = typeof token.name === 'string' ? token.name.trim() : ''
     return usable && name ? { displayName: name } : usable
+  },
+  expiresAt: ({ body }) => gitlabTokenExpiration(toRecord(body).expires_at),
+})
+
+/**
+ * Listing workspaces is a cheap documented read on the fixed host the tools call, with the same
+ * Basic header the tools send (`gongAuthorization`). Gong documents a 403 ("Access denied") for
+ * this read without telling a bad key from a missing permission, so any refusal rejects. The
+ * access key is the Basic username, so one with a colon is refused unsent, as is a pair the
+ * header cannot encode.
+ */
+export const validateGongServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Gong',
+  workspaceId: ({ providerWorkspaceId }) => {
+    const accessKey = (providerWorkspaceId ?? '').trim()
+    if (!/^[\x21-\x39\x3b-\x7e]+$/.test(accessKey)) throw new Error('invalid access key')
+    return accessKey
+  },
+  request: ({ apiToken, providerWorkspaceId = '' }) => {
+    let authorization: string
+    try {
+      authorization = gongAuthorization(providerWorkspaceId, apiToken)
+    } catch {
+      throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
+        step: 'verify',
+        reason: 'invalid Gong access key secret',
+      })
+    }
+    return {
+      url: 'https://api.gong.io/v2/workspaces',
+      headers: { Authorization: authorization, Accept: 'application/json' },
+    }
   },
 })
 
@@ -735,11 +898,16 @@ export const validateGranolaServiceAccount = tokenCheckValidator({
   }),
 })
 
-/** Hex's list-projects endpoint (the one the Hex tools call) answers 200 for a valid token and 401 otherwise. */
+/**
+ * Hex's list-projects endpoint (the one the Hex tools call) answers 200 for a valid token and 401
+ * otherwise, on the hex.tech host of the token's workspace.
+ */
 export const validateHexServiceAccount = tokenCheckValidator({
   serviceLabel: 'Hex',
-  request: ({ apiToken }) => ({
-    url: 'https://app.hex.tech/api/v1/projects?limit=1',
+  domain: ({ domain }) => normalizeHexHost(domain),
+  defaultDomain: DEFAULT_HEX_HOST,
+  request: ({ apiToken, domain }) => ({
+    url: `${hexApiBase(domain)}/projects?limit=1`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
 })
@@ -852,20 +1020,105 @@ export const validateJupyterServiceAccount = tokenCheckValidator({
   },
 })
 
-/** LangSmith's workspace list answers 200 for a valid API key and 401/403 otherwise. */
+/**
+ * Listing collections (`GET /collections`) is a read every Qdrant key may run (a collection-scoped
+ * key sees a filtered list), sent with the `api-key` header the tools send. The instance URL is
+ * one the user chose, so the check runs through the guarded egress, and an answer without a
+ * collection list (a proxy or login page) is not taken as proof. A self-hosted instance with no
+ * API key configured accepts any key; the credential still binds the instance URL.
+ * https://api.qdrant.tech/api-reference/collections/get-collections
+ */
+export const validateQdrantServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Qdrant',
+  domain: ({ domain }) => normalizeHttpBaseUrl(domain),
+  egress: 'configuredEndpoint',
+  request: ({ apiToken, domain = '' }) => ({
+    url: `${domain}/collections`,
+    headers: { 'api-key': apiToken, Accept: 'application/json' },
+  }),
+  acceptsBody: (body) => {
+    if (!Array.isArray(toRecord(toRecord(body).result).collections)) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'Qdrant returned no collection list',
+      })
+    }
+    return true
+  },
+})
+
+/** The token types a Railway credential names, each read by the query its scope allows. */
+const RAILWAY_TOKEN_TYPES = new Set(['account', 'workspace', 'project'])
+/** A Railway workspace ID, sent only as a GraphQL variable. */
+const RAILWAY_WORKSPACE_ID = /^[A-Za-z0-9-]{1,64}$/
+
+/**
+ * Each Railway token type has its own documented read, because `me` answers only an account
+ * token: an account token reads `me`, a workspace token reads its workspace by ID (the only
+ * workspace it can see), and a project token reads `projectToken` with the Project-Access-Token
+ * header the tools send for it. Railway reports a refused token as a GraphQL error, so only a
+ * body carrying the queried object proves it.
+ * https://docs.railway.com/integrations/api
+ */
+export const validateRailwayServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Railway',
+  domain: allowedDomain(RAILWAY_TOKEN_TYPES),
+  domainIsFixedChoice: true,
+  request: ({ apiToken, domain, providerWorkspaceId = '' }) => {
+    if (domain === 'workspace' && !RAILWAY_WORKSPACE_ID.test(providerWorkspaceId)) {
+      throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
+        step: 'verify',
+        reason: 'a workspace token needs its workspace ID',
+      })
+    }
+    const query =
+      domain === 'project'
+        ? { query: 'query { projectToken { projectId environmentId } }' }
+        : domain === 'workspace'
+          ? {
+              query:
+                'query Workspace($workspaceId: String!) { workspace(workspaceId: $workspaceId) { id } }',
+              variables: { workspaceId: providerWorkspaceId },
+            }
+          : { query: 'query { me { id } }' }
+    return {
+      url: RAILWAY_GRAPHQL_URL,
+      method: 'POST',
+      headers: railwayHeaders(apiToken, domain === 'project' ? 'project' : 'account'),
+      body: JSON.stringify(query),
+    }
+  },
+  acceptsBody: (body) => {
+    const record = toRecord(body)
+    if (toArray(record.errors).length > 0) return false
+    const [queried] = Object.values(toRecord(record.data))
+    return Object.keys(toRecord(queried)).length > 0
+  },
+})
+
+/**
+ * LangSmith's workspace list answers 200 for a valid API key and 401/403 otherwise, in the region
+ * the key's organization lives in; a key from another region is not recognized.
+ */
 export const validateLangsmithServiceAccount = tokenCheckValidator({
   serviceLabel: 'LangSmith',
-  request: ({ apiToken }) => ({
-    url: 'https://api.smith.langchain.com/api/v1/workspaces',
+  ...vendorRegion(LANGSMITH_REGIONS),
+  request: ({ apiToken, domain }) => ({
+    url: `${LANGSMITH_REGIONS.apiBase(domain)}/workspaces`,
     headers: { 'X-Api-Key': apiToken, Accept: 'application/json' },
   }),
 })
 
-/** LaunchDarkly's caller-identity endpoint describes the calling token, so it answers 200 for any valid token and 401 otherwise. */
+/**
+ * LaunchDarkly's caller-identity endpoint describes the calling token, so it answers 200 for any
+ * valid token and 401 otherwise, on the instance (commercial, EU, or federal) the token was
+ * created in.
+ */
 export const validateLaunchdarklyServiceAccount = tokenCheckValidator({
   serviceLabel: 'LaunchDarkly',
-  request: ({ apiToken }) => ({
-    url: 'https://app.launchdarkly.com/api/v2/caller-identity',
+  ...vendorRegion(LAUNCHDARKLY_INSTANCES),
+  request: ({ apiToken, domain }) => ({
+    url: `${LAUNCHDARKLY_INSTANCES.apiBase(domain)}/caller-identity`,
     headers: { Authorization: apiToken, Accept: 'application/json' },
   }),
 })
@@ -976,6 +1229,86 @@ export const validateMailchimpServiceAccount = tokenCheckValidator({
   },
 })
 
+/** A Kalshi API key ID travels as a header value, so only printable ASCII without spaces. */
+const KALSHI_KEY_ID = /^[\x21-\x7e]{1,128}$/
+const KALSHI_BALANCE_PATH = '/portfolio/balance'
+
+/**
+ * Reading the account balance is a free, read-only request signed the way the tools sign every
+ * authenticated call (`buildKalshiAuthHeaders`), so it succeeds only when the signature verifies
+ * against the key ID's registered public key; any refusal rejects the key. A private key that cannot sign
+ * (not PEM, or neither RSA nor Ed25519) is refused before any request.
+ * https://docs.kalshi.com/getting_started/api_keys
+ */
+export const validateKalshiServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Kalshi',
+  workspaceId: ({ providerWorkspaceId }) => {
+    const keyId = (providerWorkspaceId ?? '').trim()
+    if (!KALSHI_KEY_ID.test(keyId)) throw new Error('invalid API key ID')
+    return keyId
+  },
+  request: ({ apiToken, providerWorkspaceId = '' }) => {
+    let headers: Record<string, string>
+    try {
+      headers = buildKalshiAuthHeaders(
+        providerWorkspaceId,
+        apiToken,
+        'GET',
+        new URL(buildKalshiUrl(KALSHI_BALANCE_PATH)).pathname
+      )
+    } catch {
+      throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
+        step: 'verify',
+        reason: 'Kalshi private key cannot sign',
+      })
+    }
+    return {
+      url: buildKalshiUrl(KALSHI_BALANCE_PATH),
+      headers: { ...headers, Accept: 'application/json' },
+    }
+  },
+})
+
+/**
+ * Splunk's `authentication/current-context` returns the user a request authenticates as and
+ * needs no capability, so any valid authentication token, or username and password sent as HTTP
+ * Basic the way the tools send them, reads it; refused credentials answer 401. A username is the
+ * Basic username, so one with a colon is refused unsent. The management URL is one the user
+ * chose, so the check runs through the guarded egress, and an answer without a user context (a
+ * proxy or login page) is not taken as proof.
+ * https://help.splunk.com/en/splunk-enterprise/leverage-rest-apis/rest-api-reference/10.6/access-endpoints/access-endpoint-descriptions
+ */
+export const validateSplunkServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Splunk',
+  domain: ({ domain }) => normalizeHttpBaseUrl(domain),
+  workspaceId: ({ providerWorkspaceId }) => {
+    const username = (providerWorkspaceId ?? '').trim()
+    if (!username) return undefined
+    if (!/^[^:\x00-\x1f\x7f]+$/.test(username)) throw new Error('invalid username')
+    return username
+  },
+  egress: 'configuredEndpoint',
+  request: ({ apiToken, domain = '', providerWorkspaceId }) => ({
+    url: buildSplunkUrl({ baseUrl: domain }, '/authentication/current-context'),
+    headers: buildSplunkHeaders(
+      providerWorkspaceId
+        ? { baseUrl: domain, username: providerWorkspaceId, password: apiToken }
+        : { baseUrl: domain, authToken: apiToken }
+    ),
+  }),
+  acceptsBody: (body) => {
+    const [entry] = toArray(toRecord(body).entry)
+    const username = toRecord(toRecord(entry).content).username
+    if (typeof username !== 'string' || !username.trim()) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'Splunk returned no user context',
+      })
+    }
+    return true
+  },
+})
+
 /**
  * Listing one domain on the region's host answers 200 for a valid account API key and 401
  * ("Invalid private key") otherwise; a key from the other region is refused the same way, so the
@@ -1005,22 +1338,46 @@ export const validateMem0ServiceAccount = tokenCheckValidator({
 })
 
 /**
+ * The NerdGraph error classes New Relic's own Go client retries: NerdGraph failing to
+ * answer, not a verdict on the key.
+ * https://github.com/newrelic/newrelic-client-go/blob/main/internal/http/graphql.go
+ */
+const NERDGRAPH_RETRYABLE_ERROR_CLASSES: ReadonlySet<unknown> = new Set([
+  'TIMEOUT',
+  'INTERNAL_SERVER_ERROR',
+  'SERVER_ERROR',
+])
+
+/**
  * A New Relic User API key is bound to its data center, so it is checked against the
- * NerdGraph host of the region typed with it (`us` or `eu`, stored lower-cased because
- * the tools send anything but `eu` to the US host). An unknown key, or one from the other
- * region, gets 401; NerdGraph can also answer 200 with an `errors` array, so only a
- * resolved user proves the key.
+ * NerdGraph host of the region typed with it (`us`, `eu`, or `jp`, stored lower-cased because
+ * the tools send anything else to the US host). An unknown key, or one from the other
+ * region, gets 401, or a 200 whose `errors` carry `BAD_API_KEY`, so only a resolved user
+ * proves the key. Only an error in a server class means NerdGraph failed to answer.
  */
 export const validateNewRelicServiceAccount = tokenCheckValidator({
   serviceLabel: 'New Relic',
-  domain: allowedDomain(US_OR_EU),
+  domain: allowedDomain(NEW_RELIC_REGIONS),
   request: ({ apiToken, domain }) => ({
-    url: getNerdGraphEndpoint(domain as 'us' | 'eu'),
+    url: getNerdGraphEndpoint(domain),
     method: 'POST',
     headers: { ...newRelicHeaders(apiToken), Accept: 'application/json' },
     body: JSON.stringify({ query: '{ actor { user { id } } }' }),
   }),
-  acceptsBody: (body) => toRecord(toRecord(toRecord(body).data).actor).user != null,
+  acceptsBody: (body) => {
+    const { data, errors } = toRecord(body)
+    if (toRecord(toRecord(data).actor).user != null) return true
+    const failedToAnswer = toArray(errors).some((error) =>
+      NERDGRAPH_RETRYABLE_ERROR_CLASSES.has(toRecord(toRecord(error).extensions).errorClass)
+    )
+    if (failedToAnswer) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'NerdGraph answered with errors and no user',
+      })
+    }
+    return false
+  },
 })
 
 /**
@@ -1130,6 +1487,34 @@ export const validatePlaneServiceAccount = tokenCheckValidator({
   },
 })
 
+/**
+ * Listing the organizations a service token can reach is the read PlanetScale's own docs use, sent
+ * with the `<token id>:<token>` Authorization the tools build (`planetScaleHeaders`). A bad ID or
+ * token gets 401. PlanetScale documents no meaning for a 403 here, so it rejects like any other
+ * refusal. An ID or token the tools' header builder refuses (a colon or whitespace would split
+ * the pair) is refused unsent.
+ */
+export const validatePlanetScaleServiceAccount = tokenCheckValidator({
+  serviceLabel: 'PlanetScale',
+  workspaceId: ({ providerWorkspaceId }) => {
+    const tokenId = (providerWorkspaceId ?? '').trim()
+    if (!isPlanetScaleTokenPart(tokenId)) throw new Error('invalid service token ID')
+    return tokenId
+  },
+  request: ({ apiToken, providerWorkspaceId = '' }) => {
+    let headers: Record<string, string>
+    try {
+      headers = planetScaleHeaders({ serviceTokenId: providerWorkspaceId, serviceToken: apiToken })
+    } catch {
+      throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
+        step: 'verify',
+        reason: 'invalid PlanetScale service token',
+      })
+    }
+    return { url: `${PLANETSCALE_API_ORIGIN}/v1/organizations`, headers }
+  },
+})
+
 /** Profound's organization categories endpoint answers 200 for a valid key and 401 otherwise. */
 export const validateProfoundServiceAccount = tokenCheckValidator({
   serviceLabel: 'Profound',
@@ -1230,11 +1615,16 @@ export const validateRootlyServiceAccount = tokenCheckValidator({
   }),
 })
 
-/** SendGrid's scopes endpoint lists the scopes of the key that calls it, so any valid key gets 200 and a bad one 401. */
+/**
+ * SendGrid's scopes endpoint lists the scopes of the key that calls it, so any valid key gets 200
+ * and a bad one 401. SendGrid serves it on both the global host and the EU host of regional
+ * subusers: https://www.twilio.com/docs/sendgrid/api-reference/api-key-permissions/retrieve-a-list-of-scopes-for-which-this-user-has-access
+ */
 export const validateSendGridServiceAccount = tokenCheckValidator({
   serviceLabel: 'SendGrid',
-  request: ({ apiToken }) => ({
-    url: 'https://api.sendgrid.com/v3/scopes',
+  ...vendorRegion(SENDGRID_REGIONS),
+  request: ({ apiToken, domain }) => ({
+    url: `${SENDGRID_REGIONS.apiBase(domain)}/scopes`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
 })
@@ -1242,15 +1632,77 @@ export const validateSendGridServiceAccount = tokenCheckValidator({
 /**
  * Listing the token's Sentry organizations answers 200 for a valid token and 401 for a bad one;
  * a token without `org:read` (an organization token, or a narrowly scoped one) gets Sentry's JSON
- * 403.
+ * 403. The list is per region, so it is read on the host of the region the token's organization
+ * stores its data in: https://docs.sentry.io/api/users/list-your-organizations/
  */
 export const validateSentryServiceAccount = tokenCheckValidator({
   serviceLabel: 'Sentry',
   forbiddenMeansScoped: true,
-  request: ({ apiToken }) => ({
-    url: 'https://sentry.io/api/0/organizations/',
+  ...vendorRegion(SENTRY_REGIONS),
+  request: ({ apiToken, domain }) => ({
+    url: `${SENTRY_REGIONS.apiBase(domain)}/organizations/`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/**
+ * A typed ServiceNow instance reduced to the https origin the tools build `/api/now/...` paths on:
+ * a bare host is taken as https and a pasted console path or query is dropped. Like a self-managed
+ * GitLab host, any public https host is allowed (instances on `service-now.com`, custom instance
+ * URLs, and self-hosted instances, matching what the earlier block accepted); the
+ * `configuredEndpoint` egress check refuses private and loopback addresses, and the saved password
+ * only ever goes to the host stored with it.
+ */
+export function normalizeServiceNowInstanceUrl(raw: string | undefined): string {
+  const typed = refuseUnsafeTypedUrl(raw)
+  const url = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`)
+  if (url.protocol !== 'https:') throw new Error('https only')
+  return url.origin
+}
+
+/**
+ * Reading one user id from the Table API is a cheap documented read with the Basic
+ * `username:password` the tools send, on the instance it was typed with. ServiceNow answers bad
+ * credentials with 401 and a request its ACLs refuse with a JSON 403, which still proves the
+ * login. The username is the Basic username, so one with a colon is refused unsent. Only a
+ * Table API `result` list proves the login: a hibernating instance answers 200 with a page.
+ * A token an OAuth client minted is proven with the same read as a bearer token, the way the
+ * tools send it, and has no username.
+ */
+export const validateServiceNowServiceAccount = tokenCheckValidator({
+  serviceLabel: 'ServiceNow',
+  domain: ({ domain }) => normalizeServiceNowInstanceUrl(domain),
+  workspaceId: ({ providerWorkspaceId, authMethod }) => {
+    if (authMethod === CLIENT_CREDENTIALS_AUTH_METHOD) return undefined
+    const username = (providerWorkspaceId ?? '').trim()
+    if (!/^[^:\x00-\x1f\x7f]+$/.test(username)) throw new Error('invalid username')
+    return username
+  },
+  egress: 'configuredEndpoint',
+  forbiddenMeansScoped: true,
+  request: ({ apiToken, domain, providerWorkspaceId = '', authMethod }) => ({
+    url: `${domain}/api/now/table/sys_user?sysparm_limit=1&sysparm_fields=sys_id`,
+    headers: {
+      Authorization: serviceNowAuthorization({
+        username: providerWorkspaceId,
+        password: apiToken,
+        accessToken: apiToken,
+        ...(authMethod === CLIENT_CREDENTIALS_AUTH_METHOD
+          ? { authStyle: SERVICENOW_BEARER_AUTH_STYLE }
+          : {}),
+      }),
+      Accept: 'application/json',
+    },
+  }),
+  acceptsBody: (body) => {
+    if (!Array.isArray(toRecord(body).result)) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'ServiceNow returned an unexpected table read',
+      })
+    }
+    return true
+  },
 })
 
 /** Similarweb's capabilities endpoint costs no data credits and answers 200 only for a valid key. */
@@ -1290,13 +1742,15 @@ export const validateSportmonksServiceAccount = tokenCheckValidator({
 })
 
 /**
- * Square's list-locations read answers 200 for a valid production access token and 401 for a bad
- * one; a token without the merchant-profile scope gets 403.
+ * Square's list-locations read answers 200 for a valid access token and 401 for a bad one, in the
+ * environment (production or sandbox) that issued it; a token without the merchant-profile scope
+ * gets 403.
  */
 export const validateSquareServiceAccount = tokenCheckValidator({
   serviceLabel: 'Square',
-  request: ({ apiToken }) => ({
-    url: 'https://connect.squareup.com/v2/locations',
+  ...vendorRegion(SQUARE_ENVIRONMENTS),
+  request: ({ apiToken, domain }) => ({
+    url: `${SQUARE_ENVIRONMENTS.apiBase(domain)}/v2/locations`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
   forbiddenMeansScoped: true,
@@ -1425,9 +1879,14 @@ export const validateTriggerDevServiceAccount = tokenCheckValidator({
 const TWILIO_ACCOUNT_SID = /^AC[0-9a-f]{32}$/
 
 /**
- * Fetching the account resource with the SID and auth token as Basic auth (the tools' scheme)
- * answers 200 for a matching pair and 401 (code 20003) for a wrong token, an unknown SID, or a SID
- * the token doesn't belong to. The SID is checked first so it can never rewrite the path.
+ * The credential holds the account SID plus either its auth token or an API key pair
+ * (`SKxxx:secret`, sent as Twilio's Basic username and password for a key). An auth token fetches
+ * the account resource (the tools' scheme, `accountSid:authToken`): 200 for a matching pair, 401
+ * (code 20003) for a wrong token, an unknown SID, or a SID the token doesn't belong to. A Standard
+ * API key may not read the Accounts resource, so a key lists one of the account's phone numbers
+ * instead; Twilio refuses that read for a wrong secret or a key of another account. The SID is
+ * checked first so it can never rewrite the path, and a value with a colon that isn't a key pair
+ * is refused unsent.
  */
 export const validateTwilioServiceAccount = tokenCheckValidator({
   serviceLabel: 'Twilio',
@@ -1436,13 +1895,23 @@ export const validateTwilioServiceAccount = tokenCheckValidator({
     if (!TWILIO_ACCOUNT_SID.test(accountSid)) throw new Error('invalid Account SID')
     return accountSid
   },
-  request: ({ apiToken, providerWorkspaceId }) => ({
-    url: `https://api.twilio.com/2010-04-01/Accounts/${providerWorkspaceId}.json`,
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${providerWorkspaceId}:${apiToken}`).toString('base64')}`,
-      Accept: 'application/json',
-    },
-  }),
+  request: ({ apiToken, providerWorkspaceId = '' }) => {
+    const apiKey = isTwilioApiKeyPair(apiToken)
+    if (!apiKey && apiToken.includes(':')) {
+      throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
+        step: 'verify',
+        reason: 'neither an auth token nor an API key pair',
+      })
+    }
+    const account = `https://api.twilio.com/2010-04-01/Accounts/${providerWorkspaceId}`
+    return {
+      url: apiKey ? `${account}/IncomingPhoneNumbers.json?PageSize=1` : `${account}.json`,
+      headers: {
+        Authorization: twilioAuthorization(providerWorkspaceId, apiToken),
+        Accept: 'application/json',
+      },
+    }
+  },
 })
 
 /**

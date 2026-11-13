@@ -25,6 +25,8 @@ export interface ClientCredentialAccountSecretBlob {
   authMethod?: string
   privateKey?: string
   username?: string
+  /** Present only on a Zendesk API-token credential. */
+  apiToken?: string
   metadata?: Record<string, string>
 }
 

@@ -4,6 +4,7 @@ import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
 import { Modal } from '@sim/emcn/modal'
+import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import {
   type ResourceScope,
   type ServiceAccountFormField,
@@ -24,9 +25,10 @@ interface GoogleServiceAccountModalProps {
 
 /**
  * Adds a Google service account from its JSON key, pasted or chosen as a `.json` file, or for a
- * Google Cloud service keyless through Workload Identity Federation, chosen in the Authentication
- * select. The display name fills in from the key's `client_email` until the user types one, and the
- * key is checked against the server's schema before it is sent.
+ * Google Cloud service or a delegable Workspace service keyless through Workload Identity
+ * Federation, chosen in the Authentication select. The display name fills in from the key's
+ * `client_email` until the user types one, and the key is checked against the server's schema
+ * before it is sent.
  */
 export function GoogleServiceAccountModal({
   open,
@@ -112,9 +114,10 @@ interface ServiceAccountFormFieldsProps {
 }
 
 /**
- * A service-account setup form's fields: a choice as a select, a value Sim issues as a copy field
- * (multiline as a read-only text area), a secret masked, and every other value as text. The shared
- * key form renders its fields with it too; it lives here so the dialogs add no module of their own.
+ * A service-account setup form's fields: a choice as a select (several choices as a multi-select),
+ * a value Sim issues as a copy field (multiline as a read-only text area), a secret masked, and
+ * every other value as text. The shared key form renders its fields with it too; it lives here so
+ * the dialogs add no module of their own.
  */
 export function ServiceAccountFormFields({ fields, onChange }: ServiceAccountFormFieldsProps) {
   return (
@@ -133,13 +136,25 @@ export function ServiceAccountFormFields({ fields, onChange }: ServiceAccountFor
           ) : (
             <CopyField key={field.id} label={field.label} value={field.value} />
           )
+        ) : field.options && field.multiple ? (
+          <MultiSelect
+            key={field.id}
+            label={field.label}
+            options={field.options}
+            value={field.value ? field.value.split(',') : []}
+            onValueChange={(value) => onChange(field.id, value.join(','))}
+            placeholder={field.placeholder}
+            searchLabel={field.multiple.searchLabel}
+            error={field.error}
+          />
         ) : field.options ? (
           <SelectField
             key={field.id}
             label={field.label}
-            value={field.value}
+            value={field.value || undefined}
             onValueChange={(value) => onChange(field.id, value)}
             options={field.options}
+            placeholder={field.placeholder}
             error={field.error}
             optional={!field.required}
           />

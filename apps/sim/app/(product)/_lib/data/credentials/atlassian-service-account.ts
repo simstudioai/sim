@@ -3,6 +3,7 @@ import { createLogger } from '@sim/logger'
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { AtlassianProduct } from '@/lib/api/contracts/credentials'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
+import { CLIENT_CREDENTIALS_AUTH_METHOD } from '@/lib/credentials/token-service-accounts/descriptors'
 import { getServiceAccountCoverageSentence } from '@/lib/integrations/credential-display'
 import { ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth'
 import { useCreateScopedCredential } from '@/hooks/queries/scoped-credentials'
@@ -26,6 +27,14 @@ const ATLASSIAN_COVERAGE_HINT =
 const CONFLUENCE_TOKEN_HINT =
   'Use a service-account token with Confluence access. Required scopes are listed in the setup guide.'
 
+/** How the service account signs in: a scoped API token, or an OAuth 2.0 credential's client credentials. */
+type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
+
+const AUTH_METHOD_OPTIONS: readonly { value: AtlassianAuthMethod; label: string }[] = [
+  { value: 'api_token', label: 'Scoped API token' },
+  { value: CLIENT_CREDENTIALS_AUTH_METHOD, label: 'OAuth 2.0 credential (client credentials)' },
+]
+
 /** The Atlassian service-account route's `error.code` values, in the terms the user can act on. */
 const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
@@ -35,6 +44,14 @@ const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   duplicate_display_name: 'A credential with that name already exists in this workspace.',
   atlassian_unavailable:
     "We couldn't reach Atlassian to verify these credentials. Try again in a moment.",
+  provider_unavailable:
+    "We couldn't reach Atlassian to verify these credentials. Try again in a moment.",
+}
+
+/** Copy that differs when the service account signs in with an OAuth 2.0 credential. */
+const ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES: Record<string, string> = {
+  invalid_credentials:
+    "We couldn't authenticate with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.",
 }
 
 const FALLBACK_ERROR_MESSAGE = "We couldn't add this service account. Try again in a moment."
@@ -46,22 +63,30 @@ function normalizeAtlassianDomain(raw: string): string {
     .replace(/\/+$/, '')
 }
 
-function messageForAtlassianError(error: unknown): string {
-  if (isApiClientError(error) && error.code && ATLASSIAN_ERROR_MESSAGES[error.code]) {
-    return ATLASSIAN_ERROR_MESSAGES[error.code]
-  }
-  return FALLBACK_ERROR_MESSAGE
+function messageForAtlassianError(error: unknown, authMethod: AtlassianAuthMethod): string {
+  if (!isApiClientError(error) || !error.code) return FALLBACK_ERROR_MESSAGE
+  const clientMessage =
+    authMethod === CLIENT_CREDENTIALS_AUTH_METHOD
+      ? ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES[error.code]
+      : undefined
+  return clientMessage ?? ATLASSIAN_ERROR_MESSAGES[error.code] ?? FALLBACK_ERROR_MESSAGE
 }
 
 interface AtlassianServiceAccountDraft {
+  authMethod: AtlassianAuthMethod
   apiToken: string
+  clientId: string
+  clientSecret: string
   domain: string
   displayName: string
   description: string
 }
 
 const EMPTY_DRAFT: AtlassianServiceAccountDraft = {
+  authMethod: 'api_token',
   apiToken: '',
+  clientId: '',
+  clientSecret: '',
   domain: '',
   displayName: '',
   description: '',
@@ -79,10 +104,12 @@ interface UseAtlassianServiceAccountOptions {
 }
 
 /**
- * Adds an Atlassian service account from an API token and site domain. The domain is normalized
- * (scheme and trailing slashes dropped) and warned about when it does not look like an Atlassian
- * site; the server verifies the token against that site, and `submit` rejects with the route's
- * `error.code` in readable terms. Each opening starts from an empty draft.
+ * Adds an Atlassian service account from a site domain and either a scoped API token or an OAuth
+ * 2.0 credential's client ID and secret (`authMethod: 'client_credentials'`), which Sim exchanges
+ * for short-lived tokens. The domain is normalized (scheme and trailing slashes dropped) and warned
+ * about when it does not look like an Atlassian site; the server verifies the sign-in against that
+ * site, and `submit` rejects with the route's `error.code` in readable terms. Each opening starts
+ * from an empty draft on the API token.
  */
 export function useAtlassianServiceAccount({
   open,
@@ -100,25 +127,40 @@ export function useAtlassianServiceAccount({
     if (open) setDraft(EMPTY_DRAFT)
   }
 
-  const setField = (field: keyof AtlassianServiceAccountDraft, value: string) =>
-    setDraft((current) => ({ ...current, [field]: value }))
+  const setField = (
+    field: Exclude<keyof AtlassianServiceAccountDraft, 'authMethod'>,
+    value: string
+  ) => setDraft((current) => ({ ...current, [field]: value }))
 
+  const usesClientCredentials = draft.authMethod === CLIENT_CREDENTIALS_AUTH_METHOD
   const trimmedToken = draft.apiToken.trim()
   const normalizedDomain = normalizeAtlassianDomain(draft.domain)
   const showDomainHint =
     normalizedDomain.length > 0 && !ATLASSIAN_DOMAIN_HINT_REGEX.test(normalizedDomain)
   const isPending = createCredential.isPending
-  const confirmDisabled = !trimmedToken || !normalizedDomain || isPending
+  const confirmDisabled =
+    (usesClientCredentials
+      ? !draft.clientId.trim() || !draft.clientSecret.trim()
+      : !trimmedToken) ||
+    !normalizedDomain ||
+    isPending
 
   const submit = async () => {
     if (confirmDisabled) return false
+    const secretFields = usesClientCredentials
+      ? {
+          authMethod: CLIENT_CREDENTIALS_AUTH_METHOD,
+          clientId: draft.clientId.trim(),
+          clientSecret: draft.clientSecret.trim(),
+          domain: normalizedDomain,
+        }
+      : { apiToken: trimmedToken, domain: normalizedDomain }
     try {
       const created = await createCredential.mutateAsync({
         ...resourceScopeFields(scope),
         type: 'service_account',
         providerId: ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
-        apiToken: trimmedToken,
-        domain: normalizedDomain,
+        ...secretFields,
         atlassianProduct,
         displayName: draft.displayName.trim() || undefined,
         description: draft.description.trim() || undefined,
@@ -127,15 +169,24 @@ export function useAtlassianServiceAccount({
       return undefined
     } catch (error) {
       logger.error('Failed to add Atlassian service account credential', error)
-      throw new Error(messageForAtlassianError(error))
+      throw new Error(messageForAtlassianError(error, draft.authMethod))
     }
   }
 
   return {
+    authMethod: draft.authMethod,
+    authMethodOptions: AUTH_METHOD_OPTIONS,
+    setAuthMethod: (authMethod: AtlassianAuthMethod) =>
+      setDraft((current) => ({ ...current, authMethod })),
+    usesClientCredentials,
     apiToken: draft.apiToken,
     setApiToken: (value: string) => setField('apiToken', value),
     apiTokenHint:
       atlassianProduct === 'confluence' ? CONFLUENCE_TOKEN_HINT : ATLASSIAN_COVERAGE_HINT,
+    clientId: draft.clientId,
+    setClientId: (value: string) => setField('clientId', value),
+    clientSecret: draft.clientSecret,
+    setClientSecret: (value: string) => setField('clientSecret', value),
     domain: draft.domain,
     setDomain: (value: string) => setField('domain', value),
     domainError: showDomainHint

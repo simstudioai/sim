@@ -888,7 +888,7 @@
       ]
     },
     {
-      "type": "amplitude",
+      "type": "amplitude_v2",
       "name": "Amplitude",
       "description": "Track events and query analytics from Amplitude",
       "category": "tools",
@@ -1436,6 +1436,7 @@
         { "id": "microsoft_ad_update_group", "label": "Update Azure AD Group" },
         { "id": "microsoft_ad_delete_group", "label": "Delete Azure AD Group" },
         { "id": "microsoft_ad_list_group_members", "label": "List Azure AD Group Members" },
+        { "id": "microsoft_ad_list_user_memberships", "label": "List Azure AD User Memberships" },
         { "id": "microsoft_ad_add_group_member", "label": "Add Azure AD Group Member" },
         { "id": "microsoft_ad_remove_group_member", "label": "Remove Azure AD Group Member" },
         { "id": "microsoft_ad_assign_license", "label": "Assign Microsoft Entra ID License" },
@@ -1512,7 +1513,7 @@
       ]
     },
     {
-      "type": "azure_data_explorer",
+      "type": "azure_data_explorer_v2",
       "name": "Azure Data Explorer",
       "description": "Query and manage Azure Data Explorer (Kusto) clusters with KQL",
       "category": "tools",
@@ -1854,7 +1855,7 @@
       ]
     },
     {
-      "type": "cbinsights",
+      "type": "cbinsights_v2",
       "name": "CB Insights",
       "description": "Research private markets — firmographics, funding, and predictive scores",
       "category": "tools",
@@ -2675,7 +2676,7 @@
       ]
     },
     {
-      "type": "crowdstrike",
+      "type": "crowdstrike_v2",
       "name": "CrowdStrike",
       "description": "Investigate and respond to CrowdStrike Falcon alerts, hosts, IOCs, and vulnerabilities",
       "category": "tools",
@@ -2870,7 +2871,7 @@
       ]
     },
     {
-      "type": "datadog",
+      "type": "datadog_v2",
       "name": "Datadog",
       "description": "Monitor infrastructure, applications, and logs with Datadog",
       "category": "tools",
@@ -3840,11 +3841,21 @@
         { "id": "gmail_delete_v2", "label": "Gmail Delete" },
         { "id": "gmail_add_label_v2", "label": "Gmail Add Label" },
         { "id": "gmail_remove_label_v2", "label": "Gmail Remove Label" },
-        { "id": "gmail_list_labels_v2", "label": "Gmail List Labels" }
+        { "id": "gmail_list_labels_v2", "label": "Gmail List Labels" },
+        { "id": "gmail_create_label_v2", "label": "Gmail Create Label" },
+        { "id": "gmail_update_label_v2", "label": "Gmail Update Label" },
+        { "id": "gmail_delete_label_v2", "label": "Gmail Delete Label" },
+        { "id": "gmail_list_drafts_v2", "label": "Gmail List Drafts" },
+        { "id": "gmail_get_draft_v2", "label": "Gmail Get Draft" },
+        { "id": "gmail_delete_draft_v2", "label": "Gmail Delete Draft" },
+        { "id": "gmail_list_threads_v2", "label": "Gmail List Threads" },
+        { "id": "gmail_get_thread_v2", "label": "Gmail Get Thread" },
+        { "id": "gmail_trash_thread_v2", "label": "Gmail Trash Thread" },
+        { "id": "gmail_untrash_thread_v2", "label": "Gmail Untrash Thread" }
       ]
     },
     {
-      "type": "gong",
+      "type": "gong_v2",
       "name": "Gong",
       "description": "Read Gong data, upload calls, assign or unassign flow prospects, and request data erasure",
       "category": "tools",
@@ -5251,7 +5262,7 @@
       ]
     },
     {
-      "type": "kalshi_v2",
+      "type": "kalshi_v3",
       "name": "Kalshi",
       "description": "Access prediction markets and trade on Kalshi",
       "category": "tools",
@@ -6144,7 +6155,7 @@
       ]
     },
     {
-      "type": "mssql",
+      "type": "mssql_v2",
       "name": "Microsoft SQL Server",
       "description": "Connect to Microsoft SQL Server database",
       "category": "tools",
@@ -6345,7 +6356,7 @@
       ]
     },
     {
-      "type": "mysql",
+      "type": "mysql_v2",
       "name": "MySQL",
       "description": "Connect to MySQL database",
       "category": "tools",
@@ -7208,7 +7219,7 @@
       ]
     },
     {
-      "type": "planetscale",
+      "type": "planetscale_v2",
       "name": "PlanetScale",
       "description": "Manage PlanetScale databases, branches, backups, and deploy requests",
       "category": "tools",
@@ -7266,7 +7277,7 @@
       ]
     },
     {
-      "type": "postgresql",
+      "type": "postgresql_v2",
       "name": "PostgreSQL",
       "description": "Connect to PostgreSQL database",
       "category": "tools",
@@ -7422,7 +7433,7 @@
       "tools": [{ "id": "pulse_parser_v2", "label": "Pulse Document Parser" }]
     },
     {
-      "type": "qdrant",
+      "type": "qdrant_v2",
       "name": "Qdrant",
       "description": "Use Qdrant vector database",
       "category": "tools",
@@ -7587,7 +7598,7 @@
       ]
     },
     {
-      "type": "railway",
+      "type": "railway_v2",
       "name": "Railway",
       "description": "Manage Railway projects, services, deployments, and variables",
       "category": "tools",
@@ -8133,7 +8144,7 @@
       ]
     },
     {
-      "type": "sailpoint",
+      "type": "sailpoint_v2",
       "name": "SailPoint",
       "description": "Govern identities and access in SailPoint Identity Security Cloud",
       "category": "tools",
@@ -8605,7 +8616,7 @@
       "tools": [{ "id": "serper_search", "label": "Web Search" }]
     },
     {
-      "type": "servicenow_v2",
+      "type": "servicenow_v3",
       "name": "ServiceNow",
       "description": "Create, read, update, and delete ServiceNow records",
       "category": "tools",
@@ -9020,7 +9031,7 @@
       ]
     },
     {
-      "type": "splunk",
+      "type": "splunk_v2",
       "name": "Splunk",
       "description": "Run SPL searches and manage saved searches and alerts in Splunk",
       "category": "tools",
@@ -10487,7 +10498,7 @@
       ]
     },
     {
-      "type": "zendesk",
+      "type": "zendesk_v2",
       "name": "Zendesk",
       "description": "Manage support tickets, users, and organizations in Zendesk",
       "category": "tools",
@@ -10620,7 +10631,7 @@
       ]
     },
     {
-      "type": "zoominfo",
+      "type": "zoominfo_v2",
       "name": "ZoomInfo",
       "description": "Search and enrich B2B company and contact data with ZoomInfo.",
       "category": "tools",

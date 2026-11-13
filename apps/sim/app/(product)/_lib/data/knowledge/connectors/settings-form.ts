@@ -13,6 +13,7 @@ import {
   isConnectorFieldRequired,
 } from '@/lib/knowledge/connectors/access-fields'
 import { isContentEngineAccessMode } from '@/lib/knowledge/connectors/access-modes'
+import { CREDENTIAL_REMOVED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
 import { getProviderIdFromServiceId, type OAuthProvider } from '@/lib/oauth'
 import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
 import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
@@ -22,7 +23,11 @@ import {
   useConnectorScope,
 } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 import { connectorServiceAccount } from '@/app/(product)/_lib/data/knowledge/connectors/service-account'
-import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
+import {
+  getConnectorCredentialService,
+  isConnectorCredentialTypeAllowed,
+  isConnectorFieldForAuth,
+} from '@/connectors/auth'
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField } from '@/connectors/types'
@@ -206,6 +211,18 @@ export function useConnectorSettingsForm({
     initialSelectionLabels,
   })
 
+  /**
+   * A key connector that syncs with its saved credential, or did until the credential was
+   * removed: its credential stays replaceable here, and its key-only settings do not apply.
+   */
+  const savedCredentialConfig =
+    connectorConfig?.auth.mode === 'apiKey' ? connectorConfig.auth.savedCredential : undefined
+  const usesSavedCredential =
+    Boolean(savedCredentialConfig) &&
+    (Boolean(connector.credentialId) || connector.lastSyncError === CREDENTIAL_REMOVED_SYNC_ERROR)
+  const isAuthFieldVisible = (field: ConnectorConfigField) =>
+    config.isFieldVisible(field) && isConnectorFieldForAuth(field, !usesSavedCredential)
+
   const { scope, canAdmin, memberAccessAvailable, mirroredAccessAvailable, hasMaxAccess } =
     useConnectorScope(workspaceId)
   const updateConnector = useUpdateConnector()
@@ -247,10 +264,11 @@ export function useConnectorSettingsForm({
   const isContentCredentialChange = accessDirty && !accessModeChanged
   /** Credential selection, for a mode change and for an administrator recovering a credential. */
   const needsWorkspaceCredential =
-    connectorConfig?.auth.mode === 'oauth' &&
-    isContentEngineAccessMode(accessMode) &&
-    (storedMode === 'members' ||
-      !isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, 'oauth'))
+    usesSavedCredential ||
+    (connectorConfig?.auth.mode === 'oauth' &&
+      isContentEngineAccessMode(accessMode) &&
+      (storedMode === 'members' ||
+        !isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, 'oauth')))
   const missingAdminField =
     accessDirty && accessMode === 'admin' && connectorConfig
       ? connectorConfig.configFields.find((field) => {
@@ -283,7 +301,7 @@ export function useConnectorSettingsForm({
     connectorConfig?.configFields.every(
       (field) =>
         !isConnectorFieldRequired(field, connectorConfig, storedMode) ||
-        !config.isFieldVisible(field) ||
+        !isAuthFieldVisible(field) ||
         hiddenCapFieldIds.has(field.id) ||
         config.isFieldPopulated(field)
     )
@@ -302,10 +320,12 @@ export function useConnectorSettingsForm({
         !hiddenCapFieldIds.has(key) && !valuesEqual(connector.sourceConfig[key], value)
     )
 
-  const providerId =
-    connectorConfig?.auth.mode === 'oauth'
-      ? (getProviderIdFromServiceId(connectorConfig.auth.provider) as OAuthProvider)
-      : null
+  const credentialServiceId = connectorConfig
+    ? getConnectorCredentialService(connectorConfig.auth)
+    : undefined
+  const providerId = credentialServiceId
+    ? (getProviderIdFromServiceId(credentialServiceId) as OAuthProvider)
+    : null
   const syncsPerMember = accessMode === 'members'
   const requiresServiceAccount = Boolean(
     connectorConfig && !isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, 'oauth')
@@ -315,7 +335,7 @@ export function useConnectorSettingsForm({
       ? connectorServiceAccount({
           connectorConfig,
           providerId,
-          offered: isSearchIndex || requiresServiceAccount,
+          offered: isSearchIndex || requiresServiceAccount || Boolean(savedCredentialConfig),
           docsUrl,
         })
       : null
@@ -444,7 +464,7 @@ export function useConnectorSettingsForm({
     scope,
     canAdmin,
     hasMaxAccess,
-    config,
+    config: { ...config, isFieldVisible: isAuthFieldVisible },
     hiddenCapFieldIds,
     isOptionalSetupField,
     showMore,

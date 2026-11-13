@@ -238,7 +238,7 @@
     "@base-ui/react": "1.9.0",
     "@floating-ui/dom": "1.7.6",
     "@sim/utils": "workspace:*",
-    "@tanstack/react-virtual": "3.13.24",
+    "@tanstack/react-virtual": "3.14.26",
     "clsx": "^2.1.1",
     "tailwind-merge": "3.7.0",
     "d3-shape": "3.2.0"

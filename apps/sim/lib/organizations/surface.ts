@@ -43,6 +43,7 @@ interface OrganizationSurfaceViewer {
   canConnectSearchIntegrations: boolean
   canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
+  canUseComputerUse: boolean
 }
 
 /**
@@ -130,6 +131,7 @@ async function resolveOrganizationSurfaceGate(
       canUseSearchMcp:
         !capabilityDeniedBy('personal_api_key.use', config) &&
         !capabilityDeniedBy('oauth_apps.use', config),
+      canUseComputerUse: !capabilityDeniedBy('computer_use.use', config),
     },
     connectedAccountsAvailable,
     ...projectOrganizationChatAccess({ config, searchAccess }),

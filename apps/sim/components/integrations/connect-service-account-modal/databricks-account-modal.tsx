@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn-legacy'
 import {
   KeylessTrustFields,
-  keylessSubjectFields,
+  keylessConfigFields,
   useKeylessSetup,
   useSavedConnectionSubmit,
 } from '@/components/integrations/connect-service-account-modal/keyless-connection'
@@ -111,7 +111,7 @@ function DatabricksAccountForm({
   const buildConfig = (): Record<string, unknown> => {
     const base = { authType, host: host.trim() }
     if (authType === 'oidc_federation') {
-      return { ...base, clientId: clientId.trim(), ...keylessSubjectFields(keyless) }
+      return { ...base, clientId: clientId.trim(), ...keylessConfigFields(keyless) }
     }
     if (authType === 'service_principal') {
       return { ...base, clientId: clientId.trim(), clientSecret }
@@ -120,8 +120,8 @@ function DatabricksAccountForm({
   }
 
   const federationCommand =
-    authType === 'oidc_federation' && keyless.trust?.audience
-      ? buildDatabricksFederationCommand({ ...keyless.trust, audience: keyless.trust.audience })
+    authType === 'oidc_federation' && keyless.trust && keyless.audience
+      ? buildDatabricksFederationCommand({ ...keyless.trust, audience: keyless.audience })
       : null
   const action = credentialId ? 'Reconnect' : 'Add'
   const authOptions = [
@@ -203,7 +203,12 @@ function DatabricksAccountForm({
           </ChipModalField>
         )}
 
-        {authType === 'oidc_federation' && <KeylessTrustFields setup={keyless} />}
+        {authType === 'oidc_federation' && (
+          <KeylessTrustFields
+            setup={keyless}
+            audienceHint='The federation policy must list it as an audience. Your Databricks account ID is a good choice.'
+          />
+        )}
 
         {federationCommand && (
           <ChipModalField
