@@ -26,7 +26,7 @@ interface RecentItemsProps {
  */
 export function RecentItems({ label, title = label, items, onSelect, onRemove }: RecentItemsProps) {
   return (
-    <Section label={title} layout='row' empty='No recents yet'>
+    <Section label={title} layout='row' size='default' empty='No recents yet'>
       {items.map((item) => (
         <Button
           key={item.id}

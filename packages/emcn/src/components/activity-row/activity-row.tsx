@@ -24,13 +24,17 @@ interface ActivityRowProps {
   density?: 'regular' | 'comfortable'
 }
 
+/**
+ * A row is selectable (it opens something, and lights up on hover) or non-selectable (L347). Only a
+ * non-selectable row holds buttons on its right (L451), friendliest last (L453).
+ */
 type ActivityTarget =
-  | { href: string; onOpen?: never; render?: never; readOnly?: never }
-  | { href?: never; onOpen: () => void; render?: never; readOnly?: never }
+  | { href: string; onOpen?: never; render?: never; readOnly?: never; actions?: never }
+  | { href?: never; onOpen: () => void; render?: never; readOnly?: never; actions?: never }
   /** The row's own link, for a destination whose navigation carries a guard. */
-  | { href?: never; onOpen?: never; render: ReactElement; readOnly?: never }
-  /** A row in the same list that opens nothing, such as a source this deployment does not offer. */
-  | { href?: never; onOpen?: never; render?: never; readOnly: true }
+  | { href?: never; onOpen?: never; render: ReactElement; readOnly?: never; actions?: never }
+  /** A row that opens nothing: a page's own subject, or a source this deployment does not offer. */
+  | { href?: never; onOpen?: never; render?: never; readOnly: true; actions?: ReactNode }
 
 type ActivityMetadata =
   | {
@@ -54,6 +58,11 @@ function RenderedRow({ render, rowDensity, children }: RenderedRowProps) {
   })
 }
 
+/**
+ * The activity row (docs/platform-brief.md L143, L329): the mark on the title's line, the title over
+ * its detail `--gap-text` apart, and trailing text, people or buttons centered against both lines.
+ * The org dropdown's overview, Email, Connect's apps and every details page's subject use it.
+ */
 export function ActivityRow({
   onNavigate,
   leading,
@@ -72,22 +81,23 @@ export function ActivityRow({
   href,
   render,
   readOnly,
+  actions,
 }: ActivityRowProps & ActivityTarget & ActivityMetadata) {
   const content = (
     <>
       <ActivityBody leading={leading}>
-        <span data-type='T059'>
+        <span className={styles.title}>
           <CountedLabel label={title} count={count} />
         </span>
         {(detail || detailContent) && (
-          <span className={styles.detail} data-type='T050'>
+          <span className={styles.detail}>
             {wrapDetail ? (
               (detailContent ?? detail)
             ) : (
               <OverflowText text={detailLead ? `${detailLead} ${detail ?? ''}` : (detail ?? '')}>
                 {detailLead && (
                   <>
-                    <strong data-type='T051'>{detailLead}</strong>{' '}
+                    <strong>{detailLead}</strong>{' '}
                   </>
                 )}
                 {detailContent ?? detail}
@@ -97,18 +107,15 @@ export function ActivityRow({
         )}
       </ActivityBody>
       {(textMetadata || people) && (
-        <span className={styles.meta} data-type='T052'>
-          {textMetadata && (
-            <span className={styles.metaLabel}>
-              {metadataLeading}
-              {textMetadata}
-            </span>
-          )}
+        <span className={styles.meta}>
+          {metadataLeading}
+          {textMetadata}
           {people && (
             <AvatarGroup people={people.people} total={people.total} label={people.label} />
           )}
         </span>
       )}
+      {actions && <span className={styles.actions}>{actions}</span>}
     </>
   )
   return (

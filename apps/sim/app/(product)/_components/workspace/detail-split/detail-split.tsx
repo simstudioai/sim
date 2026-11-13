@@ -58,7 +58,7 @@ export function DetailSplit({
     <PageColumn>
       <main className={styles.record}>
         <div className={styles.bar}>
-          <DirectoryBack href={back.href} label={back.label} onNavigate={returnToList} />
+          <DirectoryBack href={back.href} onNavigate={returnToList} />
           {ready && actions && <div className={styles.actions}>{actions}</div>}
         </div>
         {read.status === 'error' && (

@@ -1,18 +1,19 @@
-/* Controls stay inside the column, as Home's period does: their surfaces meet its edges and their text is inset. */
+/* Registry tokens (packages/emcn/src/styles/system.css). The control bar (L367–377): search on the
+ * left, buttons and menus on the right, space between, and the bar `--gap-heading` below the tabs. */
 .controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .leading {
   display: flex;
   align-items: center;
-  flex: 1 1 var(--container-208);
-  max-inline-size: var(--container-440);
+  flex: 1 1 calc(8 * var(--size-control));
+  max-inline-size: calc(16 * var(--size-control));
   min-inline-size: 0;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 .leading > * {
   min-inline-size: 0;
@@ -22,23 +23,24 @@
 }
 /* Beside a trail, search keeps a field's width and the trail takes what is left of the leading edge. */
 .leading[data-trail] {
-  flex: 1 1 var(--container-440);
+  flex: 1 1 calc(16 * var(--size-control));
   max-inline-size: none;
 }
 .leading[data-trail] > .search {
-  flex: 0 1 var(--container-208);
+  flex: 0 1 calc(8 * var(--size-control));
 }
 .trail {
   display: flex;
   flex: 1 1 auto;
   min-inline-size: 0;
 }
+/* Most destructive first, least destructive (sorting) last (L453, L465). */
 .actions {
   display: flex;
   flex-wrap: wrap;
   max-inline-size: 100%;
   flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   margin-inline-start: auto;
 }

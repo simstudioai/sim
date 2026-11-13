@@ -1,26 +1,26 @@
-.search {
-  min-inline-size: 0;
-}
+/* Registry tokens (styles/system.css). A search is a default button's height, inset, gap and type
+ * (L373): the icon and placeholder muted, what is typed in text ink. */
 .search {
   display: flex;
   align-items: center;
-}
-
-.search {
-  min-height: var(--spacing-app-chip);
-  padding-inline: var(--spacing-7);
-  gap: var(--spacing-6);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-secondary);
+  box-shadow: inset 0 0 0 var(--stroke-border) var(--color-border);
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
-.search[data-variant="sidebar"] {
-  border-color: var(--ui-divider);
+.search > svg {
+  flex: none;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 .search[data-variant="quiet"] {
-  border-color: transparent;
-  border-radius: 0;
+  box-shadow: none;
   background: transparent;
 }
 .queryFrame {
@@ -31,16 +31,18 @@
   align-items: center;
   min-inline-size: 0;
 }
+/* The underline (L373): the platform's one underline, a border-weight rule beneath the typing edge
+ * that appears on hover or focus. */
 .queryFrame::after {
   content: "";
   position: absolute;
   inset-inline: 0;
-  inset-block-end: calc(-1 * var(--spacing-stroke-default));
-  border-block-end: var(--spacing-stroke-default) solid transparent;
+  inset-block-end: 0;
+  border-block-end: var(--stroke-border) solid transparent;
   pointer-events: none;
 }
 .search:is(:hover, :focus-within) .queryFrame::after {
-  border-block-end-color: var(--control-hover-border);
+  border-block-end-color: var(--color-border);
 }
 /* A menu's search is set exactly as a menu item is (L293): a button's height, inset, gap and type,
  * with its placeholder and icon in muted ink and what is typed in text ink. */
@@ -80,8 +82,9 @@
 .shortcut {
   display: inline-flex;
   flex: none;
-  width: var(--spacing-app-control-sm);
-  height: var(--spacing-app-control-sm);
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
   justify-content: center;
   align-items: center;
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }

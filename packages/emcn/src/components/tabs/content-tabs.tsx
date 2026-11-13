@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react'
 import { Tabs as BaseTabs } from '@base-ui/react/tabs'
-import { ControlRow } from '#emcn/components/button/control-row'
+import { Button } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import listStyles from '#emcn/components/tabs/tab-list.shared.module.css'
 import styles from '#emcn/components/tabs/tabs.module.css'
@@ -15,7 +16,10 @@ interface ContentTabsProps {
   actions?: ReactNode
 }
 
-/** Controlled content destinations with linked panels and native tab keyboard navigation. */
+/**
+ * Tabs over panels on one page (L365, L431): default buttons with native tab keyboard navigation, and
+ * optional actions beside them. The panel starts `--gap-section` below the tabs (L437).
+ */
 export function ContentTabs({ label, items, current, onSelect, actions }: ContentTabsProps) {
   return (
     <BaseTabs.Root
@@ -27,14 +31,15 @@ export function ContentTabs({ label, items, current, onSelect, actions }: Conten
     >
       <div className={styles.contentHeader}>
         <div className={styles.contentNavigation}>
-          <ScrollArea label={label} axis='horizontal'>
+          <ScrollArea label={label} axis='horizontal' hideScrollbar>
             <BaseTabs.List className={listStyles.lane} aria-label={label} activateOnFocus>
               {items.map((item) => (
-                <ControlRow
+                <ButtonSlot.Provider
                   key={item.id}
-                  label={item.label}
-                  render={<BaseTabs.Tab value={item.id} />}
-                />
+                  value={{ render: <BaseTabs.Tab value={item.id} /> }}
+                >
+                  <Button>{item.label}</Button>
+                </ButtonSlot.Provider>
               ))}
             </BaseTabs.List>
           </ScrollArea>

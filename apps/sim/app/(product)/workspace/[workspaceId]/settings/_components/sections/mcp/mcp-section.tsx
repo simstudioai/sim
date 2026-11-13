@@ -10,6 +10,7 @@ import { SearchField } from '@sim/emcn/search-field'
 import { SettingsRow } from '@sim/emcn/settings-section'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import { McpServerFormModal } from '@/app/(product)/_components/mcp-server-form/mcp-server-form'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -38,7 +39,6 @@ import {
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 import { plural } from '@/app/(product)/_lib/shared/plural'
-import { McpServerFormModal } from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/workspace/[workspaceId]/settings/_components/section-registry'
 import { McpServerDetail } from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/mcp/mcp-server-detail'
 import {

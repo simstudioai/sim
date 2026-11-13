@@ -56,7 +56,7 @@
   --size-logo: 1.5rem; /* the Sim logotype's height, i-dot to baseline; "search" beside it shares it (L283) */
 
   /* Strokes. */
-  --stroke-icon: 1.25px; /* one stroke for every interface icon, about the regular text's stem (L111) */
+  --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
   --stroke-border: 1px; /* surface edges: the sidebar, panel splits, dividers */
   --stroke-focus: 2px; /* the keyboard focus ring */
 

@@ -7,16 +7,18 @@ import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { toast } from '@/lib/toast/sink'
 import {
   DirectoryBack,
-  DirectoryHeading,
+  DirectorySubject,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
   type SkillDraft,
@@ -41,7 +43,6 @@ import {
 } from '@/app/(product)/_lib/data/skills'
 import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
 import { resourceDetailParams } from '@/app/(product)/_lib/integrations/center-navigation'
-import { PeopleSentence } from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/skill-details/skill-details.module.css'
 
 const EMPTY_DRAFT: SkillDraft = { name: '', description: '', content: '' }
@@ -90,6 +91,7 @@ export function SkillDetails({
   }
   const [errors, setErrors] = useState<SkillErrors>({})
   const [deleting, setDeleting] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const [importing, setImporting] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const dirty =
@@ -166,7 +168,6 @@ export function SkillDetails({
   const back = (
     <DirectoryBack
       href={backHref}
-      label='Skills'
       onNavigate={(event) => {
         event.preventDefault()
         guardBack(onBack)
@@ -217,10 +218,45 @@ export function SkillDetails({
   return (
     <>
       {back}
-      <DirectoryHeading
-        title={skill?.name ?? 'Create skill'}
-        description={skill?.description}
+      <DirectorySubject
         leading={<Icon name='I044' />}
+        title={skill?.name ?? 'Create skill'}
+        detail={skill?.description}
+        actions={
+          editable ? (
+            <>
+              {skill ? (
+                <Button
+                  variant='destructive'
+                  disabled={remove.isPending}
+                  onClick={() => setDeleting(true)}
+                >
+                  Delete
+                </Button>
+              ) : (
+                <Button
+                  variant='outline'
+                  disabled={importing || pending}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  Import
+                </Button>
+              )}
+              <Button
+                variant='outline'
+                disabled={!dirty || pending || !workspaceId}
+                onClick={() => void save()}
+              >
+                {skill ? 'Save' : 'Create skill'}
+              </Button>
+              {skill && workspaceId && !builtin && (
+                <Button variant='outline' onClick={() => setInviting(true)}>
+                  Invite
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
       />
       <form
         className={styles.form}
@@ -237,43 +273,6 @@ export function SkillDetails({
           onSelect={(resourceTab) => {
             if (resourceTab === 'details' || resourceTab === 'access') void setView({ resourceTab })
           }}
-          actions={
-            editable ? (
-              <>
-                {skill ? (
-                  <Button
-                    variant='destructive'
-                    size='sm'
-                    disabled={remove.isPending}
-                    onClick={() => setDeleting(true)}
-                  >
-                    Delete skill
-                  </Button>
-                ) : (
-                  <Button
-                    size='sm'
-                    disabled={importing || pending}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    Import
-                  </Button>
-                )}
-                {dirty && (
-                  <Button size='sm' disabled={pending} onClick={discard}>
-                    Cancel
-                  </Button>
-                )}
-                <Button
-                  size='sm'
-                  variant={skill ? 'default' : 'primary'}
-                  submit
-                  disabled={!dirty || pending || !workspaceId}
-                >
-                  {skill ? 'Save' : 'Create skill'}
-                </Button>
-              </>
-            ) : undefined
-          }
           items={
             skill && workspaceId && !builtin
               ? [
@@ -301,6 +300,9 @@ export function SkillDetails({
           if (file) void importFile(file)
         }}
       />
+      {inviting && skill && workspaceId && (
+        <SkillInvite workspaceId={workspaceId} skill={skill} onClose={() => setInviting(false)} />
+      )}
       {deleting && skill && workspaceId && (
         <ConfirmDialog
           target={deleting}
@@ -326,6 +328,69 @@ export function SkillDetails({
   )
 }
 
+interface SkillInviteProps {
+  workspaceId: string
+  skill: SkillDefinition
+  onClose: () => void
+}
+
+/** Invite editors by email (L455, L481): an address must belong to someone in the workspace. */
+function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
+  const editors = useSkillMembers(skill.id)
+  const members = useWorkspacePermissionsQuery(workspaceId)
+  const addEditor = useUpsertSkillMember()
+  const onRoster = new Set((editors.data ?? []).map((editor) => editor.userId))
+  const byEmail = new Map(
+    (members.data?.users ?? [])
+      .filter((person) => !onRoster.has(person.userId))
+      .map((person) => [person.email.toLowerCase(), person.userId])
+  )
+  const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
+  return (
+    <Modal
+      open
+      title='Invite editors'
+      description='Let people in this workspace edit this skill.'
+      confirmLabel='Invite'
+      confirmDisabled={!recipients.length || recipients.some((recipient) => recipient.invalid)}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      onConfirm={async () => {
+        const userIds = recipients.flatMap(
+          (recipient) => byEmail.get(recipient.address.toLowerCase()) ?? []
+        )
+        if (userIds.length !== recipients.length) {
+          setRecipients(
+            recipients.map((recipient) => ({
+              ...recipient,
+              invalid: !byEmail.has(recipient.address.toLowerCase()),
+            }))
+          )
+          return false
+        }
+        const results = await Promise.allSettled(
+          userIds.map((userId) => addEditor.mutateAsync({ skillId: skill.id, workspaceId, userId }))
+        )
+        const rejection = results.find(
+          (result): result is PromiseRejectedResult => result.status === 'rejected'
+        )
+        if (rejection)
+          throw new Error(getErrorMessage(rejection.reason, "Couldn't add everyone. Try again."))
+        onClose()
+      }}
+    >
+      <RecipientField
+        label='Email addresses'
+        placeholder='name@company.com'
+        recipients={recipients}
+        onRecipientsChange={setRecipients}
+        error='Only people in this workspace who cannot edit yet can be invited.'
+      />
+    </Modal>
+  )
+}
+
 interface SkillEditorsProps {
   workspaceId: string
   skill: SkillDefinition
@@ -338,39 +403,8 @@ interface SkillEditorsProps {
  */
 function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
   const editors = useSkillMembers(skill.id)
-  const members = useWorkspacePermissionsQuery(workspaceId)
-  const addEditor = useUpsertSkillMember()
   const removeEditor = useRemoveSkillMember()
-  const [selected, setSelected] = useState<string[]>([])
-  const [adding, setAdding] = useState(false)
   const roster = editors.data ?? []
-  const people = members.data?.users ?? []
-  const creator = people.find((person) => person.userId === skill.userId)
-  const onRoster = new Set(roster.map((editor) => editor.userId))
-  const available = people.filter((person) => !onRoster.has(person.userId))
-
-  async function add() {
-    const targets = selected.filter((userId) => !onRoster.has(userId))
-    if (!targets.length) return
-    setAdding(true)
-    const results = await Promise.allSettled(
-      targets.map((userId) => addEditor.mutateAsync({ skillId: skill.id, workspaceId, userId }))
-    )
-    setAdding(false)
-    const failed = targets.filter((_, index) => results[index].status === 'rejected')
-    setSelected(failed)
-    const rejection = results.find(
-      (result): result is PromiseRejectedResult => result.status === 'rejected'
-    )
-    if (!rejection) return
-    const reason = getErrorMessage(rejection.reason, 'Please try again in a moment.')
-    toast.error(
-      failed.length === targets.length
-        ? "Couldn't add people"
-        : `Couldn't add ${failed.length} of ${targets.length} people`,
-      { description: reason }
-    )
-  }
 
   async function removeFromRoster(userId: string) {
     try {
@@ -384,44 +418,6 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
 
   return (
     <div className={styles.access}>
-      {creator && (
-        <PeopleSentence
-          prefix='Made by'
-          people={[
-            {
-              id: creator.userId,
-              name: creator.name ?? creator.email,
-              email: creator.email,
-              src: creator.image ?? undefined,
-            },
-          ]}
-        />
-      )}
-      {canEdit && (
-        <div className={styles.invite}>
-          <MultiSelect
-            label='People'
-            placeholder='Choose people…'
-            searchLabel='Search people to add'
-            options={available.map((person) => ({
-              value: person.userId,
-              label: person.name ?? person.email,
-            }))}
-            value={selected}
-            onValueChange={setSelected}
-            disabled={!available.length}
-            disabledReason='Everyone in this workspace can already edit this skill.'
-          />
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={!selected.length || adding}
-            onClick={() => void add()}
-          >
-            {adding ? 'Adding…' : 'Add people'}
-          </Button>
-        </div>
-      )}
       {editors.error ? (
         <FailureNotice
           message="Couldn't load editors. You may no longer have access to this skill."
@@ -429,55 +425,60 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
           onRetry={() => void editors.refetch()}
         />
       ) : (
-        editors.data && (
-          <DataTable
-            title='Skill editors'
-            titleHidden
-            rowActions={canEdit}
-            columns={[
-              { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
-              { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
-            ]}
-            rows={roster.map((editor) => {
-              const name = editor.userName ?? editor.userEmail ?? ''
-              return {
-                id: editor.id,
-                values: { name, email: editor.userEmail ?? undefined },
-                cells: {
-                  name: (
-                    <TableLabel
-                      leading={
-                        <Avatar name={name} src={editor.userImage ?? undefined} size='inline' />
-                      }
-                      compactDetail={editor.userEmail ?? '—'}
-                    >
-                      {name}
-                    </TableLabel>
-                  ),
-                  email: <span className={styles.email}>{editor.userEmail ?? '—'}</span>,
-                },
-                action: canEdit ? (
-                  <ActionMenu
-                    label={`Manage ${name}`}
-                    icon='I108'
-                    triggerSize='default'
-                    align='end'
-                    actions={[
-                      {
-                        id: 'remove',
-                        label: 'Remove',
-                        destructive: true,
-                        disabled: editor.isWorkspaceAdmin,
-                        disabledReason: 'Workspace admins are automatically skill editors',
-                        onSelect: () => void removeFromRoster(editor.userId),
-                      },
-                    ]}
-                  />
-                ) : undefined,
-              }
-            })}
-          />
-        )
+        <DataTable
+          title='Skill editors'
+          titleHidden
+          rowActions={canEdit}
+          empty='No editors yet'
+          columns={[
+            { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
+            { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+          ]}
+          rows={roster.map((editor) => {
+            const name = editor.userName ?? editor.userEmail ?? ''
+            return {
+              id: editor.id,
+              values: { name, email: editor.userEmail ?? undefined },
+              cells: {
+                name: (
+                  <TableLabel
+                    leading={
+                      <Avatar name={name} src={editor.userImage ?? undefined} size='inline' />
+                    }
+                    compactDetail={editor.userEmail ?? '—'}
+                  >
+                    {name}
+                  </TableLabel>
+                ),
+                email: (
+                  <span className={styles.email}>
+                    <OverflowText text={editor.userEmail ?? '—'}>
+                      {editor.userEmail ?? '—'}
+                    </OverflowText>
+                  </span>
+                ),
+              },
+              action: canEdit ? (
+                <ActionMenu
+                  label={`Manage ${name}`}
+                  icon='I108'
+                  triggerSize='default'
+                  align='end'
+                  actions={[
+                    {
+                      id: 'remove',
+                      label: 'Remove',
+                      destructive: true,
+                      disabled: editor.isWorkspaceAdmin,
+                      disabledReason: 'Workspace admins are automatically skill editors',
+                      onSelect: () => void removeFromRoster(editor.userId),
+                    },
+                  ]}
+                />
+              ) : undefined,
+            }
+          })}
+        />
       )}
     </div>
   )

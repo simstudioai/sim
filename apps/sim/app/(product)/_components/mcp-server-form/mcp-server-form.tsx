@@ -9,12 +9,7 @@ import { Modal } from '@sim/emcn/modal'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
-import {
-  type McpAuthType,
-  type McpTransport,
-  useMcpServerTest,
-} from '@/app/(product)/_lib/data/mcp'
-import { EnvVarInput } from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/env-var-input'
+import { EnvVarInput } from '@/app/(product)/_components/mcp-server-form/env-var-input'
 import {
   getTestButtonLabel,
   type HeaderEntry,
@@ -22,8 +17,13 @@ import {
   isDomainAllowed,
   parseJsonConfig,
   updateHeadersArray,
-} from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/form-model'
-import styles from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form.module.css'
+} from '@/app/(product)/_components/mcp-server-form/form-model'
+import styles from '@/app/(product)/_components/mcp-server-form/mcp-server-form.module.css'
+import {
+  type McpAuthType,
+  type McpTransport,
+  useMcpServerTest,
+} from '@/app/(product)/_lib/data/mcp'
 
 const DEFAULT_TIMEOUT_MS = 30000
 const DOMAIN_BLOCKED_MESSAGE = 'Domain not permitted by server policy'

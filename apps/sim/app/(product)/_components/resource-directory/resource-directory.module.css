@@ -1,40 +1,59 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): Home's page-y, header type and gaps (L363–383). */
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding-block: var(--ui-page-heading-inset) var(--ui-page-inset-block);
-  gap: var(--ui-product-section-gap);
+  padding-block: var(--padding-page-block);
+  gap: var(--gap-section);
 }
 .heading,
 .identity {
   display: flex;
   align-items: start;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .heading {
   flex-wrap: wrap;
 }
 .identity {
   min-inline-size: 0;
-  flex: 1 1 var(--spacing-192);
+  flex: 1 1 calc(8 * var(--size-control));
 }
 .mark {
   display: grid;
   place-items: center;
   flex: none;
-  block-size: var(--leading-32);
+  block-size: var(--leading-xl);
 }
 .copy {
   flex: 1;
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-heading-gap);
+  gap: var(--gap-text);
   overflow-wrap: anywhere;
 }
-.copy p {
-  color: var(--ui-secondary);
+.title,
+.description {
+  margin: 0;
+}
+.title {
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-xl) / var(--leading-xl) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+.description {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  text-wrap: pretty;
 }
 .action {
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
+}
+.back {
+  display: flex;
+}
+.subject {
+  margin: 0;
+  padding: 0;
 }

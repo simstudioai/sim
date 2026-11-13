@@ -1,11 +1,13 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). Tabs, then the control bar `--gap-heading`
+ * below them, then each section `--gap-section` apart (L369, L379). */
 .center,
 .groups {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-product-section-gap);
+  gap: var(--gap-section);
 }
-.toolbar {
+.navigation {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-heading);
 }

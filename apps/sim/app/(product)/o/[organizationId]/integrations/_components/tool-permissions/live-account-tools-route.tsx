@@ -29,9 +29,7 @@ export async function LiveAccountToolsRoute({
     )
   }
   return (
-    <IntegrationsPage
-      back={{ href: surfaceHref(organization, '/integrations'), label: 'Integrations' }}
-    >
+    <IntegrationsPage back={{ href: surfaceHref(organization, '/integrations') }}>
       <ToolPermissionsPanel
         organizationId={organization.organization.id}
         credentialId={credentialId}

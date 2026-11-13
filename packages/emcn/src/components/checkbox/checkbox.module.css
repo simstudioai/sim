@@ -1,14 +1,16 @@
+/* Registry tokens (styles/system.css). A checked box is primary (L463); a disabled one shows only the
+ * cursor (L449). */
 .checkbox {
   display: inline-flex;
   align-items: flex-start;
   min-inline-size: 0;
-  gap: var(--ui-row-gap);
-  color: var(--ui-ink);
+  gap: var(--gap-icon);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   cursor: pointer;
 }
 
 .checkbox[data-disabled] {
-  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 .checkbox[data-label-hidden] {
@@ -23,41 +25,49 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  inline-size: var(--spacing-16);
-  block-size: var(--spacing-16);
-  margin-block-start: var(--spacing-2);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-4);
-  background: var(--ui-reading);
+  box-sizing: border-box;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin-block-start: calc((var(--leading-base) - var(--size-icon)) / 2);
+  border: var(--stroke-border) solid var(--color-border);
+  border-radius: calc(var(--radius-control) / 2);
+  background: var(--color-background);
+  color: var(--color-on-primary);
 }
 
 .checkbox:not([data-disabled]):hover .box:not([data-checked], [data-indeterminate]) {
-  border-color: var(--control-hover-border);
+  border-color: var(--color-text-muted);
 }
 
 .box:is([data-checked], [data-indeterminate]) {
-  border-color: var(--control-primary-fill);
-  background: var(--control-primary-fill);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
 }
 
 .indicator {
   display: inline-grid;
   place-items: center;
 }
+.box .indicator > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+  color: inherit;
+}
 
 .dash {
-  inline-size: var(--spacing-8);
-  block-size: var(--spacing-stroke-default);
-  background: var(--control-on-solid);
+  inline-size: calc(var(--size-icon) / 2);
+  block-size: var(--stroke-border);
+  background: currentColor;
 }
 
 .copy {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
   overflow-wrap: anywhere;
 }
 
 .description {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
 }

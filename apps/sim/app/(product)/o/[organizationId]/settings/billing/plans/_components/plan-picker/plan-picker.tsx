@@ -32,7 +32,7 @@ export function PlanPicker({ organizationId, header }: PlanPickerProps) {
   const host = usePlanHost(organizationId)
   return (
     <DirectoryPage>
-      <DirectoryBack href={billingHref} label='Billing' />
+      <DirectoryBack href={billingHref} />
       {host.status === 'ready' ? (
         <Plans header={header} billingHref={billingHref} host={host} />
       ) : (

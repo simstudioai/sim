@@ -14,7 +14,7 @@ interface IntegrationsPageProps {
 export function IntegrationsPage({ back, children }: IntegrationsPageProps) {
   return (
     <DirectoryPage>
-      {back && <DirectoryBack href={back.href} label={back.label} onNavigate={back.onNavigate} />}
+      {back && <DirectoryBack href={back.href} onNavigate={back.onNavigate} />}
       {children}
     </DirectoryPage>
   )
@@ -28,7 +28,7 @@ interface IntegrationsHeadingProps {
 export function IntegrationsHeading({ handoff }: IntegrationsHeadingProps) {
   return (
     <DirectoryHeading
-      title='Integrations'
+      title='Connect'
       description='Connect your tools, share with your team, and bring everything into Sim.'
     >
       {handoff}

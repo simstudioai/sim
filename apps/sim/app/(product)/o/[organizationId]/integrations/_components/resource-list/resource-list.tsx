@@ -1,5 +1,9 @@
+'use client'
+
+import { type ReactNode, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
+import { Section } from '@sim/emcn/section'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import type {
@@ -10,27 +14,49 @@ import { credentialDescription } from '@/app/(product)/_lib/integrations/credent
 import { peopleSummary } from '@/app/(product)/_lib/integrations/people-summary'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 import { IntegrationUsageText } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-usage/integration-usage'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/resource-list/resource-list.module.css'
+
+interface ConnectSectionProps {
+  title: string
+  /** What the section says in place of its first row when it has none (L389). */
+  empty: string
+  children: ReactNode
+}
+
+/**
+ * Connect's groups (L381–389): collapsible default-size Sections of two columns of activity rows,
+ * whose hover surfaces reach past the text edge.
+ */
+function ConnectSection({ title, empty, children }: ConnectSectionProps) {
+  const [open, setOpen] = useState(true)
+  return (
+    <PageOverflow>
+      <Section
+        label={title}
+        size='default'
+        layout='columns'
+        collapse={{ open, onOpenChange: setOpen }}
+        empty={empty}
+      >
+        {children}
+      </Section>
+    </PageOverflow>
+  )
+}
 
 interface AppGroupProps {
   title: string
   apps: readonly AppSummary[]
+  empty: string
   onNavigate: (href: string) => void
 }
 
-export function AppGroup({ title, apps, onNavigate }: AppGroupProps) {
-  if (!apps.length) return null
+export function AppGroup({ title, apps, empty, onNavigate }: AppGroupProps) {
   return (
-    <section className={styles.group} aria-label={title}>
-      <h2 data-type='T059'>{title}</h2>
-      <PageOverflow>
-        <ul className={styles.rows}>
-          {apps.map((app) => (
-            <AppEntry key={app.id} app={app} onNavigate={onNavigate} />
-          ))}
-        </ul>
-      </PageOverflow>
-    </section>
+    <ConnectSection title={title} empty={empty}>
+      {apps.map((app) => (
+        <AppEntry key={app.id} app={app} onNavigate={onNavigate} />
+      ))}
+    </ConnectSection>
   )
 }
 
@@ -82,6 +108,7 @@ function AppEntry({ app, onNavigate }: AppEntryProps) {
 
 interface ResourceGroupProps {
   title: string
+  empty: string
   resources: readonly IntegrationResource[]
   links?: readonly AppSummary[]
   order: 'asc' | 'desc'
@@ -92,6 +119,7 @@ interface ResourceGroupProps {
 
 export function ResourceGroup({
   title,
+  empty,
   resources,
   links = [],
   order,
@@ -99,56 +127,47 @@ export function ResourceGroup({
   onOpen,
   resourceHref,
 }: ResourceGroupProps) {
-  if (!resources.length && !links.length) return null
   const entries = [...resources, ...links].sort(
     (a, b) => (order === 'asc' ? 1 : -1) * compareText(a.name, b.name)
   )
   return (
-    <section className={styles.group} aria-label={title}>
-      <h2 data-type='T059'>{title}</h2>
-      <PageOverflow>
-        <ul className={styles.rows}>
-          {entries.map((resource) =>
-            'kind' in resource ? (
-              resource.kind === 'credential' ? (
-                <ActivityRow
-                  key={resource.id}
-                  leading={
-                    resource.appId ? (
-                      <BrandMark providerId={resource.appId} />
-                    ) : (
-                      <Icon name='I137' />
-                    )
-                  }
-                  title={resource.name}
-                  detail={credentialDescription(resource)}
-                  onOpen={() => onOpen(resource)}
-                />
-              ) : (
-                <ActivityRow
-                  key={resource.id}
-                  href={resourceHref(resource)}
-                  onNavigate={(event) => {
-                    event.preventDefault()
-                    onOpen(resource)
-                  }}
-                  leading={<Icon name={resource.kind === 'skill' ? 'I044' : 'I126'} />}
-                  title={resource.name}
-                  detail={resource.description}
-                />
-              )
-            ) : (
-              <AppEntry key={resource.id} app={resource} onNavigate={onNavigate} />
-            )
-          )}
-        </ul>
-      </PageOverflow>
-    </section>
+    <ConnectSection title={title} empty={empty}>
+      {entries.map((resource) =>
+        'kind' in resource ? (
+          resource.kind === 'credential' ? (
+            <ActivityRow
+              key={resource.id}
+              leading={
+                resource.appId ? <BrandMark providerId={resource.appId} /> : <Icon name='I137' />
+              }
+              title={resource.name}
+              detail={credentialDescription(resource)}
+              onOpen={() => onOpen(resource)}
+            />
+          ) : (
+            <ActivityRow
+              key={resource.id}
+              href={resourceHref(resource)}
+              onNavigate={(event) => {
+                event.preventDefault()
+                onOpen(resource)
+              }}
+              leading={<Icon name={resource.kind === 'skill' ? 'I044' : 'I126'} />}
+              title={resource.name}
+              detail={resource.description}
+            />
+          )
+        ) : (
+          <AppEntry key={resource.id} app={resource} onNavigate={onNavigate} />
+        )
+      )}
+    </ConnectSection>
   )
 }
 
 interface LiveGroupProps {
   title: string
+  empty: string
   /** The kind's glyph: the slash for skills, the plug for MCP servers. */
   glyph: 'I044' | 'I126'
   rows: readonly { id: string; name: string; description: string; href: string }[]
@@ -156,28 +175,22 @@ interface LiveGroupProps {
 }
 
 /** Live skills or MCP servers, with the same group and row rhythm as the library's resources. */
-export function LiveGroup({ title, glyph, rows, onOpen }: LiveGroupProps) {
-  if (!rows.length) return null
+export function LiveGroup({ title, empty, glyph, rows, onOpen }: LiveGroupProps) {
   return (
-    <section className={styles.group} aria-label={title}>
-      <h2 data-type='T059'>{title}</h2>
-      <PageOverflow>
-        <ul className={styles.rows}>
-          {rows.map((row) => (
-            <ActivityRow
-              key={row.id}
-              href={row.href}
-              onNavigate={(event) => {
-                event.preventDefault()
-                onOpen(row)
-              }}
-              leading={<Icon name={glyph} />}
-              title={row.name}
-              detail={row.description}
-            />
-          ))}
-        </ul>
-      </PageOverflow>
-    </section>
+    <ConnectSection title={title} empty={empty}>
+      {rows.map((row) => (
+        <ActivityRow
+          key={row.id}
+          href={row.href}
+          onNavigate={(event) => {
+            event.preventDefault()
+            onOpen(row)
+          }}
+          leading={<Icon name={glyph} />}
+          title={row.name}
+          detail={row.description}
+        />
+      ))}
+    </ConnectSection>
   )
 }

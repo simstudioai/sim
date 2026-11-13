@@ -1,57 +1,73 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@sim/emcn/button'
 import { SelectField } from '@sim/emcn/field'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { Modal } from '@sim/emcn/modal'
+import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
 import type { CredentialMember } from '@/app/(product)/_lib/integrations/credential-model'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access.module.css'
 
 interface CredentialInviteProps {
+  /** Who can be given access: people who may use the credential and do not have it yet. */
   people: readonly IntegrationPerson[]
   onAdd: (people: readonly IntegrationPerson[], role: CredentialMember['role']) => void
+  onClose: () => void
 }
 
-export function CredentialInvite({ people, onAdd }: CredentialInviteProps) {
-  const [selected, setSelected] = useState<string[]>([])
+const ROLES = [
+  { value: 'member', label: 'Member' },
+  { value: 'admin', label: 'Admin' },
+] as const
+
+/**
+ * Invite (docs/platform-brief.md L455): email addresses and a role. An address must belong to someone
+ * who can be given access; the dialog names any that cannot and keeps the draft.
+ */
+export function CredentialInvite({ people, onAdd, onClose }: CredentialInviteProps) {
+  const byEmail = new Map(
+    people.flatMap((person) => (person.email ? [[person.email.toLowerCase(), person]] : []))
+  )
+  const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
   const [role, setRole] = useState<CredentialMember['role']>('member')
-  const available = people.filter((person) => selected.includes(person.id))
   return (
-    <form
-      className={styles.invite}
-      aria-label='Add people'
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!available.length) return
-        onAdd(available, role)
-        setSelected([])
+    <Modal
+      open
+      title='Invite people'
+      description='Give people in this workspace access to this credential.'
+      confirmLabel='Invite'
+      confirmDisabled={!recipients.length || recipients.some((recipient) => recipient.invalid)}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      onConfirm={() => {
+        const invited = recipients.flatMap(
+          (recipient) => byEmail.get(recipient.address.toLowerCase()) ?? []
+        )
+        if (invited.length !== recipients.length) {
+          setRecipients(
+            recipients.map((recipient) => ({
+              ...recipient,
+              invalid: !byEmail.has(recipient.address.toLowerCase()),
+            }))
+          )
+          return false
+        }
+        onAdd(invited, role)
       }}
     >
-      <div className={styles.invitePeople}>
-        <MultiSelect
-          label='People'
-          placeholder='Choose people…'
-          searchLabel='Search people to add'
-          options={people.map((person) => ({ value: person.id, label: person.name }))}
-          value={selected}
-          onValueChange={setSelected}
-          disabled={!people.length}
-          disabledReason='No additional people are available to add.'
-        />
-      </div>
+      <RecipientField
+        label='Email addresses'
+        placeholder='name@company.com'
+        recipients={recipients}
+        onRecipientsChange={setRecipients}
+        error='Only people in this workspace can be given access.'
+      />
       <SelectField
         label='Role'
-        options={[
-          { value: 'member', label: 'Member' },
-          { value: 'admin', label: 'Admin' },
-        ]}
+        options={ROLES}
         value={role}
         onValueChange={(value) => setRole(value === 'admin' ? 'admin' : 'member')}
       />
-      <Button submit size='sm' variant='outline' disabled={!available.length}>
-        Add people
-      </Button>
-    </form>
+    </Modal>
   )
 }

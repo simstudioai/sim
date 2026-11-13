@@ -183,13 +183,16 @@ function offeredTabs() {
   })
 }
 
-it('paints no app list until the workspace’s credentials load, then lists the app connected', async () => {
+it('shows the sections’ empty lines until the workspace’s credentials load, then lists the app connected', async () => {
   let release = () => {}
   credentialsHeld = new Promise((resolve) => {
     release = resolve
   })
   await render('')
-  expect(container.querySelector('section[aria-label="Available"]')).toBeNull()
+  expect(linksIn('Connected')).toEqual([])
+  expect(container.querySelector('section[aria-label="Connected"]')?.textContent).toContain(
+    'No connected apps yet'
+  )
 
   release()
   await settle()

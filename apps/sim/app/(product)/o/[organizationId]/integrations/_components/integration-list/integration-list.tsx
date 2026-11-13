@@ -21,8 +21,6 @@ interface IntegrationListProps {
   secrets: GenericSecrets | null
   integrationHref: (id: string) => string
   secretsHref: string
-  /** False while a read could still add rows, so an empty list is not claimed too early. */
-  settled: boolean
   /** The workspace's skills. */
   skills?: LiveTab
   /** The workspace's custom MCP servers. */
@@ -40,7 +38,6 @@ export function IntegrationList({
   secrets,
   integrationHref,
   secretsHref,
-  settled,
   skills,
   mcps,
   createCredentialHref,
@@ -92,7 +89,6 @@ export function IntegrationList({
       skills={skills}
       mcps={mcps}
       createCredentialHref={createCredentialHref}
-      settled={settled}
       scopeFilter={scopeFilter}
     />
   )

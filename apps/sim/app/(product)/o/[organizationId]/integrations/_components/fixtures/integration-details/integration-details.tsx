@@ -6,7 +6,6 @@ import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { generateId } from '@sim/utils/id'
 import { useQueryStates } from 'nuqs'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
 import type {
@@ -34,8 +33,6 @@ import { CredentialDetail } from '@/app/(product)/o/[organizationId]/integration
 import { CredentialList } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-list/credential-list'
 import { FixtureToolPermissions } from '@/app/(product)/o/[organizationId]/integrations/_components/fixtures/tool-permissions/tool-permissions'
 import { IntegrationCapabilities } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities'
-import { IntegrationIdea } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-idea/integration-idea'
-import { IntegrationUsage } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-usage/integration-usage'
 import { ManualCredentialDetail } from '@/app/(product)/o/[organizationId]/integrations/_components/manual-credential-detail/manual-credential-detail'
 import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
 import { ResourceEditor } from '@/app/(product)/o/[organizationId]/integrations/_components/resource-editor/resource-editor'
@@ -53,8 +50,6 @@ interface IntegrationDetailsProps {
   viewer: IntegrationPerson
   eligiblePeople: readonly IntegrationPerson[]
   workspaces: readonly { id: string; name: string; memberIds: readonly string[] }[]
-  people?: readonly IntegrationPerson[]
-  peopleTotal?: number
   catalog?: IntegrationCatalogEntry | null
   library: {
     data: IntegrationCenterData
@@ -73,8 +68,6 @@ export function IntegrationDetails({
   viewer,
   eligiblePeople,
   workspaces,
-  people,
-  peopleTotal,
   catalog,
   library,
 }: IntegrationDetailsProps) {
@@ -97,12 +90,11 @@ export function IntegrationDetails({
     ? undefined
     : integration.credentials.find((credential) => credential.id === view.credential)
   const back: ComponentProps<typeof DirectoryBack> = !(selectedSecret || selected)
-    ? { href: backHrefs.integrations, label: 'Integrations' }
+    ? { href: backHrefs.integrations }
     : view.credentialFrom === 'credentials'
-      ? { href: backHrefs.credentials, label: 'Credentials' }
+      ? { href: backHrefs.credentials }
       : {
           href: backHrefs.app,
-          label: integration.name,
           onNavigate: (event) => {
             event.preventDefault()
             void setView(
@@ -112,10 +104,16 @@ export function IntegrationDetails({
           },
         }
   const connections = catalog?.connections ?? []
-  const hasOAuth = connections.some(
-    (connection) => connection.setup === 'oauth' || connection.setup === 'mcp-oauth'
-  )
-  const connectLabel = hasOAuth ? 'Connect integration' : 'Create credential'
+  const connectOptions = integration.canAddCredential
+    ? [
+        ...connections.map((connection) => ({
+          id: connection.id,
+          label: connection.label,
+          onSelect: () => setEnrollment({ connection }),
+        })),
+        { id: 'manual', label: 'API key', onSelect: () => setCreatingSecret(true) },
+      ]
+    : []
   const selectedScope = selected?.scope
   const workspace =
     selectedScope?.kind === 'workspace'
@@ -264,7 +262,7 @@ export function IntegrationDetails({
   }
   return (
     <>
-      <DirectoryBack href={back.href} label={back.label} onNavigate={back.onNavigate} />
+      <DirectoryBack href={back.href} onNavigate={back.onNavigate} />
       {selectedSecret ? (
         <ManualCredentialDetail
           key={selectedSecret.id}
@@ -312,66 +310,6 @@ export function IntegrationDetails({
             description={integration.description}
             providerId={integration.providerId}
           />
-          <IntegrationIdea
-            providerId={integration.providerId}
-            name={integration.name}
-            example={
-              catalog?.example ??
-              `${integration.description.replace(/[.!?]+$/, '')}. Bring that context into your next conversation with Sim.`
-            }
-          />
-          <ControlBar
-            leading={
-              !integration.credentials.length && !manualCredentials.length ? (
-                <IntegrationUsage people={people ?? []} total={peopleTotal} />
-              ) : undefined
-            }
-          >
-            <Button size='sm' iconLeft='I082' href={integration.setupGuideUrl}>
-              Docs
-            </Button>
-            {hasOAuth && integration.canAddCredential && (
-              <Button size='sm' onClick={() => setCreatingSecret(true)}>
-                Create credential
-              </Button>
-            )}
-            {integration.canAddCredential && connections.length === 1 && hasOAuth ? (
-              <Button
-                iconLeft='I074'
-                size='sm'
-                onClick={() => setEnrollment({ connection: connections[0] })}
-              >
-                {connectLabel}
-              </Button>
-            ) : integration.canAddCredential && connections.length > 0 ? (
-              <ActionMenu
-                label={connectLabel}
-                triggerSize='sm'
-                triggerVariant='outline'
-                icon={null}
-                actions={[
-                  ...connections.map((connection) => ({
-                    id: connection.id,
-                    label: connection.label,
-                    onSelect: () => setEnrollment({ connection }),
-                  })),
-                  ...(!hasOAuth
-                    ? [
-                        {
-                          id: 'manual',
-                          label: 'Manual secret',
-                          onSelect: () => setCreatingSecret(true),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            ) : (
-              <Button size='sm' iconLeft='I074' onClick={() => setCreatingSecret(true)}>
-                Create credential
-              </Button>
-            )}
-          </ControlBar>
           <CredentialList
             providerId={integration.providerId}
             credentials={[
@@ -381,6 +319,28 @@ export function IntegrationDetails({
               ),
             ]}
             onOpen={open}
+            actions={
+              <>
+                <Button iconLeft='I082' href={integration.setupGuideUrl}>
+                  Docs
+                </Button>
+                {connectOptions.length === 1 ? (
+                  <Button variant='outline' onClick={connectOptions[0].onSelect}>
+                    Connect
+                  </Button>
+                ) : (
+                  <ActionMenu
+                    label='Connect'
+                    triggerSize='default'
+                    triggerVariant='outline'
+                    icon={null}
+                    disabled={!connectOptions.length}
+                    disabledReason='Your organization manages this integration.'
+                    actions={connectOptions}
+                  />
+                )}
+              </>
+            }
           />
           {catalog && (
             <IntegrationCapabilities

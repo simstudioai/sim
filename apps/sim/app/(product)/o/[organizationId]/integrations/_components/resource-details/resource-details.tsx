@@ -6,13 +6,14 @@ import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { Icon } from '@sim/emcn/icon'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { OverflowText } from '@sim/emcn/overflow-text'
 import { InlineNotice } from '@sim/emcn/status'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import {
   DirectoryBack,
-  DirectoryHeading,
+  DirectorySubject,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import type {
@@ -20,7 +21,6 @@ import type {
   IntegrationResource,
 } from '@/app/(product)/_lib/integrations/center-model'
 import { resourceDetailParams } from '@/app/(product)/_lib/integrations/center-navigation'
-import { PeopleSentence } from '@/app/(product)/o/[organizationId]/integrations/_components/people-sentence/people-sentence'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/resource-details/resource-details.module.css'
 import {
   ResourceAccessFields,
@@ -67,124 +67,114 @@ export function ResourceDetails({
     setError(undefined)
   }
   const { guardBack } = useSettingsUnsavedGuard({ isDirty: editor.dirty, onDiscard: discard })
+  function save() {
+    try {
+      const next = editor.value()
+      onSave(next)
+      editor.setDraft({
+        ...editor.draft,
+        name: next.name,
+        description: next.description,
+        ...(next.kind === 'skill' ? { instructions: next.instructions } : { url: next.url }),
+      })
+      editor.setToken('')
+      setError(undefined)
+    } catch (failure) {
+      setError(getErrorMessage(failure, 'Could not save this resource.'))
+    }
+  }
   return (
     <>
       <DirectoryBack
         href={backHref}
-        label={kind === 'skill' ? 'Skills' : 'MCPs'}
         onNavigate={(event) => {
           event.preventDefault()
           guardBack(onBack)
         }}
       />
-      <DirectoryHeading
-        title={resource?.name ?? (kind === 'skill' ? 'Create skill' : 'Connect MCP')}
-        description={resource?.description}
+      <DirectorySubject
         leading={<Icon name={kind === 'skill' ? 'I044' : 'I126'} />}
-      />
-      <form
-        className={styles.form}
-        aria-label={`${kind === 'skill' ? 'Skill' : 'MCP'} details`}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault()
-          try {
-            const next = editor.value()
-            onSave(next)
-            editor.setDraft({
-              ...editor.draft,
-              name: next.name,
-              description: next.description,
-              ...(next.kind === 'skill' ? { instructions: next.instructions } : { url: next.url }),
-            })
-            editor.setToken('')
-            setError(undefined)
-          } catch (failure) {
-            setError(getErrorMessage(failure, 'Could not save this resource.'))
-          }
-        }}
-      >
-        <ContentTabs
-          label={`${kind === 'skill' ? 'Skill' : 'MCP'} details`}
-          current={view.resourceTab}
-          onSelect={(resourceTab) => {
-            if (resourceTab === 'details' || resourceTab === 'access') void setView({ resourceTab })
-          }}
-          actions={
-            editor.editable ? (
-              <>
-                {resource && (
-                  <Button
-                    variant='destructive'
-                    size='sm'
-                    onClick={() => setDeleting(true)}
-                  >{`Delete ${noun}`}</Button>
-                )}
-                {editor.dirty && (
-                  <Button size='sm' onClick={discard}>
-                    Cancel
-                  </Button>
-                )}
-                <Button
-                  size='sm'
-                  variant={resource ? 'default' : 'primary'}
-                  submit
-                  disabled={Boolean(resource && !editor.dirty)}
-                >
-                  {resource ? 'Save' : kind === 'skill' ? 'Create skill' : 'Connect'}
+        title={resource?.name ?? (kind === 'skill' ? 'Create skill' : 'Connect MCP')}
+        detail={resource?.description}
+        actions={
+          editor.editable ? (
+            <>
+              {resource && (
+                <Button variant='destructive' onClick={() => setDeleting(true)}>
+                  Delete
                 </Button>
-              </>
-            ) : undefined
-          }
-          items={[
-            {
-              id: 'details',
-              label: 'Details',
-              content: (
+              )}
+              <Button
+                variant='outline'
+                disabled={Boolean(resource && !editor.dirty)}
+                onClick={save}
+              >
+                {resource ? 'Save' : kind === 'skill' ? 'Create skill' : 'Connect'}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+      <ContentTabs
+        label={`${kind === 'skill' ? 'Skill' : 'MCP'} details`}
+        current={view.resourceTab}
+        onSelect={(resourceTab) => {
+          if (resourceTab === 'details' || resourceTab === 'access') void setView({ resourceTab })
+        }}
+        items={[
+          {
+            id: 'details',
+            label: 'Details',
+            content: (
+              <div className={styles.fields}>
+                <ResourceFields kind={kind} editor={editor} />
+              </div>
+            ),
+          },
+          {
+            id: 'access',
+            label: 'Access',
+            content: (
+              <div className={styles.access}>
                 <div className={styles.fields}>
-                  <ResourceFields kind={kind} editor={editor} />
+                  <ResourceAccessFields editor={editor} data={data} resource={resource} />
                 </div>
-              ),
-            },
-            {
-              id: 'access',
-              label: 'Access',
-              content: (
-                <div className={styles.access}>
-                  <PeopleSentence prefix='Made by' people={[owner]} />
-                  <div className={styles.fields}>
-                    <ResourceAccessFields editor={editor} data={data} resource={resource} />
-                  </div>
-                  <DataTable
-                    title='People with access'
-                    titleHidden
-                    columns={[
-                      { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
-                      { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
-                    ]}
-                    rows={people.map((person) => ({
-                      id: person.id,
-                      values: { name: person.name, email: person.email },
-                      cells: {
-                        name: (
-                          <TableLabel
-                            leading={<Avatar name={person.name} src={person.src} size='inline' />}
-                            compactDetail={person.email ?? '—'}
-                          >
-                            {person.name}
-                          </TableLabel>
-                        ),
-                        email: <span className={styles.email}>{person.email ?? '—'}</span>,
-                      },
-                    }))}
-                  />
-                </div>
-              ),
-            },
-          ]}
-        />
-        {error && <InlineNotice intent='danger' message={error} />}
-      </form>
+                <DataTable
+                  title='People with access'
+                  titleHidden
+                  empty='No people with access yet'
+                  columns={[
+                    { key: 'name', label: 'Name', kind: 'text', primary: true, width: 'regular' },
+                    { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
+                  ]}
+                  rows={people.map((person) => ({
+                    id: person.id,
+                    values: { name: person.name, email: person.email },
+                    cells: {
+                      name: (
+                        <TableLabel
+                          leading={<Avatar name={person.name} src={person.src} size='inline' />}
+                          compactDetail={person.email ?? '—'}
+                        >
+                          {person.name}
+                        </TableLabel>
+                      ),
+                      email: (
+                        <span className={styles.email}>
+                          <OverflowText text={person.email ?? '—'}>
+                            {person.email ?? '—'}
+                          </OverflowText>
+                        </span>
+                      ),
+                    },
+                  }))}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+      {error && <InlineNotice intent='danger' message={error} />}
       {deleting && resource && (
         <ConfirmDialog
           target={deleting}

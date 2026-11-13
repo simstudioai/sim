@@ -5,26 +5,7 @@
   flex-direction: column;
   gap: var(--gap-item);
 }
-
-/* Laid out as a read-only activity row: icon, then name over member count (L143). */
 .overview {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-icon);
-  padding: var(--padding-control);
-}
-.copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--gap-text);
-  min-inline-size: 0;
-}
-.name {
-  color: var(--color-text);
-  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
-}
-.detail {
-  color: var(--color-text-muted);
-  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+  margin: 0;
+  padding: 0;
 }

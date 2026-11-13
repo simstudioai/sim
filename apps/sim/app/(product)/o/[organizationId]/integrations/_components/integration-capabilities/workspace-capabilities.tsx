@@ -5,6 +5,7 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
 import { Modal } from '@sim/emcn/modal'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Section } from '@sim/emcn/section'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type SkillDraft, SkillFields } from '@/app/(product)/_components/skill-fields/skill-fields'
@@ -18,11 +19,12 @@ import {
 } from '@/app/(product)/_lib/data/skills'
 import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
 import { IntegrationTemplates } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities'
-import styles from '@/app/(product)/o/[organizationId]/integrations/_components/integration-capabilities/integration-capabilities.module.css'
 
 type CatalogSkill = IntegrationCatalogEntry['skills'][number]
 
 interface WorkspaceCapabilitiesProps {
+  /** The app whose page lists these suggestions. */
+  appId: string
   workspaceId: string
   skills: IntegrationCatalogEntry['skills']
   templates: IntegrationCatalogEntry['templates']
@@ -34,6 +36,7 @@ interface WorkspaceCapabilitiesProps {
  * operation; one already added, by name, opens for editing or removal.
  */
 export function WorkspaceCapabilities({
+  appId,
   workspaceId,
   skills,
   templates,
@@ -47,26 +50,21 @@ export function WorkspaceCapabilities({
 
   return (
     <>
-      {skills.length > 0 && (
-        <section className={styles.section} aria-label='Skills'>
-          <h2 data-type='T093'>Skills</h2>
-          <PageOverflow>
-            <ul className={styles.links}>
-              {skills.map((entry) => (
-                <ActivityRow
-                  key={entry.name}
-                  leading={<Icon name='I044' />}
-                  title={entry.name}
-                  detail={entry.description}
-                  textMetadata={installed.has(entry.name) ? 'Added' : undefined}
-                  onOpen={() => setOpen({ skill: entry, installed: installed.get(entry.name) })}
-                />
-              ))}
-            </ul>
-          </PageOverflow>
-        </section>
-      )}
-      <IntegrationTemplates templates={templates} />
+      <PageOverflow>
+        <Section label='Skills' size='default' empty='No skills yet'>
+          {skills.map((entry) => (
+            <ActivityRow
+              key={entry.name}
+              leading={<Icon name='I044' />}
+              title={entry.name}
+              detail={entry.description}
+              textMetadata={installed.has(entry.name) ? 'Added' : undefined}
+              onOpen={() => setOpen({ skill: entry, installed: installed.get(entry.name) })}
+            />
+          ))}
+        </Section>
+      </PageOverflow>
+      <IntegrationTemplates providerId={appId} templates={templates} />
       {open && (
         <SuggestedSkillEditor
           key={open.installed?.id ?? open.skill.name}

@@ -1,23 +1,18 @@
-.form,
-.fields,
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+.form {
+  display: grid;
+  min-inline-size: 0;
+}
+.fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-form);
+}
 .access {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
 }
-
-.access {
-  gap: var(--ui-product-section-gap);
-}
-
-.invite {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--ui-row-gap);
-}
-
 .email {
   display: block;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

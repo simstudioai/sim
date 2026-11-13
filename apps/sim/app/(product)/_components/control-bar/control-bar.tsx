@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageOverflow } from '@sim/emcn-platform/page-column'
 import styles from '@/app/(product)/_components/control-bar/control-bar.module.css'
 
 interface ControlBarProps {
@@ -13,20 +14,23 @@ interface ControlBarProps {
 }
 
 /**
- * The compact row beneath a page's heading or tabs: page-level actions and the choices that shape
- * the content below. Like the tabs above it, its controls sit inside the column.
+ * The control bar (docs/platform-brief.md L367–377): page-level search, filters, sort and actions
+ * beneath the tabs. Its controls' surfaces reach `--padding-control` past the text edge, as rows'
+ * do, so the search icon and every label sit on the page's text edge.
  */
 export function ControlBar({ search, trail, leading, children }: ControlBarProps) {
   return (
-    <div className={styles.controls}>
-      {(search || trail || leading) && (
-        <div className={styles.leading} data-trail={trail ? '' : undefined}>
-          {search && <div className={styles.search}>{search}</div>}
-          {trail && <div className={styles.trail}>{trail}</div>}
-          {leading}
-        </div>
-      )}
-      {children && <div className={styles.actions}>{children}</div>}
-    </div>
+    <PageOverflow>
+      <div className={styles.controls}>
+        {(search || trail || leading) && (
+          <div className={styles.leading} data-trail={trail ? '' : undefined}>
+            {search && <div className={styles.search}>{search}</div>}
+            {trail && <div className={styles.trail}>{trail}</div>}
+            {leading}
+          </div>
+        )}
+        {children && <div className={styles.actions}>{children}</div>}
+      </div>
+    </PageOverflow>
   )
 }

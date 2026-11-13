@@ -6,6 +6,10 @@ import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
 import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
+  type McpServerFormConfig,
+  McpServerFormModal,
+} from '@/app/(product)/_components/mcp-server-form/mcp-server-form'
+import {
   type ActiveSearchTarget,
   type BlockConfig,
   buildCanonicalIndex,
@@ -76,10 +80,6 @@ import {
   getMcpToolIssue as validateMcpTool,
 } from '@/app/(product)/_lib/data/workflow-editor/tool-input'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
-import {
-  type McpServerFormConfig,
-  McpServerFormModal,
-} from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
 import {
   ActiveSearchTargetProvider,
   useActiveSearchTarget,

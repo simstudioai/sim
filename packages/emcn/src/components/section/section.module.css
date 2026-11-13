@@ -5,6 +5,7 @@
   flex-direction: column;
   gap: var(--gap-heading);
   min-inline-size: 0;
+  container: section / inline-size;
 }
 
 /*
@@ -56,6 +57,16 @@
   align-items: center;
   gap: var(--gap-item);
 }
+/* A default header (pages, Recents) is set in body text; its gaps and colors stay the sm header's (L421). */
+.header[data-size="default"] {
+  block-size: var(--leading-base);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+}
+.header[data-size="default"] .chevron > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
 
 .items {
   display: flex;
@@ -65,6 +76,22 @@
 }
 .items[data-layout="row"] {
   flex-direction: row;
+}
+/* Two columns of rows (L381, L387), `--gap-section` apart between their hover surfaces, one column
+ * once the section is too narrow for two readable rows. */
+.items[data-layout="columns"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-item) var(--gap-section);
+}
+@container section (width < 40rem) {
+  .items[data-layout="columns"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.items {
+  margin: 0;
+  padding: 0;
 }
 
 .empty {

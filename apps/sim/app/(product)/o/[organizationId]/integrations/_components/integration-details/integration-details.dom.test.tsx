@@ -215,7 +215,7 @@ it('keeps a refused rename’s draft for the user to correct', async () => {
 /** The page's Connect when no method can connect: a disabled button explaining why. */
 function disabledConnect() {
   return [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'Connect integration'
+    (button) => button.textContent === 'Connect'
   )
 }
 
@@ -223,9 +223,9 @@ function workspaceOnly(app: WorkspaceAppDetail) {
   return { workspaceApp: { app, workspace: WORKSPACE, credentials: [] } }
 }
 
-it('offers no Connect for an app the catalog lists no connection for', async () => {
+it('keeps Docs and a disabled Connect for an app the catalog lists no connection for', async () => {
   await show(workspaceOnly({ ...GMAIL, credentialProviders: [], connections: [] }))
-  expect(disabledConnect()).toBeUndefined()
+  expect(disabledConnect()?.disabled).toBe(true)
 })
 
 it('keeps the disabled Connect for an app this deployment has not configured', async () => {

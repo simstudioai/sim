@@ -14,17 +14,19 @@
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
-  /* Inset like a button's text, so the draft lines up with the toolbar's buttons (L301). */
-  padding: 0 var(--padding-control);
+  /* Inset like a button's text on the start and top, so the draft lines up with the toolbar's
+   * buttons on both axes (L301). */
+  padding: var(--padding-control) var(--padding-control) 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
-/* Two lines are always reserved (docs/platform-plan.md: the composer is two lines tall). */
+/* Two lines are always reserved (docs/platform-plan.md: the composer is two lines tall), below the top inset. */
 .composerInput {
   position: relative;
-  min-block-size: calc(2 * var(--leading-base));
+  box-sizing: border-box;
+  min-block-size: calc(2 * var(--leading-base) + var(--padding-control));
   border: 0;
   background: transparent;
   field-sizing: content;

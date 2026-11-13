@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
+import type { McpServerFormModal } from '@/app/(product)/_components/mcp-server-form/mcp-server-form'
 import type { McpServer, RefreshMcpServerResult } from '@/app/(product)/_lib/data/mcp'
-import type { McpServerFormModal } from '@/app/(product)/workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form'
 
 /** `streamable-http` → `Streamable-HTTP`. */
 export function formatTransportLabel(transport: string): string {

@@ -9,8 +9,10 @@
     width: auto;
   }
 
-  /* An icon takes the color of the text beside it and a stroke about that text's stem (L111). */
+  /* One stroke and one muted ink for every interface icon (L111, L293); a control that recolors its
+   * text, such as a primary, destructive or accent one, recolors the icon with it. */
   .icon[data-interface-icon] {
+    color: var(--color-text-muted);
     fill: none;
     stroke: currentColor;
     stroke-width: var(--stroke-icon);

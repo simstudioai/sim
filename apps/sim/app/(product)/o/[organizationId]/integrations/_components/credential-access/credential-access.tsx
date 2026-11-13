@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { OverflowText } from '@sim/emcn/overflow-text'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { useQueryStates } from 'nuqs'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
@@ -26,7 +26,6 @@ import {
   CredentialAccessControls,
   CredentialAccessSearch,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access-controls'
-import { CredentialInvite } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-invite'
 
 /** Who a credential can be shared with and the edits its Access tab proposes. */
 export interface CredentialAccessActions {
@@ -54,7 +53,6 @@ function roleLabel(member: CredentialMember) {
 }
 
 export function CredentialAccess({ credential, viewer, access }: CredentialAccessProps) {
-  const people = access?.people ?? []
   const onChange = (next: IntegrationCredential) => access?.onChange(next)
   const onLeave = () => access?.onLeave()
   const [view, setView] = useQueryStates(credentialAccessParams)
@@ -76,20 +74,15 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
           },
         ]
       : retained
-  const existing = new Set(members.map((member) => member.userId))
-  const available = people.filter((person) => !existing.has(person.id))
   const shareable = canShareCredential(credential)
   const editable = Boolean(access) && shareable && credential.role === 'admin'
   const admins = members.filter(
     (member) => member.status === 'active' && member.explicitAdmin
   ).length
   const term = view.accessQ.trim().toLowerCase()
-  const current = view.accessTab
-  const title = current === 'people' ? 'People with access' : 'Pending invitations'
   const visible = members
     .filter(
       (member) =>
-        (current === 'people' ? member.status === 'active' : member.status === 'pending') &&
         `${member.name} ${member.email ?? ''}`.toLowerCase().includes(term) &&
         (view.accessRole === 'all' ||
           (view.accessRole.endsWith('-admin')
@@ -144,50 +137,13 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
   const selectedKeys = selected.map((member) => member.id)
   return (
     <section className={styles.section} aria-label='Credential access'>
-      {editable && (
-        <CredentialInvite
-          people={available}
-          onAdd={(people, role) => {
-            const additions = people.filter((person) =>
-              available.some((entry) => entry.id === person.id)
-            )
-            if (!additions.length) return
-            const ids = new Set(additions.map((person) => person.id))
-            onChange({
-              ...credential,
-              members: [
-                ...credential.members.filter((member) => !ids.has(member.userId)),
-                ...additions.map((person) => ({
-                  ...person,
-                  userId: person.id,
-                  role,
-                  roleSource: 'explicit' as const,
-                  explicitAdmin: role === 'admin',
-                  status: 'active' as const,
-                })),
-              ],
-            })
-          }}
-        />
-      )}
       <DataTable
-        title={title}
+        title='People with access'
         titleHidden
         rowActions={shareable}
-        tabs={{
-          label: 'Credential access views',
-          items: [
-            { id: 'people', label: 'People with access' },
-            { id: 'invitations', label: 'Invitations' },
-          ],
-          current,
-          onSelect: (tab) => {
-            if (tab === 'people' || tab === 'invitations') {
-              setSelectedIds([])
-              void setView({ accessTab: tab, accessQ: null, accessRole: null })
-            }
-          },
-        }}
+        empty={
+          term || view.accessRole !== 'all' ? 'No matching people' : 'No people with access yet'
+        }
         toolbar={
           <CredentialAccessSearch
             value={view.accessQ}
@@ -220,10 +176,18 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                 rowLabel: (row) => String(row.values.person ?? ''),
                 actions: (
                   <>
+                    <Button
+                      variant='destructive'
+                      disabled={!proposed(selectedKeys, null)}
+                      disabledReason='Keep at least one directly assigned admin with access.'
+                      onClick={() => setRemovingIds(selectedKeys)}
+                    >
+                      Remove access
+                    </Button>
                     <ActionMenu
                       label='Change access'
                       icon={null}
-                      triggerSize='sm'
+                      triggerSize='default'
                       disabled={!selected.length}
                       actions={ROLES.map(({ value, label }) => ({
                         id: value,
@@ -235,15 +199,6 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                         onSelect: () => update(selectedKeys, value),
                       }))}
                     />
-                    <Button
-                      variant='destructive'
-                      size='sm'
-                      disabled={!proposed(selectedKeys, null)}
-                      disabledReason='Keep at least one directly assigned admin with access.'
-                      onClick={() => setRemovingIds(selectedKeys)}
-                    >
-                      {current === 'people' ? 'Remove access' : 'Cancel invitations'}
-                    </Button>
                   </>
                 ),
               }
@@ -251,7 +206,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
         }
         rows={visible.map((member) => {
           const reason = lockReason(member)
-          const label = roleLabel(member)
+          const label = member.status === 'pending' ? 'Invited' : roleLabel(member)
           const own = member.userId === viewer.id
           return {
             id: member.id,
@@ -267,12 +222,17 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                   {member.name}
                 </TableLabel>
               ),
-              email: <span className={styles.detail}>{member.email ?? '—'}</span>,
+              email: (
+                <span className={styles.detail}>
+                  <OverflowText text={member.email ?? '—'}>{member.email ?? '—'}</OverflowText>
+                </span>
+              ),
               role:
-                member.roleSource === 'explicit' ? (
+                member.roleSource === 'explicit' && member.status === 'active' ? (
                   <span className={styles.role}>
                     <ChoiceMenu
                       label={`Role for ${member.name}`}
+                      size='default'
                       value={member.role}
                       options={ROLES}
                       disabled={!editable || Boolean(reason)}
@@ -315,17 +275,6 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
           }
         })}
       />
-      {!visible.length && (
-        <EmptyState
-          title={
-            term || view.accessRole !== 'all'
-              ? 'No matching people'
-              : current === 'people'
-                ? 'No people have access'
-                : 'No pending invitations'
-          }
-        />
-      )}
       {removing.length > 0 && (
         <ConfirmDialog
           target={removing}

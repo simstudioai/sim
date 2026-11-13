@@ -56,34 +56,39 @@
 .table {
   font-variant-numeric: tabular-nums;
 }
+/* Registry tokens (styles/system.css). The data table (L459–469): a toolbar of search on the left
+ * and controls on the right, then rows set like buttons, `--gap-item` apart. */
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--spacing-16);
+  gap: var(--gap-heading);
   container-type: inline-size;
 }
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--spacing-16);
+  gap: var(--gap-heading);
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-row-gap);
-  margin-inline: calc(-1 * var(--ui-row-inset));
+  gap: var(--gap-icon);
+  margin-inline: calc(-1 * var(--padding-control));
 }
 .toolbarControls {
-  flex: 1 1 var(--spacing-320);
-  min-inline-size: 0;
+  flex: 1 1 0;
+  min-inline-size: calc(4 * var(--size-control));
+  max-inline-size: calc(16 * var(--size-control));
 }
+/* Most destructive on the left, sorting on the right (L453, L465). */
 .toolbarEnd {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   max-inline-size: 100%;
   min-inline-size: 0;
   margin-inline-start: auto;
@@ -94,15 +99,16 @@
   min-inline-size: 0;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 .selectionActions[data-empty] {
   visibility: hidden;
 }
 .selectionCount {
   display: grid;
-  padding-inline: var(--ui-row-inset);
-  color: var(--ui-secondary);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -113,33 +119,44 @@
   visibility: hidden;
 }
 .header {
-  @apply flex items-center justify-between;
-  gap: var(--spacing-16);
-  min-block-size: var(--spacing-28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  min-block-size: var(--leading-base);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
+.header h2 {
+  margin: 0;
+  font: inherit;
+}
+/* Rows' hover surfaces reach `--padding-control` past the text edge, as every row's do. */
 .tableViewport {
   min-inline-size: 0;
-  margin-inline: calc(-1 * var(--spacing-8));
+  margin-inline: calc(-1 * var(--padding-control));
 }
 .table {
-  inline-size: calc(100cqi + var(--spacing-16));
+  inline-size: calc(100cqi + 2 * var(--padding-control));
   table-layout: fixed;
-  border-spacing: 0;
+  border-spacing: 0 var(--gap-item);
   border-collapse: separate;
+  margin-block: calc(-1 * var(--gap-item));
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }
 .table th,
 .table td {
-  padding-inline: var(--spacing-8);
+  padding-inline: var(--padding-control);
   text-align: start;
-  color: var(--ui-secondary);
-  overflow-wrap: anywhere;
+  color: var(--color-text);
+  white-space: nowrap;
   vertical-align: middle;
 }
 .table[data-columns="2"]:not([data-sized-columns]) {
   table-layout: auto;
 }
 .table td[data-empty] {
-  color: var(--ui-muted);
+  color: var(--color-text-muted);
 }
 .table [data-primary] {
   inline-size: 32%;
@@ -148,44 +165,52 @@
   inline-size: auto;
 }
 .table [data-numeric="true"] {
-  inline-size: calc(var(--ui-table-compact) + var(--spacing-16));
+  inline-size: calc(var(--ui-table-compact) + 2 * var(--padding-control));
   text-align: end;
 }
 .table [data-kind="number"] {
-  inline-size: calc(var(--ui-table-number) + var(--spacing-16));
+  inline-size: calc(var(--ui-table-number) + 2 * var(--padding-control));
 }
 .table :is([data-kind="status"], [data-kind="percent"]) {
-  inline-size: calc(var(--ui-table-wide) + var(--spacing-16));
+  inline-size: calc(var(--ui-table-wide) + 2 * var(--padding-control));
 }
-.table td[data-kind="text"] {
-  color: var(--ui-ink);
-}
+/* Column headers are section-header ink (L463). */
 .table th {
-  height: var(--ui-table-head);
+  block-size: var(--size-control);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
 }
 .table th[data-width] {
   inline-size: var(--column-width);
 }
 .table td {
-  height: var(--spacing-40);
-  padding-block: var(--spacing-8);
+  block-size: var(--size-control);
+  padding-block: 0;
 }
 .table tbody tr[data-openable]:hover {
-  background: var(--ui-hover);
-  clip-path: inset(0 round var(--radius-item));
+  background: var(--color-hover);
+  clip-path: inset(0 round var(--radius-control));
 }
 .table .spacer td {
-  height: auto;
+  block-size: auto;
   padding: 0;
 }
 .table tr[data-openable] {
   position: relative;
   cursor: pointer;
 }
+/* No rows: one line of text where the first row would be, with no checkbox (L469). */
+.table td[data-kind="empty"] {
+  color: var(--color-text);
+}
 .rowTarget {
   display: block;
   inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
   text-align: inherit;
   cursor: pointer;
 }
@@ -196,29 +221,34 @@
   z-index: 1;
   content: "";
 }
+/* A row's "…" mirrors select-all (L467): its glyph sits on the text edge, as the checkbox does. */
 .table [data-kind="action"] {
   position: relative;
-  inline-size: calc(var(--spacing-app-control-sm) + var(--spacing-16));
-  padding-inline: 0;
+  inline-size: calc(var(--size-control) + var(--padding-control));
+  padding-inline: 0 calc(var(--padding-control) - (var(--size-control) - var(--size-icon)) / 2);
   text-align: end;
 }
 .table [data-kind="selection"] {
   position: relative;
-  inline-size: var(--spacing-32);
+  inline-size: calc(var(--size-icon) + 2 * var(--padding-control));
 }
 .table td[data-kind="selection"],
 .table td[data-kind="action"] {
   z-index: 2;
 }
 .table [data-kind="action"][data-passive] {
-  padding-inline-end: var(--spacing-8);
+  padding-inline-end: var(--padding-control);
   pointer-events: none;
 }
 .sort {
   display: inline-flex;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
   cursor: pointer;
 }
 .virtualViewport {
@@ -233,7 +263,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background: var(--ui-canvas);
+  background: var(--color-background);
 }
 @container (width < 48rem) {
   .table [data-from="wide"] {
@@ -262,29 +292,21 @@
     inline-size: calc(var(--spacing-72) + var(--spacing-16));
   }
 }
-@media (pointer: coarse) {
-  .header {
-    min-block-size: var(--spacing-app-touch-target);
-  }
-  .table td {
-    height: var(--spacing-app-touch-target);
-  }
-}
 .label {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 .labelBody {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .compactDetail {
   display: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .table [data-column-width="compact"] {

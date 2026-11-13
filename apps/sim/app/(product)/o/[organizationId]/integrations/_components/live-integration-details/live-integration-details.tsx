@@ -5,11 +5,10 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
+import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import { CredentialList } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-list/credential-list'
-import { IntegrationIdea } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-idea/integration-idea'
-import { ProviderHeading } from '@/app/(product)/o/[organizationId]/integrations/_components/provider-heading/provider-heading'
 
 /** One way to add a credential, as the connect menu lists it. */
 export interface ConnectMethod {
@@ -27,7 +26,6 @@ interface LiveIntegrationDetailsProps {
     name: string
     description: string
     docsUrl: string
-    example: string
   }
   /** Every credential the viewer holds for this app; absent until they load. */
   credentials: readonly IntegrationCredential[] | undefined
@@ -53,9 +51,9 @@ interface LiveIntegrationDetailsProps {
 }
 
 /**
- * An app's page on live data, in the anatomy of the example page: the provider heading, an idea,
- * Docs and the ways to connect, the connected credentials and what the app can do, or one open
- * credential's own page.
+ * An app's page (docs/platform-brief.md L405–427): the app as a non-selectable activity row, its
+ * connected credentials under a header with Docs and Connect, then its skills and agent templates;
+ * or one open credential's own page.
  */
 export function LiveIntegrationDetails({
   app,
@@ -72,8 +70,6 @@ export function LiveIntegrationDetails({
   capabilities,
 }: LiveIntegrationDetailsProps) {
   const [disconnecting, setDisconnecting] = useState<IntegrationCredential | null>(null)
-  const hasOAuth = methods.some((method) => method.oauth)
-  const connectLabel = hasOAuth ? 'Connect integration' : 'Create credential'
 
   if (accountId) {
     if (!credentials) return null
@@ -105,54 +101,55 @@ export function LiveIntegrationDetails({
     )
   }
 
+  const connect =
+    methods.length === 1 ? (
+      <Button variant='outline' disabled={pending} onClick={methods[0].onSelect}>
+        Connect
+      </Button>
+    ) : methods.length > 1 ? (
+      <ActionMenu
+        label='Connect'
+        triggerSize='default'
+        triggerVariant='outline'
+        icon={null}
+        disabled={pending}
+        actions={methods.map((method) => ({
+          id: method.id,
+          label: method.label,
+          onSelect: method.onSelect,
+        }))}
+      />
+    ) : (
+      <Button
+        variant='outline'
+        disabled
+        disabledReason={unavailableReason ?? emptyNotice ?? 'Nothing here can be connected.'}
+      >
+        Connect
+      </Button>
+    )
+
   return (
     <>
-      <ProviderHeading
-        name={app.name}
-        description={app.description}
-        providerId={app.providerId}
-        icon={app.icon}
+      <DirectorySubject
+        leading={<BrandMark providerId={app.providerId} icon={app.icon} />}
+        title={app.name}
+        detail={app.description}
       />
-      <IntegrationIdea providerId={app.providerId} name={app.name} example={app.example} />
-      <ControlBar>
-        <Button size='sm' iconLeft='I082' href={app.docsUrl}>
-          Docs
-        </Button>
-        {methods.length === 1 && hasOAuth ? (
-          <Button iconLeft='I074' size='sm' disabled={pending} onClick={methods[0].onSelect}>
-            {connectLabel}
-          </Button>
-        ) : methods.length > 0 ? (
-          <ActionMenu
-            label={connectLabel}
-            triggerSize='sm'
-            triggerVariant='outline'
-            icon={null}
-            disabled={pending}
-            actions={methods.map((method) => ({
-              id: method.id,
-              label: method.label,
-              onSelect: method.onSelect,
-            }))}
-          />
-        ) : (
-          unavailableReason && (
-            <Button size='sm' iconLeft='I074' disabled disabledReason={unavailableReason}>
-              Connect integration
+      <CredentialList
+        providerId={app.providerId}
+        credentials={credentials ?? []}
+        credentialHref={credentialHref}
+        empty={emptyNotice}
+        actions={
+          <>
+            <Button iconLeft='I082' href={app.docsUrl}>
+              Docs
             </Button>
-          )
-        )}
-      </ControlBar>
-      {credentials &&
-        (!credentials.length && emptyNotice ? (
-          <EmptyState title='No connected credentials' description={emptyNotice} />
-        ) : (
-          <CredentialList
-            providerId={app.providerId}
-            credentials={credentials}
-            credentialHref={credentialHref}
-          />
-        ))}
+            {connect}
+          </>
+        }
+      />
       {capabilities}
     </>
   )

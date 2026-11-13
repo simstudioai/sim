@@ -84,7 +84,6 @@ export function SearchField({
           placeholder={placeholder}
           maxLength={maxLength}
           className={styles.query}
-          data-type='T043'
           value={query}
           onChange={(event) => change(event.currentTarget.value)}
         />
@@ -101,7 +100,7 @@ export function SearchField({
         />
       ) : (
         shortcut && (
-          <kbd className={styles.shortcut} data-type='T001'>
+          <kbd className={styles.shortcut}>
             {shortcut === '/' ? <Icon name='I044' /> : shortcut}
           </kbd>
         )

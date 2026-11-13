@@ -115,12 +115,31 @@ export function Button({
   const slot = useContext(ButtonSlot)
   const name = children ?? label ?? ''
   const showLabel = children !== undefined
+  const content = (
+    <>
+      {iconLeft && (
+        <span className={styles.icon}>
+          <ButtonIconMark icon={iconLeft} />
+        </span>
+      )}
+      {showLabel && (
+        <span className={styles.label}>
+          <OverflowText text={name}>{name}</OverflowText>
+        </span>
+      )}
+      {iconRight && (
+        <span className={styles.icon}>
+          <Icon name={iconRight} />
+        </span>
+      )}
+    </>
+  )
   const element =
     slot?.render ??
     (href ? (
       isAbsoluteHref(href) ? (
         <a href={href} target='_blank' rel='noopener noreferrer'>
-          {name}
+          {content}
         </a>
       ) : (
         <Link href={href} aria-current={selected ? 'page' : undefined} />
@@ -143,25 +162,7 @@ export function Button({
       'aria-pressed': !href && !slot && selected !== undefined ? selected : undefined,
       disabled,
       onClick,
-      children: (
-        <>
-          {iconLeft && (
-            <span className={styles.icon}>
-              <ButtonIconMark icon={iconLeft} />
-            </span>
-          )}
-          {showLabel && (
-            <span className={styles.label}>
-              <OverflowText text={name}>{name}</OverflowText>
-            </span>
-          )}
-          {iconRight && (
-            <span className={styles.icon}>
-              <Icon name={iconRight} />
-            </span>
-          )}
-        </>
-      ),
+      children: content,
     },
   })
   const explained =

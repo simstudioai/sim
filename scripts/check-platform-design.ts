@@ -582,7 +582,7 @@ function checkCss(file: string, sheet: postcss.Root) {
         (node) =>
           node.type === 'decl' &&
           node.prop === 'border-block-end-color' &&
-          node.value === 'var(--control-hover-border)'
+          node.value === 'var(--color-border)'
       )
     )
       return

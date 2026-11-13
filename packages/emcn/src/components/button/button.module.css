@@ -70,6 +70,7 @@
 .button:is(:enabled, a):hover,
 .button[aria-pressed="true"],
 .button[aria-current="page"],
+.button[aria-selected="true"],
 .button[aria-expanded="true"] {
   background: var(--color-hover);
 }
@@ -84,13 +85,18 @@
 .button[data-variant="primary"]:is(:enabled, a):hover {
   background: var(--color-primary-hover);
 }
-.button[data-variant="destructive"] {
-  color: var(--color-destructive);
+/* A destructive button (Delete, Archive, Disconnect, Remove) rests exactly as a default button does
+ * and turns red only on hover (L123, L475); a primary button's icon always takes its text color. */
+.button[data-variant="primary"] .icon > svg,
+.button[data-variant="destructive"]:is(:enabled, a):hover .icon > svg {
+  color: inherit;
 }
 .button[data-variant="destructive"]:is(:enabled, a):hover {
   background: var(--color-destructive-hover);
+  color: var(--color-destructive);
 }
-.button[data-variant="destructive"][data-solid] {
+.button[data-variant="destructive"][data-solid],
+.button[data-variant="destructive"][data-solid]:is(:enabled, a):hover {
   background: var(--color-destructive);
   color: var(--color-on-primary);
 }
@@ -138,6 +144,8 @@
   padding-inline-end: var(--size-control-sm);
 }
 
+/* A row's own small controls (its options, remove and indicator) nest inside it: inset 1.5 item gaps
+ * from the row's edge, with the row's radius less that inset, so their corners follow the row's. */
 .slot {
   display: inline-grid;
   grid-template-areas: "slot";
@@ -145,6 +153,17 @@
   place-items: center;
   inline-size: var(--size-control);
   block-size: var(--size-control);
+}
+.frame .options .button[data-icon-only],
+.removeEnd {
+  inline-size: calc(var(--size-control) - 3 * var(--gap-item));
+  block-size: calc(var(--size-control) - 3 * var(--gap-item));
+  padding: 0;
+  border-radius: calc(var(--radius-control) - 1.5 * var(--gap-item));
+}
+.frame[data-size="sm"] :is(.options .button[data-icon-only], .removeEnd) {
+  inline-size: calc(var(--size-control-sm) - 3 * var(--gap-item));
+  block-size: calc(var(--size-control-sm) - 3 * var(--gap-item));
 }
 .frame[data-size="sm"] .slot {
   inline-size: var(--size-control-sm);
@@ -190,7 +209,6 @@
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -210,6 +228,7 @@
   inline-size: calc(var(--size-icon) + var(--gap-icon));
   block-size: calc(var(--size-icon) + var(--gap-icon));
   margin-inline-start: calc(var(--padding-control) - var(--gap-icon) / 2);
+  border-radius: calc(var(--radius-control) - 1.5 * var(--gap-item));
   opacity: 0;
 }
 .frame:hover .removeIcon,
@@ -218,8 +237,4 @@
 }
 .frame:hover > .button[data-removable] > .icon:first-child {
   visibility: hidden;
-}
-.removeEnd {
-  inline-size: 100%;
-  block-size: 100%;
 }

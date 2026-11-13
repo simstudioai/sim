@@ -93,7 +93,6 @@ function IntegrationsContent({ data, center, section, catalog }: IntegrationsPag
         (item && !center) || secrets
           ? {
               href: memberIntegrationHref(surfaceHref(scope, '/integrations'), search),
-              label: 'Integrations',
             }
           : undefined
       }
@@ -134,8 +133,6 @@ function IntegrationsContent({ data, center, section, catalog }: IntegrationsPag
                 remove: library.remove,
                 leave: library.leave,
               }}
-              people={center?.appPeople[item.providerId]}
-              peopleTotal={center?.appUsageTotal[item.providerId]}
             />
           )}
           {secrets && (

@@ -1,25 +1,31 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { Children, isValidElement, type ReactNode } from 'react'
 import { Collapsible } from '@base-ui/react/collapsible'
+import { ActivityRow } from '#emcn/components/activity-row/activity-row'
 import { Icon } from '#emcn/components/icon/icon'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import styles from '#emcn/components/section/section.module.css'
 
 /**
- * A titled group: a header with optional small actions, then a list of buttons or rows
+ * A titled group: a header with optional actions, then a list of buttons or rows
  * (docs/platform-brief.md L133–137). The header sits `--gap-heading` above the list and the items
  * `--gap-item` apart. A section always renders, even empty, and never truncates its list behind
- * "see more" (L169): the list scrolls. A `row` section scrolls its items horizontally (L313).
+ * "see more" (L169): the list scrolls.
  */
 interface SectionProps {
   label: string
-  /** Small buttons on the header's right (L137). */
+  /**
+   * Buttons on the header's right (L137), sized with the header: `size='sm'` buttons in an `sm`
+   * header, default buttons in a default one (L427).
+   */
   actions?: ReactNode
   /** Collapsible sections show a chevron on header hover (L137). Omit for fixed sections. */
   collapse?: { open: boolean; onOpenChange: (open: boolean) => void }
-  /** `list` stacks items; `row` scrolls them horizontally (L313). */
-  layout?: 'list' | 'row'
+  /** `list` stacks items; `row` scrolls them horizontally (L313); `columns` lays them in two (L387). */
+  layout?: 'list' | 'row' | 'columns'
+  /** The header's text size: `sm` in the sidebar, default on pages and for Recents (L421, L427). */
+  size?: 'sm' | 'default'
   /** Text shown where the first item would be, at a button's position, when the section has none (L389). */
   empty: string
   children?: ReactNode
@@ -30,25 +36,35 @@ export function Section({
   actions,
   collapse,
   layout = 'list',
+  size = 'sm',
   empty,
   children,
 }: SectionProps) {
-  const hasItems = Array.isArray(children) ? children.some(Boolean) : Boolean(children)
-  const items = hasItems ? (
+  const entries = Children.toArray(children)
+  // Activity rows are list items, so their section is a list; a section of buttons is a group.
+  const rows = entries.some((entry) => isValidElement(entry) && entry.type === ActivityRow)
+  const list = rows ? (
+    <ul className={styles.items} data-layout={layout}>
+      {children}
+    </ul>
+  ) : (
+    <div className={styles.items} data-layout={layout}>
+      {children}
+    </div>
+  )
+  const items = entries.length ? (
     layout === 'row' ? (
       <ScrollArea label={label} axis='horizontal' hideScrollbar>
-        <div className={styles.items} data-layout='row'>
-          {children}
-        </div>
+        {list}
       </ScrollArea>
     ) : (
-      <div className={styles.items}>{children}</div>
+      list
     )
   ) : (
     <p className={styles.empty}>{empty}</p>
   )
   const header = (title: ReactNode) => (
-    <div className={styles.header}>
+    <div className={styles.header} data-size={size}>
       {title}
       {actions && <div className={styles.actions}>{actions}</div>}
     </div>

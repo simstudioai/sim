@@ -11,7 +11,7 @@ export function platformDestinations(scope: SurfaceScope) {
     { id: 'settings', label: 'Settings', icon: 'I116', value: surfaceHref(scope, '/settings') },
     {
       id: 'integrations',
-      label: 'Integrations',
+      label: 'Connect',
       icon: 'I070',
       value: surfaceHref(scope, '/integrations'),
     },
@@ -26,7 +26,7 @@ export function platformDestinations(scope: SurfaceScope) {
 export function resolveLiveDestinations(organization: PlatformOrganization): ShellDestination[] {
   const { mothershipAvailable, navFlags } = organization
   const [home, , integrations] = platformDestinations(organization)
-  const connect = { ...integrations, label: 'Connect' } as const
+  const connect = integrations
   const people = {
     id: 'people',
     label: 'People',

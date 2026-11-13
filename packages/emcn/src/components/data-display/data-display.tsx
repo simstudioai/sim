@@ -7,6 +7,7 @@ import { Button } from '#emcn/components/button/button'
 import { Checkbox } from '#emcn/components/checkbox/checkbox'
 import styles from '#emcn/components/data-display/data-display.module.css'
 import { Icon } from '#emcn/components/icon/icon'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { LoadMoreFooter } from '#emcn/components/scroll-area/load-more-footer'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
@@ -49,16 +50,22 @@ interface TableLabelProps {
 
 /** A table cell's name with its avatar, favicon or provider mark. */
 export function TableLabel({ leading, children, compactDetail }: TableLabelProps) {
+  const label =
+    typeof children === 'string' ? (
+      <OverflowText text={children}>{children}</OverflowText>
+    ) : (
+      children
+    )
   return (
     <span className={styles.label}>
       {leading}
       {compactDetail ? (
         <span className={styles.labelBody}>
-          <span>{children}</span>
+          <span>{label}</span>
           <span className={styles.compactDetail}>{compactDetail}</span>
         </span>
       ) : (
-        children
+        label
       )}
     </span>
   )
@@ -144,6 +151,11 @@ interface DataTableProps {
   rowChevron?: boolean
   /** Keep the trailing action column present when filtering removes every row. */
   rowActions?: boolean
+  /**
+   * The one line a table with no rows shows where its first row would be (L469), such as "No people
+   * with access yet". It is also the table's state while its rows load.
+   */
+  empty?: string
 }
 
 function columnFormat(column: TableColumn, locale: string) {
@@ -225,9 +237,11 @@ const TableRowView = memo(function TableRowView({
       )}
       {fields.map((column, position) => {
         const custom = row.cells?.[column.key]
+        const text = custom === undefined ? cellText(row.values[column.key], column.format) : null
+        const empty = text === '—'
+        // A cell keeps to one line: a long value fades at its end and shows whole on hover (L491).
         const content =
-          custom === undefined ? cellText(row.values[column.key], column.format) : custom
-        const empty = content === '—'
+          text === null ? custom : <OverflowText text={String(text)}>{text}</OverflowText>
         return (
           <td
             key={column.key}
@@ -238,7 +252,6 @@ const TableRowView = memo(function TableRowView({
             data-column-width={column.width}
             data-numeric={Boolean(column.format)}
             data-empty={empty || undefined}
-            data-type='T060'
           >
             {position === 0 && row.href ? (
               <Link href={row.href} prefetch={row.prefetch} className={styles.rowTarget}>
@@ -299,7 +312,6 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
               data-primary={column.primary || undefined}
               data-column-width={column.width}
               data-numeric={Boolean(column.format)}
-              data-type='T050'
             >
               {sortable ? (
                 <button
@@ -458,6 +470,7 @@ export function DataTable({
   virtualized,
   rowChevron,
   rowActions,
+  empty = 'No rows',
 }: DataTableProps) {
   const fields = columns.map((column) => ({ ...column, format: columnFormat(column, locale) }))
   const actionColumn = Boolean(rowActions || rowChevron) || rows.some((row) => row.action)
@@ -498,7 +511,7 @@ export function DataTable({
                   aria-hidden={selectedIds.size === 0 || undefined}
                   inert={selectedIds.size === 0}
                 >
-                  <span className={styles.selectionCount} data-type='T060'>
+                  <span className={styles.selectionCount}>
                     <span className={styles.countWidth} aria-hidden>
                       {Math.max(rows.length, selectedIds.size).toLocaleString(locale)} selected
                     </span>
@@ -544,6 +557,14 @@ export function DataTable({
                   selectionControl={selectionControl}
                 />
                 <tbody>
+                  {!rows.length && (
+                    <tr>
+                      {selection && <td data-kind='selection' />}
+                      <td data-kind='empty' colSpan={fields.length + (actionColumn ? 1 : 0)}>
+                        {empty}
+                      </td>
+                    </tr>
+                  )}
                   {rows.map((row) => (
                     <TableRowView
                       key={row.id}
@@ -568,7 +589,7 @@ export function DataTable({
     <section className={styles.section}>
       {(!titleHidden || control) && (
         <header className={styles.header}>
-          {!titleHidden && <h2 data-type='T042'>{title}</h2>}
+          {!titleHidden && <h2>{title}</h2>}
           {control}
         </header>
       )}

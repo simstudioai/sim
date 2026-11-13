@@ -38,6 +38,7 @@ export function CredentialAccessControls({
     <div className={styles.tools}>
       <ChoiceMenu
         label='Role filter'
+        size='default'
         value={view.accessRole}
         options={[
           { value: 'all', label: 'All roles' },
@@ -60,6 +61,7 @@ export function CredentialAccessControls({
       <ActionMenu
         label='Sort people'
         icon='I050'
+        triggerSize='default'
         actions={[
           {
             id: 'asc',

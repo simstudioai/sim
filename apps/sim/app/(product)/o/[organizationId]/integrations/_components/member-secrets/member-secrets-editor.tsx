@@ -24,7 +24,6 @@ export function MemberSecretsEditor({ organizationId, backHref }: MemberSecretsE
           <>
             <DirectoryBack
               href={backHref}
-              label='Integrations'
               onNavigate={(event) => {
                 event.preventDefault()
                 guardBack(() => router.push(backHref))

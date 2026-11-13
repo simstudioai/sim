@@ -49,7 +49,7 @@ export function Checkbox({
       value={value}
       onCheckedChange={onCheckedChange}
     >
-      <BaseCheckbox.Indicator className={styles.indicator} data-solid data-type='T050'>
+      <BaseCheckbox.Indicator className={styles.indicator} data-solid>
         {indeterminate ? <span className={styles.dash} /> : <Icon name='I072' />}
       </BaseCheckbox.Indicator>
     </BaseCheckbox.Root>
@@ -73,12 +73,8 @@ export function Checkbox({
         className={styles.copy}
         data-visually-hidden={labelHidden || undefined}
       >
-        <span data-type='T043'>{label}</span>
-        {description && (
-          <span className={styles.description} data-type='T060'>
-            {description}
-          </span>
-        )}
+        <span>{label}</span>
+        {description && <span className={styles.description}>{description}</span>}
       </span>
     </label>
   )

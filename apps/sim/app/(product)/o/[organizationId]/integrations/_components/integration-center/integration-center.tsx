@@ -2,7 +2,6 @@
 
 import { type ReactNode, useState, useTransition } from 'react'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { ActionMenu } from '@sim/emcn/menu/action-menu'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -47,8 +46,6 @@ export interface LiveTab {
   /** Create and import, ending the control bar. */
   actions: ReactNode
   content: ReactNode
-  empty: boolean
-  settled: boolean
 }
 
 interface IntegrationCenterProps {
@@ -64,12 +61,12 @@ interface IntegrationCenterProps {
   mcps?: LiveTab
   /** Where a credential is created on live data, which the Credentials tab's Create opens. */
   createCredentialHref?: string
-  settled?: boolean
   /** The choice every tab lists within, such as the workspace whose credentials and skills it shows. */
   scopeFilter?: ReactNode
 }
 
 const RESOURCE_KIND = { skills: 'skill', mcps: 'mcp', credentials: 'credential' } as const
+const NOUN = { skills: 'skills', mcps: 'MCPs', credentials: 'credentials' } as const
 const CREATE_LABEL = {
   skills: 'Create skill',
   mcps: 'Connect MCP',
@@ -85,7 +82,6 @@ export function IntegrationCenter({
   skills,
   mcps,
   createCredentialHref,
-  settled = true,
   scopeFilter,
 }: IntegrationCenterProps) {
   const pathname = usePathname()
@@ -167,11 +163,6 @@ export function IntegrationCenter({
       : current === 'mcps'
         ? mcps
         : undefined
-  const empty = live
-    ? live.empty
-    : current === 'apps'
-      ? !visibleApps.length
-      : !resources.length && !(current === 'credentials' && credentialLinks.length)
 
   function open(resource: IntegrationResource) {
     startOpening(async () => {
@@ -194,7 +185,6 @@ export function IntegrationCenter({
       <>
         <DirectoryBack
           href={linkTo({ ...clearCredentialView, resource: null })}
-          label='Credentials'
           onNavigate={(event) => {
             event.preventDefault()
             void setView(
@@ -251,7 +241,7 @@ export function IntegrationCenter({
     <>
       {heading}
       <div className={styles.center}>
-        <div className={styles.toolbar}>
+        <div className={styles.navigation}>
           <DestinationTabs
             label='Integration categories'
             destinations={destinations}
@@ -272,6 +262,7 @@ export function IntegrationCenter({
             {current === 'apps' ? (
               <ChoiceMenu
                 label='App filter'
+                size='default'
                 value={view.category === 'all' ? view.connection : `category:${view.category}`}
                 options={[
                   { label: 'All', value: 'all' },
@@ -297,6 +288,7 @@ export function IntegrationCenter({
               !live && (
                 <ChoiceMenu
                   label='Category'
+                  size='default'
                   value={view.scope}
                   options={[
                     { label: 'All', value: 'all' },
@@ -313,6 +305,7 @@ export function IntegrationCenter({
             <ActionMenu
               label='Sort integrations'
               icon='I050'
+              triggerSize='default'
               actions={[
                 {
                   id: 'asc',
@@ -330,15 +323,13 @@ export function IntegrationCenter({
             />
             {live?.actions}
             {current === 'credentials' && !library && createCredentialHref && (
-              <Button variant='outline' size='sm' iconLeft='I074' href={createCredentialHref}>
+              <Button variant='outline' href={createCredentialHref}>
                 Create credential
               </Button>
             )}
             {current !== 'apps' && library && (
               <Button
                 variant='outline'
-                size='sm'
-                iconLeft='I074'
                 onClick={() => {
                   if (current === 'credentials') setCreating('credential')
                   else
@@ -360,11 +351,13 @@ export function IntegrationCenter({
             <>
               <AppGroup
                 title='Connected'
+                empty={term ? 'No matching apps' : 'No connected apps yet'}
                 apps={visibleApps.filter((app) => app.connected)}
                 onNavigate={navigate}
               />
               <AppGroup
                 title='Available'
+                empty={term ? 'No matching apps' : 'Every app is connected'}
                 apps={visibleApps.filter((app) => !app.connected)}
                 onNavigate={navigate}
               />
@@ -375,6 +368,7 @@ export function IntegrationCenter({
                 <ResourceGroup
                   key={scope}
                   title={scope === 'shared' ? 'Shared' : 'Personal'}
+                  empty={term ? `No matching ${NOUN[current]}` : `No ${scope} ${NOUN[current]} yet`}
                   resources={resources.filter((resource) => resource.scope === scope)}
                   links={
                     current === 'credentials'
@@ -390,22 +384,6 @@ export function IntegrationCenter({
                 />
               ))}
             </>
-          )}
-          {(live ? live.settled : settled) && empty && (
-            <EmptyState
-              title={
-                term
-                  ? `No matching ${current === 'mcps' ? 'MCPs' : current}`
-                  : `No ${current === 'mcps' ? 'MCPs' : current} yet`
-              }
-              description={
-                term
-                  ? 'Try a different name or clear your filters.'
-                  : current === 'apps'
-                    ? 'Apps available to your organization appear here.'
-                    : 'Your personal and shared connections appear here.'
-              }
-            />
           )}
         </div>
         {creating === 'credential' && library && (

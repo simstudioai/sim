@@ -36,6 +36,16 @@ const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
     "The sidebar's stacked Workspaces and Chats (docs/platform-brief.md L133–137); the brief defines it, Paper has no key",
   'Section.layout=row':
     "Home's horizontally scrolling Recents (docs/platform-brief.md L313); the brief defines it, Paper has no key",
+  'Section.layout=columns':
+    "Connect's two columns of activity rows (docs/platform-brief.md L381, L387); the brief defines it, Paper has no key",
+  'Section.size=sm':
+    "The sidebar's small section header (docs/platform-brief.md L135); the brief defines it, Paper has no key",
+  'Section.size=default':
+    'A page or Recents section header in body text (docs/platform-brief.md L421, L427); the brief defines it, Paper has no key',
+  'ChoiceMenu.size=sm':
+    "A compact choice beside an sm header, such as Home's activity period; the brief's sm buttons (L137), Paper has no key",
+  'ChoiceMenu.size=default':
+    "A choice among default rows: a control bar or a table's role cell (docs/platform-brief.md L463); Paper has no key",
   'SearchField.variant=quiet':
     'The borderless toolbar search with its focus underline; a frozen EMCN variant its design owner keeps without a Paper key',
   'TextArea.defaultSize=regular':
@@ -115,8 +125,8 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_components/workspace/tables/select-field/select-field.tsx#{column.name}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/workflow-panel/input-mapping-fields.tsx#{field.name}`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/_components/create-mcp-server-modal/create-mcp-server-modal.tsx#Access`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form.tsx#Client secret`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/_components/mcp-server-form/mcp-server-form.tsx#Server URL`,
+      `${PRODUCT_ROUTES}_components/mcp-server-form/mcp-server-form.tsx#Client secret`,
+      `${PRODUCT_ROUTES}_components/mcp-server-form/mcp-server-form.tsx#Server URL`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Chunking strategy`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Custom separators`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Overlap (tokens)`,

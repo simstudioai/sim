@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Menu } from '@base-ui/react/menu'
-import { Button } from '#emcn/components/button/button'
+import { Button, type ButtonSize } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { ActionMenuPopup, MenuItem, SubmenuItem } from '#emcn/components/menu/action-menu'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
@@ -27,6 +27,8 @@ interface ChoiceMenuProps {
   onValueChange?: (value: string) => void
   disabled?: boolean
   disabledReason?: string
+  /** `sm` beside an `sm` header or in a toolbar; default among default rows, such as a table's cells. */
+  size?: ButtonSize
 }
 
 export function ChoiceMenu({
@@ -39,6 +41,7 @@ export function ChoiceMenu({
   onValueChange,
   disabled,
   disabledReason,
+  size = 'sm',
 }: ChoiceMenuProps) {
   const [localValue, setLocalValue] = useState(defaultValue)
   const selection = controlledValue ?? localValue
@@ -67,7 +70,7 @@ export function ChoiceMenu({
         ),
       }}
     >
-      <Button disabled={disabled || !choices.length} size='sm'>
+      <Button disabled={disabled || !choices.length} size={size}>
         {selected?.label || label}
       </Button>
     </ButtonSlot.Provider>

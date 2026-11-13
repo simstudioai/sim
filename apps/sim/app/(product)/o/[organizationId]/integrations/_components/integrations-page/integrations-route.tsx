@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
@@ -24,6 +24,7 @@ import {
 } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { GENERIC_SECRETS_SEGMENT } from '@/app/(product)/_lib/shared/integrations'
 import { compareText } from '@/app/(product)/_lib/shared/time'
+import { ConnectMcp } from '@/app/(product)/o/[organizationId]/integrations/_components/connect-mcp/connect-mcp'
 import type { LiveTab } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-center/integration-center'
 import { IntegrationDetails } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-details/integration-details'
 import { IntegrationList } from '@/app/(product)/o/[organizationId]/integrations/_components/integration-list/integration-list'
@@ -77,6 +78,7 @@ export function IntegrationsRoute({
 }: IntegrationsRouteProps) {
   const params = useSearchParams()
   const router = useRouter()
+  const [connectingMcp, setConnectingMcp] = useState(false)
   const [{ q, order, tab, resource }] = useQueryStates(centerParams)
   const memberIntegrations = useMemberIntegrations(member ? organizationId : undefined)
   const { genericSecrets, inventory, policies, secrets } = memberIntegrations
@@ -144,7 +146,7 @@ export function IntegrationsRoute({
       .sort((a, b) => (order === 'asc' ? 1 : -1) * compareText(a.name, b.name))
     const skillsTab: LiveTab | undefined = skills && {
       actions: skills.canCreate && (
-        <Button variant='outline' size='sm' iconLeft='I074' onClick={() => skills.open('new')}>
+        <Button variant='outline' onClick={() => skills.open('new')}>
           Create skill
         </Button>
       ),
@@ -157,17 +159,16 @@ export function IntegrationsRoute({
       ) : (
         <LiveGroup
           title='Shared'
+          empty={q.trim() ? 'No matching skills' : 'No shared skills yet'}
           glyph='I044'
           rows={skills.rows}
           onOpen={(row) => skills.open(row.id)}
         />
       ),
-      empty: !skills.rows.length && !skills.query.error,
-      settled: skills.settled,
     }
     const mcpTab: LiveTab | undefined = mcps && {
-      actions: mcps.connectHref && (
-        <Button variant='outline' size='sm' iconLeft='I074' href={mcps.connectHref}>
+      actions: mcps.canConnect && (
+        <Button variant='outline' onClick={() => setConnectingMcp(true)}>
           Connect MCP
         </Button>
       ),
@@ -180,52 +181,50 @@ export function IntegrationsRoute({
       ) : (
         <LiveGroup
           title='Shared'
+          empty={q.trim() ? 'No matching MCPs' : 'No shared MCPs yet'}
           glyph='I126'
           rows={servers}
           onOpen={(server) => router.push(server.href)}
         />
       ),
-      empty: !servers.length && !mcps.query.error,
-      settled: Boolean(mcps.servers),
     }
     return (
       <IntegrationsPage>
         <IntegrationsHeading handoff={handoff} />
         {connectionRequest}
         {failures}
-        {memberSettled &&
-          restrictions.settled &&
-          (directory.settled || Boolean(connections.credentials.error)) && (
-            <IntegrationList
-              integrations={integrations}
-              workspaceApps={directory.summaries}
-              workspaceCredentials={directory.credentialLinks}
-              secrets={genericSecrets}
-              integrationHref={directory.appHref}
-              secretsHref={
-                genericSecrets?.mode === 'member'
-                  ? memberSecretsHref
-                  : directory.appHref(GENERIC_SECRETS_SEGMENT)
-              }
-              settled={(!member || (policies.isSuccess && secrets.isSuccess)) && directory.settled}
-              skills={skillsTab}
-              mcps={mcpTab}
-              createCredentialHref={directory.createCredentialHref}
-              scopeFilter={
-                workspace && (
-                  <ChoiceMenu
-                    label='Workspace'
-                    value={workspace.id}
-                    options={directory.workspaces.map((item) => ({
-                      label: item.name,
-                      value: item.id,
-                    }))}
-                    onValueChange={view.chooseWorkspace}
-                  />
-                )
-              }
-            />
-          )}
+        <IntegrationList
+          integrations={integrations}
+          workspaceApps={directory.summaries}
+          workspaceCredentials={directory.credentialLinks}
+          secrets={genericSecrets}
+          integrationHref={directory.appHref}
+          secretsHref={
+            genericSecrets?.mode === 'member'
+              ? memberSecretsHref
+              : directory.appHref(GENERIC_SECRETS_SEGMENT)
+          }
+          skills={skillsTab}
+          mcps={mcpTab}
+          createCredentialHref={directory.createCredentialHref}
+          scopeFilter={
+            workspace && (
+              <ChoiceMenu
+                label='Workspace'
+                size='default'
+                value={workspace.id}
+                options={directory.workspaces.map((item) => ({
+                  label: item.name,
+                  value: item.id,
+                }))}
+                onValueChange={view.chooseWorkspace}
+              />
+            )
+          }
+        />
+        {connectingMcp && workspace && (
+          <ConnectMcp workspaceId={workspace.id} onClose={() => setConnectingMcp(false)} />
+        )}
         {directory.requested && workspace && (
           <IntegrationAccessRequest
             key={directory.requested.id}
@@ -240,10 +239,7 @@ export function IntegrationsRoute({
 
   const integration = integrations.find((item) => item.id === section)
   const named = integration ?? workspaceDetail
-  const back =
-    account && named
-      ? { href: directory.appHref(named.id), label: named.name }
-      : { href: indexHref, label: 'Integrations' }
+  const back = account && named ? { href: directory.appHref(named.id) } : { href: indexHref }
   const disconnect = async (credentialId: string) => {
     if (integration?.accounts.some((item) => item.id === credentialId))
       await actions.disconnect(credentialId)

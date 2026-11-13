@@ -11,17 +11,30 @@
   min-inline-size: 0;
   container: conversation / inline-size;
 }
+/* The header row is the sidebar's top row (L495–501): `--padding-sidebar` around a control's height,
+ * so the title centers on the sidebar toggles' line; the panel toggle sits as far from the right as
+ * the sidebar's toggle does from its edge. */
 .header {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex: none;
-  gap: var(--ui-row-gap);
-  height: var(--spacing-56);
-  padding-inline: max(var(--ui-navigation-inset), var(--spacing-24)) var(--spacing-16);
+  box-sizing: border-box;
+  block-size: calc(var(--size-control) + 2 * var(--padding-sidebar));
+  padding-block: var(--padding-sidebar);
 }
-.header h1 {
+.title {
+  display: flex;
   min-inline-size: 0;
+  margin: 0;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.panelToggle {
+  position: absolute;
+  inset-block-start: var(--padding-sidebar);
+  inset-inline-end: var(--padding-sidebar);
+  display: flex;
 }
 .reading {
   flex: 1;
@@ -39,11 +52,12 @@
 .turn:last-child {
   margin-block-end: var(--ui-product-section-gap);
 }
+/* The composer ends on the sidebar's bottom padding line (L495). */
 .dock {
   flex: none;
   position: relative;
   min-inline-size: 0;
-  padding-block-end: var(--ui-page-inset-block);
+  padding-block-end: var(--padding-sidebar);
 }
 .jump {
   position: absolute;
@@ -64,7 +78,7 @@
 /* Places the shared find bar over the top of the thread, beneath the header. */
 .find {
   position: absolute;
-  inset-block-start: var(--spacing-56);
+  inset-block-start: calc(var(--size-control) + 2 * var(--padding-sidebar));
   inset-inline-end: var(--spacing-16);
   z-index: 1;
   max-inline-size: calc(100% - var(--spacing-32));

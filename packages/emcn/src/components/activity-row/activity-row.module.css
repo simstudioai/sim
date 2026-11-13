@@ -1,95 +1,103 @@
+/* Every value here is a registry token (styles/system.css). The activity row (L143, L329, L347):
+ * a button's inset, radius and type, the mark on the title's line, and two lines `--gap-text` apart. */
+
 .entry {
   display: flex;
-  align-items: center;
   min-inline-size: 0;
-  container: activity-row / inline-size;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--radius-control);
+  list-style: none;
 }
 .row {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   flex: 1;
+  box-sizing: border-box;
   min-inline-size: 0;
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  border-radius: var(--ui-control-radius);
+  padding: var(--padding-control);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
-
-@container activity-row (max-width: 19rem) {
-  .row:has(.metaLabel) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--ui-stack-gap) var(--ui-row-gap);
-  }
-  .row:has(.metaLabel) .meta {
-    display: contents;
-  }
-  .metaLabel {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .row:has(.leading) .metaLabel {
-    margin-inline-start: calc(var(--ui-icon-size) + var(--ui-row-gap));
-  }
-  .row:has(.metaLabel) .meta > svg {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
+.row[data-density="comfortable"] {
+  min-block-size: calc(2 * var(--size-control));
 }
-.metaLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-popup-padding);
-}
-.row:disabled {
-  color: var(--ui-secondary);
-  cursor: default;
-}
-.entry:hover:not(:has(.row:disabled, .row[data-read-only])) {
-  background: var(--ui-hover);
-}
+/* A non-selectable row never lights up (L347); a disabled one shows only the cursor (L449). */
 .row[data-read-only] {
   cursor: default;
 }
+.row:disabled {
+  cursor: not-allowed;
+}
+.entry:hover:not(:has(.row:disabled, .row[data-read-only])) {
+  background: var(--color-hover);
+}
+.row:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
+}
+
 .body {
   display: flex;
   align-items: start;
   flex: 1;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
+/* The mark is centered on the title's line, as a button's icon is on its label. */
 .leading {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
+  display: flex;
   flex: none;
-  min-inline-size: var(--ui-icon-size);
-  block-size: var(--leading-app-control);
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--size-icon);
+  block-size: var(--leading-base);
+}
+.leading > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 .copy {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-text);
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+}
+.title {
+  display: flex;
+  min-inline-size: 0;
+  color: var(--color-text);
 }
 .detail,
 .meta {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.detail {
+  display: flex;
+  min-inline-size: 0;
 }
 .detail strong {
-  color: var(--ui-ink);
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
 }
 .meta {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--ui-popup-padding);
-  min-block-size: var(--leading-app-control);
+  gap: var(--gap-icon);
   max-inline-size: 45%;
   overflow-wrap: anywhere;
 }
-.row[data-density="comfortable"] {
-  min-block-size: var(--spacing-64);
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
 }

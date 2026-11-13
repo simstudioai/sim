@@ -155,12 +155,7 @@ export function IntegrationDetails({
   return (
     <>
       <LiveIntegrationDetails
-        app={{
-          ...app,
-          example:
-            workspaceApp?.app.example ??
-            `${app.description.replace(/[.!?]+$/, '')}. Bring that context into your next conversation with Sim.`,
-        }}
+        app={app}
         credentials={credentials}
         accountId={accountId}
         integrationHref={integrationHref}
@@ -182,6 +177,7 @@ export function IntegrationDetails({
         capabilities={
           workspaceApp && (
             <WorkspaceCapabilities
+              appId={workspaceApp.app.id}
               workspaceId={workspaceApp.workspace.id}
               skills={workspaceApp.app.skills}
               templates={workspaceApp.app.templates}

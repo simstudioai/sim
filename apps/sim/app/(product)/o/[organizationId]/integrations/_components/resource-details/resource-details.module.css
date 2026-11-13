@@ -1,16 +1,15 @@
-.form,
-.fields,
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+.fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-form);
+}
 .access {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
+  gap: var(--gap-section);
 }
-
-.access {
-  gap: var(--ui-product-section-gap);
-}
-
 .email {
   display: block;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

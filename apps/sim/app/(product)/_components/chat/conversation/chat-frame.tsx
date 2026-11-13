@@ -22,9 +22,10 @@ interface ChatFrameProps {
 }
 
 /**
- * Every chat's frame, Build, Research and Search alike (docs/platform-brief.md L495): the title at
- * the top left beside the panel toggle, the scrolling thread, and the composer docked beneath it.
- * A search uses it with its query as the title and its result rows as the thread.
+ * Every chat's frame, Build, Research and Search alike (docs/platform-brief.md L495–501): the title
+ * in button type on the page's text edge, centered on the sidebar toggles' line, the panel toggle
+ * mirrored at the right, the scrolling thread, and the composer docked on the sidebar's bottom
+ * padding line. A search uses it with its query as the title and its result rows as the thread.
  */
 export function ChatFrame({
   title,
@@ -41,10 +42,14 @@ export function ChatFrame({
   return (
     <div className={styles.chat} ref={containerRef} onKeyDown={onKeyDown}>
       <header className={styles.header} data-desktop-drag=''>
-        <h1 data-type='T039'>
-          <OverflowText text={title}>{title}</OverflowText>
-        </h1>
-        <ChatPanelTrigger />
+        <PageColumn>
+          <h1 className={styles.title}>
+            <OverflowText text={title}>{title}</OverflowText>
+          </h1>
+        </PageColumn>
+        <span className={styles.panelToggle}>
+          <ChatPanelTrigger />
+        </span>
       </header>
       {overlay}
       <div

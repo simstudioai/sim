@@ -1,6 +1,7 @@
 'use client'
 
 import { type RefObject, useState } from 'react'
+import { ActivityRow } from '@sim/emcn/activity-row'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { MenuItem } from '@sim/emcn/menu/action-menu'
@@ -60,28 +61,29 @@ export function OrganizationMenu({
         trigger={{ label: name, iconLeft: { avatar: name, src: logo, organization: true } }}
       >
         <div className={styles.menu}>
-          <div className={styles.overview}>
-            <Avatar name={name} src={logo} organization size='inline' decorative />
-            <div className={styles.copy}>
-              <span className={styles.name}>{name}</span>
-              {organization && (
-                <span className={styles.detail}>
-                  {plural(organization.memberCount, 'person', 'people')}
-                </span>
-              )}
-            </div>
-            {(!actions || actions.canInvite) && (
-              <Button
-                variant='outline'
-                onClick={() => {
-                  setOpen(false)
-                  setInvite(true)
-                }}
-              >
-                Invite
-              </Button>
-            )}
-          </div>
+          <ul className={styles.overview}>
+            <ActivityRow
+              readOnly
+              leading={<Avatar name={name} src={logo} organization size='inline' decorative />}
+              title={name}
+              detail={
+                organization ? plural(organization.memberCount, 'person', 'people') : undefined
+              }
+              actions={
+                (!actions || actions.canInvite) && (
+                  <Button
+                    variant='outline'
+                    onClick={() => {
+                      setOpen(false)
+                      setInvite(true)
+                    }}
+                  >
+                    Invite
+                  </Button>
+                )
+              }
+            />
+          </ul>
           <MenuItem
             label='Settings'
             icon='I116'

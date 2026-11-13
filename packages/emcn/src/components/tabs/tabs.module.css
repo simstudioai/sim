@@ -28,18 +28,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
+  gap: var(--gap-section);
 }
 .contentPane {
   min-inline-size: 0;
 }
+/* The tab buttons' labels sit on the text edge; their surfaces reach past it, as rows' do. */
 .contentHeader {
+  margin-inline: calc(-1 * var(--padding-control));
   display: flex;
   min-inline-size: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .contentNavigation {
   min-inline-size: 0;
@@ -49,6 +51,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   margin-inline-start: auto;
 }

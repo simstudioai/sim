@@ -17,6 +17,17 @@
 .menuItem {
   composes: item from "./popup.shared.module.css";
 }
+/* A highlighted row's icon steps up from muted to text ink; a destructive or accent row's takes its color. */
+.menuItem:not(:disabled, [data-disabled]):is(:hover, [data-highlighted]) svg {
+  color: var(--color-text);
+}
+.menuItem:is([data-destructive-quiet], [data-accent]):not(:disabled, [data-disabled]):is(
+    :hover,
+    [data-highlighted]
+  )
+  svg {
+  color: inherit;
+}
 /* An accent row rests like any other and turns Sim blue on hover, as a destructive row turns red (L209). */
 .menuItem[data-accent]:not(:disabled, [data-disabled]):is(:hover, [data-highlighted]) {
   background: var(--color-accent-hover);

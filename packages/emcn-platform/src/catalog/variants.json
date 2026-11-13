@@ -131,7 +131,18 @@
   "Section": {
     "layout": {
       "list": [],
-      "row": []
+      "row": [],
+      "columns": []
+    },
+    "size": {
+      "sm": [],
+      "default": []
+    }
+  },
+  "ChoiceMenu": {
+    "size": {
+      "sm": [],
+      "default": []
     }
   }
 }

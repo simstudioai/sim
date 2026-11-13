@@ -7,15 +7,17 @@ import { Icon } from '@sim/emcn/icon'
 import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
-import { DirectoryHeading } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
+import { canShareCredential } from '@/app/(product)/_lib/integrations/credential-access'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import { credentialDetailParams } from '@/app/(product)/_lib/integrations/credential-navigation'
 import {
   CredentialAccess,
   type CredentialAccessActions,
 } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access'
+import { CredentialInvite } from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-invite'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-detail/credential-detail.module.css'
 
 interface CredentialDetailProps {
@@ -71,6 +73,7 @@ export function CredentialDetail({
   const [description, setDescription] = useState(saved.description)
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const manageable = credential.role === 'admin' && credential.scope.kind !== 'organization-managed'
   const editable = manageable && Boolean(onSaveDetails)
   const dirty = displayName !== saved.displayName || description !== saved.description
@@ -98,34 +101,53 @@ export function CredentialDetail({
     navigationBlocked: saving,
     onDiscard: discard,
   })
+  const existing = new Set(
+    credential.members
+      .filter((member) => member.status !== 'revoked')
+      .map((member) => member.userId)
+  )
+  const invitable = (access?.people ?? []).filter((person) => !existing.has(person.id))
+  const canInvite = Boolean(access) && canShareCredential(credential) && credential.role === 'admin'
   return (
     <>
-      <DirectoryHeading
-        title={credential.displayName}
-        description={credential.accountLabel ?? integrationName}
+      <DirectorySubject
         leading={providerId ? <Icon providerId={providerId} /> : <Icon name='I137' />}
-      />
-      <ContentTabs
-        label='Credential details'
+        title={credential.displayName}
+        detail={credential.accountLabel ?? integrationName}
         actions={
-          manageable ? (
+          manageable || canInvite ? (
             <>
-              {onReplace && (
-                <Button size='sm' onClick={onReplace}>
+              {manageable && (
+                <Button variant='destructive' onClick={onDisconnect}>
+                  {credential.type === 'secret' ? 'Delete' : 'Disconnect'}
+                </Button>
+              )}
+              {manageable && onReplace && (
+                <Button variant='outline' onClick={onReplace}>
                   Replace value
                 </Button>
               )}
-              {onReconnect && (
-                <Button size='sm' onClick={onReconnect}>
+              {manageable && onReconnect && (
+                <Button variant='outline' onClick={onReconnect}>
                   Reconnect
                 </Button>
               )}
-              <Button variant='destructive' size='sm' onClick={onDisconnect}>
-                {credential.type === 'secret' ? 'Delete credential' : 'Disconnect'}
-              </Button>
+              {canInvite && (
+                <Button
+                  variant='outline'
+                  disabled={!invitable.length}
+                  disabledReason='Everyone who can use this credential already has access.'
+                  onClick={() => setInviting(true)}
+                >
+                  Invite
+                </Button>
+              )}
             </>
           ) : undefined
         }
+      />
+      <ContentTabs
+        label='Credential details'
         current={
           view.credentialTab === 'permissions' && !permissions ? 'details' : view.credentialTab
         }
@@ -211,17 +233,19 @@ export function CredentialDetail({
                 )}
                 {fields}
                 {credential.scope.kind === 'organization-managed' && (
-                  <p className={styles.managed} data-type='T060'>
-                    Managed by {credential.scope.name}
-                  </p>
+                  <p className={styles.managed}>Managed by {credential.scope.name}</p>
                 )}
-                {editable && dirty && (
+                {editable && (
                   <div className={styles.actions}>
-                    <Button size='sm' disabled={saving} onClick={discard}>
+                    <Button disabled={saving || !dirty} onClick={discard}>
                       Cancel
                     </Button>
-                    <Button size='sm' submit disabled={saving || !displayName.trim()}>
-                      Save
+                    <Button
+                      variant='primary'
+                      submit
+                      disabled={saving || !dirty || !displayName.trim()}
+                    >
+                      {saving ? 'Saving…' : 'Save'}
                     </Button>
                   </div>
                 )}
@@ -238,6 +262,30 @@ export function CredentialDetail({
             : []),
         ]}
       />
+      {inviting && access && (
+        <CredentialInvite
+          people={invitable}
+          onClose={() => setInviting(false)}
+          onAdd={(people, role) => {
+            const ids = new Set(people.map((person) => person.id))
+            access.onChange({
+              ...credential,
+              members: [
+                ...credential.members.filter((member) => !ids.has(member.userId)),
+                ...people.map((person) => ({
+                  ...person,
+                  userId: person.id,
+                  role,
+                  roleSource: 'explicit' as const,
+                  explicitAdmin: role === 'admin',
+                  status: 'active' as const,
+                })),
+              ],
+            })
+            setInviting(false)
+          }}
+        />
+      )}
     </>
   )
 }
