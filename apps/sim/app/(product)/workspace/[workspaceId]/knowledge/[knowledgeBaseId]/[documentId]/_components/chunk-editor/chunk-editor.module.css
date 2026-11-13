@@ -22,8 +22,8 @@
   max-inline-size: calc(var(--container-640) + var(--spacing-128));
   min-block-size: 100%;
   margin-inline: auto;
-  padding: var(--spacing-24) var(--spacing-32);
-  color: var(--ui-ink);
+  padding: var(--gap-section) calc(var(--size-control) + var(--gap-item));
+  color: var(--color-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -58,16 +58,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap) var(--spacing-16);
-  min-block-size: var(--spacing-40);
-  border-block-start: var(--spacing-stroke-default) solid var(--ui-divider);
+  gap: var(--gap-icon) calc(2 * var(--gap-icon));
+  min-block-size: calc(var(--size-control) + var(--gap-icon) + var(--gap-item));
+  border-block-start: var(--stroke-border) solid var(--color-border);
 }
 .tokenizer {
   display: flex;
   align-items: center;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-form);
 }
 .secondary {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }

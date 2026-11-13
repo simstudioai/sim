@@ -1,28 +1,28 @@
 .navHeading,
 .navigation p {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .navigation {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-20);
+  gap: var(--leading-base);
 }
 
 .group {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 
 .navHeading {
   display: flex;
   align-items: center;
-  min-block-size: var(--spacing-28);
-  padding-inline: var(--ui-row-inset);
+  min-block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
 }
 
 .result {
   display: grid;
-  gap: var(--ui-stack-gap);
-  padding-inline: var(--ui-row-inset);
+  gap: var(--gap-text);
+  padding-inline: var(--padding-control);
 }

@@ -2,7 +2,7 @@
 .paired {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .switch {
   display: flex;

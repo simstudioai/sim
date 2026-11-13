@@ -1,11 +1,11 @@
 .note {
   margin: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .file {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .template {
   display: flex;

@@ -2,7 +2,7 @@
 .sources {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   max-block-size: var(--spacing-320);
   margin: 0;
   padding: 0;
@@ -11,15 +11,15 @@
 }
 .empty {
   margin: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .more {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-section-gap);
-  padding-block-start: var(--ui-content-gap);
+  gap: var(--gap-form);
+  padding-block-start: var(--gap-form);
 }
 .tags {
   display: grid;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }

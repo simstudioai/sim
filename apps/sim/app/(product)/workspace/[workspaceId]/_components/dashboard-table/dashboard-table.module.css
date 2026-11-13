@@ -1,5 +1,5 @@
 .status[data-tone="neutral"] {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .status[data-tone="accent"] {
   color: var(--status-info);
@@ -11,5 +11,5 @@
   color: var(--status-warning);
 }
 .status[data-tone="danger"] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }

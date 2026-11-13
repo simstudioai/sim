@@ -4,10 +4,10 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-inline-size: 0;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .envFrame:not([data-disabled]):hover {
@@ -15,7 +15,7 @@
 }
 
 .envFrame[data-invalid] {
-  border-color: var(--control-danger);
+  border-color: var(--color-destructive);
 }
 
 .envFrame[data-disabled] {
@@ -27,8 +27,8 @@
   grid-row: 1;
   grid-column: 1;
   min-inline-size: 0;
-  block-size: calc(var(--spacing-app-chip) - 2 * var(--spacing-stroke-default));
-  padding-inline: var(--spacing-8);
+  block-size: calc(var(--spacing-app-chip) - 2 * var(--stroke-border));
+  padding-inline: var(--gap-icon);
 }
 
 .envInput {
@@ -37,7 +37,7 @@
   border: 0;
   background: transparent;
   color: transparent;
-  caret-color: var(--ui-ink);
+  caret-color: var(--color-text);
   outline: none;
   scrollbar-width: none;
 }
@@ -48,7 +48,7 @@
 }
 
 .envInput::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   opacity: 1;
 }
 
@@ -76,8 +76,8 @@
 .headers {
   display: flex;
   flex-direction: column;
-  max-block-size: calc(var(--spacing-app-chip) * 4 + var(--spacing-8) * 3);
-  gap: var(--spacing-8);
+  max-block-size: calc(var(--spacing-app-chip) * 4 + var(--gap-icon) * 3);
+  gap: var(--gap-icon);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -86,14 +86,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   flex: none;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .advanced {
   display: flex;
   flex-direction: column;
-  padding-block-start: var(--ui-section-gap);
-  gap: var(--ui-section-gap);
+  padding-block-start: var(--gap-form);
+  gap: var(--gap-form);
 }
 
 .reference {

@@ -4,7 +4,7 @@
   min-inline-size: 0;
   margin: 0;
   padding: 0;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   list-style: none;
   container: trace / inline-size;
 }
@@ -13,11 +13,11 @@
   align-items: center;
   min-inline-size: 0;
   min-block-size: var(--spacing-36);
-  padding-inline-start: var(--ui-row-inset);
+  padding-inline-start: var(--padding-control);
   border-radius: var(--radius-item);
 }
 .row:hover {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 .row[data-selected] {
   background: var(--ui-selected);
@@ -30,12 +30,12 @@
   position: relative;
   flex: none;
   align-self: stretch;
-  inline-size: var(--spacing-16);
+  inline-size: calc(2 * var(--gap-icon));
 }
 .guide::before {
   position: absolute;
-  inset-block: calc(-1 * var(--ui-list-gap)) 0;
-  inset-inline-start: calc(50% - var(--spacing-stroke-default) / 2);
+  inset-block: calc(-1 * var(--gap-item)) 0;
+  inset-inline-start: calc(50% - var(--stroke-border) / 2);
   border-inline-start: var(--ui-conversation-rule);
   content: "";
 }
@@ -44,49 +44,49 @@
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: var(--spacing-16);
-  block-size: var(--spacing-16);
-  margin-inline-end: var(--spacing-8);
+  inline-size: calc(2 * var(--gap-icon));
+  block-size: calc(2 * var(--gap-icon));
+  margin-inline-end: var(--gap-icon);
   border-radius: var(--radius-item);
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 button.disclosure {
   cursor: pointer;
 }
 button.disclosure:hover {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 /* Paper's TraceRow: mark, name, duration and timeline, one gap apart. */
 .target {
   display: grid;
   flex: 1;
   grid-template-columns:
-    var(--spacing-16) minmax(0, 1fr) var(--spacing-56)
-    calc(var(--spacing-128) + var(--spacing-48));
+    calc(2 * var(--gap-icon)) minmax(0, 1fr) var(--spacing-56)
+    calc(var(--spacing-128) + var(--padding-page-inline));
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
   min-block-size: var(--spacing-36);
-  padding: var(--spacing-8) var(--ui-row-inset) var(--spacing-8) 0;
+  padding: var(--gap-icon) var(--padding-control) var(--gap-icon) 0;
   text-align: start;
   cursor: pointer;
 }
 .mark {
   display: grid;
   place-items: center;
-  inline-size: var(--spacing-16);
-  block-size: var(--spacing-16);
-  color: var(--ui-secondary);
+  inline-size: calc(2 * var(--gap-icon));
+  block-size: calc(2 * var(--gap-icon));
+  color: var(--color-text-muted);
 }
 .name {
   min-inline-size: 0;
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .name[data-failed] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 .duration {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   text-align: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -94,13 +94,13 @@ button.disclosure:hover {
 .timeline {
   display: block;
   inline-size: 100%;
-  block-size: var(--spacing-6);
+  block-size: calc(3 * var(--gap-item));
   overflow: visible;
 }
 /* Paper's trace track: a hairline across the run's clock behind each step's bar. */
 .track {
-  stroke: var(--ui-divider);
-  stroke-width: var(--spacing-stroke-default);
+  stroke: var(--color-border);
+  stroke-width: var(--stroke-border);
   vector-effect: non-scaling-stroke;
 }
 .bar {
@@ -130,20 +130,20 @@ button.disclosure:hover {
   fill: var(--ui-muted);
 }
 .bar[data-paint="error"] {
-  fill: var(--control-danger);
+  fill: var(--color-destructive);
 }
 @media (pointer: coarse) {
   button.disclosure::after {
     position: absolute;
-    inset: calc((var(--spacing-16) - var(--spacing-app-touch-target)) / 2);
+    inset: calc((calc(2 * var(--gap-icon)) - var(--spacing-app-touch-target)) / 2);
     content: "";
   }
 }
 /* Too narrow for a timeline column: the bar runs beneath the name and duration instead. */
 @container trace (width < 28rem) {
   .target {
-    grid-template-columns: var(--spacing-16) minmax(0, 1fr) var(--spacing-56);
-    row-gap: var(--spacing-4);
+    grid-template-columns: calc(2 * var(--gap-icon)) minmax(0, 1fr) var(--spacing-56);
+    row-gap: calc(2 * var(--gap-item));
   }
   .timeline {
     grid-column: 2 / -1;
@@ -154,7 +154,7 @@ button.disclosure:hover {
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 .toolbarSearch {
   display: flex;

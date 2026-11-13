@@ -81,9 +81,9 @@
 .find {
   position: absolute;
   inset-block-start: calc(var(--size-control) + 2 * var(--padding-sidebar));
-  inset-inline-end: var(--spacing-16);
+  inset-inline-end: calc(2 * var(--gap-icon));
   z-index: 1;
-  max-inline-size: calc(100% - var(--spacing-32));
+  max-inline-size: calc(100% - calc(var(--size-control) + var(--gap-item)));
 }
 /* Find matches: every hit tinted, the active one underlined in the same hue. */
 .chat ::highlight(chat-find) {
@@ -91,5 +91,5 @@
 }
 .chat ::highlight(chat-find-active) {
   background-color: var(--status-warning-soft);
-  text-decoration: underline var(--spacing-2) var(--status-warning);
+  text-decoration: underline var(--gap-item) var(--status-warning);
 }

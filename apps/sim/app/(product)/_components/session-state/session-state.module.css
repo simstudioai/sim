@@ -2,9 +2,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
   flex-wrap: wrap;
-  padding: var(--spacing-8) var(--spacing-16);
+  padding: var(--gap-icon) calc(2 * var(--gap-icon));
   background: var(--control-danger-soft);
 }
 
@@ -16,8 +16,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-12);
-  padding: var(--spacing-24);
+  gap: var(--gap-form);
+  padding: var(--gap-section);
   text-align: center;
-  background: var(--ui-canvas);
+  background: var(--color-background);
 }

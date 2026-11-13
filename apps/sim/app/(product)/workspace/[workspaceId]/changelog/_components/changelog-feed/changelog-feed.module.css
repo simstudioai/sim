@@ -2,42 +2,42 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-product-section-gap);
+  gap: var(--gap-section);
 }
 .day {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
+  gap: calc(2 * var(--gap-icon));
 }
 /* Entries are list rows: ActivityRow's insets, list gap and title-over-detail stack. */
 .entries {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
 }
 .entry {
   position: relative;
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
-  padding: var(--ui-row-block) var(--ui-row-inset);
+  gap: var(--gap-text);
+  padding: var(--ui-row-block) var(--padding-control);
   border-radius: var(--radius-item);
 }
 .entry:hover {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 .heading {
   display: flex;
   align-items: baseline;
-  gap: var(--spacing-16);
+  gap: calc(2 * var(--gap-icon));
 }
 .heading h3 {
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .target::after {
   position: absolute;
@@ -47,13 +47,13 @@
 }
 .time {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .description {
   max-inline-size: var(--container-760);
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 /* Paper's ChangeEntry: the contributor leads and the ticket ends the row, under the time. */
@@ -62,26 +62,26 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-stack-gap) var(--ui-content-gap);
-  margin-block-start: var(--ui-stack-gap);
-  color: var(--ui-secondary);
+  gap: var(--gap-text) var(--gap-form);
+  margin-block-start: var(--gap-text);
+  color: var(--color-text-muted);
 }
 .person {
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   overflow-wrap: anywhere;
 }
 .issue {
   position: relative;
   z-index: 1;
   margin-inline-start: auto;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .issue:hover {
-  color: var(--ui-ink);
+  color: var(--color-text);
   text-decoration: underline;
 }
 @media (pointer: coarse) {

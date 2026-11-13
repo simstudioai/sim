@@ -2,13 +2,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
+  gap: calc(2 * var(--gap-icon));
 }
 .heading {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--ui-stack-gap) var(--spacing-8);
+  gap: var(--gap-text) var(--gap-icon);
   overflow-wrap: anywhere;
 }
 .mark {
@@ -21,48 +21,48 @@
 }
 .provider,
 .meta {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .preview {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-widget-content-gap);
-  padding: var(--spacing-24);
+  gap: calc(2 * var(--gap-icon));
+  padding: var(--gap-section);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
+  background: var(--color-background);
 }
 .context {
   display: grid;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   overflow-wrap: anywhere;
 }
 .context p {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .diff {
   display: grid;
-  gap: var(--spacing-4);
-  margin-inline: calc(-1 * var(--spacing-8));
+  gap: calc(2 * var(--gap-item));
+  margin-inline: calc(-1 * var(--gap-icon));
 }
 .line {
   display: grid;
-  grid-template-columns: var(--spacing-16) minmax(0, 1fr);
-  gap: var(--spacing-8);
-  padding: var(--spacing-8);
+  grid-template-columns: calc(2 * var(--gap-icon)) minmax(0, 1fr);
+  gap: var(--gap-icon);
+  padding: var(--gap-icon);
   border-radius: var(--radius-item);
-  color: var(--ui-ink);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 .line[data-change="removed"] {
   background: var(--control-danger-soft);
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 .line[data-change="added"] {
   background: var(--status-success-soft);
   color: var(--status-success);
 }
 .line del {
-  text-decoration-thickness: var(--spacing-stroke-default);
+  text-decoration-thickness: var(--stroke-border);
 }
 .sign {
   text-align: center;
@@ -71,6 +71,6 @@
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-4) var(--spacing-16);
+  gap: calc(2 * var(--gap-item)) calc(2 * var(--gap-icon));
   font-variant-numeric: tabular-nums;
 }

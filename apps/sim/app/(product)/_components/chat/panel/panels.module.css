@@ -90,11 +90,11 @@
 .article > div,
 .article dl > div {
   display: grid;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .article dt,
 .article > div > p {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .document {
   flex: 1;
@@ -109,16 +109,16 @@
   margin-inline: auto;
   display: grid;
   max-width: var(--container-reading);
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
 }
 .article dl {
   display: flex;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
   flex-wrap: wrap;
 }
 .article section {
   display: grid;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .transcript {
   white-space: pre-wrap;
@@ -169,7 +169,7 @@
 }
 .website p {
   padding-inline: var(--spacing-22);
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 @container panel-frame (max-width: 48rem) {
   .panel {
@@ -185,7 +185,7 @@
 }
 .sources {
   overflow-y: auto;
-  padding: var(--spacing-16) var(--spacing-14);
+  padding: calc(2 * var(--gap-icon)) var(--spacing-14);
 }
 .sourceList {
   display: grid;

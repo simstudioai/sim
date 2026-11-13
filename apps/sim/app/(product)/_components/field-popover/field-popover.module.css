@@ -11,9 +11,9 @@
   padding: var(--ui-popup-padding);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-menu-shared);
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .row {
@@ -22,20 +22,20 @@
   align-items: center;
   inline-size: 100%;
   min-block-size: var(--spacing-app-chip);
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  gap: var(--ui-row-gap);
-  border-radius: var(--ui-control-radius);
-  color: var(--ui-ink);
+  padding: var(--ui-row-block) var(--padding-control);
+  gap: var(--gap-icon);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
   cursor: pointer;
   text-align: start;
 }
 
 .row[data-active]:not([aria-disabled="true"]) {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 
 .row[aria-disabled="true"] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   cursor: not-allowed;
 }
 
@@ -51,12 +51,12 @@
   display: flex;
   flex: none;
   align-items: center;
-  min-block-size: var(--spacing-28);
-  padding-inline: var(--ui-row-inset);
-  color: var(--ui-secondary);
+  min-block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
 }
 
 .note {
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  color: var(--ui-secondary);
+  padding: var(--ui-row-block) var(--padding-control);
+  color: var(--color-text-muted);
 }

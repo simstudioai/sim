@@ -1,15 +1,15 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
   min-inline-size: 0;
 }
 
 .fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--spacing-16);
-  padding-block: var(--spacing-16);
+  gap: calc(2 * var(--gap-icon));
+  padding-block: calc(2 * var(--gap-icon));
   min-inline-size: 0;
 }
 
@@ -17,7 +17,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
@@ -30,13 +30,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   margin-inline-start: auto;
 }
 
 .detailHeader {
   display: grid;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .detailTitleRow {
@@ -44,36 +44,36 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .detailTitle {
   display: grid;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
 .back {
   display: flex;
-  margin-inline-start: calc(-1 * var(--ui-row-inset));
+  margin-inline-start: calc(-1 * var(--padding-control));
 }
 
 .muted {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .list {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
-  padding-block: var(--spacing-4);
+  padding-block: calc(2 * var(--gap-item));
 }
 
 .rows {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 
@@ -81,19 +81,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .fieldset {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -102,6 +102,6 @@
 
 .listSection {
   display: grid;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }

@@ -10,5 +10,5 @@
 .tags {
   display: flex;
   min-inline-size: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

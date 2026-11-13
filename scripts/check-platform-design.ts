@@ -514,14 +514,16 @@ function isHandBleed(declaration: postcss.Declaration): boolean {
   const rule = declaration.parent
   return (
     declaration.prop === 'margin-inline' &&
-    /^calc\(\s*-1\s*\*\s*var\(\s*--ui-row-inset\s*(?:,[^)]*)?\)\s*\)$/.test(declaration.value) &&
+    /^calc\(\s*-1\s*\*\s*var\(\s*--(?:ui-row-inset|padding-control)\s*(?:,[^)]*)?\)\s*\)$/.test(
+      declaration.value
+    ) &&
     rule?.type === 'rule' &&
     rule.parent?.type === 'root' &&
     !(rule as postcss.Rule).nodes.some(
       (node) =>
         node.type === 'decl' &&
         node.prop === 'padding-inline' &&
-        /^var\(\s*--ui-row-inset\b/.test(node.value)
+        /^var\(\s*--(?:ui-row-inset|padding-control)\b/.test(node.value)
     )
   )
 }

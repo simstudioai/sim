@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
 }
 .status[data-tone="accent"] {
   color: var(--status-info);
@@ -14,8 +14,8 @@
   color: var(--status-warning);
 }
 .status[data-tone="danger"] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 .status[data-tone="neutral"] {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }

@@ -6,16 +6,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  gap: var(--ui-content-gap);
-  inline-size: min(var(--container-440), calc(100vw - var(--spacing-32)));
-  padding: var(--spacing-4);
+  gap: var(--gap-form);
+  inline-size: min(var(--container-440), calc(100vw - calc(var(--size-control) + var(--gap-item))));
+  padding: calc(2 * var(--gap-item));
 }
 .heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   justify-self: stretch;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-block-size: var(--spacing-app-control-sm);
 }
 .heading h2 {
@@ -25,7 +25,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-self: stretch;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-form);
   max-block-size: var(--spacing-320);
   margin: 0;
   padding: 0;
@@ -35,16 +35,16 @@
 .rule {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .joiner {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .choices {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .choices > :first-child:nth-last-child(2) {
   grid-column: span 2;
@@ -53,8 +53,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .to {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

@@ -1,7 +1,7 @@
 .error {
   min-inline-size: 0;
   overflow: hidden;
-  color: var(--control-danger);
+  color: var(--color-destructive);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -9,30 +9,30 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
-  padding-block-start: var(--spacing-8);
+  padding-block-start: var(--gap-icon);
 }
 
 .editor {
   display: grid;
-  grid-template-rows: minmax(calc(var(--spacing-20) * 21), auto);
+  grid-template-rows: minmax(calc(var(--leading-base) * 21), auto);
   min-inline-size: 0;
 }
 
 .editor[data-with-parameters] {
-  grid-template-rows: minmax(calc(var(--spacing-20) * 19), auto);
+  grid-template-rows: minmax(calc(var(--leading-base) * 19), auto);
 }
 
 .parameters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-stack-gap) var(--spacing-6);
-  color: var(--ui-secondary);
+  gap: var(--gap-text) calc(3 * var(--gap-item));
+  color: var(--color-text-muted);
 }
 
 .paramType {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

@@ -8,14 +8,14 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-inline: calc(-1 * var(--ui-row-inset));
-  padding-inline: var(--ui-row-inset);
+  margin-inline: calc(-1 * var(--padding-control));
+  padding-inline: var(--padding-control);
   padding-block-end: var(--ui-page-inset-block);
 }
 .paging {
   display: flex;
   justify-content: flex-end;
-  padding-block-start: var(--ui-content-gap);
+  padding-block-start: var(--gap-form);
 }
 /* The trail takes the width the controls leave it; a long chunk trail never widens the page. */
 .trail {

@@ -4,15 +4,25 @@
   min-inline-size: 0;
   position: fixed;
   /* A surface pinned to the window's bottom edge, such as a side panel's footer, lifts the tray above it. */
-  inset-block-end: calc(var(--spacing-20) + var(--shell-tray-lift) + env(safe-area-inset-bottom));
-  inset-inline-end: calc(var(--spacing-20) + env(safe-area-inset-right));
+  inset-block-end: calc(var(--leading-base) + var(--shell-tray-lift) + env(safe-area-inset-bottom));
+  inset-inline-end: calc(var(--leading-base) + env(safe-area-inset-right));
   inline-size: min(
     var(--shell-notice-width),
-    calc(100vw - var(--spacing-40) - env(safe-area-inset-left) - env(safe-area-inset-right))
+    calc(
+      100vw -
+      calc(var(--size-control) + var(--gap-icon) + var(--gap-item)) -
+      env(safe-area-inset-left) -
+      env(safe-area-inset-right)
+    )
   );
   max-block-size: min(
     var(--ui-widget-max-size),
-    calc(100dvh - var(--spacing-40) - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    calc(
+      100dvh -
+      calc(var(--size-control) + var(--gap-icon) + var(--gap-item)) -
+      env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+    )
   );
   gap: var(--gap-item);
   pointer-events: none;

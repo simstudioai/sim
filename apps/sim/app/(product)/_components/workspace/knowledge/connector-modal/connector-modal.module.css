@@ -2,21 +2,21 @@
 .more {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-section-gap);
+  gap: var(--gap-form);
 }
 .more {
-  padding-block-start: var(--ui-content-gap);
+  padding-block-start: var(--gap-form);
 }
 .apply {
   display: grid;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 .note {
   margin: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

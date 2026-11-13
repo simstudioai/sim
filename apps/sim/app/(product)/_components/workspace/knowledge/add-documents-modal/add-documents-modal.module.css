@@ -2,7 +2,7 @@
 .files {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   max-block-size: var(--spacing-320);
   margin: 0;
   padding: 0;
@@ -12,8 +12,8 @@
 .file {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
-  min-block-size: var(--spacing-32);
+  gap: var(--gap-icon);
+  min-block-size: calc(var(--size-control) + var(--gap-item));
   min-inline-size: 0;
 }
 .name {
@@ -23,7 +23,7 @@
 }
 .detail {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -32,6 +32,6 @@
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   min-inline-size: var(--spacing-app-control-sm);
 }

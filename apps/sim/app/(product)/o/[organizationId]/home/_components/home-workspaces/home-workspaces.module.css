@@ -2,13 +2,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-block-size: 0;
-  margin-inline: calc(-1 * var(--ui-row-inset));
+  margin-inline: calc(-1 * var(--padding-control));
 }
 .entries {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 /* The button's hit area sits on the rows' outer edge, so its label shares their text edge. */

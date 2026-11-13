@@ -10,9 +10,9 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
-  min-block-size: var(--spacing-48);
-  padding-inline: var(--spacing-12);
+  gap: var(--gap-item);
+  min-block-size: var(--padding-page-inline);
+  padding-inline: var(--gap-form);
   border-block-end: var(--ui-conversation-rule);
 }
 .address {
@@ -27,7 +27,7 @@
   border-radius: var(--radius-1);
 }
 .suggestionHost {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .menu,
 .downloads {
@@ -42,35 +42,35 @@
 /* Aggregate byte progress along the button's foot while downloads run. */
 .downloadProgress {
   position: absolute;
-  inset-inline: var(--spacing-6);
-  inset-block-end: var(--spacing-4);
+  inset-inline: calc(3 * var(--gap-item));
+  inset-block-end: calc(2 * var(--gap-item));
   block-size: var(--spacing-0-5);
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--ui-divider);
+  background: var(--color-border);
   pointer-events: none;
   appearance: none;
 }
 .downloadProgress::-webkit-progress-bar {
-  background: var(--ui-divider);
+  background: var(--color-border);
 }
 .downloadProgress::-webkit-progress-value {
   border-radius: var(--radius-full);
-  background: var(--ui-ink);
+  background: var(--color-text);
   transition: inline-size var(--ui-motion-position) ease;
 }
 /* A page's request to open another app, beneath the toolbar and outside the live page. */
 .notice {
   flex: none;
-  padding: var(--spacing-8) var(--spacing-12) 0;
+  padding: var(--gap-icon) var(--gap-form) 0;
 }
 /* Docked beneath the toolbar, outside the host, so it never covers the live page. */
 .find {
   display: flex;
   flex: none;
   justify-content: end;
-  padding: var(--spacing-8) var(--spacing-12);
+  padding: var(--gap-icon) var(--gap-form);
 }
 /* The native page is laid exactly over this rect; Sim's own views fill it when there is none. */
 .host {
@@ -79,23 +79,23 @@
   flex: 1;
   min-block-size: 0;
   overflow: auto;
-  background: var(--ui-canvas);
+  background: var(--color-background);
 }
 .issue {
   display: grid;
   align-content: center;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
   max-inline-size: var(--container-reading);
   margin-inline: auto;
-  padding: var(--spacing-24) var(--spacing-22);
+  padding: var(--gap-section) var(--spacing-22);
 }
 .issue ul {
-  padding-inline-start: var(--spacing-16);
+  padding-inline-start: calc(2 * var(--gap-icon));
   list-style: disc;
 }
 .issue p,
 .code {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .snapshot {
   max-inline-size: none;

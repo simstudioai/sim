@@ -1,12 +1,12 @@
 .history {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-content-gap);
+  gap: var(--gap-form);
 }
 .summary,
 .error {
   margin: 0;
-  color: var(--control-danger);
+  color: var(--color-destructive);
   overflow-wrap: anywhere;
 }
 .warning {
@@ -16,7 +16,7 @@
 .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -26,23 +26,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-16);
-  min-block-size: var(--spacing-40);
-  padding-block: var(--spacing-4);
+  gap: calc(2 * var(--gap-icon));
+  min-block-size: calc(var(--size-control) + var(--gap-icon) + var(--gap-item));
+  padding-block: calc(2 * var(--gap-item));
 }
 .copy {
   display: grid;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
 }
 .detail {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 .state {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .state[data-state="failed"] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }

@@ -1,7 +1,7 @@
 .prose {
   display: grid;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-form);
   max-inline-size: var(--container-reading);
-  color: var(--ui-ink);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }

@@ -1,18 +1,18 @@
 .excerpt {
   display: grid;
   min-inline-size: 0;
-  gap: var(--spacing-8);
-  padding: var(--spacing-24);
+  gap: var(--gap-icon);
+  padding: var(--gap-section);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
+  background: var(--color-background);
   overflow-wrap: anywhere;
 }
 .source {
   display: flex;
   align-items: center;
-  gap: var(--spacing-8);
-  color: var(--ui-secondary);
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
 }
 .excerpt blockquote {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }

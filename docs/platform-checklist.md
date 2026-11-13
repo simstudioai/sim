@@ -32,6 +32,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Command K: search field `lg`, icon aligned with Home's icon; footer icons `sm` aligned (L155–157)
 - [x] No see more / see less on sections (L169)
 - [x] Top destinations: Home, Connect, People (L171, L355)
+- [x] People page blank, its UI deleted and its logic kept (Emir 2026-11-12)
 - [x] Workspace options: Pin, Rename, Copy link, Open in new tab (L185–187)
 - [x] Chat options: Pin, Rename, Mark unread (blue dot), Copy link, Open in new tab, Archive (L189–195)
 - [x] Indicator priority: options on hover > loading/unread > pinned; one two-tone loading ring (L197)

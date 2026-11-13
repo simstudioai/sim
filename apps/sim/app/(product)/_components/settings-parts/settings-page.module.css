@@ -2,21 +2,21 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
   inline-size: 100%;
   max-inline-size: var(--container-app-settings);
   min-inline-size: 0;
 }
 
 [data-desktop] .body {
-  gap: var(--spacing-20);
+  gap: var(--leading-base);
 }
 
 .header {
   display: grid;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .header p {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

@@ -18,6 +18,6 @@
 }
 .list {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   padding: var(--spacing-14);
 }

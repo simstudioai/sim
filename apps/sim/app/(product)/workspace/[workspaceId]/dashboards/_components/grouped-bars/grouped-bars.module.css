@@ -1,18 +1,18 @@
 .chart {
   display: grid;
   min-inline-size: 0;
-  gap: var(--spacing-16);
+  gap: calc(2 * var(--gap-icon));
 }
 .coordinates {
   display: grid;
-  grid-template-columns: var(--spacing-32) minmax(0, 1fr);
-  gap: var(--spacing-8);
+  grid-template-columns: calc(var(--size-control) + var(--gap-item)) minmax(0, 1fr);
+  gap: var(--gap-icon);
 }
 .scale {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .canvas {
@@ -20,7 +20,7 @@
   box-sizing: border-box;
   min-inline-size: 0;
   block-size: var(--chart-plot-height);
-  padding-block: var(--spacing-8);
+  padding-block: var(--gap-icon);
 }
 .plot {
   display: block;
@@ -34,12 +34,16 @@
 }
 .group[data-dimmed] .bar,
 .bar[data-faded] {
-  fill: color-mix(in srgb, currentColor calc(var(--opacity-disabled) * 100%), var(--ui-canvas));
+  fill: color-mix(
+    in srgb,
+    currentColor calc(var(--opacity-disabled) * 100%),
+    var(--color-background)
+  );
 }
 .swatch {
   flex: none;
-  inline-size: var(--spacing-6);
-  block-size: var(--spacing-6);
+  inline-size: calc(3 * var(--gap-item));
+  block-size: calc(3 * var(--gap-item));
   border-radius: var(--radius-full);
   color: var(--ui-plot-primary);
   background: currentColor;
@@ -64,7 +68,7 @@
   display: flex;
   justify-content: space-between;
   min-inline-size: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .ticks li {
   min-inline-size: 0;
@@ -73,10 +77,10 @@
 .ticks[data-banded] li {
   flex: 1;
   max-inline-size: none;
-  padding-inline: var(--spacing-4);
+  padding-inline: calc(2 * var(--gap-item));
 }
 .tooltip {
-  column-gap: var(--spacing-12);
+  column-gap: var(--gap-form);
   inline-size: min(100%, var(--chart-tooltip-width));
   position: absolute;
   inset-block-start: 0;
@@ -87,8 +91,8 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-4) var(--spacing-16);
-  color: var(--ui-secondary);
+  gap: calc(2 * var(--gap-item)) calc(2 * var(--gap-icon));
+  color: var(--color-text-muted);
 }
 .legend li {
   min-inline-size: 0;
@@ -100,12 +104,12 @@
   display: flex;
   align-items: center;
   max-inline-size: 100%;
-  gap: var(--spacing-6);
-  min-block-size: var(--spacing-28);
+  gap: calc(3 * var(--gap-item));
+  min-block-size: var(--size-control-sm);
   color: inherit;
 }
 .legend button[aria-pressed="true"] {
-  color: var(--ui-strong);
+  color: var(--color-text);
 }
 @media (pointer: coarse) {
   .legend button {

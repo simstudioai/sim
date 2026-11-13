@@ -1,11 +1,11 @@
 .entries {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 .viewport {
   display: grid;
   flex: 1;
   min-block-size: 0;
-  margin-inline: calc(-1 * var(--ui-row-inset));
+  margin-inline: calc(-1 * var(--padding-control));
 }

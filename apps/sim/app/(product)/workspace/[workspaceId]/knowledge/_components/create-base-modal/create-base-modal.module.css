@@ -2,5 +2,5 @@
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--container-208), 1fr));
-  gap: var(--ui-section-gap);
+  gap: var(--gap-form);
 }

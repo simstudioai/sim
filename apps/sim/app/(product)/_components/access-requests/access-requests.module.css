@@ -1,15 +1,15 @@
 .changes {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   overflow-wrap: anywhere;
 }
 
 .changeLabel {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .changeDetails {
   display: grid;
-  gap: var(--spacing-12);
-  padding-block-start: var(--spacing-8);
+  gap: var(--gap-form);
+  padding-block-start: var(--gap-icon);
 }

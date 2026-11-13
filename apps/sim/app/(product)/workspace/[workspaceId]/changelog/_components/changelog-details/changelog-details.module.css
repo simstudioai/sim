@@ -1,18 +1,18 @@
 .body {
   display: grid;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-form);
   max-inline-size: var(--container-760);
-  color: var(--ui-ink);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 
 .changes {
   display: grid;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
   max-inline-size: var(--container-760);
   margin: 0;
-  padding-inline-start: var(--spacing-16);
-  color: var(--ui-ink);
+  padding-inline-start: calc(2 * var(--gap-icon));
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 

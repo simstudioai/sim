@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   flex: 1;
-  padding: var(--spacing-24);
+  padding: var(--gap-section);
 }
 
 .gate[data-full-page] {
@@ -13,5 +13,5 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }

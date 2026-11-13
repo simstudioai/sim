@@ -5,9 +5,9 @@
   align-items: center;
   justify-content: center;
   max-inline-size: 100%;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   padding: var(--ui-popup-padding);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-menu);
   pointer-events: auto;
 }
@@ -15,8 +15,8 @@
   display: flex;
   max-inline-size: 100%;
   min-inline-size: 0;
-  padding-inline: var(--ui-row-inset);
-  color: var(--ui-secondary);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .actions {
@@ -24,5 +24,5 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }

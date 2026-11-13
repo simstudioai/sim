@@ -2,12 +2,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .hint {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .footer {
   display: grid;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }

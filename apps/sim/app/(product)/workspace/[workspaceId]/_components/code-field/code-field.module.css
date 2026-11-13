@@ -3,11 +3,11 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   min-inline-size: 0;
-  min-block-size: calc(var(--spacing-20) * 5 + 2 * var(--spacing-8));
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  min-block-size: calc(var(--leading-base) * 5 + 2 * var(--gap-icon));
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .field:not([data-disabled]):hover {
@@ -15,16 +15,16 @@
 }
 
 .field[data-invalid] {
-  border-color: var(--control-danger);
+  border-color: var(--color-destructive);
 }
 
 .gutter {
   display: flex;
   flex-direction: column;
-  inline-size: var(--spacing-20);
-  padding-block: var(--spacing-8);
-  border-inline-end: var(--spacing-stroke-default) solid var(--ui-divider);
-  color: var(--ui-secondary);
+  inline-size: var(--leading-base);
+  padding-block: var(--gap-icon);
+  border-inline-end: var(--stroke-border) solid var(--color-border);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
   user-select: none;
@@ -35,23 +35,23 @@
 }
 
 .gutter[data-digits="4"] {
-  inline-size: calc(var(--spacing-36) + var(--spacing-2));
+  inline-size: calc(var(--spacing-36) + var(--gap-item));
 }
 
 .gutter[data-digits="5"] {
-  inline-size: calc(var(--spacing-44) + var(--spacing-2));
+  inline-size: calc(var(--spacing-44) + var(--gap-item));
 }
 
 .gutter[data-digits="6"] {
-  inline-size: calc(var(--spacing-52) + var(--spacing-2));
+  inline-size: calc(var(--spacing-52) + var(--gap-item));
 }
 
 .lineNumber {
-  padding-inline-end: var(--spacing-4);
+  padding-inline-end: calc(2 * var(--gap-item));
 }
 
 .lineNumber[data-active] {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .lineNumber[data-continued] {
@@ -62,7 +62,7 @@
   position: relative;
   grid-column: 2;
   min-inline-size: 0;
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 /* The type role's `font` shorthand resets ligatures, so they are turned off beneath it. */
@@ -76,7 +76,7 @@
 
 .content textarea {
   outline: none;
-  caret-color: var(--ui-ink);
+  caret-color: var(--color-text);
 }
 
 .content textarea::selection {
@@ -93,22 +93,22 @@
 
 .placeholder {
   position: absolute;
-  inset-inline-end: var(--spacing-8);
+  inset-inline-end: var(--gap-icon);
   white-space: pre-wrap;
-  inset-block-start: var(--spacing-8);
-  inset-inline-start: var(--spacing-8);
-  color: var(--ui-secondary);
+  inset-block-start: var(--gap-icon);
+  inset-inline-start: var(--gap-icon);
+  color: var(--color-text-muted);
   pointer-events: none;
 }
 
 .actions {
   position: absolute;
-  inset-block-start: var(--spacing-4);
-  inset-inline-end: var(--spacing-4);
+  inset-block-start: calc(2 * var(--gap-item));
+  inset-inline-end: calc(2 * var(--gap-item));
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 
 .content [data-token~="comment"],
@@ -116,7 +116,7 @@
 .content [data-token~="prolog"],
 .content [data-token~="doctype"],
 .content [data-token~="cdata"] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .content [data-token~="punctuation"],
@@ -124,7 +124,7 @@
 .content [data-token~="entity"],
 .content [data-token~="url"],
 .content [data-token~="symbol"] {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .content [data-token~="property"],
@@ -155,7 +155,7 @@
 .content [data-token~="regex"],
 .content [data-token~="important"],
 .content [data-token~="deleted"] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 
 .content [data-code-reference] {

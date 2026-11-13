@@ -2,36 +2,36 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
 }
 .row {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(
       var(--ui-table-number) +
-      var(--spacing-16)
+      calc(2 * var(--gap-icon))
     );
   align-items: center;
-  gap: var(--spacing-16);
-  min-block-size: var(--spacing-40);
-  padding: var(--spacing-8) var(--ui-row-inset);
+  gap: calc(2 * var(--gap-icon));
+  min-block-size: calc(var(--size-control) + var(--gap-icon) + var(--gap-item));
+  padding: var(--gap-icon) var(--padding-control);
   border-radius: var(--radius-item);
 }
 .row:hover {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 .label {
   min-inline-size: 0;
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .track {
   display: block;
   inline-size: 100%;
-  block-size: var(--spacing-16);
+  block-size: calc(2 * var(--gap-icon));
   overflow: visible;
 }
 .zero {
-  stroke: var(--ui-border);
-  stroke-width: var(--spacing-stroke-default);
+  stroke: var(--color-border);
+  stroke-width: var(--stroke-border);
   vector-effect: non-scaling-stroke;
 }
 .bar {
@@ -41,7 +41,7 @@
   fill: var(--ui-plot-violet-2);
 }
 .value {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   text-align: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

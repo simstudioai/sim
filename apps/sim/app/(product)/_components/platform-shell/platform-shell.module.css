@@ -55,7 +55,7 @@
   grid-row: -2 / -1;
   z-index: 2;
   inset-block-start: var(--shell-edge-inset);
-  inset-inline-start: var(--ui-row-inset);
+  inset-inline-start: var(--padding-control);
 }
 .pageContent {
   container-type: inline-size;
@@ -75,18 +75,18 @@
   display: flex;
   align-items: center;
   grid-column: 1 / -1;
-  block-size: var(--spacing-48);
-  border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
+  block-size: var(--padding-page-inline);
+  border-block-end: var(--stroke-border) solid var(--color-border);
 }
 .desktopSidebar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-inline: var(--ui-row-inset);
+  padding-inline: var(--padding-control);
   inline-size: var(--container-app-sidebar);
   block-size: 100%;
   background: var(--ui-shell);
-  border-inline-end: var(--spacing-stroke-default) solid var(--ui-divider);
+  border-inline-end: var(--stroke-border) solid var(--color-border);
 }
 .shell[data-sidebar-collapsed] .desktopSidebar {
   inline-size: auto;
@@ -98,8 +98,8 @@
 }
 .desktopTitle {
   min-inline-size: 0;
-  padding-inline: var(--spacing-20);
-  color: var(--ui-secondary);
+  padding-inline: var(--leading-base);
+  color: var(--color-text-muted);
 }
 .drawer {
   inset: 0 auto 0 0;
@@ -108,8 +108,8 @@
   block-size: 100dvh;
   max-block-size: none;
   padding: 0;
-  color: var(--ui-ink);
-  background: var(--ui-canvas);
+  color: var(--color-text);
+  background: var(--color-background);
 }
 .drawer > aside {
   block-size: 100%;
@@ -130,7 +130,7 @@
   }
 }
 .desktopSidebar {
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .shell[data-desktop][data-conversation] .desktopBar {
   grid-column: 1;

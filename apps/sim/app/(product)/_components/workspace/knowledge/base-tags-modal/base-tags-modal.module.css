@@ -1,5 +1,5 @@
 /* The count of a tag's documents past the ones its usage list names. */
 .note {
   margin: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

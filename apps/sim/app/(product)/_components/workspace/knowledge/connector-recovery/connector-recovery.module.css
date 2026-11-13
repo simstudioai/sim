@@ -4,16 +4,16 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--ui-row-gap) var(--ui-content-gap);
+  gap: var(--gap-icon) var(--gap-form);
   min-inline-size: 0;
 }
 .copy {
   display: grid;
   flex: 1 1 var(--spacing-128);
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-text);
   overflow-wrap: anywhere;
 }
 .detail {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
