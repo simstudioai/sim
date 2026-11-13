@@ -64,6 +64,12 @@ const FUNCTION_EXECUTION_ENV = [
   { name: 'DAYTONA_API_KEY', secret: true },
   { name: 'DAYTONA_FUNCTION_SNAPSHOT_ID', secret: false },
   { name: 'DAYTONA_DOC_SNAPSHOT_ID', secret: false },
+  { name: 'BOXD_API_KEY', secret: true },
+  { name: 'BOXD_ORG', secret: false },
+  { name: 'BOXD_REGION', secret: false },
+  { name: 'BOXD_FUNCTION_SNAPSHOT', secret: false },
+  { name: 'BOXD_DOC_SNAPSHOT', secret: false },
+  { name: 'BOXD_SANDBOX_NAME_PREFIX', secret: false },
   { name: 'S3_COPILOT_BUCKET_NAME', secret: false },
   { name: 'AZURE_STORAGE_COPILOT_CONTAINER_NAME', secret: false },
   { name: 'GCS_COPILOT_BUCKET_NAME', secret: false },
@@ -256,6 +262,8 @@ export default defineConfig({
       // Loaded only by the Kubernetes sandbox provider, which refuses to run inside a worker
       // before importing it; external so its lazy chunk stays out of the worker bundle.
       '@kubernetes/client-node',
+      // The boxd SDK is ESM-only and loads its gRPC transport at runtime.
+      '@boxd-sh/sdk',
       // pdf.js resolves its worker via a runtime-relative dynamic import that
       // breaks inside the worker bundle; it must load from node_modules.
       'pdfjs-dist',
@@ -300,6 +308,7 @@ export default defineConfig({
           // in `external` and installs `latest` here unless the version is spelled out. The install
           // supplies `form-data` and `busboy`, which the bundled SDK requires at run time.
           `@daytona/sdk@${daytonaSdkManifest.version}`,
+          '@boxd-sh/sdk',
           'pdfjs-dist',
           '@napi-rs/canvas',
           'sharp',
