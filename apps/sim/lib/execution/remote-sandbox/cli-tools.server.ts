@@ -57,7 +57,11 @@ const SIM_CLI_ROOT = '/opt/sim-cli'
  * Providers every recipe has been verified on. A new provider opts in here only after its
  * recipes are verified, rather than inheriting support from the provider list.
  */
-const DEFAULT_SUPPORTED_PROVIDERS: [SandboxProviderId, ...SandboxProviderId[]] = ['e2b', 'daytona']
+const DEFAULT_SUPPORTED_PROVIDERS: [SandboxProviderId, ...SandboxProviderId[]] = [
+  'e2b',
+  'daytona',
+  'boxd',
+]
 
 function defineVerifiedRecipe<const Id extends SandboxCliToolId>(
   id: Id,
