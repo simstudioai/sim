@@ -95,9 +95,7 @@ export function SearchableSelect({
           ),
         }}
       >
-        <Button size='sm' disabled={disabled}>
-          {text}
-        </Button>
+        <Button disabled={disabled}>{text}</Button>
       </ButtonSlot.Provider>
     ) : (
       <Combobox.Trigger

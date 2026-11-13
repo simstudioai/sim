@@ -248,9 +248,11 @@
   padding-inline-end: var(--padding-control);
   pointer-events: none;
 }
+/* A header too narrow for its label fades it, as a cell does (L491). */
 .sort {
   display: inline-flex;
   align-items: center;
+  max-inline-size: 100%;
   gap: var(--gap-item);
   padding: 0;
   border: 0;

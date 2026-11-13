@@ -85,9 +85,7 @@ export function MultiSelect({
           ),
         }}
       >
-        <Button size='sm' disabled={disabled}>
-          {summary}
-        </Button>
+        <Button disabled={disabled}>{summary}</Button>
       </ButtonSlot.Provider>
     ) : (
       <Combobox.Trigger

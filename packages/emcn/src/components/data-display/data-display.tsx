@@ -393,6 +393,13 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
         {fields.map((column) => {
           const sortable = column.sortable && onSortChange
           const direction = sort?.column === column.key ? sort.direction : undefined
+          // A text header too narrow for its label fades it, as a cell does (L491); a number
+          // column's fixed width fits its label, which keeps to the column's end.
+          const label = column.format ? (
+            column.label
+          ) : (
+            <OverflowText text={column.label}>{column.label}</OverflowText>
+          )
           return (
             <th
               key={column.key}
@@ -419,11 +426,11 @@ function TableHead({ fields, actionColumn, sort, onSortChange, selectionControl 
                     })
                   }
                 >
-                  {column.label}
+                  {label}
                   {direction && <Icon name={direction === 'asc' ? 'I023' : 'I102'} />}
                 </button>
               ) : (
-                column.label
+                label
               )}
             </th>
           )

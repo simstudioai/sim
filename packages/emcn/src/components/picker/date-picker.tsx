@@ -67,9 +67,7 @@ function DatePopover({
             ),
           }}
         >
-          <Button size='sm' disabled={disabled}>
-            {text}
-          </Button>
+          <Button disabled={disabled}>{text}</Button>
         </ButtonSlot.Provider>
       ) : (
         <Popover.Trigger

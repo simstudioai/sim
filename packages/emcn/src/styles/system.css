@@ -65,7 +65,7 @@
 
   /* Widths — content measures a column or a control keeps, so rows line up across a page. */
   --width-xs: 3.5rem; /* a duration or count column */
-  --width-sm: 7.5rem; /* a number or status column; a metric; a toolbar's narrowest controls */
+  --width-sm: 6.5rem; /* a number or status column; a metric; a toolbar's narrowest controls */
   --width-md: 11.25rem; /* a compact text column, a trace's timeline, a settings control */
   --width-lg: 19rem; /* a side rail's default width: connectors, a run's inspector (L644, L650) */
   --width-xl: 30rem; /* a control bar's search at its widest; a side rail's widest (L650) */

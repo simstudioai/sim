@@ -236,11 +236,7 @@ function TriggeredMenu({
         render: <BaseMenu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />,
       }}
     >
-      <Button
-        variant={triggerVariant}
-        size={triggerText ? 'sm' : triggerSize}
-        disabled={disabled || empty}
-      >
+      <Button variant={triggerVariant} size={triggerSize} disabled={disabled || empty}>
         {triggerText ?? label}
       </Button>
     </ButtonSlot.Provider>

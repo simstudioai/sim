@@ -38,7 +38,7 @@ export const registry = {
   sizePopover: 320,
   sizeReading: 680,
   widthXs: 56,
-  widthSm: 120,
+  widthSm: 104,
   widthMd: 180,
   widthLg: 304,
   widthXl: 480,
