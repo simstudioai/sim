@@ -115,15 +115,19 @@ export function LiveWorkspaceSettingsIndex({ workspaceId }: { workspaceId: strin
         {settings.groups.map((group) => (
           <PageOverflow key={group.label}>
             <Section label={group.label} size='default' layout='columns' empty='No settings'>
-              {group.items.map((item) => (
-                <ActivityRow
-                  key={item.key}
-                  href={hrefFor(workspacePath(workspaceId, `settings/${item.key}`))}
-                  leading={<Icon name={item.icon} />}
-                  title={item.title}
-                  detail={item.description}
-                />
-              ))}
+              {group.items
+                // Secrets moved to Connect (docs/platform-brief.md L615); Connect's Credentials
+                // tab opens this section's page for the secrets it does not list itself.
+                .filter((item) => item.key !== 'secrets')
+                .map((item) => (
+                  <ActivityRow
+                    key={item.key}
+                    href={hrefFor(workspacePath(workspaceId, `settings/${item.key}`))}
+                    leading={<Icon name={item.icon} />}
+                    title={item.title}
+                    detail={item.description}
+                  />
+                ))}
             </Section>
           </PageOverflow>
         ))}
