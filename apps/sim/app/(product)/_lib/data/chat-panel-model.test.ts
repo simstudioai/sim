@@ -3,23 +3,20 @@
  *
  * Failure modes: a chat panel tab's Open link landing on the wrong surface (a workflow folder in
  * Files), or looping back to the chat it sits in (a test or a generic card linked to Home with
- * `?resource=`), or linking into a Tests tab the viewer cannot see; and the + picker offering a
- * kind whose tab has no view, so the pick opens an empty card.
+ * `?resource=`), or linking into a Tests page the Platform does not have; and the + picker offering
+ * a kind whose tab has no view, so the pick opens an empty card.
  */
 import { describe, expect, it } from 'vitest'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
 import {
   isPanelFamily,
-  type PanelTabsShown,
   pickedResource,
   resourceHref,
 } from '@/app/(product)/_lib/data/chat-panel-model'
 
 const scope = { routePrefix: '/o/org-1' }
-const allShown: PanelTabsShown = { dashboards: true, tests: true }
-
-function href(resource: Omit<MothershipResource, 'title'>, shown = allShown) {
-  return resourceHref(scope, { title: 'Resource', ...resource }, shown)
+function href(resource: Omit<MothershipResource, 'title'>) {
+  return resourceHref(scope, { title: 'Resource', ...resource })
 }
 
 describe('resourceHref', () => {
@@ -35,16 +32,8 @@ describe('resourceHref', () => {
     )
   })
 
-  it('opens a test on its Tests page while the Tests tab is shown', () => {
-    expect(href({ type: 'test', id: 'checkout flow', workspaceId: 'ws-1' })).toBe(
-      '/workspace/ws-1/tests/checkout%20flow'
-    )
-  })
-
-  it('gives a test no link while the Tests tab is hidden', () => {
-    expect(
-      href({ type: 'test', id: 'checkout', workspaceId: 'ws-1' }, { ...allShown, tests: false })
-    ).toBeUndefined()
+  it('gives a test no link, since the Platform has no Tests page', () => {
+    expect(href({ type: 'test', id: 'checkout', workspaceId: 'ws-1' })).toBeUndefined()
   })
 
   it('gives a generic card no link back into the chat', () => {

@@ -10,7 +10,6 @@
 .header,
 .series,
 .series button,
-.legendItem,
 .ticks {
   display: flex;
   align-items: center;
@@ -31,12 +30,9 @@
   grid-template-columns: calc(var(--size-control) + var(--gap-item)) minmax(0, 1fr);
   gap: var(--gap-icon);
 }
-.scale,
-.total {
+.scale {
   display: flex;
   flex-direction: column;
-}
-.scale {
   justify-content: space-between;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
@@ -115,77 +111,6 @@
 .swatch[data-bar="5"] {
   background: var(--ui-plot-violet-4);
 }
-.swatch[data-palette] {
-  border-radius: var(--radius-2);
-}
-.swatch[data-palette="0"] {
-  background: var(--ui-plot-violet-1);
-}
-.swatch[data-palette="1"] {
-  background: var(--ui-plot-violet-2);
-}
-.swatch[data-palette="2"] {
-  background: var(--ui-plot-violet-3);
-}
-.swatch[data-palette="3"] {
-  background: var(--ui-plot-violet-4);
-}
-.swatch[data-palette="4"] {
-  background: var(--ui-plot-primary);
-}
-.swatch[data-palette="5"] {
-  background: var(--ui-plot-secondary);
-}
-.distribution {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-block-size: var(--chart-donut-block);
-  gap: var(--gap-section);
-}
-.ring {
-  position: relative;
-  flex: 0 1 var(--chart-ring-size);
-  max-inline-size: 100%;
-  aspect-ratio: 1;
-}
-.total {
-  position: absolute;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.total > :last-child {
-  color: var(--color-text-muted);
-}
-.legend {
-  display: grid;
-  gap: var(--gap-icon);
-  flex: 1 1 var(--spacing-128);
-  min-inline-size: 0;
-}
-.legendItem {
-  width: calc(100% + calc(2 * var(--gap-icon)));
-  margin-inline: calc(-1 * var(--gap-icon));
-  color: var(--color-text-muted);
-  gap: var(--gap-icon);
-  padding-inline: var(--gap-icon);
-  min-height: var(--size-control-sm);
-  border-radius: var(--radius-item);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.legendItem[data-active] {
-  background: var(--color-hover);
-}
-.share {
-  margin-inline-start: auto;
-  min-width: var(--spacing-44);
-  text-align: end;
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-}
 .tooltip {
   column-gap: var(--gap-form);
   inline-size: min(100%, var(--chart-tooltip-width));
@@ -195,26 +120,8 @@
   max-inline-size: 100%;
   pointer-events: none;
 }
-@container (width < 25rem) {
-  .distribution {
-    flex-direction: column;
-  }
-  .ring {
-    flex: none;
-    inline-size: min(100%, var(--chart-ring-size));
-  }
-  .legend {
-    flex: none;
-    inline-size: 100%;
-  }
-  .legendItem {
-    min-height: var(--spacing-app-touch-target);
-  }
-}
-
 @media (pointer: coarse) {
-  .series button,
-  .legendItem {
+  .series button {
     min-height: var(--spacing-app-touch-target);
   }
 }

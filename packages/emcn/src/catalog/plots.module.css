@@ -1,4 +1,3 @@
-.plot,
 .trend {
   display: block;
   inline-size: 100%;
@@ -40,25 +39,6 @@
 }
 .stackLayer[data-dimmed] {
   fill: color-mix(in srgb, currentColor calc(var(--opacity-disabled) * 100%), var(--ui-canvas));
-}
-.arc[data-series="0"] {
-  stroke: var(--ui-plot-violet-1);
-}
-.arc[data-series="1"] {
-  stroke: var(--ui-plot-violet-2);
-}
-.arc[data-series="2"] {
-  stroke: var(--ui-plot-violet-3);
-}
-.arc[data-series="3"] {
-  stroke: var(--ui-plot-violet-4);
-}
-/* Past the four violets a distribution continues on the blues, so six segments stay distinct. */
-.arc[data-series="4"] {
-  stroke: var(--ui-plot-primary);
-}
-.arc[data-series="5"] {
-  stroke: var(--ui-plot-secondary);
 }
 
 .guide {

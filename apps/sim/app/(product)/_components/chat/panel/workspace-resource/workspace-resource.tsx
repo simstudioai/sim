@@ -38,14 +38,6 @@ const KnowledgeBase = dynamic(
   { ssr: false }
 )
 
-const LiveDashboard = dynamic(
-  () =>
-    import('@/app/(product)/_components/workspace/dashboards/live-dashboard/live-dashboard').then(
-      (module) => module.LiveDashboard
-    ),
-  { ssr: false }
-)
-
 const WorkflowResource = dynamic(
   () =>
     import('@/app/(product)/_components/chat/panel/workspace-resource/workflow-resource').then(
@@ -118,8 +110,6 @@ function ResourceView({ resource, workspaceId }: WorkspaceResourceProps) {
           />
         </AccessBoundary>
       )
-    case 'dashboard':
-      return <LiveDashboard workspaceId={workspaceId} />
     case 'workflow':
       return (
         <WorkflowResource key={resource.id} workspaceId={workspaceId} workflowId={resource.id} />

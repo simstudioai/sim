@@ -38,10 +38,7 @@ test('long Home lists scroll to the last item without moving their headings or g
 }) => {
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(fixtureUrl('/home?state=stress'))
-  for (const [title, label] of [
-    ['Email', 'Email messages'],
-    ['Needs your attention', 'Attention requests'],
-  ]) {
+  for (const [title, label] of [['Email', 'Email messages']]) {
     const widget = page.getByRole('region', { name: title, exact: true })
     const viewport = widget.getByRole('region', { name: label })
     await widget.scrollIntoViewIfNeeded()

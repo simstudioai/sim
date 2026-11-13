@@ -203,8 +203,6 @@ const FRAMES_OUTSIDE_SURFACE: ReasonedAllowlist = {}
 const ROW_BLEED_OWNERS: ReasonedAllowlist = {
   [`${ORGANIZATION_ROUTES}home/_components/activity-list/activity-list.module.css`]:
     "The scroll viewport is bounded by its section's height; a wrapper would break that min-block-size chain",
-  [`${ORGANIZATION_ROUTES}home/_components/home-workspaces/home-workspaces.module.css`]:
-    "The scroll viewport is bounded by its section's height; a wrapper would break that min-block-size chain",
 }
 /** Pages that measure their own chrome for a table's scroller, or theme React Flow through its variables. */
 const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {}
@@ -306,10 +304,9 @@ const platformHostModules: ReasonedAllowlist = {
     "The file viewer's collaborative document room",
   'components/file-viewer/types': "The file viewer's public types",
   'components/file-viewer/rich-markdown-editor/rich-markdown-field':
-    'The markdown editor field the file viewer, changelog and workflow notes use',
+    'The markdown editor field the file viewer and workflow notes use',
   'components/file-viewer/rich-markdown-editor/suggestion-list':
     "The markdown editor's / and @ list slot, which the product fills with the composer's suggestions",
-  'components/dashboard-panel/dashboard-panel': 'The dashboard panel the markdown editor embeds',
   'components/find-bar/find-bar': 'The one in-page find bar, which the file viewer also renders',
   'components/favicon/favicon':
     "The one site icon, with the shared miss cache, served only through Sim's favicon route",
@@ -329,12 +326,6 @@ const seamHelpers: ReasonedAllowlist = {
     "The viewer's integration access, which the editor's credential picker checks before Connect",
     ['hooks/use-integration-access']
   ),
-  ...granted('Chart and dashboard specs, themes and time windows the Dashboards views render', [
-    'lib/dashboards/spec',
-    'lib/dashboards/time',
-    'components/dashboards/search-params',
-    'components/dashboards/use-dashboard-time',
-  ]),
   ...granted('Pure core utilities (security, storage, config, formatting) with no UI', [
     'lib/core/config/feature-flags-context',
     'lib/core/resource-scope',
@@ -944,7 +935,10 @@ const seamHelpers: ReasonedAllowlist = {
     ]
   ),
 }
-/** App `.tsx` outside the Platform that the seam's closure may reach: providers and glyphs, not a surface. */
+/**
+ * App `.tsx` outside the Platform that the seam's closure may reach: providers, glyphs and a view a
+ * host module embeds from outside its own folder, never a surface the product opens.
+ */
 const seamClosureViews: ReasonedAllowlist = {
   'app/_shell/providers/query-provider.tsx':
     "The app's one React Query client, which every seam hook reads through",
@@ -953,6 +947,8 @@ const seamClosureViews: ReasonedAllowlist = {
   'components/icons.tsx': 'The glyph set block configs name their icons from',
   'components/icons/nebius.tsx': 'A model provider glyph the Usage breakdown shows',
   'components/icons/thinking-machines.tsx': 'A model provider glyph the Usage breakdown shows',
+  'components/dashboard-panel/dashboard-panel.tsx':
+    "The dashboard panel the file viewer's markdown editor embeds for a dashboard block",
 }
 /**
  * What the workflow seam's closure may reach beyond `seamClosureViews`: the editor's context
@@ -1003,13 +999,7 @@ const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
     "Tables read the workspace's live rows",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/teammates/page.tsx`]:
     "Teammates reads the workspace's live members and invitations",
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/tests/[name]/page.tsx`]:
-    "Tests run the workspace's live workflows",
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/tests/page.tsx`]:
-    "Tests run the workspace's live workflows",
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/[workflowId]/page.tsx`]:
-    'The Workflows tab edits live workflow state and has no example data',
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/[workflowId]/versions/[version]/page.tsx`]:
     'The Workflows tab edits live workflow state and has no example data',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/page.tsx`]:
     'The Workflows tab edits live workflow state and has no example data',

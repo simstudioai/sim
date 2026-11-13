@@ -35,8 +35,6 @@ test('a workspace opens on Workflows in the shared shell, with its tabs and no H
   const tabs = page.getByRole('navigation', { name: `${WORKSPACE_NAME} pages`, exact: true })
   for (const label of LIVE_WORKSPACE_TABS)
     await expect(tabs.getByRole('link', { name: label, exact: true })).toBeVisible()
-  // Issues has no backend, so live workspaces hide its tab.
-  await expect(tabs.getByRole('link', { name: 'Issues', exact: true })).toHaveCount(0)
   expect(reads.filter((path) => HOME_READ.test(path))).toEqual([])
 })
 

@@ -4,13 +4,10 @@ import { useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import { useSession } from '@/lib/auth/client'
-import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
 import { addCalendarDays, getBrowserTimezone } from '@/lib/core/utils/timezone'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import { canReadMemberIntegrations } from '@/lib/credential-groups/member-integrations-access'
-import { organizationRoutes } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
-import { useCanOpenOrganizationChat } from '@/app/(product)/_lib/data/chat-list'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type CollapsedRecent,
@@ -20,11 +17,9 @@ import {
   type HomeConnection,
   localDate,
   settleReadAccounts,
-  toAttentionItems,
   toCalendarDay,
   toEmailItems,
   toHomeConnection,
-  toHomeWorkspaceItems,
   toReadAccounts,
   toReadableProviders,
   toRecentItems,
@@ -32,18 +27,10 @@ import {
 } from '@/app/(product)/_lib/data/home-model'
 import type { SavedSearchConnection } from '@/app/(product)/_lib/data/integration-handoff'
 import { useIntegrationActions } from '@/app/(product)/_lib/data/integrations'
-import type {
-  AttentionItem,
-  EmailItem,
-  HomeActions,
-  HomeView,
-} from '@/app/(product)/_lib/data/models/home'
+import type { EmailItem, HomeActions, HomeView } from '@/app/(product)/_lib/data/models/home'
 import type { HomeWidget } from '@/app/(product)/_lib/data/models/shell'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
-import {
-  type PlatformOrganization,
-  surfaceHref,
-} from '@/app/(product)/_lib/data/organization-model'
+import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { wallClockMinute } from '@/app/(product)/_lib/shared/calendar-meeting'
 import type {
   HomeAccountView,
@@ -52,25 +39,19 @@ import type {
   HomeListState,
   HomeWidgetActions,
   HomeWidgetState,
-  HomeWorkspaceItem,
 } from '@/app/(product)/_lib/shared/home'
 import { homeDayParam } from '@/app/(product)/_lib/shared/home-params'
 import { isRefusal } from '@/app/(product)/_lib/shared/query-view'
 import { MINUTE_MS } from '@/app/(product)/_lib/shared/time'
-import { workspaceHomePath } from '@/app/(product)/_lib/workspace-navigation'
-import { useOrganizationAccessRequests } from '@/hooks/queries/access-requests'
-import { useOrganizationMothershipChats } from '@/hooks/queries/mothership-chats'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
 import {
   useOrganizationHomeCalendar,
   useOrganizationHomeEmail,
-  useOrganizationHomeWorkspaceActivity,
 } from '@/hooks/queries/organization-home'
 import { useSearchActivity } from '@/hooks/queries/search-activity'
 import { useRemoveSearchHistorySource, useSearchHistory } from '@/hooks/queries/search-history'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
-import { useOrderedWorkspacesQuery } from '@/hooks/queries/workspace'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useOrganizationHomeStore } from '@/stores/organization-home/store'
@@ -280,43 +261,6 @@ function useHomeSearches(
   return { state: withoutResult(activity), retry }
 }
 
-/**
- * The sidebar's list, from the same cache entry, so the rows cost no request and the two cannot
- * disagree. A viewer with no workspaces, or who hid the widget, never asks for activity. A failed
- * activity read keeps the rows and says so, because a row with no status must not pass for an idle
- * one.
- */
-function useHomeWorkspaces(organizationId: string, hidden: boolean) {
-  const list = useOrderedWorkspacesQuery()
-  const workspaces = (list.data ?? [])
-    .filter(
-      (workspace) =>
-        workspace.organizationId === organizationId || workspace.organizationId === null
-    )
-    .map(({ id, name }) => ({ id, name, href: workspaceHomePath(id, 'live') }))
-  const activity = useOrganizationHomeWorkspaceActivity(organizationId, {
-    enabled: workspaces.length > 0 && !hidden,
-  })
-  const state = ((): HomeListState<HomeWorkspaceItem> => {
-    if (!list.data) return withoutResult(list)
-    if (workspaces.length === 0) return { status: 'ready', items: [] }
-    const settling = !activity.data && !activity.isError
-    return {
-      status: 'ready',
-      items: toHomeWorkspaceItems(workspaces, activity.data),
-      settling,
-      partial: !settling && (!activity.data || activity.isRefetchError),
-    }
-  })()
-  return {
-    state,
-    retry: () => {
-      if (!list.data) void list.refetch()
-      else void activity.refetch()
-    },
-  }
-}
-
 /** The viewer's recent links, which Home and the chat panel's new tab list the same way (L547). */
 export function useHomeRecents(organization: PlatformOrganization, userId: string | undefined) {
   const organizationId = organization.organization.id
@@ -344,68 +288,10 @@ export function useHomeRecents(organization: PlatformOrganization, userId: strin
   }
 }
 
-function useHomeAttention(
-  organization: PlatformOrganization,
-  integrations: ReturnType<typeof useHomeIntegrations>,
-  reconnect: HomeWidgetActions['reconnect'],
-  readAccounts: readonly HomeAccountView[],
-  hidden: boolean
-): { state: HomeListState<AttentionItem>; retry: () => void } {
-  const organizationId = organization.organization.id
-  const canReview = organization.viewer.isAdmin && !hidden
-  const chats = useOrganizationMothershipChats(organizationId, 'active', { enabled: !hidden })
-  const canOpenChat = useCanOpenOrganizationChat()
-  const requests = useOrganizationAccessRequests(canReview ? organizationId : '')
-  const reviewFailed = canReview && requests.isError && !isRefusal(requests.error)
-  const items = toAttentionItems({
-    entries: integrations.entries ?? [],
-    readAccounts,
-    chats: (chats.data ?? []).filter(canOpenChat).map((chat) => ({
-      id: chat.id,
-      title: chat.name,
-      href: surfaceHref(
-        organization,
-        chat.mode === 'assistant' ? `/search/chat/${chat.id}` : `/chat/${chat.id}`
-      ),
-      isUnread: chat.isUnread,
-      updatedAt: chat.updatedAt.getTime(),
-    })),
-    requests: requests.data?.requests ?? [],
-    reconnect,
-    requestsHref: organizationRoutes(organizationId).settingsSection('requests'),
-  })
-  const failed = integrations.failure === 'failed' || chats.isError || reviewFailed
-  const pending =
-    (integrations.allowed && !integrations.entries && !integrations.failure) ||
-    chats.isPending ||
-    (canReview && requests.isPending)
-  const state: HomeListState<AttentionItem> = hidden
-    ? { status: 'ready', items: [] }
-    : items.length === 0 && pending
-      ? { status: 'loading' }
-      : items.length === 0 && failed
-        ? {
-            status: 'error',
-            retrying: integrations.retrying || chats.isFetching || requests.isFetching,
-          }
-        : { status: 'ready', items, partial: failed }
-  return {
-    state,
-    retry: () => {
-      if (hidden) return
-      integrations.retry()
-      void chats.refetch()
-      if (canReview) void requests.refetch()
-    },
-  }
-}
-
 const NO_WIDGETS: readonly HomeWidget[] = []
 
 function isHomeWidget(widget: string): widget is HomeWidget {
-  return (
-    widget === 'Activity' || widget === 'Workspaces' || widget === 'Email' || widget === 'Calendar'
-  )
+  return widget === 'Activity' || widget === 'Email' || widget === 'Calendar'
 }
 
 interface HiddenHomeWidgets {
@@ -441,9 +327,7 @@ function firstNameOf(user: { name?: string | null; email?: string | null } | nul
 /**
  * Home's view and actions. Every widget reads the same member inventory the Integrations page reads,
  * so the two cannot disagree on what is offered. A hidden widget reads nothing.
- * Needs your attention and Workspaces wait for their design pass: while `platform-preview` is off
- * they read nothing and stay out of the view.
- * Until hydration the greeting and attention ages, which need the viewer's zone and clock, are empty.
+ * Until hydration the greeting, which needs the viewer's zone and clock, is empty.
  */
 export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
   view: HomeView
@@ -453,7 +337,6 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
   const organization = useOrganization()
   const { data: session } = useSession()
   const hydrated = useHydrated()
-  const preview = useFeatureFlag('platform-preview')
   const organizationId = organization.organization.id
   /** Before hydration the shared clock is unknown; Home renders nothing from it until then. */
   const nowMs = useMinuteClock() ?? currentMinute()
@@ -497,18 +380,7 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
     timeZone,
     hiddenWidgets.includes('Activity')
   )
-  const workspaces = useHomeWorkspaces(
-    organizationId,
-    !preview || hiddenWidgets.includes('Workspaces')
-  )
   const recents = useHomeRecents(organization, session?.user?.id)
-  const attention = useHomeAttention(
-    organization,
-    integrations,
-    connectionActions.reconnect,
-    [email.state, calendar.state].flatMap((state) => ('accounts' in state ? state.accounts : [])),
-    !preview
-  )
   const showDay = (day: string | null) =>
     void setSelectedDay(day === today ? null : day, { history: 'replace', scroll: false })
 
@@ -517,13 +389,11 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
       asOf: nowMs,
       greeting: hydrated ? greetingAt(nowMs, timeZone) : '',
       firstName: firstNameOf(session?.user),
-      attention: preview ? (hydrated ? attention.state : { status: 'loading' }) : undefined,
       /** Build counts the organization's runs; Search counts the viewer's own searches. */
       // Research and Search both chart the viewer's searches.
       activity: { Build: activity.state, Research: searches.state, Search: searches.state },
       email: email.state,
       calendar: calendar.state,
-      workspaces: preview ? workspaces.state : undefined,
       recents: recents.state,
     },
     actions: {
@@ -536,13 +406,11 @@ export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
         showDay(addCalendarDays(selectedDay ?? today, delta))
       },
       returnToToday: () => showDay(null),
-      retryAttention: attention.retry,
       /** One chart shows either metric, so its Retry rereads whichever of the two failed. */
       retryActivity: () => {
         if (activity.state.status === 'error') activity.retry()
         if (searches.state.status === 'error') searches.retry()
       },
-      retryWorkspaces: workspaces.retry,
       retryRecents: recents.retry,
       removeRecent: recents.remove,
     },

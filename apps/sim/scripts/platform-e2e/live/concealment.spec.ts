@@ -13,14 +13,15 @@ import { test } from '@/scripts/platform-e2e/test'
 
 /**
  * What the live app keeps out of reach. The live environment turns on the `dashboards`,
- * `changelog` and `workflow-tests` flags and leaves `platform-preview` off, as production does
- * (`.github/scripts/http-e2e.sh`), so whatever stays hidden here is hidden by `platform-preview`
- * alone.
+ * `changelog` and `workflow-tests` rollout flags (`.github/scripts/http-e2e.sh`), so the workspace
+ * tabs and Home sections the Platform removed (docs/platform-brief.md L654–700) stay gone whatever
+ * those flags say.
  */
 const WORKSPACE_ID = '5e1d7c3a-0b6f-4a2e-9c41-7d8e0f1a2b01'
 const WORKSPACE_NAME = 'Operations'
-const PREVIEW_TABS = [
+const REMOVED_TABS = [
   ['dashboards', 'Dashboard'],
+  ['issues', 'Issues'],
   ['changelog', 'Changelog'],
   ['tests', 'Tests'],
 ] as const
@@ -77,19 +78,18 @@ test('a member who is not a platform administrator gets not found from the platf
   )
 })
 
-test.describe('with platform-preview off', () => {
-  test('a workspace serves none of the preview tabs, from its tab row or a saved link', async ({
+test.describe('the removed Platform UI', () => {
+  test('a workspace serves none of the removed tabs, from its tab row or a saved link', async ({
     page,
   }) => {
     await signInAsAdmin(page, `/workspace/${WORKSPACE_ID}/workflows`)
     const tabs = page.getByRole('navigation', { name: `${WORKSPACE_NAME} pages`, exact: true })
     // The tab row has painted, so the absences below are read from it, not from a page still loading.
     await expect(tabs.getByRole('link', { name: 'Workflows', exact: true })).toBeVisible()
-    for (const [, label] of PREVIEW_TABS) {
+    for (const [, label] of REMOVED_TABS) {
       await expect(tabs.getByRole('link', { name: label, exact: true })).toHaveCount(0)
     }
-    await expect(tabs.getByRole('link', { name: 'Issues', exact: true })).toHaveCount(0)
-    for (const [section] of PREVIEW_TABS) {
+    for (const [section] of REMOVED_TABS) {
       await page.goto(`/workspace/${WORKSPACE_ID}/${section}`)
       await expect(notFound(page), section).toBeVisible()
     }
@@ -147,7 +147,7 @@ test.describe('with platform-preview off', () => {
         )
       })
       await page.getByRole('textbox', { name: /Ask about your business/ }).pressSequentially('@')
-      // The server lists the dashboard; only the hidden tab keeps the picker from offering it.
+      // The server lists the dashboard; the picker offers none, since the Platform has no page for one.
       await listed
       await expect(page.getByRole('listbox').first()).toBeVisible()
       await expect(page.getByRole('option', { name: /^Dashboard\b/ })).toHaveCount(0)

@@ -14,13 +14,10 @@ import type { WorkspaceRead } from '@/app/(product)/_components/workspace/worksp
 import {
   useScrollMemory,
   useWorkspaceDataMode,
-  useWorkspaceTabFlags,
 } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useLiveWorkspace } from '@/app/(product)/_lib/data/workspace-summary'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import type { TabWorkspace } from '@/app/(product)/_lib/shared/workspace-records'
-import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { type WorkspaceTab, workspaceTabs } from '@/app/(product)/_lib/workspace-navigation'
 
 const READY: WorkspaceRead = { status: 'ready' }
@@ -83,7 +80,7 @@ export function WorkspacePage({
   const hrefFor = usePlatformHref()
   const scrollMemory = useScrollMemory<HTMLElement>()
   const embedded = useEmbeddedWorkspacePage()
-  const destinations = workspaceTabs(useWorkspaceDataMode(), useWorkspaceTabFlags()).map((tab) => ({
+  const destinations = workspaceTabs(useWorkspaceDataMode()).map((tab) => ({
     section: tab.section,
     label: tab.label,
     href: hrefFor(workspacePath(workspace.id, tab.section)),
@@ -266,10 +263,4 @@ export function WorkspaceEmpty({ title, description, action }: WorkspaceEmptyPro
       />
     </div>
   )
-}
-
-/** The organization's New chat, keeping the preview's scenario and theme. */
-export function useNewChatHref() {
-  const hrefFor = usePlatformHref()
-  return hrefFor(surfaceHref(useSurfaceScope(), '/chat'))
 }

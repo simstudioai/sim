@@ -6,14 +6,12 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
 import type { OrganizationSurfaceResponse } from '@/lib/api/contracts/organization'
 import { canUseBenchmarks } from '@/lib/benchmarks/config'
-import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import {
   authorizeOrganizationOperation,
   OrganizationMembershipNotFoundError,
 } from '@/lib/core/application/organization-authorization'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { isMothershipModelSelectorEnabled } from '@/lib/mothership/feature-flags'
 import { organizationOperations } from '@/lib/organizations/application/operations'
@@ -53,9 +51,7 @@ async function resolveOrganizationSurfaceFlags(organizationId: string, userId: s
     dashboardsEnabled,
     benchmarkEnabled,
     workflowTestsEnabled,
-    changelogEnabled,
     projectsEnabled,
-    platformPreviewEnabled,
   ] = await Promise.all([
     isMothershipModelSelectorEnabled(),
     isDashboardsEnabled(organizationId),
@@ -64,21 +60,17 @@ async function resolveOrganizationSurfaceFlags(organizationId: string, userId: s
       return false
     }),
     isWorkflowTestsEnabled(organizationId),
-    isChangelogEnabled(organizationId),
     isProjectsEnabled(),
-    isFeatureEnabled('platform-preview'),
   ])
   return {
     benchmarkEnabled,
     flags: {
       dashboards: dashboardsEnabled,
       'workflow-tests': workflowTestsEnabled,
-      changelog: changelogEnabled,
       'mothership-model-selector': modelSelectorEnabled,
       'mothership-plan-mode': benchmarkEnabled,
       'mothership-memory-spaces': benchmarkEnabled,
       projects: projectsEnabled,
-      'platform-preview': platformPreviewEnabled,
     },
   }
 }

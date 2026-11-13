@@ -85,12 +85,10 @@ const BUILDER_SURFACE = {
   featureFlags: {
     dashboards: false,
     'workflow-tests': false,
-    changelog: false,
     'mothership-model-selector': false,
     'mothership-plan-mode': false,
     'mothership-memory-spaces': false,
     projects: false,
-    'platform-preview': false,
   },
   settingsSections: [],
 } satisfies PlatformOrganization

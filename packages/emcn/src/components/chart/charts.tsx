@@ -1,9 +1,9 @@
 'use client'
 
-import { type ReactNode, useId, useState } from 'react'
-import { DonutPlot, StackPlot, TrendPlot } from '#emcn/catalog/plots'
+import { type ReactNode, useState } from 'react'
+import { StackPlot, TrendPlot } from '#emcn/catalog/plots'
 import styles from '#emcn/components/chart/charts.module.css'
-import { chartNumber, chartTick } from '#emcn/components/chart/format'
+import { chartTick } from '#emcn/components/chart/format'
 import { ChartTooltip } from '#emcn/components/chart/tooltip'
 import { usePlotInspection } from '#emcn/components/chart/use-plot-inspection'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
@@ -222,66 +222,5 @@ export function BarChart({
         <StackPlot label={title} values={values} maximum={peak} highlighted={highlighted} />
       )}
     />
-  )
-}
-
-interface DonutChartProps extends Omit<ChartFrameProps, 'children'> {
-  segments: readonly Point[]
-  totalLabel: string
-}
-
-export function DonutChart({ title, control, segments, totalLabel }: DonutChartProps) {
-  const [active, setActive] = useState<number | null>(null)
-  const id = useId()
-  const data = segments.filter((entry) => Number.isFinite(entry.value) && entry.value >= 0)
-  const total = data.reduce((sum, p) => sum + p.value, 0)
-  const selected = active === null ? undefined : data[active]
-  return (
-    <ChartFrame title={title} control={control}>
-      <div className={styles.distribution}>
-        <div className={styles.ring}>
-          <DonutPlot label={title} values={data.map((d) => d.value)} onInspect={setActive} />
-          <div className={styles.total}>
-            <span data-type='T024'>{data.length ? chartNumber.format(total) : '—'}</span>
-            <span data-type='T050'>{totalLabel}</span>
-          </div>
-          {selected && (
-            <div className={styles.tooltip}>
-              <ChartTooltip
-                id={id}
-                heading={selected.label}
-                entries={[{ label: totalLabel, value: selected.value }]}
-              />
-            </div>
-          )}
-        </div>
-        <ul className={styles.legend} aria-label='Distribution legend'>
-          {data.map(({ label, value }, i) => (
-            <li key={label}>
-              <button
-                type='button'
-                className={styles.legendItem}
-                data-active={i === active || undefined}
-                aria-describedby={i === active ? id : undefined}
-                onFocus={() => setActive(i)}
-                onBlur={() => setActive(null)}
-                onPointerEnter={() => setActive(i)}
-                onPointerLeave={() => setActive(null)}
-                onClick={() => setActive(i)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setActive(null)
-                }}
-              >
-                <i className={styles.swatch} data-palette={i % 6} />
-                <span data-type='T060'>{label}</span>
-                <span className={styles.share} data-type='T050'>
-                  {(total ? (100 * value) / total : 0).toFixed(1)}%
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </ChartFrame>
   )
 }

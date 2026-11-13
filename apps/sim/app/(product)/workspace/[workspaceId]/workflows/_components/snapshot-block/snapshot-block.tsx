@@ -45,10 +45,7 @@ import {
   SubBlock,
   type SubBlockValues,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
-import {
-  FrozenWorkflowBlockPreview,
-  WorkflowBlockPreview,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview'
+import { FrozenWorkflowBlockPreview } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/workflow-block-preview/workflow-block-preview'
 import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/snapshot-block/snapshot-block.module.css'
 
@@ -66,7 +63,6 @@ const PARALLEL_TYPES = [
 const DEFAULT_ITERATIONS = 5
 const DEFAULT_PARALLEL_COUNT = 1
 const DEFAULT_BATCH_SIZE = 20
-const NO_OUTPUTS: ReadonlyMap<string, { output?: unknown }> = new Map()
 /** The block types that run another workflow, whose child workflow the panel previews. */
 const WORKFLOW_BLOCK_TYPES = new Set(['workflow', 'workflow_input'])
 /** Legacy's Connections pane: collapsed to its header, its opening height and its tallest drag. */
@@ -86,9 +82,9 @@ interface SnapshotBlockProps {
   blockId: string
   /**
    * A run's snapshot: the block's recorded step, absent when the run never reached it, and every
-   * block's recorded output, which the block's references read. A deployed version has no run.
+   * block's recorded output, which the block's references read.
    */
-  run?: {
+  run: {
     step?: TraceSpan
     outputs: ReadonlyMap<string, { output?: unknown }>
     /** A Workflow block's child workflow as the run ran it, and where its own snapshot opens. */
@@ -136,7 +132,7 @@ interface SubflowFieldsProps {
   workflowState: WorkflowState
 }
 
-/** A loop's or parallel's settings as the run or version froze them, read-only. */
+/** A loop's or parallel's settings as the run froze them, read-only. */
 function SubflowFields({ block, workflowState }: SubflowFieldsProps) {
   const data: NonNullable<BlockState['data']> = block.data ?? {}
   if (block.type === 'loop') {
@@ -333,9 +329,8 @@ function ConnectionsPane({ children }: ConnectionsPaneProps) {
 }
 
 /**
- * A block of a frozen workflow, as legacy's preview editor shows it beside a run snapshot or a
- * deployed version: the run's step for the block (or that the run never reached it), then every
- * field the block was configured with, rendered read-only by the editor's own field renderers from
+ * A block of a frozen workflow, as legacy's preview editor shows it beside a run snapshot: the run's
+ * step for the block (or that the run never reached it), then every field the block was configured with, rendered read-only by the editor's own field renderers from
  * the frozen values rather than the live stores, and what those fields reference.
  */
 export function SnapshotBlock({ workspaceId, workflowState, blockId, run }: SnapshotBlockProps) {
@@ -349,8 +344,8 @@ export function SnapshotBlock({ workspaceId, workflowState, blockId, run }: Snap
     [subBlocks, canonicalModes]
   )
   const connections = useMemo(
-    () => resolveSnapshotConnections(subBlocks, workflowState, run?.outputs ?? NO_OUTPUTS),
-    [subBlocks, workflowState, run?.outputs]
+    () => resolveSnapshotConnections(subBlocks, workflowState, run.outputs),
+    [subBlocks, workflowState, run.outputs]
   )
   const bodyRef = useRef<HTMLDivElement>(null)
   const find = useCodeViewerFeatures({ contentRef: bodyRef })
@@ -378,7 +373,7 @@ export function SnapshotBlock({ workspaceId, workflowState, blockId, run }: Snap
     values.workflowId
       ? values.workflowId
       : undefined
-  const step = run?.step
+  const step = run.step
   const stepCopy = step ? stepText(step) : ''
   const hasConnections =
     connections.blocks.length > 0 ||
@@ -431,25 +426,20 @@ export function SnapshotBlock({ workspaceId, workflowState, blockId, run }: Snap
                 <h2 className={styles.heading} data-type='T093'>
                   {name}
                 </h2>
-                {run && (
-                  <MetadataFields
-                    label={`${name} facts`}
-                    fields={[{ id: 'status', label: 'Status', value: 'Not run' }]}
-                  />
-                )}
+                <MetadataFields
+                  label={`${name} facts`}
+                  fields={[{ id: 'status', label: 'Status', value: 'Not run' }]}
+                />
               </>
             )}
-            {childWorkflowId &&
-              (run ? (
-                <FrozenWorkflowBlockPreview
-                  workspaceId={workspaceId}
-                  workflowState={run.child?.workflowState}
-                  expandHref={run.child?.href}
-                  unavailable={step ? 'Preview unavailable' : 'Not run'}
-                />
-              ) : (
-                <WorkflowBlockPreview workspaceId={workspaceId} workflowId={childWorkflowId} />
-              ))}
+            {childWorkflowId && (
+              <FrozenWorkflowBlockPreview
+                workspaceId={workspaceId}
+                workflowState={run.child?.workflowState}
+                expandHref={run.child?.href}
+                unavailable={step ? 'Preview unavailable' : 'Not run'}
+              />
+            )}
             <section className={styles.section} aria-label='Configuration'>
               <h3 className={styles.sectionHeading} data-type='T051'>
                 Configuration

@@ -11,16 +11,12 @@ import { usePlatformNotices } from '@/app/(product)/_components/notification-tra
 import type { HomeActions, HomeView } from '@/app/(product)/_lib/data/models/home'
 import type { HomeMode, HomeWidget } from '@/app/(product)/_lib/data/models/shell'
 import { HomeActivityChart } from '@/app/(product)/o/[organizationId]/home/_components/activity-chart/activity-chart'
-import {
-  AttentionList,
-  EmailList,
-} from '@/app/(product)/o/[organizationId]/home/_components/activity-list/activity-list'
+import { EmailList } from '@/app/(product)/o/[organizationId]/home/_components/activity-list/activity-list'
 import { CalendarDay } from '@/app/(product)/o/[organizationId]/home/_components/calendar/calendar-day'
 import { ConnectedWidget } from '@/app/(product)/o/[organizationId]/home/_components/connected-widget/connected-widget'
 import styles from '@/app/(product)/o/[organizationId]/home/_components/home-dashboard/home-dashboard.module.css'
-import { HomeWorkspaces } from '@/app/(product)/o/[organizationId]/home/_components/home-workspaces/home-workspaces'
 
-const WIDGETS: readonly HomeWidget[] = ['Activity', 'Workspaces', 'Email', 'Calendar']
+const WIDGETS: readonly HomeWidget[] = ['Activity', 'Email', 'Calendar']
 const ACTIVITY_METRIC_TITLES: Record<HomeMode, string> = {
   Build: 'Tasks run',
   Research: 'Searches',
@@ -58,12 +54,8 @@ export function HomeDashboard({
   const metricTitle = ACTIVITY_METRIC_TITLES[mode]
   const activity = view.activity[mode]
   const widgetLabel = (widget: HomeWidget) => (widget === 'Activity' ? metricTitle : widget)
-  const workspaces = view.workspaces
-  const noWorkspaces = workspaces?.status === 'ready' && workspaces.items.length === 0
-  const customizable = WIDGETS.filter((widget) =>
-    widget === 'Activity'
-      ? activity.status !== 'hidden'
-      : widget !== 'Workspaces' || (workspaces !== undefined && !noWorkspaces)
+  const customizable = WIDGETS.filter(
+    (widget) => widget !== 'Activity' || activity.status !== 'hidden'
   )
   function setVisible(widget: HomeWidget, visible: boolean) {
     const id = `hide-${widget}`
@@ -153,13 +145,6 @@ export function HomeDashboard({
                       onRetry={actions.retryActivity}
                       hidden={hiddenWidgets.includes('Activity')}
                     />
-                    {workspaces && !hiddenWidgets.includes('Workspaces') && (
-                      <HomeWorkspaces
-                        state={workspaces}
-                        asOf={view.asOf}
-                        onRetry={actions.retryWorkspaces}
-                      />
-                    )}
                     {!hiddenWidgets.includes('Email') && (
                       <ConnectedWidget
                         title='Email'
@@ -172,13 +157,6 @@ export function HomeDashboard({
                     )}
                   </div>
                   <div className={styles.column}>
-                    {view.attention && (
-                      <AttentionList
-                        state={view.attention}
-                        asOf={view.asOf}
-                        onRetry={actions.retryAttention}
-                      />
-                    )}
                     {!hiddenWidgets.includes('Calendar') && (
                       <ConnectedWidget
                         title='Calendar'
