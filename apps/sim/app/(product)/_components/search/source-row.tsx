@@ -1,12 +1,6 @@
 'use client'
 
-import {
-  type ComponentType,
-  createContext,
-  type MouseEvent,
-  type ReactNode,
-  useContext,
-} from 'react'
+import { type ComponentType, createContext, useContext } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Icon } from '@sim/emcn/icon'
@@ -48,38 +42,6 @@ function BaseSourceActions({ row, actions }: SourceActionsProps) {
 const ActionsHost = createContext<ComponentType<SourceActionsProps> | null>(null)
 /** Live sessions add the actions that need real data, such as a Sim link; fixtures add none. */
 export const SourceActionsProvider = ActionsHost.Provider
-
-interface SourceLinkProps {
-  href: string
-  onClick: (event: MouseEvent<HTMLAnchorElement>) => void
-  /** The row's class, density and content, which ActivityRow renders through this link. */
-  className?: string
-  'data-density'?: string
-  children?: ReactNode
-}
-
-/** A result's own link, opening its page in a new tab; ActivityRow supplies its look and content. */
-function SourceLink({
-  href,
-  onClick,
-  className,
-  'data-density': density,
-  children,
-}: SourceLinkProps) {
-  return (
-    <a
-      className={className}
-      data-density={density}
-      data-source-link=''
-      href={href}
-      target='_blank'
-      rel='noopener noreferrer'
-      onClick={onClick}
-    >
-      {children}
-    </a>
-  )
-}
 
 interface SourceRowProps {
   row: SourceRowData
@@ -136,15 +98,11 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
       title={row.title}
       detail={detail}
       options={actions || undefined}
-      render={
-        <SourceLink
-          href={href}
-          onClick={(event) => {
-            onOpen?.({ ...row, url: href })
-            onExternalLinkClick(event, href)
-          }}
-        />
-      }
+      href={href}
+      onFollow={(event) => {
+        onOpen?.({ ...row, url: href })
+        onExternalLinkClick(event, href)
+      }}
     />
   )
 }

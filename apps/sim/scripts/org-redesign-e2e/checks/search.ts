@@ -99,7 +99,7 @@ export async function searchChecks() {
       await page.goto(searchUrl({ mode: 'search', q: 'recall' }))
       const results = page.getByRole('region', { name: 'Search results' })
       await expect(results.getByText('Service bulletin', { exact: true }).first()).toBeVisible()
-      const links = results.locator('a[data-source-link]')
+      const links = results.locator('li > a[href]')
       await expect(links.first()).toHaveAttribute('target', '_blank')
       await links.first().focus()
       await page.keyboard.press('ArrowDown')

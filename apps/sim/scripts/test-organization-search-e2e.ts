@@ -945,7 +945,7 @@ try {
         await expect(page.getByText('Launch brief', { exact: true }).first()).toBeVisible()
         const wikiResult = page
           .getByRole('region', { name: 'Search results' })
-          .locator('a[data-source-link][href="https://wiki.example.test/launch"]')
+          .locator('li > a[href="https://wiki.example.test/launch"]')
         await expect(wikiResult).toBeVisible()
         await capture('search-populated-desktop')
         await page.setViewportSize({ width: 390, height: 844 })

@@ -15,6 +15,7 @@
             "href": ["‹string›"],
             "leading": ["‹ReactNode›"],
             "metadataLeading": ["‹ReactNode›"],
+            "onFollow": ["‹MouseEventHandler<HTMLAnchorElement>›"],
             "onNavigate": ["‹OnNavigateEventHandler›"],
             "onOpen": {
               "()": {
@@ -9199,7 +9200,7 @@
       "src/catalog/plots.tsx": "f6d3cfd1ef6a",
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
       "src/components/activity-row/activity-row.module.css": "80b508f4e364",
-      "src/components/activity-row/activity-row.tsx": "0da80746e1cb",
+      "src/components/activity-row/activity-row.tsx": "62dfd784cc27",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
       "src/components/attachments/file-thumbnail.tsx": "928430dbf206",
       "src/components/attachments/grid.tsx": "87964a99524c",

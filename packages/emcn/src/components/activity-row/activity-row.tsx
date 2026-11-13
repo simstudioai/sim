@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentProps, ReactElement, ReactNode } from 'react'
+import type { ComponentProps, MouseEventHandler, ReactElement, ReactNode } from 'react'
 import { useRender } from '@base-ui/react/use-render'
 import Link from 'next/link'
 import { ActivityBody } from '#emcn/components/activity-row/activity-body'
@@ -8,6 +8,7 @@ import styles from '#emcn/components/activity-row/activity-row.module.css'
 import { AvatarGroup } from '#emcn/components/avatar/avatar'
 import { CountedLabel } from '#emcn/components/overflow-text/counted-label'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
+import { isAbsoluteHref } from '#emcn/lib/navigation'
 
 interface ActivityRowProps {
   onNavigate?: ComponentProps<typeof Link>['onNavigate']
@@ -38,13 +39,21 @@ type SelectableRow = {
   options?: ReactNode
 }
 type ActivityTarget =
-  | ({ href: string; onOpen?: never; render?: never } & SelectableRow)
-  | ({ href?: never; onOpen: () => void; render?: never } & SelectableRow)
+  | ({
+      /** A path navigates in place; an absolute URL opens in a new tab, as a Button's does. */
+      href: string
+      /** Runs as an absolute URL opens, such as recording the visit. */
+      onFollow?: MouseEventHandler<HTMLAnchorElement>
+      onOpen?: never
+      render?: never
+    } & SelectableRow)
+  | ({ href?: never; onFollow?: never; onOpen: () => void; render?: never } & SelectableRow)
   /** The row's own link, for a destination whose navigation carries a guard or opens a new tab. */
-  | ({ href?: never; onOpen?: never; render: ReactElement } & SelectableRow)
+  | ({ href?: never; onFollow?: never; onOpen?: never; render: ReactElement } & SelectableRow)
   /** A row that opens nothing: a page's own subject, or a source this deployment does not offer. */
   | {
       href?: never
+      onFollow?: never
       onOpen?: never
       render?: never
       readOnly: true
@@ -95,6 +104,7 @@ export function ActivityRow({
   density = 'regular',
   onOpen,
   href,
+  onFollow,
   render,
   readOnly,
   actions,
@@ -145,6 +155,17 @@ export function ActivityRow({
         <RenderedRow render={render} rowDensity={density}>
           {content}
         </RenderedRow>
+      ) : href !== undefined && !disabled && isAbsoluteHref(href) ? (
+        <a
+          href={href}
+          target='_blank'
+          rel='noopener noreferrer'
+          className={styles.row}
+          data-density={density}
+          onClick={onFollow}
+        >
+          {content}
+        </a>
       ) : href !== undefined && !disabled ? (
         <Link href={href} className={styles.row} data-density={density} onNavigate={onNavigate}>
           {content}

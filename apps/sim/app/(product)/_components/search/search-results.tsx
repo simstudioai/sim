@@ -12,7 +12,7 @@ import type { SearchResultsData } from '@/app/(product)/_lib/data/models/search'
 
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  const links = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('[data-source-link]')]
+  const links = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('li > a[href]')]
   const index = links.indexOf(document.activeElement as HTMLAnchorElement)
   const next = links[index + (event.key === 'ArrowDown' ? 1 : -1)]
   if (next) {
