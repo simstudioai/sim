@@ -3,7 +3,7 @@ import { extname, join } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { Session } from 'electron'
-import { app, protocol } from 'electron'
+import { protocol } from 'electron'
 
 const logger = createLogger('DesktopLocalPages')
 
@@ -36,7 +36,6 @@ const LOCAL_PAGES: ReadonlySet<string> = new Set<LocalPage>(['offline.html', 'se
  */
 const SERVABLE_FILES: ReadonlySet<string> = new Set([
   ...LOCAL_PAGES,
-  'SeasonSansUprightsVF.woff2',
   'geist-variable.woff2',
   'geist-mono-variable.woff2',
   'server.js',
@@ -170,17 +169,12 @@ async function readFirst(rootDirs: readonly string[], name: string): Promise<Buf
 /**
  * Where the pages and their assets live. `__dirname` is `dist/` in every
  * build: renderer bundles live in `dist/renderer`, and page shells live in
- * `static/`, inside the packaged asar as well as in an unpackaged checkout. The brand font is copied into `static/` only when
- * packaging (electron-builder.yml); an unpackaged run reads it from the web
- * app's Next font source instead, so nothing generated has to exist in the tree
- * and a cached build restores everything the pages need.
+ * `static/`, inside the packaged asar as well as in an unpackaged checkout. The
+ * Geist font ships with the renderer bundles, so nothing generated has to exist
+ * in the tree and a cached build restores everything the pages need.
  */
 function localPageRoots(): string[] {
-  const roots = [join(__dirname, 'renderer'), join(__dirname, '..', 'static')]
-  if (!app.isPackaged) {
-    roots.push(join(__dirname, '..', '..', 'sim', 'app', '_styles', 'fonts', 'season'))
-  }
-  return roots
+  return [join(__dirname, 'renderer'), join(__dirname, '..', 'static')]
 }
 
 /**

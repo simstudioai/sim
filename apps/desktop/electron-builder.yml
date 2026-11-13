@@ -11,10 +11,6 @@ files:
   - "!dist/native/Sim Computer Use.app/**"
   - static/**
   - package.json
-  - from: ../sim/app/_styles/fonts/season
-    to: static
-    filter:
-      - SeasonSansUprightsVF.woff2
 
 extraResources:
   - from: dist/native/Sim Computer Use.app
