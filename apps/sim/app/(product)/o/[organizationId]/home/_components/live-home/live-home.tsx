@@ -1,7 +1,6 @@
 'use client'
 
 import { SavedAccountModal } from '@/app/(product)/_components/service-account-modal/saved-account-modal'
-import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import { useHiddenHomeWidgets, useLiveHome } from '@/app/(product)/_lib/data/home'
 import type { HomeWidget } from '@/app/(product)/_lib/data/models/shell'
 import { ZoneHomeDashboard } from '@/app/(product)/o/[organizationId]/home/_components/home-dashboard/zone-home-dashboard'
@@ -19,12 +18,8 @@ function keepChoices() {}
  */
 export function LiveHome() {
   const widgets = useHiddenHomeWidgets()
-  const preferences = useInterfacePreferences()
   const hiddenWidgets = widgets?.hiddenWidgets ?? UNKNOWN_CHOICES
-  const { view, actions, savedConnection } = useLiveHome(
-    preferences?.homeMode === 'Search',
-    hiddenWidgets
-  )
+  const { view, actions, savedConnection } = useLiveHome(hiddenWidgets)
   return (
     <>
       <ZoneHomeDashboard

@@ -459,7 +459,6 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/sim-search/live/policy-schema',
       'lib/organization-secrets/validation',
       'lib/integrations/credential-display',
-      'lib/credential-groups/search-readiness',
       'lib/credential-groups/providers',
       'lib/credential-groups/credential-types',
       'hooks/use-oauth-return',

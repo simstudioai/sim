@@ -171,7 +171,7 @@ function ModalSurface({
           </ModalBody>
         ))}
         {error && (
-          <p className={styles.error} data-type='T052' role='alert'>
+          <p className={styles.error} role='alert'>
             {error}
           </p>
         )}

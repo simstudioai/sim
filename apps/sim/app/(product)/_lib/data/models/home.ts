@@ -6,7 +6,6 @@ import type {
   CalendarMeeting,
   HomeActivityState,
   HomeCalendarDay,
-  HomeGetStartedStep,
   HomeListState,
   HomeWidgetActions,
   HomeWidgetState,
@@ -68,7 +67,6 @@ export interface HomeView {
   /** The viewer's workspaces, the sidebar's rows. Nothing renders for a viewer with none. */
   workspaces?: HomeListState<HomeWorkspaceItem>
   recents: HomeListState<RecentItem>
-  getStarted: readonly HomeGetStartedStep[]
   composerInventory?: ComposerInventory
 }
 

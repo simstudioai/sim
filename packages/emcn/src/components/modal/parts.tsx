@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '#emcn/components/button/button'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/modal/modal.module.css'
 
@@ -21,11 +22,11 @@ export function ModalHeader({
   return (
     <header className={styles.modalHeader}>
       <div className={styles.heading}>
-        <h2 id={titleId} data-type='T083'>
+        <h2 id={titleId} className={styles.title}>
           {title}
         </h2>
         {description && (
-          <p id={descriptionId} data-type='T048' aria-live='polite'>
+          <p id={descriptionId} className={styles.description} aria-live='polite'>
             {description}
           </p>
         )}
@@ -100,7 +101,7 @@ export function ModalFooter({
         </div>
       )}
       {progress && (
-        <span className={styles.progress} data-type='T052' aria-live='polite'>
+        <span className={styles.progress} aria-live='polite'>
           {progress}
         </span>
       )}
@@ -108,11 +109,18 @@ export function ModalFooter({
         <Button disabled={cancelDisabled} onClick={onPrevious}>
           {cancelLabel}
         </Button>
-        {confirmLabel && (
-          <Button variant={destructive ? 'destructive' : 'primary'} submit disabled={disabled}>
-            {confirmLabel}
-          </Button>
-        )}
+        {confirmLabel &&
+          (destructive ? (
+            <ButtonSlot.Provider value={{ solid: true }}>
+              <Button variant='destructive' submit disabled={disabled}>
+                {confirmLabel}
+              </Button>
+            </ButtonSlot.Provider>
+          ) : (
+            <Button variant='primary' submit disabled={disabled}>
+              {confirmLabel}
+            </Button>
+          ))}
       </div>
     </footer>
   )

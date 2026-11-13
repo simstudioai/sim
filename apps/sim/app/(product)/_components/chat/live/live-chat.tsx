@@ -14,14 +14,12 @@ import {
   ChatCardsProvider,
 } from '@/app/(product)/_components/chat/message/message-segments'
 import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-panels'
-import { GetStarted } from '@/app/(product)/_components/get-started/get-started'
 import { LiveSearchTab } from '@/app/(product)/_components/search/live-search-tab'
 import { SearchTabProvider } from '@/app/(product)/_components/search/search-results-host'
 import { type OpenedChat, useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
 import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import { usePanelResources } from '@/app/(product)/_lib/data/chat-panel'
 import { useChatMountable, useViewerId } from '@/app/(product)/_lib/data/chat-restore'
-import { useAssistantGetStarted } from '@/app/(product)/_lib/data/home'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import type { SummaryRequest } from '@/app/(product)/_lib/data/search-summary'
 
@@ -34,12 +32,6 @@ const CARDS: ChatCards = {
 const PLACEHOLDERS = {
   agent: CHAT_PLACEHOLDERS,
   assistant: { ...CHAT_PLACEHOLDERS, first: 'Ask about your company’s knowledge…' },
-}
-
-/** Mounted only while the Assistant landing is in view, so its reads wait for it. */
-function AssistantGetStarted() {
-  const steps = useAssistantGetStarted()
-  return steps.length > 0 && <GetStarted steps={steps} />
 }
 
 interface LiveChatProps {
@@ -101,12 +93,7 @@ function LiveConversation({
             placeholders={PLACEHOLDERS[destination]}
             header={header}
             landing={
-              destination === 'assistant' && (
-                <>
-                  <h1 data-type='T076'>Ask {organization.name}</h1>
-                  {!hasChat && searchView !== 'search' && <AssistantGetStarted />}
-                </>
-              )
+              destination === 'assistant' && <h1 data-type='T076'>Ask {organization.name}</h1>
             }
           />
         </ResourcePanels>

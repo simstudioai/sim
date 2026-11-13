@@ -3,19 +3,22 @@
   cursor: default;
 }
 
+/* A label is base text at the regular weight; "(optional)" follows it in muted ink (L223–227). */
+.label {
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
 .optional {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
+/* The label sits `--gap-heading` above its control, as a section header does (L229). */
 .field {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.field {
-  gap: var(--spacing-field-label-gap);
-  color: var(--ui-ink);
+  gap: var(--gap-heading);
+  color: var(--color-text);
 }
 
 .inputFrame {

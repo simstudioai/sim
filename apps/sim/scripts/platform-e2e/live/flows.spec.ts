@@ -199,15 +199,6 @@ test('a notification preference writes and survives a reload', async ({ page }) 
   }
 })
 
-test('Search mode on Home offers Get started with its real steps', async ({ page }) => {
-  await signInAsAdmin(page, liveRoute('/home'))
-  await page.getByRole('radio', { name: 'Search' }).click()
-  const started = page.getByRole('region', { name: 'Get started', exact: true })
-  await expect(started).toBeVisible()
-  await expect(started.getByText('Connect an integration')).toBeVisible()
-  await page.getByRole('radio', { name: 'Build' }).click()
-})
-
 test('a permission group created in the form opens, saves its name and deletes', async ({
   page,
 }) => {

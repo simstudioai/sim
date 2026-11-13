@@ -39,12 +39,13 @@
   --font-weight-regular: 450; /* the default for everything (L113) */
   --font-weight-medium: 500; /* headers (L225) */
 
-  /* Sizes — controls and icons. */
+  /* Sizes — controls, icons and the dialog. */
   --size-control-sm: 1.75rem; /* small buttons: section header actions, command palette footer (L137, L157) */
   --size-control: 1.875rem; /* every default button and row (L121) */
   --size-control-lg: 2.25rem; /* command palette search (L155) */
   --size-icon: 1rem;
   --size-icon-sm: 0.875rem;
+  --size-dialog: 35rem; /* every dialog's width */
 
   /* Strokes. */
   --stroke-icon: 1.125px; /* one stroke for every interface icon (L111) */
@@ -81,6 +82,7 @@
   --shadow-dialog: 0 24px 48px -12px #0000001f, 0 0 0 1px #0000000a;
   --shadow-outline: 0 0 0 1px #0000001f, 0 1px 2px #0000000a; /* shadow-border buttons (L143) */
   --shadow-field: inset 0 1px 0 #ffffffb3, 0 2px 6px #0000000a; /* the user input */
+  --color-scrim: #0000003b; /* behind an open dialog */
 
   /* Overflow and motion. */
   --fade-size: 1rem; /* the one overflow fade: clipped text and every scroll edge (L117, L139) */
@@ -109,6 +111,7 @@
   --shadow-dialog: 0 24px 48px -12px #0009, 0 0 0 1px #383838;
   --shadow-outline: 0 0 0 1px #383838;
   --shadow-field: 0 0 0 1px #383838;
+  --color-scrim: #00000080;
 }
 
 @media (prefers-reduced-motion: reduce) {

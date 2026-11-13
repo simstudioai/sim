@@ -8,7 +8,6 @@ import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
 import { addCalendarDays, getBrowserTimezone } from '@/lib/core/utils/timezone'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import { canReadMemberIntegrations } from '@/lib/credential-groups/member-integrations-access'
-import { hasSearchIntegrationReady } from '@/lib/credential-groups/search-readiness'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { useCanOpenOrganizationChat } from '@/app/(product)/_lib/data/chat-list'
@@ -50,7 +49,6 @@ import type {
   HomeAccountView,
   HomeActivityState,
   HomeCalendarDay,
-  HomeGetStartedStep,
   HomeListState,
   HomeWidgetActions,
   HomeWidgetState,
@@ -62,7 +60,6 @@ import { MINUTE_MS } from '@/app/(product)/_lib/shared/time'
 import { workspaceHomePath } from '@/app/(product)/_lib/workspace-navigation'
 import { useOrganizationAccessRequests } from '@/hooks/queries/access-requests'
 import { useOrganizationMothershipChats } from '@/hooks/queries/mothership-chats'
-import { useHasSearchAuthorization } from '@/hooks/queries/oauth-provider'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
 import {
@@ -372,51 +369,6 @@ function useHomeAttention(
   }
 }
 
-/** Get started: the onboarding steps a search-only member starts Home with. */
-function useHomeGetStarted(
-  organization: PlatformOrganization,
-  integrations: ReturnType<typeof useHomeIntegrations>,
-  enabled: boolean
-): HomeGetStartedStep[] {
-  const { viewer, connectedAccountsAvailable } = organization
-  const shown = enabled && organization.searchAccess.memberScoped
-  const canUseSearchMcp = shown && viewer.canUseSearchMcp
-  const authorized = useHasSearchAuthorization(canUseSearchMcp)
-  const routes = organizationRoutes(organization.organization.id)
-  const steps: HomeGetStartedStep[] = []
-  if (shown && viewer.canConnectSearchIntegrations && connectedAccountsAvailable) {
-    steps.push({
-      id: 'connect-integration',
-      title: 'Connect an integration',
-      detail: 'Choose what Sim can search for you',
-      href: viewer.isAdmin
-        ? routes.settingsSection('integrations')
-        : surfaceHref(organization, '/integrations'),
-      complete: hasSearchIntegrationReady(integrations.accounts.data, integrations.policies.data),
-    })
-  }
-  if (canUseSearchMcp) {
-    steps.push({
-      id: 'connect-sim-search',
-      title: 'Connect Sim Search MCP',
-      detail: 'Use your company’s knowledge from your other AI tools',
-      href: routes.settingsSection('search-mcp'),
-      complete: authorized,
-    })
-  }
-  return steps
-}
-
-/**
- * The Assistant landing's Get started: the steps Home gives a search-only member, read only while a
- * landing that shows them is mounted.
- */
-export function useAssistantGetStarted(): HomeGetStartedStep[] {
-  const organization = useOrganization()
-  const integrations = useHomeIntegrations(organization)
-  return useHomeGetStarted(organization, integrations, true)
-}
-
 const NO_WIDGETS: readonly HomeWidget[] = []
 
 function isHomeWidget(widget: string): widget is HomeWidget {
@@ -457,16 +409,16 @@ function firstNameOf(user: { name?: string | null; email?: string | null } | nul
 
 /**
  * Home's view and actions. Every widget reads the same member inventory the Integrations page reads,
- * so the two cannot disagree on what is offered. `assistant` is whether the viewer searches rather
- * than builds here, which decides whether Get started is theirs. A hidden widget reads nothing.
+ * so the two cannot disagree on what is offered. A hidden widget reads nothing.
  * Needs your attention and Workspaces wait for their design pass: while `platform-preview` is off
  * they read nothing and stay out of the view.
  * Until hydration the greeting and attention ages, which need the viewer's zone and clock, are empty.
  */
-export function useLiveHome(
-  assistant: boolean,
-  hiddenWidgets: readonly HomeWidget[]
-): { view: HomeView; actions: HomeActions; savedConnection: HomeSavedConnection | null } {
+export function useLiveHome(hiddenWidgets: readonly HomeWidget[]): {
+  view: HomeView
+  actions: HomeActions
+  savedConnection: HomeSavedConnection | null
+} {
   const organization = useOrganization()
   const { data: session } = useSession()
   const hydrated = useHydrated()
@@ -519,9 +471,6 @@ export function useLiveHome(
     [email.state, calendar.state].flatMap((state) => ('accounts' in state ? state.accounts : [])),
     !preview
   )
-  // Search-only members start here, so their onboarding comes with the Assistant composer.
-  const getStarted = useHomeGetStarted(organization, integrations, assistant)
-
   const showDay = (day: string | null) =>
     void setSelectedDay(day === today ? null : day, { history: 'replace', scroll: false })
 
@@ -537,7 +486,6 @@ export function useLiveHome(
       calendar: calendar.state,
       workspaces: preview ? workspaces.state : undefined,
       recents: recents.state,
-      getStarted,
     },
     actions: {
       email: { ...connectionActions, retry: email.retry },

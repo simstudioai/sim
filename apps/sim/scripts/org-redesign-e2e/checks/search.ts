@@ -311,7 +311,7 @@ export async function searchChecks() {
   })
 
   section('3 Search: Assistant view')
-  await check('landing heading, composer, and Get started, not in the Search view', async () => {
+  await check('landing heading and composer', async () => {
     await withSession(MEMBER, async ({ page }) => {
       await page.goto(searchUrl({ mode: 'assistant' }))
       await expect(page.getByRole('heading', { name: `Ask ${ORGANIZATION_NAME}` })).toBeVisible()
@@ -319,14 +319,8 @@ export async function searchChecks() {
         'placeholder',
         'Ask about your company’s knowledge…'
       )
-      await expect(page.getByText('Get started', { exact: true })).toBeVisible()
-      await expect(page.getByRole('link', { name: /Connect an integration/ })).toHaveAttribute(
-        'href',
-        org.integrations
-      )
       await page.goto(searchUrl({ mode: 'search' }))
       await expect(searchField(page)).toBeVisible()
-      await expect(page.getByText('Get started', { exact: true })).toHaveCount(0)
     })
   })
   await check('chat URL keeps filters and mode', async () => {

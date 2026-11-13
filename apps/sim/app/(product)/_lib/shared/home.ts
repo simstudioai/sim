@@ -80,14 +80,6 @@ export type HomeActivityState =
   | { status: 'error'; retrying: boolean }
   | { status: 'ready'; points: readonly ActivityPoint[] }
 
-export interface HomeGetStartedStep {
-  id: string
-  title: string
-  detail: string
-  href: string
-  complete: boolean
-}
-
 export interface HomeWidgetActions {
   /** Absent while the connection cannot be started, which disables its button. */
   connect?: (optionId: string) => void

@@ -37,12 +37,7 @@ export function FieldFrame({
   const caption = (
     <>
       {count === undefined ? label : <CountedLabel label={label} count={count} />}
-      {optional && (
-        <span className={styles.optional} data-type='T060'>
-          {' '}
-          (optional)
-        </span>
-      )}
+      {optional && <span className={styles.optional}> (optional)</span>}
     </>
   )
   return (
@@ -50,15 +45,19 @@ export function FieldFrame({
       {labelRender ? (
         cloneElement(labelRender, {
           'data-visually-hidden': labelHidden || undefined,
-          'data-type': 'T059',
+          className: styles.label,
           children: caption,
         })
       ) : id ? (
-        <label htmlFor={id} data-visually-hidden={labelHidden || undefined} data-type='T059'>
+        <label
+          htmlFor={id}
+          className={styles.label}
+          data-visually-hidden={labelHidden || undefined}
+        >
           {caption}
         </label>
       ) : (
-        <span data-visually-hidden={labelHidden || undefined} data-type='T059'>
+        <span className={styles.label} data-visually-hidden={labelHidden || undefined}>
           {caption}
         </span>
       )}

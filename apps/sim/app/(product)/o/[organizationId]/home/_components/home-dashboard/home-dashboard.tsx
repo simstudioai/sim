@@ -7,7 +7,6 @@ import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
-import { GetStarted } from '@/app/(product)/_components/get-started/get-started'
 import { usePlatformNotices } from '@/app/(product)/_components/notification-tray/notification-tray'
 import type { HomeActions, HomeView } from '@/app/(product)/_lib/data/models/home'
 import type { HomeMode, HomeWidget } from '@/app/(product)/_lib/data/models/shell'
@@ -135,7 +134,6 @@ export function HomeDashboard({
                   />
                 </PageOverflow>
               )}
-              {view.getStarted.length > 0 && <GetStarted steps={view.getStarted} />}
               <div className={styles.columns}>
                 <div className={styles.column}>
                   <HomeActivityChart
