@@ -185,7 +185,7 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
               {!compact && !collapsed ? toolbar : openControl}
             </div>
             {!conversation && !(scrollingPage && compact) && (
-              <span className={styles.desktopTitle} data-type='T067'>
+              <span className={styles.desktopTitle} data-type='T043'>
                 <OverflowText text={pageTitle}>{pageTitle}</OverflowText>
               </span>
             )}

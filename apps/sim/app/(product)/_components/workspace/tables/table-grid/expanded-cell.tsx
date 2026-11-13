@@ -194,11 +194,11 @@ export function ExpandedCell({
         <>
           <div className={styles.expandedBody}>
             {displayText ? (
-              <pre className={styles.expandedText} data-type='T060'>
+              <pre className={styles.expandedText} data-type='T043'>
                 {displayText}
               </pre>
             ) : (
-              <span className={styles.expandedEmpty} data-type='T060'>
+              <span className={styles.expandedEmpty} data-type='T043'>
                 (empty)
               </span>
             )}
@@ -290,7 +290,7 @@ function ExpandedCellEditor({
         onKeyDown={handleTextareaKeyDown}
         readOnly={Boolean(saveBlockedReason)}
         className={styles.expandedInput}
-        data-type='T060'
+        data-type='T043'
         spellCheck={false}
         autoCorrect='off'
       />

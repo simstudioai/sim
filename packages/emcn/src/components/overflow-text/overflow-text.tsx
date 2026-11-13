@@ -49,7 +49,7 @@ export function OverflowText({ text, fullValue = text, children }: OverflowTextP
           <span
             ref={content}
             className={styles.overflowLabel}
-            data-type={children == null ? 'T059' : undefined}
+            data-type={children == null ? 'T042' : undefined}
             aria-hidden={shortened || undefined}
           >
             {children ?? text}

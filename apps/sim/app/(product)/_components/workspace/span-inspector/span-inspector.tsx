@@ -119,7 +119,7 @@ function PayloadBody({ content, search }: PayloadBodyProps) {
   })
   return (
     <>
-      <pre className={styles.body} data-type='T009'>
+      <pre className={styles.body} data-type='T007'>
         {(long && !expanded ? marked.slice(0, PREVIEW_LINES) : marked).map((line) => (
           <span key={line.number} className={styles.line}>
             <span className={styles.indent}>{line.indent}</span>
@@ -151,7 +151,7 @@ export function Payload({ label, payload, search }: PayloadProps) {
         <h3 data-type='T051'>{label}</h3>
         {payload.format !== 'withheld' && (
           <span className={styles.payloadActions}>
-            <span data-type='T050'>{FORMAT_LABEL[payload.format]}</span>
+            <span data-type='T052'>{FORMAT_LABEL[payload.format]}</span>
             <CopyButton label={`Copy ${label.toLowerCase()}`} text={payload.content} />
           </span>
         )}
@@ -199,7 +199,7 @@ export function SpanInspector({ span, search, extraPayloads = [] }: SpanInspecto
   const current = search?.currentMatchIndex ?? -1
   return (
     <section className={styles.inspector} aria-label={`${span.name} step`}>
-      <h2 className={styles.heading} data-type='T093'>
+      <h2 className={styles.heading} data-type='T042'>
         {span.name}
       </h2>
       <MetadataFields

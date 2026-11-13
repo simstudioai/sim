@@ -32,7 +32,7 @@ function Notice({ title, detail, action }: NoticeProps) {
   return (
     <div className={styles.notice} role='status'>
       <span className={styles.copy}>
-        <span data-type='T060'>{title}</span>
+        <span data-type='T043'>{title}</span>
         {detail && (
           <span className={styles.detail} data-type='T052'>
             {detail}

@@ -9,18 +9,18 @@
   inline-size: fit-content;
   max-inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: var(--spacing-app-control-sm);
+  min-block-size: var(--size-control-sm);
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
-  gap: var(--spacing-1);
-  background: var(--choice-track);
+  gap: var(--gap-item);
+  background: var(--color-hover);
 }
 .choice {
   display: inline-flex;
   position: relative;
   min-inline-size: 0;
-  min-block-size: var(--spacing-app-control-sm);
+  min-block-size: var(--size-control-sm);
   cursor: pointer;
 }
 .radio {
@@ -34,25 +34,21 @@
 }
 .choiceLabel {
   min-inline-size: 0;
-  padding-inline: var(--spacing-12);
-  gap: var(--spacing-6);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
   justify-content: center;
-  border: var(--spacing-stroke-default) solid transparent;
+  border: var(--stroke-border) solid transparent;
   border-radius: var(--radius-full);
-  color: var(--ui-secondary);
-  overflow-wrap: anywhere;
-}
-.choiceLabel[data-icon] {
-  padding-inline: var(--spacing-8);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 .segmented:has(> .choice:nth-child(3)) .choiceLabel:not([data-icon]) {
-  padding-inline: min(var(--spacing-12), 4cqi);
+  padding-inline: min(var(--padding-control), 4cqi);
 }
 .radio:checked + .choiceLabel {
-  color: var(--ui-ink);
-  background: var(--choice-selected);
-  border-color: var(--choice-edge);
-  box-shadow: var(--choice-shadow);
+  color: var(--color-text);
+  background: var(--color-background);
+  box-shadow: var(--shadow-outline);
 }
 .radio:disabled,
 /* Disabled shows only the cursor (L449). */
@@ -60,5 +56,5 @@
   cursor: not-allowed;
 }
 .radio:focus-visible + .choiceLabel {
-  outline: var(--spacing-stroke-focus) solid var(--ui-secondary);
+  outline: var(--stroke-focus) solid var(--color-text-muted);
 }

@@ -35,11 +35,11 @@
 .tooltip {
   pointer-events: none;
   width: max-content;
-  max-width: min(var(--container-app-sidebar), 90vw);
-  padding: var(--spacing-6) var(--spacing-8);
-  border-radius: var(--radius-item);
-  background: var(--control-tooltip);
-  color: var(--control-tooltip-ink);
+  max-width: min(var(--shell-sidebar), 90vw);
+  padding: calc((var(--size-control-sm) - var(--leading-sm)) / 2) var(--padding-control);
+  border-radius: var(--radius-popup);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   overflow-wrap: anywhere;
 }
 

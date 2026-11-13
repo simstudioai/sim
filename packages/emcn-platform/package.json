@@ -45,7 +45,6 @@
     "./execution-steps": "./src/components/execution-steps/execution-steps.tsx",
     "./page-column": "./src/components/page-column/page-column.tsx",
     "./recent-items": "./src/components/recent-items/recent-items.tsx",
-    "./styles/host-bridge.module.css": "./src/styles/host-bridge.module.css",
     "./styles/platform.css": "./src/styles/platform.css",
     "./surface/platform-surface": "./src/components/surface/platform-surface.tsx",
     "./workspace-fields": "./src/components/workspace-fields/workspace-fields.tsx"

@@ -92,7 +92,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
                 <>
                   <ul className={styles.changes}>
                     {model.changes.map((change) => (
-                      <li key={change.key} data-type='T060'>
+                      <li key={change.key} data-type='T043'>
                         <span className={styles.changeLabel}>{change.label}: </span>
                         {change.summary}
                       </li>

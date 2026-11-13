@@ -182,7 +182,7 @@ function CascadeTab({ detail }: { detail: EnrichmentRunDetail }) {
                   <span className={styles.providerMark} aria-hidden='true'>
                     <Icon providerId={outcome.id} />
                   </span>
-                  <span className={styles.providerName} data-type='T060'>
+                  <span className={styles.providerName} data-type='T043'>
                     <OverflowText text={outcome.label}>{outcome.label}</OverflowText>
                   </span>
                   <span className={styles.providerMeta} data-type='T052'>

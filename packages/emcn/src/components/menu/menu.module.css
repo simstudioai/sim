@@ -12,7 +12,7 @@
   inline-size: var(--size-menu);
 }
 .menu[data-searchable] {
-  max-block-size: min(var(--available-height), var(--container-440));
+  max-block-size: min(var(--available-height), var(--size-popover));
 }
 .menuItem {
   composes: item from "./popup.shared.module.css";

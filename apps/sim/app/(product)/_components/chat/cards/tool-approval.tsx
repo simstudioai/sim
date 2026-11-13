@@ -44,7 +44,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
   }
   if (expired)
     return (
-      <p className={styles.quiet} data-type='T048'>
+      <p className={styles.quiet} data-type='T043'>
         {tool.title} — this request is no longer active
       </p>
     )
@@ -52,7 +52,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
     <div className={styles.card}>
       <ActivityBody leading={<Icon name='I084' />} decorativeLeading>
         <Tooltip label={tool.input ?? ''} enabled={Boolean(tool.input)}>
-          <span className={styles.title} data-type='T048'>
+          <span className={styles.title} data-type='T043'>
             {tool.title}
           </span>
         </Tooltip>

@@ -158,10 +158,10 @@ export function AddDocumentsModal({
             const isFailed = status?.status === 'failed' || (failed.has(file) && !sending)
             return (
               <li key={`${file.name}-${file.size}-${file.lastModified}`} className={styles.file}>
-                <span className={styles.name} data-type='T060'>
+                <span className={styles.name} data-type='T043'>
                   <OverflowText text={file.name}>{file.name}</OverflowText>
                 </span>
-                <span className={styles.detail} data-type='T060'>
+                <span className={styles.detail} data-type='T043'>
                   {sending && status?.progress !== undefined
                     ? `${Math.round(status.progress)}%`
                     : formatFileSize(file.size, { includeBytes: true })}

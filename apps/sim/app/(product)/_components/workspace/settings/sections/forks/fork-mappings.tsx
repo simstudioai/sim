@@ -104,7 +104,7 @@ function LabeledDependentField({
 }) {
   return (
     <div className={styles.group}>
-      <span className={styles.secondary} data-type='T060'>
+      <span className={styles.secondary} data-type='T043'>
         {field.required ? `${field.title} *` : field.title}
       </span>
       <DependentField
@@ -158,7 +158,7 @@ function DependentWorkflow({
           )
           return (
             <div key={block.targetBlockId} className={styles.group}>
-              <span data-type='T048'>{block.blockName}</span>
+              <span data-type='T043'>{block.blockName}</span>
               {topLevel.map((field) => (
                 <LabeledDependentField
                   key={dependentKey(field)}
@@ -169,7 +169,7 @@ function DependentWorkflow({
               ))}
               {toolGroups.map(([scope, tool]) => (
                 <div key={scope} className={styles.toolFields}>
-                  <span className={styles.secondary} data-type='T060'>
+                  <span className={styles.secondary} data-type='T043'>
                     {tool.name}
                   </span>
                   {tool.fields.map((field) => (

@@ -40,7 +40,7 @@
 .canvas {
   position: relative;
   min-inline-size: 0;
-  block-size: var(--chart-plot-height);
+  block-size: calc(var(--size-widget) / 2 + var(--size-control) + var(--gap-item));
 }
 .ticks {
   grid-column: 2;
@@ -94,26 +94,20 @@
 .swatch[data-bar] {
   width: calc(3 * var(--gap-item));
   height: calc(3 * var(--gap-item));
-  background: var(--ui-plot-primary);
+  background: var(--color-plot-1);
 }
 .swatch[data-bar="1"] {
-  background: var(--ui-plot-secondary);
+  background: var(--color-plot-2);
 }
 .swatch[data-bar="2"] {
-  background: var(--ui-plot-violet-1);
+  background: var(--color-plot-3);
 }
 .swatch[data-bar="3"] {
-  background: var(--ui-plot-violet-2);
-}
-.swatch[data-bar="4"] {
-  background: var(--ui-plot-violet-3);
-}
-.swatch[data-bar="5"] {
-  background: var(--ui-plot-violet-4);
+  background: var(--color-plot-4);
 }
 .tooltip {
   column-gap: var(--gap-form);
-  inline-size: min(100%, var(--chart-tooltip-width));
+  inline-size: min(100%, var(--size-menu));
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -122,6 +116,6 @@
 }
 @media (pointer: coarse) {
   .series button {
-    min-height: var(--spacing-app-touch-target);
+    min-height: var(--size-touch);
   }
 }

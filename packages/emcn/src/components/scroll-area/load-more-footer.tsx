@@ -19,7 +19,7 @@ export function LoadMoreFooter({ state }: LoadMoreFooterProps) {
         <div
           className={styles.loadStatus}
           data-failed={state.error ? true : undefined}
-          data-type='T060'
+          data-type='T043'
           role={state.error ? 'alert' : 'status'}
         >
           <span>{state.error ?? 'Loading…'}</span>

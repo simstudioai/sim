@@ -259,7 +259,7 @@ function ReadyInlineDateEditor({
         readOnly={readOnly}
         placeholder={isOffsetDate ? 'YYYY-MM-DDTHH:mm:ss±HH:mm' : 'mm/dd/yyyy'}
         className={styles.cellInput}
-        data-type='T060'
+        data-type='T043'
         data-invalid={invalid || undefined}
       />
       {!readOnly && (
@@ -493,7 +493,7 @@ function InlineTextEditor({
       onBlur={() => doSave('blur')}
       readOnly={readOnly}
       className={styles.cellInput}
-      data-type='T060'
+      data-type='T043'
       data-invalid={invalid || undefined}
     />
   )

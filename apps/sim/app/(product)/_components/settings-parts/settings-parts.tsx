@@ -52,7 +52,7 @@ export function ActionRow({ children }: ChildrenProps) {
 /** A supporting sentence under a control or heading. */
 export function Muted({ children }: ChildrenProps) {
   return (
-    <p className={styles.muted} data-type='T060'>
+    <p className={styles.muted} data-type='T043'>
       {children}
     </p>
   )
@@ -66,7 +66,7 @@ export function RowStack({ children }: ChildrenProps) {
 /** Machine-formatted text such as a JSON value or a DNS record, kept verbatim. */
 export function Preformatted({ children }: ChildrenProps) {
   return (
-    <pre className={styles.pre} data-type='T005'>
+    <pre className={styles.pre} data-type='T007'>
       {children}
     </pre>
   )
@@ -124,16 +124,16 @@ export function DetailHeader({
       <div className={styles.detailTitleRow}>
         <div className={styles.detailTitle}>
           {heading.level === 'h1' ? (
-            <h1 id={heading.id} data-type='T093'>
+            <h1 id={heading.id} data-type='T084'>
               {title}
             </h1>
           ) : (
-            <h2 id={heading.id} data-type='T093'>
+            <h2 id={heading.id} data-type='T084'>
               {title}
             </h2>
           )}
           {description && (
-            <p className={styles.muted} data-type='T060'>
+            <p className={styles.muted} data-type='T043'>
               {description}
             </p>
           )}

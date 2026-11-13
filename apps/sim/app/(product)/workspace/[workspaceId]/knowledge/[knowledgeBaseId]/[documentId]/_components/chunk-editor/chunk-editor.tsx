@@ -211,7 +211,7 @@ export function ChunkEditor({
     <div className={styles.editor}>
       <div ref={scrollEdges} className={styles.scroller}>
         {tokenizer ? (
-          <div className={styles.page} data-type='T060'>
+          <div className={styles.page} data-type='T043'>
             {tokens.map((token, index) => (
               <span
                 key={index}
@@ -228,7 +228,7 @@ export function ChunkEditor({
           <textarea
             ref={textarea}
             className={styles.input}
-            data-type='T060'
+            data-type='T043'
             aria-label='Chunk content'
             value={content}
             onChange={(event) => setContent(event.target.value)}

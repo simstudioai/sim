@@ -95,7 +95,7 @@ export function SettingsPageHeader() {
           {page.title}
         </h2>
       )}
-      {page.description && <p data-type='T067'>{page.description}</p>}
+      {page.description && <p data-type='T043'>{page.description}</p>}
     </header>
   )
 }

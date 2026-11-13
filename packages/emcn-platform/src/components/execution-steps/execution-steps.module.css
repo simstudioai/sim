@@ -1,28 +1,28 @@
 .steps {
   display: grid;
   min-inline-size: 0;
-  gap: var(--spacing-8);
+  gap: var(--gap-heading);
 }
 .stepsTitle {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .stepList {
-  margin-inline: calc(-1 * var(--spacing-8));
+  margin-inline: calc(-1 * var(--padding-control));
 }
 .step {
   display: flex;
   align-items: start;
-  gap: var(--spacing-8);
-  min-height: var(--spacing-40);
-  padding: var(--spacing-8);
+  gap: var(--gap-icon);
+  min-height: var(--size-control);
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
 }
 .marker {
   flex: none;
   display: grid;
   place-items: center;
-  inline-size: var(--spacing-20);
-  block-size: var(--spacing-20);
-  color: var(--ui-secondary);
+  inline-size: var(--leading-base);
+  block-size: var(--leading-base);
+  color: var(--color-text-muted);
 }
 .description {
   white-space: pre-wrap;

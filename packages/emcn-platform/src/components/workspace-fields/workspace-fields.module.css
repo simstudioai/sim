@@ -8,7 +8,7 @@
 }
 
 .recipients {
-  padding-inline: var(--spacing-8);
+  padding-inline: var(--padding-control);
   cursor: text;
 }
 
@@ -31,7 +31,7 @@
 
 @media (pointer: coarse) {
   .tag {
-    padding-inline: var(--spacing-6) 0;
+    padding-inline: var(--gap-icon) 0;
   }
 }
 
@@ -41,19 +41,19 @@
   align-content: flex-start;
   align-items: center;
   block-size: 100%;
-  padding-block: var(--spacing-8);
-  gap: var(--spacing-4);
+  padding-block: var(--padding-control);
+  gap: var(--gap-item);
   overflow: auto;
   overscroll-behavior: contain;
 }
 
 .recipientViewport input {
-  min-width: min(100%, var(--spacing-96));
+  min-width: min(100%, calc(3 * var(--size-control)));
   block-size: 1lh;
-  scroll-margin-block: var(--spacing-8);
+  scroll-margin-block: var(--padding-control);
 }
 
 .recipientViewport input::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   opacity: 1;
 }

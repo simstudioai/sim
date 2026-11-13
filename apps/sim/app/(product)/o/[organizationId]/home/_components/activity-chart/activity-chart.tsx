@@ -51,7 +51,6 @@ function ActivitySeries({ title, points, initialPoint }: ActivitySeriesProps) {
       </div>
       <div
         className={styles.plot}
-        data-plot='home-activity'
         role='group'
         aria-label={`${title} data`}
         aria-describedby={point ? inspection.tooltipId : undefined}

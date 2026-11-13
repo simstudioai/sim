@@ -88,7 +88,7 @@ function ValueControl({ entry, onChange }: ValueControlProps) {
           value={entry.value || null}
           onValueChange={(value) => onChange({ value: value ?? '' })}
         />
-        <span className={styles.to} data-type='T060'>
+        <span className={styles.to} data-type='T043'>
           to
         </span>
         <DatePicker
@@ -131,7 +131,7 @@ function ValueControl({ entry, onChange }: ValueControlProps) {
         value={entry.value}
         onChange={(value) => onChange({ value })}
       />
-      <span className={styles.to} data-type='T060'>
+      <span className={styles.to} data-type='T043'>
         to
       </span>
       <Input
@@ -199,7 +199,7 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
       >
         <div className={styles.panel}>
           <div className={styles.heading}>
-            <h2 data-type='T059'>Filter by tags</h2>
+            <h2 data-type='T042'>Filter by tags</h2>
             {active > 0 && (
               <Button size='sm' onClick={() => onChange([])}>
                 Clear all

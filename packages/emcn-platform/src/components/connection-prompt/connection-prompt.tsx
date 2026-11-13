@@ -17,7 +17,7 @@ interface ConnectionPromptProps {
 export function ConnectionPrompt({ title, options, setupGuideUrl }: ConnectionPromptProps) {
   return (
     <div className={styles.prompt} data-material='shell'>
-      <p data-type='T060'>{title}</p>
+      <p data-type='T043'>{title}</p>
       <div className={styles.providers}>
         {setupGuideUrl && (
           <ControlRow

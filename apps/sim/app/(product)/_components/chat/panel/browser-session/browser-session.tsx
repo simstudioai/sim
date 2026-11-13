@@ -180,11 +180,11 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
         )}
         {page?.issue && (
           <section className={styles.issue} aria-label={page.issue.headline}>
-            <h2 data-type='T047'>{page.issue.headline}</h2>
-            <p data-type='T048'>{page.issue.detail}</p>
+            <h2 data-type='T042'>{page.issue.headline}</h2>
+            <p data-type='T043'>{page.issue.detail}</p>
             <div>
               <p data-type='T052'>Try:</p>
-              <ul data-type='T048'>
+              <ul data-type='T043'>
                 {page.issue.suggestions.map((suggestion) => (
                   <li key={suggestion}>{suggestion}</li>
                 ))}

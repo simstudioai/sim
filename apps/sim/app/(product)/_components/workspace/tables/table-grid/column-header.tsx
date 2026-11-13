@@ -87,7 +87,7 @@ export function setDragGhost(event: DragEvent, label: string) {
   const ghost = document.createElement('div')
   ghost.textContent = label
   ghost.className = styles.dragGhost
-  ghost.dataset.type = 'T060'
+  ghost.dataset.type = 'T043'
   const host = event.currentTarget.closest('[data-emcn]') ?? document.body
   host.appendChild(ghost)
   event.dataTransfer.setDragImage(ghost, ghost.offsetWidth / 2, ghost.offsetHeight / 2)
@@ -256,13 +256,13 @@ export const ColumnHeader = memo(function ColumnHeader({
             }}
             onBlur={onRenameSubmit}
             className={styles.renameInput}
-            data-type='T060'
+            data-type='T043'
           />
         </div>
       ) : readOnly ? (
         <div className={styles.headerContent}>
           {glyph}
-          <span className={styles.headerLabel} data-type='T060'>
+          <span className={styles.headerLabel} data-type='T043'>
             <OverflowText text={label}>{label}</OverflowText>
           </span>
         </div>
@@ -275,7 +275,7 @@ export const ColumnHeader = memo(function ColumnHeader({
             draggable={false}
           >
             {glyph}
-            <span className={styles.headerLabel} data-type='T060'>
+            <span className={styles.headerLabel} data-type='T043'>
               <OverflowText text={label}>{label}</OverflowText>
             </span>
           </button>

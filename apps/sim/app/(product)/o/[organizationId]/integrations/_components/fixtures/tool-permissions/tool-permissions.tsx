@@ -60,9 +60,9 @@ export function FixtureToolPermissions({
   return (
     <section className={styles.section} aria-label='Tool permissions'>
       <div className={styles.intro}>
-        <h2 data-type='T093'>Tool permissions</h2>
+        <h2 data-type='T042'>Tool permissions</h2>
         {!canAllow && (
-          <p className={styles.detail} data-type='T060'>
+          <p className={styles.detail} data-type='T043'>
             {account.status === 'needs_reauth'
               ? 'Reconnect this account to allow tools automatically.'
               : 'Your organization requires approval before tools can run.'}
@@ -88,16 +88,16 @@ export function FixtureToolPermissions({
           ACTIONS.find((action) => action.value === defaultValue)?.label ?? defaultValue
         return (
           <section key={kind} className={styles.group} aria-label={label}>
-            <h3 data-type='T059'>
+            <h3 data-type='T042'>
               <CountedLabel label={label} count={tools.length} />
             </h3>
             <ul className={styles.list}>
               {matching.map((tool) => (
                 <li className={styles.tool} key={tool.id}>
                   <div className={styles.copy}>
-                    <span data-type='T059'>{tool.label}</span>
+                    <span data-type='T042'>{tool.label}</span>
                     {tool.description && (
-                      <span className={styles.detail} data-type='T060'>
+                      <span className={styles.detail} data-type='T043'>
                         {tool.description}
                       </span>
                     )}

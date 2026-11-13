@@ -3,19 +3,19 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--ui-section-gap);
-  min-block-size: var(--spacing-132);
-  padding: var(--ui-dialog-inset);
-  border: var(--spacing-stroke-default) solid var(--ui-divider);
-  border-radius: var(--radius-menu-shared);
+  gap: var(--gap-icon);
+  min-block-size: calc(2 * var(--padding-page-block));
+  padding: var(--padding-dialog);
+  border: var(--stroke-border) solid var(--color-border);
+  border-radius: var(--radius-popup);
   text-align: center;
 }
 .prompt p {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .providers {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }

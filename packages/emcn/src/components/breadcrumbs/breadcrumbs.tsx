@@ -73,7 +73,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
               aria-current={current ? 'page' : undefined}
             >
               {index > 0 && (
-                <span className={styles.separator} data-type='T060' aria-hidden='true'>
+                <span className={styles.separator} data-type='T043' aria-hidden='true'>
                   <Icon name='I032' />
                 </span>
               )}
@@ -117,7 +117,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
                       actions={entry.item.actions}
                     />
                   ) : current || !entry.item.href ? (
-                    <span className={styles.current} data-type='T060'>
+                    <span className={styles.current} data-type='T043'>
                       <OverflowText text={entry.item.label}>{entry.item.label}</OverflowText>
                     </span>
                   ) : (

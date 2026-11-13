@@ -151,7 +151,7 @@ export function TraceTree({ label, rows, selectedId, onSelect, onToggle }: Trace
                 </span>
                 <span
                   className={styles.name}
-                  data-type='T060'
+                  data-type='T043'
                   data-failed={row.failed || undefined}
                 >
                   {row.timing ? <Tooltip label={row.timing}>{name}</Tooltip> : name}

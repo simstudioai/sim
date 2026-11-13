@@ -27,7 +27,7 @@ export function Pagination({
       <Button size='sm' disabled={disabled || page <= 1} onClick={() => onPageChange(page - 1)}>
         Previous
       </Button>
-      <span className={styles.position} data-type='T060' aria-live='polite'>
+      <span className={styles.position} data-type='T043' aria-live='polite'>
         {pageCount === undefined ? `Page ${page}` : `Page ${page} of ${pageCount}`}
       </span>
       <Button size='sm' disabled={disabled || !hasNext} onClick={() => onPageChange(page + 1)}>

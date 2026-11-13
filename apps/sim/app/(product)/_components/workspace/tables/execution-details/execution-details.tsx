@@ -129,7 +129,7 @@ function RunTrace({ run, costDollars }: RunTraceProps) {
       {trace.selected ? (
         <RunStep key={trace.selected.id} span={trace.selected} />
       ) : (
-        <p className={styles.note} data-type='T060'>
+        <p className={styles.note} data-type='T043'>
           Select a span to see details.
         </p>
       )}

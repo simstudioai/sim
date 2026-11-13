@@ -11,8 +11,8 @@
 /* Home's column gap, so the first and third of four metrics start where two columns do. */
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--spacing-128)), 1fr));
-  gap: var(--spacing-24) calc(var(--ui-product-section-gap) + 2 * var(--ui-row-inset));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(4 * var(--size-control))), 1fr));
+  gap: var(--gap-section) calc(var(--gap-section) + 2 * var(--padding-control));
 }
 /* One to four metrics keep equal cells in one row, and pair up rather than leave one alone. */
 .metrics[data-count="2"] {
@@ -37,20 +37,20 @@
 .metric {
   display: grid;
   align-content: start;
-  gap: var(--spacing-4);
+  gap: var(--gap-text);
   overflow-wrap: anywhere;
 }
 .metric dt {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .metric dd,
 .header {
-  color: var(--ui-strong);
+  color: var(--color-text);
 }
 .metricLabel {
   display: flex;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: var(--gap-text);
 }
 .metric dd,
 .table {
@@ -169,14 +169,14 @@
   inline-size: auto;
 }
 .table [data-numeric="true"] {
-  inline-size: calc(var(--ui-table-compact) + 2 * var(--padding-control));
+  inline-size: calc(3 * var(--size-control) + 2 * var(--padding-control));
   text-align: end;
 }
 .table [data-kind="number"] {
-  inline-size: calc(var(--ui-table-number) + 2 * var(--padding-control));
+  inline-size: calc(3 * var(--size-control) + 2 * var(--padding-control));
 }
 .table :is([data-kind="status"], [data-kind="percent"]) {
-  inline-size: calc(var(--ui-table-wide) + 2 * var(--padding-control));
+  inline-size: calc(4 * var(--size-control));
 }
 /* Column headers are section-header ink (L463). */
 .table th {
@@ -279,10 +279,10 @@
     inline-size: auto;
   }
   .table [data-kind="number"] {
-    inline-size: calc(var(--ui-table-compact) + var(--spacing-16));
+    inline-size: calc(3 * var(--size-control));
   }
   .table [data-kind="status"] {
-    inline-size: calc(var(--spacing-96) + var(--spacing-16));
+    inline-size: calc(3 * var(--size-control) + 2 * var(--padding-control));
   }
 }
 @container (width < 30rem) {
@@ -290,10 +290,10 @@
     display: none;
   }
   .table [data-kind="number"] {
-    inline-size: calc(var(--spacing-76) + var(--spacing-16));
+    inline-size: calc(3 * var(--size-control));
   }
   .table [data-kind="duration"] {
-    inline-size: calc(var(--spacing-72) + var(--spacing-16));
+    inline-size: calc(3 * var(--size-control));
   }
 }
 /* A first value followed by its pinned or locked glyphs, which keep their size as the value fades. */
@@ -332,22 +332,22 @@
 }
 
 .table [data-column-width="compact"] {
-  inline-size: min(var(--spacing-192), 30cqi);
+  inline-size: min(calc(6 * var(--size-control)), 30cqi);
 }
 .table [data-column-width="regular"] {
-  inline-size: min(var(--spacing-224), 32cqi);
+  inline-size: min(var(--size-menu), 32cqi);
 }
 
 .table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="regular"] {
   inline-size: min(
-    var(--spacing-224),
-    calc((100cqi - var(--spacing-32) - var(--spacing-app-control-sm)) * 0.4)
+    var(--size-menu),
+    calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.4)
   );
 }
 .table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="compact"] {
   inline-size: min(
-    var(--spacing-192),
-    calc((100cqi - var(--spacing-32) - var(--spacing-app-control-sm)) * 0.32)
+    calc(6 * var(--size-control)),
+    calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.32)
   );
 }
 
@@ -372,10 +372,10 @@
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
-      row-gap: var(--ui-stack-gap);
+      row-gap: var(--gap-item);
     }
     tbody tr {
-      padding-block: var(--spacing-8);
+      padding-block: var(--padding-control);
     }
     td {
       block-size: auto;
@@ -401,8 +401,8 @@
     }
     th[data-kind="status"] {
       position: absolute;
-      inline-size: var(--spacing-stroke-default);
-      block-size: var(--spacing-stroke-default);
+      inline-size: var(--stroke-border);
+      block-size: var(--stroke-border);
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
@@ -412,7 +412,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: var(--ui-row-gap);
+      gap: var(--gap-icon);
       inline-size: auto;
     }
     td[data-kind="status"]::before {

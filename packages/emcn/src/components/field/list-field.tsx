@@ -28,11 +28,11 @@ export function ListField({ label, groups }: ListFieldProps) {
                     {group.label && <h3 data-type='T052'>{group.label}</h3>}
                     <ul className={styles.items}>
                       {group.items.map(({ id, label: itemLabel, description }) => (
-                        <li className={styles.item} key={id} data-type='T060'>
+                        <li className={styles.item} key={id} data-type='T043'>
                           <span className={styles.copy}>
                             <span>{itemLabel}</span>
                             {description && (
-                              <span className={styles.description} data-type='T050'>
+                              <span className={styles.description} data-type='T052'>
                                 {description}
                               </span>
                             )}

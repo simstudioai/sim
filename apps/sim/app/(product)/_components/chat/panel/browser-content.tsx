@@ -123,7 +123,7 @@ export function BrowserContent({
         />
       </div>
       {showTools && tool && (
-        <div className={styles.tool} data-type='T067'>
+        <div className={styles.tool} data-type='T043'>
           {tool === 'find' ? (
             <>
               <SearchField label='Find in page' onValueChange={setQuery} />
@@ -148,7 +148,7 @@ export function BrowserContent({
               <img src={website.image} alt={`${website.name} homepage`} />
             </div>
           ) : (
-            <p data-type='T067'>Page unavailable.</p>
+            <p data-type='T043'>Page unavailable.</p>
           )}
         </div>
       ) : (

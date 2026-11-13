@@ -112,7 +112,7 @@ export function ConnectorDocuments({
   return (
     <div className={styles.documents}>
       {total === 0 ? (
-        <p className={styles.empty} data-type='T060'>
+        <p className={styles.empty} data-type='T043'>
           {EMPTY[filter]}
         </p>
       ) : (
@@ -134,7 +134,7 @@ export function ConnectorDocuments({
             return (
               <li key={document.id} className={styles.row}>
                 <span className={styles.copy}>
-                  <span className={styles.name} data-type='T060'>
+                  <span className={styles.name} data-type='T043'>
                     <OverflowText text={document.filename}>{document.filename}</OverflowText>
                   </span>
                   {detail && (

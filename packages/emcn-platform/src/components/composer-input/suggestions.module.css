@@ -3,7 +3,7 @@
 .popup {
   composes: popup from "@sim/emcn/menu/popup.shared.module.css";
   inline-size: min(var(--size-menu), var(--available-width));
-  max-block-size: min(var(--available-height), var(--container-440));
+  max-block-size: min(var(--available-height), var(--size-popover));
 }
 .empty {
   display: flex;

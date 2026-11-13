@@ -1,6 +1,6 @@
 .calendar {
   display: grid;
-  gap: var(--spacing-4);
+  gap: var(--gap-item);
   inline-size: max-content;
   max-inline-size: 100%;
 }
@@ -9,8 +9,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
-  color: var(--ui-ink);
+  gap: var(--gap-icon);
+  color: var(--color-text);
 }
 
 .previous {
@@ -30,42 +30,42 @@
 .weekday {
   display: grid;
   place-items: center;
-  block-size: var(--spacing-28);
-  color: var(--ui-secondary);
+  block-size: var(--size-control-sm);
+  color: var(--color-text-muted);
 }
 
 .day {
   display: grid;
   place-items: center;
-  inline-size: var(--spacing-32);
-  block-size: var(--spacing-32);
-  border-radius: var(--ui-control-radius);
-  color: var(--ui-ink);
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
 .day[data-outside] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .day[aria-current="date"] {
-  color: var(--ui-strong);
+  color: var(--color-text);
   font-weight: var(--font-weight-medium);
 }
 
 .day[data-in-range] {
-  background: var(--ui-selected);
+  background: var(--color-hover);
 }
 
 .day:hover:not([aria-disabled="true"], [data-selected]),
 .day[data-active]:not([data-selected]) {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 
 .day[data-selected] {
-  background: var(--control-primary-fill);
-  color: var(--control-on-solid);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .day[aria-disabled="true"] {
@@ -75,25 +75,25 @@
 .times {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 
 .footer {
   display: flex;
   align-items: center;
   justify-content: end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 
 .panel {
   display: grid;
-  gap: var(--spacing-8);
-  padding: var(--spacing-4);
+  gap: var(--gap-heading);
+  padding: var(--padding-control);
 }
 
 @media (pointer: coarse) {
   .day {
-    inline-size: var(--spacing-40);
-    block-size: var(--spacing-40);
+    inline-size: var(--size-touch);
+    block-size: var(--size-touch);
   }
 }

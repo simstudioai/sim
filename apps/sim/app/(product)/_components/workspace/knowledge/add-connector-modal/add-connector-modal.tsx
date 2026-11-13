@@ -104,7 +104,7 @@ export function AddConnectorModal({
             </ul>
           </PageOverflow>
         ) : (
-          <p className={styles.empty} data-type='T060'>
+          <p className={styles.empty} data-type='T043'>
             {form.entries.length === 0 ? 'No connectors are available.' : 'No matching sources'}
           </p>
         )}

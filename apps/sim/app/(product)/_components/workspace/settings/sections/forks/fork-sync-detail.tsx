@@ -148,7 +148,7 @@ export function ForkSyncDetail({
             {controller.triggerUrlChanges.slice(0, ARCHIVED_PREVIEW_LIMIT).map((change) => (
               <Muted key={`${change.workflowName}:${change.path}`}>
                 {change.workflowName}
-                <span className={styles.url} data-type='T005'>
+                <span className={styles.url} data-type='T007'>
                   {buildWebhookTriggerUrl(change.path)}
                 </span>
               </Muted>

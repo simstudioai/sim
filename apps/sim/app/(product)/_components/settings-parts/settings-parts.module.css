@@ -22,7 +22,7 @@
 }
 
 .toolbarGrow {
-  flex: 1 1 var(--settings-control-width);
+  flex: 1 1 calc(6 * var(--size-control));
   min-inline-size: 0;
 }
 

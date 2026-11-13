@@ -98,7 +98,7 @@ export function SettingsNavigation({ section = 'general', groups = [] }: Setting
         ) : (
           <div className={styles.result} role='status'>
             <strong data-type='T043'>No matching settings</strong>
-            <p data-type='T060'>Try another search or clear the field.</p>
+            <p data-type='T043'>Try another search or clear the field.</p>
           </div>
         )
       ) : (

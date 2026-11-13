@@ -24,18 +24,18 @@
 .inputFrame {
   display: grid;
   min-width: 0;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .input {
   display: block;
   min-width: 0;
   width: 100%;
-  height: calc(var(--spacing-app-chip) - 2 * var(--spacing-stroke-default));
-  padding-inline: var(--spacing-8);
+  height: calc(var(--size-control) - 2 * var(--stroke-border));
+  padding-inline: var(--padding-control);
   background: transparent;
   color: inherit;
   text-overflow: ellipsis;
@@ -53,45 +53,41 @@
 }
 
 .input::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   opacity: 1;
 }
 
 .inputFrame:not(:has(.input:disabled), [data-disabled]):hover {
-  border-color: var(--control-hover-border);
+  border-color: var(--color-border);
 }
 
 .inputFrame:is(:has(.input[aria-invalid="true"]), [data-invalid]) {
-  border-color: var(--control-danger);
+  border-color: var(--color-destructive);
 }
 
 .error {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 
 .hint {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .inputFrame[data-trailing] {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 
 .trailing {
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 
 .trailing,
 .copyAction {
-  margin-inline-end: calc(
-    (var(--spacing-app-chip) - var(--spacing-24)) /
-    2 -
-    var(--spacing-stroke-default)
-  );
+  margin-inline-end: calc((var(--size-control) - var(--size-control-sm)) / 2 - var(--stroke-border));
 }
 
 .inputFrame[data-view-only],
@@ -105,7 +101,7 @@
 
 .inputFrame[data-view-only] > .input {
   grid-area: row;
-  padding-inline-end: calc(var(--spacing-app-chip) - var(--spacing-stroke-default));
+  padding-inline-end: calc(var(--size-control) - var(--stroke-border));
 }
 
 .copyAction {
@@ -113,37 +109,33 @@
   grid-area: row;
   align-self: start;
   justify-self: end;
-  margin-block: calc(
-    (var(--spacing-app-chip) - var(--spacing-24)) /
-    2 -
-    var(--spacing-stroke-default)
-  );
+  margin-block: calc((var(--size-control) - var(--size-control-sm)) / 2 - var(--stroke-border));
 }
 
 .textareaFrame {
-  block-size: var(--spacing-76);
+  block-size: calc(3 * var(--leading-base) + 2 * var(--padding-control));
 }
 
 textarea.input {
   height: 100%;
   min-height: 0;
-  padding-block: var(--spacing-8);
+  padding-block: var(--padding-control);
 }
 
 .textareaFrame[data-default-size="expanded"] {
-  block-size: calc(2 * var(--spacing-56));
+  block-size: calc(5 * var(--leading-base) + 2 * var(--padding-control));
 }
 
 .textareaFrame[data-default-size="large"] {
-  block-size: calc(3 * var(--spacing-80));
+  block-size: calc(11 * var(--leading-base) + 2 * var(--padding-control));
 }
 .switchField {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-inline-size: 0;
-  gap: var(--ui-row-gap);
-  color: var(--ui-ink);
+  gap: var(--gap-icon);
+  color: var(--color-text);
 }
 .switchField > label {
   min-inline-size: 0;

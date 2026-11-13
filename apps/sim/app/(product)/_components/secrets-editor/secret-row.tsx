@@ -53,7 +53,7 @@ function unlockOnFocus(event: { currentTarget: HTMLInputElement }) {
 
 function RowMessage({ children }: { children: ReactNode }) {
   return (
-    <p className={styles.message} data-type='T060' role='alert'>
+    <p className={styles.message} data-type='T043' role='alert'>
       {children}
     </p>
   )

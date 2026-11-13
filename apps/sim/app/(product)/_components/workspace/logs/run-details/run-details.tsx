@@ -233,7 +233,7 @@ export function RunFiles({ files }: { files: readonly RunFile[] }) {
       {files.map((file) => (
         <li key={file.id} className={styles.file}>
           <span className={styles.fileText}>
-            <span className={styles.fileName} data-type='T060'>
+            <span className={styles.fileName} data-type='T043'>
               <OverflowText text={file.name}>{file.name}</OverflowText>
             </span>
             <span className={styles.fileDetail} data-type='T052'>

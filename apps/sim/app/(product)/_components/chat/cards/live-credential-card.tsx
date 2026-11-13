@@ -46,7 +46,7 @@ function LinkRow({ item, url, controlId, onConnected }: RowProps & { url: string
     controlId,
     onConnected,
   })
-  if (connection.connected) return <p data-type='T048'>Connected {name}</p>
+  if (connection.connected) return <p data-type='T043'>Connected {name}</p>
   return (
     <ControlRow
       render={
@@ -171,7 +171,7 @@ export function LiveCredentialCard({
         {named.map(({ label, status }) => (
           <div key={label}>
             <dt data-type='T052'>{label}</dt>
-            <dd data-type='T048'>{status}</dd>
+            <dd data-type='T043'>{status}</dd>
           </div>
         ))}
       </dl>
@@ -222,7 +222,7 @@ export function LiveCredentialCard({
                 return null
               if ((item.scope ?? 'workspace') === 'workspace' && !canEdit) return null
               return savedRows.has(index) ? (
-                <p key={controlId} data-type='T048'>
+                <p key={controlId} data-type='T043'>
                   {item.name} added
                 </p>
               ) : (

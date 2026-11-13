@@ -147,7 +147,7 @@ export function SearchableSelect({
               <button
                 type='button'
                 className={popup.item}
-                data-type='T060'
+                data-type='T043'
                 onClick={() => {
                   actions.current?.close()
                   onCreate?.()

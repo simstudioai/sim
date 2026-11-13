@@ -38,7 +38,7 @@ export function MetricGroup({ metrics }: MetricGroupProps) {
       <dl className={styles.metrics} data-count={metrics.length <= 4 ? metrics.length : undefined}>
         {metrics.map(({ label, value, description }) => (
           <div className={styles.metric} key={label}>
-            <dt className={styles.metricLabel} data-type='T050'>
+            <dt className={styles.metricLabel} data-type='T052'>
               {label}
               {description && (
                 <Tooltip label={description}>

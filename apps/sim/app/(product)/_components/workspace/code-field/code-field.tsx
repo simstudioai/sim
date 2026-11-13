@@ -156,7 +156,7 @@ export function CodeField({
       onDrop={onDrop}
     >
       {lineNumbers && (
-        <div className={styles.gutter} data-digits={digits} data-type='T009' aria-hidden='true'>
+        <div className={styles.gutter} data-digits={digits} data-type='T007' aria-hidden='true'>
           {lineUnits.flatMap((units, index) => {
             const line = index + 1
             return Array.from({ length: units }, (_, unit) => (
@@ -172,7 +172,7 @@ export function CodeField({
           })}
         </div>
       )}
-      <div ref={contentRef} className={styles.content} data-type='T014'>
+      <div ref={contentRef} className={styles.content} data-type='T007'>
         {value.length === 0 && placeholder && (
           <span className={styles.placeholder} aria-hidden='true'>
             {placeholder}

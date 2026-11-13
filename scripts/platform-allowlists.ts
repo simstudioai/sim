@@ -200,6 +200,34 @@ const ROW_BLEED_OWNERS: ReasonedAllowlist = {
 const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {}
 
 /**
+ * Pages that read the whole token layer instead of only the registry, by path prefix: the three
+ * pages the brief leaves on their own styling until it covers them (docs/platform-brief.md L656, L672).
+ */
+const REGISTRY_EXEMPT_PAGES: ReasonedAllowlist = {
+  ...granted('The workflow page keeps its own styling until the brief covers it (L656, L672)', [
+    `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/`,
+    `${PRODUCT_ROUTES}_components/workspace/workflows/`,
+  ]),
+  ...granted(
+    'The table page keeps its own styling until the brief covers it (L656, L672)',
+    [
+      'table-grid',
+      'table-route',
+      'side-panel',
+      'enrichment-details',
+      'enrichments-panel',
+      'execution-details',
+      'table-filter',
+      'select-field',
+      'workflow-panel',
+      'row-modal',
+    ].map((part) => `${PRODUCT_ROUTES}_components/workspace/tables/${part}/`)
+  ),
+  [`${ORGANIZATION_ROUTES}settings/`]:
+    'Organization Settings keeps its own styling until the brief covers it (L656, L672)',
+}
+
+/**
  * The application use cases and server helpers a server-only seam module runs in process, as the
  * routes behind its contracts do, with the viewer's session principal. A server-only module never
  * reaches a browser bundle, so `checkSeamClosure` does not walk from one; a module that is not
@@ -1100,6 +1128,7 @@ export const PLATFORM_ALLOWLISTS = {
   ALERT_OWNERS,
   FRAMES_OUTSIDE_SURFACE,
   LOCAL_TOKEN_OWNERS,
+  REGISTRY_EXEMPT_PAGES,
   ROW_BLEED_OWNERS,
   serverSeamHelpers,
   platformHostModules,

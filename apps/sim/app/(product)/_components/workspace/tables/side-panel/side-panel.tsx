@@ -32,7 +32,7 @@ export function SidePanel({ title, onClose, back, footer, children }: SidePanelP
       <header className={styles.header}>
         <span className={styles.heading}>
           {back && <Button label={back.label} iconLeft='I093' onClick={back.onBack} />}
-          <h2 className={styles.title} data-type='T059'>
+          <h2 className={styles.title} data-type='T042'>
             {title}
           </h2>
         </span>
@@ -61,7 +61,7 @@ export function SidePanelSection({ title, children }: SidePanelSectionProps) {
   return (
     <section className={styles.section}>
       {title && (
-        <h3 className={styles.sectionTitle} data-type='T050'>
+        <h3 className={styles.sectionTitle} data-type='T052'>
           {title}
         </h3>
       )}
@@ -77,7 +77,7 @@ interface SidePanelNoteProps {
 /** Supporting copy in the panel body, such as an empty result or what a section does not need. */
 export function SidePanelNote({ children }: SidePanelNoteProps) {
   return (
-    <p className={styles.note} data-type='T060'>
+    <p className={styles.note} data-type='T043'>
       {children}
     </p>
   )

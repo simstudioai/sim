@@ -3,28 +3,26 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--spacing-24);
-  height: var(--spacing-24);
+  width: var(--size-logo);
+  height: var(--size-logo);
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--control-avatar);
-  color: var(--ui-ink);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 .avatar[data-organization] {
-  width: var(--spacing-20);
-  height: var(--spacing-20);
-  border-radius: var(--radius-4);
+  border-radius: var(--radius-logo);
 }
 
 .avatar[data-size="inline"] {
-  width: var(--ui-icon-size);
-  height: var(--ui-icon-size);
+  width: var(--size-icon);
+  height: var(--size-icon);
 }
 
 .avatar[data-size="row"] {
-  width: var(--spacing-36);
-  height: var(--spacing-36);
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
 }
 
 .avatarImage {
@@ -41,25 +39,27 @@
 .peoplePopover {
   display: flex;
   flex-direction: column;
-  width: min(var(--control-people-width), 100vw);
+  width: min(var(--size-menu), 100vw);
   max-height: 100dvh;
   overflow-y: auto;
-  padding: var(--ui-popup-padding);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
-  border-radius: var(--radius-menu-shared);
-  color: var(--ui-ink);
+  padding: var(--padding-control);
+  border: var(--stroke-border) solid var(--color-border);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
 }
 
+/* Headed as a menu section is: `--gap-heading` above its first person (L271). */
 .peopleHeading {
-  padding: var(--ui-row-block) var(--ui-row-inset);
-  color: var(--ui-secondary);
+  margin-block: var(--gap-item) calc(var(--gap-heading) - var(--gap-item));
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
 }
 
 .personRow {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
-  min-height: var(--spacing-app-chip);
-  padding: var(--ui-row-block) var(--ui-row-inset);
+  gap: var(--gap-icon);
+  min-height: var(--size-control);
+  padding-inline: var(--padding-control);
   overflow-wrap: anywhere;
 }

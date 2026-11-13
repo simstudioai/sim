@@ -5,36 +5,36 @@
   min-inline-size: 0;
 }
 .groups {
-  gap: var(--ui-section-gap);
+  gap: var(--gap-form);
 }
 .group {
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 .group h3 {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .items {
-  gap: var(--ui-row-gap);
-  padding-inline-start: var(--spacing-16);
+  gap: var(--gap-icon);
+  padding-inline-start: var(--size-icon);
   list-style: disc;
 }
 .item {
-  padding-inline-start: var(--spacing-2);
+  padding-inline-start: var(--gap-item);
   overflow-wrap: anywhere;
 }
 .item::marker {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .viewport {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 0;
-  max-block-size: min(var(--spacing-192), 30dvh);
+  max-block-size: min(var(--size-popover), 30dvh);
 }
 .copy {
   display: grid;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
 }
 .description {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

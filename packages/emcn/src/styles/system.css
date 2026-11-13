@@ -45,6 +45,7 @@
   --size-control-lg: 2.25rem; /* command palette search (L155) */
   --size-icon: 1rem;
   --size-icon-sm: 0.875rem;
+  --size-touch: 2.75rem; /* the smallest hit area a control gets under a coarse pointer (WCAG 2.5.5) */
 
   /* Layout — fixed measures of whole surfaces. */
   --size-dialog: 35rem; /* every dialog's width */

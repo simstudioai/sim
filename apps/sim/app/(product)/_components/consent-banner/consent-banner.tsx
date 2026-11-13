@@ -25,7 +25,7 @@ export function ConsentBanner() {
         data-elevation='control'
       >
         <div className={styles.copy}>
-          <span data-type='T059'>Cookies</span>
+          <span data-type='T042'>Cookies</span>
           <p className={styles.description} data-type='T052'>
             Necessary cookies keep Sim working. Optional cookies help us understand usage, measure
             campaigns, and personalize ads on other sites. You can change or withdraw consent at any

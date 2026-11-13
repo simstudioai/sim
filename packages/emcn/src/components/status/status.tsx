@@ -66,8 +66,8 @@ export function InlineNotice({ message, title, intent = 'neutral', action }: Inl
       role={intent === 'danger' ? 'alert' : 'status'}
     >
       <div className={styles.copy}>
-        {title && <span data-type='T059'>{title}</span>}
-        <span data-type='T060'>{message}</span>
+        {title && <span data-type='T042'>{title}</span>}
+        <span data-type='T043'>{message}</span>
       </div>
       {action && <div className={styles.action}>{action}</div>}
     </div>

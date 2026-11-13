@@ -10,7 +10,7 @@ function ImpersonationBanner() {
   if (!active) return null
   return (
     <div className={styles.banner} role='status'>
-      <span data-type='T060'>
+      <span data-type='T043'>
         Impersonating {name}
         {email ? ` (${email})` : ''}. Changes will apply to this account until you switch back.
       </span>
@@ -27,7 +27,7 @@ function SessionExpired() {
   const subject = wasImpersonation ? 'The impersonation session expired' : 'Your session expired'
   return (
     <div className={styles.takeover}>
-      <p data-type='T067' role='status'>
+      <p data-type='T043' role='status'>
         {failed ? `${subject}, but signing out failed.` : `${subject}. Signing you out…`}
       </p>
       {failed && (

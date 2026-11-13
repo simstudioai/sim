@@ -38,12 +38,12 @@
 
 /* A tabbed dialog keeps its top edge, so a taller or shorter tab never moves the tabs under the pointer. */
 .modal:has(.modalBody [role="tablist"]) {
-  max-height: calc(100dvh - min(12dvh, var(--spacing-96)) - var(--spacing-16));
-  margin-block: min(12dvh, var(--spacing-96)) auto;
+  max-height: calc(100dvh - min(12dvh, var(--padding-page-block)) - var(--padding-dialog));
+  margin-block: min(12dvh, var(--padding-page-block)) auto;
 }
 
 .modal:has(.modalBody [role="tablist"]) .modalLayout {
-  max-height: calc(100dvh - min(12dvh, var(--spacing-96)) - var(--spacing-16));
+  max-height: calc(100dvh - min(12dvh, var(--padding-page-block)) - var(--padding-dialog));
 }
 
 .modalLayout {
@@ -116,7 +116,7 @@
 }
 
 .progress ~ .footerEnd button:last-child {
-  min-width: min(100%, var(--spacing-96));
+  min-width: min(100%, calc(3 * var(--size-control)));
 }
 
 @media (pointer: coarse) {
@@ -133,14 +133,14 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: max(100%, var(--spacing-app-touch-target));
-    height: max(100%, var(--spacing-app-touch-target));
+    width: max(100%, var(--size-touch));
+    height: max(100%, var(--size-touch));
     content: "";
   }
 }
 
 .modal[data-presentation="command"] {
-  inline-size: min(var(--container-app-command), calc(100% - var(--spacing-32)));
+  inline-size: min(var(--size-reading), calc(100% - 2 * var(--padding-dialog)));
   overflow: clip;
 }
 .modal[data-presentation="command"] .modalLayout {

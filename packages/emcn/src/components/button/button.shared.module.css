@@ -4,13 +4,13 @@
   @apply inline-flex items-center;
   max-inline-size: 100%;
   min-inline-size: 0;
-  min-height: var(--spacing-app-chip);
-  padding-inline: var(--ui-row-inset);
-  gap: var(--ui-row-gap);
+  min-height: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
   border: 0;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--ui-ink);
+  color: var(--color-text);
   cursor: pointer;
   text-align: start;
 }
@@ -21,7 +21,7 @@
 /* A draggable row renders as a div with role button, so it takes the same states as a button row. */
 .chip:where(a[href], :enabled, [role="button"]:not([aria-disabled="true"])):hover,
 .chipRow:where(:hover, :has([aria-expanded="true"])) > .chip {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 .chip[draggable="true"]:active {
   cursor: grabbing;
@@ -33,7 +33,7 @@
     [aria-current="page"],
     [aria-selected="true"]
   ) {
-  background: var(--ui-selected);
+  background: var(--color-hover);
 }
 .chipRow {
   display: grid;
@@ -47,12 +47,13 @@
   grid-area: row;
 }
 .chipRow[data-action-side="end"] > .chip {
-  padding-inline-end: var(--spacing-app-chip);
+  padding-inline-end: var(--size-control);
 }
 .chipAction {
   display: flex;
   justify-self: end;
-  margin-inline: calc((var(--spacing-app-chip) - var(--spacing-24)) / 2);
+  justify-content: center;
+  inline-size: var(--size-control);
   opacity: 0;
 }
 .chipRow[data-action-side="start"] > .chipAction {
@@ -73,8 +74,8 @@
   align-items: center;
   justify-content: center;
   justify-self: end;
-  inline-size: var(--spacing-app-chip);
-  color: var(--ui-secondary);
+  inline-size: var(--size-control);
+  color: var(--color-text-muted);
   pointer-events: none;
 }
 .chipRow:has([aria-expanded="true"]) .chipStatus,
@@ -92,10 +93,10 @@
     opacity: 1;
   }
   .chipRow[data-status="beside"] > .chip {
-    padding-inline-end: calc(2 * var(--spacing-app-chip));
+    padding-inline-end: calc(2 * var(--size-control));
   }
   .chipRow[data-status="beside"] > .chipStatus {
-    margin-inline-end: var(--spacing-app-chip);
+    margin-inline-end: var(--size-control);
     visibility: visible;
   }
   .chipRow[data-status="replace"]:not(:has([aria-expanded="true"])) > .chipAction {

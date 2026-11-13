@@ -24,7 +24,7 @@ function Recap({
       {questions.map((question, index) => (
         <div key={question.prompt}>
           <dt data-type='T052'>{question.prompt}</dt>
-          <dd data-type='T048'>{answers[index] || 'Skipped'}</dd>
+          <dd data-type='T043'>{answers[index] || 'Skipped'}</dd>
         </div>
       ))}
     </dl>
@@ -91,7 +91,7 @@ export function QuestionCard({ questions, answers: stored, onSubmit }: QuestionC
   return (
     <section className={styles.card} aria-label='Question'>
       <div className={styles.row}>
-        <span className={styles.title} data-type='T048'>
+        <span className={styles.title} data-type='T043'>
           {question.prompt}
         </span>
         <span className={styles.actions}>

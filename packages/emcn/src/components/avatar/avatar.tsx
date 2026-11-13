@@ -13,7 +13,7 @@ function AvatarImage({ src, name = '' }: AvatarImageProps) {
   return <img className={styles.avatarImage} alt={name} src={src} />
 }
 
-const AVATAR_TYPE = { inline: 'T021', row: 'T050' } as const
+const AVATAR_TYPE = { inline: 'T052', row: 'T043' } as const
 
 interface AvatarProps {
   name: string
@@ -33,7 +33,7 @@ export function Avatar({ name, src, organization, size, decorative }: AvatarProp
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : name}
       aria-hidden={decorative || undefined}
-      data-type={size ? AVATAR_TYPE[size] : organization ? 'T034' : 'T050'}
+      data-type={size ? AVATAR_TYPE[size] : 'T052'}
     >
       {src ? (
         <AvatarImage src={src} />
@@ -59,7 +59,7 @@ export function PersonRow({ name, src }: PersonRowProps) {
   return (
     <span className={styles.personRow}>
       <Avatar name={name} src={src} size='inline' decorative />
-      <span data-type='T060'>{name}</span>
+      <span data-type='T043'>{name}</span>
     </span>
   )
 }

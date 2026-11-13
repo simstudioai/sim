@@ -251,7 +251,7 @@ export function ByokProviderList({
                         )
                       ) : (
                         <>
-                          <span className={styles.count} data-type='T060'>
+                          <span className={styles.count} data-type='T043'>
                             {plural(keys.length, 'key')}
                           </span>
                           <Button size='sm' onClick={() => onOpenProvider(provider.id)}>

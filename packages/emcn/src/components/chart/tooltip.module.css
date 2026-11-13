@@ -1,15 +1,14 @@
 .tooltip {
   display: grid;
   gap: var(--gap-text);
-  inline-size: var(--chart-tooltip-width);
-  max-inline-size: 100%;
+  inline-size: max-content;
+  max-inline-size: min(100%, var(--size-menu));
   padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
   border: var(--stroke-border) solid var(--color-border);
-  border-radius: var(--radius-menu-shared);
+  border-radius: var(--radius-popup);
   color: var(--color-text);
-  background: var(--chart-tooltip-fill);
-  backdrop-filter: var(--chart-tooltip-blur);
-  box-shadow: var(--chart-tooltip-shadow);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popup);
 }
 
 .tooltip > span,

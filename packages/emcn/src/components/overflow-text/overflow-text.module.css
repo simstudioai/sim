@@ -18,8 +18,8 @@
 
 .accessibleLabel {
   position: absolute;
-  inline-size: var(--spacing-1);
-  block-size: var(--spacing-1);
+  inline-size: var(--stroke-border);
+  block-size: var(--stroke-border);
   clip-path: inset(50%);
   overflow: hidden;
 }

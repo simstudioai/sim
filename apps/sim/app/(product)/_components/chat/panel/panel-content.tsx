@@ -36,7 +36,7 @@ export function PanelContent({
     return (
       <div className={styles.document}>
         <ScrollArea label='Terminal history' startAtEnd>
-          <pre className={styles.transcript} data-type='T014'>
+          <pre className={styles.transcript} data-type='T007'>
             {data?.terminal ?? '$'}
           </pre>
         </ScrollArea>
@@ -48,21 +48,21 @@ export function PanelContent({
         <ScrollArea label='File contents'>
           <article className={styles.article}>
             <div>
-              <h2 data-type='T074'>{data.file.title}</h2>
+              <h2 data-type='T076'>{data.file.title}</h2>
               <p data-type='T052'>Updated {formatRelativeTime(data.file.updatedAt, data.asOf)}</p>
             </div>
             <dl>
               {data.file.properties.map((field) => (
                 <div key={field.label}>
                   <dt data-type='T052'>{field.label}</dt>
-                  <dd data-type='T048'>{field.value}</dd>
+                  <dd data-type='T043'>{field.value}</dd>
                 </div>
               ))}
             </dl>
             {data.file.sections.map((section) => (
               <section key={section.title}>
-                <h3 data-type='T047'>{section.title}</h3>
-                <p data-type='T048'>{section.text}</p>
+                <h3 data-type='T042'>{section.title}</h3>
+                <p data-type='T043'>{section.text}</p>
               </section>
             ))}
           </article>

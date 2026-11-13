@@ -80,7 +80,7 @@ export function SearchPopup({
               <Combobox.Input ref={queryEdges} aria-label={searchLabel} placeholder={searchLabel} />
             }
           />
-          <Combobox.Empty className={picker.empty} data-type='T060'>
+          <Combobox.Empty className={picker.empty} data-type='T043'>
             {search?.loading || search?.error ? null : (search?.emptyMessage ?? 'No matches')}
           </Combobox.Empty>
           <Combobox.List ref={scrollRef} aria-label={label} className={popup.list}>
@@ -94,7 +94,7 @@ export function SearchPopup({
                     value={optionKeys.getValue(option)}
                     disabled={disabled}
                     className={popup.item}
-                    data-type='T060'
+                    data-type='T043'
                   >
                     {typeof option !== 'string' && option.leading}
                     <span className={popup.label}>

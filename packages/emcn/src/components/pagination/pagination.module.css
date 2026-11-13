@@ -2,11 +2,11 @@
   display: flex;
   align-items: center;
   justify-content: end;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
 .position {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }

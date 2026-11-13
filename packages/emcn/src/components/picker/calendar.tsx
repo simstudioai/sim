@@ -129,7 +129,7 @@ export function Calendar({ label, start, end, min, max, focusTarget, onSelect }:
             onClick={() => setCursor(clamp(addMonths(cursor, -1)))}
           />
         </span>
-        <span aria-live='polite' data-type='T059'>
+        <span aria-live='polite' data-type='T042'>
           {monthTitle}
         </span>
         <Button
@@ -173,7 +173,7 @@ export function Calendar({ label, start, end, min, max, focusTarget, onSelect }:
                       toDate(day).getUTCMonth() !== cursorDate.getUTCMonth() || undefined
                     }
                     data-active={(navigating && day === cursor) || undefined}
-                    data-type='T060'
+                    data-type='T043'
                     onClick={() => {
                       if (unavailable) return
                       setCursor(day)

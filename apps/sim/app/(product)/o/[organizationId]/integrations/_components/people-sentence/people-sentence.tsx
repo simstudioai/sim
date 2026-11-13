@@ -14,7 +14,7 @@ export function PeopleSentence({ prefix, people, total }: PeopleSentenceProps) {
   if (!summary) return null
   let personIndex = 0
   return (
-    <span className={styles.sentence} data-type='T050'>
+    <span className={styles.sentence} data-type='T052'>
       <span className={styles.text}>{prefix} </span>
       {summary.parts.map((part, index) => {
         if (part.type === 'literal') return null

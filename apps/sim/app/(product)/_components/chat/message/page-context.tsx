@@ -46,7 +46,7 @@ export function PageContext({ snapshot, label }: PageContextProps) {
         description={snapshot.truncated ? `${hostname} · Partial capture` : hostname}
         onClose={() => setOpen(false)}
       >
-        <p className={styles.pageContextText} data-type='T048'>
+        <p className={styles.pageContextText} data-type='T043'>
           {snapshot.text}
         </p>
       </DialogPopup>

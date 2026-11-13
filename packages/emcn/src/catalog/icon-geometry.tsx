@@ -10,21 +10,20 @@ export const glyphs = {
       <>
         <defs>
           <linearGradient id={`${id}-0`} x1='0' y1='0' x2='0' y2='1'>
-            <stop offset='0%' stopColor='currentColor' />
-            <stop offset='100%' stopColor='currentColor' stopOpacity='0' />
+            <stop offset='0%' stopColor='var(--color-hover)' />
+            <stop offset='100%' stopColor='var(--color-hover)' stopOpacity='0' />
           </linearGradient>
         </defs>
         <path
           d='M1 81.1 L79.33 61.15 L157.67 69.7 L236 41.2 L314.33 55.45 L392.67 24.1 L471 35.5 L471 121 L1 121 Z'
           fill={`url(#${id}-0)`}
-          opacity='var(--opacity-chart-area)'
         />
         <path
           d='M1 81.1 L79.33 61.15 L157.67 69.7 L236 41.2 L314.33 55.45 L392.67 24.1 L471 35.5'
           vectorEffect='non-scaling-stroke'
           fill='none'
-          stroke='var(--color-chart-series)'
-          strokeWidth='1.5'
+          stroke='var(--color-plot-neutral)'
+          strokeWidth='var(--stroke-icon)'
           strokeLinecap='round'
           strokeLinejoin='round'
         />
@@ -41,8 +40,8 @@ export const glyphs = {
           d='M1 121H471'
           vectorEffect='non-scaling-stroke'
           fill='none'
-          stroke='var(--color-chart-series)'
-          strokeWidth='1.5'
+          stroke='var(--color-plot-neutral)'
+          strokeWidth='var(--stroke-icon)'
           strokeLinecap='round'
         />
       </>
@@ -299,21 +298,20 @@ export const glyphs = {
       <>
         <defs>
           <linearGradient id={`${id}-0`} x1='0' y1='0' x2='0' y2='1'>
-            <stop offset='0%' stopColor='var(--color-chart-area)' />
-            <stop offset='100%' stopColor='var(--color-chart-area)' stopOpacity='0' />
+            <stop offset='0%' stopColor='var(--color-hover)' />
+            <stop offset='100%' stopColor='var(--color-hover)' stopOpacity='0' />
           </linearGradient>
         </defs>
         <path
           d='M1 81.1 L79.33 61.15 L157.67 69.7 L236 41.2 L314.33 55.45 L392.67 24.1 L471 35.5 L471 121 L1 121 Z'
           fill={`url(#${id}-0)`}
-          opacity='var(--opacity-chart-area)'
         />
         <path
           d='M1 81.1 L79.33 61.15 L157.67 69.7 L236 41.2 L314.33 55.45 L392.67 24.1 L471 35.5'
           vectorEffect='non-scaling-stroke'
           fill='none'
-          stroke='var(--color-chart-series)'
-          strokeWidth='1.5'
+          stroke='var(--color-plot-neutral)'
+          strokeWidth='var(--stroke-icon)'
           strokeLinecap='round'
           strokeLinejoin='round'
         />

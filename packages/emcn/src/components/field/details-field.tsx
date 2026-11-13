@@ -11,7 +11,7 @@ interface DetailsFieldProps {
 export function DetailsField({ label, children }: DetailsFieldProps) {
   return (
     <FieldFrame label={label}>
-      <div className={styles.value} data-type='T060'>
+      <div className={styles.value} data-type='T043'>
         {children}
       </div>
     </FieldFrame>

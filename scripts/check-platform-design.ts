@@ -504,6 +504,22 @@ const positionerMeasurements = new Set([
   '--available-width',
   '--available-height',
 ])
+/** The token registry: the only names a page or an EMCN component reads (`unknown-token`). */
+const REGISTRY = `${shared}styles/system.css`
+const registryTokens = new Set<string>()
+/** Each foundation token's declared value; the registry's wins where a generated file repeats a name. */
+const tokenValues = new Map<string, string>()
+/** Every type master a page or an EMCN component names, by `data-type` code (`type-scale`). */
+const typeUses: { location: string; code: string }[] = []
+/** What the shell publishes as its state changes, for content that clears its floating controls. */
+const shellState = new Set(['--ui-navigation-inset', '--shell-tray-lift'])
+/** Whether a stylesheet belongs to a page the brief leaves on its own styling (L656, L672). */
+function keepsOwnStyling(file: string) {
+  const owner = Object.keys(allowlists.REGISTRY_EXEMPT_PAGES ?? {}).find((prefix) =>
+    file.startsWith(prefix)
+  )
+  return owner !== undefined && grants('REGISTRY_EXEMPT_PAGES', owner)
+}
 const sheets = new Map<string, postcss.Root>()
 /**
  * A rule's own `margin-inline: calc(-1 * var(--ui-row-inset))`, which reaches a surface past the
@@ -531,6 +547,13 @@ const classOwners = new Map<string, Set<string>>()
 const variantProps = new Set(Object.values(variants).flatMap((props) => Object.keys(props)))
 function checkCss(file: string, sheet: postcss.Root) {
   const base = isFoundation(file) || file === 'app/(product)/_styles/bootstrap.css'
+  // Foundations define the tokens, so they read the whole token layer; so does a page the brief
+  // leaves on its own styling. Everything else reads the registry and what it defines itself.
+  const broadTokens = base || isCatalog(file) || keepsOwnStyling(file)
+  const ownTokens = new Set<string>()
+  sheet.walkDecls(/^--/, (decl) => {
+    ownTokens.add(decl.prop)
+  })
   if (!base && (!(isSystem(file) || privateRoute(file)) || !file.endsWith('.module.css'))) {
     report('css-owner', file, 'Move the recipe into its design owner')
   }
@@ -644,7 +667,15 @@ function checkCss(file: string, sheet: postcss.Root) {
       const positioned = isComponent(file) && positionerMeasurements.has(token)
       const columnWidth = token === '--column-width' && file.startsWith(COLUMN_WIDTH_OWNER)
       const canvasToken = file.startsWith(WORKFLOW_CANVAS) && workflowCanvasTokens.has(token)
-      if (!tokens.has(token) && !positioned && !columnWidth && !canvasToken)
+      const known = broadTokens ? tokens.has(token) : registryTokens.has(token)
+      if (
+        !known &&
+        !shellState.has(token) &&
+        !ownTokens.has(token) &&
+        !positioned &&
+        !columnWidth &&
+        !canvasToken
+      )
         report('unknown-token', location, token)
     }
     if (base) return
@@ -1522,6 +1553,18 @@ for (const file of sourceFiles) {
       'Colocate the component and its CSS in their owning family folder'
     )
   const source = read(file)
+  if (
+    /\.tsx?$/.test(file) &&
+    !/\.test\.tsx?$/.test(file) &&
+    (inPlatformTree(file) || isSystem(file)) &&
+    !isCatalog(file) &&
+    !keepsOwnStyling(file)
+  )
+    for (const match of source.matchAll(/['"](T\d{3})['"]/g))
+      typeUses.push({
+        location: `${file}:${source.slice(0, match.index).split('\n').length}`,
+        code: match[1] ?? '',
+      })
   if (!file.endsWith('.css')) checkJs(file, source)
   else if (inPlatformTree(file) || isSystem(file)) {
     const sheet = postcss.parse(source, { from: file })
@@ -1533,6 +1576,8 @@ for (const file of sourceFiles) {
     if (isFoundation(file) || file === 'app/(product)/_styles/bootstrap.css')
       sheet.walkDecls(/^--/, (decl) => {
         tokens.add(decl.prop)
+        if (file === REGISTRY) registryTokens.add(decl.prop)
+        if (file === REGISTRY || !tokenValues.has(decl.prop)) tokenValues.set(decl.prop, decl.value)
         if (decl.parent?.type === 'atrule' && decl.parent.name === 'theme')
           themeTokens.add(decl.prop)
       })
@@ -1603,6 +1648,49 @@ for (const file of listedFiles) {
   )
     checkHelperCopy(file)
 }
+/**
+ * The type masters that are the registry's type styles: one of its four sizes on its own leading,
+ * in one of its two weights, set plainly or with its tight tracking (docs/platform-brief.md L259–267).
+ */
+function registryTypeMasters() {
+  const resolve = (value: string, depth = 0): string =>
+    depth > 8
+      ? value
+      : value.replace(/var\((--[\w-]+)\)/g, (match, name: string) => {
+          const next = tokenValues.get(name)
+          return next === undefined ? match : resolve(next, depth + 1)
+        })
+  const steps = ['sm', 'base', 'lg', 'xl'].map(
+    (step) => `${resolve(`var(--text-${step})`)} / ${resolve(`var(--leading-${step})`)}`
+  )
+  const weights = [resolve('var(--font-weight-regular)'), resolve('var(--font-weight-medium)')]
+  const tracking = ['normal', resolve('var(--tracking-tight)')]
+  const masters = new Set<string>()
+  for (const [file, sheet] of sheets) {
+    if (!isFoundation(file)) continue
+    sheet.walkRules((rule) => {
+      const declarations = rule.nodes.filter((node) => node.type === 'decl')
+      const font = declarations.find((node) => node.prop === 'font')
+      if (!font) return
+      const spacing = declarations.find((node) => node.prop === 'letter-spacing')
+      const [weight, size, slash, leading] = resolve(font.value).split(/\s+/)
+      if (
+        slash === '/' &&
+        weights.includes(weight ?? '') &&
+        steps.includes(`${size} / ${leading}`) &&
+        (!spacing || tracking.includes(resolve(spacing.value)))
+      )
+        for (const [, code] of rule.selector.matchAll(/data-type="(T\d{3})"/g))
+          masters.add(code ?? '')
+    })
+  }
+  return masters
+}
+const typeMasters = registryTypeMasters()
+for (const { location, code } of typeUses)
+  if (!typeMasters.has(code))
+    report('type-scale', location, `${code} is not one of the registry's type styles`)
+
 for (const [file, sheet] of sheets) checkCss(file, sheet)
 for (const row of evidence) {
   if (

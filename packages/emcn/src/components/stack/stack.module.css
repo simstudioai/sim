@@ -8,22 +8,22 @@
   position: relative;
 }
 .item > * {
-  transition: transform var(--ui-motion-position) ease;
+  transition: transform var(--duration-fast) ease;
 }
 .item + .item {
-  margin-inline-start: calc(-1 * var(--spacing-4));
+  margin-inline-start: calc(-0.5 * var(--gap-icon));
 }
 @media (hover: hover) {
   .item:hover {
     z-index: 1;
   }
   .item:hover > * {
-    transform: translateX(calc(-1 * var(--spacing-4)));
+    transform: translateX(calc(-0.5 * var(--gap-icon)));
   }
 }
 .count {
-  margin-inline-start: var(--ui-row-gap);
-  color: var(--ui-secondary);
+  margin-inline-start: var(--gap-icon);
+  color: var(--color-text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

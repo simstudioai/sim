@@ -154,7 +154,7 @@ export function ConnectorAccessField({
             }}
           />
         ) : (
-          <span data-type='T060'>
+          <span data-type='T043'>
             {field.modes.find((entry) => entry.mode === accessMode)?.label}
           </span>
         )}

@@ -283,7 +283,7 @@ export function RemoteSelections({
         createPortal(
           <div
             className={styles.remoteName}
-            data-type='T050'
+            data-type='T052'
             ref={inlineStyles({
               top: `${hoveredBox.viewportTop}px`,
               left: `${hoveredBox.viewportLeft}px`,

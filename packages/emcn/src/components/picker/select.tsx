@@ -120,7 +120,7 @@ export function Select<Value extends string = string>({
                       value={value}
                       disabled={disabled}
                       className={popup.item}
-                      data-type='T060'
+                      data-type='T043'
                     >
                       <BaseSelect.ItemText className={popup.label}>
                         <OverflowText text={text} />

@@ -25,7 +25,7 @@ type FieldValue = Pick<AssistantReviewField, 'name' | 'label' | 'value' | 'promi
 function ReviewValue({ field }: { field: FieldValue }) {
   const edges = useScrollEdges<HTMLElement>()
   return (
-    <dd ref={edges} data-type={field.prominent ? 'T047' : 'T048'}>
+    <dd ref={edges} data-type={field.prominent ? 'T042' : 'T043'}>
       {field.value}
     </dd>
   )
@@ -103,7 +103,7 @@ function ActionCard({ action, edits, error, disabled, onEdit, onDecide }: Action
       aria-busy={disabled || undefined}
     >
       <div className={styles.row}>
-        <span className={styles.title} data-type='T048'>
+        <span className={styles.title} data-type='T043'>
           {action.title}
         </span>
         {action.fields.some((field) => field.editable) && (
@@ -197,7 +197,7 @@ export function Receipt({ receipt }: { receipt: AssistantReceipt }) {
   return (
     <section className={styles.card} aria-label={`${receipt.title} receipt`}>
       <div className={styles.row}>
-        <span className={styles.title} data-type='T048'>
+        <span className={styles.title} data-type='T043'>
           {receipt.title}
         </span>
         <StatusTag label={receipt.stateLabel} intent={RECEIPT_INTENT[receipt.state] ?? 'neutral'} />

@@ -3,35 +3,34 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--spacing-4);
+  gap: var(--gap-text);
 }
 
 .empty {
   justify-content: center;
-  min-height: calc(var(--spacing-56) * 2);
-  padding: var(--spacing-16) var(--spacing-8);
-  color: var(--ui-ink);
+  min-height: calc(2 * var(--padding-page-block));
+  padding: var(--padding-dialog) var(--padding-control);
+  color: var(--color-text);
 }
 
 .empty[data-action] {
-  min-height: var(--spacing-132);
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-8);
+  gap: var(--gap-item);
 }
 
 .empty p {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .graphic {
   display: inline-flex;
-  color: var(--ui-secondary);
-  margin-block-end: var(--spacing-8);
+  color: var(--color-text-muted);
+  margin-block-end: var(--gap-heading);
 }
 
 .empty[data-action] .graphic {

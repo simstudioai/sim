@@ -55,7 +55,7 @@ export function GeneratePrompt({
       <input
         ref={inputRef}
         className={styles.input}
-        data-type='T060'
+        data-type='T043'
         aria-label={placeholder.replace(/\.+$/, '')}
         placeholder={placeholder}
         value={isStreaming ? 'Generating…' : prompt}

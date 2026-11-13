@@ -15,7 +15,7 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   max-block-size: var(--available-height);
-  padding: var(--ui-popup-padding);
+  padding: var(--padding-control);
   overflow: hidden;
   gap: var(--gap-item);
   border: var(--stroke-border) solid var(--color-border);
@@ -102,6 +102,6 @@
 }
 
 .panel[data-presentation="panel"] {
-  max-block-size: min(var(--available-height), var(--ui-widget-max-size));
-  border-radius: var(--radius-panel);
+  max-block-size: min(var(--available-height), var(--size-popover));
+  border-radius: var(--radius-dialog);
 }

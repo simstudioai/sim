@@ -53,7 +53,7 @@ export function Toggle({
       <span
         className={styles.choiceLabel}
         data-icon={icon ? true : undefined}
-        data-type={icon ? 'T056' : 'T057'}
+        data-type={icon ? 'T043' : 'T043'}
       >
         {icon && <Icon name={icon} />}
         {label}

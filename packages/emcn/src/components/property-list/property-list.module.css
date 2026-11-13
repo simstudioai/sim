@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--spacing-8);
+  gap: var(--gap-item);
 }
 
 .list {
@@ -20,8 +20,8 @@
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
   align-items: center;
-  gap: var(--spacing-8);
-  min-block-size: var(--spacing-32);
+  gap: var(--gap-icon);
+  min-block-size: var(--size-control);
 }
 
 .row dd {
@@ -30,7 +30,7 @@
 
 .row dt,
 .row dd[data-kind="metadata"] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 @container (width < 22rem) {
@@ -38,14 +38,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .row {
-    gap: var(--ui-stack-gap);
+    gap: var(--gap-item);
   }
 }
 
 .row dd[data-kind="person"] {
   display: flex;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 
 .row :is(dt, dd) {
@@ -54,7 +54,7 @@
 }
 
 .row a {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .row a:hover {
@@ -65,6 +65,6 @@
   .row a {
     display: inline-flex;
     align-items: center;
-    min-block-size: var(--spacing-app-touch-target);
+    min-block-size: var(--size-touch);
   }
 }

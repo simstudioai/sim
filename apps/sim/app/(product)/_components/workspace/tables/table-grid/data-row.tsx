@@ -248,7 +248,7 @@ export const DataRow = memo(function DataRow({
               onRowToggle(rowIndex, event.shiftKey)
             }}
           >
-            <span className={styles.rowNumber} data-type='T050'>
+            <span className={styles.rowNumber} data-type='T052'>
               {rowIndex + 1}
             </span>
             <span className={styles.rowCheck} inert aria-hidden='true'>
@@ -364,7 +364,7 @@ export const DataRow = memo(function DataRow({
                 data-first-row={isFirstRow || undefined}
               />
             )}
-            <div className={styles.cellContent} data-type='T060'>
+            <div className={styles.cellContent} data-type='T043'>
               <CellContent
                 workspaceId={workspaceId}
                 timezoneStatus={timezoneStatus}

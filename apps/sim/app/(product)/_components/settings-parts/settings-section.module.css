@@ -1,6 +1,6 @@
 .section {
   display: grid;
-  gap: var(--spacing-12);
+  gap: var(--gap-heading);
   min-inline-size: 0;
 }
 
@@ -8,18 +8,18 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   container: settings-rows / inline-size;
-  padding: var(--spacing-4) var(--spacing-20);
-  border: var(--spacing-stroke-default) solid var(--ui-divider);
-  border-radius: var(--radius-12);
+  padding: 0 var(--padding-dialog);
+  border: var(--stroke-border) solid var(--color-border);
+  border-radius: var(--radius-popup);
 }
 
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-24);
-  min-block-size: var(--spacing-64);
-  padding-block: var(--spacing-12);
+  gap: var(--gap-section);
+  min-block-size: calc(2 * var(--size-control));
+  padding-block: var(--padding-control);
   overflow-wrap: anywhere;
 }
 
@@ -28,7 +28,7 @@
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-inline-size: 0;
-  gap: var(--spacing-4);
+  gap: var(--gap-text);
 }
 
 .identity {
@@ -36,7 +36,7 @@
   flex: 1;
   align-items: center;
   min-inline-size: 0;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 
 .identity:has(.detail) {
@@ -48,25 +48,25 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: var(--spacing-24);
+  inline-size: var(--size-logo);
 }
 
 .detail {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .control {
   display: flex;
   align-items: center;
   justify-content: end;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
   max-inline-size: 52%;
   text-align: end;
 }
 
 .row[data-field] .control {
-  inline-size: var(--settings-control-width);
+  inline-size: calc(6 * var(--size-control));
 }
 
 .row[data-field] .control > * {
@@ -77,15 +77,15 @@
 /* The control slot keeps the field width, so descriptions wrap on one edge across a surface's rows. */
 @container settings-rows (min-width: 30rem) {
   .control {
-    min-inline-size: var(--settings-control-width);
+    min-inline-size: calc(6 * var(--size-control));
   }
 }
 
 @container settings-rows (max-width: 30rem) {
   .row {
-    gap: var(--spacing-16);
-    min-block-size: var(--spacing-68);
-    row-gap: var(--spacing-8);
+    gap: var(--gap-form);
+    min-block-size: calc(2 * var(--size-control));
+    row-gap: var(--gap-heading);
   }
   .row:not([data-field]) {
     flex-wrap: wrap;
@@ -102,12 +102,12 @@
   .row[data-field] {
     flex-direction: column;
     align-items: stretch;
-    gap: var(--spacing-8);
+    gap: var(--gap-heading);
   }
   .row[data-field] .control {
     inline-size: 100%;
     max-inline-size: none;
-    min-block-size: var(--spacing-44);
+    min-block-size: var(--size-touch);
     align-items: stretch;
   }
 }
@@ -117,5 +117,5 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--spacing-8);
+  gap: var(--gap-item);
 }

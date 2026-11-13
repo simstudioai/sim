@@ -26,8 +26,8 @@ export function PropertyList({ title, titleHidden, properties }: PropertyListPro
       <dl className={styles.rows}>
         {properties.map((property) => (
           <div className={styles.row} key={property.id}>
-            <dt data-type='T050'>{property.label}</dt>
-            <dd data-type='T060' data-kind={property.kind}>
+            <dt data-type='T052'>{property.label}</dt>
+            <dd data-type='T043' data-kind={property.kind}>
               {property.kind === 'person' && (
                 <Avatar name={property.value} src={property.src} size='inline' />
               )}

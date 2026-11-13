@@ -3,16 +3,14 @@
   inline-size: 100%;
   block-size: 100%;
 }
+/* The plot's ink is the registry's neutral plot color; its area is the hover fill, fading out. */
 .area {
-  stop-color: var(--plot-gradient-ink);
-}
-.area:first-child {
-  stop-opacity: var(--ui-plot-area-opacity);
+  stop-color: var(--color-hover);
 }
 .line {
   fill: none;
-  stroke: var(--ui-plot-primary);
-  stroke-width: var(--plot-stroke-width);
+  stroke: var(--color-plot-neutral);
+  stroke-width: var(--stroke-icon);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -20,38 +18,36 @@
   fill: currentColor;
 }
 .stackLayer[data-layer="0"] {
-  color: var(--ui-plot-primary);
+  color: var(--color-plot-1);
 }
 .stackLayer[data-layer="1"] {
-  color: var(--ui-plot-secondary);
+  color: var(--color-plot-2);
 }
 .stackLayer[data-layer="2"] {
-  color: var(--ui-plot-violet-1);
+  color: var(--color-plot-3);
 }
 .stackLayer[data-layer="3"] {
-  color: var(--ui-plot-violet-2);
-}
-.stackLayer[data-layer="4"] {
-  color: var(--ui-plot-violet-3);
-}
-.stackLayer[data-layer="5"] {
-  color: var(--ui-plot-violet-4);
+  color: var(--color-plot-4);
 }
 .stackLayer[data-dimmed] {
-  fill: color-mix(in srgb, currentColor calc(var(--opacity-disabled) * 100%), var(--ui-canvas));
+  fill: color-mix(
+    in srgb,
+    currentColor calc(var(--opacity-disabled) * 100%),
+    var(--color-background)
+  );
 }
 
 .guide {
-  stroke: var(--ui-border);
-  stroke-width: var(--spacing-stroke-default);
+  stroke: var(--color-border);
+  stroke-width: var(--stroke-border);
 }
 .trend {
-  padding-inline: var(--spacing-4);
+  padding-inline: var(--stroke-focus);
   overflow: visible;
 }
 .point {
-  r: var(--spacing-3);
-  fill: var(--ui-plot-primary);
+  r: var(--stroke-focus);
+  fill: var(--color-plot-neutral);
   stroke: none;
 }
 
@@ -59,7 +55,7 @@
   display: flex;
   inline-size: 100%;
   block-size: 100%;
-  padding-block: var(--spacing-8);
+  padding-block: var(--gap-heading);
 }
 .column {
   flex: 1;
@@ -68,6 +64,6 @@
   justify-content: center;
 }
 .bar {
-  inline-size: min(80%, var(--spacing-32));
+  inline-size: min(80%, var(--size-control));
   block-size: 100%;
 }

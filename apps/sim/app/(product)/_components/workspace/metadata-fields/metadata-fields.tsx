@@ -34,8 +34,8 @@ export function MetadataFields({ label, fields, onFieldContextMenu }: MetadataFi
             className={styles.field}
             onContextMenu={onFieldContextMenu && ((event) => onFieldContextMenu(event, field))}
           >
-            <dt data-type='T050'>{field.label}</dt>
-            <dd data-type='T060'>
+            <dt data-type='T052'>{field.label}</dt>
+            <dd data-type='T043'>
               {field.href ? (
                 <a
                   className={styles.link}

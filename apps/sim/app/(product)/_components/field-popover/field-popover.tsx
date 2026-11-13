@@ -213,7 +213,7 @@ export function FieldPopoverRow({
       className={styles.row}
       data-active={active || undefined}
       data-row-index={index}
-      data-type='T060'
+      data-type='T043'
       onPointerMove={onHover}
       onClick={disabled ? undefined : onSelect}
       onKeyDown={(event) => {

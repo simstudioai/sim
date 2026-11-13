@@ -292,7 +292,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
   return (
     <div className={styles.rule}>
       {isFirst ? (
-        <span className={styles.lead} data-type='T060'>
+        <span className={styles.lead} data-type='T043'>
           Where
         </span>
       ) : (

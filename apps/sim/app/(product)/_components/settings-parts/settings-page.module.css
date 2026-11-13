@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: var(--gap-section);
   inline-size: 100%;
-  max-inline-size: var(--container-app-settings);
+  max-inline-size: var(--size-reading);
   min-inline-size: 0;
 }
 

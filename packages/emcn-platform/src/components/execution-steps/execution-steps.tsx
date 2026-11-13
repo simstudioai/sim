@@ -14,7 +14,7 @@ export function ExecutionSteps({ title, steps }: ExecutionStepsProps) {
       <ol className={styles.stepList} aria-label={title}>
         {steps.map((step, index) => (
           <li className={styles.step} key={step.id}>
-            <span className={styles.marker} data-type='T050' aria-hidden='true'>
+            <span className={styles.marker} data-type='T052' aria-hidden='true'>
               {index + 1}
             </span>
             <span className={styles.description} data-type='T043'>

@@ -68,7 +68,7 @@ export function FileField({
           className={styles.fileCopy}
           data-visually-hidden={(kind === 'image' && Boolean(selection?.previewSrc)) || undefined}
         >
-          <span data-selected={selection ? true : undefined} data-type='T060'>
+          <span data-selected={selection ? true : undefined} data-type='T043'>
             {selection?.name ??
               prompt ??
               (kind === 'image' ? 'Upload' : 'Choose a file or drag it here')}

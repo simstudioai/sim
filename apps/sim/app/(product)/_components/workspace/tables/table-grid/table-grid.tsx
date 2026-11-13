@@ -2010,7 +2010,7 @@ export function TableGrid({
     host.appendChild(measure)
 
     try {
-      measure.dataset.type = 'T060'
+      measure.dataset.type = 'T043'
       measure.textContent = column.headerLabel
       maxWidth = Math.max(maxWidth, measure.getBoundingClientRect().width + 57)
 

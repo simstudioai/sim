@@ -148,7 +148,7 @@ export function Tooltip({
             role='tooltip'
             aria-hidden={visualOnly || undefined}
             className={styles[hasPanel ? 'tooltipPanel' : 'tooltip']}
-            data-type={hasPanel ? undefined : 'T050'}
+            data-type={hasPanel ? undefined : 'T052'}
             data-elevation={hasPanel ? undefined : 'tooltip'}
             onPointerLeave={(event) => {
               if (

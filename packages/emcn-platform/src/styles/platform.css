@@ -1,71 +1,76 @@
 @import "@sim/emcn/styles/global.css";
 
+/*
+ * The shell's published state. `--ui-navigation-inset` is how far content that can reach the
+ * window's start edge clears the shell's floating controls: their end edge plus the sidebar padding.
+ * The tray's lift is set by a mounted surface pinned to the window's bottom edge (tray-clearance).
+ */
 [data-platform-ui] {
-  --ui-page-max-size: calc(var(--container-app-dashboard) + 2 * var(--spacing-48));
-  --ui-page-inline-gutter: clamp(var(--spacing-16), 4%, var(--spacing-48));
-  --ui-product-section-gap: var(--spacing-24);
-  --ui-page-inset-block: var(--ui-product-section-gap);
-  --ui-page-heading-inset: var(--spacing-64);
-  --ui-heading-gap: var(--spacing-3);
-}
-
-[data-platform-ui] {
-  --collection-heading-ink: var(--color-light-text-secondary);
-  --collection-workspace-viewport: 16rem;
-  --collection-touch-viewport: 19.25rem;
-}
-
-[data-platform-ui][data-theme="dark"] {
-  --collection-heading-ink: var(--color-dark-muted);
-}
-
-[data-sim-desktop-title-bar] [data-platform-ui] {
-  --panel-tab-width: var(--container-208);
-}
-
-[data-platform-ui] {
-  --shell-inbox-width: 27rem;
-  --shell-notice-width: 22.5rem;
-  /* Set on the tray by a mounted surface pinned to the window's bottom edge; see tray-clearance. */
-  --shell-tray-lift: var(--spacing-0);
-  --shell-org-menu-width: 16.5rem;
-  --shell-edge-inset: var(--spacing-12);
-  --shell-toolbar-end: calc(var(--shell-edge-inset) + var(--spacing-app-chip));
-  --shell-home-row-start: calc(var(--shell-toolbar-end) + var(--ui-product-section-gap));
-  --shell-page-opener-space: 0px;
+  --shell-tray-lift: 0px;
   --ui-navigation-inset: 0px;
 }
-@container scrolling-shell (width < 75rem) {
-  [data-platform-ui] [data-page-opener] {
-    --shell-page-opener-space: var(--shell-toolbar-end);
-    --shell-home-row-start: var(--ui-product-section-gap);
-  }
-}
+/* The collapsed sidebar's opener: its inset and its width. */
 [data-platform-ui] [data-sidebar-collapsed] {
-  --ui-navigation-inset: var(--spacing-52);
+  --ui-navigation-inset: calc(var(--padding-control) + var(--size-control) + var(--padding-sidebar));
 }
 @media (max-width: 48rem) {
   [data-platform-ui] {
-    --ui-navigation-inset: var(--spacing-52);
+    --ui-navigation-inset: calc(
+      var(--padding-control) +
+      var(--size-control) +
+      var(--padding-sidebar)
+    );
   }
 }
 [data-platform-ui] [data-desktop] {
   --ui-navigation-inset: 0px;
 }
-
+/* The desktop bar's Back, Forward and Expand sidebar, inside its padding, after the window buttons. */
 [data-platform-ui] [data-desktop][data-conversation][data-sidebar-collapsed] {
-  --ui-navigation-inset: var(--spacing-128);
+  --ui-navigation-inset: calc(
+    2 *
+    var(--padding-control) +
+    3 *
+    var(--size-control) +
+    var(--padding-sidebar)
+  );
 }
 [data-sim-desktop-title-bar="inset"] [data-desktop][data-conversation][data-sidebar-collapsed] {
-  --ui-navigation-inset: var(--spacing-192);
+  --ui-navigation-inset: calc(
+    var(--shell-titlebar-inset) +
+    2 *
+    var(--padding-control) +
+    3 *
+    var(--size-control) +
+    var(--padding-sidebar)
+  );
 }
 @media (max-width: 48rem) {
   [data-platform-ui] [data-desktop][data-conversation] {
-    --ui-navigation-inset: var(--spacing-128);
+    --ui-navigation-inset: calc(
+      2 *
+      var(--padding-control) +
+      3 *
+      var(--size-control) +
+      var(--padding-sidebar)
+    );
   }
   [data-sim-desktop-title-bar="inset"] [data-desktop][data-conversation] {
-    --ui-navigation-inset: var(--spacing-192);
+    --ui-navigation-inset: calc(
+      var(--shell-titlebar-inset) +
+      2 *
+      var(--padding-control) +
+      3 *
+      var(--size-control) +
+      var(--padding-sidebar)
+    );
   }
+}
+
+/* The table and workflow pages, which keep their own styling by the user's decision, read these. */
+[data-platform-ui] {
+  --ui-page-inline-gutter: clamp(var(--padding-dialog), 4%, var(--padding-page-inline));
+  --ui-product-section-gap: var(--gap-section);
 }
 
 /* BEGIN GENERATED PAPER RECIPE VALUES */
@@ -123,8 +128,8 @@
 
 [data-platform-ui] {
   color-scheme: light;
-  color: var(--ui-ink);
-  background: var(--ui-canvas);
+  color: var(--color-text);
+  background: var(--color-background);
   font-family: var(--font-sans);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
@@ -144,24 +149,6 @@
   background: none;
 }
 
-/* A phone has no sidebar toolbar for a page's first row to line up with, only the bar above it. */
-@media (max-width: 48rem) {
-  [data-platform-ui][data-embedded] {
-    --shell-home-row-start: var(--ui-product-section-gap);
-  }
-}
-
-[data-platform-ui] {
-  /* A page's title and options rows, its gaps, and its insets: all that sits around its table. */
-  --ui-table-viewport-offset: calc(
-    var(--shell-home-row-start) +
-    2 *
-    var(--spacing-app-control-md) +
-    3 *
-    var(--ui-product-section-gap)
-  );
-}
-
 [data-platform-ui] textarea {
   resize: none;
 }
@@ -171,5 +158,5 @@
 }
 
 [data-platform-ui][data-embedded] :focus-visible:not(input, textarea, select, [tabindex="-1"]) {
-  outline: var(--spacing-stroke-focus) solid var(--ui-secondary);
+  outline: var(--stroke-focus) solid var(--color-text-muted);
 }

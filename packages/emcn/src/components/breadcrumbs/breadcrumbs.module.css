@@ -7,18 +7,18 @@
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
 }
 .item {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
   min-inline-size: 0;
-  max-inline-size: calc(var(--spacing-128) + var(--spacing-64));
-  gap: var(--ui-stack-gap);
+  max-inline-size: var(--size-menu);
+  gap: var(--gap-item);
 }
 .item[data-current] {
-  max-inline-size: calc(var(--spacing-224) + var(--spacing-32));
+  max-inline-size: var(--size-popover);
 }
 /* The ellipsis and the first location never yield their width to longer neighbors. */
 .item:first-child,
@@ -28,22 +28,22 @@
 .separator {
   display: inline-flex;
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .crumb {
   display: flex;
   min-inline-size: 0;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--radius-control);
 }
 .crumb[data-drop-target] {
-  background: var(--ui-hover);
+  background: var(--color-hover);
 }
 /* The current location reads at a compact button's height and inset, so it lines up with its ancestors. */
 .current {
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;
-  min-block-size: var(--spacing-28);
-  padding-inline: var(--spacing-8);
-  color: var(--ui-ink);
+  min-block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
+  color: var(--color-text);
 }

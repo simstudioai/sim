@@ -84,7 +84,7 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
     writeCatalog('recipes', {})
     writeCatalog('evidence', [evidence])
     writeCatalog('variants', { Button: { variant: { primary: ['C0092'] } } })
-    write(`${style}/tokens.css`, '[data-platform-ui] { --color-ink: #141414; }')
+    write(`${style}/system.css`, '[data-emcn] { --color-ink: #141414; }')
     write(
       `${component}/button.module.css`,
       '.button { @apply inline-flex; color: var(--color-ink); }'
@@ -616,7 +616,7 @@ function productFixture() {
     ])
   )
   put(`${catalog}/variants.json`, JSON.stringify({ Button: { variant: { primary: ['C0092'] } } }))
-  put('../../packages/emcn/src/styles/tokens.css', '[data-platform-ui] { --color-ink: #141414; }')
+  put('../../packages/emcn/src/styles/system.css', '[data-emcn] { --color-ink: #141414; }')
   put(
     '../../packages/emcn/src/components/button/button.module.css',
     '.button { color: var(--color-ink); }'
@@ -1332,6 +1332,119 @@ it('fails [page-overflow] for a hand-written row bleed, and passes a padded scro
       ROW_BLEED_OWNERS: { [sheet]: 'The fixture keeps its bleed to prove a grant' },
     })
     expect(run().output).not.toContain('[page-overflow]')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
+it('fails [unknown-token] for an EMCN component or a page reading the token layer past the registry, and passes a page the brief leaves on its own styling', () => {
+  const { root, put, run } = productFixture()
+  const component = '../../packages/emcn/src/components/button/button.module.css'
+  const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.module.css'
+  const exempt = 'app/(product)/o/[organizationId]/settings/_components/digest/digest.module.css'
+  const sheet = `.list {
+  padding: var(--spacing-8);
+  margin-inline-start: var(--ui-navigation-inset);
+}
+`
+  try {
+    put('../../packages/emcn/src/styles/tokens.css', '[data-emcn] { --spacing-8: 0.5rem; }')
+    put(
+      component,
+      `.button {
+  --ink: var(--color-ink);
+  color: var(--ink);
+  padding: var(--spacing-8);
+}
+`
+    )
+    put(page, sheet)
+    put(exempt, sheet)
+    const result = run()
+    expect(result.output).toContain(`${component}:4 [unknown-token] --spacing-8`)
+    expect(result.output).toContain(`${page}:2 [unknown-token] --spacing-8`)
+    expect(result.output).toContain(`${exempt}:2 [unknown-token] --spacing-8`)
+    expect(result.output).not.toContain('[unknown-token] --ink')
+    expect(result.output).not.toContain('[unknown-token] --color-ink')
+    expect(result.output).not.toContain('[unknown-token] --ui-navigation-inset')
+
+    writeAllowlists(root, {
+      REGISTRY_EXEMPT_PAGES: {
+        'app/(product)/o/[organizationId]/settings/':
+          'The fixture keeps a page on its own styling to prove the grant',
+      },
+    })
+    const granted = run()
+    expect(granted.output).not.toContain(`${exempt}:2 [unknown-token]`)
+    expect(granted.output).toContain(`${page}:2 [unknown-token] --spacing-8`)
+    expect(granted.output).not.toContain('[stale-allowlist]')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
+it('fails [type-scale] for a type master off the registry scale, and passes one that is a registry type style', () => {
+  const { root, put, run } = productFixture()
+  const page = 'app/(product)/o/[organizationId]/home/_components/digest/digest.tsx'
+  const exempt = 'app/(product)/o/[organizationId]/settings/_components/digest/digest.tsx'
+  const body = `export function Digest() {
+  return (
+    <>
+      <p data-type='T052'>On the scale</p>
+      <p data-type='T060'>Off the scale</p>
+    </>
+  )
+}
+`
+  try {
+    put(
+      '../../packages/emcn/src/styles/system.css',
+      `[data-emcn] {
+  --color-ink: #141414;
+  --text-sm: 0.75rem;
+  --leading-sm: 1.125rem;
+  --text-base: 0.875rem;
+  --leading-base: 1.25rem;
+  --text-lg: 1.125rem;
+  --leading-lg: 1.75rem;
+  --text-xl: 1.5rem;
+  --leading-xl: 2rem;
+  --font-weight-regular: 425;
+  --font-weight-medium: 500;
+  --tracking-tight: -0.02em;
+}
+`
+    )
+    put(
+      '../../packages/emcn/src/styles/generated/tokens.css',
+      '[data-emcn] { --text-caption: 0.75rem; --text-control: 0.8125rem; --leading-18: 1.125rem; --font-weight-regular: 400; }'
+    )
+    put(
+      '../../packages/emcn/src/styles/generated/typography.css',
+      `[data-emcn] [data-type="T052"] {
+  font: var(--font-weight-regular) var(--text-caption) / var(--leading-18) var(--font-sans);
+}
+[data-emcn] [data-type="T060"] {
+  font: var(--font-weight-regular) var(--text-control) / var(--leading-18) var(--font-sans);
+}
+`
+    )
+    put(page, body)
+    put(exempt, body)
+    const result = run()
+    expect(result.output).toContain(`${page}:5 [type-scale] T060`)
+    expect(result.output).toContain(`${exempt}:5 [type-scale] T060`)
+    expect(result.output).not.toContain('[type-scale] T052')
+
+    writeAllowlists(root, {
+      REGISTRY_EXEMPT_PAGES: {
+        'app/(product)/o/[organizationId]/settings/':
+          'The fixture keeps a page on its own styling to prove the grant',
+      },
+    })
+    const granted = run()
+    expect(granted.output).not.toContain(`${exempt}:5 [type-scale]`)
+    expect(granted.output).toContain(`${page}:5 [type-scale] T060`)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

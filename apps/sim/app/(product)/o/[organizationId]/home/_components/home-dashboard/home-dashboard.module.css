@@ -36,7 +36,9 @@
   justify-content: space-between;
   gap: var(--gap-icon);
 }
+/* On a narrow page the mode toggle drops below the wordmark rather than squeezing its labels. */
 .composerHeading {
+  flex-wrap: wrap;
   align-items: center;
 }
 /* The options button overhangs the text edge by its own inset, as row hovers do. */

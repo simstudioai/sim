@@ -1,6 +1,6 @@
 .viewport {
   min-inline-size: 0;
-  max-block-size: min(24dvh, var(--container-208));
+  max-block-size: min(24dvh, calc(10 * var(--leading-base)));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

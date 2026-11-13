@@ -1,46 +1,46 @@
 .tree {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 
 .branch {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
 }
 
 .branchHeader {
   display: flex;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: var(--gap-text);
   min-inline-size: 0;
 }
 
 .branchChildren {
   display: grid;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   min-inline-size: 0;
-  padding-inline-start: var(--spacing-24);
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
 }
 
 .group {
   display: grid;
-  gap: var(--spacing-8);
+  gap: var(--gap-heading);
   min-inline-size: 0;
 }
 
 .entries {
   display: grid;
-  gap: var(--spacing-16);
+  gap: var(--gap-form);
   min-inline-size: 0;
-  padding-block: var(--spacing-8);
-  padding-inline-start: var(--spacing-24);
+  padding-block: var(--padding-control);
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
 }
 
 .entry {
   display: grid;
-  gap: var(--spacing-8);
+  gap: var(--gap-heading);
   min-inline-size: 0;
 }
 
@@ -49,7 +49,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
@@ -60,7 +60,7 @@
 }
 
 .entryControl {
-  flex: 0 1 var(--settings-control-width);
+  flex: 0 1 calc(6 * var(--size-control));
   min-inline-size: 0;
 }
 
@@ -71,45 +71,45 @@
 
 .fields {
   display: grid;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
   min-inline-size: 0;
-  padding-block: var(--spacing-8);
+  padding-block: var(--padding-control);
 }
 
 .toolFields {
   display: grid;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
   min-inline-size: 0;
-  padding-inline-start: var(--spacing-8);
+  padding-inline-start: var(--padding-control);
 }
 
 .reference {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }
 
 .referenceText {
   flex: 1 1 0;
   min-inline-size: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .strong {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .url {
   display: block;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
 .secondary {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .textEntry {

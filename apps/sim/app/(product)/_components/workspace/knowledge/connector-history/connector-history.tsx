@@ -64,7 +64,7 @@ function LogRow({ startedAt, state, description, notice }: LogRowProps) {
   return (
     <li className={styles.row}>
       <span className={styles.copy}>
-        <time dateTime={startedAt} data-type='T060'>
+        <time dateTime={startedAt} data-type='T043'>
           {formatTimestamp(new Date(startedAt).getTime(), timeZone)}
         </time>
         {detail && (
@@ -146,7 +146,7 @@ function MemberLogs({ logs, suspended, stale, now }: MemberLogsProps) {
   return (
     <>
       {warnings && (
-        <p className={styles.warning} data-type='T060' role='status'>
+        <p className={styles.warning} data-type='T043' role='status'>
           {warnings}
         </p>
       )}
@@ -242,12 +242,12 @@ export function ConnectorHistory({ knowledgeBaseId, connector }: ConnectorHistor
   return (
     <div className={styles.history}>
       {summary && (
-        <p className={styles.summary} data-type='T060'>
+        <p className={styles.summary} data-type='T043'>
           {summary}
         </p>
       )}
       {state.lastSyncError && (
-        <p className={styles.error} data-type='T060' role='status'>
+        <p className={styles.error} data-type='T043' role='status'>
           {state.lastSyncError}
         </p>
       )}

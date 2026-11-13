@@ -24,7 +24,7 @@ export function SelectionBar({ label, 'aria-label': ariaLabel, children }: Selec
       data-material='floating'
       data-elevation='menu'
     >
-      <span className={styles.label} data-type='T060' role='status'>
+      <span className={styles.label} data-type='T043' role='status'>
         <OverflowText text={label}>{label}</OverflowText>
       </span>
       <span className={styles.actions}>{children}</span>

@@ -69,7 +69,7 @@ function SeriesFrame({
   return (
     <ChartFrame title={title} control={control}>
       <div className={styles.coordinates}>
-        <div className={styles.scale} aria-hidden='true' data-type='T050'>
+        <div className={styles.scale} aria-hidden='true' data-type='T052'>
           {[maximum, maximum / 2, 0].map((n, i) => (
             <span key={i}>{labels.length ? chartTick(n) : ''}</span>
           ))}
@@ -97,7 +97,7 @@ function SeriesFrame({
           className={styles.ticks}
           aria-label='Chart periods'
           data-band={bandTicks || undefined}
-          data-type='T050'
+          data-type='T052'
         >
           {ticks.map((tick, i) => (
             <li ref={tickEdges} key={i} title={tick}>
@@ -136,7 +136,7 @@ export function TrendChart({ title, control, points, maximum = 0 }: TrendChartPr
 
 interface BarChartProps extends Omit<ChartFrameProps, 'children'> {
   bars: readonly Bar[]
-  /** Layer names, bottom-up, up to six. A series keeps its color by position. */
+  /** Layer names, bottom-up, up to four: one per plot color. A series keeps its color by position. */
   series: readonly string[]
   maximum?: number
   /** Leave a layer with no values out of the legend and the tooltip. */

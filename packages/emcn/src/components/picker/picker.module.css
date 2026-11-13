@@ -3,23 +3,23 @@
   align-items: center;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: var(--spacing-app-chip);
-  padding-inline: var(--spacing-8);
-  gap: var(--spacing-field-label-gap);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-heading);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
+  background: var(--color-background);
+  color: var(--color-text);
   text-align: start;
   cursor: pointer;
 }
 
 .trigger:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
-  border-color: var(--control-hover-border);
+  border-color: var(--color-border);
 }
 
 .trigger[aria-invalid="true"] {
-  border-color: var(--control-danger);
+  border-color: var(--color-destructive);
 }
 
 .trigger:is(:disabled, [data-disabled], [aria-disabled="true"]) {
@@ -35,12 +35,12 @@
 }
 
 .empty {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .empty:not(:empty) {
   display: block;
-  padding: var(--spacing-8);
+  padding: var(--padding-control);
 }
 
 .inlineControl {
@@ -49,36 +49,36 @@
 }
 
 .detachedPopup {
-  inline-size: min(calc(var(--spacing-320) + var(--spacing-80)), var(--available-width));
+  inline-size: min(var(--size-popover), var(--available-width));
 }
 
 .searchField {
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  min-block-size: var(--spacing-app-chip);
-  padding-inline: var(--spacing-7);
-  gap: var(--spacing-6);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  border: var(--stroke-border) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-secondary);
+  background: var(--color-background);
+  color: var(--color-text-muted);
 }
 
 .searchField input {
   flex: 1;
   min-inline-size: 0;
   background: transparent;
-  color: var(--ui-ink);
+  color: var(--color-text);
   outline: none;
 }
 
 .searchField input::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .results {
-  max-block-size: var(--spacing-320);
+  max-block-size: var(--size-popover);
 }
 
 .result {
@@ -89,18 +89,18 @@
   display: grid;
   flex: 1;
   min-inline-size: 0;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
   overflow-wrap: anywhere;
 }
 
 .resultDetail,
 .hints {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .resultEnter {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   visibility: hidden;
 }
 
@@ -111,8 +111,8 @@
 .hints {
   display: flex;
   justify-content: space-between;
-  gap: var(--spacing-12);
-  padding: var(--spacing-8) var(--ui-row-inset) var(--spacing-4);
+  gap: var(--gap-form);
+  padding: var(--padding-control) var(--padding-control) var(--gap-item);
 }
 
 @media (pointer: coarse) {
@@ -124,7 +124,7 @@
 
 .trigger[data-empty] .value,
 .value[data-placeholder] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .trigger[data-block] {
