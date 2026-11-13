@@ -9,8 +9,8 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { OAuthConnectModal } from '@/app/(product)/_components/oauth-connect-modal/oauth-connect-modal'
@@ -316,7 +316,7 @@ export function CredentialSelector({
   return (
     <div className={styles.selector}>
       <div className={styles.picker} data-search-match={searchMatch || undefined}>
-        <SearchableSelect
+        <Combobox
           label={label}
           labelHidden
           options={options}

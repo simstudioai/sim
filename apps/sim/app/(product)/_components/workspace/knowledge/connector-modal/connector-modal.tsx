@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
 import {
   ConnectorAccessField,
@@ -310,7 +310,7 @@ function ConnectorDialog({
             form={form.gitlabPermissions}
             disabled={busy || !form.canAdmin}
           />
-          <Disclosure label='More options' open={form.showMore} onOpenChange={form.setShowMore}>
+          <Collapsible label='More options' open={form.showMore} onOpenChange={form.setShowMore}>
             <div className={styles.more}>
               {fields(
                 (field) =>
@@ -320,7 +320,7 @@ function ConnectorDialog({
               )}
               {!isSearchIndex && syncFrequency}
             </div>
-          </Disclosure>
+          </Collapsible>
         </>
       )}
       {!isSearchIndex && !form.showGitLabPermissions && syncFrequency}
@@ -331,7 +331,7 @@ function ConnectorDialog({
 
   return (
     <>
-      <Modal
+      <Dialog
         open
         onOpenChange={(open) => {
           if (!open) onClose()
@@ -358,7 +358,7 @@ function ConnectorDialog({
         }
         onConfirm={() => form.save()}
       >
-        <ContentTabs
+        <Tabs
           label='Connector views'
           current={tab}
           onSelect={(id) => {
@@ -433,7 +433,7 @@ function ConnectorDialog({
             message={(actions.error ?? actions.removal.error)?.message ?? ''}
           />
         )}
-      </Modal>
+      </Dialog>
       <ConnectorRemoveDialog
         connector={actions.removal.open ? connector : null}
         removal={actions.removal}

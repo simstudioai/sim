@@ -5,7 +5,6 @@ import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -16,6 +15,7 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   customBlockIdParam,
   useCanPublishCustomBlock,

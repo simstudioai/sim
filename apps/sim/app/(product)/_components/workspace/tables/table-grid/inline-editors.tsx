@@ -12,7 +12,7 @@ import {
   type WheelEvent,
 } from 'react'
 import { Input } from '@sim/emcn/field/inputs'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { usePopoverContainer } from '@sim/emcn/menu/use-popover-container'
 import { Calendar } from '@sim/emcn/picker/calendar'
 import { createPortal } from 'react-dom'
@@ -580,7 +580,7 @@ function InlineSelectEditor({ value, column, readOnly, onSave, onCancel }: Inlin
 
   return (
     <span className={styles.selectAnchor}>
-      <ActionMenu
+      <Menu
         label={`Edit ${column.name}`}
         icon='I051'
         open={open}

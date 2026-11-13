@@ -3,7 +3,7 @@
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
@@ -103,7 +103,7 @@ export function LiveIntegrationDetails({
         Connect
       </Button>
     ) : methods.length > 1 ? (
-      <ActionMenu
+      <Menu
         label='Connect'
         triggerSize='default'
         triggerVariant='outline'

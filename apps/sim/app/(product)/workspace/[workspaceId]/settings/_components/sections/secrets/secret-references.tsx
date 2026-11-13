@@ -3,7 +3,6 @@
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
@@ -11,6 +10,7 @@ import {
   ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   customToolIdParam,
   FOCUS_BLOCK_PARAM,

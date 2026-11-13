@@ -1,13 +1,13 @@
 'use client'
 
 import { memo, useMemo, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import type { LoadMoreState } from '@sim/emcn/scroll-area/use-load-more'
 import { SearchField } from '@sim/emcn/search-field'
@@ -89,7 +89,7 @@ const LinksTable = memo(function LinksTable({
         },
         onOpen: () => openLink(link.name),
         action: (
-          <ActionMenu
+          <Menu
             label={`${link.name} actions`}
             icon='I108'
             align='end'
@@ -148,7 +148,7 @@ export function LinksPage({ organizationId }: LinksPageProps) {
         }
       >
         {searchable && (
-          <ActionMenu
+          <Menu
             label={links.sortLabel}
             icon={null}
             triggerSize='sm'
@@ -207,7 +207,7 @@ export function LinksPage({ organizationId }: LinksPageProps) {
           onClose={() => setEditing(null)}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
         title={({ name }) => `Delete ${name}`}

@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { Icon } from '@sim/emcn/icon'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -133,7 +133,7 @@ export function FileAccess({ workspaceId, file, canEdit }: FileAccessProps) {
             : undefined,
         }))}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(null)}
         title={(target) => (target.kind === 'link' ? 'Unshare file' : `Remove ${target.name}`)}

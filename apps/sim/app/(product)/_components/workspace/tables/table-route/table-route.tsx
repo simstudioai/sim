@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { AvatarGroup } from '@sim/emcn/avatar'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -773,7 +773,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
       >
         {activeRuleCount > 0 ? `Filter ${activeRuleCount}` : 'Filter'}
       </Button>
-      <ActionMenu label='Sort' triggerSize='sm' actions={sortActions} />
+      <Menu label='Sort' triggerSize='sm' actions={sortActions} />
       <ColumnsMenu
         columns={columns}
         workflowGroups={tableWorkflowGroups}
@@ -1027,7 +1027,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           }}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deletingAll}
         onClose={() => setDeletingAll(null)}
         title='Delete rows'
@@ -1049,7 +1049,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           afterDeleteAllSinkRef.current?.()
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={deletingColumns}
         onClose={() => setDeletingColumns(null)}
         title={(names) => (names.length > 1 ? `Delete ${names.length} columns` : 'Delete column')}
@@ -1070,7 +1070,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           confirmDeleteColumnsSinkRef.current?.(names)
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={showDeleteTableConfirm && tableData}
         onClose={() => setShowDeleteTableConfirm(false)}
         title='Delete table'

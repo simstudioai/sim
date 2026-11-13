@@ -2,13 +2,16 @@
 
 import { Button } from '@sim/emcn/button'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import {
   DetailHeader,
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import {
   getBaseUrl,

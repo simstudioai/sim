@@ -1,10 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { PropertyList } from '@sim/emcn/property-list'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -14,6 +13,10 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   CADENCE_LABELS,
@@ -251,7 +254,7 @@ export function DrainDetail({ organizationId, drain, onBack }: DrainDetailProps)
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
         title={`Delete ${drain.name}`}

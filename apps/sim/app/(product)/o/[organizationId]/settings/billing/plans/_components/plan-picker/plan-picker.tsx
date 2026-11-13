@@ -4,15 +4,18 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { DataTable } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { useRouter } from 'next/navigation'
 import {
   DirectoryBack,
   DirectoryHeading,
   DirectoryPage,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlanHost, usePlanPicker } from '@/app/(product)/_lib/data/plans'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -93,7 +96,7 @@ function Plans({ header, billingHref, host }: PlansProps) {
         title={header}
         action={
           picker.showPlans && (
-            <SegmentedControl
+            <ToggleGroup
               label='Billing period'
               value={picker.annual ? 'annual' : 'monthly'}
               onSelect={(period) => picker.setAnnual(period === 'annual')}

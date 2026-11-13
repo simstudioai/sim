@@ -2,16 +2,19 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { Select } from '@sim/emcn/picker/select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
+import { Select } from '@sim/emcn/select'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useSettingsFixtureDraft } from '@/app/(product)/_lib/data/settings-providers'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -238,7 +241,7 @@ export function FixtureSources({ initial, subpath }: FixtureSourcesProps) {
                 label='Add Assistant app'
                 description='Approve an app members connect their own accounts to'
               >
-                <ActionMenu
+                <Menu
                   label='Add app'
                   triggerSize='sm'
                   icon={null}
@@ -328,14 +331,14 @@ function SecretMode({
 }) {
   const [draft, setDraft] = useState(mode)
   return (
-    <Modal
+    <Dialog
       open
       title='Generic Secrets'
       confirmLabel='Save'
       onOpenChange={(open) => !open && close()}
       onConfirm={() => save(draft)}
     >
-      <SegmentedControl
+      <ToggleGroup
         label='Mode'
         options={[
           { value: 'organization', label: 'Organization' },
@@ -344,7 +347,7 @@ function SecretMode({
         value={draft}
         onSelect={setDraft}
       />
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -366,7 +369,7 @@ function SourcePolicy({
   const managed = mode === 'service_account'
   const connections = data.connections.filter((item) => item.provider === source.id)
   return (
-    <Modal
+    <Dialog
       open
       title={source.name}
       confirmLabel='Save'
@@ -381,7 +384,7 @@ function SourcePolicy({
       }
     >
       <FieldStack>
-        <SegmentedControl
+        <ToggleGroup
           label='Account mode'
           options={source.supportedModes.map((value) => ({
             value,
@@ -412,6 +415,6 @@ function SourcePolicy({
           </Button>
         )}
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }

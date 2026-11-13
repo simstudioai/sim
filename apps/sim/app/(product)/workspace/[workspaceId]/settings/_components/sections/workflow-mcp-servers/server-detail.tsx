@@ -1,15 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
@@ -19,6 +18,10 @@ import {
   Preformatted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { MetadataFields } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
 import { useApiKeys } from '@/app/(product)/_lib/data/api-keys'
 import {
@@ -290,7 +293,7 @@ export function ServerDetail({
           description={tool.toolDescription || 'No description'}
         >
           {canManage && (
-            <ActionMenu
+            <Menu
               label={`${tool.toolName} actions`}
               icon='I108'
               align='end'
@@ -324,7 +327,7 @@ export function ServerDetail({
   return (
     <SectionStack>
       {header}
-      <ContentTabs
+      <Tabs
         label='Server views'
         current={tab}
         onSelect={(next) => void setTab(next === 'workflows' ? 'workflows' : 'details')}
@@ -361,7 +364,7 @@ export function ServerDetail({
           onClose={closeDialog}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={dialog?.kind === 'remove-tool' && dialog.tool}
         onClose={closeDialog}
         title='Remove workflow'

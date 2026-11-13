@@ -2,8 +2,7 @@
 
 import { type ReactNode, useState, useTransition } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { DestinationTabs } from '@sim/emcn-platform/destination-tabs'
 import { usePathname, useRouter } from 'next/navigation'
@@ -260,9 +259,9 @@ export function IntegrationCenter({
           >
             {scopeFilter}
             {current === 'apps' ? (
-              <ChoiceMenu
+              <Menu
                 label='App filter'
-                size='default'
+                triggerSize='default'
                 value={view.category === 'all' ? view.connection : `category:${view.category}`}
                 options={[
                   { label: 'All', value: 'all' },
@@ -286,9 +285,9 @@ export function IntegrationCenter({
               />
             ) : (
               !live && (
-                <ChoiceMenu
+                <Menu
                   label='Category'
-                  size='default'
+                  triggerSize='default'
                   value={view.scope}
                   options={[
                     { label: 'All', value: 'all' },
@@ -302,7 +301,7 @@ export function IntegrationCenter({
                 />
               )
             )}
-            <ActionMenu
+            <Menu
               label='Sort integrations'
               icon='I050'
               triggerSize='default'

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { Collapsible } from '@base-ui/react/collapsible'
-import styles from '#emcn/components/disclosure/disclosure.module.css'
+import { Collapsible as BaseCollapsible } from '@base-ui/react/collapsible'
+import styles from '#emcn/components/collapsible/collapsible.module.css'
 import { Icon } from '#emcn/components/icon/icon'
 
-type DisclosureProps = {
+type CollapsibleProps = {
   label: string
   initiallyOpen?: boolean
   open?: boolean
@@ -20,7 +20,7 @@ type DisclosureProps = {
   | { variant: 'activity'; introduction?: ReactNode; actions?: never; chevron?: never }
 )
 
-export function Disclosure({
+export function Collapsible({
   label,
   initiallyOpen,
   open,
@@ -30,7 +30,7 @@ export function Disclosure({
   introduction,
   chevron,
   children,
-}: DisclosureProps) {
+}: CollapsibleProps) {
   const title = (
     <>
       {label}
@@ -44,16 +44,16 @@ export function Disclosure({
   )
   if (variant === 'activity')
     return (
-      <Collapsible.Root
+      <BaseCollapsible.Root
         className={styles.activity}
         defaultOpen={initiallyOpen}
         open={open}
         onOpenChange={onOpenChange}
       >
-        <Collapsible.Trigger className={styles.summary}>{title}</Collapsible.Trigger>
+        <BaseCollapsible.Trigger className={styles.summary}>{title}</BaseCollapsible.Trigger>
         {introduction}
-        <Collapsible.Panel>{children}</Collapsible.Panel>
-      </Collapsible.Root>
+        <BaseCollapsible.Panel>{children}</BaseCollapsible.Panel>
+      </BaseCollapsible.Root>
     )
   const disclosure = (
     <details

@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { toast } from '@/lib/toast/sink'
@@ -88,7 +88,7 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
 
   const message = error || update.error
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open && !update.pending) onClose()
@@ -116,7 +116,7 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
         {provider === 'gitlab' ? (
           <Muted>Service account</Muted>
         ) : supportsServiceAccount ? (
-          <SegmentedControl
+          <ToggleGroup
             label='Account mode'
             value={accessMode}
             onSelect={(value) => {
@@ -161,7 +161,7 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
           />
         ))}
       {message && <InlineNotice intent='danger' message={message} />}
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -198,7 +198,7 @@ function ServiceAccountSource({
   return (
     <>
       {(sourceId || options.length > 0 || sources.isPending) && (
-        <SearchableSelect
+        <Combobox
           label='Service account connection'
           searchLabel='Search connections'
           options={options}

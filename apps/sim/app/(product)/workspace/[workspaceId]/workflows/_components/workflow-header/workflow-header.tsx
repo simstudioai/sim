@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { useRouter } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
@@ -199,7 +199,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
           updateWorkflow.mutateAsync({ workspaceId, workflowId: id, metadata: { name } })
         }
       />
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
         title='Delete workflow'
@@ -368,7 +368,7 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
 
   return (
     <>
-      <ActionMenu label='Workflow actions' actions={menu} icon='I108' align='end' />
+      <Menu label='Workflow actions' actions={menu} icon='I108' align='end' />
       <DeployButton workspaceId={workspaceId} workflowId={workflowId} />
       <Button
         size='sm'

@@ -1,10 +1,10 @@
 'use client'
 
 import { useRef } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { ListField } from '@sim/emcn/field/list-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { type OAuthConnectOptions, useOAuthConnect } from '@/app/(product)/_lib/data/credentials'
 
 interface OAuthConnectModalProps extends OAuthConnectOptions {
@@ -36,7 +36,7 @@ export function OAuthConnectModal({
   const otherScopes = connect.scopeRows.filter((row) => !row.isNew)
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next && !startedRef.current) onDismiss?.()
@@ -159,6 +159,6 @@ export function OAuthConnectModal({
           },
         ]}
       />
-    </Modal>
+    </Dialog>
   )
 }

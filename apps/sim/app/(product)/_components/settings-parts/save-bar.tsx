@@ -1,6 +1,6 @@
 'use client'
 
-import { SaveActions } from '@sim/emcn/settings-section/save-actions'
+import { SaveActions } from '@/app/(product)/_components/settings-parts/save-actions'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 
 interface SettingsSaveBarProps {

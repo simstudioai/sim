@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import { InlineNotice } from '@sim/emcn/status'
 import type { useContinueSignIn } from '@/app/(product)/_lib/data/browser-sign-in'
 

@@ -14,7 +14,7 @@ import {
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { ActionMenu, type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
 import {
@@ -583,7 +583,7 @@ export function Terminal() {
                     />
                   </>
                 )}
-                <ActionMenu
+                <Menu
                   label='Terminal options'
                   icon='I108'
                   triggerSize='sm'
@@ -632,7 +632,7 @@ export function Terminal() {
           />
         )}
       </div>
-      <PointActionMenu
+      <ContextMenu
         label='Log actions'
         point={rowMenu}
         onClose={() => setRowMenu(null)}

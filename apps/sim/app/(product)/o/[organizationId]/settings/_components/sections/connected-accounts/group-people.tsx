@@ -1,18 +1,21 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
 import { useCredentialGroupPeopleSearch } from '@/app/(product)/_lib/data/credential-group-people'
 import type {
@@ -75,7 +78,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
               leading={<Avatar name={person.email} size='inline' />}
               description={person.revoked ? 'Revoked' : person.accounts.join(', ') || 'Invited'}
             >
-              <ActionMenu
+              <Menu
                 icon='I108'
                 label={`${person.email} actions`}
                 actions={[
@@ -106,7 +109,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
           </SettingsRow>
         </SettingsSurface>
       )}
-      <Modal
+      <Dialog
         open={invite}
         onOpenChange={setInvite}
         title='Request account connections'
@@ -138,8 +141,8 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
             submitsWithInvalid
           />
         </FieldStack>
-      </Modal>
-      <ConfirmDialog
+      </Dialog>
+      <AlertDialog
         target={revoking}
         onClose={() => setRevoking(undefined)}
         title={({ email }) => `Revoke ${email}`}

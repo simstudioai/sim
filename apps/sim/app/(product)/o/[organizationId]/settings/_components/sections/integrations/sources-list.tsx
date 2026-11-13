@@ -1,11 +1,10 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -13,6 +12,7 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 
 /** A row's one visible action: a link to the source's records or a command. */
 export type SourceRowAction =
@@ -136,7 +136,7 @@ export function SourcesList({
                         {row.primary.label}
                       </Button>
                     ))}
-                  <ActionMenu
+                  <Menu
                     label={`${row.name} source actions`}
                     icon='I108'
                     actions={[
@@ -160,7 +160,7 @@ export function SourcesList({
           </SettingsList>
         ))}
       {children}
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(null)}
         title={(row) => `Remove ${row.name}`}

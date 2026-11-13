@@ -1,4 +1,4 @@
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import { toast } from '@/lib/toast/sink'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 

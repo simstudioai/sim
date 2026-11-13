@@ -1,4 +1,3 @@
-import { isRecordLike } from '@sim/utils/object'
 import type { ServiceAccountPrincipal } from '@/lib/credentials/principal'
 import {
   AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID,

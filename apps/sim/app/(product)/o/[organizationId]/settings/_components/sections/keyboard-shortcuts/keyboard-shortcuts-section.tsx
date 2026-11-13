@@ -1,6 +1,9 @@
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { headers } from 'next/headers'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { keyboardShortcutGroups } from '@/app/(product)/_lib/data/keyboard-shortcuts'
 
 /**

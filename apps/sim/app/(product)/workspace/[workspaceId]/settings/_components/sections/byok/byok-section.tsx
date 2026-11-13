@@ -1,6 +1,6 @@
 'use client'
 
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { InlineNotice } from '@sim/emcn/status'
 import { useQueryState } from 'nuqs'
@@ -167,7 +167,7 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
         }
       >
         {canSelectOrganization && (
-          <ChoiceMenu
+          <Menu
             label='Key scope'
             options={SCOPE_OPTIONS}
             value={isOrganizationScope ? 'organization' : 'workspace'}

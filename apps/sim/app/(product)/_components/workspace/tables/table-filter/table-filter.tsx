@@ -2,9 +2,9 @@
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Input } from '@sim/emcn/field/inputs'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Menu } from '@sim/emcn/menu'
 import { generateShortId } from '@sim/utils/id'
 import styles from '@/app/(product)/_components/workspace/tables/table-filter/table-filter.module.css'
 import {
@@ -307,14 +307,14 @@ const FilterRuleRow = memo(function FilterRuleRow({
         </span>
       )}
 
-      <ChoiceMenu
+      <Menu
         label='Column'
         options={columnOptions}
         value={rule.column}
         onValueChange={(value) => onColumnChange(rule.id, value)}
       />
 
-      <ChoiceMenu
+      <Menu
         label='Operator'
         options={operatorOptions}
         value={rule.operator}
@@ -324,7 +324,7 @@ const FilterRuleRow = memo(function FilterRuleRow({
       {VALUELESS_OPS.has(rule.operator) ? (
         <span />
       ) : isSelect ? (
-        <SearchableSelect
+        <Combobox
           variant='text'
           label='Value'
           options={selectValueOptions}

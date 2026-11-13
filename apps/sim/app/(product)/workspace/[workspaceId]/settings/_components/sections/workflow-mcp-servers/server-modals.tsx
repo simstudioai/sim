@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextAreaField, TextField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
-import { Modal } from '@sim/emcn/modal'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import {
   useAddWorkflowMcpTool,
   useUpdateWorkflowMcpServer,
@@ -46,7 +46,7 @@ export function EditToolModal({ workspaceId, serverId, tool, onClose }: EditTool
   const entries = Object.entries(properties)
 
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -94,7 +94,7 @@ export function EditToolModal({ workspaceId, serverId, tool, onClose }: EditTool
           />
         ))
       )}
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -117,7 +117,7 @@ export function AddWorkflowModal({
   const addTool = useAddWorkflowMcpTool()
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -132,7 +132,7 @@ export function AddWorkflowModal({
         onAdded()
       }}
     >
-      <SearchableSelect
+      <Combobox
         label='Workflow'
         options={workflows}
         value={workflowId}
@@ -140,7 +140,7 @@ export function AddWorkflowModal({
         placeholder='Select a workflow…'
         searchLabel='Search workflows'
       />
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -168,7 +168,7 @@ export function EditServerModal({
     description === (server.description || '') &&
     isPublic === server.isPublic
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -202,7 +202,7 @@ export function EditServerModal({
         optional
       />
       <FieldFrame label='Access'>
-        <SegmentedControl
+        <ToggleGroup
           label='Server access'
           options={[
             { value: 'private', label: 'Private', disabled: !canChangeVisibility },
@@ -212,6 +212,6 @@ export function EditServerModal({
           onSelect={(value) => setIsPublic(value === 'public')}
         />
       </FieldFrame>
-    </Modal>
+    </Dialog>
   )
 }

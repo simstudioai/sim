@@ -2,11 +2,10 @@
 
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -17,6 +16,7 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import {
@@ -148,7 +148,7 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
 
   const confirms = (
     <>
-      <ConfirmDialog
+      <AlertDialog
         target={pendingPrimary}
         onClose={() => setPendingPrimaryId(null)}
         safe
@@ -162,7 +162,7 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
           toast.success(`${providerId} is now the primary provider`)
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={pendingDelete}
         onClose={() => setPendingDeleteId(null)}
         title={`Delete ${pendingDelete?.providerId ?? 'identity provider'}`}
@@ -263,7 +263,7 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
               onRetry={() => void billing.refetch()}
             />
           )}
-          <ContentTabs
+          <Tabs
             label='Single sign-on settings'
             current={tab}
             onSelect={(id) => {

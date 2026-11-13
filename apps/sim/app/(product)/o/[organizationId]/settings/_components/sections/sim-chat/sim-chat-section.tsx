@@ -1,18 +1,21 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type CopilotKey,
   useCopilotKeys,
@@ -40,7 +43,7 @@ function CreateKeyModal({ onClose }: CreateKeyModalProps) {
   const [name, setName] = useState('')
   const [created, setCreated] = useState<string | null>(null)
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -86,7 +89,7 @@ function CreateKeyModal({ onClose }: CreateKeyModalProps) {
           required
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -115,7 +118,7 @@ export default function SimChatSection() {
                   label={key.name ?? 'Unnamed key'}
                   description={keyDescription(key)}
                 >
-                  <ActionMenu
+                  <Menu
                     label={`Actions for ${key.name ?? 'this key'}`}
                     icon='I108'
                     align='end'
@@ -151,7 +154,7 @@ export default function SimChatSection() {
         )}
       </SettingsRead>
       {creating && <CreateKeyModal onClose={() => setCreating(false)} />}
-      <ConfirmDialog
+      <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
         title={(key) => `Delete ${key.name ?? 'this key'}`}

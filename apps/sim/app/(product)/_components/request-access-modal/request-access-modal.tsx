@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
-import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import {
@@ -31,7 +31,7 @@ export function RequestAccessModal({
   const [reason, setReason] = useState('')
   const { pendingRequestId } = access
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={access.usageLimit ? 'Request a higher credit limit' : 'Request access'}
@@ -63,6 +63,6 @@ export function RequestAccessModal({
           onChange={setReason}
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }

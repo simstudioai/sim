@@ -2,9 +2,9 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { MultiStepModal } from '@sim/emcn/modal'
 import { InlineNotice, StatusText } from '@sim/emcn/status'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
 import { useSubBlockValue, useWebhookManagement } from '@/app/(product)/_lib/data/workflow-editor'
@@ -129,7 +129,7 @@ function WizardModal({
   )
 
   return (
-    <MultiStepModal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title='Set up Slack app'

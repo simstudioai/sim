@@ -1,6 +1,9 @@
 import { EmptyState } from '@sim/emcn/empty-state'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { ConnectionPrompt } from '@sim/emcn-platform/connection-prompt'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type { MemberSecretSource } from '@/app/(product)/_lib/integrations/member-secret-source'
 
 interface MemberSecretsProps {

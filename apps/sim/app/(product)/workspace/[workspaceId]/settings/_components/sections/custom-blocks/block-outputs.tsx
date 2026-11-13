@@ -1,9 +1,9 @@
 'use client'
 
+import { Combobox } from '@sim/emcn/combobox'
 import { TextField } from '@sim/emcn/field'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 
 /** One exposed output, keyed by its source block and path. */
 interface BlockOutputField {
@@ -34,7 +34,8 @@ export function BlockOutputs({
   return (
     <SettingsSection title='Outputs'>
       <FieldStack>
-        <MultiSelect
+        <Combobox
+          multiple
           label='Outputs (at least one)'
           options={options}
           value={outputs.map((output) => output.key)}

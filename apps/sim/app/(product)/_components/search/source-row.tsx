@@ -4,7 +4,7 @@ import { type ComponentType, createContext, useContext } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { toast } from '@/lib/toast/sink'
 import { onExternalLinkClick } from '@/app/(product)/_lib/data/external-link'
 import type { LinkedSourceRow, SourceRowData } from '@/app/(product)/_lib/data/models/source-row'
@@ -24,7 +24,7 @@ interface SourceActionsMenuProps {
 
 export function SourceActionsMenu({ row, actions, open, onOpenChange }: SourceActionsMenuProps) {
   return (
-    <ActionMenu
+    <Menu
       label={`Actions for ${row.title}`}
       icon='I108'
       triggerSize='default'

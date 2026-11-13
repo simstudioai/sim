@@ -1,9 +1,9 @@
 'use client'
 
 import { type ComponentProps, useState, useTransition } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { generateId } from '@sim/utils/id'
 import { useQueryStates } from 'nuqs'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
@@ -329,7 +329,7 @@ export function IntegrationDetails({
                     Connect
                   </Button>
                 ) : (
-                  <ActionMenu
+                  <Menu
                     label='Connect'
                     triggerSize='default'
                     triggerVariant='outline'
@@ -374,7 +374,7 @@ export function IntegrationDetails({
           onSubmit={connect}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={disconnecting}
         onClose={() => setDisconnecting(null)}
         title={(credential) => `Disconnect ${credential.displayName}`}

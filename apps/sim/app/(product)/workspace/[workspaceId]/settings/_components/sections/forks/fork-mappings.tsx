@@ -2,8 +2,8 @@
 
 import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
 import { StatusTag } from '@sim/emcn/status'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -141,7 +141,7 @@ function DependentWorkflow({
       workflow.blocks.some((block) => block.configurableFields.some((field) => field.required))
   )
   return (
-    <Disclosure label={workflow.workflowName} open={open} onOpenChange={setOpen}>
+    <Collapsible label={workflow.workflowName} open={open} onOpenChange={setOpen}>
       <div className={styles.fields}>
         {workflow.blocks.map((block) => {
           const topLevel = block.configurableFields.filter((field) => !field.toolName)
@@ -186,7 +186,7 @@ function DependentWorkflow({
           )
         })}
       </div>
-    </Disclosure>
+    </Collapsible>
   )
 }
 
@@ -273,7 +273,7 @@ function MappingEntry({
           {entry.sourceLabel}
         </span>
         <div className={styles.entryControl}>
-          <SearchableSelect
+          <Combobox
             label={`Target for ${entry.sourceLabel}`}
             labelHidden
             options={options}
@@ -362,7 +362,7 @@ export function MappingKind({
 }) {
   const status = kindStatus(summary)
   return (
-    <Disclosure
+    <Collapsible
       label={group.label}
       actions={<StatusTag label={status.label} intent={status.intent} />}
     >
@@ -376,6 +376,6 @@ export function MappingKind({
           />
         ))}
       </div>
-    </Disclosure>
+    </Collapsible>
   )
 }

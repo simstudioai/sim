@@ -1,6 +1,6 @@
 'use client'
 
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import {
   type ColumnDefinition,
   getColumnId,
@@ -95,7 +95,7 @@ export function ColumnsMenu({
   }
 
   return (
-    <ActionMenu
+    <Menu
       label='Columns'
       triggerSize='sm'
       triggerText={hiddenCount > 0 ? `Columns · ${hiddenCount} hidden` : 'Columns'}

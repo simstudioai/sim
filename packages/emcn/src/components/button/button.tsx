@@ -8,7 +8,7 @@ import styles from '#emcn/components/button/button.module.css'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
-import { ActionMenu, ContextActionMenu, type MenuAction } from '#emcn/components/menu/action-menu'
+import { ContextMenu, Menu, type MenuAction } from '#emcn/components/menu/menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { Spinner } from '#emcn/components/status/status'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
@@ -207,7 +207,7 @@ export function Button({
           )}
           {options && (
             <span className={styles.options}>
-              <ActionMenu label={`Actions for ${name}`} icon='I108' actions={options} />
+              <Menu label={`Actions for ${name}`} icon='I108' actions={options} />
             </span>
           )}
           {onRemove && removeAt === 'end' && (
@@ -226,8 +226,8 @@ export function Button({
   )
   if (!options) return framed
   return (
-    <ContextActionMenu label={`Actions for ${name}`} actions={options}>
+    <ContextMenu label={`Actions for ${name}`} actions={options}>
       {framed}
-    </ContextActionMenu>
+    </ContextMenu>
   )
 }

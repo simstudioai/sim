@@ -1,12 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { InlineNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -20,6 +19,10 @@ import {
   Preformatted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   CLI_TOOL_OPTIONS,
   canRetrySandboxBuild,
@@ -127,9 +130,9 @@ function SandboxStatus({
         <FieldStack>
           <InlineNotice intent='danger' message={sandbox.errorMessage} />
           {sandbox.errorDetail && (
-            <Disclosure label='Build log'>
+            <Collapsible label='Build log'>
               <Preformatted>{sandbox.errorDetail}</Preformatted>
-            </Disclosure>
+            </Collapsible>
           )}
         </FieldStack>
       )}
@@ -274,7 +277,8 @@ export function SandboxEditor({
               error={issueText(dependencyIssues)}
               disabled={disabled}
             />
-            <MultiSelect
+            <Combobox
+              multiple
               label='Managed CLI tools'
               options={CLI_TOOL_OPTIONS}
               value={draft.cliTools}
@@ -344,7 +348,7 @@ export function SandboxEditor({
         </SettingsSection>
       )}
       {sandbox && (
-        <ConfirmDialog
+        <AlertDialog
           target={confirmingDelete}
           onClose={() => setConfirmingDelete(false)}
           title='Delete sandbox'

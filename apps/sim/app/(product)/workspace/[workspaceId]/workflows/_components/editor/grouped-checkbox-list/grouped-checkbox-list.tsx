@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Modal } from '@sim/emcn/modal'
+import { Dialog } from '@sim/emcn/dialog'
 import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/grouped-checkbox-list/grouped-checkbox-list.module.css'
@@ -95,7 +95,7 @@ export function GroupedCheckboxList({
       >
         {noneSelected ? 'Configure PII types' : `Configure PII types ${selectedValues.length}`}
       </Button>
-      <Modal open={open} onOpenChange={setOpen} title='Select PII types to detect'>
+      <Dialog open={open} onOpenChange={setOpen} title='Select PII types to detect'>
         <div className={styles.body}>
           <div className={styles.bulk}>
             <Checkbox
@@ -138,7 +138,7 @@ export function GroupedCheckboxList({
             </section>
           ))}
         </div>
-      </Modal>
+      </Dialog>
     </>
   )
 }

@@ -1,8 +1,8 @@
 'use client'
 
 import { type FormEventHandler, type ReactNode, useId, useLayoutEffect, useRef } from 'react'
-import styles from '#emcn/components/modal/modal.module.css'
-import { ModalHeader } from '#emcn/components/modal/parts'
+import styles from '#emcn/components/dialog/dialog.module.css'
+import { DialogHeader } from '#emcn/components/dialog/parts'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 
 interface DialogSurfaceProps {
@@ -19,13 +19,13 @@ interface DialogSurfaceProps {
   children: ReactNode
 }
 
-type OverlayDialogProps = DialogSurfaceProps &
+type DialogPopupProps = DialogSurfaceProps &
   (
     | { title: string; label?: never; presentation?: 'form' | 'confirm' | 'feedback' }
     | { title?: never; label: string; presentation: 'command' }
   )
 
-export function OverlayDialog({
+export function DialogPopup({
   label,
   open,
   onClose,
@@ -38,7 +38,7 @@ export function OverlayDialog({
   onSubmit,
   submitOnEnter,
   children,
-}: OverlayDialogProps) {
+}: DialogPopupProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const layout = useScrollEdges<HTMLElement>()
@@ -63,7 +63,7 @@ export function OverlayDialog({
   const content = (
     <>
       {title && (
-        <ModalHeader
+        <DialogHeader
           title={title}
           description={description}
           titleId={`${id}-title`}

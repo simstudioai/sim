@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { SearchField } from '@sim/emcn/search-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import type {
   CredentialToolPermissions,
@@ -103,7 +103,7 @@ export function FixtureToolPermissions({
                     )}
                   </div>
                   <div className={styles.actions}>
-                    <SegmentedControl
+                    <ToggleGroup
                       label={`${tool.label} permission`}
                       description={
                         tool.override

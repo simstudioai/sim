@@ -1,8 +1,8 @@
 'use client'
 
 import { SwitchField, TextField } from '@sim/emcn/field'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { CustomBlockInput } from '@/app/(product)/_lib/data/custom-blocks'
 
 type InputPatch = Partial<Pick<CustomBlockInput, 'placeholder' | 'required'>>

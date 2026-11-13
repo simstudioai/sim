@@ -1,15 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame, SelectField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchField } from '@sim/emcn/search-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { generateShortId } from '@sim/utils/id'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
@@ -19,6 +18,10 @@ import {
   FormFieldset,
   Muted,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   customPatternError,
   getEntityGroupsForLanguage,
@@ -274,7 +277,8 @@ export function PolicyDetail({
         {!isOrg && (
           <SettingsSection title='Workspaces'>
             <FieldStack>
-              <MultiSelect
+              <Combobox
+                multiple
                 label='Workspaces'
                 labelHidden
                 searchLabel='Search workspaces'
@@ -314,7 +318,7 @@ export function PolicyDetail({
             {!isOrg && (
               <>
                 <Muted>Inherit the organization defaults or set workspace-specific redaction</Muted>
-                <SegmentedControl
+                <ToggleGroup
                   label='PII redaction override mode'
                   options={[
                     { value: 'inherit', label: 'Inherit' },
@@ -330,7 +334,7 @@ export function PolicyDetail({
             )}
             {showPiiGrid && (
               <>
-                <SegmentedControl
+                <ToggleGroup
                   label='Redaction stage'
                   options={PII_STAGE_META.map((stage) => ({
                     value: stage.key,
@@ -382,7 +386,7 @@ export function PolicyDetail({
           onDiscard={onDiscard}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingRemove}
         onClose={() => setConfirmingRemove(false)}
         title={`Remove override for ${name}`}

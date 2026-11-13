@@ -1,8 +1,7 @@
 'use client'
 
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -11,6 +10,7 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   agentDefaultModelIds,
   type EditorModel,
@@ -64,7 +64,7 @@ function AgentDefault({ config, model, hosted, onChange }: AgentDefaultProps) {
     model.facts
   )
   return (
-    <SearchableSelect
+    <Combobox
       label='Agent default'
       searchLabel='Select a model'
       placeholder='Select a model'

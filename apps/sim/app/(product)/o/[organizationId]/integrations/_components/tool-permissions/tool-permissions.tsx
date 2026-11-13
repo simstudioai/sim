@@ -1,7 +1,7 @@
 import { EmptyState } from '@sim/emcn/empty-state'
 import { CountedLabel } from '@sim/emcn/overflow-text/counted-label'
 import { SearchField } from '@sim/emcn/search-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import type {
   ToolPermissionChange,
@@ -93,7 +93,7 @@ export function ToolPermissions({
                     Mixed
                   </span>
                 )}
-                <SegmentedControl<ToolPolicy | typeof MIXED>
+                <ToggleGroup<ToolPolicy | typeof MIXED>
                   label={`${label} permission`}
                   options={choices}
                   value={groupValue}
@@ -115,7 +115,7 @@ export function ToolPermissions({
                     )}
                   </div>
                   <div className={styles.actions}>
-                    <SegmentedControl<ToolPolicy>
+                    <ToggleGroup<ToolPolicy>
                       label={`${tool.label} permission`}
                       description={
                         tool.inherited

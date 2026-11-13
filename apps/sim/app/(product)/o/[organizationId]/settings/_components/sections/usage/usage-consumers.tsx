@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
@@ -100,7 +100,7 @@ export function UsageConsumers({
             onOpen: onSelectRow && row.id ? () => onSelectRow(row) : undefined,
             action:
               onManageCredits && row.id ? (
-                <ActionMenu
+                <Menu
                   label={`${row.label} actions`}
                   icon='I108'
                   align='end'

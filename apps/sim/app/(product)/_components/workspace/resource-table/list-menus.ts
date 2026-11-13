@@ -1,5 +1,5 @@
 import type { BreadcrumbItem } from '@sim/emcn/breadcrumbs'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 
 /** A list's remembered sort and filters, as the preferences store hands them back. */
 export interface ListPreference {

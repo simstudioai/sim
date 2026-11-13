@@ -1,14 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { Icon } from '@sim/emcn/icon'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { InlineNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import {
@@ -115,7 +115,7 @@ export function ResourceDetails({
           ) : undefined
         }
       />
-      <ContentTabs
+      <Tabs
         label={`${kind === 'skill' ? 'Skill' : 'MCP'} details`}
         current={view.resourceTab}
         onSelect={(resourceTab) => {
@@ -176,7 +176,7 @@ export function ResourceDetails({
       />
       {error && <InlineNotice intent='danger' message={error} />}
       {deleting && resource && (
-        <ConfirmDialog
+        <AlertDialog
           target={deleting}
           onClose={() => setDeleting(false)}
           title={`Delete ${resource.name}`}

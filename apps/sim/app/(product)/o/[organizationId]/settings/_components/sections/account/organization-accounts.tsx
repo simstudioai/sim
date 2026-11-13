@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, StatusText } from '@sim/emcn/status'
 import { usePersonalAccountsList } from '@/app/(product)/_lib/shared/account'
 
@@ -59,7 +59,7 @@ export function OrganizationAccounts() {
               ) : null,
             },
             action: account.canDisconnect ? (
-              <ActionMenu
+              <Menu
                 label={`${account.name} actions`}
                 icon='I108'
                 align='end'
@@ -76,7 +76,7 @@ export function OrganizationAccounts() {
           }))}
         />
       ))}
-      <ConfirmDialog
+      <AlertDialog
         target={pending}
         onClose={() => setPending(null)}
         title='Disconnect account'

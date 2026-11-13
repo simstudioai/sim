@@ -1,10 +1,10 @@
 'use client'
 
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import {
   type ResourceScope,
   type ServiceAccountFormField,
@@ -42,7 +42,7 @@ export function GoogleServiceAccountModal({
   const docsUrl = form.docsUrl
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={`Add ${serviceName} service account`}
@@ -104,7 +104,7 @@ export function GoogleServiceAccountModal({
         maxLength={500}
         optional
       />
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -137,7 +137,8 @@ export function ServiceAccountFormFields({ fields, onChange }: ServiceAccountFor
             <CopyField key={field.id} label={field.label} value={field.value} />
           )
         ) : field.options && field.multiple ? (
-          <MultiSelect
+          <Combobox
+            multiple
             key={field.id}
             label={field.label}
             options={field.options}

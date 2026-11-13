@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, SelectField, TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   type ApiKeyAccessLevel,
@@ -102,7 +102,7 @@ export function CreateApiKeyModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -126,7 +126,7 @@ export function CreateApiKeyModal({
         <>
           {canManageWorkspaceKeys && (
             <FieldFrame label='Key type'>
-              <SegmentedControl
+              <ToggleGroup
                 label='Key type'
                 options={[
                   { value: 'personal', label: 'Personal', disabled: !allowPersonalApiKeys },
@@ -147,7 +147,7 @@ export function CreateApiKeyModal({
           />
           {canChooseAccess && (
             <FieldFrame label='Access'>
-              <SegmentedControl
+              <ToggleGroup
                 label='Access'
                 options={[
                   { value: 'write', label: 'Full access' },
@@ -167,6 +167,6 @@ export function CreateApiKeyModal({
           <AutofillDecoys />
         </>
       )}
-    </Modal>
+    </Dialog>
   )
 }

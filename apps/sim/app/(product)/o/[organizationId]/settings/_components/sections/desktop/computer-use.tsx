@@ -2,10 +2,13 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { toast } from '@/lib/toast/sink'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   getDesktopBridge,

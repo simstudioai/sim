@@ -1,10 +1,13 @@
 'use client'
 
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Combobox } from '@sim/emcn/combobox'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice } from '@sim/emcn/status'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   DESKTOP_THEME_OPTIONS,
@@ -108,7 +111,7 @@ export default function TerminalSection() {
           onCheckedChange={(checked) => void setEnabled(checked)}
         />
         <SettingsRow label='Theme' description='Select the terminal’s color theme' field>
-          <SearchableSelect
+          <Combobox
             label='Terminal theme'
             labelHidden
             searchLabel='Search themes'

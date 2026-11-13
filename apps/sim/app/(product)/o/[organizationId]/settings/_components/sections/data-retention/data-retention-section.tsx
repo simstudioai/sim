@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -13,6 +12,10 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   buildRetentionUpdate,
   type DataRetentionResponse,

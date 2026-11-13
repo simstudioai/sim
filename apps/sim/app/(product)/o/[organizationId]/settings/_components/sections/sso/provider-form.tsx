@@ -3,12 +3,11 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsSection } from '@sim/emcn/settings-section'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
@@ -19,6 +18,7 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import {
   buildSsoRegistrationBody,
@@ -247,7 +247,7 @@ export function ProviderForm({
               {isEditing ? (
                 <CopyField label='Provider ID' value={form.providerId} />
               ) : (
-                <SearchableSelect
+                <Combobox
                   label='Provider ID (permanent)'
                   searchLabel='Select or enter a provider ID'
                   placeholder='acme-entra'
@@ -331,7 +331,7 @@ export function ProviderForm({
                   />
                 </>
               )}
-              <Disclosure
+              <Collapsible
                 label='Advanced options'
                 open={showAdvanced}
                 onOpenChange={setShowAdvanced}
@@ -416,13 +416,13 @@ export function ProviderForm({
                     </>
                   )}
                 </FieldStack>
-              </Disclosure>
+              </Collapsible>
               <CopyField
                 label={isSaml ? 'ACS URL (reply URL)' : 'Callback URL'}
                 value={ssoFormCallbackUrl(form, existingProvider, baseUrl)}
               />
               {isSaml && <CopyField label='SP entity ID' value={baseUrl} />}
-              <Disclosure
+              <Collapsible
                 label='Attribute mapping'
                 open={showMapping}
                 onOpenChange={setShowMapping}
@@ -453,12 +453,12 @@ export function ProviderForm({
                     onChange={(value) => set('mapId', value)}
                   />
                 </FieldStack>
-              </Disclosure>
+              </Collapsible>
             </FieldStack>
           </SettingsSection>
           <SettingsSection title='First sign-in'>
             <FieldStack>
-              <SegmentedControl
+              <ToggleGroup
                 label='SSO member provisioning mode'
                 options={[
                   { value: 'automatic', label: 'Automatic' },

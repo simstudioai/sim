@@ -1,11 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -18,6 +17,10 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   MIN_IDLE_TIMEOUT_HOURS,
   parseSessionPolicyHours,
@@ -116,7 +119,7 @@ function SessionPolicyForm({ organizationId, policy }: SessionPolicyFormProps) {
           Sign out all members
         </Button>
       </SettingsRow>
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingRevoke}
         onClose={() => setConfirmingRevoke(false)}
         title='Sign out all members'

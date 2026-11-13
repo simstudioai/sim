@@ -1,11 +1,11 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import type { MenuAction } from '@sim/emcn/menu'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { Widget } from '@sim/emcn/widget'
 import type {
@@ -114,7 +114,7 @@ export function ConnectedWidget<T>({
     <Widget
       label={title}
       icon={icon}
-      action={<ActionMenu label={`${title} options`} icon='I108' align='end' actions={menu} />}
+      action={<Menu label={`${title} options`} icon='I108' align='end' actions={menu} />}
       connect={
         state.status === 'not_connected'
           ? {
@@ -174,7 +174,7 @@ export function ConnectedWidget<T>({
           {children(state.data)}
         </>
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={disconnecting}
         onClose={() => setDisconnecting(null)}
         title={(account) => `Disconnect ${several ? account.label : noun}`}

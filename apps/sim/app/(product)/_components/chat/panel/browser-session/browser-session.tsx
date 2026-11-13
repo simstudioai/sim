@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { FindBar } from '@/components/find-bar/find-bar'
@@ -123,7 +123,7 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
         <AddressBar browser={browser} />
         {browser.downloads && <DownloadsMenu downloads={browser.downloads} />}
         <span ref={menuAnchor} className={styles.menu}>
-          <ActionMenu
+          <Menu
             label='Browser menu'
             icon='I108'
             align='end'

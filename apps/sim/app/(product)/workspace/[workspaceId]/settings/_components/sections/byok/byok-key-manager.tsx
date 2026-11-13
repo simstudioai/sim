@@ -1,14 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { StatusTag } from '@sim/emcn/status'
 import { BrandMark } from '@/app/(product)/_components/brand-mark/brand-mark'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -17,6 +16,10 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/app/(product)/_lib/data/byok'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 import styles from '@/app/(product)/workspace/[workspaceId]/settings/_components/sections/byok/byok.module.css'
@@ -81,7 +84,7 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
   const [apiKey, setApiKey] = useState('')
   const [name, setName] = useState(existing?.name ?? '')
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -121,7 +124,7 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
           onChange={setName}
         />
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -158,7 +161,7 @@ function useKeyDialogs({
           onClose={() => setEditing(null)}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
         title={(target) => `Delete ${providerName(target.providerId)} key`}

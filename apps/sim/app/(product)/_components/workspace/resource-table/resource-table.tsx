@@ -13,7 +13,7 @@ import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { Input } from '@sim/emcn/field/inputs'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu, ContextActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { escapeRegExp } from '@sim/utils/string'
 import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
@@ -273,7 +273,7 @@ export function ResourceTable({
                 },
                 actions: orderedBulk.map((action) =>
                   action.children ? (
-                    <ActionMenu
+                    <Menu
                       key={action.id}
                       label={action.label}
                       icon={null}
@@ -313,9 +313,9 @@ export function ResourceTable({
   )
 
   return backgroundActions?.length ? (
-    <ContextActionMenu label={`${label} actions`} actions={backgroundActions}>
+    <ContextMenu label={`${label} actions`} actions={backgroundActions}>
       {content}
-    </ContextActionMenu>
+    </ContextMenu>
   ) : (
     content
   )

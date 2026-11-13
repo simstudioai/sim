@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/agent-thinking/agent-thinking.module.css'
 
@@ -51,7 +51,7 @@ export function AgentThinking({ thinking, isStreaming }: AgentThinkingProps) {
 
   return (
     <div className={styles.thinking}>
-      <Disclosure
+      <Collapsible
         variant='activity'
         label={isStreaming ? 'Thinking' : 'Thought for a moment'}
         open={open}
@@ -77,7 +77,7 @@ export function AgentThinking({ thinking, isStreaming }: AgentThinkingProps) {
         >
           {thinking}
         </div>
-      </Disclosure>
+      </Collapsible>
     </div>
   )
 }

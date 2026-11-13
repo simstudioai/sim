@@ -1,7 +1,10 @@
 import { Button } from '@sim/emcn/button'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import {

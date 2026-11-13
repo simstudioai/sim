@@ -3,10 +3,10 @@
 import { useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
-import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
-import { Select } from '@sim/emcn/picker/select'
+import { Popover } from '@sim/emcn/popover'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
+import { Select } from '@sim/emcn/select'
 import { generateId } from '@sim/utils/id'
 import styles from '@/app/(product)/_components/workspace/knowledge/tag-filter/tag-filter.module.css'
 import {
@@ -189,7 +189,7 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
 
   return (
     <span ref={anchor} className={styles.anchor}>
-      <AnchoredPopover
+      <Popover
         label='Filter by tags'
         presentation='panel'
         anchor={anchor}
@@ -256,7 +256,7 @@ export function TagFilter({ definitions, entries, onChange }: TagFilterProps) {
             Add filter
           </Button>
         </div>
-      </AnchoredPopover>
+      </Popover>
     </span>
   )
 }

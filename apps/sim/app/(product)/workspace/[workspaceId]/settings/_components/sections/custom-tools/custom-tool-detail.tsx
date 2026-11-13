@@ -1,9 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
@@ -12,6 +11,10 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type CustomToolDefinition,
   createLogger,
@@ -307,7 +310,7 @@ export function CustomToolDetail({
           </SettingsRow>
         </SettingsSection>
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
         title='Delete custom tool'

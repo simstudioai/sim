@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Modal } from '@sim/emcn/modal'
+import { Dialog } from '@sim/emcn/dialog'
 import { useIntegrationViewer } from '@/app/(product)/_lib/data/integration-credentials'
 import { toMemberAccountCredential } from '@/app/(product)/_lib/data/integration-credentials-model'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
@@ -193,7 +193,7 @@ export function IntegrationDetails({
         />
       )}
       {integration && connecting && (
-        <Modal
+        <Dialog
           open
           title={`Connect ${app.name}`}
           description={`Review access before continuing to ${app.name}.`}
@@ -208,7 +208,7 @@ export function IntegrationDetails({
               integration.requestedScopes?.length ? 'Requested permissions' : 'Connection access'
             }
           />
-        </Modal>
+        </Dialog>
       )}
     </>
   )

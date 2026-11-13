@@ -1,8 +1,11 @@
 'use client'
 
 import { Fragment } from 'react'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useAwsMarketplaceSubscription } from '@/app/(product)/_lib/data/aws-marketplace'
 
 interface AwsMarketplaceSubscriptionProps {

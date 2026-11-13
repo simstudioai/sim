@@ -1,11 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
@@ -19,6 +18,10 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   type CustomBlock,
@@ -541,7 +544,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
         </SettingsSection>
       )}
       {existing && (
-        <ConfirmDialog
+        <AlertDialog
           target={showDelete}
           onClose={() => setShowDelete(false)}
           title='Delete custom block'
@@ -571,7 +574,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
             placeholder={existing.name}
             autoComplete='off'
           />
-        </ConfirmDialog>
+        </AlertDialog>
       )}
     </SectionStack>
   )

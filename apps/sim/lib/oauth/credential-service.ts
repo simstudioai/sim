@@ -43,7 +43,6 @@ import {
   parseStoredSecretMode,
   parseTokenServiceAccountSecret,
   type TokenServiceAccountClientCredentialBlob,
-  type TokenServiceAccountSecretBlob,
 } from '@/lib/credentials/token-service-accounts/secret-blob'
 import { CLEARED_REFRESH_REVOCATION, CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {

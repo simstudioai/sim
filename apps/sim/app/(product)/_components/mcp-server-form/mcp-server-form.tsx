@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, fieldDescription, TextAreaField, TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -290,7 +290,7 @@ export function McpServerFormModal({
           }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={mode === 'add' ? 'Add MCP server' : 'Edit MCP server'}
@@ -370,7 +370,7 @@ export function McpServerFormModal({
               ))}
             </div>
           </FieldFrame>
-          <Disclosure
+          <Collapsible
             label='Advanced settings'
             open={showAdvanced}
             onOpenChange={setShowAdvanced}
@@ -404,10 +404,10 @@ export function McpServerFormModal({
                 hint="Only needed for servers that don't support automatic client registration."
               />
             </div>
-          </Disclosure>
+          </Collapsible>
         </>
       )}
       {domainPolicyError && <InlineNotice intent='danger' message={domainPolicyError} />}
-    </Modal>
+    </Dialog>
   )
 }

@@ -1,4 +1,4 @@
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 
 const ORDERS = ['recent', 'ascending', 'descending'] as const
@@ -33,7 +33,7 @@ export function SidebarSortMenu({ section, order, onChange }: SidebarSortMenuPro
     descending: 'Name (Z–A)',
   }
   return (
-    <ActionMenu
+    <Menu
       label={`Sort ${section}`}
       triggerSize='sm'
       icon='I050'

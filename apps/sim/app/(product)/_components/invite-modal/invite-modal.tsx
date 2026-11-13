@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { useInviteMembers } from '@/app/(product)/_lib/data/members'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
@@ -45,7 +45,7 @@ export function InviteModal({ open, onOpenChange }: InviteModalProps) {
     .find(Boolean)
 
   return (
-    <Modal
+    <Dialog
       title='Invite people'
       open={open}
       onOpenChange={onOpenChange}
@@ -79,6 +79,6 @@ export function InviteModal({ open, onOpenChange }: InviteModalProps) {
         onValueChange={(next) => setRole(next === 'admin' ? 'admin' : 'member')}
         disabled={!invite.canInvite}
       />
-    </Modal>
+    </Dialog>
   )
 }

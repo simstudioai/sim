@@ -1,5 +1,8 @@
-import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsRow,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { CHAT_KEYS_HREF } from '@/app/(product)/_lib/data/self-host'
 import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 

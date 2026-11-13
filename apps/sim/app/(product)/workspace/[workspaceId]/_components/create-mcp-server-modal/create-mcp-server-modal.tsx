@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextAreaField, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { useCreateWorkflowMcpServer } from '@/app/(product)/_lib/data/mcp'
 
 interface CreateMcpServerModalProps {
@@ -29,7 +29,7 @@ export function CreateMcpServerModal({
   const [isPublic, setIsPublic] = useState(false)
   const [workflowIds, setWorkflowIds] = useState<string[]>([])
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -63,7 +63,8 @@ export function CreateMcpServerModal({
         optional
       />
       {workflowOptions && (
-        <MultiSelect
+        <Combobox
+          multiple
           label='Workflows'
           options={workflowOptions}
           value={workflowIds}
@@ -73,7 +74,7 @@ export function CreateMcpServerModal({
         />
       )}
       <FieldFrame label='Access' hint={isPublic ? 'No authentication required' : undefined}>
-        <SegmentedControl
+        <ToggleGroup
           label='Server access'
           options={[
             { value: 'private', label: 'Private', disabled: !canChangeVisibility },
@@ -83,6 +84,6 @@ export function CreateMcpServerModal({
           onSelect={(value) => setIsPublic(value === 'public')}
         />
       </FieldFrame>
-    </Modal>
+    </Dialog>
   )
 }

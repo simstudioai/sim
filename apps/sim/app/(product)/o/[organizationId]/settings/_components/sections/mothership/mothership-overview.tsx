@@ -1,8 +1,8 @@
 'use client'
 
 import { DataTable, MetricGroup } from '@sim/emcn/data-display'
+import { DialogPopup } from '@sim/emcn/dialog/popup'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { OverlayDialog } from '@sim/emcn/modal/overlay-dialog'
 import { Pagination } from '@sim/emcn/pagination'
 import { PropertyList } from '@sim/emcn/property-list'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
@@ -132,7 +132,7 @@ export function MothershipOverview({
                 }))}
             />
             {active && (
-              <OverlayDialog open title={active.request_id} onClose={onCloseRequest}>
+              <DialogPopup open title={active.request_id} onClose={onCloseRequest}>
                 <PropertyList
                   titleHidden
                   title='Request details'
@@ -168,7 +168,7 @@ export function MothershipOverview({
                     },
                   ]}
                 />
-              </OverlayDialog>
+              </DialogPopup>
             )}
             {pageCount > 1 && (
               <Pagination

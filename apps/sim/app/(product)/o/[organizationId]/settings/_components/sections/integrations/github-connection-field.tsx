@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -64,7 +64,7 @@ export function GitHubConnectionField({
           onRetry={onRetry}
         />
       ) : installations.length > 0 ? (
-        <SearchableSelect
+        <Combobox
           label='GitHub account'
           labelHidden
           searchLabel='Search GitHub connections'

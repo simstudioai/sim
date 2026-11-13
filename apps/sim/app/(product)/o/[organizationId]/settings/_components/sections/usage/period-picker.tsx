@@ -1,12 +1,12 @@
 'use client'
 
 import { type ComponentProps, useRef, useState } from 'react'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section.module.css'
 
 interface PeriodPickerProps {
-  options: ComponentProps<typeof ChoiceMenu>['options']
+  options: NonNullable<ComponentProps<typeof Menu>['options']>
   /** The URL's period. */
   value: string
   /** The option that opens the custom range instead of choosing a preset. */
@@ -38,7 +38,7 @@ export function PeriodPicker({
   return (
     <>
       <span ref={menu} className={styles.periodMenu}>
-        <ChoiceMenu
+        <Menu
           label='Period'
           options={options}
           value={choosingRange ? customValue : value}

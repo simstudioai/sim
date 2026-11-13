@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame, SelectField, TextField } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
@@ -269,7 +269,7 @@ export function ColumnConfigPanel({
           />
         )}
         {wantsCurrency && (
-          <SearchableSelect
+          <Combobox
             label='Currency'
             options={CURRENCY_OPTIONS}
             value={currencyInput}

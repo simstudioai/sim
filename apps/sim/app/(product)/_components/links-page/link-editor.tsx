@@ -2,8 +2,8 @@
 
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import styles from '@/app/(product)/_components/links-page/links-page.module.css'
 import {
   LINK_LIMITS,
@@ -40,7 +40,7 @@ export function LinkEditor({
     ? undefined
     : 'Only the creator or an organization admin can change access.'
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -112,6 +112,6 @@ export function LinkEditor({
           Learn more
         </Button>
       </div>
-    </Modal>
+    </Dialog>
   )
 }

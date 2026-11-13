@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { Combobox } from '@sim/emcn/combobox'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { getErrorMessage } from '@sim/utils/errors'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -699,7 +699,7 @@ export function TableList({ workspaceId }: TableListProps) {
   const controls = (
     <>
       {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
-      <ActionMenu
+      <Menu
         label='Row count'
         triggerSize='default'
         triggerText={filterSummary(ROW_COUNTS, filters.rows, 'All rows', 'row counts')}
@@ -710,7 +710,8 @@ export function TableList({ workspaceId }: TableListProps) {
         })}
       />
       {memberOptions.length > 0 && (
-        <MultiSelect
+        <Combobox
+          multiple
           variant='text'
           label='Owner'
           labelHidden
@@ -721,7 +722,7 @@ export function TableList({ workspaceId }: TableListProps) {
           searchLabel='Search members'
         />
       )}
-      <ActionMenu
+      <Menu
         label='Sort tables'
         icon='I050'
         triggerSize='default'
@@ -841,7 +842,7 @@ export function TableList({ workspaceId }: TableListProps) {
           empty={empty}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={confirm}
         onClose={() => setConfirm(null)}
         title={(target) =>

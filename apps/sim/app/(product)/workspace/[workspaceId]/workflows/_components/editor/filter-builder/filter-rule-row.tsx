@@ -2,9 +2,9 @@
 
 import { useId } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
+import { Select } from '@sim/emcn/select'
 import type {
   ActiveSearchTarget,
   UseSubBlockInputResult,
@@ -120,7 +120,7 @@ export function FilterRuleRow({
           disabled={readOnly}
         />
       )}
-      <SearchableSelect
+      <Combobox
         label='Column'
         options={columns}
         value={rule.column || null}

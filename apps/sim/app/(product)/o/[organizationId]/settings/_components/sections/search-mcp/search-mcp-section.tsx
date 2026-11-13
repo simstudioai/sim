@@ -2,8 +2,7 @@
 
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Select } from '@sim/emcn/select'
 import { useQueryStates } from 'nuqs'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
@@ -13,6 +12,10 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { getBaseUrl } from '@/app/(product)/_lib/data/mcp'
 import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'

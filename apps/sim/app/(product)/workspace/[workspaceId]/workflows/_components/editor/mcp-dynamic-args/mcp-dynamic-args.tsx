@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Combobox } from '@sim/emcn/combobox'
 import { SwitchField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { InlineNotice } from '@sim/emcn/status'
 import { isPlainRecord, omit } from '@sim/utils/object'
 import {
@@ -251,7 +251,7 @@ export function McpDynamicArgs({
         // `null` member are real selections.
         const selected = Object.hasOwn(currentArgs, paramName) ? String(value) : null
         return (
-          <SearchableSelect
+          <Combobox
             label={label}
             labelHidden
             placeholder={`Select ${label.toLowerCase()}`}

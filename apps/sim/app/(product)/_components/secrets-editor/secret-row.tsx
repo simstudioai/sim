@@ -2,7 +2,7 @@
 
 import { type ClipboardEvent, type ReactNode, useId } from 'react'
 import { Input } from '@sim/emcn/field/inputs'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SecretValueInput } from '@/app/(product)/_components/secrets-editor/secret-value-input'
 import styles from '@/app/(product)/_components/secrets-editor/secrets-editor.module.css'
 import {
@@ -43,9 +43,7 @@ function secretRowActions({
 }
 
 function SecretRowMenu(props: Parameters<typeof secretRowActions>[0]) {
-  return (
-    <ActionMenu label='Secret actions' icon='I108' align='end' actions={secretRowActions(props)} />
-  )
+  return <Menu label='Secret actions' icon='I108' align='end' actions={secretRowActions(props)} />
 }
 
 /** Clears a field's read-only state on focus so a password manager never fills it first. */

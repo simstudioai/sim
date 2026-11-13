@@ -19,7 +19,6 @@ import {
   useKeylessSetup,
   useSavedConnectionSubmit,
 } from '@/components/integrations/connect-service-account-modal/keyless-connection'
-import { TokenServiceAccountModal } from '@/components/integrations/connect-service-account-modal/token-service-account-modal'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   resourceScopeFields,

@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
 import { Icon } from '@sim/emcn/icon'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { Section } from '@sim/emcn/section'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -139,7 +139,7 @@ function SuggestedSkillEditor({
 
   return (
     <>
-      <Modal
+      <Dialog
         open
         title={skill.name}
         confirmLabel={installed ? 'Save' : 'Add to skills'}
@@ -159,9 +159,9 @@ function SuggestedSkillEditor({
         }
       >
         <SkillFields draft={draft} onEdit={setDraft} viewOnly={!editable} />
-      </Modal>
+      </Dialog>
       {removing && installed && (
-        <ConfirmDialog
+        <AlertDialog
           target={removing}
           onClose={() => setRemoving(false)}
           title='Remove skill'

@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 import { DataTable } from '@sim/emcn/data-display'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { SelectField, TextField } from '@sim/emcn/field'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
+import { Menu } from '@sim/emcn/menu'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import {
@@ -280,7 +280,7 @@ export function DocumentTagsModal({
     const creating = view.kind === 'create'
     const choosing = creating && available.length > 0
     return (
-      <Modal
+      <Dialog
         open={open}
         onOpenChange={(next) => {
           if (!next) close()
@@ -335,12 +335,12 @@ export function DocumentTagsModal({
             message='Every text tag slot is in use. Choose an existing tag instead.'
           />
         )}
-      </Modal>
+      </Dialog>
     )
   }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next) close()
@@ -386,7 +386,7 @@ export function DocumentTagsModal({
             },
             onOpen: () => startEdit(tag),
             action: (
-              <ActionMenu
+              <Menu
                 label={`${tag.displayName} options`}
                 icon='I108'
                 align='end'
@@ -405,6 +405,6 @@ export function DocumentTagsModal({
           }))}
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }

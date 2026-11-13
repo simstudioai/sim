@@ -1,11 +1,11 @@
 'use client'
 
 import { type ComponentProps, useEffect, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast/sink'
@@ -69,7 +69,7 @@ function isDeployTab(value: unknown): value is DeployTab {
   return DEPLOY_TABS.some((tab) => tab === value)
 }
 
-type FooterStartAction = ComponentProps<typeof Modal>['footerStartAction']
+type FooterStartAction = ComponentProps<typeof Dialog>['footerStartAction']
 
 interface DeployModalProps {
   open: boolean
@@ -433,7 +433,7 @@ function DeployDialog({
 
   return (
     <>
-      <Modal
+      <Dialog
         open
         onOpenChange={(next) => {
           if (!next) onOpenChange(false)
@@ -451,7 +451,7 @@ function DeployDialog({
           attemptStatus={attemptStatus}
           attemptError={attemptError}
         />
-        <ContentTabs
+        <Tabs
           label='Deployment settings'
           current={current}
           onSelect={(next) => {
@@ -531,9 +531,9 @@ function DeployDialog({
             ),
           }))}
         />
-      </Modal>
+      </Dialog>
 
-      <ConfirmDialog
+      <AlertDialog
         target={undeploying}
         onClose={() => setUndeploying(false)}
         title='Undeploy workflow'
@@ -542,7 +542,7 @@ function DeployDialog({
         pendingLabel='Undeploying…'
         onConfirm={undeploy}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={loadTarget}
         onClose={() => setLoadTarget(null)}
         title='Load deployment'
@@ -553,7 +553,7 @@ function DeployDialog({
         pendingLabel='Loading…'
         onConfirm={loadDeployment}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={promoteTarget}
         onClose={() => setPromoteTarget(null)}
         title='Promote to live'
@@ -568,7 +568,7 @@ function DeployDialog({
           return promote(target.version)
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={chat.confirmingPassword}
         onClose={() => chat.setConfirmingPassword(false)}
         title='Change deployment password'
@@ -581,7 +581,7 @@ function DeployDialog({
           return chat.submit(true)
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={chat.confirmingDelete}
         onClose={() => chat.setConfirmingDelete(false)}
         title='Delete chat'

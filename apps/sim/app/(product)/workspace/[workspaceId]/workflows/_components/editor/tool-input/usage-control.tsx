@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { Select } from '@sim/emcn/picker/select'
+import { Select } from '@sim/emcn/select'
 import type { SubBlockConfig } from '@/app/(product)/_lib/data/workflow-editor'
 import type {
   CanonicalMode,

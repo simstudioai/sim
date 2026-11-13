@@ -12,8 +12,8 @@ import {
 } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { Icon } from '@sim/emcn/icon'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { InlineNotice, Spinner } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { generatePassword } from '@sim/utils/random'
 import {
@@ -96,7 +96,7 @@ export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
         onCheckedChange={(checked) => update('includeToolCalls', checked)}
       />
       <FieldFrame label='Access control'>
-        <SegmentedControl
+        <ToggleGroup
           label='Chat access'
           options={chat.authOptions.map((type) => ({
             value: type,

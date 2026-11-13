@@ -1,4 +1,4 @@
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import { copyLinkAction, openInNewTabAction } from '@/app/(product)/_lib/shared/row-links'
 
 export function pinAction(

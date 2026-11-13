@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { SelectField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { generateShortId } from '@sim/utils/id'
 import styles from '@/app/(product)/_components/workspace/tables/select-field/select-field.module.css'
 import type { ColumnDefinition, SelectOption } from '@/app/(product)/_lib/data/tables'
@@ -57,7 +57,8 @@ export function SelectValueEditor({ column, value, onChange, hint }: SelectValue
 
   if (column.multiple) {
     return (
-      <MultiSelect
+      <Combobox
+        multiple
         label={column.name}
         options={options}
         value={selected}

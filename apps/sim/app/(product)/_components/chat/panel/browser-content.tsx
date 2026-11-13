@@ -2,8 +2,9 @@
 
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Input } from '@sim/emcn/field/inputs'
-import { BrowserActionsMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import styles from '@/app/(product)/_components/chat/panel/panels.module.css'
@@ -27,11 +28,20 @@ export function BrowserContent({
   const [zoom, setZoom] = useState(100)
   const [tool, setTool] = useState<'find' | 'downloads' | null>(null)
   const [query, setQuery] = useState('')
+  const { copied, copy } = useClipboard()
   const pageViewport = useScrollEdges<HTMLDivElement>()
   const zoomViewport = useScrollEdges<HTMLDivElement>('horizontal')
   const address = history[index]
   const sample =
     website && address.replace(/^https?:\/\//i, '').replace(/\/$/, '') === website.address
+  function zoomRow(percent: number) {
+    return {
+      id: `zoom-${percent}`,
+      label: `${percent}%`,
+      checked: zoom === percent,
+      onSelect: () => setZoom(percent),
+    }
+  }
   function visit(value: string) {
     if (value === address) return
     setHistory([...history.slice(0, index + 1), value])
@@ -75,14 +85,39 @@ export function BrowserContent({
             placeholder='Search or enter a URL'
           />
         </form>
-        <BrowserActionsMenu
-          address={address}
-          zoomPercent={zoom}
-          onZoom={setZoom}
-          onAction={(action) => {
-            if (action === 'find' || action === 'downloads')
-              setTool(tool === action ? null : action)
-          }}
+        <Menu
+          label='Browser actions'
+          icon='I108'
+          align='end'
+          actions={[
+            {
+              id: 'copy',
+              label: copied ? 'Copied' : 'Copy link',
+              icon: copied ? 'I072' : 'I006',
+              disabled: !address,
+              onSelect: () => void copy(address),
+            },
+            { id: 'open', label: 'Open in default browser', icon: 'I030', disabled: true },
+            {
+              id: 'find',
+              label: 'Find on page',
+              icon: 'I089',
+              onSelect: () => setTool(tool === 'find' ? null : 'find'),
+            },
+            {
+              id: 'zoom',
+              label: `Zoom ${zoom}%`,
+              icon: 'I089',
+              children: [zoomRow(75), zoomRow(100), zoomRow(125), zoomRow(150), zoomRow(200)],
+            },
+            {
+              id: 'downloads',
+              label: 'Downloads',
+              icon: 'I049',
+              separatorBefore: true,
+              onSelect: () => setTool(tool === 'downloads' ? null : 'downloads'),
+            },
+          ]}
         />
       </div>
       {showTools && tool && (

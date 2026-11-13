@@ -3,7 +3,7 @@
 import { Button } from '@sim/emcn/button'
 import { DetailsField } from '@sim/emcn/field/details-field'
 import { FileField } from '@sim/emcn/field/file-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import styles from '@/app/(product)/_components/workspace/knowledge/gitlab-permissions/gitlab-permissions.module.css'
 import {
   GITLAB_CSV_FILES,
@@ -23,7 +23,7 @@ interface GitLabPermissionsProps {
 export function GitLabTokenChoice({ form, disabled }: GitLabPermissionsProps) {
   return (
     <DetailsField label='GitLab token'>
-      <SegmentedControl
+      <ToggleGroup
         label='GitLab token type'
         value={form.mode}
         holdOnReselect

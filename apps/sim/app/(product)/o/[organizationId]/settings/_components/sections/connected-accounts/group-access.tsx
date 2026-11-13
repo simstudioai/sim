@@ -1,21 +1,23 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { parseAsString, useQueryState } from 'nuqs'
 import {
   ActionRow,
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type {
   CredentialGroupActions,
   WorkspaceGrant,
@@ -104,7 +106,7 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
                   <Button size='sm' onClick={() => setEditing(grant)}>
                     Edit access
                   </Button>
-                  <ActionMenu
+                  <Menu
                     icon='I108'
                     label={`${workspace.name} actions`}
                     actions={[
@@ -130,7 +132,7 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
         </SettingsSurface>
       )}
       {editing && (
-        <Modal
+        <Dialog
           open
           onOpenChange={(open) => {
             if (!open) setEditing(undefined)
@@ -154,7 +156,7 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
         >
           <FieldStack>
             {!existing && (
-              <SearchableSelect
+              <Combobox
                 label='Workspace'
                 searchLabel='Search workspaces'
                 placeholder='Select workspace'
@@ -163,7 +165,8 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
                 onValueChange={(value) => setEditing({ ...editing, workspaceId: value ?? '' })}
               />
             )}
-            <MultiSelect
+            <Combobox
+              multiple
               label='Integrations'
               searchLabel='Search integrations'
               placeholder='Select integrations'
@@ -183,9 +186,9 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
               }
             />
           </FieldStack>
-        </Modal>
+        </Dialog>
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(undefined)}
         title={({ name }) => `Remove ${name}`}

@@ -1,6 +1,6 @@
 'use client'
 
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { Combobox } from '@sim/emcn/combobox'
 import { type ColumnDefinition, getColumnId } from '@/app/(product)/_lib/data/tables'
 
 interface RunAfterFieldProps {
@@ -18,7 +18,8 @@ interface RunAfterFieldProps {
  */
 export function RunAfterField({ columns, value, onChange, error }: RunAfterFieldProps) {
   return (
-    <MultiSelect
+    <Combobox
+      multiple
       label='Run after'
       options={columns.map((column) => ({ value: getColumnId(column), label: column.name }))}
       value={value}

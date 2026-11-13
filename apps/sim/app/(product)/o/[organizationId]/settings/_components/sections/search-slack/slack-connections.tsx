@@ -1,13 +1,16 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { ActionRow } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type { SlackSearchInstallationView } from '@/app/(product)/_lib/data/settings-slack'
 import {
   needsSharedInstall,
@@ -80,7 +83,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
                   href={`https://slack.com/app_redirect?app=${encodeURIComponent(bot.appId)}&team=${encodeURIComponent(bot.teamId)}`}
                   label='Open in Slack'
                 />
-                <ActionMenu
+                <Menu
                   icon='I108'
                   label={`${botName(bot)} actions`}
                   actions={[
@@ -115,7 +118,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
         <InlineNotice intent='danger' message={connections.updateError} />
       )}
       {setup && renderSetup(setup.target, setup.botName, () => setSetup(undefined))}
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(undefined)}
         title={(bot) => `Remove ${botName(bot)}`}

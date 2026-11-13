@@ -2,10 +2,10 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
 import { ScrollArea } from '@sim/emcn/scroll-area'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ActionRow, DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -113,7 +113,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
       <SettingsPageHeader />
       <div className={styles.toolbar}>
         <ScrollArea label='Insights views' axis='horizontal'>
-          <SegmentedControl
+          <ToggleGroup
             label='Insights views'
             options={USAGE_TABS}
             value={tab}
@@ -121,7 +121,7 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
           />
         </ScrollArea>
         <div className={styles.actions}>
-          <ChoiceMenu
+          <Menu
             id={periodId}
             label='Period'
             options={view.periodOptions}

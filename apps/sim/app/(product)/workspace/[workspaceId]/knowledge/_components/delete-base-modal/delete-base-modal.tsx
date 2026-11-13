@@ -1,6 +1,6 @@
 'use client'
 
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { type KnowledgeBaseData, useDeleteKnowledgeBase } from '@/app/(product)/_lib/data/knowledge'
 
 interface DeleteBaseModalProps {
@@ -13,7 +13,7 @@ interface DeleteBaseModalProps {
 export function DeleteBaseModal({ base, onClose }: DeleteBaseModalProps) {
   const deleteBase = useDeleteKnowledgeBase()
   return (
-    <ConfirmDialog
+    <AlertDialog
       target={base}
       onClose={onClose}
       title='Delete knowledge base'

@@ -2,8 +2,8 @@
 
 import type { ComponentType } from 'react'
 import { Button } from '@sim/emcn/button'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
+import { Combobox } from '@sim/emcn/combobox'
+import { Select } from '@sim/emcn/select'
 import {
   FALLBACK_TUNING_LABELS,
   type FallbackModelEntry,
@@ -132,7 +132,7 @@ export function FallbackRow({
         )
       }
     >
-      <SearchableSelect
+      <Combobox
         label={`${ordinal} model`}
         labelHidden
         options={options}
@@ -147,7 +147,7 @@ export function FallbackRow({
         disabled={readOnly}
       />
       {needsApiKey && (
-        <SearchableSelect
+        <Combobox
           label='API key'
           options={secretOptions}
           value={apiKey || null}

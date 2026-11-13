@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 
 interface CredentialRemovalProps {
@@ -18,7 +18,7 @@ export function CredentialRemoval({ target, onClose, onConfirm }: CredentialRemo
   const [secret, setSecret] = useState(false)
   if (target && (target.type === 'secret') !== secret) setSecret(target.type === 'secret')
   return (
-    <ConfirmDialog
+    <AlertDialog
       target={target}
       onClose={onClose}
       title={(credential) => `${secret ? 'Delete' : 'Disconnect'} ${credential.displayName}`}

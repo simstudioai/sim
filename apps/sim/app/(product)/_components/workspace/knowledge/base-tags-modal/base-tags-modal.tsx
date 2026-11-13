@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { DataTable } from '@sim/emcn/data-display'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { SelectField, TextField } from '@sim/emcn/field'
 import { ListField } from '@sim/emcn/field/list-field'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/workspace/knowledge/base-tags-modal/base-tags-modal.module.css'
 import {
@@ -147,7 +147,7 @@ export function BaseTagsModal({
   return (
     <>
       {view.kind === 'create' && canEdit ? (
-        <Modal
+        <Dialog
           open={open}
           onOpenChange={(next) => {
             if (!next) close()
@@ -194,9 +194,9 @@ export function BaseTagsModal({
             })}
             error={typeFull ? 'No slots are left for this type. Choose another.' : undefined}
           />
-        </Modal>
+        </Dialog>
       ) : view.kind === 'documents' && viewed ? (
-        <Modal
+        <Dialog
           open={open}
           onOpenChange={(next) => {
             if (!next) close()
@@ -214,9 +214,9 @@ export function BaseTagsModal({
           {viewedUsage && viewedUsage.documentCount > 0 && (
             <UsageList label='Documents' usage={viewedUsage} />
           )}
-        </Modal>
+        </Dialog>
       ) : (
-        <Modal
+        <Dialog
           open={open}
           onOpenChange={(next) => {
             if (!next) close()
@@ -261,7 +261,7 @@ export function BaseTagsModal({
                   },
                   onOpen: () => showDocuments(tag),
                   action: (
-                    <ActionMenu
+                    <Menu
                       label={`${tag.displayName} options`}
                       icon='I108'
                       align='end'
@@ -292,9 +292,9 @@ export function BaseTagsModal({
               />
             </>
           )}
-        </Modal>
+        </Dialog>
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
         title='Delete tag'
@@ -310,7 +310,7 @@ export function BaseTagsModal({
         {deletingUsage && deletingUsage.documentCount > 0 && (
           <UsageList label='Affected documents' usage={deletingUsage} />
         )}
-      </ConfirmDialog>
+      </AlertDialog>
     </>
   )
 }

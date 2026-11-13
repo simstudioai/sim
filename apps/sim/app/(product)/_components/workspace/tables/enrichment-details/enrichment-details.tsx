@@ -5,7 +5,7 @@ import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { PropertyList } from '@sim/emcn/property-list'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { formatDuration } from '@sim/utils/formatting'
 import styles from '@/app/(product)/_components/workspace/tables/enrichment-details/enrichment-details.module.css'
@@ -249,7 +249,7 @@ function EnrichmentDetailsContent({
   const detail = query.data
   if (!detail) return <SidePanelNote>No enrichment details for this run</SidePanelNote>
   return (
-    <ContentTabs
+    <Tabs
       label='Enrichment details'
       current={tab}
       onSelect={setTab}

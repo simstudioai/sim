@@ -2,11 +2,10 @@
 
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -15,6 +14,7 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   createLogger,
   mcpServerIdParam,
@@ -77,7 +77,7 @@ export default function WorkflowMcpServersSection({ workspaceId }: WorkspaceSett
   }
 
   const deleteConfirmation = canManage && (
-    <ConfirmDialog
+    <AlertDialog
       target={serverToDelete}
       onClose={() => setServerToDelete(null)}
       title='Delete MCP server'

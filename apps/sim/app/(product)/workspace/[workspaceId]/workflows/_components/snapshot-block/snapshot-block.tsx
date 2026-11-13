@@ -10,11 +10,11 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
-import { type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { ReactFlowProvider } from '@xyflow/react'
 import { FindBar } from '@/components/find-bar/find-bar'
@@ -232,7 +232,7 @@ interface ReferenceGroupProps {
 
 function ReferenceGroup({ label, references, copyable, onFieldContextMenu }: ReferenceGroupProps) {
   return (
-    <Disclosure label={label} initiallyOpen chevron>
+    <Collapsible label={label} initiallyOpen chevron>
       <MetadataFields
         label={`${label} values`}
         fields={references.map((reference) => ({
@@ -243,7 +243,7 @@ function ReferenceGroup({ label, references, copyable, onFieldContextMenu }: Ref
         }))}
         onFieldContextMenu={onFieldContextMenu}
       />
-    </Disclosure>
+    </Collapsible>
   )
 }
 
@@ -505,7 +505,7 @@ export function SnapshotBlock({ workspaceId, workflowState, blockId, run }: Snap
               )}
             </ConnectionsPane>
           )}
-          <PointActionMenu
+          <ContextMenu
             label='Value actions'
             point={menu}
             onClose={() => setMenu(null)}

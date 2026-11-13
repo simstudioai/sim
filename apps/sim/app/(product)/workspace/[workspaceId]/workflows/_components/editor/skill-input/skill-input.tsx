@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { useSubBlockValue, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type SkillDefinition,
@@ -107,7 +107,7 @@ export function SkillInput({
 
   return (
     <div className={styles.skills}>
-      <SearchableSelect
+      <Combobox
         label='Add skill'
         labelHidden
         placeholder='Add skill…'

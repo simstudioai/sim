@@ -2,12 +2,11 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
+import { Menu } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
@@ -15,6 +14,7 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { AdminConsole, DirectoryUser } from '@/app/(product)/_lib/data/admin-model'
 import { AddUserDialog } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/add-user-dialog'
 import {
@@ -65,7 +65,7 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
               >
                 Impersonate
               </Button>
-              <ActionMenu
+              <Menu
                 label={`${user.email} actions`}
                 icon='I108'
                 align='end'
@@ -162,7 +162,7 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
         />
       )}
       {pending && pendingUser && (
-        <Modal
+        <Dialog
           variant={action === 'Ban' ? 'form' : 'confirm'}
           open
           onOpenChange={(open) => {
@@ -189,7 +189,7 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
               onChange={setReason}
             />
           )}
-        </Modal>
+        </Dialog>
       )}
     </SectionStack>
   )

@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { useCreateWorkspaceSecret } from '@/app/(product)/_lib/data/create-workspace-secret'
 
 interface CreateSecretModalProps {
@@ -37,7 +37,7 @@ export function CreateSecretModal({
   const [nameError, setNameError] = useState<string>()
 
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -84,6 +84,6 @@ export function CreateSecretModal({
           optional
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }

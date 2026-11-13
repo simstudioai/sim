@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import { generateId } from '@sim/utils/id'
 import {
   type SubBlockConfig,
@@ -275,7 +275,7 @@ export function VariablesInput({
               </>
             }
           >
-            <SearchableSelect
+            <Combobox
               label='Variable'
               searchLabel='Search variables'
               placeholder='Select a variable…'
@@ -312,7 +312,7 @@ export function VariablesInput({
               }
             >
               {usesBooleanPicker ? (
-                <SearchableSelect
+                <Combobox
                   label='Value'
                   labelHidden
                   searchLabel='Search values'

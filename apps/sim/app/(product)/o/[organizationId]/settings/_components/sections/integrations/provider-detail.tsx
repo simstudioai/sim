@@ -2,8 +2,8 @@
 
 import { type ReactNode, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { Tooltip } from '@sim/emcn/tooltip'
@@ -262,7 +262,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
           </SettingsList>
         )}
         {removingSlackAccounts && connections.removeSlackSetup && (
-          <ConfirmDialog
+          <AlertDialog
             target
             onClose={() => setRemovingSlackAccounts(false)}
             title='Remove Slack app setup'

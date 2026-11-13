@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { PointActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { ContextMenu } from '@sim/emcn/menu'
 import { useRouter } from 'next/navigation'
 import styles from '@/app/(product)/_components/chat/panel/terminal-session/terminal-session.module.css'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -53,7 +53,7 @@ function TerminalView({ terminalId, scopeId, active, visible, session }: Termina
           setPoint({ x: event.clientX, y: event.clientY })
         }}
       />
-      <PointActionMenu
+      <ContextMenu
         label='Terminal actions'
         point={point}
         onClose={() => setPoint(null)}
@@ -141,7 +141,7 @@ export function TerminalSession({ scopeId, visible }: TerminalSessionProps) {
           session={session}
         />
       ))}
-      <ConfirmDialog
+      <AlertDialog
         target={session.closing}
         onClose={session.cancelClose}
         title={(request) => request.title}

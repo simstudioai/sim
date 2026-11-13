@@ -1,9 +1,9 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
@@ -250,7 +250,7 @@ export function ConnectorSettingsFields({
           />
         )}
       {connectorConfig && needsWorkspaceCredential && canAdmin && (
-        <SearchableSelect
+        <Combobox
           label={
             isSearchIndex
               ? requiresServiceAccount
@@ -296,7 +296,7 @@ export function ConnectorSettingsFields({
         connectorConfig.configFields.some(
           (field) => field.type === 'selector' && isFieldVisible(field)
         ) && (
-          <SearchableSelect
+          <Combobox
             label='Account for browsing'
             searchLabel='Search accounts…'
             placeholder={`Select your ${connectorConfig.name} account`}
@@ -323,7 +323,7 @@ export function ConnectorSettingsFields({
         <GitLabCsvUploads form={gitlabPermissions} disabled={isSaving || !canAdmin} />
       )}
       {gitlabPermissions && configFieldsProps && (
-        <Disclosure
+        <Collapsible
           chevron
           label='More options'
           open={fields.showMoreOptions}
@@ -337,7 +337,7 @@ export function ConnectorSettingsFields({
               isOptionalSetupField(field)
             }
           />
-        </Disclosure>
+        </Collapsible>
       )}
       <p role='status' data-visually-hidden>
         {saveBlockedReason}

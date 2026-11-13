@@ -2,7 +2,7 @@
 
 import { type MutableRefObject, useId, useImperativeHandle, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
 import {
@@ -203,7 +203,7 @@ export function MessagesInput({
               }}
             >
               <span className={styles.role}>
-                <ChoiceMenu
+                <Menu
                   label='Message role'
                   options={ROLE_OPTIONS}
                   value={message.role}

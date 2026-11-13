@@ -2,8 +2,8 @@
 
 import { useId } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import type {
   ActiveSearchTarget,
   UseSubBlockInputResult,
@@ -101,7 +101,7 @@ export function TagEntryRow({
         )
       }
     >
-      <SearchableSelect
+      <Combobox
         label='Tag'
         options={tagOptions}
         value={tag.tagName || null}

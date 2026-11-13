@@ -1,6 +1,6 @@
+import { Combobox } from '@sim/emcn/combobox'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import type {
   IntegrationCenterData,
   IntegrationResource,
@@ -121,7 +121,8 @@ export function ResourceAccessFields({ editor, data, resource }: ResourceAccessF
         ]}
       />
       {draft.scope === 'shared' && editable && (
-        <MultiSelect
+        <Combobox
+          multiple
           label='People with access'
           searchLabel='Find people'
           placeholder='Choose people'

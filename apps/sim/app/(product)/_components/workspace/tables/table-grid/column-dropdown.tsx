@@ -1,6 +1,6 @@
 'use client'
 
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
 import { type ColumnDefinition, LOCK_TOOLTIPS } from '@/app/(product)/_lib/data/tables'
 
@@ -44,7 +44,7 @@ export function ColumnDropdown({
     { id: 'enrichments', label: 'Enrichments', icon: 'sparkles', onSelect: onPickEnrichment },
   ]
   return (
-    <ActionMenu
+    <Menu
       label='New column'
       triggerSize='sm'
       triggerVariant={placement === 'toolbar' ? 'outline' : 'default'}

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { SIM_LINK_NAME_MAX_LENGTH } from '@sim/browser-extension-protocol'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import { createLogger } from '@sim/logger'
 import { SIM_DOCS_URL } from '@sim/utils/site'
 import { useQueryStates } from 'nuqs'

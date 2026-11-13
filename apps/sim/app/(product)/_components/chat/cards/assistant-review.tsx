@@ -2,7 +2,7 @@
 
 import { Fragment, type RefObject, useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { Input, TextArea } from '@sim/emcn/field/inputs'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
@@ -72,9 +72,9 @@ function ActionPreview({ account, fields, full = false }: ActionPreviewProps) {
         (full ? (
           <FieldValues fields={details} />
         ) : (
-          <Disclosure label='Details' variant='activity'>
+          <Collapsible label='Details' variant='activity'>
             <FieldValues fields={details} />
-          </Disclosure>
+          </Collapsible>
         ))}
     </>
   )

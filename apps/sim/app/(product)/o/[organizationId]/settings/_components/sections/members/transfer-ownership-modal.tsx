@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Modal } from '@sim/emcn/modal'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { InlineNotice } from '@sim/emcn/status'
 import { useOwnershipTransfer } from '@/app/(product)/_lib/data/members'
 import type { RosterModel } from '@/app/(product)/_lib/shared/members'
@@ -42,7 +42,7 @@ export function TransferOwnershipModal({
   )
   const hasCandidates = candidates.length > 0
   return (
-    <Modal
+    <Dialog
       title='Leave organization'
       open={open}
       onOpenChange={(next) => {
@@ -84,7 +84,7 @@ export function TransferOwnershipModal({
             />
           )}
           {transfer.portalError && <InlineNotice intent='danger' message={transfer.portalError} />}
-          <SearchableSelect
+          <Combobox
             label='New owner'
             searchLabel='Search members'
             placeholder='Select a member'
@@ -94,6 +94,6 @@ export function TransferOwnershipModal({
           />
         </>
       )}
-    </Modal>
+    </Dialog>
   )
 }

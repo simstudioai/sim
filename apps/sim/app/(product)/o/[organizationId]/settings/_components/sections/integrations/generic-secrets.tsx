@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import {
   type GenericSecretSource,
   type SecretSourceMode,
@@ -27,7 +27,7 @@ export function GenericSecretSourceModal({
   const [mode, setMode] = useState<SecretSourceMode>(source?.mode ?? 'organization')
   const setup = useGenericSecretSourceSetup(organizationId)
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -38,7 +38,7 @@ export function GenericSecretSourceModal({
       onConfirm={() => setup.save(source?.id ?? null, mode)}
     >
       <FieldFrame label='Mode'>
-        <SegmentedControl
+        <ToggleGroup
           label='Mode'
           value={mode}
           onSelect={setMode}
@@ -48,6 +48,6 @@ export function GenericSecretSourceModal({
           ]}
         />
       </FieldFrame>
-    </Modal>
+    </Dialog>
   )
 }

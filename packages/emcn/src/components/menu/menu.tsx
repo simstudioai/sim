@@ -13,13 +13,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ContextMenu } from '@base-ui/react/context-menu'
-import { Menu } from '@base-ui/react/menu'
+import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu'
+import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { Toolbar } from '@base-ui/react/toolbar'
 import Link from 'next/link'
 import { Button, type ButtonSize } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
-import { useClipboard } from '#emcn/components/feedback/use-clipboard'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
 import styles from '#emcn/components/menu/menu.module.css'
@@ -30,12 +29,10 @@ import { MenuSearchField } from '#emcn/components/search-field/menu-search-field
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 
 interface InlineSelection {
-  layout?: 'browser' | 'visibility'
   value?: string
   select: (value: string) => void
 }
 const InlineMenu = createContext<InlineSelection | null>(null)
-const BrowserRows = createContext(false)
 const SearchableMenu = createContext(false)
 const FloatingMenu = createContext<RefObject<HTMLDivElement | null> | null>(null)
 
@@ -64,11 +61,13 @@ export type MenuAction = {
 /** A function is called only once the menu opens, so a closed row builds none of its actions. */
 type MenuActions = readonly MenuAction[] | (() => readonly MenuAction[])
 
-interface ActionMenuProps {
+/** Rows the caller writes as `MenuItem`s, drawn open in place rather than behind a trigger. */
+interface InlineMenuProps {
   label: string
   defaultValue?: string
   children: ReactNode
   actions?: never
+  options?: never
 }
 
 interface TriggeredMenuProps {
@@ -91,9 +90,55 @@ interface TriggeredMenuProps {
   triggerText?: string
   children?: never
   defaultValue?: never
+  options?: never
 }
 
-export function ActionMenu(props: ActionMenuProps | TriggeredMenuProps) {
+interface Choice {
+  label: string
+  value: string
+  disabled?: boolean
+  disabledReason?: string
+}
+
+type ChoiceOption = string | Choice | { label: string; options: readonly Choice[] }
+
+/** One value picked from `options`, its label on the trigger, as a sort or a filter is (L127). */
+interface ChoiceMenuProps {
+  id?: string
+  label: string
+  options: readonly ChoiceOption[]
+  value?: string
+  defaultValue?: string
+  defaultOpen?: boolean
+  onValueChange?: (value: string) => void
+  disabled?: boolean
+  disabledReason?: string
+  /** `sm` beside an `sm` header or in a toolbar; default among default rows, such as a table's cells. */
+  triggerSize?: ButtonSize
+  actions?: never
+  children?: never
+}
+
+/**
+ * Base UI's Menu: `actions` behind a trigger, `options` for one value picked behind a trigger that
+ * shows it, or `MenuItem` children drawn open in place.
+ */
+export function Menu(props: InlineMenuProps | TriggeredMenuProps | ChoiceMenuProps) {
+  if (props.options)
+    return (
+      <ChoiceMenu
+        id={props.id}
+        label={props.label}
+        options={props.options}
+        value={props.value}
+        defaultValue={props.defaultValue}
+        defaultOpen={props.defaultOpen}
+        onValueChange={props.onValueChange}
+        disabled={props.disabled}
+        disabledReason={props.disabledReason}
+        triggerSize={props.triggerSize}
+      />
+    )
   if (props.actions)
     return (
       <TriggeredMenu
@@ -123,16 +168,16 @@ export function ActionMenu(props: ActionMenuProps | TriggeredMenuProps) {
 function actionRows(actions: readonly MenuAction[]): ReactNode {
   return actions.map((action) => (
     <Fragment key={action.id}>
-      {action.separatorBefore && <Menu.Separator className={styles.separator} />}
+      {action.separatorBefore && <BaseMenu.Separator className={styles.separator} />}
       {action.headingBefore && (
         <div className={popup.heading} role='presentation'>
           {action.headingBefore}
         </div>
       )}
       {action.children ? (
-        <SubmenuItem label={action.label} icon={action.icon}>
+        <MenuSubmenu label={action.label} icon={action.icon}>
           {actionRows(action.children)}
-        </SubmenuItem>
+        </MenuSubmenu>
       ) : (
         <MenuItem
           label={action.label}
@@ -174,7 +219,7 @@ function TriggeredMenu({
   const { trigger, container, opener } = usePopoverContainer()
   const empty = typeof actions !== 'function' && !actions.length && !search
   const control = icon ? (
-    <ButtonSlot.Provider value={{ render: <Menu.Trigger ref={trigger} /> }}>
+    <ButtonSlot.Provider value={{ render: <BaseMenu.Trigger ref={trigger} /> }}>
       <Button
         size={triggerSize}
         shape={triggerShape}
@@ -186,7 +231,7 @@ function TriggeredMenu({
   ) : (
     <ButtonSlot.Provider
       value={{
-        render: <Menu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />,
+        render: <BaseMenu.Trigger ref={trigger} aria-label={triggerText ? label : undefined} />,
       }}
     >
       <Button
@@ -199,7 +244,7 @@ function TriggeredMenu({
     </ButtonSlot.Provider>
   )
   const menu = (
-    <Menu.Root
+    <BaseMenu.Root
       modal={false}
       open={open}
       disabled={disabled}
@@ -215,60 +260,36 @@ function TriggeredMenu({
       ) : (
         control
       )}
-      <ActionMenuPopup
-        label={label}
-        container={container}
-        align={align}
-        searchLabel={search?.label}
-      >
+      <MenuPopup label={label} container={container} align={align} searchLabel={search?.label}>
         {heading && <div className={popup.heading}>{heading}</div>}
         <MenuActionRows actions={actions} />
-      </ActionMenuPopup>
-    </Menu.Root>
+      </MenuPopup>
+    </BaseMenu.Root>
   )
   if (!search) return menu
   return (
     <SearchableMenu.Provider value>
-      <Menu.FilterProvider
+      <BaseMenu.FilterProvider
         filter={null}
         autoHighlight
         value={search.value}
         onValueChange={search.onValueChange}
       >
         {menu}
-      </Menu.FilterProvider>
+      </BaseMenu.FilterProvider>
     </SearchableMenu.Provider>
   )
 }
 
-interface ContextActionMenuProps {
+interface PointerContextMenuProps {
   label: string
   actions: MenuActions
   onOpenChange?: (open: boolean) => void
   children: ReactNode
+  point?: never
 }
 
-/** The same rows as `ActionMenu`, opened at the pointer by a secondary click on `children`. */
-export function ContextActionMenu({
-  label,
-  actions,
-  onOpenChange,
-  children,
-}: ContextActionMenuProps) {
-  const { trigger, container } = usePopoverContainer()
-  return (
-    <ContextMenu.Root onOpenChange={(open) => onOpenChange?.(open)}>
-      <ContextMenu.Trigger ref={trigger} className={styles.contextTrigger}>
-        {children}
-      </ContextMenu.Trigger>
-      <ActionMenuPopup label={label} container={container}>
-        <MenuActionRows actions={actions} />
-      </ActionMenuPopup>
-    </ContextMenu.Root>
-  )
-}
-
-interface PointActionMenuProps {
+interface PointContextMenuProps {
   label: string
   actions: MenuActions
   /** The viewport point the rows open from, such as a secondary click the caller measured; `null` closes the menu. */
@@ -276,50 +297,62 @@ interface PointActionMenuProps {
   onClose: () => void
   /** Receives the open popup, for a caller that tells its own outside presses apart from the rows. */
   popupRef?: RefObject<HTMLDivElement | null>
+  children?: never
 }
 
 /**
- * The same rows as `ActionMenu`, opened at a point for a surface that decides its own secondary
- * click, such as a canvas or a spreadsheet cell. The rows hang from that point as a native context
- * menu's do, and place, flip and dismiss like every other menu.
+ * Base UI's ContextMenu: the same rows as `Menu`, opened by a secondary click on `children`, or at
+ * `point` for a surface that decides its own secondary click, such as a canvas or a spreadsheet cell.
  */
-export function PointActionMenu({
-  label,
-  actions,
-  point,
-  onClose,
-  popupRef,
-}: PointActionMenuProps) {
+export function ContextMenu(props: PointerContextMenuProps | PointContextMenuProps) {
   const { trigger, container } = usePopoverContainer()
-  const x = point?.x ?? 0
-  const y = point?.y ?? 0
+  const x = props.point?.x ?? 0
+  const y = props.point?.y ?? 0
   const anchor = useMemo(
     () => ({ getBoundingClientRect: () => DOMRect.fromRect({ x, y, width: 0, height: 0 }) }),
     [x, y]
   )
+  if (props.point === undefined) {
+    const { onOpenChange } = props
+    return (
+      <BaseContextMenu.Root onOpenChange={(open) => onOpenChange?.(open)}>
+        <BaseContextMenu.Trigger ref={trigger} className={styles.contextTrigger}>
+          {props.children}
+        </BaseContextMenu.Trigger>
+        <MenuPopup label={props.label} container={container}>
+          <MenuActionRows actions={props.actions} />
+        </MenuPopup>
+      </BaseContextMenu.Root>
+    )
+  }
+  const { onClose } = props
   return (
     <>
       <span ref={trigger} hidden />
-      <Menu.Root
+      <BaseMenu.Root
         modal={false}
-        open={point !== null}
+        open={props.point !== null}
         onOpenChange={(open) => {
           if (!open) onClose()
         }}
       >
-        <ActionMenuPopup label={label} container={container} anchor={anchor} popupRef={popupRef}>
-          <MenuActionRows actions={actions} />
-        </ActionMenuPopup>
-      </Menu.Root>
+        <MenuPopup
+          label={props.label}
+          container={container}
+          anchor={anchor}
+          popupRef={props.popupRef}
+        >
+          <MenuActionRows actions={props.actions} />
+        </MenuPopup>
+      </BaseMenu.Root>
     </>
   )
 }
 
-interface ActionMenuPopupProps {
+interface MenuPopupProps {
   label: string
   container: HTMLElement | null
   submenu?: boolean
-  browser?: boolean
   searchLabel?: string
   align?: 'start' | 'end'
   /** A point to open from in place of the trigger, which then adds no offset. */
@@ -334,27 +367,25 @@ function panelSpacing(panel: HTMLDivElement | null | undefined) {
   const style = getComputedStyle(panel)
   const gap = Number.parseFloat(style.paddingInlineStart)
   return {
-    gap: panel.dataset.menu === 'browser' ? gap * 2 : gap,
+    gap,
     edge: gap + Number.parseFloat(style.borderInlineStartWidth),
   }
 }
 
-export function ActionMenuPopup({
+function MenuPopup({
   label,
   container,
   submenu,
-  browser,
   searchLabel,
   align = 'start',
   anchor,
   popupRef,
   children,
-}: ActionMenuPopupProps) {
+}: MenuPopupProps) {
   const scrollEdges = useScrollEdges<HTMLDivElement>()
   const searchEdges = useScrollEdges<HTMLInputElement>('horizontal')
   const searchable = useContext(SearchableMenu)
   const parent = useContext(FloatingMenu)
-  const browserRows = useContext(BrowserRows) || Boolean(browser)
   const panel = useRef<HTMLDivElement>(null)
   const setPanel = useCallback(
     (node: HTMLDivElement | null) => {
@@ -366,8 +397,8 @@ export function ActionMenuPopup({
   if (!container) return null
   return (
     <FloatingMenu.Provider value={panel}>
-      <Menu.Portal container={container}>
-        <Menu.Positioner
+      <BaseMenu.Portal container={container}>
+        <BaseMenu.Positioner
           className={popup.positioner}
           anchor={anchor}
           side={submenu ? 'inline-end' : searchable ? 'top' : 'bottom'}
@@ -380,60 +411,55 @@ export function ActionMenuPopup({
                 }
               : anchor
                 ? 0
-                : browserRows
-                  ? 8
-                  : 4
+                : 4
           }
           alignOffset={submenu ? () => -panelSpacing(parent?.current).edge : 0}
           collisionPadding={8}
         >
-          <Menu.Popup
+          <BaseMenu.Popup
             ref={setPanel}
-            data-menu={browserRows ? (submenu ? 'zoom' : 'browser') : undefined}
             data-searchable={searchable || undefined}
             aria-label={searchLabel ? label : undefined}
             className={styles.menu}
             data-material='floating'
             data-elevation='menu'
           >
-            <BrowserRows.Provider value={browserRows}>
-              {searchLabel && (
-                <>
-                  <MenuSearchField
-                    input={
-                      <Menu.Input
-                        ref={searchEdges}
-                        aria-label={searchLabel}
-                        placeholder={searchLabel}
-                      />
-                    }
-                  />
-                  <Menu.Empty className={popup.heading}>No matches</Menu.Empty>
-                </>
-              )}
-              <Menu.List ref={scrollEdges} className={popup.list} aria-label={label}>
-                {children}
-              </Menu.List>
-            </BrowserRows.Provider>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+            {searchLabel && (
+              <>
+                <MenuSearchField
+                  input={
+                    <BaseMenu.Input
+                      ref={searchEdges}
+                      aria-label={searchLabel}
+                      placeholder={searchLabel}
+                    />
+                  }
+                />
+                <BaseMenu.Empty className={popup.heading}>No matches</BaseMenu.Empty>
+              </>
+            )}
+            <BaseMenu.List ref={scrollEdges} className={popup.list} aria-label={label}>
+              {children}
+            </BaseMenu.List>
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
     </FloatingMenu.Provider>
   )
 }
 
-interface SubmenuItemProps {
+interface MenuSubmenuProps {
   label: string
   icon?: IconName
   children: ReactNode
 }
 
 /** A group row: its only right-side mark is the chevron that opens it (docs/platform-brief.md L297). */
-export function SubmenuItem({ label, icon, children }: SubmenuItemProps) {
+function MenuSubmenu({ label, icon, children }: MenuSubmenuProps) {
   const { trigger, container } = usePopoverContainer()
   return (
-    <Menu.SubmenuRoot>
-      <Menu.SubmenuTrigger
+    <BaseMenu.SubmenuRoot>
+      <BaseMenu.SubmenuTrigger
         ref={trigger}
         render={<button type='button' />}
         nativeButton
@@ -445,11 +471,11 @@ export function SubmenuItem({ label, icon, children }: SubmenuItemProps) {
         <span className={styles.trailing}>
           <Icon name='I032' />
         </span>
-      </Menu.SubmenuTrigger>
-      <ActionMenuPopup label={label} container={container} submenu>
+      </BaseMenu.SubmenuTrigger>
+      <MenuPopup label={label} container={container} submenu>
         {children}
-      </ActionMenuPopup>
-    </Menu.SubmenuRoot>
+      </MenuPopup>
+    </BaseMenu.SubmenuRoot>
   )
 }
 
@@ -457,10 +483,9 @@ interface MenuSurfaceProps {
   label: string
   children: ReactNode
   defaultValue?: string
-  layout?: InlineSelection['layout']
 }
 
-function MenuSurface({ label, children, defaultValue, layout }: MenuSurfaceProps) {
+function MenuSurface({ label, children, defaultValue }: MenuSurfaceProps) {
   const [value, select] = useState(defaultValue)
   const [navigating, setNavigating] = useState(false)
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
@@ -489,13 +514,12 @@ function MenuSurface({ label, children, defaultValue, layout }: MenuSurfaceProps
     next.focus()
   }
   return (
-    <InlineMenu.Provider value={{ value, select, layout }}>
+    <InlineMenu.Provider value={{ value, select }}>
       <Toolbar.Root
         orientation='vertical'
         role='menu'
         aria-label={label}
         className={styles.menu}
-        data-menu={layout}
         data-navigating={navigating || undefined}
         data-material='floating'
         data-elevation='menu'
@@ -555,18 +579,18 @@ export function MenuItem({
   if (floating) {
     if (href !== undefined)
       return (
-        <Menu.LinkItem
+        <BaseMenu.LinkItem
           render={<Link href={href} />}
           className={styles.menuItem}
           label={label}
           closeOnClick
         >
           {content}
-        </Menu.LinkItem>
+        </BaseMenu.LinkItem>
       )
     if (checked !== undefined)
       return explain(
-        <Menu.CheckboxItem
+        <BaseMenu.CheckboxItem
           checked={checked}
           disabled={disabled}
           onClick={onSelect}
@@ -574,14 +598,14 @@ export function MenuItem({
           className={styles.menuItem}
         >
           {content}
-          <Menu.CheckboxItemIndicator className={popup.indicator}>
+          <BaseMenu.CheckboxItemIndicator className={popup.indicator}>
             <Icon name='I072' />
-          </Menu.CheckboxItemIndicator>
-        </Menu.CheckboxItem>
+          </BaseMenu.CheckboxItemIndicator>
+        </BaseMenu.CheckboxItem>
       )
     if (choice)
       return explain(
-        <Menu.RadioItem
+        <BaseMenu.RadioItem
           disabled={disabled}
           value={value ?? label}
           onClick={onSelect}
@@ -591,13 +615,13 @@ export function MenuItem({
           data-option={value !== undefined || undefined}
         >
           {content}
-          <Menu.RadioItemIndicator className={popup.indicator}>
+          <BaseMenu.RadioItemIndicator className={popup.indicator}>
             <Icon name='I072' />
-          </Menu.RadioItemIndicator>
-        </Menu.RadioItem>
+          </BaseMenu.RadioItemIndicator>
+        </BaseMenu.RadioItem>
       )
     return explain(
-      <Menu.Item
+      <BaseMenu.Item
         data-destructive-quiet={destructive || undefined}
         data-accent={accent || undefined}
         disabled={disabled}
@@ -606,7 +630,7 @@ export function MenuItem({
         onClick={onSelect}
       >
         {content}
-      </Menu.Item>
+      </BaseMenu.Item>
     )
   }
   function choose() {
@@ -650,95 +674,96 @@ export function MenuItem({
   )
 }
 
-type BrowserAction = 'find' | 'zoom' | 'downloads'
-
-interface BrowserActionsMenuProps {
-  address?: string
-  zoomPercent?: number
-  onZoom?: (percent: number) => void
-  onAction?: (action: BrowserAction) => void
-}
-
-export function BrowserActionsMenu({
-  address,
-  zoomPercent = 100,
-  onAction,
-  onZoom,
-}: BrowserActionsMenuProps) {
-  const { copied, copy } = useClipboard()
+function ChoiceMenu({
+  id,
+  label,
+  options,
+  value: controlledValue,
+  defaultValue,
+  defaultOpen = false,
+  onValueChange,
+  disabled,
+  disabledReason,
+  triggerSize = 'sm',
+}: ChoiceMenuProps) {
+  const [localValue, setLocalValue] = useState(defaultValue)
+  const selection = controlledValue ?? localValue
+  const choices = options.flatMap((option) =>
+    typeof option === 'string'
+      ? [{ label: option, value: option }]
+      : 'options' in option
+        ? option.options
+        : [option]
+  )
+  const selected = choices.find((choice) => choice.value === selection) ?? choices[0]
   const { trigger, container } = usePopoverContainer()
-  const rows = (
-    <>
-      <MenuItem
-        icon={copied ? 'I072' : 'I006'}
-        label={copied ? 'Copied' : 'Copy link'}
-        disabled={!address}
-        onSelect={() => address && void copy(address)}
-      />
-      <MenuItem icon='I030' label='Open in default browser' disabled />
-      <MenuItem icon='I089' label='Find on page' onSelect={() => onAction?.('find')} />
-      {onZoom ? (
-        <SubmenuItem label={`Zoom ${zoomPercent}%`} icon='I089'>
-          <Menu.RadioGroup
-            value={String(zoomPercent)}
-            onValueChange={(value) => onZoom(Number(value))}
-          >
-            {[75, 100, 125, 150, 200].map((percent) => (
-              <MenuItem key={percent} value={String(percent)} label={`${percent}%`} />
-            ))}
-          </Menu.RadioGroup>
-        </SubmenuItem>
-      ) : (
-        <MenuItem icon='I089' label={`Zoom ${zoomPercent}%`} onSelect={() => onAction?.('zoom')} />
-      )}
-      <hr className={styles.separator} />
-      <MenuItem icon='I049' label='Downloads' onSelect={() => onAction?.('downloads')} />
-    </>
-  )
-  if (!onZoom)
-    return (
-      <MenuSurface label='Browser actions' layout='browser'>
-        {rows}
-      </MenuSurface>
-    )
-  return (
-    <Menu.Root modal={false}>
-      <ButtonSlot.Provider value={{ render: <Menu.Trigger ref={trigger} /> }}>
-        <Button label='Browser actions' iconLeft='I108' />
-      </ButtonSlot.Provider>
-      <ActionMenuPopup label='Browser actions' container={container} align='end' browser>
-        {rows}
-      </ActionMenuPopup>
-    </Menu.Root>
-  )
-}
-
-interface VisibilityMenuProps {
-  label: string
-  options: readonly { id: string; label: string; visible: boolean }[]
-  onChange?: (id: string, visible: boolean) => void
-}
-
-/** @public check-platform-design requires every catalog evidence owner to be an exported component. */
-export function VisibilityMenu({ label, options, onChange }: VisibilityMenuProps) {
-  const [choices, setChoices] = useState<Readonly<Record<string, boolean>>>({})
-  return (
-    <MenuSurface label={label} layout='visibility'>
-      <div className={popup.heading}>{label}</div>
-      {options.map((option) => {
-        const checked = choices[option.id] ?? option.visible
-        return (
-          <MenuItem
-            key={option.id}
-            label={option.label}
-            checked={checked}
-            onSelect={() => {
-              setChoices((current) => ({ ...current, [option.id]: !checked }))
-              onChange?.(option.id, !checked)
-            }}
+  function change(next: string) {
+    if (controlledValue === undefined) setLocalValue(next)
+    onValueChange?.(next)
+  }
+  const control = (
+    <ButtonSlot.Provider
+      value={{
+        render: (
+          <BaseMenu.Trigger
+            id={id}
+            ref={trigger}
+            aria-label={selected ? `${label}: ${selected.label}` : label}
           />
-        )
-      })}
-    </MenuSurface>
+        ),
+      }}
+    >
+      <Button disabled={disabled || !choices.length} size={triggerSize}>
+        {selected?.label || label}
+      </Button>
+    </ButtonSlot.Provider>
+  )
+  return (
+    <BaseMenu.Root
+      modal={false}
+      disabled={disabled}
+      defaultOpen={defaultOpen && choices.length > 0 && !disabled}
+    >
+      {disabled && disabledReason ? (
+        <Tooltip label={disabledReason} disabledControl>
+          {control}
+        </Tooltip>
+      ) : (
+        control
+      )}
+      <MenuPopup label={label} container={container} align='end'>
+        <BaseMenu.RadioGroup value={selected?.value} onValueChange={change}>
+          {options.map((option) => {
+            if (typeof option === 'string')
+              return <MenuItem key={option} label={option} value={option} />
+            if ('options' in option)
+              return (
+                <MenuSubmenu key={option.label} label={option.label}>
+                  <BaseMenu.RadioGroup value={selected?.value} onValueChange={change}>
+                    {option.options.map((choice) => (
+                      <MenuItem
+                        key={choice.value}
+                        label={choice.label}
+                        value={choice.value}
+                        disabled={choice.disabled}
+                        disabledReason={choice.disabledReason}
+                      />
+                    ))}
+                  </BaseMenu.RadioGroup>
+                </MenuSubmenu>
+              )
+            return (
+              <MenuItem
+                key={option.value}
+                label={option.label}
+                value={option.value}
+                disabled={option.disabled}
+                disabledReason={option.disabledReason}
+              />
+            )
+          })}
+        </BaseMenu.RadioGroup>
+      </MenuPopup>
+    </BaseMenu.Root>
   )
 }

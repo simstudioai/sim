@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -116,7 +116,7 @@ export function ForkWorkspaceModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -172,6 +172,6 @@ export function ForkWorkspaceModal({
       {data && data.deployedWorkflowCount === 0 && (
         <InlineNotice message='No deployed workflows to copy — your fork will start with a blank workflow.' />
       )}
-    </Modal>
+    </Dialog>
   )
 }

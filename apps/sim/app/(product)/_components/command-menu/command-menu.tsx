@@ -1,7 +1,7 @@
 'use client'
 
 import { CommandPalette } from '@sim/emcn/command-palette'
-import { OverlayDialog } from '@sim/emcn/modal/overlay-dialog'
+import { DialogPopup } from '@sim/emcn/dialog/popup'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { useRegisteredPageCommands } from '@/app/(product)/_components/command-menu/page-commands'
 import { platformDestinations } from '@/app/(product)/_components/destinations'
@@ -33,7 +33,7 @@ export function CommandMenu({
   const scope = useSurfaceScope()
   const pageCommands = useRegisteredPageCommands()
   return (
-    <OverlayDialog label='Search' presentation='command' open={open} onClose={onClose}>
+    <DialogPopup label='Search' presentation='command' open={open} onClose={onClose}>
       <CommandPalette
         label='Search the platform'
         onSelect={(value) => {
@@ -72,6 +72,6 @@ export function CommandMenu({
           },
         ]}
       />
-    </OverlayDialog>
+    </DialogPopup>
   )
 }

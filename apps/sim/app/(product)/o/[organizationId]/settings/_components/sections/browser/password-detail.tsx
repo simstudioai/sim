@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { toast } from '@/lib/toast/sink'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type BrowserCredential,
   getDesktopBridge,
@@ -171,7 +174,7 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
         title='Delete password'

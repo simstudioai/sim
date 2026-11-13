@@ -3,12 +3,12 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame } from '@sim/emcn/field'
 import { TextArea } from '@sim/emcn/field/inputs'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { Menu } from '@sim/emcn/menu'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { MessageTime } from '@/app/(product)/_components/chat/message/message-time'
 import { useChatHandlers } from '@/app/(product)/_components/session/chat-runtime'
@@ -29,7 +29,7 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
     <>
       <div className={styles.responseActions}>
         <CopyButton label='Copy response' text={text} />
-        <ActionMenu
+        <Menu
           icon={rating ? (rating === 'Good response' ? 'I017' : 'I008') : 'I069'}
           label='Rate response'
           triggerSize='sm'
@@ -50,7 +50,7 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
         )}
         {sentAt !== undefined && <MessageTime sentAt={sentAt} />}
       </div>
-      <Modal
+      <Dialog
         variant='feedback'
         open={feedback !== null}
         onOpenChange={(open) => {
@@ -77,7 +77,7 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
         {feedback && (
           <>
             <FieldFrame label='Response quality'>
-              <SegmentedControl
+              <ToggleGroup
                 label='Response quality'
                 defaultValue={feedback}
                 options={[
@@ -100,7 +100,7 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
             {turn.requestId && <CopyField label='Request ID' value={turn.requestId} />}
           </>
         )}
-      </Modal>
+      </Dialog>
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { ModalFooter, ModalHeader } from '@sim/emcn/modal/parts'
+import { DialogFooter, DialogHeader } from '@sim/emcn/dialog/parts'
 import { createRoot } from 'react-dom/client'
 import { initializeShellPage, mountShellSurface, shellWindow } from '@/renderer/shell'
 import type { ShellDialogConfiguration, ShellWindowApi } from '@/shared/shell'
@@ -47,7 +47,7 @@ function ShellDialog({ host, configuration }: ShellDialogProps) {
       }}
     >
       <div data-window-drag=''>
-        <ModalHeader title={title} titleId='dialog-title' onClose={cancel} />
+        <DialogHeader title={title} titleId='dialog-title' onClose={cancel} />
       </div>
       {text ? (
         <p
@@ -58,7 +58,7 @@ function ShellDialog({ host, configuration }: ShellDialogProps) {
           {text}
         </p>
       ) : null}
-      <ModalFooter
+      <DialogFooter
         cancelLabel={buttons[cancelId]}
         onPrevious={cancel}
         confirmLabel={primaryId === cancelId ? undefined : buttons[primaryId]}

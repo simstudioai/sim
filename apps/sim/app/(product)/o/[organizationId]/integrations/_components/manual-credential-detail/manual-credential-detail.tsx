@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import type {
   IntegrationCenterData,
   IntegrationResource,
@@ -78,7 +78,7 @@ export function ManualCredentialDetail({
         }
       />
       {action === 'replace' && (
-        <Modal
+        <Dialog
           open
           title={`Replace ${resource.name}`}
           confirmLabel='Save value'
@@ -91,10 +91,10 @@ export function ManualCredentialDetail({
           }}
         >
           <ManualSecretFields type={resource.credentialType} replacing />
-        </Modal>
+        </Dialog>
       )}
       {action === 'delete' && (
-        <ConfirmDialog
+        <AlertDialog
           target={action === 'delete'}
           onClose={() => setAction(null)}
           title={`Delete ${resource.name}`}

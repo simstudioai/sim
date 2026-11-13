@@ -1,8 +1,8 @@
 'use client'
 
-import { Button } from '#emcn/components/button/button'
-import styles from '#emcn/components/settings-section/settings-section.module.css'
-import { Tooltip } from '#emcn/components/tooltip/tooltip'
+import { Button } from '@sim/emcn/button'
+import { Tooltip } from '@sim/emcn/tooltip'
+import styles from '@/app/(product)/_components/settings-parts/settings-section.module.css'
 
 interface SaveActionsProps {
   dirty: boolean

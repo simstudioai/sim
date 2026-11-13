@@ -1,11 +1,11 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { InlineNotice } from '@sim/emcn/status'
 import { useActivationDelay, type useBrowserPanel } from '@/app/(product)/_lib/data/browser-panel'
 import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
@@ -43,7 +43,7 @@ interface PageDialogModalProps {
 export function PageDialogModal({ dialog, onAnswer }: PageDialogModalProps) {
   const answer = useAnswerOnce(dialog.requestId, onAnswer)
   return (
-    <Modal
+    <Dialog
       variant='confirm'
       open
       onOpenChange={(open) => {
@@ -65,7 +65,7 @@ interface PermissionModalProps {
 /** A page asking for a device or another website, which the reader allows or blocks. */
 export function PermissionModal({ permission }: PermissionModalProps) {
   return (
-    <Modal
+    <Dialog
       variant='confirm'
       open
       onOpenChange={(open) => {
@@ -91,7 +91,7 @@ function HttpAuthPrompt({ prompt, respond }: PromptModalProps<'http-auth'>) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) respond({ allowed: false })
@@ -121,7 +121,7 @@ function HttpAuthPrompt({ prompt, respond }: PromptModalProps<'http-auth'>) {
         maxLength={1024}
         error={prompt.retry ? 'Incorrect username or password.' : undefined}
       />
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -154,7 +154,7 @@ function ChoicePrompt({
   const armed = useActivationDelay(true)
   const [choiceId, setChoiceId] = useState('')
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onCancel()
@@ -192,7 +192,7 @@ function ChoicePrompt({
           onValueChange={setChoiceId}
         />
       </div>
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -241,7 +241,7 @@ function ExternalAppPrompt({ prompt, respond }: PromptModalProps<'external-app'>
   const armed = useActivationDelay(true)
   const [alwaysAllow, setAlwaysAllow] = useState(false)
   return (
-    <ConfirmDialog
+    <AlertDialog
       target={prompt}
       onClose={() => respond({ allowed: false })}
       safe
@@ -265,7 +265,7 @@ function ExternalAppPrompt({ prompt, respond }: PromptModalProps<'external-app'>
           onCheckedChange={setAlwaysAllow}
         />
       )}
-    </ConfirmDialog>
+    </AlertDialog>
   )
 }
 

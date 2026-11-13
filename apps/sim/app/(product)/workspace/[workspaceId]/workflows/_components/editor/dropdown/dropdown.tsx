@@ -1,9 +1,8 @@
 'use client'
 
 import { type ComponentType, memo, type ReactNode, useCallback, useEffect, useMemo } from 'react'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
+import { Combobox } from '@sim/emcn/combobox'
+import { Select } from '@sim/emcn/select'
 import {
   getBlock,
   type SubBlockConfig,
@@ -343,7 +342,8 @@ export const Dropdown = memo(function Dropdown({
   let control: ReactNode
   if (multiValues) {
     control = (
-      <MultiSelect
+      <Combobox
+        multiple
         label={label}
         labelHidden
         options={listedChoices.map((choice) => ({
@@ -373,7 +373,7 @@ export const Dropdown = memo(function Dropdown({
     const isSearchable = searchable || (isOperation && choices.length > SEARCHABLE_OPERATION_COUNT)
     if (isSearchable || fetched.isDynamic || hasIcons) {
       control = (
-        <SearchableSelect
+        <Combobox
           label={label}
           labelHidden
           options={listedChoices.map((choice) => ({

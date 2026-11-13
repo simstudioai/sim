@@ -1,8 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import {
   type SelectorKey,
   useConnectorSelector,
@@ -88,7 +87,8 @@ export function ConnectorSelectorField({
       field.allowSelectAll &&
       (selector.options.length > 0 || selector.hasMore || selector.allSelected)
     return (
-      <MultiSelect
+      <Combobox
+        multiple
         label={label}
         options={visible.map((option) => ({ value: option.value, label: option.label }))}
         value={values}
@@ -125,7 +125,7 @@ export function ConnectorSelectorField({
   }
 
   return (
-    <SearchableSelect
+    <Combobox
       label={label}
       options={visible.map((option) => ({ value: option.value, label: option.label }))}
       value={selector.singleValue || null}

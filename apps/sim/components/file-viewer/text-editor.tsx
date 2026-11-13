@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react'
 import type { OnMount } from '@monaco-editor/react'
-import { ContextActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import type { editor as MonacoEditorTypes } from 'monaco-editor'
 import dynamic from 'next/dynamic'
@@ -618,7 +618,7 @@ export function TextEditor({
             data-paste-projects-text-result='true'
             onPasteCapture={handlePasteCapture}
           >
-            <ContextActionMenu label='Editor' actions={contextActions}>
+            <ContextMenu label='Editor' actions={contextActions}>
               <div className={styles.monaco}>
                 <MonacoEditorView
                   key={file.id}
@@ -629,7 +629,7 @@ export function TextEditor({
                   onMount={handleEditorMount}
                 />
               </div>
-            </ContextActionMenu>
+            </ContextMenu>
           </div>
         )}
         {showEditor && showPreview && (

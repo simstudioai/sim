@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo } from 'react'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   useFolders,
   useUpdateForkSyncDefault,
@@ -83,7 +83,7 @@ export function ForkSyncDefaultRow({ workspaceId, excludeNewWorkflows }: ForkSyn
       label='Sync new workflows by default'
       description='Applies to every workspace in this fork lineage'
     >
-      <SegmentedControl
+      <ToggleGroup
         label='Sync new workflows by default'
         value={excludeNewWorkflows ? 'exclude' : 'sync'}
         options={[

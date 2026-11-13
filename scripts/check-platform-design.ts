@@ -753,24 +753,20 @@ function componentName(node: ElementTag) {
 function checkDialog(node: ElementTag, location: (node: ts.Node) => string) {
   const name = componentName(node)
   const reject = (part: ts.Node) =>
-    report(
-      'dialog-owner',
-      location(part),
-      'Use Modal or MultiStepModal for form titles, actions and cancellation'
-    )
-  if (name === 'ModalHeader' || name === 'ModalFooter') return reject(node)
+    report('dialog-owner', location(part), 'Use Dialog for form titles, actions and cancellation')
+  if (name === 'DialogHeader' || name === 'DialogFooter') return reject(node)
   const role = jsxValue(jsxAttribute(node, 'role')?.initializer)
-  const formModal = name === 'Modal' || name === 'MultiStepModal'
+  const formModal = name === 'Dialog'
   if (
     !formModal &&
     name !== 'dialog' &&
-    name !== 'OverlayDialog' &&
+    name !== 'DialogPopup' &&
     role !== 'dialog' &&
     role !== 'alertdialog'
   )
     return
   const title = jsxValue(jsxAttribute(node, 'title')?.initializer)
-  if (name === 'OverlayDialog') {
+  if (name === 'DialogPopup') {
     const presentation = jsxAttribute(node, 'presentation')
     const command = jsxValue(presentation?.initializer) === 'command'
     if ((presentation && !command) || jsxAttribute(node, 'onSubmit')) reject(node)
@@ -803,7 +799,7 @@ function checkDialog(node: ElementTag, location: (node: ts.Node) => string) {
   }
   if (ts.isJsxOpeningElement(node)) node.parent.children.forEach(inspect)
   const steps = jsxAttribute(node, 'steps')?.initializer
-  if (name === 'MultiStepModal' && steps) inspect(steps)
+  if (formModal && steps) inspect(steps)
 }
 
 const svgOwners = new Map<string, readonly string[]>([
@@ -1165,7 +1161,7 @@ function checkJs(file: string, content: string) {
         report(
           'confirm-owner',
           location(node),
-          'Ask through ConfirmDialog, which owns the pending label, closes on success and shows a failure'
+          'Ask through AlertDialog, which owns the pending label, closes on success and shows a failure'
         )
       if (isHandBack(node) && file !== BACK_OWNER && !grants('BACK_OWNERS', file))
         report(
@@ -1195,11 +1191,7 @@ function checkJs(file: string, content: string) {
       }
       const role = handRole(node)
       if ((role === 'tab' || role === 'tablist') && !grants('TAB_OWNERS', file))
-        report(
-          'tab-owner',
-          location(node),
-          `Use ContentTabs, which owns role=${role} and arrow keys`
-        )
+        report('tab-owner', location(node), `Use Tabs, which owns role=${role} and arrow keys`)
       if (role === 'alert' && !grants('ALERT_OWNERS', file))
         report(
           'alert-owner',

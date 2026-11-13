@@ -1,9 +1,9 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice } from '@sim/emcn/status'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { useSlackMemberSetup } from '@/app/(product)/_lib/data/slack-member-setup'
@@ -38,7 +38,7 @@ export function SlackMemberSetup({
 
   return (
     <>
-      <Modal
+      <Dialog
         open
         onOpenChange={setup.handleOpenChange}
         title='Set up Slack app'
@@ -80,7 +80,7 @@ export function SlackMemberSetup({
         ) : (
           <>
             {setup.appOptions.length > 1 ? (
-              <SearchableSelect
+              <Combobox
                 label='Sim Search app'
                 searchLabel='Search Slack workspaces'
                 placeholder='Select the Slack workspace'
@@ -110,7 +110,7 @@ export function SlackMemberSetup({
             )}
           </>
         )}
-      </Modal>
+      </Dialog>
       {appSetup && (
         <LiveSlackSetup
           key={appSetup.target.previous?.id ?? 'new'}

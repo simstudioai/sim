@@ -38,23 +38,15 @@ const CODE_FIRST_VARIANTS: ReasonedAllowlist = {
     "The sidebar's small section header (docs/platform-brief.md L135); the brief defines it, Paper has no key",
   'Section.size=default':
     'A page or Recents section header in body text (docs/platform-brief.md L421, L427); the brief defines it, Paper has no key',
-  'ChoiceMenu.size=sm':
-    "A compact choice beside an sm header, such as Home's activity period; the brief's sm buttons (L137), Paper has no key",
-  'ChoiceMenu.size=default':
-    "A choice among default rows: a control bar or a table's role cell (docs/platform-brief.md L463); Paper has no key",
   'SearchField.variant=quiet':
     'The borderless toolbar search with its focus underline; a frozen EMCN variant its design owner keeps without a Paper key',
   'TextArea.defaultSize=regular':
     'The 76px default textarea; a frozen EMCN variant its design owner keeps without a Paper key',
   'TextArea.defaultSize=large':
     'The 240px skill instruction editor; a frozen EMCN variant its design owner keeps without a Paper key',
-  'MultiSelect.variant=field':
+  'Combobox.variant=field':
     'The labelled form picker; a frozen EMCN variant its design owner keeps without a Paper key',
-  'MultiSelect.variant=text':
-    'The compact toolbar text trigger; a frozen EMCN variant its design owner keeps without a Paper key',
-  'SearchableSelect.variant=field':
-    'The labelled form picker; a frozen EMCN variant its design owner keeps without a Paper key',
-  'SearchableSelect.variant=text':
+  'Combobox.variant=text':
     'The compact toolbar text trigger; a frozen EMCN variant its design owner keeps without a Paper key',
   'DatePopover.variant=field':
     'The labelled form picker; a frozen EMCN variant its design owner keeps without a Paper key',
@@ -1064,26 +1056,26 @@ const EMCN_CONSUMER_OVERRIDES: ReasonedAllowlist = {
 }
 
 /**
- * Views that ask with a hand-built confirm `Modal` (`confirm-owner`). `ConfirmDialog` has no cancel
- * label, so only a question whose refusal is its own answer, named by the page, keeps the Modal.
+ * Views that ask with a hand-built confirm `Dialog` (`confirm-owner`). `AlertDialog` has no cancel
+ * label, so only a question whose refusal is its own answer, named by the page, keeps the Dialog.
  */
 const CONFIRM_OWNERS: ReasonedAllowlist = {
   [`${PRODUCT_ROUTES}_components/chat/panel/browser-session/page-prompts.tsx`]:
-    "A page's leave and permission prompts answer Stay or Block, which ConfirmDialog's Cancel cannot say",
+    "A page's leave and permission prompts answer Stay or Block, which AlertDialog's Cancel cannot say",
 }
 
 /** Views with a hand-built back button (`back-owner`), each held for its design owner. */
 const BACK_OWNERS: ReasonedAllowlist = {}
 
 /**
- * Views with hand-built tabs (`tab-owner`). `ContentTabs` unmounts a hidden panel and lays out its
+ * Views with hand-built tabs (`tab-owner`). `Tabs` unmounts a hidden panel and lays out its
  * own header, and EMCN is frozen, so a tab set it cannot express keeps its roles here.
  */
 const TAB_OWNERS: ReasonedAllowlist = {
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/right-panel/right-panel.tsx`]:
-    'Toolbar, Editor and Variables stay mounted while hidden, as legacy keeps their state; ContentTabs unmounts them',
+    'Toolbar, Editor and Variables stay mounted while hidden, as legacy keeps their state; Tabs unmounts them',
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/terminal/output-panel/output-panel.tsx`]:
-    'Output and Input switch one shared viewer from a header that expands the panel; ContentTabs owns separate panels and its header',
+    'Output and Input switch one shared viewer from a header that expands the panel; Tabs owns separate panels and its header',
 }
 
 /** Views with a hand-built `role='alert'` (`alert-owner`), where no EMCN owner fits the message. */

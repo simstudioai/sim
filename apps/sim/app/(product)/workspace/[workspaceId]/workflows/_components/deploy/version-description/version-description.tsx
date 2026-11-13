@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import {
   useGenerateVersionDescription,
   useUpdateDeploymentVersion,
@@ -73,7 +73,7 @@ export function VersionDescription({
 
   return (
     <>
-      <Modal
+      <Dialog
         open
         onOpenChange={(next) => {
           if (next) return
@@ -116,8 +116,8 @@ export function VersionDescription({
               : generateError
           }
         />
-      </Modal>
-      <ConfirmDialog
+      </Dialog>
+      <AlertDialog
         target={confirmingDiscard}
         onClose={() => setConfirmingDiscard(false)}
         title='Unsaved changes'

@@ -1,17 +1,20 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Combobox } from '@sim/emcn/combobox'
+import { Menu } from '@sim/emcn/menu'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   automaticMatchWouldRemain,
   buildScimMappingBody,
@@ -94,7 +97,7 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
           }}
         />
         {targetKind !== 'org_role' && (
-          <SearchableSelect
+          <Combobox
             label={targetKind === 'workspace' ? 'Workspace' : 'Permission group'}
             labelHidden
             searchLabel={targetKind === 'workspace' ? 'Search workspaces' : 'Search groups'}
@@ -226,7 +229,7 @@ export function GroupMappings({
                   label={target}
                   description={mapping.source === 'automatic' ? 'Automatic' : undefined}
                 >
-                  <ActionMenu
+                  <Menu
                     label={`${target} actions`}
                     icon='I108'
                     actions={[
@@ -269,7 +272,7 @@ export function GroupMappings({
           </div>
         )
       })}
-      <ConfirmDialog
+      <AlertDialog
         target={pendingRemove}
         onClose={() => setPendingRemoveId(null)}
         title={`Remove mapping to ${pendingRemove ? describeScimMapping(pendingRemove, names) : 'target'}`}

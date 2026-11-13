@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
-import { Modal } from '@sim/emcn/modal'
 import {
   KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH,
   type KnowledgeBaseData,
@@ -35,7 +35,7 @@ export function EditBaseModal({ base, onClose }: EditBaseModalProps) {
   const config = base?.chunkingConfig
   const dirty = Boolean(base) && (name !== base?.name || description !== (base?.description ?? ''))
   return (
-    <Modal
+    <Dialog
       open={base !== null}
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -86,6 +86,6 @@ export function EditBaseModal({ base, onClose }: EditBaseModalProps) {
           {`Max size ${config.maxSize.toLocaleString(LOCALE)} tokens · Min size ${config.minSize.toLocaleString(LOCALE)} characters · Overlap ${config.overlap.toLocaleString(LOCALE)} tokens`}
         </DetailsField>
       )}
-    </Modal>
+    </Dialog>
   )
 }

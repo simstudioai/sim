@@ -1,12 +1,15 @@
 'use client'
 
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type AccessRequestTarget,
   type EditorBlock,

@@ -2,9 +2,9 @@
 
 import { useEffect } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { TextAreaField, TextField } from '@sim/emcn/field'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { InlineNotice } from '@sim/emcn/status'
 import {
   useWorkflowMcpTools,
@@ -111,7 +111,8 @@ export function McpTab({
         onChange={tool.setParameterDescription}
         hint='Descriptions default to your Start block inputs; edit to override for this tool.'
       />
-      <MultiSelect
+      <Combobox
+        multiple
         label='Servers'
         options={tool.servers.map((server) => ({ value: server.id, label: server.name }))}
         value={tool.selectedServerIds}

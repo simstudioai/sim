@@ -1,5 +1,4 @@
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import type { CredentialAccessView } from '@/app/(product)/_lib/integrations/credential-navigation'
 import styles from '@/app/(product)/o/[organizationId]/integrations/_components/credential-access/credential-access.module.css'
@@ -36,9 +35,9 @@ export function CredentialAccessControls({
 }: CredentialAccessControlsProps) {
   return (
     <div className={styles.tools}>
-      <ChoiceMenu
+      <Menu
         label='Role filter'
-        size='default'
+        triggerSize='default'
         value={view.accessRole}
         options={[
           { value: 'all', label: 'All roles' },
@@ -58,7 +57,7 @@ export function CredentialAccessControls({
             onRoleChange(value)
         }}
       />
-      <ActionMenu
+      <Menu
         label='Sort people'
         icon='I050'
         triggerSize='default'

@@ -3,10 +3,13 @@
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { useQueryState } from 'nuqs'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
 import { credentialGroupTabParser } from '@/app/(product)/_lib/data/credential-group-people'
 import type {
@@ -65,7 +68,7 @@ export function CredentialGroups({
     )
   return (
     <SectionStack>
-      <SegmentedControl
+      <ToggleGroup
         label='Credential groups views'
         options={VIEWS}
         value={tab}

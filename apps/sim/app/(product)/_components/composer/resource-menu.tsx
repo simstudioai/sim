@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import {
   type ComposerOption,
   GROUP_ICONS,
@@ -166,7 +166,7 @@ export function ResourceMenu({
         ]
   }
   return (
-    <ActionMenu
+    <Menu
       label={label}
       icon='I074'
       triggerSize='default'

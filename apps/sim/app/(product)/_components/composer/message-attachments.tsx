@@ -5,7 +5,7 @@ import { AttachmentGrid } from '@sim/emcn/attachments'
 import { FileThumbnail } from '@sim/emcn/attachments/file-thumbnail'
 import type { AttachmentItem } from '@sim/emcn/attachments/tile'
 import { useFileUrl } from '@sim/emcn/attachments/use-file-url'
-import { OverlayDialog } from '@sim/emcn/modal/overlay-dialog'
+import { DialogPopup } from '@sim/emcn/dialog/popup'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import styles from '@/app/(product)/_components/composer/composer.module.css'
 import { selectedOptions } from '@/app/(product)/_components/composer/reference-options'
@@ -55,14 +55,14 @@ export function MessageAttachments({ items, onRemove, layout }: MessageAttachmen
         onPreview={(id) => setPreview(items.find((item) => item.id === id) ?? null)}
         onRemove={onRemove}
       />
-      <OverlayDialog
+      <DialogPopup
         open={preview !== null}
         title={preview?.name ?? 'Attachment'}
         description={preview?.metadata}
         onClose={() => setPreview(null)}
       >
         {preview && <AttachmentPreview key={preview.id} item={preview} />}
-      </OverlayDialog>
+      </DialogPopup>
     </>
   )
 }

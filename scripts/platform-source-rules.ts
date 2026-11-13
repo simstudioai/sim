@@ -225,11 +225,11 @@ function literalAttribute(element: ts.JsxOpeningLikeElement, name: string): stri
   return expression && ts.isStringLiteralLike(expression) ? expression.text : undefined
 }
 
-/** A `Modal` opened as a confirmation, which `ConfirmDialog` owns with its pending label. */
+/** A `Dialog` opened as a confirmation, which `AlertDialog` owns with its pending label. */
 export function isHandConfirm(node: ts.Node): boolean {
   return (
     (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-    tagName(node) === 'Modal' &&
+    tagName(node) === 'Dialog' &&
     literalAttribute(node, 'variant') === 'confirm'
   )
 }
@@ -290,7 +290,7 @@ export function isEmptyInSurface(node: ts.Node): boolean {
   return false
 }
 
-/** The roles an EMCN primitive owns: tabs (`ContentTabs`) and alerts (`InlineNotice`, `FailureNotice`). */
+/** The roles an EMCN primitive owns: tabs (`Tabs`) and alerts (`InlineNotice`, `FailureNotice`). */
 const OWNED_ROLES = new Set(['tab', 'tablist', 'alert'])
 
 /** The literal `role` a JSX attribute hand-builds, when an EMCN primitive owns it. */
@@ -675,7 +675,7 @@ function fieldSubject(object: ts.ObjectLiteralExpression, fallback: string): str
  * The helper lines in `source`, each a second line of copy under something that already has a name:
  * a `hint` on an EMCN field, or on any element when the hint spells out copy (a wrapper's
  * pass-through `hint={hint}` is judged where it reaches EMCN); and a non-empty `hint` in field data.
- * A `description` on a `Modal`, `SettingsRow` or `DetailHeader` is the design's own second line
+ * A `description` on a `Dialog`, `SettingsRow` or `DetailHeader` is the design's own second line
  * (Paper's dialogs and settings rows each carry one), so nothing here reads it, nor
  * `disabledReason`, `error` or `aria-*`.
  */

@@ -2,8 +2,8 @@
 
 import { useId, useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import {
   type SubBlockConfig,
   useAccessibleReferencePrefixes,
@@ -158,7 +158,7 @@ export function ResponseFormat({
 
     if (field.type === 'boolean')
       return (
-        <SearchableSelect
+        <Combobox
           label='Value'
           labelHidden
           searchLabel='Search values'

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
@@ -14,6 +13,7 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import type { SourceSettingsData } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
 

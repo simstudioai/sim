@@ -4,9 +4,9 @@ import { type RefObject, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { MenuItem } from '@sim/emcn/menu/action-menu'
-import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
-import { Modal } from '@sim/emcn/modal'
+import { Dialog } from '@sim/emcn/dialog'
+import { MenuItem } from '@sim/emcn/menu'
+import { Popover } from '@sim/emcn/popover'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import dynamic from 'next/dynamic'
 import styles from '@/app/(product)/_components/organization-menu/organization-menu.module.css'
@@ -49,7 +49,7 @@ export function OrganizationMenu({
   const logo = organization?.logo ?? undefined
   return (
     <>
-      <AnchoredPopover
+      <Popover
         presentation='menu'
         label='Organization menu'
         anchor={anchor}
@@ -93,11 +93,11 @@ export function OrganizationMenu({
             }}
           />
         </div>
-      </AnchoredPopover>
+      </Popover>
       {actions ? (
         invite && <InviteModal open={invite} onOpenChange={setInvite} />
       ) : (
-        <Modal
+        <Dialog
           title='Invite people'
           open={invite}
           onOpenChange={setInvite}
@@ -109,7 +109,7 @@ export function OrganizationMenu({
             name='recipients'
             placeholder='name@company.com'
           />
-        </Modal>
+        </Dialog>
       )}
     </>
   )

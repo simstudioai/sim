@@ -5,8 +5,8 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
-import { Select } from '@sim/emcn/picker/select'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
+import { Select } from '@sim/emcn/select'
 import {
   type Variable,
   type VariableType,

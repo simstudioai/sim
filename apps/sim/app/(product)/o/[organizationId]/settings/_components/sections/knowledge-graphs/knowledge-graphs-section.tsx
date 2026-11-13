@@ -2,12 +2,15 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
-import { Modal } from '@sim/emcn/modal'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useKnowledgeGraphs } from '@/app/(product)/_lib/shared/knowledge-graphs'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 
@@ -59,7 +62,7 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <Modal
+      <Dialog
         open={creating}
         onOpenChange={setCreating}
         variant='form'
@@ -78,7 +81,7 @@ export default function KnowledgeGraphsSection({ organization }: SettingsSection
           required
           pattern={'.*\\S.*'}
         />
-      </Modal>
+      </Dialog>
     </>
   )
 }

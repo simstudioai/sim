@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Input } from '@sim/emcn/field/inputs'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import styles from '@/app/(product)/_components/workspace/workflows/search-replace/workflow-search-replace.module.css'
 import type { WorkflowSearchReplacementOption } from '@/app/(product)/_lib/data/workflows'
 
@@ -55,7 +55,7 @@ export function ReplacementControls({
   return (
     <div className={styles.replacement}>
       {usesResourceReplacement ? (
-        <SearchableSelect
+        <Combobox
           label='Replacement'
           labelHidden
           options={visibleResourceOptions}

@@ -3,8 +3,8 @@
 import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { FieldFrame } from '@sim/emcn/field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { getErrorMessage } from '@sim/utils/errors'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -84,7 +84,7 @@ export function ConnectorAccess({
           </Tooltip>
         </div>
       ) : access.showModeSelector ? (
-        <SegmentedControl
+        <ToggleGroup
           label='Connection method'
           value={value.accessMode}
           options={visibleModes.map((entry) => ({

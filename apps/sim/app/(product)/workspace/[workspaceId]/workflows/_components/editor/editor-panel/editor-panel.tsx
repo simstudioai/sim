@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -497,7 +497,7 @@ export function EditorPanel() {
                 ))}
                 {hasAdditionalFields && (canEditBlock || displayAdvancedOptions) && (
                   <div className={styles.field}>
-                    <Disclosure
+                    <Collapsible
                       label='Additional fields'
                       chevron
                       open={displayAdvancedOptions}
@@ -531,7 +531,7 @@ export function EditorPanel() {
                           />
                         )}
                       </div>
-                    </Disclosure>
+                    </Collapsible>
                   </div>
                 )}
               </div>

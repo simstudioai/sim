@@ -49,23 +49,6 @@
   justify-content: end;
 }
 
-.menu[data-menu="browser"] {
-  inline-size: var(--menu-browser-width);
-  gap: var(--spacing-2);
-}
 .separator {
   composes: separator from "./popup.shared.module.css";
-}
-.menu[data-menu="zoom"] {
-  inline-size: var(--menu-zoom-width);
-}
-.menu:is([data-menu="browser"], [data-menu="zoom"]) [role="group"],
-.menu[data-menu="browser"] [aria-label="Browser actions"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-}
-
-.hoverPanel {
-  inline-size: var(--shell-org-menu-width);
 }

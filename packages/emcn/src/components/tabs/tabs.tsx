@@ -8,7 +8,7 @@ import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import listStyles from '#emcn/components/tabs/tab-list.shared.module.css'
 import styles from '#emcn/components/tabs/tabs.module.css'
 
-interface ContentTabsProps {
+interface TabsProps {
   label: string
   items: readonly { id: string; label: string; content: ReactNode }[]
   current: string
@@ -20,7 +20,7 @@ interface ContentTabsProps {
  * Tabs over panels on one page (L365, L431): default buttons with native tab keyboard navigation, and
  * optional actions beside them. The panel starts `--gap-section` below the tabs (L437).
  */
-export function ContentTabs({ label, items, current, onSelect, actions }: ContentTabsProps) {
+export function Tabs({ label, items, current, onSelect, actions }: TabsProps) {
   return (
     <BaseTabs.Root
       className={styles.contentRoot}

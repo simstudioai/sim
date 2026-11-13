@@ -83,14 +83,14 @@
       "large": []
     }
   },
-  "Modal": {
+  "Dialog": {
     "variant": {
       "form": ["C0761", "C0762"],
       "confirm": ["C0770", "C0772"],
       "feedback": ["C0763", "C0764", "C0775", "C0776"]
     }
   },
-  "Disclosure": {
+  "Collapsible": {
     "variant": {
       "section": ["C0422", "C0423", "C0424", "C0425"],
       "activity": ["C0180", "C0181", "C0182"]
@@ -102,13 +102,7 @@
       "list": ["C0211", "C0212"]
     }
   },
-  "MultiSelect": {
-    "variant": {
-      "field": [],
-      "text": []
-    }
-  },
-  "SearchableSelect": {
+  "Combobox": {
     "variant": {
       "field": [],
       "text": []
@@ -126,12 +120,6 @@
       "row": [],
       "columns": []
     },
-    "size": {
-      "sm": [],
-      "default": []
-    }
-  },
-  "ChoiceMenu": {
     "size": {
       "sm": [],
       "default": []

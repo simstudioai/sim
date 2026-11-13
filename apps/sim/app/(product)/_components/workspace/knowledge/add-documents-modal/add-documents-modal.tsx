@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { FileField } from '@sim/emcn/field/file-field'
-import { Modal } from '@sim/emcn/modal'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { Spinner, StatusText } from '@sim/emcn/status'
@@ -127,7 +127,7 @@ export function AddDocumentsModal({
     : 'Upload'
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next && upload.isUploading) return
@@ -194,6 +194,6 @@ export function AddDocumentsModal({
           })}
         </ul>
       )}
-    </Modal>
+    </Dialog>
   )
 }

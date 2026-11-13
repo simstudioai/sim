@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Modal } from '@sim/emcn/modal'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow } from '@sim/emcn/settings-section'
+import { Dialog } from '@sim/emcn/dialog'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import { LOCK_FIELDS, type TableLocks, useUpdateTableLocks } from '@/app/(product)/_lib/data/tables'
 
 const LOCK_CHOICES = [
@@ -75,7 +75,7 @@ export function LockSettingsModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -88,7 +88,7 @@ export function LockSettingsModal({
     >
       {LOCK_FIELDS.map((field) => (
         <SettingsRow key={field.key} label={field.label} description={field.hint}>
-          <SegmentedControl
+          <ToggleGroup
             label={field.label}
             description={field.hint}
             options={choices}
@@ -99,6 +99,6 @@ export function LockSettingsModal({
           />
         </SettingsRow>
       ))}
-    </Modal>
+    </Dialog>
   )
 }

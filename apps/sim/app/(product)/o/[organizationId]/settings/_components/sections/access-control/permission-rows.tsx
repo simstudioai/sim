@@ -1,20 +1,19 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   ActionRow,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type AccessRequestTarget,
   accessStateOptions,
@@ -50,7 +49,7 @@ interface PermissionBulkSelectProps extends ControlsProps {
 export function PermissionBulkSelect({ targets, controls }: PermissionBulkSelectProps) {
   const editable = targets.filter((target) => !controls.isInherited(target))
   return (
-    <ActionMenu
+    <Menu
       label='Set shown to…'
       triggerSize='sm'
       icon={null}
@@ -73,7 +72,7 @@ interface StatusFilterProps {
 /** The toolbar filter every permission tab shares: show all, or only one access state. */
 export function StatusFilter({ value, onChange }: StatusFilterProps) {
   return (
-    <ChoiceMenu
+    <Menu
       label='Filter by access'
       value={value}
       options={statusFilterOptions(value)}
@@ -121,7 +120,7 @@ function PermissionRow({
       <SettingsRow label={label} description={explanation || undefined} leading={leading}>
         <ActionRow>
           {badge && <StatusTag label={badge} />}
-          <ChoiceMenu
+          <Menu
             label={label}
             value={state}
             options={accessStateOptions(controls.canRequest(target), state, rowDisabled)}
@@ -132,9 +131,9 @@ function PermissionRow({
         </ActionRow>
       </SettingsRow>
       {children && (
-        <Disclosure label={detailsLabel} open={expanded} onOpenChange={setExpanded}>
+        <Collapsible label={detailsLabel} open={expanded} onOpenChange={setExpanded}>
           {expanded && <div className={styles.nested}>{children}</div>}
-        </Disclosure>
+        </Collapsible>
       )}
     </div>
   )

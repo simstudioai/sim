@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { OverlayDialog } from '@sim/emcn/modal/overlay-dialog'
+import { DialogPopup } from '@sim/emcn/dialog/popup'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import type { ChatContext } from '@/app/(product)/_lib/data/chat-types'
 
@@ -39,7 +39,7 @@ export function PageContext({ snapshot, label }: PageContextProps) {
       >
         {label}
       </Button>
-      <OverlayDialog
+      <DialogPopup
         open={open}
         title={title}
         accessibleName='Page context'
@@ -49,7 +49,7 @@ export function PageContext({ snapshot, label }: PageContextProps) {
         <p className={styles.pageContextText} data-type='T048'>
           {snapshot.text}
         </p>
-      </OverlayDialog>
+      </DialogPopup>
     </span>
   )
 }

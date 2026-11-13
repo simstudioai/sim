@@ -20,12 +20,12 @@ import { Button } from '#emcn/components/button/button'
 import { Checkbox } from '#emcn/components/checkbox/checkbox'
 import styles from '#emcn/components/data-display/data-display.module.css'
 import { Icon, type IconName } from '#emcn/components/icon/icon'
-import { ActionMenu, type MenuAction, PointActionMenu } from '#emcn/components/menu/action-menu'
+import { ContextMenu, Menu, type MenuAction } from '#emcn/components/menu/menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 import { LoadMoreFooter } from '#emcn/components/scroll-area/load-more-footer'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
 import type { LoadMoreState } from '#emcn/components/scroll-area/use-load-more'
-import { ContentTabs } from '#emcn/components/tabs/content-tabs'
+import { Tabs } from '#emcn/components/tabs/tabs'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 
 interface MetricGroupProps {
@@ -348,7 +348,7 @@ const TableRowView = memo(function TableRowView({
         <td data-kind='action' data-passive={row.action || menu ? undefined : true}>
           {row.action ??
             (menu ? (
-              <ActionMenu
+              <Menu
                 label={menu.label}
                 icon='I108'
                 triggerSize='default'
@@ -762,7 +762,7 @@ export function DataTable({
         )}
       </div>
       {menuAt && (
-        <PointActionMenu
+        <ContextMenu
           label={menuAt.menu.label}
           actions={menuAt.menu.actions}
           point={menuAt}
@@ -783,7 +783,7 @@ export function DataTable({
         </header>
       )}
       {tabs ? (
-        <ContentTabs
+        <Tabs
           label={tabs.label}
           current={tabs.current}
           onSelect={tabs.onSelect}

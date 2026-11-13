@@ -14,7 +14,7 @@ import {
 import { Button } from '@sim/emcn/button'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { ActionMenu, type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { FindBar } from '@/components/find-bar/find-bar'
 import {
   type ConsoleEntry,
@@ -227,7 +227,7 @@ export const OutputPanel = memo(function OutputPanel({
               <Button label={clearLabel} iconLeft='trash' size='sm' onClick={onClearConsole} />
             </>
           )}
-          <ActionMenu
+          <Menu
             label='Terminal options'
             icon='I108'
             triggerSize='sm'
@@ -304,7 +304,7 @@ export const OutputPanel = memo(function OutputPanel({
         )}
       </div>
 
-      <PointActionMenu
+      <ContextMenu
         label='Output actions'
         point={menu}
         onClose={() => setMenu(null)}

@@ -1,15 +1,14 @@
 'use client'
 
 import { type ReactNode, useDeferredValue, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { TextField } from '@sim/emcn/field'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
@@ -19,6 +18,10 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   type AccessRequestTarget,
@@ -139,7 +142,7 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
               description={`${member.userEmail || name} · Added ${formatTimestamp(new Date(member.assignedAt).getTime())}`}
               leading={<Avatar name={name} src={member.userImage ?? undefined} />}
             >
-              <ActionMenu
+              <Menu
                 label={`${name} actions`}
                 icon='I108'
                 actions={[
@@ -173,7 +176,7 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
           isAdding={bulkAddMembers.isPending}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(null)}
         title={`Remove ${removing?.name ?? 'member'}`}
@@ -332,7 +335,8 @@ export function GroupDetail({
           onCheckedChange={(isDefault) => edit({ isDefault })}
         />
         <FieldStack>
-          <MultiSelect
+          <Combobox
+            multiple
             label='Workspaces'
             searchLabel='Search workspaces…'
             placeholder={draft.isDefault ? 'All workspaces' : 'Select workspaces…'}
@@ -415,7 +419,7 @@ export function GroupDetail({
         title={group.name}
         description={groupSummary(group)}
       />
-      <ContentTabs
+      <Tabs
         label='Permission group settings'
         current={params.tab}
         onSelect={(id) => {
@@ -448,7 +452,7 @@ export function GroupDetail({
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
         title={`Delete ${group.name}`}

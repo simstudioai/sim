@@ -53,6 +53,46 @@
         },
         "params": {}
       },
+      "./alert-dialog": {
+        "names": ["AlertDialog"],
+        "props": {
+          "AlertDialog": {
+            "children": ["‹ReactNode›"],
+            "confirmDisabled": ["false", "true"],
+            "confirmLabel": ["‹string›"],
+            "description": {
+              "()": {
+                "target": ["‹T›"],
+                "⇒": ["‹string›"]
+              },
+              "…types": ["‹string›"]
+            },
+            "onClose": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "onConfirm": {
+              "()": {
+                "target": ["‹T›"],
+                "⇒": ["‹unknown›"]
+              }
+            },
+            "pending": ["false", "true"],
+            "pendingLabel": ["‹string›"],
+            "safe": ["false", "true"],
+            "target": ["false", "‹T›"],
+            "title": {
+              "()": {
+                "target": ["‹T›"],
+                "⇒": ["‹string›"]
+              },
+              "…types": ["‹string›"]
+            }
+          }
+        },
+        "params": {}
+      },
       "./attachments": {
         "names": ["AttachmentGrid"],
         "props": {
@@ -2111,6 +2151,113 @@
         },
         "params": {}
       },
+      "./collapsible": {
+        "names": ["Collapsible"],
+        "props": {
+          "Collapsible": {
+            "actions": ["‹ReactNode›"],
+            "chevron": ["false", "true"],
+            "children": ["‹ReactNode›"],
+            "initiallyOpen": ["false", "true"],
+            "introduction": ["‹ReactNode›"],
+            "label": ["‹string›"],
+            "onOpenChange": {
+              "()": {
+                "open": ["false", "true"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "open": ["false", "true"],
+            "variant": ["activity", "section"]
+          }
+        },
+        "params": {}
+      },
+      "./combobox": {
+        "names": ["Combobox"],
+        "props": {
+          "Combobox": {
+            "createLabel": ["‹string›"],
+            "defaultValue": ["‹string›"],
+            "disabled": ["false", "true"],
+            "disabledReason": ["‹string›"],
+            "error": ["‹string›"],
+            "hint": ["‹string›"],
+            "label": ["‹string›"],
+            "labelHidden": ["false", "true"],
+            "multiple": ["true"],
+            "name": ["‹string›"],
+            "onCreate": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "onOpenChange": {
+              "()": {
+                "open": ["false", "true"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "onValueChange": {
+              "()": {
+                "value": {
+                  "[]": ["‹string›"],
+                  "…types": ["‹string›"]
+                },
+                "⇒": ["‹void›"]
+              }
+            },
+            "options": {
+              "[]": {
+                "disabled": ["false", "true"],
+                "disabledReason": ["‹string›"],
+                "label": ["‹string›"],
+                "leading": ["‹ReactNode›"],
+                "value": ["‹string›"],
+                "…types": ["‹string›"]
+              }
+            },
+            "placeholder": ["‹string›"],
+            "search": {
+              "emptyMessage": ["‹string›"],
+              "error": ["‹string›"],
+              "footer": ["‹ReactNode›"],
+              "hasMore": ["false", "true"],
+              "loading": ["false", "true"],
+              "onLoadMore": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              },
+              "onQueryChange": {
+                "()": {
+                  "details": {
+                    "reason": ["‹string›"]
+                  },
+                  "query": ["‹string›"],
+                  "⇒": ["‹void›"]
+                }
+              },
+              "onRetry": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              },
+              "query": ["‹string›"]
+            },
+            "searchLabel": ["‹string›"],
+            "selectedLabel": ["‹string›"],
+            "selectedLabels": ["‹Readonly<Record<string, string>>›"],
+            "selectedLeading": ["‹ReactNode›"],
+            "value": {
+              "[]": ["‹string›"],
+              "…types": ["‹string›"]
+            },
+            "variant": ["field", "text"]
+          }
+        },
+        "params": {}
+      },
       "./command-palette": {
         "names": ["CommandPalette"],
         "props": {
@@ -2588,16 +2735,153 @@
         },
         "params": {}
       },
-      "./disclosure": {
-        "names": ["Disclosure"],
+      "./dialog": {
+        "names": ["Dialog"],
         "props": {
-          "Disclosure": {
-            "actions": ["‹ReactNode›"],
-            "chevron": ["false", "true"],
+          "Dialog": {
+            "accessibleName": ["‹string›"],
+            "cancelLabel": ["‹string›"],
             "children": ["‹ReactNode›"],
-            "initiallyOpen": ["false", "true"],
-            "introduction": ["‹ReactNode›"],
-            "label": ["‹string›"],
+            "confirmDisabled": ["false", "true"],
+            "confirmLabel": ["‹string›"],
+            "description": ["‹string›"],
+            "destructive": ["false", "true"],
+            "footerStartAction": {
+              "disabled": ["false", "true"],
+              "icon": [
+                "I001",
+                "I003",
+                "I004",
+                "I005",
+                "I006",
+                "I007",
+                "I008",
+                "I014",
+                "I015",
+                "I017",
+                "I022",
+                "I023",
+                "I025",
+                "I030",
+                "I032",
+                "I033",
+                "I035",
+                "I036",
+                "I037",
+                "I038",
+                "I041",
+                "I044",
+                "I045",
+                "I046",
+                "I047",
+                "I049",
+                "I050",
+                "I051",
+                "I053",
+                "I055",
+                "I056",
+                "I057",
+                "I059",
+                "I060",
+                "I061",
+                "I064",
+                "I065",
+                "I066",
+                "I069",
+                "I070",
+                "I072",
+                "I073",
+                "I074",
+                "I075",
+                "I080",
+                "I082",
+                "I083",
+                "I084",
+                "I085",
+                "I088",
+                "I089",
+                "I090",
+                "I093",
+                "I100",
+                "I102",
+                "I104",
+                "I105",
+                "I106",
+                "I107",
+                "I108",
+                "I113",
+                "I116",
+                "I117",
+                "I118",
+                "I120",
+                "I123",
+                "I124",
+                "I126",
+                "I127",
+                "I128",
+                "I129",
+                "I130",
+                "I131",
+                "I132",
+                "I133",
+                "I134",
+                "I135",
+                "I136",
+                "I137",
+                "I138",
+                "I139",
+                "I140",
+                "apple",
+                "arrow-right",
+                "calendar",
+                "columns",
+                "duplicate",
+                "eye",
+                "eye-off",
+                "filter",
+                "fork",
+                "link",
+                "lock",
+                "menu",
+                "moon",
+                "play",
+                "search-wordmark",
+                "sparkles",
+                "sun",
+                "tag",
+                "trash",
+                "type-boolean",
+                "type-currency",
+                "type-json",
+                "type-number",
+                "type-text",
+                "type-ttl",
+                "unread",
+                "warning-circle",
+                "warning-triangle",
+                "workflow-x"
+              ],
+              "label": ["‹string›"],
+              "onClick": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              },
+              "variant": ["default", "destructive", "primary"]
+            },
+            "onBack": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "onConfirm": {
+              "()": {
+                "args": {
+                  "[]": ["‹FormData›"]
+                },
+                "⇒": ["‹unknown›"]
+              }
+            },
             "onOpenChange": {
               "()": {
                 "open": ["false", "true"],
@@ -2605,7 +2889,319 @@
               }
             },
             "open": ["false", "true"],
-            "variant": ["activity", "section"]
+            "pending": ["false", "true"],
+            "steps": {
+              "[]": {
+                "content": ["‹ReactNode›"],
+                "continueDisabled": ["false", "true"],
+                "description": ["‹string›"],
+                "title": ["‹string›"]
+              }
+            },
+            "submitOnEnter": ["false", "true"],
+            "title": ["‹string›"],
+            "triggerIcon": [
+              "I001",
+              "I003",
+              "I004",
+              "I005",
+              "I006",
+              "I007",
+              "I008",
+              "I014",
+              "I015",
+              "I017",
+              "I022",
+              "I023",
+              "I025",
+              "I030",
+              "I032",
+              "I033",
+              "I035",
+              "I036",
+              "I037",
+              "I038",
+              "I041",
+              "I044",
+              "I045",
+              "I046",
+              "I047",
+              "I049",
+              "I050",
+              "I051",
+              "I053",
+              "I055",
+              "I056",
+              "I057",
+              "I059",
+              "I060",
+              "I061",
+              "I064",
+              "I065",
+              "I066",
+              "I069",
+              "I070",
+              "I072",
+              "I073",
+              "I074",
+              "I075",
+              "I080",
+              "I082",
+              "I083",
+              "I084",
+              "I085",
+              "I088",
+              "I089",
+              "I090",
+              "I093",
+              "I100",
+              "I102",
+              "I104",
+              "I105",
+              "I106",
+              "I107",
+              "I108",
+              "I113",
+              "I116",
+              "I117",
+              "I118",
+              "I120",
+              "I123",
+              "I124",
+              "I126",
+              "I127",
+              "I128",
+              "I129",
+              "I130",
+              "I131",
+              "I132",
+              "I133",
+              "I134",
+              "I135",
+              "I136",
+              "I137",
+              "I138",
+              "I139",
+              "I140",
+              "apple",
+              "arrow-right",
+              "calendar",
+              "columns",
+              "duplicate",
+              "eye",
+              "eye-off",
+              "filter",
+              "fork",
+              "link",
+              "lock",
+              "menu",
+              "moon",
+              "play",
+              "search-wordmark",
+              "sparkles",
+              "sun",
+              "tag",
+              "trash",
+              "type-boolean",
+              "type-currency",
+              "type-json",
+              "type-number",
+              "type-text",
+              "type-ttl",
+              "unread",
+              "warning-circle",
+              "warning-triangle",
+              "workflow-x"
+            ],
+            "triggerLabel": ["‹string›"],
+            "variant": ["confirm", "feedback", "form"]
+          }
+        },
+        "params": {}
+      },
+      "./dialog/parts": {
+        "names": ["DialogBody", "DialogFooter", "DialogHeader"],
+        "props": {
+          "DialogBody": {
+            "children": ["‹ReactNode›"],
+            "inactive": ["false", "true"],
+            "label": ["‹string›"],
+            "onInput": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            }
+          },
+          "DialogFooter": {
+            "cancelDisabled": ["false", "true"],
+            "cancelLabel": ["‹string›"],
+            "confirmLabel": ["‹string›"],
+            "destructive": ["false", "true"],
+            "disabled": ["false", "true"],
+            "footerStartAction": {
+              "disabled": ["false", "true"],
+              "icon": [
+                "I001",
+                "I003",
+                "I004",
+                "I005",
+                "I006",
+                "I007",
+                "I008",
+                "I014",
+                "I015",
+                "I017",
+                "I022",
+                "I023",
+                "I025",
+                "I030",
+                "I032",
+                "I033",
+                "I035",
+                "I036",
+                "I037",
+                "I038",
+                "I041",
+                "I044",
+                "I045",
+                "I046",
+                "I047",
+                "I049",
+                "I050",
+                "I051",
+                "I053",
+                "I055",
+                "I056",
+                "I057",
+                "I059",
+                "I060",
+                "I061",
+                "I064",
+                "I065",
+                "I066",
+                "I069",
+                "I070",
+                "I072",
+                "I073",
+                "I074",
+                "I075",
+                "I080",
+                "I082",
+                "I083",
+                "I084",
+                "I085",
+                "I088",
+                "I089",
+                "I090",
+                "I093",
+                "I100",
+                "I102",
+                "I104",
+                "I105",
+                "I106",
+                "I107",
+                "I108",
+                "I113",
+                "I116",
+                "I117",
+                "I118",
+                "I120",
+                "I123",
+                "I124",
+                "I126",
+                "I127",
+                "I128",
+                "I129",
+                "I130",
+                "I131",
+                "I132",
+                "I133",
+                "I134",
+                "I135",
+                "I136",
+                "I137",
+                "I138",
+                "I139",
+                "I140",
+                "apple",
+                "arrow-right",
+                "calendar",
+                "columns",
+                "duplicate",
+                "eye",
+                "eye-off",
+                "filter",
+                "fork",
+                "link",
+                "lock",
+                "menu",
+                "moon",
+                "play",
+                "search-wordmark",
+                "sparkles",
+                "sun",
+                "tag",
+                "trash",
+                "type-boolean",
+                "type-currency",
+                "type-json",
+                "type-number",
+                "type-text",
+                "type-ttl",
+                "unread",
+                "warning-circle",
+                "warning-triangle",
+                "workflow-x"
+              ],
+              "label": ["‹string›"],
+              "onClick": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              },
+              "variant": ["default", "destructive", "primary"]
+            },
+            "onPrevious": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "progress": ["‹string›"]
+          },
+          "DialogHeader": {
+            "description": ["‹string›"],
+            "descriptionId": ["‹string›"],
+            "onClose": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "title": ["‹string›"],
+            "titleId": ["‹string›"]
+          }
+        },
+        "params": {}
+      },
+      "./dialog/popup": {
+        "names": ["DialogPopup"],
+        "props": {
+          "DialogPopup": {
+            "accessibleName": ["‹string›"],
+            "busy": ["false", "true"],
+            "children": ["‹ReactNode›"],
+            "description": ["‹string›"],
+            "label": ["‹string›"],
+            "onClose": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "onSubmit": ["‹FormEventHandler<HTMLFormElement>›"],
+            "open": ["false", "true"],
+            "presentation": ["command", "confirm", "feedback", "form"],
+            "step": ["‹number›"],
+            "submitOnEnter": ["false", "true"],
+            "title": ["‹string›"]
           }
         },
         "params": {}
@@ -3371,20 +3967,428 @@
           }
         }
       },
-      "./menu/action-menu": {
-        "names": [
-          "ActionMenu",
-          "ActionMenuPopup",
-          "BrowserActionsMenu",
-          "ContextActionMenu",
-          "MenuAction",
-          "MenuItem",
-          "PointActionMenu",
-          "SubmenuItem",
-          "VisibilityMenu"
-        ],
+      "./menu": {
+        "names": ["ContextMenu", "Menu", "MenuAction", "MenuItem"],
         "props": {
-          "ActionMenu": {
+          "ContextMenu": {
+            "actions": {
+              "()": {
+                "⇒": {
+                  "[]": {
+                    "accent": ["false", "true"],
+                    "checked": ["false", "true"],
+                    "children": {
+                      "[]": ["‹…›"]
+                    },
+                    "destructive": ["false", "true"],
+                    "disabled": ["false", "true"],
+                    "disabledReason": ["‹string›"],
+                    "headingBefore": ["‹string›"],
+                    "href": ["‹string›"],
+                    "icon": [
+                      "I001",
+                      "I003",
+                      "I004",
+                      "I005",
+                      "I006",
+                      "I007",
+                      "I008",
+                      "I014",
+                      "I015",
+                      "I017",
+                      "I022",
+                      "I023",
+                      "I025",
+                      "I030",
+                      "I032",
+                      "I033",
+                      "I035",
+                      "I036",
+                      "I037",
+                      "I038",
+                      "I041",
+                      "I044",
+                      "I045",
+                      "I046",
+                      "I047",
+                      "I049",
+                      "I050",
+                      "I051",
+                      "I053",
+                      "I055",
+                      "I056",
+                      "I057",
+                      "I059",
+                      "I060",
+                      "I061",
+                      "I064",
+                      "I065",
+                      "I066",
+                      "I069",
+                      "I070",
+                      "I072",
+                      "I073",
+                      "I074",
+                      "I075",
+                      "I080",
+                      "I082",
+                      "I083",
+                      "I084",
+                      "I085",
+                      "I088",
+                      "I089",
+                      "I090",
+                      "I093",
+                      "I100",
+                      "I102",
+                      "I104",
+                      "I105",
+                      "I106",
+                      "I107",
+                      "I108",
+                      "I113",
+                      "I116",
+                      "I117",
+                      "I118",
+                      "I120",
+                      "I123",
+                      "I124",
+                      "I126",
+                      "I127",
+                      "I128",
+                      "I129",
+                      "I130",
+                      "I131",
+                      "I132",
+                      "I133",
+                      "I134",
+                      "I135",
+                      "I136",
+                      "I137",
+                      "I138",
+                      "I139",
+                      "I140",
+                      "apple",
+                      "arrow-right",
+                      "calendar",
+                      "columns",
+                      "duplicate",
+                      "eye",
+                      "eye-off",
+                      "filter",
+                      "fork",
+                      "link",
+                      "lock",
+                      "menu",
+                      "moon",
+                      "play",
+                      "search-wordmark",
+                      "sparkles",
+                      "sun",
+                      "tag",
+                      "trash",
+                      "type-boolean",
+                      "type-currency",
+                      "type-json",
+                      "type-number",
+                      "type-text",
+                      "type-ttl",
+                      "unread",
+                      "warning-circle",
+                      "warning-triangle",
+                      "workflow-x"
+                    ],
+                    "id": ["‹string›"],
+                    "label": ["‹string›"],
+                    "onSelect": {
+                      "()": {
+                        "⇒": ["‹void›"]
+                      }
+                    },
+                    "separatorBefore": ["false", "true"]
+                  }
+                }
+              },
+              "[]": {
+                "accent": ["false", "true"],
+                "checked": ["false", "true"],
+                "children": {
+                  "[]": {
+                    "accent": ["false", "true"],
+                    "checked": ["false", "true"],
+                    "children": ["‹…›"],
+                    "destructive": ["false", "true"],
+                    "disabled": ["false", "true"],
+                    "disabledReason": ["‹string›"],
+                    "headingBefore": ["‹string›"],
+                    "href": ["‹string›"],
+                    "icon": [
+                      "I001",
+                      "I003",
+                      "I004",
+                      "I005",
+                      "I006",
+                      "I007",
+                      "I008",
+                      "I014",
+                      "I015",
+                      "I017",
+                      "I022",
+                      "I023",
+                      "I025",
+                      "I030",
+                      "I032",
+                      "I033",
+                      "I035",
+                      "I036",
+                      "I037",
+                      "I038",
+                      "I041",
+                      "I044",
+                      "I045",
+                      "I046",
+                      "I047",
+                      "I049",
+                      "I050",
+                      "I051",
+                      "I053",
+                      "I055",
+                      "I056",
+                      "I057",
+                      "I059",
+                      "I060",
+                      "I061",
+                      "I064",
+                      "I065",
+                      "I066",
+                      "I069",
+                      "I070",
+                      "I072",
+                      "I073",
+                      "I074",
+                      "I075",
+                      "I080",
+                      "I082",
+                      "I083",
+                      "I084",
+                      "I085",
+                      "I088",
+                      "I089",
+                      "I090",
+                      "I093",
+                      "I100",
+                      "I102",
+                      "I104",
+                      "I105",
+                      "I106",
+                      "I107",
+                      "I108",
+                      "I113",
+                      "I116",
+                      "I117",
+                      "I118",
+                      "I120",
+                      "I123",
+                      "I124",
+                      "I126",
+                      "I127",
+                      "I128",
+                      "I129",
+                      "I130",
+                      "I131",
+                      "I132",
+                      "I133",
+                      "I134",
+                      "I135",
+                      "I136",
+                      "I137",
+                      "I138",
+                      "I139",
+                      "I140",
+                      "apple",
+                      "arrow-right",
+                      "calendar",
+                      "columns",
+                      "duplicate",
+                      "eye",
+                      "eye-off",
+                      "filter",
+                      "fork",
+                      "link",
+                      "lock",
+                      "menu",
+                      "moon",
+                      "play",
+                      "search-wordmark",
+                      "sparkles",
+                      "sun",
+                      "tag",
+                      "trash",
+                      "type-boolean",
+                      "type-currency",
+                      "type-json",
+                      "type-number",
+                      "type-text",
+                      "type-ttl",
+                      "unread",
+                      "warning-circle",
+                      "warning-triangle",
+                      "workflow-x"
+                    ],
+                    "id": ["‹string›"],
+                    "label": ["‹string›"],
+                    "onSelect": ["‹…›"],
+                    "separatorBefore": ["false", "true"]
+                  }
+                },
+                "destructive": ["false", "true"],
+                "disabled": ["false", "true"],
+                "disabledReason": ["‹string›"],
+                "headingBefore": ["‹string›"],
+                "href": ["‹string›"],
+                "icon": [
+                  "I001",
+                  "I003",
+                  "I004",
+                  "I005",
+                  "I006",
+                  "I007",
+                  "I008",
+                  "I014",
+                  "I015",
+                  "I017",
+                  "I022",
+                  "I023",
+                  "I025",
+                  "I030",
+                  "I032",
+                  "I033",
+                  "I035",
+                  "I036",
+                  "I037",
+                  "I038",
+                  "I041",
+                  "I044",
+                  "I045",
+                  "I046",
+                  "I047",
+                  "I049",
+                  "I050",
+                  "I051",
+                  "I053",
+                  "I055",
+                  "I056",
+                  "I057",
+                  "I059",
+                  "I060",
+                  "I061",
+                  "I064",
+                  "I065",
+                  "I066",
+                  "I069",
+                  "I070",
+                  "I072",
+                  "I073",
+                  "I074",
+                  "I075",
+                  "I080",
+                  "I082",
+                  "I083",
+                  "I084",
+                  "I085",
+                  "I088",
+                  "I089",
+                  "I090",
+                  "I093",
+                  "I100",
+                  "I102",
+                  "I104",
+                  "I105",
+                  "I106",
+                  "I107",
+                  "I108",
+                  "I113",
+                  "I116",
+                  "I117",
+                  "I118",
+                  "I120",
+                  "I123",
+                  "I124",
+                  "I126",
+                  "I127",
+                  "I128",
+                  "I129",
+                  "I130",
+                  "I131",
+                  "I132",
+                  "I133",
+                  "I134",
+                  "I135",
+                  "I136",
+                  "I137",
+                  "I138",
+                  "I139",
+                  "I140",
+                  "apple",
+                  "arrow-right",
+                  "calendar",
+                  "columns",
+                  "duplicate",
+                  "eye",
+                  "eye-off",
+                  "filter",
+                  "fork",
+                  "link",
+                  "lock",
+                  "menu",
+                  "moon",
+                  "play",
+                  "search-wordmark",
+                  "sparkles",
+                  "sun",
+                  "tag",
+                  "trash",
+                  "type-boolean",
+                  "type-currency",
+                  "type-json",
+                  "type-number",
+                  "type-text",
+                  "type-ttl",
+                  "unread",
+                  "warning-circle",
+                  "warning-triangle",
+                  "workflow-x"
+                ],
+                "id": ["‹string›"],
+                "label": ["‹string›"],
+                "onSelect": {
+                  "()": {
+                    "⇒": ["‹void›"]
+                  }
+                },
+                "separatorBefore": ["false", "true"]
+              }
+            },
+            "children": ["‹ReactNode›"],
+            "label": ["‹string›"],
+            "onClose": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "onOpenChange": {
+              "()": {
+                "open": ["false", "true"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "point": {
+              "x": ["‹number›"],
+              "y": ["‹number›"]
+            },
+            "popupRef": ["‹RefObject<HTMLDivElement | null>›"]
+          },
+          "Menu": {
             "actions": {
               "()": {
                 "⇒": {
@@ -3785,6 +4789,7 @@
             },
             "align": ["end", "start"],
             "children": ["‹ReactNode›"],
+            "defaultOpen": ["false", "true"],
             "defaultValue": ["‹string›"],
             "disabled": ["false", "true"],
             "disabledReason": ["‹string›"],
@@ -3902,6 +4907,7 @@
               "warning-triangle",
               "workflow-x"
             ],
+            "id": ["‹string›"],
             "label": ["‹string›"],
             "onOpenChange": {
               "()": {
@@ -3909,7 +4915,30 @@
                 "⇒": ["‹void›"]
               }
             },
+            "onValueChange": {
+              "()": {
+                "value": ["‹string›"],
+                "⇒": ["‹void›"]
+              }
+            },
             "open": ["false", "true"],
+            "options": {
+              "[]": {
+                "disabled": ["false", "true"],
+                "disabledReason": ["‹string›"],
+                "label": ["‹string›"],
+                "options": {
+                  "[]": {
+                    "disabled": ["false", "true"],
+                    "disabledReason": ["‹string›"],
+                    "label": ["‹string›"],
+                    "value": ["‹string›"]
+                  }
+                },
+                "value": ["‹string›"],
+                "…types": ["‹string›"]
+              }
+            },
             "search": {
               "label": ["‹string›"],
               "onValueChange": {
@@ -3923,448 +4952,8 @@
             "triggerShape": ["round"],
             "triggerSize": ["default", "sm"],
             "triggerText": ["‹string›"],
-            "triggerVariant": ["default", "outline"]
-          },
-          "ActionMenuPopup": {
-            "align": ["end", "start"],
-            "anchor": {
-              "getBoundingClientRect": {
-                "()": {
-                  "⇒": ["‹DOMRect›"]
-                }
-              }
-            },
-            "browser": ["false", "true"],
-            "children": ["‹ReactNode›"],
-            "container": ["‹HTMLElement›"],
-            "label": ["‹string›"],
-            "popupRef": ["‹RefObject<HTMLDivElement | null>›"],
-            "searchLabel": ["‹string›"],
-            "submenu": ["false", "true"]
-          },
-          "BrowserActionsMenu": {
-            "address": ["‹string›"],
-            "onAction": {
-              "()": {
-                "action": ["downloads", "find", "zoom"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "onZoom": {
-              "()": {
-                "percent": ["‹number›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "zoomPercent": ["‹number›"]
-          },
-          "ContextActionMenu": {
-            "actions": {
-              "()": {
-                "⇒": {
-                  "[]": {
-                    "accent": ["false", "true"],
-                    "checked": ["false", "true"],
-                    "children": {
-                      "[]": ["‹…›"]
-                    },
-                    "destructive": ["false", "true"],
-                    "disabled": ["false", "true"],
-                    "disabledReason": ["‹string›"],
-                    "headingBefore": ["‹string›"],
-                    "href": ["‹string›"],
-                    "icon": [
-                      "I001",
-                      "I003",
-                      "I004",
-                      "I005",
-                      "I006",
-                      "I007",
-                      "I008",
-                      "I014",
-                      "I015",
-                      "I017",
-                      "I022",
-                      "I023",
-                      "I025",
-                      "I030",
-                      "I032",
-                      "I033",
-                      "I035",
-                      "I036",
-                      "I037",
-                      "I038",
-                      "I041",
-                      "I044",
-                      "I045",
-                      "I046",
-                      "I047",
-                      "I049",
-                      "I050",
-                      "I051",
-                      "I053",
-                      "I055",
-                      "I056",
-                      "I057",
-                      "I059",
-                      "I060",
-                      "I061",
-                      "I064",
-                      "I065",
-                      "I066",
-                      "I069",
-                      "I070",
-                      "I072",
-                      "I073",
-                      "I074",
-                      "I075",
-                      "I080",
-                      "I082",
-                      "I083",
-                      "I084",
-                      "I085",
-                      "I088",
-                      "I089",
-                      "I090",
-                      "I093",
-                      "I100",
-                      "I102",
-                      "I104",
-                      "I105",
-                      "I106",
-                      "I107",
-                      "I108",
-                      "I113",
-                      "I116",
-                      "I117",
-                      "I118",
-                      "I120",
-                      "I123",
-                      "I124",
-                      "I126",
-                      "I127",
-                      "I128",
-                      "I129",
-                      "I130",
-                      "I131",
-                      "I132",
-                      "I133",
-                      "I134",
-                      "I135",
-                      "I136",
-                      "I137",
-                      "I138",
-                      "I139",
-                      "I140",
-                      "apple",
-                      "arrow-right",
-                      "calendar",
-                      "columns",
-                      "duplicate",
-                      "eye",
-                      "eye-off",
-                      "filter",
-                      "fork",
-                      "link",
-                      "lock",
-                      "menu",
-                      "moon",
-                      "play",
-                      "search-wordmark",
-                      "sparkles",
-                      "sun",
-                      "tag",
-                      "trash",
-                      "type-boolean",
-                      "type-currency",
-                      "type-json",
-                      "type-number",
-                      "type-text",
-                      "type-ttl",
-                      "unread",
-                      "warning-circle",
-                      "warning-triangle",
-                      "workflow-x"
-                    ],
-                    "id": ["‹string›"],
-                    "label": ["‹string›"],
-                    "onSelect": {
-                      "()": {
-                        "⇒": ["‹void›"]
-                      }
-                    },
-                    "separatorBefore": ["false", "true"]
-                  }
-                }
-              },
-              "[]": {
-                "accent": ["false", "true"],
-                "checked": ["false", "true"],
-                "children": {
-                  "[]": {
-                    "accent": ["false", "true"],
-                    "checked": ["false", "true"],
-                    "children": ["‹…›"],
-                    "destructive": ["false", "true"],
-                    "disabled": ["false", "true"],
-                    "disabledReason": ["‹string›"],
-                    "headingBefore": ["‹string›"],
-                    "href": ["‹string›"],
-                    "icon": [
-                      "I001",
-                      "I003",
-                      "I004",
-                      "I005",
-                      "I006",
-                      "I007",
-                      "I008",
-                      "I014",
-                      "I015",
-                      "I017",
-                      "I022",
-                      "I023",
-                      "I025",
-                      "I030",
-                      "I032",
-                      "I033",
-                      "I035",
-                      "I036",
-                      "I037",
-                      "I038",
-                      "I041",
-                      "I044",
-                      "I045",
-                      "I046",
-                      "I047",
-                      "I049",
-                      "I050",
-                      "I051",
-                      "I053",
-                      "I055",
-                      "I056",
-                      "I057",
-                      "I059",
-                      "I060",
-                      "I061",
-                      "I064",
-                      "I065",
-                      "I066",
-                      "I069",
-                      "I070",
-                      "I072",
-                      "I073",
-                      "I074",
-                      "I075",
-                      "I080",
-                      "I082",
-                      "I083",
-                      "I084",
-                      "I085",
-                      "I088",
-                      "I089",
-                      "I090",
-                      "I093",
-                      "I100",
-                      "I102",
-                      "I104",
-                      "I105",
-                      "I106",
-                      "I107",
-                      "I108",
-                      "I113",
-                      "I116",
-                      "I117",
-                      "I118",
-                      "I120",
-                      "I123",
-                      "I124",
-                      "I126",
-                      "I127",
-                      "I128",
-                      "I129",
-                      "I130",
-                      "I131",
-                      "I132",
-                      "I133",
-                      "I134",
-                      "I135",
-                      "I136",
-                      "I137",
-                      "I138",
-                      "I139",
-                      "I140",
-                      "apple",
-                      "arrow-right",
-                      "calendar",
-                      "columns",
-                      "duplicate",
-                      "eye",
-                      "eye-off",
-                      "filter",
-                      "fork",
-                      "link",
-                      "lock",
-                      "menu",
-                      "moon",
-                      "play",
-                      "search-wordmark",
-                      "sparkles",
-                      "sun",
-                      "tag",
-                      "trash",
-                      "type-boolean",
-                      "type-currency",
-                      "type-json",
-                      "type-number",
-                      "type-text",
-                      "type-ttl",
-                      "unread",
-                      "warning-circle",
-                      "warning-triangle",
-                      "workflow-x"
-                    ],
-                    "id": ["‹string›"],
-                    "label": ["‹string›"],
-                    "onSelect": ["‹…›"],
-                    "separatorBefore": ["false", "true"]
-                  }
-                },
-                "destructive": ["false", "true"],
-                "disabled": ["false", "true"],
-                "disabledReason": ["‹string›"],
-                "headingBefore": ["‹string›"],
-                "href": ["‹string›"],
-                "icon": [
-                  "I001",
-                  "I003",
-                  "I004",
-                  "I005",
-                  "I006",
-                  "I007",
-                  "I008",
-                  "I014",
-                  "I015",
-                  "I017",
-                  "I022",
-                  "I023",
-                  "I025",
-                  "I030",
-                  "I032",
-                  "I033",
-                  "I035",
-                  "I036",
-                  "I037",
-                  "I038",
-                  "I041",
-                  "I044",
-                  "I045",
-                  "I046",
-                  "I047",
-                  "I049",
-                  "I050",
-                  "I051",
-                  "I053",
-                  "I055",
-                  "I056",
-                  "I057",
-                  "I059",
-                  "I060",
-                  "I061",
-                  "I064",
-                  "I065",
-                  "I066",
-                  "I069",
-                  "I070",
-                  "I072",
-                  "I073",
-                  "I074",
-                  "I075",
-                  "I080",
-                  "I082",
-                  "I083",
-                  "I084",
-                  "I085",
-                  "I088",
-                  "I089",
-                  "I090",
-                  "I093",
-                  "I100",
-                  "I102",
-                  "I104",
-                  "I105",
-                  "I106",
-                  "I107",
-                  "I108",
-                  "I113",
-                  "I116",
-                  "I117",
-                  "I118",
-                  "I120",
-                  "I123",
-                  "I124",
-                  "I126",
-                  "I127",
-                  "I128",
-                  "I129",
-                  "I130",
-                  "I131",
-                  "I132",
-                  "I133",
-                  "I134",
-                  "I135",
-                  "I136",
-                  "I137",
-                  "I138",
-                  "I139",
-                  "I140",
-                  "apple",
-                  "arrow-right",
-                  "calendar",
-                  "columns",
-                  "duplicate",
-                  "eye",
-                  "eye-off",
-                  "filter",
-                  "fork",
-                  "link",
-                  "lock",
-                  "menu",
-                  "moon",
-                  "play",
-                  "search-wordmark",
-                  "sparkles",
-                  "sun",
-                  "tag",
-                  "trash",
-                  "type-boolean",
-                  "type-currency",
-                  "type-json",
-                  "type-number",
-                  "type-text",
-                  "type-ttl",
-                  "unread",
-                  "warning-circle",
-                  "warning-triangle",
-                  "workflow-x"
-                ],
-                "id": ["‹string›"],
-                "label": ["‹string›"],
-                "onSelect": {
-                  "()": {
-                    "⇒": ["‹void›"]
-                  }
-                },
-                "separatorBefore": ["false", "true"]
-              }
-            },
-            "children": ["‹ReactNode›"],
-            "label": ["‹string›"],
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            }
+            "triggerVariant": ["default", "outline"],
+            "value": ["‹string›"]
           },
           "MenuItem": {
             "accent": ["false", "true"],
@@ -4494,559 +5083,237 @@
             },
             "selected": ["false", "true"],
             "value": ["‹string›"]
-          },
-          "PointActionMenu": {
-            "actions": {
-              "()": {
-                "⇒": {
-                  "[]": {
-                    "accent": ["false", "true"],
-                    "checked": ["false", "true"],
-                    "children": {
-                      "[]": ["‹…›"]
-                    },
-                    "destructive": ["false", "true"],
-                    "disabled": ["false", "true"],
-                    "disabledReason": ["‹string›"],
-                    "headingBefore": ["‹string›"],
-                    "href": ["‹string›"],
-                    "icon": [
-                      "I001",
-                      "I003",
-                      "I004",
-                      "I005",
-                      "I006",
-                      "I007",
-                      "I008",
-                      "I014",
-                      "I015",
-                      "I017",
-                      "I022",
-                      "I023",
-                      "I025",
-                      "I030",
-                      "I032",
-                      "I033",
-                      "I035",
-                      "I036",
-                      "I037",
-                      "I038",
-                      "I041",
-                      "I044",
-                      "I045",
-                      "I046",
-                      "I047",
-                      "I049",
-                      "I050",
-                      "I051",
-                      "I053",
-                      "I055",
-                      "I056",
-                      "I057",
-                      "I059",
-                      "I060",
-                      "I061",
-                      "I064",
-                      "I065",
-                      "I066",
-                      "I069",
-                      "I070",
-                      "I072",
-                      "I073",
-                      "I074",
-                      "I075",
-                      "I080",
-                      "I082",
-                      "I083",
-                      "I084",
-                      "I085",
-                      "I088",
-                      "I089",
-                      "I090",
-                      "I093",
-                      "I100",
-                      "I102",
-                      "I104",
-                      "I105",
-                      "I106",
-                      "I107",
-                      "I108",
-                      "I113",
-                      "I116",
-                      "I117",
-                      "I118",
-                      "I120",
-                      "I123",
-                      "I124",
-                      "I126",
-                      "I127",
-                      "I128",
-                      "I129",
-                      "I130",
-                      "I131",
-                      "I132",
-                      "I133",
-                      "I134",
-                      "I135",
-                      "I136",
-                      "I137",
-                      "I138",
-                      "I139",
-                      "I140",
-                      "apple",
-                      "arrow-right",
-                      "calendar",
-                      "columns",
-                      "duplicate",
-                      "eye",
-                      "eye-off",
-                      "filter",
-                      "fork",
-                      "link",
-                      "lock",
-                      "menu",
-                      "moon",
-                      "play",
-                      "search-wordmark",
-                      "sparkles",
-                      "sun",
-                      "tag",
-                      "trash",
-                      "type-boolean",
-                      "type-currency",
-                      "type-json",
-                      "type-number",
-                      "type-text",
-                      "type-ttl",
-                      "unread",
-                      "warning-circle",
-                      "warning-triangle",
-                      "workflow-x"
-                    ],
-                    "id": ["‹string›"],
-                    "label": ["‹string›"],
-                    "onSelect": {
-                      "()": {
-                        "⇒": ["‹void›"]
-                      }
-                    },
-                    "separatorBefore": ["false", "true"]
-                  }
-                }
-              },
-              "[]": {
-                "accent": ["false", "true"],
-                "checked": ["false", "true"],
-                "children": {
-                  "[]": {
-                    "accent": ["false", "true"],
-                    "checked": ["false", "true"],
-                    "children": ["‹…›"],
-                    "destructive": ["false", "true"],
-                    "disabled": ["false", "true"],
-                    "disabledReason": ["‹string›"],
-                    "headingBefore": ["‹string›"],
-                    "href": ["‹string›"],
-                    "icon": [
-                      "I001",
-                      "I003",
-                      "I004",
-                      "I005",
-                      "I006",
-                      "I007",
-                      "I008",
-                      "I014",
-                      "I015",
-                      "I017",
-                      "I022",
-                      "I023",
-                      "I025",
-                      "I030",
-                      "I032",
-                      "I033",
-                      "I035",
-                      "I036",
-                      "I037",
-                      "I038",
-                      "I041",
-                      "I044",
-                      "I045",
-                      "I046",
-                      "I047",
-                      "I049",
-                      "I050",
-                      "I051",
-                      "I053",
-                      "I055",
-                      "I056",
-                      "I057",
-                      "I059",
-                      "I060",
-                      "I061",
-                      "I064",
-                      "I065",
-                      "I066",
-                      "I069",
-                      "I070",
-                      "I072",
-                      "I073",
-                      "I074",
-                      "I075",
-                      "I080",
-                      "I082",
-                      "I083",
-                      "I084",
-                      "I085",
-                      "I088",
-                      "I089",
-                      "I090",
-                      "I093",
-                      "I100",
-                      "I102",
-                      "I104",
-                      "I105",
-                      "I106",
-                      "I107",
-                      "I108",
-                      "I113",
-                      "I116",
-                      "I117",
-                      "I118",
-                      "I120",
-                      "I123",
-                      "I124",
-                      "I126",
-                      "I127",
-                      "I128",
-                      "I129",
-                      "I130",
-                      "I131",
-                      "I132",
-                      "I133",
-                      "I134",
-                      "I135",
-                      "I136",
-                      "I137",
-                      "I138",
-                      "I139",
-                      "I140",
-                      "apple",
-                      "arrow-right",
-                      "calendar",
-                      "columns",
-                      "duplicate",
-                      "eye",
-                      "eye-off",
-                      "filter",
-                      "fork",
-                      "link",
-                      "lock",
-                      "menu",
-                      "moon",
-                      "play",
-                      "search-wordmark",
-                      "sparkles",
-                      "sun",
-                      "tag",
-                      "trash",
-                      "type-boolean",
-                      "type-currency",
-                      "type-json",
-                      "type-number",
-                      "type-text",
-                      "type-ttl",
-                      "unread",
-                      "warning-circle",
-                      "warning-triangle",
-                      "workflow-x"
-                    ],
-                    "id": ["‹string›"],
-                    "label": ["‹string›"],
-                    "onSelect": ["‹…›"],
-                    "separatorBefore": ["false", "true"]
-                  }
-                },
-                "destructive": ["false", "true"],
-                "disabled": ["false", "true"],
-                "disabledReason": ["‹string›"],
-                "headingBefore": ["‹string›"],
-                "href": ["‹string›"],
-                "icon": [
-                  "I001",
-                  "I003",
-                  "I004",
-                  "I005",
-                  "I006",
-                  "I007",
-                  "I008",
-                  "I014",
-                  "I015",
-                  "I017",
-                  "I022",
-                  "I023",
-                  "I025",
-                  "I030",
-                  "I032",
-                  "I033",
-                  "I035",
-                  "I036",
-                  "I037",
-                  "I038",
-                  "I041",
-                  "I044",
-                  "I045",
-                  "I046",
-                  "I047",
-                  "I049",
-                  "I050",
-                  "I051",
-                  "I053",
-                  "I055",
-                  "I056",
-                  "I057",
-                  "I059",
-                  "I060",
-                  "I061",
-                  "I064",
-                  "I065",
-                  "I066",
-                  "I069",
-                  "I070",
-                  "I072",
-                  "I073",
-                  "I074",
-                  "I075",
-                  "I080",
-                  "I082",
-                  "I083",
-                  "I084",
-                  "I085",
-                  "I088",
-                  "I089",
-                  "I090",
-                  "I093",
-                  "I100",
-                  "I102",
-                  "I104",
-                  "I105",
-                  "I106",
-                  "I107",
-                  "I108",
-                  "I113",
-                  "I116",
-                  "I117",
-                  "I118",
-                  "I120",
-                  "I123",
-                  "I124",
-                  "I126",
-                  "I127",
-                  "I128",
-                  "I129",
-                  "I130",
-                  "I131",
-                  "I132",
-                  "I133",
-                  "I134",
-                  "I135",
-                  "I136",
-                  "I137",
-                  "I138",
-                  "I139",
-                  "I140",
-                  "apple",
-                  "arrow-right",
-                  "calendar",
-                  "columns",
-                  "duplicate",
-                  "eye",
-                  "eye-off",
-                  "filter",
-                  "fork",
-                  "link",
-                  "lock",
-                  "menu",
-                  "moon",
-                  "play",
-                  "search-wordmark",
-                  "sparkles",
-                  "sun",
-                  "tag",
-                  "trash",
-                  "type-boolean",
-                  "type-currency",
-                  "type-json",
-                  "type-number",
-                  "type-text",
-                  "type-ttl",
-                  "unread",
-                  "warning-circle",
-                  "warning-triangle",
-                  "workflow-x"
-                ],
-                "id": ["‹string›"],
-                "label": ["‹string›"],
-                "onSelect": {
-                  "()": {
-                    "⇒": ["‹void›"]
-                  }
-                },
-                "separatorBefore": ["false", "true"]
-              }
-            },
-            "label": ["‹string›"],
-            "onClose": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "point": {
-              "x": ["‹number›"],
-              "y": ["‹number›"]
-            },
-            "popupRef": ["‹RefObject<HTMLDivElement | null>›"]
-          },
-          "SubmenuItem": {
-            "children": ["‹ReactNode›"],
-            "icon": [
-              "I001",
-              "I003",
-              "I004",
-              "I005",
-              "I006",
-              "I007",
-              "I008",
-              "I014",
-              "I015",
-              "I017",
-              "I022",
-              "I023",
-              "I025",
-              "I030",
-              "I032",
-              "I033",
-              "I035",
-              "I036",
-              "I037",
-              "I038",
-              "I041",
-              "I044",
-              "I045",
-              "I046",
-              "I047",
-              "I049",
-              "I050",
-              "I051",
-              "I053",
-              "I055",
-              "I056",
-              "I057",
-              "I059",
-              "I060",
-              "I061",
-              "I064",
-              "I065",
-              "I066",
-              "I069",
-              "I070",
-              "I072",
-              "I073",
-              "I074",
-              "I075",
-              "I080",
-              "I082",
-              "I083",
-              "I084",
-              "I085",
-              "I088",
-              "I089",
-              "I090",
-              "I093",
-              "I100",
-              "I102",
-              "I104",
-              "I105",
-              "I106",
-              "I107",
-              "I108",
-              "I113",
-              "I116",
-              "I117",
-              "I118",
-              "I120",
-              "I123",
-              "I124",
-              "I126",
-              "I127",
-              "I128",
-              "I129",
-              "I130",
-              "I131",
-              "I132",
-              "I133",
-              "I134",
-              "I135",
-              "I136",
-              "I137",
-              "I138",
-              "I139",
-              "I140",
-              "apple",
-              "arrow-right",
-              "calendar",
-              "columns",
-              "duplicate",
-              "eye",
-              "eye-off",
-              "filter",
-              "fork",
-              "link",
-              "lock",
-              "menu",
-              "moon",
-              "play",
-              "search-wordmark",
-              "sparkles",
-              "sun",
-              "tag",
-              "trash",
-              "type-boolean",
-              "type-currency",
-              "type-json",
-              "type-number",
-              "type-text",
-              "type-ttl",
-              "unread",
-              "warning-circle",
-              "warning-triangle",
-              "workflow-x"
-            ],
-            "label": ["‹string›"]
-          },
-          "VisibilityMenu": {
-            "label": ["‹string›"],
-            "onChange": {
-              "()": {
-                "id": ["‹string›"],
-                "visible": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "options": {
-              "[]": {
-                "id": ["‹string›"],
-                "label": ["‹string›"],
-                "visible": ["false", "true"]
-              }
-            }
           }
         },
         "params": {}
       },
-      "./menu/anchored-popover": {
-        "names": ["AnchoredPopover"],
+      "./menu/popup.shared.module.css": {
+        "properties": [],
+        "selectors": [
+          ".anchorWidth",
+          ".heading",
+          ".indicator",
+          ".item",
+          ".item:is(:disabled,[data-disabled],[aria-disabled=\"true\"])",
+          ".item:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is([data-highlighted],:hover:not([role=\"option\"]))",
+          ".label",
+          ".list",
+          ".panel",
+          ".panel[data-presentation=\"menu\"]",
+          ".panel[data-presentation=\"panel\"]",
+          ".popup",
+          ".positioner",
+          ".separator"
+        ],
+        "declarations": {
+          ".anchorWidth": "61c41d6b6fcd",
+          ".heading": "023b01eae54c",
+          ".indicator": "48ea325f837c",
+          ".item": "cc255ec26e4c",
+          ".item:is(:disabled,[data-disabled],[aria-disabled=\"true\"])": "2dc8b2479ba5",
+          ".item:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is([data-highlighted],:hover:not([role=\"option\"]))": "15244ff98e0a",
+          ".label": "3ba890378a6f",
+          ".list": "500a61421ce0",
+          ".panel": "8c0ff6f3734a",
+          ".panel[data-presentation=\"menu\"]": "6dfb175ba5a7",
+          ".panel[data-presentation=\"panel\"]": "083e8936cc01",
+          ".popup": "e9943b0947a2",
+          ".positioner": "c7e624da8506",
+          ".separator": "3b86409e6781"
+        }
+      },
+      "./menu/use-popover-container": {
+        "names": ["usePopoverContainer"],
+        "props": {},
+        "params": {
+          "usePopoverContainer": {}
+        }
+      },
+      "./overflow-text": {
+        "names": ["OverflowText"],
         "props": {
-          "AnchoredPopover": {
+          "OverflowText": {
+            "children": ["‹ReactNode›"],
+            "fullValue": ["‹string›"],
+            "text": ["‹string›"]
+          }
+        },
+        "params": {}
+      },
+      "./overflow-text/counted-label": {
+        "names": ["CountedLabel"],
+        "props": {
+          "CountedLabel": {
+            "count": ["‹number›"],
+            "label": ["‹string›"]
+          }
+        },
+        "params": {}
+      },
+      "./pagination": {
+        "names": ["Pagination"],
+        "props": {
+          "Pagination": {
+            "disabled": ["false", "true"],
+            "hasNext": ["false", "true"],
+            "label": ["‹string›"],
+            "onPageChange": {
+              "()": {
+                "page": ["‹number›"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "page": ["‹number›"],
+            "pageCount": ["‹number›"]
+          }
+        },
+        "params": {}
+      },
+      "./picker/calendar": {
+        "names": ["Calendar", "formatDay"],
+        "props": {
+          "Calendar": {
+            "end": ["‹string›"],
+            "focusTarget": ["‹RefObject<HTMLButtonElement | null>›"],
+            "label": ["‹string›"],
+            "max": ["‹string›"],
+            "min": ["‹string›"],
+            "onSelect": {
+              "()": {
+                "day": ["‹string›"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "start": ["‹string›"]
+          }
+        },
+        "params": {
+          "formatDay": {
+            "day": ["‹string›"]
+          }
+        }
+      },
+      "./picker/date-picker": {
+        "names": ["DatePicker", "DateRangePicker"],
+        "props": {
+          "DatePicker": {
+            "clearable": ["false", "true"],
+            "defaultValue": ["‹string›"],
+            "disabled": ["false", "true"],
+            "error": ["‹string›"],
+            "hint": ["‹string›"],
+            "label": ["‹string›"],
+            "labelHidden": ["false", "true"],
+            "max": ["‹string›"],
+            "min": ["‹string›"],
+            "name": ["‹string›"],
+            "onValueChange": {
+              "()": {
+                "value": ["‹string›"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "optional": ["false", "true"],
+            "placeholder": ["‹string›"],
+            "value": ["‹string›"]
+          },
+          "DateRangePicker": {
+            "clearable": ["false", "true"],
+            "disabled": ["false", "true"],
+            "error": ["‹string›"],
+            "hint": ["‹string›"],
+            "label": ["‹string›"],
+            "labelHidden": ["false", "true"],
+            "max": ["‹string›"],
+            "min": ["‹string›"],
+            "onOpenChange": {
+              "()": {
+                "open": ["false", "true"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "onValueChange": {
+              "()": {
+                "value": {
+                  "end": ["‹string›"],
+                  "start": ["‹string›"]
+                },
+                "⇒": ["false", "true", "‹void›"]
+              }
+            },
+            "open": ["false", "true"],
+            "placeholder": ["‹string›"],
+            "value": {
+              "end": ["‹string›"],
+              "start": ["‹string›"]
+            },
+            "withTime": ["false", "true"]
+          }
+        },
+        "params": {}
+      },
+      "./picker/search-popup": {
+        "names": ["PickerOption", "PickerServerSearch", "SearchPopup", "optionKeys"],
+        "props": {
+          "SearchPopup": {
+            "children": ["‹ReactNode›"],
+            "container": ["‹HTMLElement›"],
+            "detached": ["false", "true"],
+            "label": ["‹string›"],
+            "search": {
+              "emptyMessage": ["‹string›"],
+              "error": ["‹string›"],
+              "footer": ["‹ReactNode›"],
+              "hasMore": ["false", "true"],
+              "loading": ["false", "true"],
+              "onLoadMore": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              },
+              "onQueryChange": {
+                "()": {
+                  "details": {
+                    "reason": ["‹string›"]
+                  },
+                  "query": ["‹string›"],
+                  "⇒": ["‹void›"]
+                }
+              },
+              "onRetry": {
+                "()": {
+                  "⇒": ["‹void›"]
+                }
+              },
+              "query": ["‹string›"]
+            },
+            "searchLabel": ["‹string›"]
+          }
+        },
+        "params": {}
+      },
+      "./picker/use-picker-value": {
+        "names": ["usePickerValue"],
+        "props": {},
+        "params": {
+          "usePickerValue": {
+            "defaultValue": ["‹string›"],
+            "getValue": {
+              "()": {
+                "option": ["‹Option›"],
+                "⇒": ["‹string›"]
+              }
+            },
+            "options": {
+              "[]": ["‹Option›"]
+            }
+          }
+        }
+      },
+      "./popover": {
+        "names": ["Popover"],
+        "props": {
+          "Popover": {
             "anchor": ["‹RefObject<HTMLElement | null>›"],
             "children": ["‹ReactNode›"],
             "icon": [
@@ -5414,1223 +5681,6 @@
         },
         "params": {}
       },
-      "./menu/choice-menu": {
-        "names": ["ChoiceMenu"],
-        "props": {
-          "ChoiceMenu": {
-            "defaultOpen": ["false", "true"],
-            "defaultValue": ["‹string›"],
-            "disabled": ["false", "true"],
-            "disabledReason": ["‹string›"],
-            "id": ["‹string›"],
-            "label": ["‹string›"],
-            "onValueChange": {
-              "()": {
-                "value": ["‹string›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "options": {
-              "[]": {
-                "disabled": ["false", "true"],
-                "disabledReason": ["‹string›"],
-                "label": ["‹string›"],
-                "options": {
-                  "[]": {
-                    "disabled": ["false", "true"],
-                    "disabledReason": ["‹string›"],
-                    "label": ["‹string›"],
-                    "value": ["‹string›"]
-                  }
-                },
-                "value": ["‹string›"],
-                "…types": ["‹string›"]
-              }
-            },
-            "size": ["default", "sm"],
-            "value": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./menu/popup.shared.module.css": {
-        "properties": [],
-        "selectors": [
-          ".anchorWidth",
-          ".heading",
-          ".indicator",
-          ".item",
-          ".item:is(:disabled,[data-disabled],[aria-disabled=\"true\"])",
-          ".item:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is([data-highlighted],:hover:not([role=\"option\"]))",
-          ".label",
-          ".list",
-          ".panel",
-          ".panel[data-presentation=\"menu\"]",
-          ".panel[data-presentation=\"panel\"]",
-          ".popup",
-          ".positioner",
-          ".separator"
-        ],
-        "declarations": {
-          ".anchorWidth": "61c41d6b6fcd",
-          ".heading": "023b01eae54c",
-          ".indicator": "48ea325f837c",
-          ".item": "cc255ec26e4c",
-          ".item:is(:disabled,[data-disabled],[aria-disabled=\"true\"])": "2dc8b2479ba5",
-          ".item:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is([data-highlighted],:hover:not([role=\"option\"]))": "15244ff98e0a",
-          ".label": "3ba890378a6f",
-          ".list": "500a61421ce0",
-          ".panel": "8c0ff6f3734a",
-          ".panel[data-presentation=\"menu\"]": "6dfb175ba5a7",
-          ".panel[data-presentation=\"panel\"]": "083e8936cc01",
-          ".popup": "e9943b0947a2",
-          ".positioner": "c7e624da8506",
-          ".separator": "3b86409e6781"
-        }
-      },
-      "./menu/use-popover-container": {
-        "names": ["usePopoverContainer"],
-        "props": {},
-        "params": {
-          "usePopoverContainer": {}
-        }
-      },
-      "./modal": {
-        "names": ["Modal", "MultiStepModal"],
-        "props": {
-          "Modal": {
-            "accessibleName": ["‹string›"],
-            "cancelLabel": ["‹string›"],
-            "children": ["‹ReactNode›"],
-            "confirmDisabled": ["false", "true"],
-            "confirmLabel": ["‹string›"],
-            "description": ["‹string›"],
-            "destructive": ["false", "true"],
-            "footerStartAction": {
-              "disabled": ["false", "true"],
-              "icon": [
-                "I001",
-                "I003",
-                "I004",
-                "I005",
-                "I006",
-                "I007",
-                "I008",
-                "I014",
-                "I015",
-                "I017",
-                "I022",
-                "I023",
-                "I025",
-                "I030",
-                "I032",
-                "I033",
-                "I035",
-                "I036",
-                "I037",
-                "I038",
-                "I041",
-                "I044",
-                "I045",
-                "I046",
-                "I047",
-                "I049",
-                "I050",
-                "I051",
-                "I053",
-                "I055",
-                "I056",
-                "I057",
-                "I059",
-                "I060",
-                "I061",
-                "I064",
-                "I065",
-                "I066",
-                "I069",
-                "I070",
-                "I072",
-                "I073",
-                "I074",
-                "I075",
-                "I080",
-                "I082",
-                "I083",
-                "I084",
-                "I085",
-                "I088",
-                "I089",
-                "I090",
-                "I093",
-                "I100",
-                "I102",
-                "I104",
-                "I105",
-                "I106",
-                "I107",
-                "I108",
-                "I113",
-                "I116",
-                "I117",
-                "I118",
-                "I120",
-                "I123",
-                "I124",
-                "I126",
-                "I127",
-                "I128",
-                "I129",
-                "I130",
-                "I131",
-                "I132",
-                "I133",
-                "I134",
-                "I135",
-                "I136",
-                "I137",
-                "I138",
-                "I139",
-                "I140",
-                "apple",
-                "arrow-right",
-                "calendar",
-                "columns",
-                "duplicate",
-                "eye",
-                "eye-off",
-                "filter",
-                "fork",
-                "link",
-                "lock",
-                "menu",
-                "moon",
-                "play",
-                "search-wordmark",
-                "sparkles",
-                "sun",
-                "tag",
-                "trash",
-                "type-boolean",
-                "type-currency",
-                "type-json",
-                "type-number",
-                "type-text",
-                "type-ttl",
-                "unread",
-                "warning-circle",
-                "warning-triangle",
-                "workflow-x"
-              ],
-              "label": ["‹string›"],
-              "onClick": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "variant": ["default", "destructive", "primary"]
-            },
-            "onBack": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "onConfirm": {
-              "()": {
-                "args": {
-                  "[]": ["‹FormData›"]
-                },
-                "⇒": ["‹unknown›"]
-              }
-            },
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "open": ["false", "true"],
-            "pending": ["false", "true"],
-            "submitOnEnter": ["false", "true"],
-            "title": ["‹string›"],
-            "triggerIcon": [
-              "I001",
-              "I003",
-              "I004",
-              "I005",
-              "I006",
-              "I007",
-              "I008",
-              "I014",
-              "I015",
-              "I017",
-              "I022",
-              "I023",
-              "I025",
-              "I030",
-              "I032",
-              "I033",
-              "I035",
-              "I036",
-              "I037",
-              "I038",
-              "I041",
-              "I044",
-              "I045",
-              "I046",
-              "I047",
-              "I049",
-              "I050",
-              "I051",
-              "I053",
-              "I055",
-              "I056",
-              "I057",
-              "I059",
-              "I060",
-              "I061",
-              "I064",
-              "I065",
-              "I066",
-              "I069",
-              "I070",
-              "I072",
-              "I073",
-              "I074",
-              "I075",
-              "I080",
-              "I082",
-              "I083",
-              "I084",
-              "I085",
-              "I088",
-              "I089",
-              "I090",
-              "I093",
-              "I100",
-              "I102",
-              "I104",
-              "I105",
-              "I106",
-              "I107",
-              "I108",
-              "I113",
-              "I116",
-              "I117",
-              "I118",
-              "I120",
-              "I123",
-              "I124",
-              "I126",
-              "I127",
-              "I128",
-              "I129",
-              "I130",
-              "I131",
-              "I132",
-              "I133",
-              "I134",
-              "I135",
-              "I136",
-              "I137",
-              "I138",
-              "I139",
-              "I140",
-              "apple",
-              "arrow-right",
-              "calendar",
-              "columns",
-              "duplicate",
-              "eye",
-              "eye-off",
-              "filter",
-              "fork",
-              "link",
-              "lock",
-              "menu",
-              "moon",
-              "play",
-              "search-wordmark",
-              "sparkles",
-              "sun",
-              "tag",
-              "trash",
-              "type-boolean",
-              "type-currency",
-              "type-json",
-              "type-number",
-              "type-text",
-              "type-ttl",
-              "unread",
-              "warning-circle",
-              "warning-triangle",
-              "workflow-x"
-            ],
-            "triggerLabel": ["‹string›"],
-            "variant": ["confirm", "feedback", "form"]
-          },
-          "MultiStepModal": {
-            "accessibleName": ["‹string›"],
-            "confirmDisabled": ["false", "true"],
-            "confirmLabel": ["‹string›"],
-            "footerStartAction": {
-              "disabled": ["false", "true"],
-              "icon": [
-                "I001",
-                "I003",
-                "I004",
-                "I005",
-                "I006",
-                "I007",
-                "I008",
-                "I014",
-                "I015",
-                "I017",
-                "I022",
-                "I023",
-                "I025",
-                "I030",
-                "I032",
-                "I033",
-                "I035",
-                "I036",
-                "I037",
-                "I038",
-                "I041",
-                "I044",
-                "I045",
-                "I046",
-                "I047",
-                "I049",
-                "I050",
-                "I051",
-                "I053",
-                "I055",
-                "I056",
-                "I057",
-                "I059",
-                "I060",
-                "I061",
-                "I064",
-                "I065",
-                "I066",
-                "I069",
-                "I070",
-                "I072",
-                "I073",
-                "I074",
-                "I075",
-                "I080",
-                "I082",
-                "I083",
-                "I084",
-                "I085",
-                "I088",
-                "I089",
-                "I090",
-                "I093",
-                "I100",
-                "I102",
-                "I104",
-                "I105",
-                "I106",
-                "I107",
-                "I108",
-                "I113",
-                "I116",
-                "I117",
-                "I118",
-                "I120",
-                "I123",
-                "I124",
-                "I126",
-                "I127",
-                "I128",
-                "I129",
-                "I130",
-                "I131",
-                "I132",
-                "I133",
-                "I134",
-                "I135",
-                "I136",
-                "I137",
-                "I138",
-                "I139",
-                "I140",
-                "apple",
-                "arrow-right",
-                "calendar",
-                "columns",
-                "duplicate",
-                "eye",
-                "eye-off",
-                "filter",
-                "fork",
-                "link",
-                "lock",
-                "menu",
-                "moon",
-                "play",
-                "search-wordmark",
-                "sparkles",
-                "sun",
-                "tag",
-                "trash",
-                "type-boolean",
-                "type-currency",
-                "type-json",
-                "type-number",
-                "type-text",
-                "type-ttl",
-                "unread",
-                "warning-circle",
-                "warning-triangle",
-                "workflow-x"
-              ],
-              "label": ["‹string›"],
-              "onClick": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "variant": ["default", "destructive", "primary"]
-            },
-            "onConfirm": {
-              "()": {
-                "args": [],
-                "⇒": ["‹unknown›"]
-              }
-            },
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "open": ["false", "true"],
-            "pending": ["false", "true"],
-            "steps": {
-              "[]": {
-                "content": ["‹ReactNode›"],
-                "continueDisabled": ["false", "true"],
-                "description": ["‹string›"],
-                "title": ["‹string›"]
-              }
-            },
-            "submitOnEnter": ["false", "true"],
-            "title": ["‹string›"],
-            "triggerIcon": [
-              "I001",
-              "I003",
-              "I004",
-              "I005",
-              "I006",
-              "I007",
-              "I008",
-              "I014",
-              "I015",
-              "I017",
-              "I022",
-              "I023",
-              "I025",
-              "I030",
-              "I032",
-              "I033",
-              "I035",
-              "I036",
-              "I037",
-              "I038",
-              "I041",
-              "I044",
-              "I045",
-              "I046",
-              "I047",
-              "I049",
-              "I050",
-              "I051",
-              "I053",
-              "I055",
-              "I056",
-              "I057",
-              "I059",
-              "I060",
-              "I061",
-              "I064",
-              "I065",
-              "I066",
-              "I069",
-              "I070",
-              "I072",
-              "I073",
-              "I074",
-              "I075",
-              "I080",
-              "I082",
-              "I083",
-              "I084",
-              "I085",
-              "I088",
-              "I089",
-              "I090",
-              "I093",
-              "I100",
-              "I102",
-              "I104",
-              "I105",
-              "I106",
-              "I107",
-              "I108",
-              "I113",
-              "I116",
-              "I117",
-              "I118",
-              "I120",
-              "I123",
-              "I124",
-              "I126",
-              "I127",
-              "I128",
-              "I129",
-              "I130",
-              "I131",
-              "I132",
-              "I133",
-              "I134",
-              "I135",
-              "I136",
-              "I137",
-              "I138",
-              "I139",
-              "I140",
-              "apple",
-              "arrow-right",
-              "calendar",
-              "columns",
-              "duplicate",
-              "eye",
-              "eye-off",
-              "filter",
-              "fork",
-              "link",
-              "lock",
-              "menu",
-              "moon",
-              "play",
-              "search-wordmark",
-              "sparkles",
-              "sun",
-              "tag",
-              "trash",
-              "type-boolean",
-              "type-currency",
-              "type-json",
-              "type-number",
-              "type-text",
-              "type-ttl",
-              "unread",
-              "warning-circle",
-              "warning-triangle",
-              "workflow-x"
-            ],
-            "triggerLabel": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./modal/confirm-dialog": {
-        "names": ["ConfirmDialog"],
-        "props": {
-          "ConfirmDialog": {
-            "children": ["‹ReactNode›"],
-            "confirmDisabled": ["false", "true"],
-            "confirmLabel": ["‹string›"],
-            "description": {
-              "()": {
-                "target": ["‹T›"],
-                "⇒": ["‹string›"]
-              },
-              "…types": ["‹string›"]
-            },
-            "onClose": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "onConfirm": {
-              "()": {
-                "target": ["‹T›"],
-                "⇒": ["‹unknown›"]
-              }
-            },
-            "pending": ["false", "true"],
-            "pendingLabel": ["‹string›"],
-            "safe": ["false", "true"],
-            "target": ["false", "‹T›"],
-            "title": {
-              "()": {
-                "target": ["‹T›"],
-                "⇒": ["‹string›"]
-              },
-              "…types": ["‹string›"]
-            }
-          }
-        },
-        "params": {}
-      },
-      "./modal/overlay-dialog": {
-        "names": ["OverlayDialog"],
-        "props": {
-          "OverlayDialog": {
-            "accessibleName": ["‹string›"],
-            "busy": ["false", "true"],
-            "children": ["‹ReactNode›"],
-            "description": ["‹string›"],
-            "label": ["‹string›"],
-            "onClose": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "onSubmit": ["‹FormEventHandler<HTMLFormElement>›"],
-            "open": ["false", "true"],
-            "presentation": ["command", "confirm", "feedback", "form"],
-            "step": ["‹number›"],
-            "submitOnEnter": ["false", "true"],
-            "title": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./modal/parts": {
-        "names": ["ModalBody", "ModalFooter", "ModalHeader"],
-        "props": {
-          "ModalBody": {
-            "children": ["‹ReactNode›"],
-            "inactive": ["false", "true"],
-            "label": ["‹string›"],
-            "onInput": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            }
-          },
-          "ModalFooter": {
-            "cancelDisabled": ["false", "true"],
-            "cancelLabel": ["‹string›"],
-            "confirmLabel": ["‹string›"],
-            "destructive": ["false", "true"],
-            "disabled": ["false", "true"],
-            "footerStartAction": {
-              "disabled": ["false", "true"],
-              "icon": [
-                "I001",
-                "I003",
-                "I004",
-                "I005",
-                "I006",
-                "I007",
-                "I008",
-                "I014",
-                "I015",
-                "I017",
-                "I022",
-                "I023",
-                "I025",
-                "I030",
-                "I032",
-                "I033",
-                "I035",
-                "I036",
-                "I037",
-                "I038",
-                "I041",
-                "I044",
-                "I045",
-                "I046",
-                "I047",
-                "I049",
-                "I050",
-                "I051",
-                "I053",
-                "I055",
-                "I056",
-                "I057",
-                "I059",
-                "I060",
-                "I061",
-                "I064",
-                "I065",
-                "I066",
-                "I069",
-                "I070",
-                "I072",
-                "I073",
-                "I074",
-                "I075",
-                "I080",
-                "I082",
-                "I083",
-                "I084",
-                "I085",
-                "I088",
-                "I089",
-                "I090",
-                "I093",
-                "I100",
-                "I102",
-                "I104",
-                "I105",
-                "I106",
-                "I107",
-                "I108",
-                "I113",
-                "I116",
-                "I117",
-                "I118",
-                "I120",
-                "I123",
-                "I124",
-                "I126",
-                "I127",
-                "I128",
-                "I129",
-                "I130",
-                "I131",
-                "I132",
-                "I133",
-                "I134",
-                "I135",
-                "I136",
-                "I137",
-                "I138",
-                "I139",
-                "I140",
-                "apple",
-                "arrow-right",
-                "calendar",
-                "columns",
-                "duplicate",
-                "eye",
-                "eye-off",
-                "filter",
-                "fork",
-                "link",
-                "lock",
-                "menu",
-                "moon",
-                "play",
-                "search-wordmark",
-                "sparkles",
-                "sun",
-                "tag",
-                "trash",
-                "type-boolean",
-                "type-currency",
-                "type-json",
-                "type-number",
-                "type-text",
-                "type-ttl",
-                "unread",
-                "warning-circle",
-                "warning-triangle",
-                "workflow-x"
-              ],
-              "label": ["‹string›"],
-              "onClick": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "variant": ["default", "destructive", "primary"]
-            },
-            "onPrevious": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "progress": ["‹string›"]
-          },
-          "ModalHeader": {
-            "description": ["‹string›"],
-            "descriptionId": ["‹string›"],
-            "onClose": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "title": ["‹string›"],
-            "titleId": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./overflow-text": {
-        "names": ["OverflowText"],
-        "props": {
-          "OverflowText": {
-            "children": ["‹ReactNode›"],
-            "fullValue": ["‹string›"],
-            "text": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./overflow-text/counted-label": {
-        "names": ["CountedLabel"],
-        "props": {
-          "CountedLabel": {
-            "count": ["‹number›"],
-            "label": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./pagination": {
-        "names": ["Pagination"],
-        "props": {
-          "Pagination": {
-            "disabled": ["false", "true"],
-            "hasNext": ["false", "true"],
-            "label": ["‹string›"],
-            "onPageChange": {
-              "()": {
-                "page": ["‹number›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "page": ["‹number›"],
-            "pageCount": ["‹number›"]
-          }
-        },
-        "params": {}
-      },
-      "./picker/calendar": {
-        "names": ["Calendar", "formatDay"],
-        "props": {
-          "Calendar": {
-            "end": ["‹string›"],
-            "focusTarget": ["‹RefObject<HTMLButtonElement | null>›"],
-            "label": ["‹string›"],
-            "max": ["‹string›"],
-            "min": ["‹string›"],
-            "onSelect": {
-              "()": {
-                "day": ["‹string›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "start": ["‹string›"]
-          }
-        },
-        "params": {
-          "formatDay": {
-            "day": ["‹string›"]
-          }
-        }
-      },
-      "./picker/date-picker": {
-        "names": ["DatePicker", "DateRangePicker"],
-        "props": {
-          "DatePicker": {
-            "clearable": ["false", "true"],
-            "defaultValue": ["‹string›"],
-            "disabled": ["false", "true"],
-            "error": ["‹string›"],
-            "hint": ["‹string›"],
-            "label": ["‹string›"],
-            "labelHidden": ["false", "true"],
-            "max": ["‹string›"],
-            "min": ["‹string›"],
-            "name": ["‹string›"],
-            "onValueChange": {
-              "()": {
-                "value": ["‹string›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "optional": ["false", "true"],
-            "placeholder": ["‹string›"],
-            "value": ["‹string›"]
-          },
-          "DateRangePicker": {
-            "clearable": ["false", "true"],
-            "disabled": ["false", "true"],
-            "error": ["‹string›"],
-            "hint": ["‹string›"],
-            "label": ["‹string›"],
-            "labelHidden": ["false", "true"],
-            "max": ["‹string›"],
-            "min": ["‹string›"],
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "onValueChange": {
-              "()": {
-                "value": {
-                  "end": ["‹string›"],
-                  "start": ["‹string›"]
-                },
-                "⇒": ["false", "true", "‹void›"]
-              }
-            },
-            "open": ["false", "true"],
-            "placeholder": ["‹string›"],
-            "value": {
-              "end": ["‹string›"],
-              "start": ["‹string›"]
-            },
-            "withTime": ["false", "true"]
-          }
-        },
-        "params": {}
-      },
-      "./picker/multi-select": {
-        "names": ["MultiSelect"],
-        "props": {
-          "MultiSelect": {
-            "disabled": ["false", "true"],
-            "disabledReason": ["‹string›"],
-            "error": ["‹string›"],
-            "hint": ["‹string›"],
-            "label": ["‹string›"],
-            "labelHidden": ["false", "true"],
-            "name": ["‹string›"],
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "onValueChange": {
-              "()": {
-                "value": {
-                  "[]": ["‹string›"]
-                },
-                "⇒": ["‹void›"]
-              }
-            },
-            "options": {
-              "[]": {
-                "disabled": ["false", "true"],
-                "disabledReason": ["‹string›"],
-                "label": ["‹string›"],
-                "leading": ["‹ReactNode›"],
-                "value": ["‹string›"],
-                "…types": ["‹string›"]
-              }
-            },
-            "placeholder": ["‹string›"],
-            "search": {
-              "emptyMessage": ["‹string›"],
-              "error": ["‹string›"],
-              "footer": ["‹ReactNode›"],
-              "hasMore": ["false", "true"],
-              "loading": ["false", "true"],
-              "onLoadMore": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onQueryChange": {
-                "()": {
-                  "details": {
-                    "reason": ["‹string›"]
-                  },
-                  "query": ["‹string›"],
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onRetry": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "query": ["‹string›"]
-            },
-            "searchLabel": ["‹string›"],
-            "selectedLabels": ["‹Readonly<Record<string, string>>›"],
-            "value": {
-              "[]": ["‹string›"]
-            },
-            "variant": ["field", "text"]
-          }
-        },
-        "params": {}
-      },
-      "./picker/search-popup": {
-        "names": ["PickerOption", "PickerServerSearch", "SearchPopup", "optionKeys"],
-        "props": {
-          "SearchPopup": {
-            "children": ["‹ReactNode›"],
-            "container": ["‹HTMLElement›"],
-            "detached": ["false", "true"],
-            "label": ["‹string›"],
-            "search": {
-              "emptyMessage": ["‹string›"],
-              "error": ["‹string›"],
-              "footer": ["‹ReactNode›"],
-              "hasMore": ["false", "true"],
-              "loading": ["false", "true"],
-              "onLoadMore": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onQueryChange": {
-                "()": {
-                  "details": {
-                    "reason": ["‹string›"]
-                  },
-                  "query": ["‹string›"],
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onRetry": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "query": ["‹string›"]
-            },
-            "searchLabel": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./picker/searchable-select": {
-        "names": ["SearchableSelect"],
-        "props": {
-          "SearchableSelect": {
-            "createLabel": ["‹string›"],
-            "defaultValue": ["‹string›"],
-            "disabled": ["false", "true"],
-            "disabledReason": ["‹string›"],
-            "error": ["‹string›"],
-            "hint": ["‹string›"],
-            "label": ["‹string›"],
-            "labelHidden": ["false", "true"],
-            "name": ["‹string›"],
-            "onCreate": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "onOpenChange": {
-              "()": {
-                "open": ["false", "true"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "onValueChange": {
-              "()": {
-                "value": ["‹string›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "options": {
-              "[]": {
-                "disabled": ["false", "true"],
-                "disabledReason": ["‹string›"],
-                "label": ["‹string›"],
-                "leading": ["‹ReactNode›"],
-                "value": ["‹string›"],
-                "…types": ["‹string›"]
-              }
-            },
-            "placeholder": ["‹string›"],
-            "search": {
-              "emptyMessage": ["‹string›"],
-              "error": ["‹string›"],
-              "footer": ["‹ReactNode›"],
-              "hasMore": ["false", "true"],
-              "loading": ["false", "true"],
-              "onLoadMore": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onQueryChange": {
-                "()": {
-                  "details": {
-                    "reason": ["‹string›"]
-                  },
-                  "query": ["‹string›"],
-                  "⇒": ["‹void›"]
-                }
-              },
-              "onRetry": {
-                "()": {
-                  "⇒": ["‹void›"]
-                }
-              },
-              "query": ["‹string›"]
-            },
-            "searchLabel": ["‹string›"],
-            "selectedLabel": ["‹string›"],
-            "selectedLeading": ["‹ReactNode›"],
-            "value": ["‹string›"],
-            "variant": ["field", "text"]
-          }
-        },
-        "params": {}
-      },
-      "./picker/select": {
-        "names": ["Select"],
-        "props": {
-          "Select": {
-            "defaultValue": ["‹string›"],
-            "describedBy": ["‹string›"],
-            "disabled": ["false", "true"],
-            "disabledReason": ["‹string›"],
-            "field": [
-              "‹Omit<FieldFrameProps, \"id\" | \"children\" | \"label\" | \"labelRender\">›"
-            ],
-            "id": ["‹string›"],
-            "invalid": ["false", "true"],
-            "label": ["‹string›"],
-            "name": ["‹string›"],
-            "onValueChange": {
-              "()": {
-                "value": ["‹Value›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "options": {
-              "[]": {
-                "disabled": ["false", "true"],
-                "disabledReason": ["‹string›"],
-                "label": ["‹string›"],
-                "leading": ["‹ReactNode›"],
-                "value": ["‹Value›"]
-              }
-            },
-            "placeholder": ["‹string›"],
-            "value": ["‹Value›"]
-          }
-        },
-        "params": {}
-      },
-      "./picker/use-picker-value": {
-        "names": ["usePickerValue"],
-        "props": {},
-        "params": {
-          "usePickerValue": {
-            "defaultValue": ["‹string›"],
-            "getValue": {
-              "()": {
-                "option": ["‹Option›"],
-                "⇒": ["‹string›"]
-              }
-            },
-            "options": {
-              "[]": ["‹Option›"]
-            }
-          }
-        }
-      },
       "./property-list": {
         "names": ["PropertyList"],
         "props": {
@@ -6779,15 +5829,22 @@
         },
         "params": {}
       },
-      "./segmented-control": {
-        "names": ["SegmentedControl", "SelectionItem"],
+      "./select": {
+        "names": ["Select"],
         "props": {
-          "SegmentedControl": {
-            "defaultValue": ["‹Value›"],
-            "description": ["‹string›"],
-            "holdOnReselect": ["false", "true"],
+          "Select": {
+            "defaultValue": ["‹string›"],
+            "describedBy": ["‹string›"],
+            "disabled": ["false", "true"],
+            "disabledReason": ["‹string›"],
+            "field": [
+              "‹Omit<FieldFrameProps, \"id\" | \"children\" | \"label\" | \"labelRender\">›"
+            ],
+            "id": ["‹string›"],
+            "invalid": ["false", "true"],
             "label": ["‹string›"],
-            "onSelect": {
+            "name": ["‹string›"],
+            "onValueChange": {
               "()": {
                 "value": ["‹Value›"],
                 "⇒": ["‹void›"]
@@ -6796,298 +5853,14 @@
             "options": {
               "[]": {
                 "disabled": ["false", "true"],
-                "icon": [
-                  "I001",
-                  "I003",
-                  "I004",
-                  "I005",
-                  "I006",
-                  "I007",
-                  "I008",
-                  "I014",
-                  "I015",
-                  "I017",
-                  "I022",
-                  "I023",
-                  "I025",
-                  "I030",
-                  "I032",
-                  "I033",
-                  "I035",
-                  "I036",
-                  "I037",
-                  "I038",
-                  "I041",
-                  "I044",
-                  "I045",
-                  "I046",
-                  "I047",
-                  "I049",
-                  "I050",
-                  "I051",
-                  "I053",
-                  "I055",
-                  "I056",
-                  "I057",
-                  "I059",
-                  "I060",
-                  "I061",
-                  "I064",
-                  "I065",
-                  "I066",
-                  "I069",
-                  "I070",
-                  "I072",
-                  "I073",
-                  "I074",
-                  "I075",
-                  "I080",
-                  "I082",
-                  "I083",
-                  "I084",
-                  "I085",
-                  "I088",
-                  "I089",
-                  "I090",
-                  "I093",
-                  "I100",
-                  "I102",
-                  "I104",
-                  "I105",
-                  "I106",
-                  "I107",
-                  "I108",
-                  "I113",
-                  "I116",
-                  "I117",
-                  "I118",
-                  "I120",
-                  "I123",
-                  "I124",
-                  "I126",
-                  "I127",
-                  "I128",
-                  "I129",
-                  "I130",
-                  "I131",
-                  "I132",
-                  "I133",
-                  "I134",
-                  "I135",
-                  "I136",
-                  "I137",
-                  "I138",
-                  "I139",
-                  "I140",
-                  "apple",
-                  "arrow-right",
-                  "calendar",
-                  "columns",
-                  "duplicate",
-                  "eye",
-                  "eye-off",
-                  "filter",
-                  "fork",
-                  "link",
-                  "lock",
-                  "menu",
-                  "moon",
-                  "play",
-                  "search-wordmark",
-                  "sparkles",
-                  "sun",
-                  "tag",
-                  "trash",
-                  "type-boolean",
-                  "type-currency",
-                  "type-json",
-                  "type-number",
-                  "type-text",
-                  "type-ttl",
-                  "unread",
-                  "warning-circle",
-                  "warning-triangle",
-                  "workflow-x"
-                ],
+                "disabledReason": ["‹string›"],
                 "label": ["‹string›"],
+                "leading": ["‹ReactNode›"],
                 "value": ["‹Value›"]
               }
             },
+            "placeholder": ["‹string›"],
             "value": ["‹Value›"]
-          },
-          "SelectionItem": {
-            "checked": ["false", "true"],
-            "defaultChecked": ["false", "true"],
-            "disabled": ["false", "true"],
-            "icon": [
-              "I001",
-              "I003",
-              "I004",
-              "I005",
-              "I006",
-              "I007",
-              "I008",
-              "I014",
-              "I015",
-              "I017",
-              "I022",
-              "I023",
-              "I025",
-              "I030",
-              "I032",
-              "I033",
-              "I035",
-              "I036",
-              "I037",
-              "I038",
-              "I041",
-              "I044",
-              "I045",
-              "I046",
-              "I047",
-              "I049",
-              "I050",
-              "I051",
-              "I053",
-              "I055",
-              "I056",
-              "I057",
-              "I059",
-              "I060",
-              "I061",
-              "I064",
-              "I065",
-              "I066",
-              "I069",
-              "I070",
-              "I072",
-              "I073",
-              "I074",
-              "I075",
-              "I080",
-              "I082",
-              "I083",
-              "I084",
-              "I085",
-              "I088",
-              "I089",
-              "I090",
-              "I093",
-              "I100",
-              "I102",
-              "I104",
-              "I105",
-              "I106",
-              "I107",
-              "I108",
-              "I113",
-              "I116",
-              "I117",
-              "I118",
-              "I120",
-              "I123",
-              "I124",
-              "I126",
-              "I127",
-              "I128",
-              "I129",
-              "I130",
-              "I131",
-              "I132",
-              "I133",
-              "I134",
-              "I135",
-              "I136",
-              "I137",
-              "I138",
-              "I139",
-              "I140",
-              "apple",
-              "arrow-right",
-              "calendar",
-              "columns",
-              "duplicate",
-              "eye",
-              "eye-off",
-              "filter",
-              "fork",
-              "link",
-              "lock",
-              "menu",
-              "moon",
-              "play",
-              "search-wordmark",
-              "sparkles",
-              "sun",
-              "tag",
-              "trash",
-              "type-boolean",
-              "type-currency",
-              "type-json",
-              "type-number",
-              "type-text",
-              "type-ttl",
-              "unread",
-              "warning-circle",
-              "warning-triangle",
-              "workflow-x"
-            ],
-            "label": ["‹string›"],
-            "name": ["‹string›"],
-            "onReselect": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "onSelect": {
-              "()": {
-                "value": ["‹string›"],
-                "⇒": ["‹void›"]
-              }
-            },
-            "value": ["‹string›"]
-          }
-        },
-        "params": {}
-      },
-      "./settings-section": {
-        "names": ["SettingsRow", "SettingsSection", "SettingsSurface"],
-        "props": {
-          "SettingsRow": {
-            "children": ["‹ReactNode›"],
-            "description": ["‹ReactNode›"],
-            "field": ["false", "true"],
-            "label": ["‹string›"],
-            "leading": ["‹ReactNode›"]
-          },
-          "SettingsSection": {
-            "children": ["‹ReactNode›"],
-            "title": ["‹string›"]
-          },
-          "SettingsSurface": {
-            "children": ["‹ReactNode›"]
-          }
-        },
-        "params": {}
-      },
-      "./settings-section/save-actions": {
-        "names": ["SaveActions"],
-        "props": {
-          "SaveActions": {
-            "blocked": ["false", "true"],
-            "blockedReason": ["‹string›"],
-            "dirty": ["false", "true"],
-            "onDiscard": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "onSave": {
-              "()": {
-                "⇒": ["‹void›"]
-              }
-            },
-            "saving": ["false", "true"]
           }
         },
         "params": {}
@@ -7184,10 +5957,8 @@
           "--fade-end",
           "--fade-start",
           "--menu-action-width",
-          "--menu-browser-width",
           "--menu-choice-width",
           "--menu-search-width",
-          "--menu-zoom-width",
           "--panel-tab-width",
           "--plot-gradient-ink",
           "--plot-stroke-width",
@@ -7312,7 +6083,7 @@
           ":where([data-emcn])[data-material=\"shell\"],:where([data-emcn])[data-material=\"floating\"]": "5818f90594e8",
           "@media(pointer:coarse) [data-emcn]": "533adb40560b",
           "@media(prefers-reduced-motion:reduce) [data-emcn]": "7a81e40c140a",
-          "[data-emcn]": "33c13f26ac39",
+          "[data-emcn]": "6ed0e7be799f",
           "[data-emcn] [data-destructive-quiet]": "7e4a6653cc69",
           "[data-emcn] [data-destructive-quiet]:not(:disabled,[data-disabled],[aria-disabled=\"true\"]):is(:hover,:active,[data-highlighted])": "323f6096302d",
           "[data-emcn] [data-plot=\"home-activity\"]": "c1080149c143",
@@ -8449,10 +7220,10 @@
         },
         "params": {}
       },
-      "./tabs/content-tabs": {
-        "names": ["ContentTabs"],
+      "./tabs": {
+        "names": ["Tabs"],
         "props": {
-          "ContentTabs": {
+          "Tabs": {
             "actions": ["‹ReactNode›"],
             "current": ["‹string›"],
             "items": {
@@ -8479,6 +7250,277 @@
         "declarations": {
           ".lane": "cc7356ebd5f6"
         }
+      },
+      "./toggle-group": {
+        "names": ["Toggle", "ToggleGroup"],
+        "props": {
+          "Toggle": {
+            "checked": ["false", "true"],
+            "defaultChecked": ["false", "true"],
+            "disabled": ["false", "true"],
+            "icon": [
+              "I001",
+              "I003",
+              "I004",
+              "I005",
+              "I006",
+              "I007",
+              "I008",
+              "I014",
+              "I015",
+              "I017",
+              "I022",
+              "I023",
+              "I025",
+              "I030",
+              "I032",
+              "I033",
+              "I035",
+              "I036",
+              "I037",
+              "I038",
+              "I041",
+              "I044",
+              "I045",
+              "I046",
+              "I047",
+              "I049",
+              "I050",
+              "I051",
+              "I053",
+              "I055",
+              "I056",
+              "I057",
+              "I059",
+              "I060",
+              "I061",
+              "I064",
+              "I065",
+              "I066",
+              "I069",
+              "I070",
+              "I072",
+              "I073",
+              "I074",
+              "I075",
+              "I080",
+              "I082",
+              "I083",
+              "I084",
+              "I085",
+              "I088",
+              "I089",
+              "I090",
+              "I093",
+              "I100",
+              "I102",
+              "I104",
+              "I105",
+              "I106",
+              "I107",
+              "I108",
+              "I113",
+              "I116",
+              "I117",
+              "I118",
+              "I120",
+              "I123",
+              "I124",
+              "I126",
+              "I127",
+              "I128",
+              "I129",
+              "I130",
+              "I131",
+              "I132",
+              "I133",
+              "I134",
+              "I135",
+              "I136",
+              "I137",
+              "I138",
+              "I139",
+              "I140",
+              "apple",
+              "arrow-right",
+              "calendar",
+              "columns",
+              "duplicate",
+              "eye",
+              "eye-off",
+              "filter",
+              "fork",
+              "link",
+              "lock",
+              "menu",
+              "moon",
+              "play",
+              "search-wordmark",
+              "sparkles",
+              "sun",
+              "tag",
+              "trash",
+              "type-boolean",
+              "type-currency",
+              "type-json",
+              "type-number",
+              "type-text",
+              "type-ttl",
+              "unread",
+              "warning-circle",
+              "warning-triangle",
+              "workflow-x"
+            ],
+            "label": ["‹string›"],
+            "name": ["‹string›"],
+            "onReselect": {
+              "()": {
+                "⇒": ["‹void›"]
+              }
+            },
+            "onSelect": {
+              "()": {
+                "value": ["‹string›"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "value": ["‹string›"]
+          },
+          "ToggleGroup": {
+            "defaultValue": ["‹Value›"],
+            "description": ["‹string›"],
+            "holdOnReselect": ["false", "true"],
+            "label": ["‹string›"],
+            "onSelect": {
+              "()": {
+                "value": ["‹Value›"],
+                "⇒": ["‹void›"]
+              }
+            },
+            "options": {
+              "[]": {
+                "disabled": ["false", "true"],
+                "icon": [
+                  "I001",
+                  "I003",
+                  "I004",
+                  "I005",
+                  "I006",
+                  "I007",
+                  "I008",
+                  "I014",
+                  "I015",
+                  "I017",
+                  "I022",
+                  "I023",
+                  "I025",
+                  "I030",
+                  "I032",
+                  "I033",
+                  "I035",
+                  "I036",
+                  "I037",
+                  "I038",
+                  "I041",
+                  "I044",
+                  "I045",
+                  "I046",
+                  "I047",
+                  "I049",
+                  "I050",
+                  "I051",
+                  "I053",
+                  "I055",
+                  "I056",
+                  "I057",
+                  "I059",
+                  "I060",
+                  "I061",
+                  "I064",
+                  "I065",
+                  "I066",
+                  "I069",
+                  "I070",
+                  "I072",
+                  "I073",
+                  "I074",
+                  "I075",
+                  "I080",
+                  "I082",
+                  "I083",
+                  "I084",
+                  "I085",
+                  "I088",
+                  "I089",
+                  "I090",
+                  "I093",
+                  "I100",
+                  "I102",
+                  "I104",
+                  "I105",
+                  "I106",
+                  "I107",
+                  "I108",
+                  "I113",
+                  "I116",
+                  "I117",
+                  "I118",
+                  "I120",
+                  "I123",
+                  "I124",
+                  "I126",
+                  "I127",
+                  "I128",
+                  "I129",
+                  "I130",
+                  "I131",
+                  "I132",
+                  "I133",
+                  "I134",
+                  "I135",
+                  "I136",
+                  "I137",
+                  "I138",
+                  "I139",
+                  "I140",
+                  "apple",
+                  "arrow-right",
+                  "calendar",
+                  "columns",
+                  "duplicate",
+                  "eye",
+                  "eye-off",
+                  "filter",
+                  "fork",
+                  "link",
+                  "lock",
+                  "menu",
+                  "moon",
+                  "play",
+                  "search-wordmark",
+                  "sparkles",
+                  "sun",
+                  "tag",
+                  "trash",
+                  "type-boolean",
+                  "type-currency",
+                  "type-json",
+                  "type-number",
+                  "type-text",
+                  "type-ttl",
+                  "unread",
+                  "warning-circle",
+                  "warning-triangle",
+                  "workflow-x"
+                ],
+                "label": ["‹string›"],
+                "value": ["‹Value›"]
+              }
+            },
+            "value": ["‹Value›"]
+          }
+        },
+        "params": {}
       },
       "./tooltip": {
         "names": ["Tooltip"],
@@ -8850,6 +7892,15 @@
         "description": "a043a1659967",
         "indicator": "88d933137dea"
       },
+      "src/components/collapsible/collapsible.module.css": {
+        "activity": "301e848e2404",
+        "collapsed": "d61dba7e4c2b",
+        "collection": "c092be6932b6",
+        "collectionActions": "6de8e5d828cc",
+        "disclosure": "98f6ec4f71e2",
+        "expanded": "9a83a9b5c012",
+        "summary": "9963b5e1924a"
+      },
       "src/components/command-palette/command-palette.module.css": {
         "empty": "6390a8978b54",
         "field": "955726afabe4",
@@ -8882,14 +7933,19 @@
         "toolbarControls": "7cde74bd7145",
         "toolbarEnd": "8eeb3f56c7cf"
       },
-      "src/components/disclosure/disclosure.module.css": {
-        "activity": "301e848e2404",
-        "collapsed": "d61dba7e4c2b",
-        "collection": "c092be6932b6",
-        "collectionActions": "6de8e5d828cc",
-        "disclosure": "98f6ec4f71e2",
-        "expanded": "9a83a9b5c012",
-        "summary": "9963b5e1924a"
+      "src/components/dialog/dialog.module.css": {
+        "description": "3eb9861bad4a",
+        "error": "faa98f441698",
+        "footerEnd": "8f736f02d3ff",
+        "footerStart": "28aeffb83bc1",
+        "heading": "4a50c92caf88",
+        "modal": "5cc973365c1c",
+        "modalBody": "c477bff8f735",
+        "modalFooter": "06f083e05f77",
+        "modalHeader": "acb036dca329",
+        "modalLayout": "4726a7e264d9",
+        "progress": "348ea6a9d15b",
+        "title": "4a2c27a08c6f"
       },
       "src/components/empty-state/empty-state.module.css": {
         "actions": "2a3d69144c2d",
@@ -8935,8 +7991,7 @@
       },
       "src/components/menu/menu.module.css": {
         "contextTrigger": "46c515185588",
-        "hoverPanel": "f93eb6a6dac9",
-        "menu": "627f9f5881aa",
+        "menu": "9ce6512e21cf",
         "menuItem": "6ea4999466f4",
         "separator": "e5c8b169e452",
         "trailing": "36fb4af69854"
@@ -8952,20 +8007,6 @@
         "popup": "4738b8939ba8",
         "positioner": "1166530a8afe",
         "separator": "3c3afda063bd"
-      },
-      "src/components/modal/modal.module.css": {
-        "description": "3eb9861bad4a",
-        "error": "faa98f441698",
-        "footerEnd": "8f736f02d3ff",
-        "footerStart": "28aeffb83bc1",
-        "heading": "4a50c92caf88",
-        "modal": "5cc973365c1c",
-        "modalBody": "c477bff8f735",
-        "modalFooter": "06f083e05f77",
-        "modalHeader": "acb036dca329",
-        "modalLayout": "4726a7e264d9",
-        "progress": "348ea6a9d15b",
-        "title": "4a2c27a08c6f"
       },
       "src/components/overflow-text/overflow-text.module.css": {
         "accessibleLabel": "7a83db4335ac",
@@ -9030,23 +8071,6 @@
         "section": "2d4f007f858b",
         "title": "016d17da4e15"
       },
-      "src/components/segmented-control/segmented-control.module.css": {
-        "choice": "14acce386040",
-        "choiceLabel": "eaf4b18ed867",
-        "radio": "2e0946a4ac6d",
-        "segmented": "52bf1d00ba1c"
-      },
-      "src/components/settings-section/settings-section.module.css": {
-        "control": "4a8da99becfa",
-        "copy": "f26d20906fff",
-        "detail": "e5f38682f3dc",
-        "identity": "5cf9a7df48d2",
-        "leading": "24b833d041c1",
-        "row": "f29cd0540329",
-        "saveActions": "2733ab722020",
-        "section": "be2d93b83867",
-        "surface": "4c3cb87aa5a2"
-      },
       "src/components/stack/stack.module.css": {
         "count": "aa072c4721de",
         "item": "23ae82a92a92",
@@ -9079,6 +8103,12 @@
         "contentPane": "87c08c916215",
         "contentRoot": "c9581a6c4031"
       },
+      "src/components/toggle-group/toggle-group.module.css": {
+        "choice": "14acce386040",
+        "choiceLabel": "eaf4b18ed867",
+        "radio": "2e0946a4ac6d",
+        "segmented": "52bf1d00ba1c"
+      },
       "src/components/tooltip/tooltip.module.css": {
         "label": "25653811a1f6",
         "tooltip": "19713d8ffa02",
@@ -9108,6 +8138,7 @@
       "src/components/activity-row/activity-body.tsx": "f1ed0c45d112",
       "src/components/activity-row/activity-row.module.css": "80b508f4e364",
       "src/components/activity-row/activity-row.tsx": "62dfd784cc27",
+      "src/components/alert-dialog/alert-dialog.tsx": "07512bc63951",
       "src/components/attachments/attachments.module.css": "633fc0d21324",
       "src/components/attachments/file-thumbnail.tsx": "928430dbf206",
       "src/components/attachments/grid.tsx": "87964a99524c",
@@ -9118,10 +8149,10 @@
       "src/components/brand/provider-icon.tsx": "3cc21f1ba9ef",
       "src/components/brand/wordmark.tsx": "a53f5d267c65",
       "src/components/breadcrumbs/breadcrumbs.module.css": "e11b4ff84c54",
-      "src/components/breadcrumbs/breadcrumbs.tsx": "cfbecdc038a6",
+      "src/components/breadcrumbs/breadcrumbs.tsx": "1e2f60f8aa24",
       "src/components/button/button.module.css": "8298ec91a764",
       "src/components/button/button.shared.module.css": "0abf2d059ef8",
-      "src/components/button/button.tsx": "db66c406f342",
+      "src/components/button/button.tsx": "2b9e9729a8a5",
       "src/components/button/control-row.tsx": "cdfec065fb9e",
       "src/components/button/copy-button.tsx": "628564bdff25",
       "src/components/button/trigger-slot.ts": "9de97c886911",
@@ -9133,12 +8164,16 @@
       "src/components/chart/use-plot-inspection.ts": "1c159977fb1c",
       "src/components/checkbox/checkbox.module.css": "8f202716e0e9",
       "src/components/checkbox/checkbox.tsx": "d821a9161519",
+      "src/components/collapsible/collapsible.module.css": "e0c56216bcc7",
+      "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
       "src/components/command-palette/command-palette.module.css": "8c11f201903b",
       "src/components/command-palette/command-palette.tsx": "f453e7de0be7",
       "src/components/data-display/data-display.module.css": "362cb16da34a",
-      "src/components/data-display/data-display.tsx": "c9fee9e0a242",
-      "src/components/disclosure/disclosure.module.css": "e0c56216bcc7",
-      "src/components/disclosure/disclosure.tsx": "c27cfb89003f",
+      "src/components/data-display/data-display.tsx": "063b54bc3eb6",
+      "src/components/dialog/dialog.module.css": "f343bdea11df",
+      "src/components/dialog/dialog.tsx": "71d881b2b79f",
+      "src/components/dialog/parts.tsx": "ea3f930789dc",
+      "src/components/dialog/popup.tsx": "01f16efb4041",
       "src/components/empty-state/empty-state.module.css": "6975864d7b9c",
       "src/components/empty-state/empty-state.tsx": "c4437c7417ca",
       "src/components/feedback/use-clipboard.ts": "09ad866ecfa0",
@@ -9164,17 +8199,10 @@
       "src/components/icon/provider-marks.ts": "82841291448d",
       "src/components/identity-button/identity-button.tsx": "2bf4cf3d479d",
       "src/components/layout/use-compact-viewport.ts": "ad4eb39bbad8",
-      "src/components/menu/action-menu.tsx": "d0f09359d6ef",
-      "src/components/menu/anchored-popover.tsx": "519f415ac956",
-      "src/components/menu/choice-menu.tsx": "c04dae7a7689",
-      "src/components/menu/menu.module.css": "c0bf5026fd25",
+      "src/components/menu/menu.module.css": "70ce3b28c104",
+      "src/components/menu/menu.tsx": "00a6c5ebddd5",
       "src/components/menu/popup.shared.module.css": "2eb86edc51e4",
       "src/components/menu/use-popover-container.ts": "935040caac24",
-      "src/components/modal/confirm-dialog.tsx": "ad75da6b6140",
-      "src/components/modal/modal.module.css": "f343bdea11df",
-      "src/components/modal/modal.tsx": "70a45a86a523",
-      "src/components/modal/overlay-dialog.tsx": "206366ca1b6a",
-      "src/components/modal/parts.tsx": "51d458ac7730",
       "src/components/overflow-text/counted-label.tsx": "1a44585c1268",
       "src/components/overflow-text/overflow-text.module.css": "d6ea5f9b7732",
       "src/components/overflow-text/overflow-text.tsx": "850c2a0aaa4c",
@@ -9182,13 +8210,15 @@
       "src/components/pagination/pagination.tsx": "378d945420b7",
       "src/components/picker/calendar.module.css": "c3bb76723759",
       "src/components/picker/calendar.tsx": "a3bb76c99de6",
+      "src/components/picker/combobox.tsx": "67e643123821",
       "src/components/picker/date-picker.tsx": "2b29cc74d511",
-      "src/components/picker/multi-select.tsx": "6f5b2404e038",
+      "src/components/picker/multi-select.tsx": "4659565d0096",
       "src/components/picker/picker.module.css": "e0a75b8a2eb6",
       "src/components/picker/search-popup.tsx": "4d85177adfae",
-      "src/components/picker/searchable-select.tsx": "3d6086693252",
+      "src/components/picker/searchable-select.tsx": "5764911f2246",
       "src/components/picker/select.tsx": "a9176d99f7b9",
       "src/components/picker/use-picker-value.ts": "9fbb5a36f1b3",
+      "src/components/popover/popover.tsx": "9562fa73a534",
       "src/components/property-list/property-list.module.css": "36b5710b2041",
       "src/components/property-list/property-list.tsx": "dca23ebcdc5e",
       "src/components/scroll-area/load-more-footer.tsx": "50d64e4839e2",
@@ -9201,20 +8231,17 @@
       "src/components/search-field/search-field.tsx": "e43a9698e655",
       "src/components/section/section.module.css": "94121e8c75ee",
       "src/components/section/section.tsx": "714acc2acf3f",
-      "src/components/segmented-control/segmented-control.module.css": "c15a89c9bc5b",
-      "src/components/segmented-control/segmented-control.tsx": "08d99a232a85",
-      "src/components/settings-section/save-actions.tsx": "a59ba2dd043d",
-      "src/components/settings-section/settings-section.module.css": "d2409b96ac96",
-      "src/components/settings-section/settings-section.tsx": "8b8bf9c52cd8",
       "src/components/stack/stack.module.css": "d60c765f4c2c",
       "src/components/stack/stack.tsx": "9c1282860523",
       "src/components/status/status.module.css": "654236fd02b3",
       "src/components/status/status.tsx": "f45beaeeb34b",
       "src/components/switch/switch.module.css": "5f69e9cae074",
       "src/components/switch/switch.tsx": "1b4eab172507",
-      "src/components/tabs/content-tabs.tsx": "b17ca312c745",
       "src/components/tabs/tab-list.shared.module.css": "7f8a39672004",
       "src/components/tabs/tabs.module.css": "5a496612e0ac",
+      "src/components/tabs/tabs.tsx": "ed4a7c062517",
+      "src/components/toggle-group/toggle-group.module.css": "c15a89c9bc5b",
+      "src/components/toggle-group/toggle-group.tsx": "d366a30ab283",
       "src/components/tooltip/tooltip.module.css": "135c319c544d",
       "src/components/tooltip/tooltip.tsx": "7e3dad2fa413",
       "src/components/touch-target/touch-target.module.css": "a3aa03f2b759",
@@ -9228,7 +8255,7 @@
       "src/lib/feedback.ts": "8287d6e713f6",
       "src/lib/navigation.ts": "fa93ff5fc75e",
       "src/styles.d.ts": "0690f4a3ca87",
-      "src/styles/component-roles.css": "8a93558612e5",
+      "src/styles/component-roles.css": "77e26501ba07",
       "src/styles/fonts.css": "774daa03402e",
       "src/styles/generated/tokens.css": "e1780fff1bb0",
       "src/styles/generated/typography.css": "4cf1459129a1",
@@ -11895,10 +10922,10 @@
     },
     "sources": {
       "src/catalog/component-recipe.tsx": "76ac620fcd33",
-      "src/catalog/evidence.json": "ebe58db5b84b",
+      "src/catalog/evidence.json": "35c2148629a7",
       "src/catalog/recipes.json": "f1c1c5de9a63",
       "src/catalog/recipes.module.css": "1aa56c17132a",
-      "src/catalog/variants.json": "c9ebf82bab8f",
+      "src/catalog/variants.json": "60a134c432b7",
       "src/components/composer-input/composer-input.module.css": "b9c69f540373",
       "src/components/composer-input/composer-input.tsx": "96ad08339f0b",
       "src/components/composer-input/marked-text.tsx": "2d644809b01f",

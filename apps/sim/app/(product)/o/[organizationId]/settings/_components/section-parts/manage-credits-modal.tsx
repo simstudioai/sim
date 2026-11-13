@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { FailureNotice } from '@sim/emcn/status'
 import { useMemberCredits } from '@/app/(product)/_lib/data/members'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
@@ -31,7 +31,7 @@ export function ManageCreditsModal({ member, onClose }: ManageCreditsModalProps)
   const valid = limit === null || (Number.isInteger(limit) && limit >= 0)
   const { usage } = credits
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -72,6 +72,6 @@ export function ManageCreditsModal({ member, onClose }: ManageCreditsModalProps)
           />
         </>
       )}
-    </Modal>
+    </Dialog>
   )
 }

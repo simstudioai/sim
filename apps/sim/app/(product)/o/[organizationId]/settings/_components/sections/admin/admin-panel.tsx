@@ -2,10 +2,13 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice } from '@sim/emcn/status'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import type { AdminConsole, ImportInputs } from '@/app/(product)/_lib/data/admin-model'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'

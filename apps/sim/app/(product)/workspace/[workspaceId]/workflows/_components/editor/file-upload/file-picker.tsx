@@ -1,6 +1,6 @@
 'use client'
 
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import type { FilePickerState } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 
 /** What choosing a file does: fill an empty field, add to the list, or replace the one file. */
@@ -44,7 +44,7 @@ export function FilePicker({
 }: FilePickerProps) {
   const replacing = purpose === 'replace'
   return (
-    <SearchableSelect
+    <Combobox
       label={LABEL[purpose]}
       labelHidden
       variant={replacing ? 'text' : 'field'}

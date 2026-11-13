@@ -1,6 +1,6 @@
 'use client'
 
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { formatQuotedNameList } from '@sim/utils/string'
 import { useMemberRemoval } from '@/app/(product)/_lib/data/members'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/members.module.css'
@@ -59,7 +59,7 @@ export function RemoveMemberModal({ target, onClose }: RemoveMemberModalProps) {
   const copy = removalCopy(target)
   const impact = describeImpact(target?.isSelf ?? false, removal.credentials, removal.checkFailed)
   return (
-    <ConfirmDialog
+    <AlertDialog
       target={target}
       onClose={onClose}
       title={copy.title}
@@ -74,6 +74,6 @@ export function RemoveMemberModal({ target, onClose }: RemoveMemberModalProps) {
           {impact}
         </p>
       )}
-    </ConfirmDialog>
+    </AlertDialog>
   )
 }

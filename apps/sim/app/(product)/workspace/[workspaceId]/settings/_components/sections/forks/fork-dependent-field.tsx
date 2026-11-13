@@ -2,9 +2,9 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Input, TextArea } from '@sim/emcn/field/inputs'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
 import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
@@ -89,7 +89,7 @@ function DependentFieldSelector({
   }
   const noun = dependentFieldNoun(title)
   return (
-    <SearchableSelect
+    <Combobox
       label={title}
       labelHidden
       options={options}
@@ -290,7 +290,7 @@ export function DependentField({
     switch (forkDependentControl(field)) {
       case 'switch':
         return (
-          <SegmentedControl<string>
+          <ToggleGroup<string>
             label={field.title}
             options={customBlockBooleanOptions(field.required)}
             value={value}

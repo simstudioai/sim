@@ -1,11 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -16,6 +15,10 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   type ApiKey,
@@ -68,7 +71,7 @@ function ApiKeyRow({ apiKey, overridden = false, canDelete, onDelete }: ApiKeyRo
       <>
         {apiKey.access === 'read' && <StatusTag label='Read only' />}
         {overridden && <StatusTag label='Overridden' intent='danger' />}
-        <ActionMenu
+        <Menu
           label={`Actions for ${apiKey.name}`}
           icon='I108'
           align='end'
@@ -246,7 +249,7 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
           onClose={() => setCreating(false)}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
         title='Delete API key'

@@ -2,7 +2,7 @@
 
 import { Activity, type ReactNode, useRef } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu } from '@sim/emcn/menu'
 import { ScrollArea } from '@sim/emcn/scroll-area'
 import { platformDestinations } from '@/app/(product)/_components/destinations'
 import { OrganizationMenu } from '@/app/(product)/_components/organization-menu/organization-menu'
@@ -69,7 +69,7 @@ export function Sidebar({
   function destination(item: ShellDestination) {
     const selected = pathname === item.value || pathname.startsWith(`${item.value}/`)
     return (
-      <ContextActionMenu
+      <ContextMenu
         key={item.id}
         label={`Actions for ${item.label}`}
         actions={() => linkMenuActions(item.value)}
@@ -85,7 +85,7 @@ export function Sidebar({
             {item.label}
           </Button>
         </div>
-      </ContextActionMenu>
+      </ContextMenu>
     )
   }
 

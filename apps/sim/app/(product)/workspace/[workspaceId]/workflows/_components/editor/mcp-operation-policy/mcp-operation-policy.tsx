@@ -1,7 +1,7 @@
 'use client'
 
 import { type ClipboardEvent, type KeyboardEvent, useId, useRef, useState } from 'react'
-import { Select } from '@sim/emcn/picker/select'
+import { Select } from '@sim/emcn/select'
 import { InlineNotice } from '@sim/emcn/status'
 import { RecipientTag } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'

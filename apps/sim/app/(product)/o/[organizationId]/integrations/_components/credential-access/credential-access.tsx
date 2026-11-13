@@ -1,12 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { useQueryStates } from 'nuqs'
@@ -184,7 +183,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                     >
                       Remove access
                     </Button>
-                    <ActionMenu
+                    <Menu
                       label='Change access'
                       icon={null}
                       triggerSize='default'
@@ -230,9 +229,9 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
               role:
                 member.roleSource === 'explicit' && member.status === 'active' ? (
                   <span className={styles.role}>
-                    <ChoiceMenu
+                    <Menu
                       label={`Role for ${member.name}`}
-                      size='default'
+                      triggerSize='default'
                       value={member.role}
                       options={ROLES}
                       disabled={!editable || Boolean(reason)}
@@ -250,7 +249,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
             },
             action:
               access && shareable && (own || editable) ? (
-                <ActionMenu
+                <Menu
                   label={`Manage access for ${member.name}`}
                   icon='I108'
                   triggerSize='default'
@@ -276,7 +275,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
         })}
       />
       {removing.length > 0 && (
-        <ConfirmDialog
+        <AlertDialog
           target={removing}
           onClose={() => setRemovingIds([])}
           title={

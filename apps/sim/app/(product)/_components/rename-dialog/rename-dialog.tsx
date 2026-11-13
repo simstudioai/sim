@@ -1,7 +1,7 @@
 'use client'
 
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { readFormText } from '@/app/(product)/_lib/shared/row-links'
 
 interface RenameDialogProps {
@@ -19,7 +19,7 @@ interface RenameDialogProps {
 export function RenameDialog({ target, noun, maxLength, onClose, onRename }: RenameDialogProps) {
   const label = `${noun.charAt(0).toUpperCase()}${noun.slice(1)} name`
   return (
-    <Modal
+    <Dialog
       open={target !== null}
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -44,6 +44,6 @@ export function RenameDialog({ target, noun, maxLength, onClose, onRename }: Ren
           defaultValue={target.name}
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }

@@ -2,10 +2,9 @@
 
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
 import { SelectField } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { ConnectorApiKeyField } from '@/app/(product)/_components/connector-api-key-field/connector-api-key-field'
@@ -19,6 +18,7 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type ConnectorData,
   getCanonicalScopesForProvider,
@@ -237,7 +237,7 @@ export function SourceSetupForm({
                     retryAccounts
                   ) : (
                     <>
-                      <SearchableSelect
+                      <Combobox
                         label={
                           isMembersMode
                             ? 'Account for browsing'
@@ -311,7 +311,7 @@ export function SourceSetupForm({
                   <GitLabCsvUploads form={gitlabPermissions} disabled={isCreating} />
                 )}
                 {hasOptions && (
-                  <Disclosure chevron label='More options'>
+                  <Collapsible chevron label='More options'>
                     <FieldStack>
                       {!form.canSetUpGitHubInstallation && contentCredentialField}
                       {configFieldsProps && form.hasOptionalSetupFields && (
@@ -341,7 +341,7 @@ export function SourceSetupForm({
                         />
                       ))}
                     </FieldStack>
-                  </Disclosure>
+                  </Collapsible>
                 )}
                 {(form.error || lockedUnavailable) && (
                   <InlineNotice

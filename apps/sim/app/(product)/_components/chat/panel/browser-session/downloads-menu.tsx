@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import styles from '@/app/(product)/_components/chat/panel/browser-session/browser-session.module.css'
 import type { useBrowserPanel } from '@/app/(product)/_lib/data/browser-panel'
 
@@ -24,7 +24,7 @@ export function DownloadsMenu({ downloads }: DownloadsMenuProps) {
       className={styles.downloads}
       data-unviewed={(downloads.unviewed && !inProgress) || undefined}
     >
-      <ActionMenu
+      <Menu
         label={inProgress ? `Downloads, ${inProgress} in progress` : 'Downloads'}
         icon={inProgress ? 'I014' : downloads.justCompleted ? 'I072' : 'I049'}
         align='end'

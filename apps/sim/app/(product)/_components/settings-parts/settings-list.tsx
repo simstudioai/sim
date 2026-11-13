@@ -2,9 +2,9 @@
 
 import type { ReactNode } from 'react'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import styles from '@/app/(product)/_components/settings-parts/settings-parts.module.css'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 
 interface SettingsEmpty {
   title: string

@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
+import { Combobox } from '@sim/emcn/combobox'
+import { Select } from '@sim/emcn/select'
 import type { ActiveSearchTarget } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type ColumnOption,
@@ -93,7 +93,7 @@ export function SortRuleRow({
         )
       }
     >
-      <SearchableSelect
+      <Combobox
         label='Column'
         options={columns}
         value={rule.column || null}

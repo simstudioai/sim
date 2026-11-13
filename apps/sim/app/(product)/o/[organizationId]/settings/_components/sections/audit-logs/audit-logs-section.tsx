@@ -2,14 +2,13 @@
 
 import { Fragment, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
+import { Menu } from '@sim/emcn/menu'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { PropertyList } from '@sim/emcn/property-list'
 import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
@@ -22,6 +21,7 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   useVirtualRows,
   VirtualSpacer,
@@ -105,7 +105,7 @@ function AuditEntryRow({ entry }: { entry: AuditEntry }) {
     </Muted>
   )
   return (
-    <Disclosure
+    <Collapsible
       variant='activity'
       label={entry.description || formatAuditAction(entry.action)}
       introduction={
@@ -120,7 +120,7 @@ function AuditEntryRow({ entry }: { entry: AuditEntry }) {
       }
     >
       <AuditEntryDetails entry={entry} />
-    </Disclosure>
+    </Collapsible>
   )
 }
 
@@ -200,7 +200,8 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
           )
         }
       >
-        <MultiSelect
+        <Combobox
+          multiple
           variant='text'
           label='Type'
           options={RESOURCE_TYPE_OPTIONS}
@@ -209,7 +210,7 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
           placeholder='All types'
           searchLabel='Search types'
         />
-        <ChoiceMenu
+        <Menu
           label='Time range'
           options={AUDIT_TIME_RANGE_OPTIONS}
           value={choosingRange ? 'Custom range' : feed.timeRange}

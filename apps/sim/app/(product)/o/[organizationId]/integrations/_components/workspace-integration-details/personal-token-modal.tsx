@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import {
   useCreateWorkspaceCredential,
   useUpdateWorkspaceCredential,
@@ -31,7 +31,7 @@ export function PersonalTokenModal({ workspaceId, replacing, onClose }: Personal
   const update = useUpdateWorkspaceCredential(workspaceId)
 
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -78,6 +78,6 @@ export function PersonalTokenModal({ workspaceId, replacing, onClose }: Personal
         autoComplete='new-password'
         required
       />
-    </Modal>
+    </Dialog>
   )
 }

@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { BarChart, TrendChart } from '@sim/emcn/chart/charts'
 import { DataTable, MetricGroup, TableLabel } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { Pagination } from '@sim/emcn/pagination'
 import { FailureNotice } from '@sim/emcn/status'
@@ -129,7 +129,7 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
       <section className={styles.block} aria-label='Breakdown'>
         <h2 data-type='T093'>Breakdown</h2>
         <div className={styles.toolbar}>
-          <ChoiceMenu
+          <Menu
             label='Group activity by'
             options={ACTIVITY_DIMENSIONS}
             value={activityDimension}
@@ -141,7 +141,7 @@ export function ActivityPanel({ organizationId }: { organizationId: string }) {
             }
           />
           {!member && (
-            <ChoiceMenu
+            <Menu
               label='Sort activity by'
               options={ACTIVITY_SORTS}
               value={sort}

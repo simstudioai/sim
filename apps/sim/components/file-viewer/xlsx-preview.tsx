@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { toError } from '@sim/utils/errors'
 import type { WorkBook } from 'xlsx'
 import { DataTable } from '@/components/file-viewer/data-table'
@@ -114,7 +114,7 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
   )
   return (
     <div className={styles.sheets}>
-      <ContentTabs
+      <Tabs
         label='Sheets'
         current={activeSheet}
         onSelect={setActiveSheet}

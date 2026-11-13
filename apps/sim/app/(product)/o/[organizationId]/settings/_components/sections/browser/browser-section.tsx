@@ -1,13 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice } from '@sim/emcn/status'
 import { useQueryStates } from 'nuqs'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   BROWSER_DATA_KINDS,
@@ -166,7 +169,7 @@ function BrowserSettings({
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <ConfirmDialog
+      <AlertDialog
         target={clearing}
         onClose={() => {
           setClearing(false)

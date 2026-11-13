@@ -4,7 +4,7 @@ import type { PointerEvent, ReactNode, Ref } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import type { IconName } from '@sim/emcn/icon'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Tooltip } from '@sim/emcn/tooltip'
 import type { ChainedCommands } from '@tiptap/core'
 import { normalizeLinkHref } from '@/components/file-viewer/rich-markdown-editor/markdown-fidelity'
@@ -130,7 +130,7 @@ export function ToolbarMenu({ label, triggerText, actions }: ToolbarMenuProps) {
         if (trigger && document.activeElement !== trigger) trigger.focus({ preventScroll: true })
       }}
     >
-      <ActionMenu
+      <Menu
         label={label}
         triggerText={triggerText}
         icon={triggerText ? null : 'I108'}

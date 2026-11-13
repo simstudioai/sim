@@ -5,11 +5,11 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
 import { Input } from '@sim/emcn/field/inputs'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { useWhitelabelForm } from '@/app/(product)/_lib/data/whitelabeling'
 import {
   useWhitelabelRead,

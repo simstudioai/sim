@@ -1,11 +1,14 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   buildWebhookTriggerUrl,
   type ForkCopyableUnmapped,
@@ -102,7 +105,7 @@ function TriggerMappingRow({
       }
     >
       {decidable ? (
-        <ChoiceMenu
+        <Menu
           label={`URL for ${label}`}
           options={[
             ...mapping.adoptablePaths.map((path) => {
@@ -174,7 +177,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               : `Pull deployed workflows from "${controller.otherWorkspaceName}", overwriting this workspace.`
           }
         >
-          <SegmentedControl
+          <ToggleGroup
             label='Sync direction'
             value={controller.direction}
             holdOnReselect

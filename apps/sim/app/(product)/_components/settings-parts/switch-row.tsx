@@ -1,7 +1,7 @@
 'use client'
 
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { Switch } from '@sim/emcn/switch'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 
 interface SwitchRowProps {
   label: string

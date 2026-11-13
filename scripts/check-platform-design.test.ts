@@ -65,7 +65,7 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
         exports: {
           './button': './src/components/button/button.tsx',
           './button/button.module.css': './src/components/button/button.module.css',
-          './modal': './src/components/modal/index.ts',
+          './dialog': './src/components/dialog/index.ts',
         },
       })
     )
@@ -120,33 +120,30 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
       interface ProviderIconProps extends Omit<SVGProps<SVGSVGElement>, 'children' | 'style' | 'css' | 'sx'> {}
       export function GoogleIcon(props: ProviderIconProps) { return <svg aria-hidden="true" {...props}><path fill="#4285F4" d="M0 0h8" /></svg> }`
     )
-    const modal = '../../packages/emcn/src/components/modal'
+    const dialog = '../../packages/emcn/src/components/dialog'
+    write(`${dialog}/dialog.tsx`, 'export function Dialog(){return null}')
+    write(`${dialog}/popup.tsx`, 'export function DialogPopup(){return null}')
     write(
-      `${modal}/modal.tsx`,
-      'export function Modal(){return null}; export function MultiStepModal(){return null}'
-    )
-    write(`${modal}/overlay-dialog.tsx`, 'export function OverlayDialog(){return null}')
-    write(
-      `${modal}/modal-parts.tsx`,
-      'export function ModalHeader(){return null}; export function ModalFooter(){return null}'
+      `${dialog}/parts.tsx`,
+      'export function DialogHeader(){return null}; export function DialogFooter(){return null}'
     )
     write(
-      `${modal}/index.ts`,
-      "export * from './modal'; export * from './overlay-dialog'; export * from './modal-parts'"
+      `${dialog}/index.ts`,
+      "export * from './dialog'; export * from './popup'; export * from './parts'"
     )
-    const dialogImports = `import * as Dialogs from '@sim/emcn/modal';
-      import { OverlayDialog as Surface, ModalFooter as Actions } from '@sim/emcn/modal';
+    const dialogImports = `import * as Dialogs from '@sim/emcn/dialog';
+      import { DialogPopup as Surface, DialogFooter as Actions } from '@sim/emcn/dialog';
       import { Button as Action } from '@sim/emcn/button';`
     write(
       'app/(product)/settings/_components/inspector.tsx',
       `${dialogImports}
-      function ModalFooter(){return <span>Document information</span>}
+      function DialogFooter(){return <span>Document information</span>}
       export function Inspect({title}:{title:string}) {return <>
         <Surface title={title}><article><h2>{title}</h2><footer><button>View author</button></footer></article></Surface>
-        <Dialogs.OverlayDialog label="Search" presentation="command"><form role="search"><input type="search"/></form></Dialogs.OverlayDialog>
-        <Dialogs.Modal title="Rename" confirmLabel="Save"><input/></Dialogs.Modal>
+        <Dialogs.DialogPopup label="Search" presentation="command"><form role="search"><input type="search"/></form></Dialogs.DialogPopup>
+        <Dialogs.Dialog title="Rename" confirmLabel="Save"><input/></Dialogs.Dialog>
         <dialog aria-label="Navigation drawer"><nav/></dialog>
-        <form><button>Cancel</button></form><ModalFooter/></>}`
+        <form><button>Cancel</button></form><DialogFooter/></>}`
     )
     expect(audit()).toEqual({ status: 0, output: expect.stringContaining('passed') })
 
@@ -366,23 +363,20 @@ it('rejects design drift across real JSX, CSS and Paper ownership boundaries', (
     )
     const feature = 'app/(product)/settings/_components'
     const handBuiltDialogs = [
-      ['header-part', '<Dialogs.ModalHeader title="Invite"/>'],
+      ['header-part', '<Dialogs.DialogHeader title="Invite"/>'],
       ['footer-part', '<Actions confirmLabel="Invite"/>'],
       ['form-overlay', '<Surface title="Invite" onSubmit={save}><input/></Surface>'],
       [
         'cancel',
-        '<Dialogs.Modal title="Invite"><div><Action>Cancel</Action></div></Dialogs.Modal>',
+        '<Dialogs.Dialog title="Invite"><div><Action>Cancel</Action></div></Dialogs.Dialog>',
       ],
       ['native-form', '<dialog aria-label="Invite"><form><input/></form></dialog>'],
-      [
-        'step',
-        '<Dialogs.MultiStepModal title="Invite" steps={[{content:<Action>Cancel</Action>}]}/>',
-      ],
+      ['step', '<Dialogs.Dialog title="Invite" steps={[{content:<Action>Cancel</Action>}]}/>'],
       [
         'footer',
         '<Surface title="Invite"><footer><button type="submit">Save</button></footer></Surface>',
       ],
-      ['title', '<Dialogs.Modal title={title}><h2>{title}</h2></Dialogs.Modal>'],
+      ['title', '<Dialogs.Dialog title={title}><h2>{title}</h2></Dialogs.Dialog>'],
       [
         'aria-form',
         '<section role="dialog" aria-label="Invite"><button type="submit">Save</button></section>',
@@ -1149,12 +1143,12 @@ it('fails [helper-copy] for a field hint, and passes dialog and row descriptions
     put(
       view,
       `import { SelectField, TextField } from '@sim/emcn/field'
-      import { Modal } from '@sim/emcn/modal'
-      import { SettingsRow } from '@sim/emcn/settings-section'
+      import { Dialog } from '@sim/emcn/dialog'
+      import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
       import { Picker } from '@/app/(product)/o/[organizationId]/home/_components/picker/picker'
       export function KeyForm({ note, removing }: { note?: string; removing: boolean }) {
         return <>
-          <Modal title='Add key' description='Keys are encrypted and stored securely.'>
+          <Dialog title='Add key' description='Keys are encrypted and stored securely.'>
             <TextField label='Name' placeholder='my-key' hint='Lowercase letters only.' />
             <TextField label='Region' placeholder='us-east-1' error='Enter a region.' />
             <SelectField label='Plan' options={[]} disabledReason='Upgrade first.' aria-description='Billing plan' />
@@ -1163,8 +1157,8 @@ it('fails [helper-copy] for a field hint, and passes dialog and row descriptions
             <SettingsRow label='Theme' description='Select your preferred color theme' />
             <SettingsRow label='Status' description={removing ? 'Removing' : 'Active'} />
             <DetailHeader title='Keys' description='Every key this workspace holds' />
-          </Modal>
-          <Modal variant='confirm' title='Remove key' description='This cannot be undone.' />
+          </Dialog>
+          <Dialog variant='confirm' title='Remove key' description='This cannot be undone.' />
         </>
       }
       export const FIELDS = [
@@ -1210,11 +1204,11 @@ it('fails the ownership and copy rules: confirm-owner, copy-case, copy-ellipsis,
     put(
       view,
       `import { Button } from '@sim/emcn/button'
-      import { Modal } from '@sim/emcn/modal'
+      import { Dialog } from '@sim/emcn/dialog'
       const STATUS = { queued: { label: 'Waiting...' } }
       export function Digest({ name, back }: { name: string; back: () => void }) {
         return <>
-          <Modal variant='confirm' title='Delete digest' />
+          <Dialog variant='confirm' title='Delete digest' />
           <Button variant='quiet' icon='I093' onClick={back}>Back to home</Button>
           <div role='tablist'><button role='tab'>Runs</button></div>
           <p role='alert'>{name}</p>
@@ -1267,8 +1261,8 @@ it('fails the settings part rules: save-owner, switch-row, empty-in-surface, out
   const parts = 'app/(product)/_components/settings-parts/save-bar.tsx'
   const source = `import { Button } from '@sim/emcn/button'
       import { EmptyState } from '@sim/emcn/empty-state'
-      import { SettingsRow, SettingsSection, SettingsSurface } from '@sim/emcn/settings-section'
-      import { SaveActions } from '@sim/emcn/settings-section/save-actions'
+      import { SettingsRow, SettingsSection, SettingsSurface } from '@/app/(product)/_components/settings-parts/settings-section'
+      import { SaveActions } from '@/app/(product)/_components/settings-parts/save-actions'
       import { Switch } from '@sim/emcn/switch'
       export function Digest({ on, rows, set }: { on: boolean; rows: string[]; set: () => void }) {
         return <>

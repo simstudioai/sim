@@ -1,4 +1,4 @@
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { InlineNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { MessageSegments } from '@/app/(product)/_components/chat/message/message-segments'
@@ -20,7 +20,7 @@ export function LaneActivity({ lane }: { lane: PlatformLane }) {
   const held = new Set(heldTools(lane).map((tool) => tool.id))
   return (
     <div className={styles.lane}>
-      <Disclosure
+      <Collapsible
         label={lane.status ? `${lane.label} · ${lane.status}` : lane.label}
         variant='activity'
         initiallyOpen={lane.running}
@@ -34,7 +34,7 @@ export function LaneActivity({ lane }: { lane: PlatformLane }) {
             return <ToolCall key={item.tool.id} step={item.tool} />
           })}
         </div>
-      </Disclosure>
+      </Collapsible>
       {lane.error && <InlineNotice intent='danger' message={lane.error} />}
     </div>
   )

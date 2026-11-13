@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { PropertyList } from '@sim/emcn/property-list'
 import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { InlineNotice, StatusTag } from '@sim/emcn/status'
@@ -249,7 +249,7 @@ function ActivityEntry({ job, view }: { job: BackgroundWorkItem; view: ActivityV
   )
   const hasDetails = report.groups.length > 0 || report.notes.length > 0 || Boolean(job.error)
   return (
-    <Disclosure variant='activity' label={jobTitle(job, view)} introduction={introduction}>
+    <Collapsible variant='activity' label={jobTitle(job, view)} introduction={introduction}>
       {hasDetails ? (
         <RowStack>
           {report.groups.length > 0 && (
@@ -274,7 +274,7 @@ function ActivityEntry({ job, view }: { job: BackgroundWorkItem; view: ActivityV
           {job.error && <InlineNotice intent='danger' message={job.error} />}
         </RowStack>
       ) : null}
-    </Disclosure>
+    </Collapsible>
   )
 }
 

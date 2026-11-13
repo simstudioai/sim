@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { FileField } from '@sim/emcn/field/file-field'
-import { Modal } from '@sim/emcn/modal'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   type SkillDraft,
@@ -131,7 +131,7 @@ export function SkillModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={isEditing ? 'Edit skill' : 'Create skill'}
@@ -157,6 +157,6 @@ export function SkillModal({
           onFileChange={(file) => void handleImportFile(file)}
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }

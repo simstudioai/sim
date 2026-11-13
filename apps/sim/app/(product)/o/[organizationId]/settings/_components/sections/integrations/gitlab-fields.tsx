@@ -2,7 +2,7 @@
 
 import { Button } from '@sim/emcn/button'
 import { FileField } from '@sim/emcn/field/file-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   GITLAB_CSV_FILES,
@@ -19,7 +19,7 @@ interface GitLabFieldsProps {
 
 export function GitLabTokenTabs({ form, disabled }: GitLabFieldsProps) {
   return (
-    <SegmentedControl
+    <ToggleGroup
       label='GitLab token type'
       value={form.mode}
       options={GITLAB_TOKEN_TABS.map((tab) => ({ ...tab, disabled }))}

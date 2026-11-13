@@ -1,11 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
@@ -563,7 +562,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         </div>
       }
     >
-      <ChoiceMenu
+      <Menu
         label='Status'
         options={STATUS_OPTIONS}
         value={enabled}
@@ -586,7 +585,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           }}
         />
       )}
-      <ActionMenu label='Sort documents' icon='I050' actions={sortActions} />
+      <Menu label='Sort documents' icon='I050' actions={sortActions} />
       {!access.exportDisabled && (
         <Button
           size='sm'
@@ -764,7 +763,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           onDocumentUpdate={(updates) => list.updateDocument(taggingId, updates)}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deletingBase && knowledgeBase}
         onClose={() => setDeletingBase(false)}
         title='Delete knowledge base'
@@ -779,7 +778,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
             router.push(knowledgeListHref(workspaceId, knowledgeBase?.folderId ?? null, hrefFor))
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={deletingDocument}
         onClose={() => setDeletingId(null)}
         title='Delete document'
@@ -795,7 +794,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           selection.toggle(target.id, false, false)
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={bulkDeleting && selectedCount > 0 ? selectedCount : null}
         onClose={() => setBulkDeleting(false)}
         title={(count) => (count === 1 ? 'Delete document' : 'Delete documents')}

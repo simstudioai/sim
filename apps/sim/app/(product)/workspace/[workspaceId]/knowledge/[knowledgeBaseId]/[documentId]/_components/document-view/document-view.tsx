@@ -1,11 +1,10 @@
 'use client'
 
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
@@ -579,7 +578,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         </>
       ) : (
         <>
-          <ChoiceMenu
+          <Menu
             label='Status'
             options={STATUS_OPTIONS}
             value={enabled}
@@ -591,7 +590,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
               })
             }}
           />
-          <ActionMenu label='Sort chunks' icon='I050' actions={sortActions} />
+          <Menu label='Sort chunks' icon='I050' actions={sortActions} />
           <Button
             variant='outline'
             size='sm'
@@ -775,7 +774,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
       >
         {content}
       </LiveWorkspacePage>
-      <ConfirmDialog
+      <AlertDialog
         target={pendingAction}
         onClose={() => setPendingAction(null)}
         title='Unsaved changes'
@@ -808,7 +807,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           document={document}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deletingDocument && document}
         onClose={() => setDeletingDocument(false)}
         title='Delete document'
@@ -826,7 +825,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           router.push(knowledgeBaseHref(workspaceId, knowledgeBaseId, hrefFor))
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={deletingChunk}
         onClose={() => setDeletingChunk(null)}
         title='Delete chunk'
@@ -838,7 +837,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
           if (selection.selected.has(target.id)) selection.toggle(target.id, false, false)
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={bulkDeleting && selectedChunks.length > 0 ? selectedChunks.length : null}
         onClose={() => setBulkDeleting(false)}
         title={(count) => (count === 1 ? 'Delete chunk' : 'Delete chunks')}

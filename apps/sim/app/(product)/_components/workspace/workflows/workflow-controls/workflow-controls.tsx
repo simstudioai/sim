@@ -2,8 +2,7 @@
 
 import { memo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { PointActionMenu } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { ContextMenu, Menu } from '@sim/emcn/menu'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
@@ -97,7 +96,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
         onContextMenu={handleContextMenu}
       >
         {!isMobile && (
-          <ChoiceMenu
+          <Menu
             label='Canvas mode'
             options={CANVAS_MODE_OPTIONS}
             value={mode}
@@ -123,7 +122,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
         </Tooltip>
       </div>
 
-      <PointActionMenu
+      <ContextMenu
         label='Canvas controls actions'
         point={contextMenu}
         onClose={() => setContextMenu(null)}

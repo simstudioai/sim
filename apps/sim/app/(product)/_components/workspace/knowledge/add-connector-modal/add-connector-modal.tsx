@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
 import { Icon } from '@sim/emcn/icon'
-import { Modal } from '@sim/emcn/modal'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
@@ -76,7 +76,7 @@ export function AddConnectorModal({
 
   if (form.step === 'select-type' || !meta) {
     return (
-      <Modal
+      <Dialog
         open
         onOpenChange={(open) => {
           if (!open) form.close()
@@ -108,7 +108,7 @@ export function AddConnectorModal({
             {form.entries.length === 0 ? 'No connectors are available.' : 'No matching sources'}
           </p>
         )}
-      </Modal>
+      </Dialog>
     )
   }
 
@@ -206,7 +206,7 @@ export function AddConnectorModal({
 
   return (
     <>
-      <Modal
+      <Dialog
         open={!connecting}
         onOpenChange={(open) => {
           if (!open) form.close()
@@ -342,7 +342,7 @@ export function AddConnectorModal({
               <GitLabPermissionUploads form={form.gitlabPermissions} disabled={form.creating} />
             )}
             {hasMore ? (
-              <Disclosure
+              <Collapsible
                 label={
                   isSearchIndex || form.hasOptionalSetupFields
                     ? 'More options'
@@ -384,12 +384,12 @@ export function AddConnectorModal({
                   )}
                   {form.hasOptionalSetupFields && syncFrequency}
                 </div>
-              </Disclosure>
+              </Collapsible>
             ) : null}
             {!form.hasOptionalSetupFields && syncFrequency}
           </>
         )}
-      </Modal>
+      </Dialog>
       {connecting && form.providerId && (
         <OAuthConnectModal
           open

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { ActivityBody } from '@sim/emcn/activity-row/activity-body'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { generateId } from '@sim/utils/id'
 import styles from '@/app/(product)/_components/chat/cards/cards.module.css'
@@ -66,7 +66,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
         >
           Allow
         </Button>
-        <ActionMenu
+        <Menu
           label="Don't ask again"
           icon='I051'
           actions={[

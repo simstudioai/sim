@@ -3,7 +3,7 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { getPreviewBlockDimensions } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/preview-dimensions'
@@ -126,7 +126,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
           <Button label='Close' iconLeft='I105' onClick={onClose} />
         </header>
         <div className={styles.toolbar}>
-          <ChoiceMenu
+          <Menu
             label='Compare from'
             options={options}
             value={sideToValue(base)}
@@ -135,7 +135,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
           <span className={styles.arrow}>
             <Icon name='arrow-right' />
           </span>
-          <ChoiceMenu
+          <Menu
             label='Compare to'
             options={options}
             value={sideToValue(target)}

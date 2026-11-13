@@ -2,8 +2,8 @@
 
 import { type DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
+import { ContextMenu } from '@sim/emcn/menu'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
   type McpServerFormConfig,
@@ -1245,7 +1245,7 @@ export const ToolInput = memo(function ToolInput({
                   />
                 )}
                 {isMcpTool && serverToolCount > 1 ? (
-                  <ContextActionMenu
+                  <ContextMenu
                     label='Remove tool'
                     actions={[
                       {
@@ -1263,7 +1263,7 @@ export const ToolInput = memo(function ToolInput({
                     ]}
                   >
                     {removeButton}
-                  </ContextActionMenu>
+                  </ContextMenu>
                 ) : (
                   removeButton
                 )}
@@ -1320,7 +1320,7 @@ export const ToolInput = memo(function ToolInput({
               />
             )}
             {operationOptions.length > 0 && (
-              <SearchableSelect
+              <Combobox
                 label='Operation'
                 searchLabel='Search operations'
                 placeholder='Select operation'

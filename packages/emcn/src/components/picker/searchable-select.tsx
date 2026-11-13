@@ -18,11 +18,11 @@ import { usePickerValue } from '#emcn/components/picker/use-picker-value'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 
-interface SearchableSelectProps {
+export interface SearchableSelectProps {
   label: string
   labelHidden?: boolean
   /** `text` uses the compact toolbar button with a popup wider than its label. */
-  variant?: 'field' | 'text'
+  presentation: 'field' | 'text'
   options: readonly PickerOption[]
   defaultValue?: string
   /** Controlled selection, where `null` holds nothing. It may be absent from the current `options`. */
@@ -50,7 +50,7 @@ interface SearchableSelectProps {
 export function SearchableSelect({
   label,
   labelHidden,
-  variant = 'field',
+  presentation,
   options,
   defaultValue,
   value,
@@ -79,7 +79,7 @@ export function SearchableSelect({
   const text =
     selectedLabel ?? (selectedOption ? optionKeys.getLabel(selectedOption) : (placeholder ?? label))
   const control =
-    variant === 'text' ? (
+    presentation === 'text' ? (
       <ButtonSlot.Provider
         value={{
           render: (
@@ -121,7 +121,7 @@ export function SearchableSelect({
     )
   const content = (
     <>
-      {variant === 'text' && (
+      {presentation === 'text' && (
         <span id={`${id}-value`} data-visually-hidden>
           {text}
         </span>
@@ -139,7 +139,7 @@ export function SearchableSelect({
           searchLabel={searchLabel}
           container={selection.container}
           search={search}
-          detached={variant === 'text'}
+          detached={presentation === 'text'}
         >
           {createLabel && (
             <>
@@ -163,14 +163,14 @@ export function SearchableSelect({
     </>
   )
   const field =
-    variant === 'text' && !error && !hint ? (
+    presentation === 'text' && !error && !hint ? (
       <span className={picker.inlineControl}>{content}</span>
     ) : (
       <FieldFrame
         id={id}
         label={label}
         labelRender={<Combobox.Label />}
-        labelHidden={variant === 'text' || labelHidden}
+        labelHidden={presentation === 'text' || labelHidden}
         error={error}
         hint={hint}
       >

@@ -1,11 +1,11 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextField } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { MultiStepModal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
 import styles from '@/app/(product)/_components/service-account-modal/slack-bot-modal.module.css'
 import {
@@ -69,7 +69,7 @@ export function SlackBotModal({
   const form = useSlackBotForm({ open, scope, onCreated })
 
   return (
-    <MultiStepModal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={`Create a custom ${serviceName} bot`}
@@ -96,7 +96,8 @@ export function SlackBotModal({
                 maxLength={140}
                 error={form.descriptionError}
               />
-              <MultiSelect
+              <Combobox
+                multiple
                 label='Additional permissions'
                 value={form.capabilityIds}
                 onValueChange={form.setCapabilityIds}

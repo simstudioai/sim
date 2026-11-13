@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { TextField } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { InlineNotice } from '@sim/emcn/status'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
@@ -12,6 +11,7 @@ import {
   FieldStack,
   Muted,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 
@@ -30,7 +30,7 @@ export function MothershipByok() {
           organization.
         </Muted>
         {preview ? (
-          <SearchableSelect
+          <Combobox
             label='Target workspace'
             searchLabel='Search workspaces'
             placeholder='Choose a workspace'

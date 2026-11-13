@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
@@ -152,7 +152,7 @@ export function CredentialDetail({
           ) : undefined
         }
       />
-      <ContentTabs
+      <Tabs
         label='Credential details'
         current={
           view.credentialTab === 'permissions' && !permissions ? 'details' : view.credentialTab

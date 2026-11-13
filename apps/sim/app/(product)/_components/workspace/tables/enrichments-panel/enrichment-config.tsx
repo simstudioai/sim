@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { SwitchField, TextField } from '@sim/emcn/field'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
@@ -269,7 +269,7 @@ export function EnrichmentConfig({
           <SidePanelNote>This enrichment needs no inputs.</SidePanelNote>
         ) : (
           enrichment.inputs.map((input) => (
-            <SearchableSelect
+            <Combobox
               key={input.id}
               label={input.required ? input.name : `${input.name} (optional)`}
               hint={INPUT_TYPE_LABEL[input.type]}

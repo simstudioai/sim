@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { Button } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
+import styles from '#emcn/components/dialog/dialog.module.css'
 import type { IconName } from '#emcn/components/icon/icon'
-import styles from '#emcn/components/modal/modal.module.css'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
-interface ModalHeaderProps {
+interface DialogHeaderProps {
   title: string
   description?: string
   titleId?: string
@@ -13,13 +13,13 @@ interface ModalHeaderProps {
   onClose?: () => void
 }
 
-export function ModalHeader({
+export function DialogHeader({
   title,
   description,
   titleId,
   descriptionId,
   onClose,
-}: ModalHeaderProps) {
+}: DialogHeaderProps) {
   return (
     <header className={styles.modalHeader}>
       <div className={styles.heading}>
@@ -38,14 +38,14 @@ export function ModalHeader({
   )
 }
 
-interface ModalBodyProps {
+interface DialogBodyProps {
   label?: string
   inactive?: boolean
   onInput?: () => void
   children: ReactNode
 }
 
-export function ModalBody({ children, label, inactive, onInput }: ModalBodyProps) {
+export function DialogBody({ children, label, inactive, onInput }: DialogBodyProps) {
   return (
     <fieldset
       className={styles.modalBody}
@@ -59,7 +59,7 @@ export function ModalBody({ children, label, inactive, onInput }: ModalBodyProps
   )
 }
 
-interface ModalFooterProps {
+interface DialogFooterProps {
   /** Absent for a dialog whose rows act on their own, which only closes. */
   confirmLabel?: string
   onPrevious?: () => void
@@ -78,7 +78,7 @@ interface ModalFooterProps {
   }
 }
 
-export function ModalFooter({
+export function DialogFooter({
   confirmLabel,
   onPrevious,
   cancelLabel = 'Cancel',
@@ -87,7 +87,7 @@ export function ModalFooter({
   cancelDisabled,
   progress,
   footerStartAction,
-}: ModalFooterProps) {
+}: DialogFooterProps) {
   return (
     <footer className={styles.modalFooter}>
       {footerStartAction && (

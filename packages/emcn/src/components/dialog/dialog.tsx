@@ -3,12 +3,12 @@
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { Button } from '#emcn/components/button/button'
+import styles from '#emcn/components/dialog/dialog.module.css'
+import { DialogBody, DialogFooter } from '#emcn/components/dialog/parts'
+import { DialogPopup } from '#emcn/components/dialog/popup'
 import type { IconName } from '#emcn/components/icon/icon'
-import styles from '#emcn/components/modal/modal.module.css'
-import { OverlayDialog } from '#emcn/components/modal/overlay-dialog'
-import { ModalBody, ModalFooter } from '#emcn/components/modal/parts'
 
-interface ModalStep {
+interface DialogStep {
   title?: string
   continueDisabled?: boolean
   description?: string
@@ -24,12 +24,12 @@ interface ModalStep {
  */
 type ConfirmHandler<Args extends unknown[]> = (...args: Args) => unknown
 
-interface ModalActions {
+interface DialogActions {
   title: string
   /** Absent for a dialog whose rows act on their own, which only closes. */
   confirmLabel?: string
   confirmDisabled?: boolean
-  footerStartAction?: ComponentProps<typeof ModalFooter>['footerStartAction']
+  footerStartAction?: ComponentProps<typeof DialogFooter>['footerStartAction']
   onConfirm?: ConfirmHandler<[values: FormData]>
   /** Names the dialog more specifically than its visible title. */
   accessibleName?: string
@@ -45,7 +45,7 @@ interface ModalActions {
    */
   submitOnEnter?: boolean
 }
-type ModalTrigger =
+type DialogTrigger =
   | { triggerLabel: string; triggerIcon?: IconName; open?: never; onOpenChange?: never }
   | {
       open: boolean
@@ -54,25 +54,31 @@ type ModalTrigger =
       triggerIcon?: never
     }
 
-type MultiStepModalProps = Omit<ModalActions, 'onConfirm'> &
-  ModalTrigger & {
+type StepsDialog = Omit<DialogActions, 'onConfirm'> &
+  DialogTrigger & {
     onConfirm?: ConfirmHandler<[]>
-    steps: readonly [ModalStep, ...ModalStep[]]
+    steps: readonly [DialogStep, ...DialogStep[]]
+    variant?: never
+    children?: never
+    description?: never
+    destructive?: never
+    cancelLabel?: never
+    onBack?: never
   }
 
-type ModalSurfaceProps = ModalActions & {
+type DialogFrameProps = DialogActions & {
   triggerLabel?: string
   triggerIcon?: IconName
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  steps: MultiStepModalProps['steps']
+  steps: StepsDialog['steps']
   destructive?: boolean
-  presentation?: ModalProps['variant']
+  presentation?: FormDialog['variant']
   cancelLabel?: string
   onBack?: () => void
 }
 
-function ModalSurface({
+function DialogFrame({
   triggerLabel,
   triggerIcon,
   title,
@@ -90,7 +96,7 @@ function ModalSurface({
   submitOnEnter,
   open: controlled,
   onOpenChange,
-}: ModalSurfaceProps) {
+}: DialogFrameProps) {
   const [internal, setInternal] = useState(false)
   const [index, setIndex] = useState(0)
   const [confirming, setConfirming] = useState(false)
@@ -138,7 +144,7 @@ function ModalSurface({
           {triggerLabel}
         </Button>
       )}
-      <OverlayDialog
+      <DialogPopup
         open={open}
         title={step.title ?? title}
         accessibleName={accessibleName}
@@ -161,21 +167,21 @@ function ModalSurface({
         }}
       >
         {steps.map((entry, i) => (
-          <ModalBody
+          <DialogBody
             key={i}
             inactive={i !== index}
             onInput={() => setError(null)}
             label={entry.description || entry.title || title}
           >
             {entry.content}
-          </ModalBody>
+          </DialogBody>
         ))}
         {error && (
           <p className={styles.error} role='alert'>
             {error}
           </p>
         )}
-        <ModalFooter
+        <DialogFooter
           footerStartAction={footerStartAction}
           confirmLabel={last ? confirmLabel : 'Continue'}
           onPrevious={() => {
@@ -192,13 +198,13 @@ function ModalSurface({
           destructive={destructive}
           progress={steps.length > 1 ? `Step ${index + 1} of ${steps.length}` : undefined}
         />
-      </OverlayDialog>
+      </DialogPopup>
     </>
   )
 }
 
-type ModalProps = ModalActions &
-  ModalTrigger & {
+type FormDialog = DialogActions &
+  DialogTrigger & {
     variant?: 'form' | 'confirm' | 'feedback'
     children?: ReactNode
     description?: string
@@ -207,9 +213,14 @@ type ModalProps = ModalActions &
     cancelLabel?: string
     /** Turns the quiet footer action into Back, within the dialog. Close still closes. */
     onBack?: () => void
+    steps?: never
   }
 
-export function Modal({
+/**
+ * Base UI's Dialog, on the native `<dialog>`: a form, confirm or feedback dialog around `children`,
+ * or a sequence of `steps` that ends in one confirm.
+ */
+export function Dialog({
   triggerLabel,
   triggerIcon,
   open,
@@ -220,6 +231,7 @@ export function Modal({
   footerStartAction,
   onConfirm,
   children,
+  steps,
   variant = 'form',
   description,
   destructive,
@@ -228,9 +240,9 @@ export function Modal({
   accessibleName,
   pending,
   submitOnEnter,
-}: ModalProps) {
+}: FormDialog | StepsDialog) {
   return (
-    <ModalSurface
+    <DialogFrame
       triggerLabel={triggerLabel}
       triggerIcon={triggerIcon}
       open={open}
@@ -240,7 +252,7 @@ export function Modal({
       confirmDisabled={confirmDisabled}
       footerStartAction={footerStartAction}
       onConfirm={onConfirm}
-      steps={[{ description, content: children }]}
+      steps={steps ?? [{ description, content: children }]}
       destructive={destructive}
       presentation={variant}
       cancelLabel={cancelLabel}
@@ -248,32 +260,6 @@ export function Modal({
       accessibleName={accessibleName}
       pending={pending}
       submitOnEnter={submitOnEnter}
-    />
-  )
-}
-
-export function MultiStepModal({
-  triggerLabel,
-  open,
-  onOpenChange,
-  title,
-  confirmLabel,
-  confirmDisabled,
-  footerStartAction,
-  steps,
-  onConfirm,
-}: MultiStepModalProps) {
-  return (
-    <ModalSurface
-      triggerLabel={triggerLabel}
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      confirmLabel={confirmLabel}
-      confirmDisabled={confirmDisabled}
-      footerStartAction={footerStartAction}
-      steps={steps}
-      onConfirm={onConfirm}
     />
   )
 }

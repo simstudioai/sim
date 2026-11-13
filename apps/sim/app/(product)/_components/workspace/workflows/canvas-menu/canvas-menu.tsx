@@ -1,7 +1,7 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 
 /**
  * Props for CanvasMenu component
@@ -167,7 +167,7 @@ export function CanvasMenu({
   }
 
   return (
-    <PointActionMenu
+    <ContextMenu
       label='Canvas actions'
       point={isOpen ? position : null}
       popupRef={menuRef}

@@ -1,6 +1,6 @@
 'use client'
 
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { MyRequests } from '@/app/(product)/_components/access-requests/my-requests'
 import { ReviewRequests } from '@/app/(product)/_components/access-requests/review-requests'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -26,7 +26,7 @@ export function RequestsPanel({ scope, reviewOrganizationId }: RequestsPanelProp
   return (
     <SectionStack>
       {(showCatalog || canReview) && (
-        <SegmentedControl
+        <ToggleGroup
           label='Access request views'
           options={[
             { value: 'requests', label: 'My requests' },

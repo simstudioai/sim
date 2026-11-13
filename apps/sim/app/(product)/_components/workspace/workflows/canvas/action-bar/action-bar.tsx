@@ -2,7 +2,7 @@
 
 import { type KeyboardEvent, memo, useCallback, useRef, useState } from 'react'
 import { cn } from '@sim/emcn/lib/cn'
-import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
+import { Popover } from '@sim/emcn/popover'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
@@ -105,7 +105,7 @@ function NoteColorMenu({ noteColor, onNoteColorChange, onNoteColorMenuOpen }: No
 
   return (
     <span ref={anchorRef} className={styles.menuAnchor}>
-      <AnchoredPopover
+      <Popover
         label='Note color'
         presentation='menu'
         anchor={anchorRef}
@@ -142,7 +142,7 @@ function NoteColorMenu({ noteColor, onNoteColorChange, onNoteColorMenuOpen }: No
             </button>
           ))}
         </div>
-      </AnchoredPopover>
+      </Popover>
     </span>
   )
 }

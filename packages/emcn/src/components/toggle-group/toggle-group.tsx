@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import type { IconName } from '#emcn/components/icon/icon'
 import { Icon } from '#emcn/components/icon/icon'
-import styles from '#emcn/components/segmented-control/segmented-control.module.css'
+import styles from '#emcn/components/toggle-group/toggle-group.module.css'
 
 interface Choice<Value extends string = string> {
   value: Value
@@ -12,7 +12,7 @@ interface Choice<Value extends string = string> {
   disabled?: boolean
 }
 
-interface SelectionItemProps extends Choice {
+interface ToggleProps extends Choice {
   name: string
   checked?: boolean
   defaultChecked?: boolean
@@ -21,7 +21,7 @@ interface SelectionItemProps extends Choice {
 }
 
 /** @public check-platform-design requires every catalog evidence owner to be an exported component. */
-export function SelectionItem({
+export function Toggle({
   name,
   label,
   value,
@@ -31,7 +31,7 @@ export function SelectionItem({
   defaultChecked,
   onReselect,
   onSelect,
-}: SelectionItemProps) {
+}: ToggleProps) {
   return (
     <label className={styles.choice}>
       <input
@@ -62,7 +62,7 @@ export function SelectionItem({
   )
 }
 
-type SegmentedControlProps<Value extends string> = {
+type ToggleGroupProps<Value extends string> = {
   label: string
   description?: string
   options: readonly Choice<Value>[]
@@ -71,7 +71,7 @@ type SegmentedControlProps<Value extends string> = {
   holdOnReselect?: boolean
 } & ({ value: Value; defaultValue?: never } | { value?: never; defaultValue: Value })
 
-export function SegmentedControl<Value extends string>({
+export function ToggleGroup<Value extends string>({
   label,
   description,
   options,
@@ -79,7 +79,7 @@ export function SegmentedControl<Value extends string>({
   defaultValue,
   onSelect,
   holdOnReselect,
-}: SegmentedControlProps<Value>) {
+}: ToggleGroupProps<Value>) {
   const group = useId()
   const [localValue, setLocalValue] = useState(defaultValue)
   const selected = value ?? localValue
@@ -90,7 +90,7 @@ export function SegmentedControl<Value extends string>({
   return (
     <fieldset className={styles.segmented} aria-label={label} aria-description={description}>
       {options.map((option, index) => (
-        <SelectionItem
+        <Toggle
           key={option.value}
           name={group}
           value={option.value}

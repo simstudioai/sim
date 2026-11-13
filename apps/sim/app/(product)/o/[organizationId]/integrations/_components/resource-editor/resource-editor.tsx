@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { generateId } from '@sim/utils/id'
 import type {
   AppSummary,
@@ -95,7 +95,7 @@ function LibraryResourceEditor({
   const removeLabel = deleteLabel ?? `Delete ${noun}`
   return (
     <>
-      <Modal
+      <Dialog
         open
         title={skillDefaults?.name ?? `${resource ? 'Edit' : 'Create'} ${noun}`}
         confirmLabel={resource ? 'Save' : (createLabel ?? `Create ${noun}`)}
@@ -116,9 +116,9 @@ function LibraryResourceEditor({
       >
         <ResourceFields kind={kind} editor={editor} />
         <ResourceAccessFields editor={editor} data={data} resource={resource} />
-      </Modal>
+      </Dialog>
       {deleting && resource && onDelete && (
-        <ConfirmDialog
+        <AlertDialog
           target={deleting}
           onClose={() => setDeleting(false)}
           title={`${deleteLabel ? 'Remove' : 'Delete'} ${resource.name}`}
@@ -139,7 +139,7 @@ function ManualCredentialEditor({ data, onSave, onClose, apps = [], appId }: Res
   const [secretType, setSecretType] = useState<ManualSecretType>('secret')
   const [provider, setProvider] = useState(appId ?? '')
   return (
-    <Modal
+    <Dialog
       open
       title='Create credential'
       confirmLabel='Create credential'
@@ -218,6 +218,6 @@ function ManualCredentialEditor({ data, onSave, onClose, apps = [], appId }: Res
         required
       />
       <ManualSecretFields key={secretType} type={secretType} />
-    </Modal>
+    </Dialog>
   )
 }

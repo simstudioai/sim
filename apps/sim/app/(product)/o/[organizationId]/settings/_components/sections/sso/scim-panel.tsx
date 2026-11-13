@@ -1,13 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -18,6 +17,10 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
@@ -206,7 +209,7 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
               credential.expiresAt ? `expires ${formatExpiry(credential.expiresAt)}` : 'no expiry'
             }`}
           >
-            <ActionMenu
+            <Menu
               label={`${credential.tokenPrefix} actions`}
               icon='I108'
               actions={[
@@ -250,7 +253,7 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
 
       <ActivityList organizationId={organizationId} />
 
-      <Modal
+      <Dialog
         variant='feedback'
         open={issuedSecret !== null}
         onOpenChange={(open) => {
@@ -264,8 +267,8 @@ function ConnectionDetails({ organizationId, connection }: ConnectionDetailsProp
           value={issuedSecret ?? ''}
           hint='Copy it into your identity provider now. Sim stores only a digest and cannot show it again.'
         />
-      </Modal>
-      <ConfirmDialog
+      </Dialog>
+      <AlertDialog
         target={pendingRevoke}
         onClose={() => setPendingRevokeId(null)}
         title={`Revoke ${pendingRevoke?.tokenPrefix ?? 'token'}…`}

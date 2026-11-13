@@ -1,8 +1,8 @@
 'use client'
 
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import {
   type ResourceScope,
   useAtlassianServiceAccount,
@@ -47,7 +47,7 @@ export function AtlassianServiceAccountModal({
   const docsUrl = form.docsUrl
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={`Add ${serviceName} service account`}
@@ -126,6 +126,6 @@ export function AtlassianServiceAccountModal({
         maxLength={500}
         optional
       />
-    </Modal>
+    </Dialog>
   )
 }

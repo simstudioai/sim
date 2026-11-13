@@ -1,4 +1,4 @@
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import { toast } from '@/lib/toast/sink'
 
 const absoluteHref = (href: string) => new URL(href, window.location.origin).href

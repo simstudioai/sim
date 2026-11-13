@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Modal } from '@sim/emcn/modal'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SettingsRow } from '@sim/emcn/settings-section'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
 import { useFixtureCredentialGroupPeople } from '@/app/(product)/_lib/data/credential-group-people'
 import type { CredentialGroupsFixture } from '@/app/(product)/_lib/data/models/connected-accounts'
@@ -30,7 +30,7 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
   const [team, setTeam] = useState<string | null>(null)
   const selectedTeam = team ?? (slackTeams.length === 1 ? slackTeams[0] : null)
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -44,7 +44,7 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
     >
       <FieldStack>
         {slackTeams.length > 1 ? (
-          <SearchableSelect
+          <Combobox
             label='Sim Search app'
             searchLabel='Search Slack workspaces'
             placeholder='Select the Slack workspace'
@@ -72,7 +72,7 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
           {selectedTeam ? 'Manage Sim Search app' : 'Install Sim Search'}
         </Button>
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }
 

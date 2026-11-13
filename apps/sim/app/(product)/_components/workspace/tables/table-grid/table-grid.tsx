@@ -14,7 +14,7 @@ import {
 } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
@@ -5115,7 +5115,7 @@ export function TableGrid({
           )}
         </div>
       </div>
-      <PointActionMenu
+      <ContextMenu
         label={gridMenu?.label ?? 'Table actions'}
         point={gridMenu}
         actions={gridMenu?.actions ?? NO_GRID_ACTIONS}

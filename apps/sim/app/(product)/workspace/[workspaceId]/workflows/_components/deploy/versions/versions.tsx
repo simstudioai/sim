@@ -3,7 +3,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { DataTable } from '@sim/emcn/data-display'
 import { Input } from '@sim/emcn/field/inputs'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { StatusText } from '@sim/emcn/status'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
@@ -156,7 +156,7 @@ export function Versions({
         ),
       },
       action: (
-        <ActionMenu
+        <Menu
           label={`Actions for v${version.version}`}
           icon='I108'
           align='end'

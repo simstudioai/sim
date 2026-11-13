@@ -5,10 +5,13 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { MyRequestModal } from '@/app/(product)/_components/access-requests/my-request-modal'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
+import {
+  SettingsRow,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type { RequestScope, RequestTarget, useMyRequests } from '@/app/(product)/_lib/data/requests'
 import { useRequestsUrl } from '@/app/(product)/_lib/data/requests'
 

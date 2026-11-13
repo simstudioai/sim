@@ -1,6 +1,6 @@
 'use client'
 
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { useComposerHost } from '@/app/(product)/_components/session/composer-host'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import type { HomeActions, HomeView } from '@/app/(product)/_lib/data/models/home'
@@ -43,7 +43,7 @@ export function ZoneHomeDashboard({
       prompt={PROMPT}
       composer={<HomeComposer mode={homeMode} inventory={view.composerInventory} />}
       composerActions={
-        <SegmentedControl
+        <ToggleGroup
           label='Mode'
           options={[
             { value: 'Build', label: 'Build' },

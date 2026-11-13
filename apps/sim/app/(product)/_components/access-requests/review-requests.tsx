@@ -1,15 +1,19 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSection, SettingsSurface } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { ReviewModal } from '@/app/(product)/_components/access-requests/review-modal'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionToolbar } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   REQUEST_STATUS_OPTIONS,
@@ -72,7 +76,7 @@ export function ReviewRequests({ organizationId }: ReviewRequestsProps) {
           )
         }
       >
-        <ChoiceMenu
+        <Menu
           label='Filter request status'
           options={REQUEST_STATUS_OPTIONS}
           value={list.status}

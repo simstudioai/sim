@@ -727,7 +727,7 @@
     "family": "Chat/ActivityDisclosure/complete",
     "theme": "D",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "2VK-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "3TXV-0"]
   },
@@ -736,7 +736,7 @@
     "family": "Chat/ActivityDisclosure/complete",
     "theme": "D",
     "scope": "shared",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-9-0", "3ZO-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "3ATF-2"]
   },
@@ -745,7 +745,7 @@
     "family": "Chat/ActivityDisclosure/complete",
     "theme": "L",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2QG-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3S5K-0"]
   },
@@ -1455,7 +1455,7 @@
     "family": "Chat/ShowLess/default",
     "theme": "L",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "icon": "I051",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2D6-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1KEG-0"]
@@ -1465,7 +1465,7 @@
     "family": "Chat/ShowMore/default",
     "theme": "L",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "icon": "I051",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2CU-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1KCS-0"]
@@ -2238,7 +2238,7 @@
     "family": "Disclosure/collapsed/hover",
     "theme": "D",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "icon": "I090",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-2-0", "GB-0"],
     "use": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "28Y-0"],
@@ -2249,7 +2249,7 @@
     "family": "Disclosure/collapsed/hover",
     "theme": "L",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "icon": "I090",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "GB-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "29QE-0"]
@@ -2259,7 +2259,7 @@
     "family": "Disclosure/expanded/hover",
     "theme": "D",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "icon": "I051",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-2-0", "F8-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2YPZ-0"]
@@ -2269,7 +2269,7 @@
     "family": "Disclosure/expanded/hover",
     "theme": "L",
     "scope": "platform",
-    "owner": "Disclosure",
+    "owner": "Collapsible",
     "icon": "I051",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "F8-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SVF-0"]
@@ -2757,7 +2757,7 @@
     "family": "Menu/Attach/flat",
     "theme": "L",
     "scope": "shared",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": [
       "C0697",
       "C0691",
@@ -2779,7 +2779,7 @@
     "family": "Menu/Browser actions",
     "theme": "L",
     "scope": "platform",
-    "owner": "BrowserActionsMenu",
+    "owner": "Menu",
     "icon": "I006",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-4-0", "5HE-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "3UV8-0"]
@@ -2789,7 +2789,7 @@
     "family": "Menu/ChartRange",
     "theme": "D",
     "scope": "platform",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0699", "C0685", "C0688"],
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-2-0", "25T-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "19QX-0"]
@@ -2799,7 +2799,7 @@
     "family": "Menu/ChartRange",
     "theme": "L",
     "scope": "platform",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0700", "C0690", "C0692"],
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "23X-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "1DGL-0"]
@@ -2809,7 +2809,7 @@
     "family": "Menu/ChatActions",
     "theme": "L",
     "scope": "platform",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0691", "C0691"],
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "1UQ-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "29PA-0"]
@@ -2819,7 +2819,7 @@
     "family": "Menu/CollectionSort",
     "theme": "L",
     "scope": "platform",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "icon": "I072",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "4K-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "29P1-0"]
@@ -2829,7 +2829,7 @@
     "family": "Menu/CollectionSort/hover",
     "theme": "L",
     "scope": "platform",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "icon": "I072",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "1U4-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "2ANZ-0"]
@@ -2839,7 +2839,7 @@
     "family": "Menu/DashboardVisibility",
     "theme": "L",
     "scope": "platform",
-    "owner": "VisibilityMenu",
+    "owner": "Menu",
     "icon": "I072",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "50-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "P7A-0"]
@@ -2867,7 +2867,7 @@
     "family": "Menu/Help/downloads-hover",
     "theme": "L",
     "scope": "platform",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0697", "C0691", "C0691", "C0691"],
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "1V9-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "2AO8-0"]
@@ -2877,7 +2877,7 @@
     "family": "Menu/HelpDownloads",
     "theme": "L",
     "scope": "shared",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0691"],
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "19A-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "2B3H-0"]
@@ -2887,7 +2887,7 @@
     "family": "Menu/More actions",
     "theme": "D",
     "scope": "shared",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0687", "C0687", "C0687", "C0687"],
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "28K-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "11T9-0"]
@@ -2897,7 +2897,7 @@
     "family": "Menu/More actions",
     "theme": "L",
     "scope": "shared",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "parts": ["C0691", "C0691", "C0691", "C0691"],
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "137-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-2-0", "11SQ-0"]
@@ -2945,7 +2945,7 @@
     "family": "Menu/Theme/dark-selected",
     "theme": "D",
     "scope": "shared",
-    "owner": "ActionMenu",
+    "owner": "Menu",
     "icon": "I072",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-8-0", "3C7-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-17-0", "3257-0"]
@@ -3132,7 +3132,7 @@
     "family": "Modal/Body",
     "theme": "D",
     "scope": "shared",
-    "owner": "ModalBody",
+    "owner": "DialogBody",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "24C-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z28-0"]
   },
@@ -3141,7 +3141,7 @@
     "family": "Modal/Body",
     "theme": "L",
     "scope": "shared",
-    "owner": "ModalBody",
+    "owner": "DialogBody",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1MA-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1QZP-0"]
   },
@@ -3222,7 +3222,7 @@
     "family": "Modal/Footer",
     "theme": "D",
     "scope": "shared",
-    "owner": "ModalFooter",
+    "owner": "DialogFooter",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "24I-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z23-0"]
   },
@@ -3231,7 +3231,7 @@
     "family": "Modal/Footer",
     "theme": "D",
     "scope": "shared",
-    "owner": "ModalFooter",
+    "owner": "DialogFooter",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1GY-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZFZ-0"]
   },
@@ -3240,7 +3240,7 @@
     "family": "Modal/Footer",
     "theme": "L",
     "scope": "shared",
-    "owner": "ModalFooter",
+    "owner": "DialogFooter",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1MG-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1R06-0"]
   },
@@ -3249,7 +3249,7 @@
     "family": "Modal/Footer",
     "theme": "L",
     "scope": "shared",
-    "owner": "ModalFooter",
+    "owner": "DialogFooter",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1U9-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1R14-0"]
   },
@@ -3258,7 +3258,7 @@
     "family": "Modal/Header",
     "theme": "D",
     "scope": "shared",
-    "owner": "ModalHeader",
+    "owner": "DialogHeader",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "243-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z2P-0"]
   },
@@ -3267,7 +3267,7 @@
     "family": "Modal/Header",
     "theme": "D",
     "scope": "shared",
-    "owner": "ModalHeader",
+    "owner": "DialogHeader",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1G6-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZGO-0"]
   },
@@ -3276,7 +3276,7 @@
     "family": "Modal/Header",
     "theme": "L",
     "scope": "shared",
-    "owner": "ModalHeader",
+    "owner": "DialogHeader",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1M1-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1QZG-0"]
   },
@@ -3285,7 +3285,7 @@
     "family": "Modal/Header",
     "theme": "L",
     "scope": "shared",
-    "owner": "ModalHeader",
+    "owner": "DialogHeader",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1TH-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1R0E-0"]
   },
@@ -3294,7 +3294,7 @@
     "family": "Modal/MD/Form",
     "theme": "D",
     "scope": "shared",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "2BG-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "H2U-0"]
   },
@@ -3303,7 +3303,7 @@
     "family": "Modal/MD/Form",
     "theme": "L",
     "scope": "shared",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1MZ-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-2-0", "GG2-0"]
   },
@@ -3312,7 +3312,7 @@
     "family": "Modal/MD/ResponseFeedback/negative",
     "theme": "D",
     "scope": "platform",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "2NX-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z22-0"]
   },
@@ -3321,7 +3321,7 @@
     "family": "Modal/MD/ResponseFeedback/negative",
     "theme": "L",
     "scope": "platform",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2KO-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1QZF-0"]
   },
@@ -3330,7 +3330,7 @@
     "family": "Modal/SM/DisconnectCalendar",
     "theme": "L",
     "scope": "platform",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "13L-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "126L-0"]
   },
@@ -3339,7 +3339,7 @@
     "family": "Modal/SM/DisconnectEmail",
     "theme": "L",
     "scope": "platform",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "134-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "125L-0"]
   },
@@ -3348,7 +3348,7 @@
     "family": "Modal/Touch/ResponseFeedback/negative",
     "theme": "D",
     "scope": "shared",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1G5-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZFY-0"]
   },
@@ -3357,7 +3357,7 @@
     "family": "Modal/Touch/ResponseFeedback/negative",
     "theme": "L",
     "scope": "shared",
-    "owner": "Modal",
+    "owner": "Dialog",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1TG-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1R0D-0"]
   },
@@ -3519,7 +3519,7 @@
     "family": "RangeControl/default",
     "theme": "D",
     "scope": "shared",
-    "owner": "ChoiceMenu",
+    "owner": "Menu",
     "icon": "I080",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "C6-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-17-0", "2Y9T-0"]
@@ -3529,7 +3529,7 @@
     "family": "RangeControl/default",
     "theme": "D",
     "scope": "platform",
-    "owner": "ChoiceMenu",
+    "owner": "Menu",
     "icon": "I080",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-2-0", "218-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-17-0", "2XGG-0"]
@@ -3539,7 +3539,7 @@
     "family": "RangeControl/default",
     "theme": "L",
     "scope": "shared",
-    "owner": "ChoiceMenu",
+    "owner": "Menu",
     "icon": "I080",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "TD-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "2EIP-0"]
@@ -3549,7 +3549,7 @@
     "family": "RangeControl/default",
     "theme": "L",
     "scope": "platform",
-    "owner": "ChoiceMenu",
+    "owner": "Menu",
     "icon": "I080",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "1ZE-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "1C60-0"]
@@ -3559,7 +3559,7 @@
     "family": "RangeControl/open",
     "theme": "L",
     "scope": "platform",
-    "owner": "ChoiceMenu",
+    "owner": "Menu",
     "icon": "I080",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "23T-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "1DGU-0"]
@@ -3774,7 +3774,7 @@
     "family": "Selection/Item/default",
     "theme": "D",
     "scope": "shared",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I017",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1EP-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZGJ-0"]
@@ -3784,7 +3784,7 @@
     "family": "Selection/Item/default",
     "theme": "D",
     "scope": "platform",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I017",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "2OB-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z2K-0"]
@@ -3794,7 +3794,7 @@
     "family": "Selection/Item/default",
     "theme": "L",
     "scope": "shared",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I017",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1S0-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SWI-0"]
@@ -3804,7 +3804,7 @@
     "family": "Selection/Item/default",
     "theme": "L",
     "scope": "platform",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I017",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2L2-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SW8-0"]
@@ -3814,7 +3814,7 @@
     "family": "Selection/Item/selected",
     "theme": "D",
     "scope": "shared",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I008",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1ET-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZGF-0"]
@@ -3824,7 +3824,7 @@
     "family": "Selection/Item/selected",
     "theme": "D",
     "scope": "platform",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I008",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "2OF-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z2G-0"]
@@ -3834,7 +3834,7 @@
     "family": "Selection/Item/selected",
     "theme": "L",
     "scope": "shared",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I008",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1S4-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SWM-0"]
@@ -3844,7 +3844,7 @@
     "family": "Selection/Item/selected",
     "theme": "L",
     "scope": "platform",
-    "owner": "SelectionItem",
+    "owner": "Toggle",
     "icon": "I008",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2L6-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SWC-0"]
@@ -3854,7 +3854,7 @@
     "family": "Selection/SM/ResponseQuality/Bad-selected",
     "theme": "D",
     "scope": "platform",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-3-0", "2OA-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2Z2F-0"]
   },
@@ -3863,7 +3863,7 @@
     "family": "Selection/SM/ResponseQuality/Bad-selected",
     "theme": "D",
     "scope": "shared",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1EO-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-1B-0", "2ZGE-0"]
   },
@@ -3872,7 +3872,7 @@
     "family": "Selection/SM/ResponseQuality/Bad-selected",
     "theme": "L",
     "scope": "platform",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-3-0", "2L1-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SW7-0"]
   },
@@ -3881,7 +3881,7 @@
     "family": "Selection/SM/ResponseQuality/Bad-selected",
     "theme": "L",
     "scope": "shared",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1RZ-0"],
     "use": ["01M6ABW6M1BXJE1J513A6VR6TY", "p-O-0", "1SWH-0"]
   },
@@ -3890,7 +3890,7 @@
     "family": "Selection/sm/selected",
     "theme": "D",
     "scope": "platform",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMG4R446K2Z96JZRXZFX7", "p-2-0", "PW-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-17-0", "2XHB-0"]
   },
@@ -3899,7 +3899,7 @@
     "family": "Selection/sm/selected",
     "theme": "D",
     "scope": "shared",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "1EI-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-17-0", "2YAT-0"]
   },
@@ -3908,7 +3908,7 @@
     "family": "Selection/sm/selected",
     "theme": "L",
     "scope": "platform",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMDKJ81HACJGPNYCJQVVT", "p-2-0", "PW-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "RL0-0"]
   },
@@ -3917,7 +3917,7 @@
     "family": "Selection/sm/selected",
     "theme": "L",
     "scope": "shared",
-    "owner": "SegmentedControl",
+    "owner": "ToggleGroup",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "1RT-0"],
     "use": ["01M6A91A32GBA6GTN4HASVG0ER", "p-L-0", "2EJP-0"]
   },
@@ -5017,7 +5017,7 @@
     "family": "MultiStepModal/default",
     "theme": "L",
     "scope": "shared",
-    "owner": "MultiStepModal",
+    "owner": "Dialog",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "AUT-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-2-0", "GG1-0"]
   },
@@ -5026,7 +5026,7 @@
     "family": "MultiStepModal/default",
     "theme": "D",
     "scope": "shared",
-    "owner": "MultiStepModal",
+    "owner": "Dialog",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "9HT-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "H2T-0"]
   },
@@ -5035,7 +5035,7 @@
     "family": "SearchableSelect/creatable",
     "theme": "L",
     "scope": "shared",
-    "owner": "SearchableSelect",
+    "owner": "Combobox",
     "icon": "I072",
     "base": ["01M6ASMJ22TS7WG8Q3P5YTHWWD", "p-8-0", "AW7-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-2-0", "9VR-0"]
@@ -5045,7 +5045,7 @@
     "family": "SearchableSelect/creatable",
     "theme": "D",
     "scope": "shared",
-    "owner": "SearchableSelect",
+    "owner": "Combobox",
     "icon": "I072",
     "base": ["01M6ASMN2120W3CEDT8FXWCTQX", "p-5-0", "9J7-0"],
     "use": ["01M6F0RKAQMZQJGC8PD5PR0SSE", "p-3-0", "AWR-0"]

@@ -1,8 +1,8 @@
 'use client'
 
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { InlineNotice } from '@sim/emcn/status'
 import { useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
@@ -51,17 +51,17 @@ export function SandboxCreateModal({
 
   if (sandbox.gate)
     return (
-      <Modal open={open} onOpenChange={onOpenChange} title='Create sandbox'>
+      <Dialog open={open} onOpenChange={onOpenChange} title='Create sandbox'>
         {sandbox.gate === 'plan' ? (
           <InlineNotice title={SANDBOX_UPGRADE_TITLE} message={SANDBOX_UPGRADE_DESCRIPTION} />
         ) : (
           <InlineNotice message='Only workspace admins can create sandboxes.' />
         )}
-      </Modal>
+      </Dialog>
     )
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title='Create sandbox'
@@ -96,7 +96,8 @@ export function SandboxCreateModal({
         error={issueText(sandbox.dependencyIssues)}
         disabled={sandbox.saving}
       />
-      <MultiSelect
+      <Combobox
+        multiple
         label='Managed CLI tools'
         options={CLI_TOOL_OPTIONS}
         value={sandbox.draft.cliTools}
@@ -113,6 +114,6 @@ export function SandboxCreateModal({
         error={issueText(sandbox.systemPackageIssues)}
         disabled={sandbox.saving}
       />
-    </Modal>
+    </Dialog>
   )
 }

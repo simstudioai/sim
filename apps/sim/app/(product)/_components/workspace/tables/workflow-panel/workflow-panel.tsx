@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Combobox } from '@sim/emcn/combobox'
 import { SwitchField, TextField } from '@sim/emcn/field'
 import { ListField } from '@sim/emcn/field/list-field'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import { FailureNotice } from '@sim/emcn/status'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -498,7 +497,7 @@ function WorkflowPanelForm({
       )}
 
       <SidePanelSection>
-        <SearchableSelect
+        <Combobox
           label='Workflow'
           options={workflowOptions}
           value={selectedWorkflowId || null}
@@ -522,7 +521,7 @@ function WorkflowPanelForm({
 
       <SidePanelSection>
         {isEditOutputMode ? (
-          <SearchableSelect
+          <Combobox
             label='Output'
             options={outputOptions}
             value={selectedOutputs[0] ?? null}
@@ -534,7 +533,8 @@ function WorkflowPanelForm({
             error={outputError}
           />
         ) : (
-          <MultiSelect
+          <Combobox
+            multiple
             label='Output columns'
             options={outputOptions}
             value={selectedOutputs}
@@ -563,7 +563,7 @@ function WorkflowPanelForm({
       )}
 
       {!isEditOutputMode && selectedWorkflowId && (
-        <Disclosure
+        <Collapsible
           label={showAdvanced ? 'Hide additional fields' : 'Show additional fields'}
           open={showAdvanced}
           onOpenChange={setShowAdvanced}
@@ -577,7 +577,7 @@ function WorkflowPanelForm({
               onChange={setInputMappings}
             />
           </div>
-        </Disclosure>
+        </Collapsible>
       )}
     </SidePanel>
   )

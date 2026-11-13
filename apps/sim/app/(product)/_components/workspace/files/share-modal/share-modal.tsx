@@ -1,15 +1,15 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
+import { Dialog } from '@sim/emcn/dialog'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { FieldFrame, fieldDescription } from '@sim/emcn/field'
 import { Input } from '@sim/emcn/field/inputs'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { generatePassword } from '@sim/utils/random'
 import { LinkEditor } from '@/app/(product)/_components/links-page/link-editor'
@@ -126,7 +126,7 @@ export function ShareModal(props: ShareDialogProps) {
   const simLink = useSimLinkAction(activeUrl, fileName.replace(/\.[^.]+$/, ''))
   return (
     <>
-      <Modal
+      <Dialog
         open={open}
         onOpenChange={(next) => {
           if (!next) dialog.close()
@@ -142,7 +142,7 @@ export function ShareModal(props: ShareDialogProps) {
         onConfirm={dialog.runPrimaryAction}
       >
         <FieldFrame label='Access' hint={dialog.accessHint}>
-          <SegmentedControl
+          <ToggleGroup
             label='File access'
             options={dialog.accessModes.map((mode) => ({
               ...mode,
@@ -179,9 +179,9 @@ export function ShareModal(props: ShareDialogProps) {
           />
         )}
         {activeUrl && <CopyField label='Link' value={activeUrl} />}
-      </Modal>
+      </Dialog>
       {simLink.editor}
-      <ConfirmDialog
+      <AlertDialog
         target={open && dialog.unshareConfirmOpen}
         onClose={() => dialog.setUnshareConfirmOpen(false)}
         title='Unshare file'

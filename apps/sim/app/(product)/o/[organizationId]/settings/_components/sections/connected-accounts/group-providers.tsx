@@ -1,23 +1,26 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSurface } from '@sim/emcn/settings-section'
 import { parseAsString, useQueryState } from 'nuqs'
 import {
   ActionRow,
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type {
   CredentialGroupActions,
   DatabricksDraft,
@@ -48,7 +51,7 @@ function DatabricksForm({ configuration, onSave, onClose }: DatabricksFormProps)
   const [clientId, setClientId] = useState(configuration?.clientId ?? '')
   const [secret, setSecret] = useState('')
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -105,7 +108,7 @@ function DatabricksForm({ configuration, onSave, onClose }: DatabricksFormProps)
           onChange={setSecret}
         />
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -180,7 +183,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                     Configure
                   </Button>
                 )}
-                <ActionMenu
+                <Menu
                   icon='I108'
                   label={`${item.name} actions`}
                   actions={[
@@ -213,7 +216,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           </SettingsRow>
         </SettingsSurface>
       )}
-      <Modal
+      <Dialog
         open={catalog}
         onOpenChange={setCatalog}
         title='Add integration'
@@ -221,7 +224,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
         confirmDisabled={!choice}
         onConfirm={choose}
       >
-        <SearchableSelect
+        <Combobox
           label='Available providers'
           searchLabel='Search providers'
           placeholder='Choose an integration'
@@ -229,7 +232,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           value={choice}
           onValueChange={setChoice}
         />
-      </Modal>
+      </Dialog>
       {configuration?.provider === 'slack' &&
         renderSlackSetup(configuration, () => setConfiguration(undefined))}
       {configuration?.provider === 'databricks' && (
@@ -239,7 +242,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           onSave={actions.saveDatabricks}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(undefined)}
         title={({ name }) => `Remove ${name}`}

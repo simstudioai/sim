@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import {
   type SubBlockConfig,
   useFolderMap,
@@ -72,7 +72,7 @@ export function TableSelector({
 
   return (
     <div className={styles.picker} data-search-match={searchMatch || undefined}>
-      <SearchableSelect
+      <Combobox
         label={label}
         labelHidden
         options={options}

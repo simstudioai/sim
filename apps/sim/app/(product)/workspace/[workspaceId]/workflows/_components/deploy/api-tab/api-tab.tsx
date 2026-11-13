@@ -5,7 +5,7 @@ import { CopyButton } from '@sim/emcn/button/copy-button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, TextAreaField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { omit } from '@sim/utils/object'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
@@ -93,7 +93,7 @@ export function ApiTab({
   return (
     <>
       <FieldFrame label='Response'>
-        <SegmentedControl
+        <ToggleGroup
           label='Response mode'
           options={[
             { value: 'sync', label: 'Synchronous' },

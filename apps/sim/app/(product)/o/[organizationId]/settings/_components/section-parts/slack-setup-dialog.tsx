@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal, MultiStepModal } from '@sim/emcn/modal'
 import { InlineNotice } from '@sim/emcn/status'
 import {
   FieldStack,
@@ -47,7 +47,7 @@ export function SlackSetupDialog({ target, flow }: SlackSetupDialogProps) {
   if (target.mode === 'shared') {
     const unavailable = Boolean(flow.manifest) && !flow.sharedAvailable
     return (
-      <Modal
+      <Dialog
         open
         onOpenChange={change}
         title='Install the Sim Search app'
@@ -64,12 +64,12 @@ export function SlackSetupDialog({ target, flow }: SlackSetupDialogProps) {
           />
         )}
         <ManifestFailure flow={flow} />
-      </Modal>
+      </Dialog>
     )
   }
   const placeholder = editing ? 'Leave blank to keep the saved value' : undefined
   return (
-    <MultiStepModal
+    <Dialog
       open
       onOpenChange={change}
       title='Set up Sim Search in Slack'
@@ -98,14 +98,14 @@ export function SlackSetupDialog({ target, flow }: SlackSetupDialogProps) {
                     {appId ? 'Open app settings' : 'Create Slack app'}
                   </Button>
                   {appId && (
-                    <Disclosure
+                    <Collapsible
                       label='App manifest'
                       actions={
                         <CopyButton label='Copy app manifest' text={flow.manifest.manifest} />
                       }
                     >
                       <Preformatted>{flow.manifest.manifest}</Preformatted>
-                    </Disclosure>
+                    </Collapsible>
                   )}
                 </>
               )}

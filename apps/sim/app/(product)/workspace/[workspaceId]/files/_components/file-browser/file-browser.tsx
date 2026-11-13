@@ -1,12 +1,12 @@
 'use client'
 
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { getErrorMessage } from '@sim/utils/errors'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -954,7 +954,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   const controls = (
     <>
       {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
-      <ActionMenu
+      <Menu
         label='File type'
         triggerSize='default'
         triggerText={filterSummary(TYPES, filters.type, 'All types', 'types')}
@@ -964,7 +964,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
           onChange: (next) => preferences.setFilter('type', next),
         })}
       />
-      <ActionMenu
+      <Menu
         label='Size'
         triggerSize='default'
         triggerText={filterSummary(SIZES, filters.size, 'All sizes', 'sizes')}
@@ -975,7 +975,8 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
         })}
       />
       {memberOptions.length > 0 && (
-        <MultiSelect
+        <Combobox
+          multiple
           variant='text'
           label='Uploaded by'
           labelHidden
@@ -986,7 +987,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
           searchLabel='Search members'
         />
       )}
-      <ActionMenu
+      <Menu
         label='Sort files'
         icon='I050'
         triggerSize='default'
@@ -1179,7 +1180,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
           />
         </div>
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
         title={(target) => {
@@ -1216,7 +1217,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             setFolderId(folderById.get(folderId)?.parentId ?? null, { history: 'replace' })
         }}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={unzipTarget}
         onClose={() => setUnzipTarget(null)}
         title='Unzip archive'

@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
   DetailHeader,
@@ -113,7 +113,7 @@ export function ForkSyncDetail({
         onSave={controller.save}
         onDiscard={controller.discard}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingSync}
         onClose={() => setConfirmingSync(false)}
         safe
@@ -160,7 +160,7 @@ export function ForkSyncDetail({
             )}
           </RowStack>
         )}
-      </ConfirmDialog>
+      </AlertDialog>
     </SectionStack>
   )
 }

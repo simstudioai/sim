@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { isRecordLike } from '@sim/utils/object'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
@@ -243,7 +243,7 @@ function ExecutionContent({ log, run, workspaceId, traceShown }: ExecutionConten
   )
 
   return (
-    <ContentTabs
+    <Tabs
       label='Log details'
       current={showTraceTab ? tab : 'overview'}
       onSelect={(id) => setTab(id === 'trace' ? 'trace' : 'overview')}

@@ -1,7 +1,10 @@
 import { Button } from '@sim/emcn/button'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import type { useMembers } from '@/app/(product)/_lib/data/members'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { plural } from '@/app/(product)/_lib/shared/plural'

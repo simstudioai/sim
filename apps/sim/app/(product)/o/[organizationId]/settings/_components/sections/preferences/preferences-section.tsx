@@ -1,15 +1,18 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { Select } from '@sim/emcn/picker/select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Combobox } from '@sim/emcn/combobox'
+import { Select } from '@sim/emcn/select'
 import { FailureNotice } from '@sim/emcn/status'
 import { useQueryState } from 'nuqs'
 import {
   BooleanRow,
   SavedSettingsSection,
 } from '@/app/(product)/_components/settings-parts/saved-settings'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useAppearanceSettings, useSnapToGridSetting } from '@/app/(product)/_lib/data/preferences'
 import { fixtureAppearanceParam } from '@/app/(product)/_lib/navigation'
 import { useProfileSettings } from '@/app/(product)/_lib/shared/preferences'
@@ -107,7 +110,7 @@ export function AppearanceSection({ theme }: { theme: ReactNode }) {
     <SavedSettingsSection title='Appearance'>
       {theme}
       <SettingsRow label='Time zone' description='Used for dates and schedules you read' field>
-        <SearchableSelect
+        <Combobox
           label='Time zone'
           labelHidden
           searchLabel='Search time zones'

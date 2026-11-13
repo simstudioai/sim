@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode, RefObject } from 'react'
-import { Popover } from '@base-ui/react/popover'
+import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Button, type ButtonIcon } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import type { IconName } from '#emcn/components/icon/icon'
@@ -9,7 +9,7 @@ import popup from '#emcn/components/menu/popup.shared.module.css'
 import { usePopoverContainer } from '#emcn/components/menu/use-popover-container'
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 
-type AnchoredPopoverProps = {
+type PopoverProps = {
   label: string
   /** The trigger's name, where it differs from the popover it opens. */
   triggerLabel?: string
@@ -32,7 +32,7 @@ type AnchoredPopoverProps = {
   | { trigger?: never; icon: IconName }
 )
 
-export function AnchoredPopover({
+export function Popover({
   label,
   triggerLabel = label,
   presentation,
@@ -42,18 +42,21 @@ export function AnchoredPopover({
   children,
   open,
   onOpenChange,
-}: AnchoredPopoverProps) {
+}: PopoverProps) {
   const scrollEdges = useScrollEdges<HTMLDivElement>()
   const portal = usePopoverContainer()
   return (
-    <Popover.Root open={open} onOpenChange={(next, details) => onOpenChange(next, details.trigger)}>
+    <BasePopover.Root
+      open={open}
+      onOpenChange={(next, details) => onOpenChange(next, details.trigger)}
+    >
       {icon ? (
-        <ButtonSlot.Provider value={{ render: <Popover.Trigger ref={portal.trigger} /> }}>
+        <ButtonSlot.Provider value={{ render: <BasePopover.Trigger ref={portal.trigger} /> }}>
           <Button label={label} iconLeft={icon} />
         </ButtonSlot.Provider>
       ) : (
         <ButtonSlot.Provider
-          value={{ render: <Popover.Trigger ref={portal.trigger} aria-label={triggerLabel} /> }}
+          value={{ render: <BasePopover.Trigger ref={portal.trigger} aria-label={triggerLabel} /> }}
         >
           <Button width={trigger.width} iconLeft={trigger.iconLeft} iconRight={trigger.iconRight}>
             {trigger.label}
@@ -61,8 +64,8 @@ export function AnchoredPopover({
         </ButtonSlot.Provider>
       )}
       {portal.container && (
-        <Popover.Portal container={portal.container}>
-          <Popover.Positioner
+        <BasePopover.Portal container={portal.container}>
+          <BasePopover.Positioner
             className={popup.positioner}
             align='start'
             anchor={anchor}
@@ -72,7 +75,7 @@ export function AnchoredPopover({
             collisionPadding={4}
             positionMethod='fixed'
           >
-            <Popover.Popup
+            <BasePopover.Popup
               ref={scrollEdges}
               className={popup.panel}
               data-presentation={presentation}
@@ -81,10 +84,10 @@ export function AnchoredPopover({
               data-elevation='menu'
             >
               {children}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
+            </BasePopover.Popup>
+          </BasePopover.Positioner>
+        </BasePopover.Portal>
       )}
-    </Popover.Root>
+    </BasePopover.Root>
   )
 }

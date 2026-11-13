@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { getErrorMessage } from '@sim/utils/errors'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -818,7 +818,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   )
   const controls = (
     <>
-      <ActionMenu
+      <Menu
         label='Sort workflows'
         icon='I050'
         triggerSize='default'
@@ -959,7 +959,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         disabled={createBlocked || ops.isImporting}
         onChange={(event) => void ops.importFiles(event, folderId)}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={confirm}
         onClose={() => setConfirm(null)}
         title={deleteTitle}

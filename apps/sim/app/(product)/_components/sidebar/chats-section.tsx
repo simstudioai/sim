@@ -1,9 +1,9 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import type { MenuAction } from '@sim/emcn/menu'
 import { Section } from '@sim/emcn/section'
 import { FailureNotice } from '@sim/emcn/status'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
@@ -133,7 +133,7 @@ export function ChatsSection({ chats, status, activeChat, actions, navigate }: C
         onClose={() => setEditing(null)}
         onRename={actions.rename}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={editing?.kind === 'archive' ? editing.chat : null}
         onClose={() => setEditing(null)}
         title={({ title }) => `Archive ${title}`}

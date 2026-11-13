@@ -1,10 +1,10 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
 import { getErrorMessage } from '@sim/utils/errors'
 import styles from '@/app/(product)/_components/workspace/tables/row-modal/row-modal.module.css'
@@ -159,7 +159,7 @@ export function RowModal({
     const isSingleRow = deleteCount === 1
 
     return (
-      <ConfirmDialog
+      <AlertDialog
         target={isOpen ? idsToDelete : null}
         onClose={onClose}
         title={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
@@ -214,7 +214,7 @@ export function RowModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -248,7 +248,7 @@ export function RowModal({
           />
         )
       })}
-    </Modal>
+    </Dialog>
   )
 }
 

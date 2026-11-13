@@ -143,16 +143,16 @@ describe('hasAsciiEllipsis', () => {
 
 describe('isHandConfirm', () => {
   it.each([
-    `const view = <Modal variant='confirm' title='Delete link' />`,
-    `const view = <Modal open variant="confirm" title='Delete link'>body</Modal>`,
+    `const view = <Dialog variant='confirm' title='Delete link' />`,
+    `const view = <Dialog open variant="confirm" title='Delete link'>body</Dialog>`,
   ])('flags %s', (source) => {
     expect(anyNode(source, isHandConfirm)).toBe(true)
   })
 
   it.each([
-    `const view = <Modal title='Rename file' />`,
-    `const view = <Modal variant='feedback' title='Copied' />`,
-    `const view = <ConfirmDialog target={x} title='Delete link' />`,
+    `const view = <Dialog title='Rename file' />`,
+    `const view = <Dialog variant='feedback' title='Copied' />`,
+    `const view = <AlertDialog target={x} title='Delete link' />`,
   ])('passes %s', (source) => {
     expect(anyNode(source, isHandConfirm)).toBe(false)
   })
@@ -170,14 +170,14 @@ describe('titleCaseWords', () => {
   }
 
   it.each([
-    [`const view = <Modal title='Delete Custom Tool' />`, ['Custom', 'Tool']],
+    [`const view = <Dialog title='Delete Custom Tool' />`, ['Custom', 'Tool']],
     [`const view = <Button>Add Block</Button>`, ['Block']],
     [`const view = <MenuItem>Fit to View</MenuItem>`, ['View']],
-    [`const view = <Modal title={\`Delete \${n} Columns\`} />`, ['Columns']],
+    [`const view = <Dialog title={\`Delete \${n} Columns\`} />`, ['Columns']],
     [`const items = [{ id: 'updated', label: 'Last Updated' }]`, ['Updated']],
-    [`const view = <ConfirmDialog confirmLabel='Discard Changes' />`, ['Changes']],
+    [`const view = <AlertDialog confirmLabel='Discard Changes' />`, ['Changes']],
     [`const view = <Tab label={open ? 'Switch to Runs' : 'Runs'} />`, ['Runs']],
-    [`const view = <Modal title='Single Sign-On is available' />`, ['Sign', 'On']],
+    [`const view = <Dialog title='Single Sign-On is available' />`, ['Sign', 'On']],
     [`const view = <Row label='Open in Logs' />`, ['Logs']],
     [`const view = <Capabilities deleteLabel='Remove from Skills' />`, ['Skills']],
     [`const actions = { createLabel: 'Add to Skills' }`, ['Skills']],
@@ -187,21 +187,21 @@ describe('titleCaseWords', () => {
   })
 
   it.each([
-    `const view = <Modal title='Delete API key' />`,
+    `const view = <Dialog title='Delete API key' />`,
     `const view = <Button>Connect Slack</Button>`,
-    `const view = <Modal title='Require SSO for Sim' />`,
+    `const view = <Dialog title='Require SSO for Sim' />`,
     `const view = <Row label='Sign in with GitHub' />`,
     `const view = <p>Welcome back. Your Workspace is ready.</p>`,
-    `const view = <Modal title='Delete “Q3 Plan”' />`,
+    `const view = <Dialog title='Delete “Q3 Plan”' />`,
     `const fixture = { title: 'Quarterly Planning Review' }`,
-    `const view = <Modal title={name} />`,
+    `const view = <Dialog title={name} />`,
     `const view = <Row label='Search: Recent' />`,
     `const view = <Row label='Install the GitHub App' />`,
     `const view = <Import helpLabel='Open Graph Explorer' />`,
     `const view = <Row label={\`\${name} · Admin\`} />`,
     `const view = <Button>Upgrade to Max</Button>`,
     `const view = <Menu.Item>Customize Home</Menu.Item>`,
-    `const view = <Modal title='Create a Wiki page' />`,
+    `const view = <Dialog title='Create a Wiki page' />`,
   ])('passes %s', (source) => {
     expect(found(source)).toEqual([])
   })

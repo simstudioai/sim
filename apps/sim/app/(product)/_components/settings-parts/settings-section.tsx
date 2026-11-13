@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import styles from '#emcn/components/settings-section/settings-section.module.css'
+import styles from '@/app/(product)/_components/settings-parts/settings-section.module.css'
 
 interface SettingsSectionProps {
   title: string

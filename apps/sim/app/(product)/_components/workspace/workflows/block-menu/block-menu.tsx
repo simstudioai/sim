@@ -1,7 +1,7 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { type MenuAction, PointActionMenu } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { TriggerUtils } from '@/app/(product)/_lib/data/workflows'
 
 /**
@@ -305,7 +305,7 @@ export function BlockMenu({
   }
 
   return (
-    <PointActionMenu
+    <ContextMenu
       label={isSingleBlock ? 'Block actions' : 'Selected blocks actions'}
       point={isOpen ? position : null}
       popupRef={menuRef}

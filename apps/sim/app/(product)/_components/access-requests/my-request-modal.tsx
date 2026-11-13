@@ -1,7 +1,7 @@
 'use client'
 
+import { Dialog } from '@sim/emcn/dialog'
 import { DetailsField } from '@sim/emcn/field/details-field'
-import { Modal } from '@sim/emcn/modal'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { type RequestScope, useRequestDetails } from '@/app/(product)/_lib/data/requests'
@@ -18,7 +18,7 @@ export function MyRequestModal({ scope, requestId, onClose }: MyRequestModalProp
   if (details.missing) return null
   const { request } = details
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={request ? `${request.title} request` : 'Access request'}
@@ -51,6 +51,6 @@ export function MyRequestModal({ scope, requestId, onClose }: MyRequestModalProp
           )}
         </>
       )}
-    </Modal>
+    </Dialog>
   )
 }

@@ -1,8 +1,8 @@
 'use client'
 
 import { type MouseEvent, type ReactNode, type TouchEvent, useState } from 'react'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ContextActionMenu } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
+import { ContextMenu } from '@sim/emcn/menu'
 import { type LinkRecord, openLink } from '@/app/(product)/_lib/data/links'
 
 /** The row's actions. `canEdit` gates both changes; `canManage` only gates the editor's Access. */
@@ -59,12 +59,9 @@ export function LinkRowContextMenu({ links, children, ...actions }: LinkRowConte
 
   return (
     <div onContextMenuCapture={selectRowUnderPointer} onTouchStartCapture={selectRowUnderPointer}>
-      <ContextActionMenu
-        label='Link actions'
-        actions={menuLink ? linkActions(menuLink, actions) : []}
-      >
+      <ContextMenu label='Link actions' actions={menuLink ? linkActions(menuLink, actions) : []}>
         {children}
-      </ContextActionMenu>
+      </ContextMenu>
     </div>
   )
 }

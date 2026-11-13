@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
-import { Modal } from '@sim/emcn/modal'
 import { PropertyList } from '@sim/emcn/property-list'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
@@ -42,7 +42,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
           ? 'Mark fulfilled'
           : 'Apply group change'
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={model?.title ?? 'Review access request'}
@@ -98,7 +98,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
                       </li>
                     ))}
                   </ul>
-                  <Disclosure label='Change details'>
+                  <Collapsible label='Change details'>
                     <div className={styles.changeDetails}>
                       {model.workspaces && (
                         <DetailsField label='Workspaces'>{model.workspaces}</DetailsField>
@@ -114,7 +114,7 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
                         />
                       ))}
                     </div>
-                  </Disclosure>
+                  </Collapsible>
                 </>
               )}
             </>
@@ -174,6 +174,6 @@ export function ReviewModal({ organizationId, requestId, onClose }: ReviewModalP
           )}
         </>
       )}
-    </Modal>
+    </Dialog>
   )
 }

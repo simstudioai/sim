@@ -2,14 +2,14 @@
 
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { Section } from '@sim/emcn/section'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -177,7 +177,7 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
           ) : undefined
         }
       />
-      <ContentTabs
+      <Tabs
         label='MCP server details'
         current={tab}
         onSelect={(next) => {
@@ -267,7 +267,7 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
           canChangeDestination
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={deleting ? server : null}
         onClose={() => setDeleting(false)}
         title={`Delete ${name}`}

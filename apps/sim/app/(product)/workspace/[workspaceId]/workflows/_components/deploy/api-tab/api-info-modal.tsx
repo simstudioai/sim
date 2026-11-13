@@ -1,10 +1,10 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, TextAreaField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import {
   EMPTY_SUBBLOCK_VALUES,
   getMeaningfulWorkflowDescription,
@@ -128,7 +128,7 @@ export function ApiInfoModal({ workspaceId, workflowId, onClose }: ApiInfoModalP
 
   return (
     <>
-      <Modal
+      <Dialog
         open
         onOpenChange={(next) => {
           if (next) return
@@ -156,7 +156,7 @@ export function ApiInfoModal({ workspaceId, workflowId, onClose }: ApiInfoModalP
                 : 'Requires a valid API key to call this endpoint.'
             }
           >
-            <SegmentedControl
+            <ToggleGroup
               label='API access'
               options={[
                 { value: 'api_key', label: 'API key' },
@@ -175,8 +175,8 @@ export function ApiInfoModal({ workspaceId, workflowId, onClose }: ApiInfoModalP
             setParamDescriptions((current) => ({ ...current, [name]: value }))
           }
         />
-      </Modal>
-      <ConfirmDialog
+      </Dialog>
+      <AlertDialog
         target={confirmingDiscard}
         onClose={() => setConfirmingDiscard(false)}
         title='Unsaved changes'

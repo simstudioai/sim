@@ -1,8 +1,8 @@
 'use client'
 
 import { useMemo } from 'react'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import {
   type SubBlockConfig,
   useMcpBlockConfig,
@@ -65,7 +65,7 @@ export function McpServerSelector({
 
   return (
     <div className={styles.picker} data-search-match={searchMatch || undefined}>
-      <SearchableSelect
+      <Combobox
         label={label}
         labelHidden
         options={options}
@@ -151,7 +151,7 @@ export function McpToolSelector({
 
   return (
     <div className={styles.picker} data-search-match={searchMatch || undefined}>
-      <SearchableSelect
+      <Combobox
         label={label}
         labelHidden
         options={options}

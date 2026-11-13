@@ -1,8 +1,8 @@
 'use client'
 
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import {
   type ResourceScope,
   useDatabaseConnectionAccount,
@@ -45,7 +45,7 @@ export function DatabaseConnectionAccountModal({
   const verb = form.reconnecting ? 'Reconnect' : 'Add'
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={`${verb} ${form.label} connection`}
@@ -130,6 +130,6 @@ export function DatabaseConnectionAccountModal({
         maxLength={500}
         optional
       />
-    </Modal>
+    </Dialog>
   )
 }

@@ -2,18 +2,17 @@
 
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { Icon } from '@sim/emcn/icon'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { Select } from '@sim/emcn/picker/select'
 import { SearchField } from '@sim/emcn/search-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Select } from '@sim/emcn/select'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
@@ -24,6 +23,10 @@ import {
   ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
 import {
@@ -137,7 +140,7 @@ function ConnectionForm({
   const valid = credential.trim() && required.every((field) => fields[field.id]?.trim())
   const title = source.connectionLabels.title
   return (
-    <Modal
+    <Dialog
       title={title}
       open
       onOpenChange={(open) => !open && close()}
@@ -177,7 +180,7 @@ function ConnectionForm({
         )}
         <ConfigFields source={source} fields={fields} change={setFields} />
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -223,7 +226,7 @@ function ConfigFields({
   return (
     <FieldStack>
       {paired && (
-        <SegmentedControl
+        <ToggleGroup
           label='Resource selection'
           options={[
             { value: 'basic', label: 'Select' },
@@ -235,9 +238,9 @@ function ConfigFields({
       )}
       {visible.filter((field) => !field.optional).map(renderField)}
       {visible.some((field) => field.optional) && (
-        <Disclosure label='More options'>
+        <Collapsible label='More options'>
           <FieldStack>{visible.filter((field) => field.optional).map(renderField)}</FieldStack>
-        </Disclosure>
+        </Collapsible>
       )}
       {source.id === 'gitlab' && <GitLabPermissions fields={fields} change={change} />}
     </FieldStack>
@@ -254,7 +257,7 @@ function GitLabPermissions({
   const csv = fields.permissionMode === 'csv'
   return (
     <FieldStack>
-      <SegmentedControl
+      <ToggleGroup
         label='Permissions'
         value={csv ? 'csv' : 'admin'}
         options={[
@@ -341,7 +344,7 @@ export function ConnectionDetails({ source, connection, href, update }: DetailsP
           </Button>
         </SettingsRow>
       </SettingsSection>
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(false)}
         title={`Remove ${connection.name}`}

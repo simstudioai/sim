@@ -1,12 +1,11 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -18,6 +17,10 @@ import {
   Muted,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   CONNECTOR_META_REGISTRY,
   describeSearchSource,
@@ -308,7 +311,7 @@ function SourceSettingsForm({
         description={description}
       >
         {form.docsUrl && <ExternalLink href={form.docsUrl} label='Docs' />}
-        <ActionMenu label='Connection actions' icon='I108' actions={menu} />
+        <Menu label='Connection actions' icon='I108' actions={menu} />
       </DetailHeader>
       {lifecycle.error && <InlineNotice intent='danger' message={lifecycle.error.message} />}
       {queryError}
@@ -331,7 +334,7 @@ function SourceSettingsForm({
         onSave={form.save}
         onDiscard={onDiscard}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={removal.open}
         onClose={() => removal.onOpenChange(false)}
         title={`Remove ${title}`}
@@ -358,7 +361,7 @@ function SourceSettingsForm({
           />
         )}
         {removal.error && <InlineNotice intent='danger' message={removal.error.message} />}
-      </ConfirmDialog>
+      </AlertDialog>
     </SectionStack>
   )
 }

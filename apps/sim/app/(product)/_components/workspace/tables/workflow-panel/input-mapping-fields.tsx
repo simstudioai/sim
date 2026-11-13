@@ -1,6 +1,6 @@
 'use client'
 
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import {
   SidePanelNote,
   SidePanelSection,
@@ -40,7 +40,7 @@ export function InputMappingFields({
         <SidePanelNote>This workflow has no Start block inputs.</SidePanelNote>
       ) : (
         namedFields.map((field) => (
-          <SearchableSelect
+          <Combobox
             key={field.name}
             label={field.name}
             hint={field.type || undefined}

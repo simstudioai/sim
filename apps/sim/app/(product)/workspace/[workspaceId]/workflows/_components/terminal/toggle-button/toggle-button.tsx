@@ -6,7 +6,7 @@ interface ToggleButtonProps {
   onToggle: () => void
 }
 
-/** The terminal's collapse control, with the open and folded chevrons EMCN's Disclosure shows. */
+/** The terminal's collapse control, with the open and folded chevrons EMCN's Collapsible shows. */
 export function ToggleButton({ isExpanded, onToggle }: ToggleButtonProps) {
   return (
     <Button

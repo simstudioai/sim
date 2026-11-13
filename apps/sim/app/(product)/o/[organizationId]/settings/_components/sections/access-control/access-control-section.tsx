@@ -4,11 +4,10 @@ import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -17,6 +16,7 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   useAccessControlParams,
   useCreatePermissionGroup,
@@ -58,7 +58,7 @@ function CreateGroupModal({ organizationId, open, onOpenChange }: CreateGroupMod
   }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={change}
       title='Create permission group'
@@ -91,7 +91,8 @@ function CreateGroupModal({ organizationId, open, onOpenChange }: CreateGroupMod
           if (checked) setWorkspaceIds([])
         }}
       />
-      <MultiSelect
+      <Combobox
+        multiple
         label='Workspaces'
         searchLabel='Search workspaces…'
         placeholder={isDefault ? 'All workspaces' : 'Select workspaces…'}
@@ -100,7 +101,7 @@ function CreateGroupModal({ organizationId, open, onOpenChange }: CreateGroupMod
         onValueChange={setWorkspaceIds}
         disabled={isDefault || workspaces.data === undefined}
       />
-    </Modal>
+    </Dialog>
   )
 }
 

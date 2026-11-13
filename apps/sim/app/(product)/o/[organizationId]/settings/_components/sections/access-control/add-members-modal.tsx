@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { Modal } from '@sim/emcn/modal'
+import { Dialog } from '@sim/emcn/dialog'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
@@ -74,7 +74,7 @@ export function AddMembersModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -121,6 +121,6 @@ export function AddMembersModal({
           )}
         </>
       )}
-    </Modal>
+    </Dialog>
   )
 }

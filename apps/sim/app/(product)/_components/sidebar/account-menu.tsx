@@ -1,8 +1,8 @@
 'use client'
 
 import { type RefObject, useState } from 'react'
-import { MenuItem } from '@sim/emcn/menu/action-menu'
-import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
+import { MenuItem } from '@sim/emcn/menu'
+import { Popover } from '@sim/emcn/popover'
 
 interface AccountMenuProps {
   anchor: RefObject<HTMLElement | null>
@@ -24,7 +24,7 @@ export function AccountMenu({
 }: AccountMenuProps) {
   const [open, setOpen] = useState(false)
   return (
-    <AnchoredPopover
+    <Popover
       presentation='menu'
       label='Account menu'
       triggerLabel={name}
@@ -52,6 +52,6 @@ export function AccountMenu({
           onSignOut()
         }}
       />
-    </AnchoredPopover>
+    </Popover>
   )
 }

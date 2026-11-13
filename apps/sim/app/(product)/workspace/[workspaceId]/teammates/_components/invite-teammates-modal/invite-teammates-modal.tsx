@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { toast } from '@/lib/toast/sink'
 import {
@@ -87,7 +87,7 @@ export function InviteTeammatesModal({
   const blocked = Boolean(inviteDisabledReason)
 
   return (
-    <Modal
+    <Dialog
       open
       title='Invite people'
       accessibleName={`Invite people to ${workspaceName}`}
@@ -134,6 +134,6 @@ export function InviteTeammatesModal({
         onValueChange={setRole}
         disabled={blocked}
       />
-    </Modal>
+    </Dialog>
   )
 }

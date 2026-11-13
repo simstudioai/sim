@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SelectField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-access-field/connector-access-field.module.css'
 import {
   type ConnectorAccessMode,
@@ -139,7 +139,7 @@ export function ConnectorAccessField({
             disabledReason='Add a new connection to change the sync method.'
           />
         ) : field.showModeSelector ? (
-          <SegmentedControl
+          <ToggleGroup
             label={label}
             value={accessMode}
             holdOnReselect

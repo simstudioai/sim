@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { Modal } from '@sim/emcn/modal'
+import { Dialog } from '@sim/emcn/dialog'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -17,7 +17,7 @@ export function SlackAppSettings({ value, close, save }: SlackAppSettingsProps) 
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
   return (
-    <Modal
+    <Dialog
       open
       title='Set up Slack app'
       confirmLabel={value ? 'Verify permissions' : 'Done'}
@@ -34,6 +34,6 @@ export function SlackAppSettings({ value, close, save }: SlackAppSettingsProps) 
           {value ? 'Manage app' : 'Set up Sim Search in Slack'}
         </Button>
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }

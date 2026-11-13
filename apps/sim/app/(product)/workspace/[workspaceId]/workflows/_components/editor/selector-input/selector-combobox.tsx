@@ -2,8 +2,7 @@
 
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import { type SubBlockConfig, useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   getSelectorManifestEntry,
@@ -240,7 +239,8 @@ export function SelectorCombobox({
   if (multiSelect)
     return (
       <div className={styles.field} data-search-match={searchMatch || undefined}>
-        <MultiSelect
+        <Combobox
+          multiple
           label={label}
           labelHidden
           options={pickerOptions}
@@ -294,7 +294,7 @@ export function SelectorCombobox({
       onDrop={onDrop}
     >
       <span className={styles.picker}>
-        <SearchableSelect
+        <Combobox
           label={label}
           labelHidden
           options={pickerOptions}

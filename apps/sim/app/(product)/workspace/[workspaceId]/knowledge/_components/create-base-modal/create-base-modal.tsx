@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { AttachmentGrid } from '@sim/emcn/attachments'
 import { Checkbox } from '@sim/emcn/checkbox'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
-import { Modal } from '@sim/emcn/modal'
 import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
 import {
@@ -178,7 +178,7 @@ export function CreateBaseModal({
       : 'Create knowledge base'
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next) upload.clearError()
@@ -344,6 +344,6 @@ export function CreateBaseModal({
           }
         />
       )}
-    </Modal>
+    </Dialog>
   )
 }

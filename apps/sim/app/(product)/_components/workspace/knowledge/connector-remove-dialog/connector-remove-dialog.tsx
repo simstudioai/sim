@@ -1,8 +1,8 @@
 'use client'
 
 import { useRef } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Checkbox } from '@sim/emcn/checkbox'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { InlineNotice } from '@sim/emcn/status'
 import {
   type ConnectorData,
@@ -31,7 +31,7 @@ export function ConnectorRemoveDialog({
   onConfirm,
 }: ConnectorRemoveDialogProps) {
   return (
-    <ConfirmDialog
+    <AlertDialog
       target={connector}
       onClose={onClose}
       title='Remove connection'
@@ -53,7 +53,7 @@ export function ConnectorRemoveDialog({
         />
       )}
       {removal.error && <InlineNotice intent='danger' message={removal.error.message} />}
-    </ConfirmDialog>
+    </AlertDialog>
   )
 }
 

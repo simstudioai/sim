@@ -3,11 +3,10 @@
 import type { ReactNode } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { SettingsRow } from '@sim/emcn/settings-section'
+import type { MenuAction } from '@sim/emcn/menu'
+import { Menu } from '@sim/emcn/menu'
 import { StatusTag } from '@sim/emcn/status'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { MembersActions } from '@/app/(product)/_lib/data/members'
 import type {
   InvitationRowModel,
@@ -52,7 +51,7 @@ function RowFrame({ name, email, image, status, control, menuLabel, actions }: R
     >
       <>
         {control}
-        <ActionMenu label={menuLabel} icon='I108' align='end' actions={actions} />
+        <Menu label={menuLabel} icon='I108' align='end' actions={actions} />
       </>
     </SettingsRow>
   )
@@ -82,7 +81,7 @@ export function MemberRow({ row, actions, onRemove, onManageCredits, onTransfer 
       menuLabel={`Actions for ${row.name}`}
       control={
         row.canEditRole ? (
-          <ChoiceMenu
+          <Menu
             label={`Role for ${row.name}`}
             options={ORGANIZATION_ROLE_OPTIONS}
             value={row.role}
@@ -164,7 +163,7 @@ export function InvitationRow({ row, canManage, actions, onRevoke }: InvitationR
         row.isExternal || !canManage ? (
           <StatusTag label={row.isExternal ? 'External' : ORGANIZATION_ROLE_LABELS[row.role]} />
         ) : (
-          <ChoiceMenu
+          <Menu
             label={`Role for ${row.email}`}
             options={ORGANIZATION_ROLE_OPTIONS}
             value={row.role}
@@ -194,7 +193,7 @@ export function WorkspaceMemberRow({
 }: WorkspaceMemberRowProps) {
   const copyEmail = useCopyEmail(row.email)
   const select = (
-    <ChoiceMenu
+    <Menu
       label={`Workspace access for ${row.name}`}
       options={WORKSPACE_ROLES}
       value={row.permission}
@@ -256,7 +255,7 @@ export function WorkspaceInvitationRow({
       menuLabel={`Actions for ${row.email}`}
       actions={menu}
       control={
-        <ChoiceMenu
+        <Menu
           label={`Workspace access for ${row.email}`}
           options={WORKSPACE_ROLES}
           value={row.permission}

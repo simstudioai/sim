@@ -2,9 +2,9 @@
 
 import type { ReactNode } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { Modal } from '@sim/emcn/modal'
 import { ResourceList } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { GENERIC_SECRETS_SOURCE_TYPE } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/generic-secrets'
 
@@ -37,7 +37,7 @@ export function AddSourceModal({
   descriptions,
 }: AddSourceModalProps) {
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open && !pending) onClose()
@@ -81,6 +81,6 @@ export function AddSourceModal({
         })}
         {sources.length === 0 && <EmptyState title='No matching sources' />}
       </ResourceList>
-    </Modal>
+    </Dialog>
   )
 }

@@ -1,8 +1,8 @@
 'use client'
 
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { type ResourceScope, useOracleDatabaseAccount } from '@/app/(product)/_lib/data/credentials'
 
 const PROTOCOL_OPTIONS = [
@@ -40,7 +40,7 @@ export function OracleDatabaseAccountModal({
   const docsUrl = form.docsUrl
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title='Add Oracle Database connection'
@@ -162,6 +162,6 @@ export function OracleDatabaseAccountModal({
         maxLength={500}
         optional
       />
-    </Modal>
+    </Dialog>
   )
 }

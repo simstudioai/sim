@@ -17,7 +17,7 @@ interface FoldToggleProps {
 /**
  * The header control that folds a list entry, as input, response and variable fields and the
  * filter, sort and tag rules use it. Its title is rich text, which carries workflow search marks
- * that the shared Disclosure's plain label cannot.
+ * that the shared Collapsible's plain label cannot.
  */
 export function FoldToggle({ open, controls, onToggle, children }: FoldToggleProps) {
   return (

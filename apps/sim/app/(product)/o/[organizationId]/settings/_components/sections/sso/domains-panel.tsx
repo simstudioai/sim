@@ -1,12 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { TextField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
@@ -17,6 +16,10 @@ import {
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import {
   type OrganizationDomain,
@@ -57,7 +60,7 @@ function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
             label={isVerified ? 'Verified' : 'Pending'}
             intent={isVerified ? 'success' : 'neutral'}
           />
-          <ActionMenu
+          <Menu
             label={`${domain.domain} actions`}
             icon='I108'
             actions={[
@@ -166,7 +169,7 @@ export function DomainsPanel({ organizationId }: { organizationId: string }) {
           </FieldStack>
         </form>
       </SettingsSection>
-      <ConfirmDialog
+      <AlertDialog
         target={pendingRemoval}
         onClose={() => setPendingRemovalId(null)}
         title={`Remove ${pendingRemoval?.domain ?? 'domain'}`}

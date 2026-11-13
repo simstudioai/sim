@@ -4,7 +4,7 @@ import { type DragEvent, Fragment, useState } from 'react'
 import styles from '#emcn/components/breadcrumbs/breadcrumbs.module.css'
 import { Button } from '#emcn/components/button/button'
 import { Icon } from '#emcn/components/icon/icon'
-import { ActionMenu, type MenuAction } from '#emcn/components/menu/action-menu'
+import { Menu, type MenuAction } from '#emcn/components/menu/menu'
 import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
 
 export interface BreadcrumbItem {
@@ -101,7 +101,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
               >
                 <Fragment>
                   {entry.kind === 'more' ? (
-                    <ActionMenu
+                    <Menu
                       label={`${entry.hidden.length} more locations`}
                       triggerText='…'
                       actions={entry.hidden.map((item) => ({
@@ -111,7 +111,7 @@ export function Breadcrumbs({ label, items }: BreadcrumbsProps) {
                       }))}
                     />
                   ) : current && entry.item.actions?.length ? (
-                    <ActionMenu
+                    <Menu
                       label={`${entry.item.label} options`}
                       triggerText={entry.item.label}
                       actions={entry.item.actions}

@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useState } from 'react'
-import { ActionMenu, MenuItem } from '@sim/emcn/menu/action-menu'
+import { Menu, MenuItem } from '@sim/emcn/menu'
 import popup from '@sim/emcn/menu/popup.shared.module.css'
 import { InlineNotice } from '@sim/emcn/status'
 import { createRoot } from 'react-dom/client'
@@ -61,7 +61,7 @@ function CredentialPicker({ configuration, api }: CredentialPickerProps) {
       data-window-popup=''
       onKeyDown={selectOnEnter}
     >
-      <ActionMenu label='Saved passwords'>
+      <Menu label='Saved passwords'>
         <div className={popup.heading} role='presentation'>
           {new URL(configuration.origin).host}
         </div>
@@ -76,7 +76,7 @@ function CredentialPicker({ configuration, api }: CredentialPickerProps) {
           ))}
         </div>
         {error && <InlineNotice intent='danger' message={error} />}
-      </ActionMenu>
+      </Menu>
     </div>
   )
 }

@@ -1,9 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { Dialog } from '@sim/emcn/dialog'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { toast } from '@/lib/toast/sink'
@@ -257,7 +257,7 @@ export function CustomToolModal({
 
   return (
     <>
-      <Modal
+      <Dialog
         open={open}
         onOpenChange={(next) => {
           if (!next) handleCloseAttempt()
@@ -285,7 +285,7 @@ export function CustomToolModal({
         }
         submitOnEnter={false}
       >
-        <ContentTabs
+        <Tabs
           label='Tool definition'
           current={section}
           onSelect={(next) => setSection(next === 'code' ? 'code' : 'schema')}
@@ -342,9 +342,9 @@ export function CustomToolModal({
             },
           ]}
         />
-      </Modal>
+      </Dialog>
 
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
         title='Delete custom tool'
@@ -355,7 +355,7 @@ export function CustomToolModal({
         onConfirm={handleDelete}
       />
 
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingDiscard}
         onClose={() => setConfirmingDiscard(false)}
         title='Unsaved changes'

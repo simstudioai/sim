@@ -32,7 +32,7 @@ Platform-only entries (desktop **Browser** and **Terminal**) trail the shared se
 
 Order is governed above. **Separators are governed here.**
 
-A separator (`separatorBefore` on an `ActionMenu` entry; `DropdownMenuSeparator` in legacy UI) earns
+A separator (`separatorBefore` on a `Menu` entry; `DropdownMenuSeparator` in legacy UI) earns
 its place when the next group stops acting on the thing the user clicked. That is the whole test — one question, asked the same way in every menu:
 
 | The group | Gets a rule before it |

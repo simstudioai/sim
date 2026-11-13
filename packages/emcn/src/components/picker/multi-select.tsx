@@ -17,10 +17,10 @@ import {
 import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import { Tooltip } from '#emcn/components/tooltip/tooltip'
 
-interface MultiSelectProps {
+export interface MultiSelectProps {
   label: string
   labelHidden?: boolean
-  variant?: 'field' | 'text'
+  presentation: 'field' | 'text'
   options: readonly PickerOption[]
   value: readonly string[]
   onValueChange: (value: string[]) => void
@@ -41,7 +41,7 @@ interface MultiSelectProps {
 export function MultiSelect({
   label,
   labelHidden,
-  variant = 'field',
+  presentation,
   options,
   value,
   onValueChange,
@@ -69,7 +69,7 @@ export function MultiSelect({
         ? `${value.length} selected`
         : (selectedLabels?.[only] ?? (onlyOption ? optionKeys.getLabel(onlyOption) : only))
   const control =
-    variant === 'text' ? (
+    presentation === 'text' ? (
       <ButtonSlot.Provider
         value={{
           render: (
@@ -110,7 +110,7 @@ export function MultiSelect({
     )
   const content = (
     <>
-      {variant === 'text' && (
+      {presentation === 'text' && (
         <span id={`${id}-value`} data-visually-hidden>
           {summary}
         </span>
@@ -128,20 +128,20 @@ export function MultiSelect({
           searchLabel={searchLabel}
           container={container}
           search={search}
-          detached={variant === 'text'}
+          detached={presentation === 'text'}
         />
       )}
     </>
   )
   const framedControl =
-    variant === 'text' ? <span className={picker.inlineControl}>{content}</span> : content
+    presentation === 'text' ? <span className={picker.inlineControl}>{content}</span> : content
   const field =
-    variant === 'field' || error || hint ? (
+    presentation === 'field' || error || hint ? (
       <FieldFrame
         id={id}
         label={label}
         labelRender={<Combobox.Label />}
-        labelHidden={variant === 'text' || labelHidden}
+        labelHidden={presentation === 'text' || labelHidden}
         error={error}
         hint={hint}
       >

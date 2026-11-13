@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   MOTHERSHIP_ENVIRONMENTS,
@@ -64,7 +64,7 @@ export function MothershipPanel({ referenceTime }: MothershipPanelProps) {
     byok: <MothershipByok />,
   }
   return (
-    <ContentTabs
+    <Tabs
       label='Mothership views'
       current={tab}
       onSelect={(id) => {
@@ -72,7 +72,7 @@ export function MothershipPanel({ referenceTime }: MothershipPanelProps) {
         if (next) change({ tab: next.value })
       }}
       actions={
-        <ChoiceMenu
+        <Menu
           label='Environment'
           value={env}
           options={

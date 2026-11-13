@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
+import type { MenuAction } from '@sim/emcn/menu'
 import { Section } from '@sim/emcn/section'
 import { FailureNotice } from '@sim/emcn/status'
 import { workspaceEntry } from '@/lib/navigation/paths'
@@ -115,7 +115,7 @@ export function WorkspacesSection({
         )}
       </Section>
       {create && (
-        <Modal
+        <Dialog
           open={creating}
           onOpenChange={setCreating}
           title='Create workspace'
@@ -135,7 +135,7 @@ export function WorkspacesSection({
             required
             maxLength={WORKSPACE_NAME_MAX_LENGTH}
           />
-        </Modal>
+        </Dialog>
       )}
       {rename && (
         <RenameDialog

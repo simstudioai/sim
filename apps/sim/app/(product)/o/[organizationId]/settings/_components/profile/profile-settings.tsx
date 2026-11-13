@@ -3,13 +3,16 @@
 import { type ChangeEventHandler, useRef, useState } from 'react'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { Icon } from '@sim/emcn/icon'
 import { IdentityButton } from '@sim/emcn/identity-button'
-import { Modal } from '@sim/emcn/modal'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { toast } from '@/lib/toast/sink'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 
 const NAME_MAX_LENGTH = 100
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024
@@ -63,7 +66,7 @@ export function ProfileForm({
         <Button iconRight='I036' onClick={() => setEditing(true)}>
           {name || 'Set name'}
         </Button>
-        <Modal
+        <Dialog
           open={editing}
           onOpenChange={setEditing}
           variant='form'
@@ -84,7 +87,7 @@ export function ProfileForm({
             required
             pattern={'.*\\S.*'}
           />
-        </Modal>
+        </Dialog>
       </SettingsRow>
       <SettingsRow label='Email' description='Your account email'>
         <span data-type='T067'>{email || '—'}</span>

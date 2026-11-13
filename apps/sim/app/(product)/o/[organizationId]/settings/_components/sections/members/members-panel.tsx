@@ -1,15 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import { InviteModal } from '@/app/(product)/_components/invite-modal/invite-modal'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { useMemberSearch, useMembers } from '@/app/(product)/_lib/data/members'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import {
@@ -211,7 +214,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
       )}
       {members.canManage && <InviteModal open={inviting} onOpenChange={setInviting} />}
       <RemoveMemberModal target={removal} onClose={() => setRemoval(null)} />
-      <ConfirmDialog
+      <AlertDialog
         target={workspaceRemoval}
         onClose={() => setWorkspaceRemoval(null)}
         title={({ name, workspaceName }) => `Remove ${name} from ${workspaceName}`}
@@ -220,7 +223,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
         pendingLabel='Removing…'
         onConfirm={({ userId, workspaceId }) => actions.removeFromWorkspace(userId, workspaceId)}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={revoking}
         onClose={() => setRevoking(null)}
         title={({ email }) => `Revoke invite for ${email}`}

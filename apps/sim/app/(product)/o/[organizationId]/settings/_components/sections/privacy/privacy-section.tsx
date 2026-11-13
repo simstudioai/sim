@@ -1,9 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import dynamic from 'next/dynamic'
 import { SavedSettingsSection } from '@/app/(product)/_components/settings-parts/saved-settings'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { useTelemetrySetting } from '@/app/(product)/_lib/data/preferences'
 

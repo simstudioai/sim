@@ -2,13 +2,12 @@
 
 import { useId, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { DataTable } from '@sim/emcn/data-display'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { DateRangePicker } from '@sim/emcn/picker/date-picker'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
@@ -205,9 +204,9 @@ export function RunList({
 
   const filters = (
     <div className={styles.filters}>
-      <ChoiceMenu
+      <Menu
         label='Status'
-        size='default'
+        triggerSize='default'
         options={RUN_STATUSES.map((status) => ({
           value: status,
           label: status === 'all' ? 'All statuses' : RUN_STATUS_LABEL[status],
@@ -219,7 +218,8 @@ export function RunList({
           })
         }
       />
-      <MultiSelect
+      <Combobox
+        multiple
         label='Trigger'
         variant='text'
         placeholder='All triggers'
@@ -228,7 +228,8 @@ export function RunList({
         value={view.trigger}
         onValueChange={(trigger) => void setView({ trigger })}
       />
-      <MultiSelect
+      <Combobox
+        multiple
         label='Workflow'
         variant='text'
         placeholder='All workflows'
@@ -238,7 +239,8 @@ export function RunList({
         onValueChange={(workflow) => void setView({ workflow })}
       />
       {folders.length > 0 && (
-        <MultiSelect
+        <Combobox
+          multiple
           label='Folder'
           variant='text'
           placeholder='All folders'
@@ -248,10 +250,10 @@ export function RunList({
           onValueChange={(folder) => void setView({ folder })}
         />
       )}
-      <ChoiceMenu
+      <Menu
         id={periodId}
         label='Period'
-        size='default'
+        triggerSize='default'
         options={RUN_PERIODS.map((period) => ({ value: period, label: PERIOD_LABEL[period] }))}
         value={choosingRange ? 'custom' : view.period}
         onValueChange={(period) => {
@@ -284,7 +286,7 @@ export function RunList({
     <>
       {filtered && <Button onClick={clearFilters}>Clear filters</Button>}
       {filters}
-      <ActionMenu
+      <Menu
         label='Sort runs'
         icon='I050'
         triggerSize='default'

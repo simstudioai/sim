@@ -3,8 +3,8 @@
 import { type RefObject, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Icon } from '@sim/emcn/icon'
-import { AnchoredPopover } from '@sim/emcn/menu/anchored-popover'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
+import { Popover } from '@sim/emcn/popover'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import styles from '@/app/(product)/_components/inbox/inbox.module.css'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import type { InboxItem } from '@/app/(product)/_lib/data/models/shell'
@@ -25,7 +25,7 @@ export function Inbox({ anchor, items, navigate }: InboxProps) {
   const { filter, setFilter, read, setRead } = useSidebarLayout()
   const visible = items.filter((item) => filter === 'all' || (item.unread && !read.has(item.id)))
   return (
-    <AnchoredPopover
+    <Popover
       presentation='panel'
       anchor={anchor}
       label='Notifications'
@@ -36,7 +36,7 @@ export function Inbox({ anchor, items, navigate }: InboxProps) {
       <div className={styles.inbox}>
         <header className={styles.inboxHeader}>
           <h2 data-type='T093'>Inbox</h2>
-          <SegmentedControl
+          <ToggleGroup
             label='Inbox filter'
             defaultValue={filter}
             options={FILTERS}
@@ -64,6 +64,6 @@ export function Inbox({ anchor, items, navigate }: InboxProps) {
           </p>
         )}
       </div>
-    </AnchoredPopover>
+    </Popover>
   )
 }

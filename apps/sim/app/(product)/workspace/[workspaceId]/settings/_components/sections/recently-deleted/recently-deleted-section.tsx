@@ -5,11 +5,10 @@ import { Button } from '@sim/emcn/button'
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
@@ -18,6 +17,10 @@ import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { ListEnd } from '@/app/(product)/_components/workspace/list-end/list-end'
 import { sortActions } from '@/app/(product)/_components/workspace/resource-table/list-menus'
 import {
@@ -318,14 +321,14 @@ export default function RecentlyDeletedSection({ workspaceId }: WorkspaceSetting
           />
         }
       >
-        <ActionMenu
+        <Menu
           label='Sort deleted items'
           icon='I050'
           align='end'
           actions={sortActions({ columns: SORT_COLUMNS, sort, dir, onSort })}
         />
       </SectionToolbar>
-      <ContentTabs
+      <Tabs
         label='Deleted item types'
         current={tab}
         onSelect={(next) => {

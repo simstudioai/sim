@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import styles from '@/app/(product)/_components/workspace/knowledge/connector-documents/connector-documents.module.css'
@@ -45,7 +45,7 @@ export function ConnectorDocumentFilterMenu({
   const counts = query.data?.pages[0]?.counts
   const loading = query.isLoading || query.isPlaceholderData
   return (
-    <ChoiceMenu
+    <Menu
       label='Document status'
       value={filter}
       onValueChange={(value) => {

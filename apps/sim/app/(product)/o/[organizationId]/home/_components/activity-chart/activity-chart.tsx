@@ -5,7 +5,7 @@ import { TrendPlot } from '@sim/emcn/catalog/plots'
 import { chartNumber, chartTick } from '@sim/emcn/chart/format'
 import { ChartTooltip } from '@sim/emcn/chart/tooltip'
 import { usePlotInspection } from '@sim/emcn/chart/use-plot-inspection'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
 import { Widget } from '@sim/emcn/widget'
@@ -126,7 +126,7 @@ export function HomeActivityChart({
       label={title}
       figure={chartNumber.format(total)}
       action={
-        <ChoiceMenu
+        <Menu
           label='Range'
           options={RANGE_LABELS}
           value={range}

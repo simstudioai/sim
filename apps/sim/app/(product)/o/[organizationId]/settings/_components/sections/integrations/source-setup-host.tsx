@@ -2,14 +2,14 @@
 
 import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { Modal } from '@sim/emcn/modal'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow } from '@sim/emcn/settings-section'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { organizationDraftKey } from '@/lib/organizations/draft-key'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   getSearchConnectionLabels,
   type ResourceScope,
@@ -60,7 +60,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
   return (
     <>
       {children}
-      <Modal
+      <Dialog
         open
         onOpenChange={(open) => {
           if (!open && !dismissedByPending) setup.close()
@@ -142,7 +142,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
             {prepare.error && <InlineNotice intent='danger' message={prepare.error.message} />}
           </>
         )}
-      </Modal>
+      </Dialog>
     </>
   )
 }

@@ -1,17 +1,20 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   resolveAddEmail,
   useAddWorkspaceCredentialMembers,
@@ -117,7 +120,7 @@ export function CredentialMembers({
               leading={<Avatar name={name} src={member.userImage ?? undefined} />}
             >
               <>
-                <ChoiceMenu
+                <Menu
                   label={`Role for ${name}`}
                   options={MEMBER_ROLE_OPTIONS}
                   value={member.role}
@@ -155,7 +158,7 @@ export function CredentialMembers({
           )
         })
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingLeave}
         onClose={() => setConfirmingLeave(false)}
         title='Leave credential'
@@ -246,7 +249,7 @@ export function AddPeopleModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next) close()
@@ -270,6 +273,6 @@ export function AddPeopleModal({
         value={role}
         onValueChange={(next) => setRole(toMemberRole(next))}
       />
-    </Modal>
+    </Dialog>
   )
 }

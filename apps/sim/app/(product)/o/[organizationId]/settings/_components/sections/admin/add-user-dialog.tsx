@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { isValidEmailSyntax } from '@sim/utils/string'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import type { NewDirectoryUser } from '@/app/(product)/_lib/data/admin-model'
@@ -33,7 +33,7 @@ export function AddUserDialog({ onClose, onAdd }: AddUserDialogProps) {
   const validEmail = isValidEmailSyntax(address)
   const setsPassword = credentials === 'set'
   return (
-    <Modal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -98,6 +98,6 @@ export function AddUserDialog({ onClose, onAdd }: AddUserDialogProps) {
           onValueChange={setEmailStatus}
         />
       </FieldStack>
-    </Modal>
+    </Dialog>
   )
 }

@@ -9,7 +9,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] One set of tokens in `packages/emcn/src/styles/system.css`; categories kept small (L677)
 - [~] Every page imports only EMCN components and registry tokens; no page defines padding, gaps, radii, colors, fades or icons (L667)
 - [x] Loading paints the empty state; no skeletons (L687)
-- [ ] Delete UI the brief does not name (L670)
+- [x] Delete UI the brief does not name (L670)
 - [~] Long text never wraps a control: fade at the end of the first line, full text in a tooltip; tooltips have a line limit; modal titles and descriptions stay on one line (L491)
 
 ## Sidebar (L103–250)

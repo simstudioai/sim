@@ -1,7 +1,7 @@
 'use client'
 
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { AtlassianServiceAccountModal } from '@/app/(product)/_components/service-account-modal/atlassian-service-account-modal'
 import { DatabaseConnectionAccountModal } from '@/app/(product)/_components/service-account-modal/database-connection-account-modal'
 import {
@@ -186,7 +186,7 @@ function KeyFormModal({
   const pendingLabel = replacedAccount ? 'Reconnecting…' : 'Adding…'
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={`${verb} ${form.vendorName ?? serviceName} ${form.connectNoun}`}
@@ -221,6 +221,6 @@ function KeyFormModal({
         maxLength={500}
         optional
       />
-    </Modal>
+    </Dialog>
   )
 }

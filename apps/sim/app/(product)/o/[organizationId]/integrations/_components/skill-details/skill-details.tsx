@@ -1,17 +1,17 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
+import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { Modal } from '@sim/emcn/modal'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
@@ -267,7 +267,7 @@ export function SkillDetails({
           void save()
         }}
       >
-        <ContentTabs
+        <Tabs
           label='Skill details'
           current={skill && !builtin ? view.resourceTab : 'details'}
           onSelect={(resourceTab) => {
@@ -304,7 +304,7 @@ export function SkillDetails({
         <SkillInvite workspaceId={workspaceId} skill={skill} onClose={() => setInviting(false)} />
       )}
       {deleting && skill && workspaceId && (
-        <ConfirmDialog
+        <AlertDialog
           target={deleting}
           onClose={() => setDeleting(false)}
           title={`Delete ${skill.name}`}
@@ -347,7 +347,7 @@ function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
   )
   const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
   return (
-    <Modal
+    <Dialog
       open
       title='Invite editors'
       description='Let people in this workspace edit this skill.'
@@ -387,7 +387,7 @@ function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
         onRecipientsChange={setRecipients}
         error='Only people in this workspace who cannot edit yet can be invited.'
       />
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -459,7 +459,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
                 ),
               },
               action: canEdit ? (
-                <ActionMenu
+                <Menu
                   label={`Manage ${name}`}
                   icon='I108'
                   triggerSize='default'

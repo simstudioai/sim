@@ -1,8 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 import {
   type SubBlockConfig,
   useResourceFolders,
@@ -70,7 +69,8 @@ export function WorkspaceFolderSelector({
     const chosen = selectedPaths.length > 0 ? selectedPaths : [ANYWHERE]
     return (
       <div className={styles.picker}>
-        <MultiSelect
+        <Combobox
+          multiple
           label={label}
           labelHidden
           options={options}
@@ -99,7 +99,7 @@ export function WorkspaceFolderSelector({
   const selectedOption = options.find((option) => option.value === selected)
   return (
     <div className={styles.picker}>
-      <SearchableSelect
+      <Combobox
         label={label}
         labelHidden
         options={options}

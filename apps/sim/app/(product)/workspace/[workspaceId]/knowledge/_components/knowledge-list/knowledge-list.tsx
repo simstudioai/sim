@@ -1,13 +1,12 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { Stack } from '@sim/emcn/stack'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -722,24 +721,25 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
   const controls = (
     <>
       {filtered && <Button onClick={preferences.clearFilters}>Clear filters</Button>}
-      <ChoiceMenu
+      <Menu
         label='Connectors'
-        size='default'
+        triggerSize='default'
         options={CONNECTOR_FILTERS}
         value={filters.connector[0] ?? 'all'}
         onValueChange={(value) =>
           preferences.setFilter('connector', value === 'all' ? [] : [value])
         }
       />
-      <ChoiceMenu
+      <Menu
         label='Content'
-        size='default'
+        triggerSize='default'
         options={CONTENT_FILTERS}
         value={filters.content[0] ?? 'all'}
         onValueChange={(value) => preferences.setFilter('content', value === 'all' ? [] : [value])}
       />
       {memberOptions.length > 0 && (
-        <MultiSelect
+        <Combobox
+          multiple
           variant='text'
           label='Owner'
           labelHidden
@@ -750,7 +750,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           searchLabel='Search members'
         />
       )}
-      <ActionMenu
+      <Menu
         label='Sort knowledge bases'
         icon='I050'
         triggerSize='default'
@@ -910,7 +910,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           canEdit={canEdit}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={confirm}
         onClose={() => setConfirm(null)}
         title={(target) => (target.kind === 'folder' ? 'Delete folder' : 'Delete selected')}

@@ -1,12 +1,12 @@
 'use client'
 
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import {
   SectionStack,
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
   type EditorModel,

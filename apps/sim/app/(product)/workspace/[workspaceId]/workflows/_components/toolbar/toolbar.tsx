@@ -13,9 +13,9 @@ import {
 } from 'react'
 import { Button } from '@sim/emcn/button'
 import { ControlRow } from '@sim/emcn/button/control-row'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { Icon } from '@sim/emcn/icon'
-import { ContextActionMenu, type MenuAction } from '@sim/emcn/menu/action-menu'
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { useRouter } from 'next/navigation'
@@ -155,7 +155,7 @@ const ToolbarItem = memo(function ToolbarItem({
   if (item.restricted) return row
 
   return (
-    <ContextActionMenu
+    <ContextMenu
       label={`Actions for ${item.name}`}
       actions={() => [
         { id: 'add-to-canvas', label: 'Add to canvas', icon: 'I074', onSelect: addToCanvas },
@@ -172,7 +172,7 @@ const ToolbarItem = memo(function ToolbarItem({
       ]}
     >
       {row}
-    </ContextActionMenu>
+    </ContextMenu>
   )
 })
 
@@ -352,7 +352,7 @@ const ToolbarSection = memo(function ToolbarSection({
   if (items.length === 0) return null
 
   return (
-    <Disclosure
+    <Collapsible
       label={label}
       open={expanded}
       onOpenChange={toggle}
@@ -374,7 +374,7 @@ const ToolbarSection = memo(function ToolbarSection({
           ))}
         </div>
       )}
-    </Disclosure>
+    </Collapsible>
   )
 })
 
@@ -917,7 +917,7 @@ export const Toolbar = memo(
             onViewDocumentation={handleViewDocumentation}
           />
           {filteredRestrictedItems.length > 0 && (
-            <Disclosure
+            <Collapsible
               label='Access required'
               initiallyOpen
               actions={
@@ -938,7 +938,7 @@ export const Toolbar = memo(
                   />
                 ))}
               </div>
-            </Disclosure>
+            </Collapsible>
           )}
         </div>
       </div>

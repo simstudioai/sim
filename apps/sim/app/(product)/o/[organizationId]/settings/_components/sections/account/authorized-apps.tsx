@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { DataTable } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { useAuthorizedAppsList } from '@/app/(product)/_lib/shared/account'
@@ -52,7 +52,7 @@ export function AuthorizedApps() {
             id: app.id,
             values: { name: app.name, access: app.access, authorized: app.authorized },
             action: (
-              <ActionMenu
+              <Menu
                 label={`${app.name} actions`}
                 icon='I108'
                 align='end'
@@ -69,7 +69,7 @@ export function AuthorizedApps() {
           }))}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={revoking}
         onClose={() => setRevoking(null)}
         title='Revoke access'

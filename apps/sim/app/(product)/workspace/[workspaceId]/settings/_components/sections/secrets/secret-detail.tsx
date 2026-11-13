@@ -4,9 +4,8 @@ import { useId, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, TextAreaField } from '@sim/emcn/field'
-import { SettingsSection } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { useQueryState } from 'nuqs'
 import {
   AddPeopleModal,
@@ -19,6 +18,7 @@ import {
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   isApiClientError,
@@ -135,7 +135,7 @@ export function SecretDetail({ workspaceId, credentialId, onBack }: SecretDetail
           }}
           title='Usage'
         />
-        <ContentTabs
+        <Tabs
           label='Secret usage views'
           current={usageTab}
           onSelect={(id) => {

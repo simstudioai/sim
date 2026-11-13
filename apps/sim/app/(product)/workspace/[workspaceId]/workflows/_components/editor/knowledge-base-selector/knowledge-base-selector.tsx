@@ -2,9 +2,8 @@
 
 import { useMemo } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
 import {
   type SubBlockConfig,
   useFolderMap,
@@ -168,7 +167,8 @@ export function KnowledgeBaseSelector({
       )}
       <div className={styles.picker} data-search-match={searchMatch || undefined}>
         {isMultiSelect ? (
-          <MultiSelect
+          <Combobox
+            multiple
             label={label}
             labelHidden
             options={options}
@@ -183,7 +183,7 @@ export function KnowledgeBaseSelector({
             disabled={!editable}
           />
         ) : (
-          <SearchableSelect
+          <Combobox
             label={label}
             labelHidden
             options={options}

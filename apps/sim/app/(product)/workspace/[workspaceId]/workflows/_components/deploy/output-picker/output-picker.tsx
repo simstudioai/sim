@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
+import { Combobox } from '@sim/emcn/combobox'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
 import { useSubBlockValue, useWorkflowRegistry } from '@/app/(product)/_lib/data/workflow-editor'
 import {
@@ -84,7 +84,8 @@ export function OutputPicker({
     [value, outputs, valueMode]
   )
   return (
-    <MultiSelect
+    <Combobox
+      multiple
       label={label}
       labelHidden={labelHidden}
       options={options}

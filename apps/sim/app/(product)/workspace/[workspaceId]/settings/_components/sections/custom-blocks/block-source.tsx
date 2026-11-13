@@ -1,8 +1,8 @@
 'use client'
 
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SettingsSection } from '@sim/emcn/settings-section'
+import { Combobox } from '@sim/emcn/combobox'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { MetadataFields } from '@/app/(product)/_components/workspace/metadata-fields/metadata-fields'
 import type { CustomBlock } from '@/app/(product)/_lib/data/custom-blocks'
 
@@ -54,7 +54,7 @@ export function BlockSource({
           </>
         ) : (
           <>
-            <SearchableSelect
+            <Combobox
               label='Workspace'
               options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
               value={workspaceId}
@@ -64,7 +64,7 @@ export function BlockSource({
               placeholder='Select a workspace'
               searchLabel='Search workspaces'
             />
-            <SearchableSelect
+            <Combobox
               label='Workflow'
               options={workflows.map((w) => ({ value: w.id, label: w.name }))}
               value={workflowId || null}

@@ -1,6 +1,6 @@
 'use client'
 
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
+import { Combobox } from '@sim/emcn/combobox'
 
 interface ContentCredentialFieldProps {
   credentialId: string | null
@@ -21,7 +21,7 @@ export function ContentCredentialField({
   disabled,
 }: ContentCredentialFieldProps) {
   return (
-    <SearchableSelect
+    <Combobox
       label='Sync documents with'
       searchLabel='Search accounts…'
       placeholder='Choose an account'

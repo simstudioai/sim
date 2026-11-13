@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
-import { Disclosure } from '@sim/emcn/disclosure'
+import { Collapsible } from '@sim/emcn/collapsible'
 import { Icon } from '@sim/emcn/icon'
 import { providerMarkIds } from '@sim/emcn/icon/provider-mark-ids.generated'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
@@ -97,11 +97,11 @@ interface PayloadProps {
 function Payload({ label, copyLabel, text }: PayloadProps) {
   const scroller = useScrollEdges<HTMLPreElement>()
   return (
-    <Disclosure label={label} initiallyOpen actions={<CopyButton label={copyLabel} text={text} />}>
+    <Collapsible label={label} initiallyOpen actions={<CopyButton label={copyLabel} text={text} />}>
       <pre ref={scroller} className={styles.payload}>
         <code>{text}</code>
       </pre>
-    </Disclosure>
+    </Collapsible>
   )
 }
 
@@ -118,7 +118,7 @@ export function ToolCall({ step }: { step: PlatformTool }) {
       {mark && <span className={styles.toolMark}>{mark}</span>}
       <div className={styles.toolBody}>
         {expandable ? (
-          <Disclosure label={step.title} variant='activity'>
+          <Collapsible label={step.title} variant='activity'>
             <PageOverflow>
               <div className={styles.payloads}>
                 {step.input !== undefined && (
@@ -130,7 +130,7 @@ export function ToolCall({ step }: { step: PlatformTool }) {
                 {step.error && <Payload label='Error' copyLabel='Copy error' text={step.error} />}
               </div>
             </PageOverflow>
-          </Disclosure>
+          </Collapsible>
         ) : (
           <p className={styles.toolTitle}>{step.title}</p>
         )}

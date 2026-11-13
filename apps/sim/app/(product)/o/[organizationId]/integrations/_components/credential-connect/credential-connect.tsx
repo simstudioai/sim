@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
-import { Modal } from '@sim/emcn/modal'
 import { toRecord } from '@sim/utils/object'
 import type {
   CredentialConnection,
@@ -140,7 +140,7 @@ function CredentialConnectForm({
     setValues((current) => ({ ...current, [id]: value }))
   }
   return (
-    <Modal
+    <Dialog
       open
       title={initial ? `Reconnect ${initial.displayName}` : `Connect ${integrationName}`}
       confirmLabel={
@@ -298,6 +298,6 @@ function CredentialConnectForm({
         permissions={connection.requiredScopes?.length ? connection.requiredScopes : (access ?? [])}
         title={connection.requiredScopes?.length ? 'Requested permissions' : 'Connection access'}
       />
-    </Modal>
+    </Dialog>
   )
 }

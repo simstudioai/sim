@@ -1,11 +1,10 @@
 'use client'
 
 import { lazy, Suspense, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -18,6 +17,10 @@ import {
   SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type ForkLineageChildApi,
   type ForkLineageNodeApi,
@@ -214,7 +217,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
               {parentVisible && parent && (
                 <SettingsSection title='Parent'>
                   <SettingsRow label={parent.name}>
-                    <ActionMenu
+                    <Menu
                       label={`${parent.name} actions`}
                       icon='I108'
                       align='end'
@@ -248,7 +251,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
               >
                 {filteredForks.map((fork) => (
                   <SettingsRow key={fork.id} label={fork.name}>
-                    <ActionMenu
+                    <Menu
                       label={`${fork.name} actions`}
                       icon='I108'
                       align='end'
@@ -295,7 +298,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
           onClose={() => setForking(false)}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={confirmUnlink}
         onClose={() => setConfirmUnlink(null)}
         title='Disconnect fork'
@@ -310,8 +313,8 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
           intent='warning'
           message='This action cannot be undone. The saved mappings and sync history for this pair are deleted, and forking again creates a new workspace'
         />
-      </ConfirmDialog>
-      <ConfirmDialog
+      </AlertDialog>
+      <AlertDialog
         target={confirmingRollback}
         onClose={() => setConfirmingRollback(false)}
         title='Undo last sync'
@@ -324,7 +327,7 @@ export default function ForksSection({ workspaceId }: WorkspaceSettingsSectionPr
           intent='warning'
           message='Resources copied into this workspace during syncs stay; only workflows are restored'
         />
-      </ConfirmDialog>
+      </AlertDialog>
     </>
   )
 }

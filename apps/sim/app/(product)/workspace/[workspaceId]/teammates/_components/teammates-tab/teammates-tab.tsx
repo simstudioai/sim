@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
 import { DataTable, TableLabel } from '@sim/emcn/data-display'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import type { MenuAction } from '@sim/emcn/menu'
+import { Menu } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
@@ -283,9 +283,9 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
               ),
               role: teammate.userId ? (
                 <span className={styles.role}>
-                  <ChoiceMenu
+                  <Menu
                     label={`Workspace access for ${teammate.name}`}
-                    size='default'
+                    triggerSize='default'
                     options={ROLES}
                     value={teammate.role}
                     disabled={!editable}
@@ -321,7 +321,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
           }
         })}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={removing}
         onClose={() => setRemoving(null)}
         title={({ name }) => `Remove ${name}`}
@@ -330,7 +330,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         pendingLabel='Removing…'
         onConfirm={({ userId }) => removeMember.mutateAsync({ userId, workspaceId })}
       />
-      <ConfirmDialog
+      <AlertDialog
         target={revoking}
         onClose={() => setRevoking(null)}
         title='Revoke invite'

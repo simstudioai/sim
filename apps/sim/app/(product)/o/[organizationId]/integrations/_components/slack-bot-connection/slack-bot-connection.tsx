@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
+import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { MultiStepModal } from '@sim/emcn/modal'
-import { MultiSelect } from '@sim/emcn/picker/multi-select'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import {
@@ -56,7 +56,7 @@ export function SlackBotConnection({ initial, onClose, onSubmit }: SlackBotConne
   }
 
   return (
-    <MultiStepModal
+    <Dialog
       open
       onOpenChange={(open) => {
         if (!open) close()
@@ -97,7 +97,8 @@ export function SlackBotConnection({ initial, onClose, onSubmit }: SlackBotConne
               />
               {!reconnect && (
                 <>
-                  <MultiSelect
+                  <Combobox
+                    multiple
                     label='Additional permissions'
                     value={capabilities}
                     onValueChange={setCapabilities}

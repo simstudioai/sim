@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SegmentedControl } from '@sim/emcn/segmented-control'
-import { SettingsSection } from '@sim/emcn/settings-section'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
+import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRead } from '@/app/(product)/_components/settings-parts/settings-read'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   describeSsoPolicy,
   SSO_POLICY_OPTIONS,
@@ -45,7 +45,7 @@ export function RequireSso({ organizationId }: { organizationId: string }) {
         <SettingsRead query={policy} failureMessage='Failed to load the sign-in requirement'>
           {(saved) => (
             <>
-              <SegmentedControl
+              <ToggleGroup
                 label='Allowed sign-in methods'
                 options={SSO_POLICY_OPTIONS.map((option) => ({ ...option, disabled }))}
                 value={saved.requireSso ? 'sso-only' : 'any'}
@@ -63,7 +63,7 @@ export function RequireSso({ organizationId }: { organizationId: string }) {
           )}
         </SettingsRead>
       </FieldStack>
-      <ConfirmDialog
+      <AlertDialog
         target={confirmingEnable}
         onClose={() => setConfirmingEnable(false)}
         safe

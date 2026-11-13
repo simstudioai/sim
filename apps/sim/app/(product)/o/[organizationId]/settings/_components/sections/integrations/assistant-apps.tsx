@@ -1,13 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
+import { Combobox } from '@sim/emcn/combobox'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SearchableSelect } from '@sim/emcn/picker/searchable-select'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
+import { Menu } from '@sim/emcn/menu'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   assistantAccountOptions,
@@ -105,7 +108,7 @@ export function AssistantApps({ organizationId, search, data, policies }: Assist
           label='New Assistant app'
           description='Approve an app members connect their own accounts to'
         >
-          <SearchableSelect
+          <Combobox
             label='Add Assistant app'
             labelHidden
             searchLabel='Search apps'
@@ -177,7 +180,7 @@ function AccountActions({
           {`Tool permissions${suffix(account)}`}
         </Button>
       ))}
-      <ActionMenu
+      <Menu
         label={`${integrationName} integration actions`}
         icon='I108'
         actions={[
@@ -212,7 +215,7 @@ function AccountActions({
         ]}
       />
       {selected && (
-        <ConfirmDialog
+        <AlertDialog
           target
           onClose={() => setSelectedId(null)}
           title={`Disconnect ${integrationName}`}
@@ -223,7 +226,7 @@ function AccountActions({
           <Muted>
             {`Disconnect ${selected.displayName} from this organization. Workflows using this account will also lose access. You can reconnect later.`}
           </Muted>
-        </ConfirmDialog>
+        </AlertDialog>
       )}
     </>
   )

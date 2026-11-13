@@ -1,9 +1,9 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Modal } from '#emcn/components/modal/modal'
+import { Dialog } from '#emcn/components/dialog/dialog'
 
-interface ConfirmDialogProps<T> {
+interface AlertDialogProps<T> {
   /** What is being confirmed; the dialog is open while this is set. */
   target: T | null | undefined | false
   onClose: () => void
@@ -16,14 +16,14 @@ interface ConfirmDialogProps<T> {
   /** A confirm for an action that loses nothing. */
   safe?: boolean
   confirmDisabled?: boolean
-  /** Work tracked outside the confirm. It never covers the start: see `ConfirmHandler` on `Modal`. */
+  /** Work tracked outside the confirm. It never covers the start: see `ConfirmHandler` on `Dialog`. */
   pending?: boolean
   /** Anything the choice needs beyond the description: a reason field, a warning. */
   children?: ReactNode
 }
 
 /** The one question asked before a destructive or far-reaching action. */
-export function ConfirmDialog<T>({
+export function AlertDialog<T>({
   target,
   onClose,
   title,
@@ -35,7 +35,7 @@ export function ConfirmDialog<T>({
   confirmDisabled,
   pending,
   children,
-}: ConfirmDialogProps<T>) {
+}: AlertDialogProps<T>) {
   const [running, setRunning] = useState(false)
   const [held, setHeld] = useState<T | null>(null)
   const active = target || target === 0 ? (target as T) : null
@@ -45,7 +45,7 @@ export function ConfirmDialog<T>({
   const resolve = (value: string | ((target: T) => string) | undefined) =>
     typeof value === 'function' ? (shown === null ? '' : value(shown)) : value
   return (
-    <Modal
+    <Dialog
       variant='confirm'
       destructive={!safe}
       open={active !== null}
@@ -68,6 +68,6 @@ export function ConfirmDialog<T>({
       }}
     >
       {children}
-    </Modal>
+    </Dialog>
   )
 }

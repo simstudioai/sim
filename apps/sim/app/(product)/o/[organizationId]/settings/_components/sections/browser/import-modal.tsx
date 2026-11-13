@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
@@ -105,7 +105,7 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
   }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title='Import from your browser'
@@ -141,6 +141,6 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
         disabled={loading || profilesForBrowser.length === 0}
       />
       {!loading && error && <InlineNotice intent='danger' message={error} />}
-    </Modal>
+    </Dialog>
   )
 }

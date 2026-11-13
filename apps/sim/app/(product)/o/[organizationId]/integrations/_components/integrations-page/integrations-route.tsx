@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
-import { ChoiceMenu } from '@sim/emcn/menu/choice-menu'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -255,9 +255,9 @@ export function IntegrationsRoute({
           onCreateSecret={directory.canAddSecrets ? () => setCreatingSecret(true) : undefined}
           scopeFilter={
             workspace && (
-              <ChoiceMenu
+              <Menu
                 label='Workspace'
-                size='default'
+                triggerSize='default'
                 value={workspace.id}
                 options={directory.workspaces.map((item) => ({
                   label: item.name,

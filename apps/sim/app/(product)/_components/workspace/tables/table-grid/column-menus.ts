@@ -1,4 +1,4 @@
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
+import type { MenuAction } from '@sim/emcn/menu'
 import type { SortDirection } from '@/app/(product)/_lib/data/tables'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { Icon } from '@sim/emcn/icon'
-import { ActionMenu } from '@sim/emcn/menu/action-menu'
+import { Menu } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageColumn, PageOverflow } from '@sim/emcn-platform/page-column'
 import { RecentItems } from '@sim/emcn-platform/recent-items'
@@ -86,7 +86,7 @@ export function HomeDashboard({
                   </h1>
                   <p className={styles.description}>{prompt}</p>
                 </div>
-                <ActionMenu
+                <Menu
                   label='Customize Home'
                   heading='Customize Home'
                   icon='I108'

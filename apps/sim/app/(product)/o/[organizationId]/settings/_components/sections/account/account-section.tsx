@@ -1,11 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
-import { SettingsRow, SettingsSection } from '@sim/emcn/settings-section'
 import { toast } from '@/lib/toast/sink'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { signOutAndLeave } from '@/app/(product)/_lib/data/session'
 import { useAccountEmail, useResetPasswordAction } from '@/app/(product)/_lib/shared/account'
 import { AuthorizedApps } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/authorized-apps'
@@ -119,7 +122,7 @@ export function AccountSettingsRows({
           Delete account
         </Button>
       </SettingsRow>
-      <ConfirmDialog
+      <AlertDialog
         target={dialog === 'reset'}
         onClose={() => setDialog(null)}
         safe

@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
 import { SelectField } from '@sim/emcn/field'
-import { Modal } from '@sim/emcn/modal'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/center-model'
 import type { CredentialMember } from '@/app/(product)/_lib/integrations/credential-model'
@@ -30,7 +30,7 @@ export function CredentialInvite({ people, onAdd, onClose }: CredentialInvitePro
   const [recipients, setRecipients] = useState<{ address: string; invalid?: boolean }[]>([])
   const [role, setRole] = useState<CredentialMember['role']>('member')
   return (
-    <Modal
+    <Dialog
       open
       title='Invite people'
       description='Give people in this workspace access to this credential.'
@@ -68,6 +68,6 @@ export function CredentialInvite({ people, onAdd, onClose }: CredentialInvitePro
         value={role}
         onValueChange={(value) => setRole(value === 'admin' ? 'admin' : 'member')}
       />
-    </Modal>
+    </Dialog>
   )
 }

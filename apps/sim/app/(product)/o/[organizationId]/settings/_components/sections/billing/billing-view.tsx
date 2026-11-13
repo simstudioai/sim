@@ -4,7 +4,6 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { Icon } from '@sim/emcn/icon'
-import { SettingsRow, SettingsSection, SettingsSurface } from '@sim/emcn/settings-section'
 import { FailureNotice } from '@sim/emcn/status'
 import Link from 'next/link'
 import {
@@ -13,6 +12,11 @@ import {
 } from '@/app/(product)/_components/settings-parts/saved-settings'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { ResourceList } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsSurface,
+} from '@/app/(product)/_components/settings-parts/settings-section'
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { useBillingSection, useUsageLimitField } from '@/app/(product)/_lib/data/billing'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'

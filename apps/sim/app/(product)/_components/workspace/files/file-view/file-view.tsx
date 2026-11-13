@@ -1,14 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Icon, type IconName } from '@sim/emcn/icon'
-import type { MenuAction } from '@sim/emcn/menu/action-menu'
-import { ConfirmDialog } from '@sim/emcn/modal/confirm-dialog'
+import type { MenuAction } from '@sim/emcn/menu'
 import { FailureNotice } from '@sim/emcn/status'
-import { ContentTabs } from '@sim/emcn/tabs/content-tabs'
+import { Tabs } from '@sim/emcn/tabs'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -390,7 +390,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
                 detail={`${fileBrowserTypeLabel(file.type, file.name)} · ${formatFileSize(file.size, { includeBytes: true })}`}
                 actions={subjectActions}
               />
-              <ContentTabs
+              <Tabs
                 label='File'
                 current={fileTab}
                 onSelect={(id) => void setFileView({ fileTab: id === 'access' ? 'access' : null })}
@@ -441,7 +441,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           initialShare={file.share ?? null}
         />
       )}
-      <ConfirmDialog
+      <AlertDialog
         target={dialog === 'delete' ? file : null}
         onClose={() => setDialog(null)}
         title='Delete file'
