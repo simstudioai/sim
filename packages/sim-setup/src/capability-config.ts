@@ -763,6 +763,25 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
         },
       ],
     },
+    boxd: {
+      hint: 'dedicated Function code and CLI sandboxes',
+      prompts: [
+        {
+          type: 'field',
+          key: 'BOXD_API_KEY',
+          input: 'secret',
+          required: true,
+        },
+        {
+          type: 'field',
+          key: 'BOXD_FUNCTION_SNAPSHOT',
+          input: 'text',
+          required: true,
+          validate: true,
+          hint: 'version-pinned snapshot ref printed by the Function boxd builder',
+        },
+      ],
+    },
   },
   optionOrder: ['disabled', ...SANDBOX_CAPABILITY.providers.map((provider) => provider.id)],
 })
