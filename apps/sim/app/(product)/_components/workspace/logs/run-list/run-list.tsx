@@ -208,7 +208,6 @@ export function RunList({
     <div className={styles.filters}>
       <Menu
         label='Status'
-        triggerSize='default'
         options={RUN_STATUSES.map((status) => ({
           value: status,
           label: status === 'all' ? 'All statuses' : RUN_STATUS_LABEL[status],
@@ -255,7 +254,6 @@ export function RunList({
       <Menu
         id={periodId}
         label='Period'
-        triggerSize='default'
         options={RUN_PERIODS.map((period) => ({ value: period, label: PERIOD_LABEL[period] }))}
         value={choosingRange ? 'custom' : view.period}
         onValueChange={(period) => {

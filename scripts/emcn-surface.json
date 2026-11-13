@@ -7753,7 +7753,7 @@
         "tableViewport": "49ad30df08ae",
         "toolbar": "9d53fedc68c0",
         "toolbarControls": "7cde74bd7145",
-        "toolbarEnd": "8eeb3f56c7cf"
+        "toolbarEnd": "a6a0ea904993"
       },
       "src/components/dialog/dialog.module.css": {
         "description": "3eb9861bad4a",
@@ -7987,7 +7987,7 @@
       "src/components/collapsible/collapsible.tsx": "12a430b9c7c1",
       "src/components/command-palette/command-palette.module.css": "8c11f201903b",
       "src/components/command-palette/command-palette.tsx": "a555b8bfac2d",
-      "src/components/data-display/data-display.module.css": "362cb16da34a",
+      "src/components/data-display/data-display.module.css": "771b1fb124e6",
       "src/components/data-display/data-display.tsx": "063b54bc3eb6",
       "src/components/dialog/dialog.module.css": "f343bdea11df",
       "src/components/dialog/dialog.tsx": "71d881b2b79f",

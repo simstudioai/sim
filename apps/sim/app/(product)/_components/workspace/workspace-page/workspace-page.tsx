@@ -61,6 +61,14 @@ export function useEmbeddedWorkspacePage() {
 }
 
 /**
+ * Whether this page shows in a launcher's page tab, which navigates in place and whose own Back
+ * steps out of a record, so the record draws no Back of its own.
+ */
+export function useWorkspacePageTab() {
+  return useContext(Embedded)?.navigation !== undefined
+}
+
+/**
  * Where a page goes when it opens another page or record, and the query string its links keep. A
  * route pushes the window's URL; a page in a chat panel tab that navigates in place shows the
  * destination in that tab, with the tab's own query string.

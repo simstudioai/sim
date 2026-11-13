@@ -7,6 +7,7 @@ import { PageColumn } from '@sim/emcn-platform/page-column'
 import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-resizer'
 import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
 import styles from '@/app/(product)/_components/workspace/detail-split/detail-split.module.css'
+import { useWorkspacePageTab } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useListReturn } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
 
@@ -56,14 +57,17 @@ export function DetailSplit({
   const aside = useScrollEdges<HTMLElement>('vertical')
   const stack = useScrollEdges<HTMLDivElement>('vertical')
   const returnToList = useListReturn()
+  const inPageTab = useWorkspacePageTab()
   const ready = read.status === 'ready'
   return (
     <PageColumn>
       <main className={styles.record}>
-        <div className={styles.bar}>
-          <DirectoryBack href={back.href} onNavigate={returnToList} />
-          {ready && actions && <div className={styles.actions}>{actions}</div>}
-        </div>
+        {(!inPageTab || (ready && actions)) && (
+          <div className={styles.bar}>
+            {!inPageTab && <DirectoryBack href={back.href} onNavigate={returnToList} />}
+            {ready && actions && <div className={styles.actions}>{actions}</div>}
+          </div>
+        )}
         {read.status === 'error' && (
           <FailureNotice message={read.message} retrying={read.retrying} onRetry={read.onRetry} />
         )}
