@@ -23,6 +23,12 @@ interface ControlRowProps {
   replaceActionOnTouch?: boolean
 }
 
+/**
+ * A row-styled control that renders as the element it is given: the workflow editor's panel tabs
+ * and toolbar blocks, and Settings' profile picture picker. Those pages keep their own styling
+ * until their pass (docs/platform-brief.md L656, L672); every other page uses `Button` (L121), and
+ * check:platform-design fails one that imports this (`exempt-only`).
+ */
 export function ControlRow({
   render,
   label,

@@ -369,6 +369,12 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
     report('design-dependency', file, 'EMCN packages cannot import application code')
   if (inPlatform && /^@base-ui\/react(?:\/|$)/.test(specifier) && !primitive)
     report('primitive-owner', file, 'Use the Platform component that owns this Base UI primitive')
+  if (specifier === '@sim/emcn/button/control-row' && inRouteTree(file) && !keepsOwnStyling(file))
+    report(
+      'exempt-only',
+      file,
+      'ControlRow serves only the pages the brief leaves on their own styling; use Button'
+    )
   if (
     !typesOnly &&
     (primitive || inRouteTree(file)) &&

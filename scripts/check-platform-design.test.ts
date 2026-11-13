@@ -1544,3 +1544,24 @@ it('fails [disabled-opacity] where a disabled control dims, and passes a dimming
     rmSync(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+it('fails [exempt-only] where an in-scope page renders ControlRow, and passes an exempt page that does', () => {
+  const { root, put, run } = productFixture()
+  const inScope = 'app/(product)/o/[organizationId]/home/_components/digest/digest.tsx'
+  const exempt = 'app/(product)/o/[organizationId]/settings/_components/profile/profile.tsx'
+  const source = `import { ControlRow } from '@sim/emcn/button/control-row'\nexport const Row = ControlRow\n`
+  try {
+    writeAllowlists(root, {
+      REGISTRY_EXEMPT_PAGES: {
+        'app/(product)/o/[organizationId]/settings/': 'Organization Settings keeps its own styling',
+      },
+    })
+    put(inScope, source)
+    put(exempt, source)
+    const result = run()
+    expect(result.output).toContain(`${inScope} [exempt-only]`)
+    expect(result.output).not.toContain(`${exempt} [exempt-only]`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
