@@ -207,15 +207,18 @@ export function CredentialDetail({
                   viewOnly={!editable || fixedName}
                   error={error}
                 />
-                <TextAreaField
-                  label='Description'
-                  placeholder='What will you use this connection for?'
-                  value={description}
-                  onChange={setDescription}
-                  maxLength={500}
-                  viewOnly={!editable}
-                  optional
-                />
+                {/* A description the viewer cannot write shows only when there is one to read. */}
+                {(editable || description) && (
+                  <TextAreaField
+                    label='Description'
+                    placeholder='What will you use this connection for?'
+                    value={description}
+                    onChange={setDescription}
+                    maxLength={500}
+                    viewOnly={!editable}
+                    optional
+                  />
+                )}
                 {credential.instanceUrl && (
                   <TextField
                     label={
