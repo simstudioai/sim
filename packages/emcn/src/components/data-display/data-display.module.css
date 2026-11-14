@@ -165,6 +165,11 @@
 .table [data-primary] {
   inline-size: 32%;
 }
+/* Seven or more columns give the name a quarter, so every header keeps its whole label beside it at a
+ * laptop's width; a narrow table still lets the name take the rest. */
+.table:where([data-columns="7"], [data-columns="8"]) [data-primary] {
+  inline-size: 25%;
+}
 .table[data-columns="2"] [data-primary]:not([data-column-width]) {
   inline-size: auto;
 }
