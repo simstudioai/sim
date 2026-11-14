@@ -868,6 +868,8 @@ test.describe('Workspaces (L561–653)', () => {
     await expect(headers.first()).toBeVisible()
     const clipped = await headers.evaluateAll((cells) =>
       cells
+        // The select-all and actions columns carry a visually hidden name, clipped on purpose.
+        .filter((cell) => !['selection', 'action'].includes(cell.getAttribute('data-kind') ?? ''))
         .filter((cell) =>
           [...cell.querySelectorAll('span')].some((span) => span.scrollWidth > span.clientWidth + 1)
         )
