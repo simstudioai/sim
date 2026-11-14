@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryStates } from 'nuqs'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
@@ -112,6 +113,8 @@ export function useToolPermissions(organizationId: string, credentialId: string)
   const display = data && resolveCredentialDisplay({ ...data.account, type: 'managed_oauth' })
   return {
     query,
+    /** The account is not the viewer's, or no longer exists: a page for it answers not found. */
+    missing: isApiClientError(query.error) && query.error.status === 404,
     pending: update.isPending,
     view: data &&
       display && {

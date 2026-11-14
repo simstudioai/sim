@@ -1,6 +1,8 @@
 'use client'
 
+import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
+import { notFound } from 'next/navigation'
 import {
   useToolPermissions,
   useToolPermissionsSearch,
@@ -20,8 +22,11 @@ export function ToolPermissionsPanel({
   credentialId,
   showHeading = false,
 }: ToolPermissionsPanelProps) {
-  const { query, view, pending, save } = useToolPermissions(organizationId, credentialId)
+  const { query, missing, view, pending, save } = useToolPermissions(organizationId, credentialId)
   const { search, setSearch } = useToolPermissionsSearch()
+  // The account's own page has nothing to show for an account the viewer cannot read.
+  if (missing && showHeading) notFound()
+  if (missing) return <EmptyState title='This account is no longer available' />
   if (query.error)
     return (
       <FailureNotice

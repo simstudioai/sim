@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { escapeRegExp } from '@sim/utils/string'
-import { requireEnv, signIn } from '@/scripts/platform-e2e/live/session'
+import { requireEnv, signIn, signInAsAdmin } from '@/scripts/platform-e2e/live/session'
 import { withLiveDatabase } from '@/scripts/platform-e2e/live/support/database'
 import { liveRoute } from '@/scripts/platform-e2e/routes'
 import { test } from '@/scripts/platform-e2e/test'
@@ -102,4 +102,13 @@ test('a workspace credential renames from its page, and the name survives a relo
     await page.reload()
     await expect(name).toHaveValue(renamed)
   })
+})
+
+test("another member's connected account is not found, rather than a load that failed", async ({
+  page,
+}) => {
+  // The seeded Gmail grant belongs to the connected member, not the administrator.
+  await signInAsAdmin(page, liveRoute('/connect/accounts/platform-live-grant-gmail'))
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await expect(page.getByText('Could not load tool permissions')).toHaveCount(0)
 })
