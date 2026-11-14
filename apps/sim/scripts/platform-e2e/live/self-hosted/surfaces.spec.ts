@@ -18,7 +18,8 @@ const heading = (name: string | RegExp) => (page: Page) =>
 /** What each section paints of its own once it has rendered, so a missing page cannot pass. */
 const SECTIONS: readonly (readonly [string, (page: Page) => Locator])[] = [
   ['/home', heading(/\S/)],
-  ['/search', heading(/^Search /)],
+  // Search is a chat titled by its query, so a search not yet run is titled Search.
+  ['/search', heading('Search')],
   ['/chat', (page) => page.getByRole('main').getByRole('textbox').first()],
   ['/connect', heading('Connect')],
   ['/settings', heading('Preferences')],
