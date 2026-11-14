@@ -8,10 +8,10 @@ import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/pe
 import { useWorkspaceConnections } from '@/app/(product)/_lib/data/workspace-connections'
 import { useWorkspaceMcpServers } from '@/app/(product)/_lib/data/workspace-mcps'
 import { useWorkspaceRestrictions } from '@/app/(product)/_lib/data/workspace-settings/access'
-import type { AppSummary, IntegrationTab } from '@/app/(product)/_lib/integrations/connect-model'
+import type { AppSummary, ConnectTab } from '@/app/(product)/_lib/integrations/connect-model'
 import {
   connectHref,
-  withIntegrationsWorkspace,
+  withConnectWorkspace,
 } from '@/app/(product)/_lib/integrations/connect-navigation'
 import {
   appCredentials,
@@ -42,7 +42,7 @@ export interface ConnectWorkspaceScope {
 export function useWorkspaceDirectory(
   indexPath: string,
   { workspaces, workspaceId, apps }: ConnectWorkspaceScope,
-  tab: IntegrationTab | null
+  tab: ConnectTab | null
 ) {
   const params = useSearchParams()
   const view = useIntegrationsView()
@@ -65,7 +65,7 @@ export function useWorkspaceDirectory(
     restrictions.settled && restrictions.secrets
       ? read?.filter((credential) => credential.type !== 'env_workspace')
       : read
-  const keep = (href: string) => withIntegrationsWorkspace(href, workspace?.id ?? null)
+  const keep = (href: string) => withConnectWorkspace(href, workspace?.id ?? null)
   const appHref = (id: string) =>
     keep(connectHref(`${indexPath}/${encodeURIComponent(id)}`, params))
   const credentialsHref = keep(connectHref(indexPath, params))

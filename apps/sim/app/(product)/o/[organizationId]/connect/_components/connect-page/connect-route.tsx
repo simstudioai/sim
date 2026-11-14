@@ -15,9 +15,9 @@ import {
   useMemberIntegrations,
 } from '@/app/(product)/_lib/data/integrations'
 import {
-  centerParams,
   connectHref,
   connectPageParams,
+  connectParams,
   serializeConnectPage,
 } from '@/app/(product)/_lib/integrations/connect-navigation'
 import {
@@ -92,7 +92,7 @@ export function ConnectRoute({
   })
   const [connectingMcp, setConnectingMcp] = useState(false)
   const [creatingSecret, setCreatingSecret] = useState(false)
-  const [{ q, order, tab, resource }] = useQueryStates(centerParams)
+  const [{ q, order, tab, resource }] = useQueryStates(connectParams)
   const memberIntegrations = useMemberIntegrations(member ? organizationId : undefined)
   const { genericSecrets, inventory, policies, secrets } = memberIntegrations
   // A member integration the workspace catalog also lists takes the catalog app's id, so the app

@@ -8,7 +8,7 @@ export const CONNECT_TABS = [
   { id: 'credentials', label: 'Credentials' },
 ] as const
 
-export const centerParams = {
+export const connectParams = {
   tab: parseAsStringLiteral(['apps', 'skills', 'mcps', 'credentials']).withDefault('apps'),
   q: parseAsString.withDefault(''),
   category: parseAsString.withDefault('all'),
@@ -19,14 +19,14 @@ export const centerParams = {
 }
 
 /** The workspace every Integrations tab lists within: its apps, credentials, skills and MCPs. */
-export const integrationsWorkspaceParams = {
+export const connectWorkspaceParams = {
   workspace: parseAsString,
 }
 
-const serializeWorkspace = createSerializer(integrationsWorkspaceParams)
+const serializeWorkspace = createSerializer(connectWorkspaceParams)
 
 /** Keeps the page's workspace on a link within an organization's Integrations. */
-export function withIntegrationsWorkspace(href: string, workspace: string | null) {
+export function withConnectWorkspace(href: string, workspace: string | null) {
   return serializeWorkspace(href, { workspace })
 }
 
@@ -34,24 +34,24 @@ export const resourceDetailParams = {
   resourceTab: parseAsStringLiteral(['details', 'access']).withDefault('details'),
 }
 
-export const serializeCenter = createSerializer({ ...centerParams, ...resourceDetailParams })
+export const serializeConnect = createSerializer({ ...connectParams, ...resourceDetailParams })
 
 /**
  * Every param the Integrations directory keeps on its own links. A link built from these values, and
  * not from a second read of the URL, agrees with the view the same render shows.
  */
 export const connectPageParams = {
-  ...centerParams,
+  ...connectParams,
   ...resourceDetailParams,
   ...credentialParams,
-  ...integrationsWorkspaceParams,
+  ...connectWorkspaceParams,
 }
 
 export const serializeConnectPage = createSerializer(connectPageParams)
 
-const loadCenter = createLoader(centerParams)
+const loadCenter = createLoader(connectParams)
 
 /** Keep directory filters through a provider detail or credential round trip. */
 export function connectHref(path: string, search: URLSearchParams, query = search.get('q')) {
-  return serializeCenter(path, { ...loadCenter(search), q: query ?? '', resource: null })
+  return serializeConnect(path, { ...loadCenter(search), q: query ?? '', resource: null })
 }

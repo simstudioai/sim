@@ -12,13 +12,13 @@ import { DirectoryBack } from '@/app/(product)/_components/resource-directory/re
 import type {
   AppSummary,
   ConnectData,
+  ConnectTab,
   IntegrationResource,
-  IntegrationTab,
 } from '@/app/(product)/_lib/integrations/connect-model'
 import {
   CONNECT_TABS,
   connectPageParams,
-  serializeCenter,
+  serializeConnect,
   serializeConnectPage,
 } from '@/app/(product)/_lib/integrations/connect-navigation'
 import { clearCredentialView } from '@/app/(product)/_lib/integrations/credential-navigation'
@@ -101,7 +101,7 @@ export function ConnectDirectory({
           (tab.id === 'skills' && skills) ||
           (tab.id === 'mcps' && mcps)
       )
-  const current: IntegrationTab = tabs.some((tab) => tab.id === view.tab) ? view.tab : 'apps'
+  const current: ConnectTab = tabs.some((tab) => tab.id === view.tab) ? view.tab : 'apps'
   const base = hrefFor(pathname)
   const linkTo = (change: Partial<Nullable<typeof view>>) =>
     serializeConnectPage(base, { ...view, ...change })
@@ -132,7 +132,7 @@ export function ConnectDirectory({
           .includes(term)
     )
     .sort(compare)
-    .map((app) => ({ ...app, href: serializeCenter(app.href, { ...view, resource: null }) }))
+    .map((app) => ({ ...app, href: serializeConnect(app.href, { ...view, resource: null }) }))
   const resources = (library?.data.resources ?? [])
     .filter(
       (resource) =>
@@ -151,7 +151,7 @@ export function ConnectDirectory({
         `${item.name} ${item.description}`.toLowerCase().includes(term)
     )
     .sort(compare)
-    .map((app) => ({ ...app, href: serializeCenter(app.href, { ...view, resource: null }) }))
+    .map((app) => ({ ...app, href: serializeConnect(app.href, { ...view, resource: null }) }))
   const editing = isOpening
     ? undefined
     : library?.data.resources.find((resource) => resource.id === view.resource)

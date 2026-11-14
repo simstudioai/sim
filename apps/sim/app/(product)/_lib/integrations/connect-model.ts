@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import type { CredentialMember } from '@/app/(product)/_lib/integrations/credential-model'
 import type { ManualSecretType } from '@/app/(product)/_lib/integrations/manual-secret'
 
-export type IntegrationTab = 'apps' | 'skills' | 'mcps' | 'credentials'
+export type ConnectTab = 'apps' | 'skills' | 'mcps' | 'credentials'
 type IntegrationScope = 'shared' | 'personal'
 
 export interface IntegrationPerson {

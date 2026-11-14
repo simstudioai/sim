@@ -14,7 +14,7 @@ import {
   toOrganizationIntegrations,
   toToolPermissions,
 } from '@/app/(product)/_lib/data/integrations-model'
-import { integrationsWorkspaceParams } from '@/app/(product)/_lib/integrations/connect-navigation'
+import { connectWorkspaceParams } from '@/app/(product)/_lib/integrations/connect-navigation'
 import type {
   OrganizationIntegration,
   ToolPermissionChange,
@@ -140,7 +140,7 @@ export function defaultIntegrationPaths(organizationId: string) {
  */
 export function useIntegrationsView() {
   const [{ account }, setParams] = useQueryStates(integrationViewParsers)
-  const [, setWorkspace] = useQueryStates(integrationsWorkspaceParams, {
+  const [, setWorkspace] = useQueryStates(connectWorkspaceParams, {
     history: 'push',
     shallow: false,
   })
