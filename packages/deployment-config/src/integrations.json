@@ -9049,7 +9049,7 @@
       "slug": "embeddings",
       "name": "Embeddings",
       "description": "Generate embeddings",
-      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, and Mistral embedding models, plus embedding models on a self-hosted Ollama.",
+      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and Perplexity embedding models, plus embedding models on a self-hosted Ollama.",
       "bgColor": "#7B4DFF",
       "iconName": "EmbeddingsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/embeddings",
@@ -9075,18 +9075,22 @@
           "description": "Generate embeddings from text using Mistral's embedding models"
         },
         {
+          "name": "Perplexity Embeddings",
+          "description": "Generate embeddings from text using Perplexity's embedding models"
+        },
+        {
           "name": "Ollama Embeddings",
           "description": "Generate embeddings on a self-hosted Ollama server"
         }
       ],
-      "operationCount": 6,
+      "operationCount": 7,
       "triggers": [],
       "triggerCount": 0,
       "authType": "api-key",
       "category": "tools",
       "integrationType": "ai",
       "tags": ["llm", "vector-search"],
-      "updatedAt": "2026-10-02"
+      "updatedAt": "2026-12-02"
     },
     {
       "type": "enrich_v2",
