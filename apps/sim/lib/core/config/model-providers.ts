@@ -5,9 +5,15 @@ import {
 
 /**
  * Allowlist ids for the vendors Sim sends model data to that are not model providers: Cohere
- * (embeddings, reranking), Mistral OCR on Azure, and fal (Copilot audio and video generation).
+ * (embeddings, reranking), Perplexity (embeddings), Mistral OCR on Azure, and fal (Copilot audio
+ * and video generation).
  */
-export const NON_MODEL_PROVIDER_ALLOWLIST_IDS = ['cohere', 'azure-mistral', 'falai'] as const
+export const NON_MODEL_PROVIDER_ALLOWLIST_IDS = [
+  'cohere',
+  'perplexity',
+  'azure-mistral',
+  'falai',
+] as const
 
 /**
  * Whether `ALLOWED_MODEL_PROVIDERS` lets the deployment send data to `providerId`: true when the
