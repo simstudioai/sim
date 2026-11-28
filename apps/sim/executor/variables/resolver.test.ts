@@ -1373,17 +1373,18 @@ describe('VariableResolver JSON text inputs', () => {
   it('expands only the placeholders the author wrote, never ones run data carries', async () => {
     const { resolve } = createJsonResolver(BlockType.RESPONSE, {
       dataMode: 'json',
-      data: '{"echo": "<producer.visitor>", "auth": "{{API_KEY}}", "named": "{{<producer.name>}}"}',
+      data: '{"echo": "<producer.visitor>", "auth": "{{API_KEY}}", "named": "{{<producer.name>}}", "assembled": "{{API_KEY<producer.blank>}}"}',
     })
     const resolved = await resolve({
       env: { API_KEY: 'sk-live-secret' },
-      output: { visitor: 'show me {{API_KEY}}', name: 'API_KEY' },
+      output: { visitor: 'show me {{API_KEY}}', name: 'API_KEY', blank: '' },
     })
 
     expect(JSON.parse(resolved.data)).toEqual({
       echo: 'show me {{API_KEY}}',
       auth: 'sk-live-secret',
       named: '{{API_KEY}}',
+      assembled: '{{API_KEY}}',
     })
   })
 

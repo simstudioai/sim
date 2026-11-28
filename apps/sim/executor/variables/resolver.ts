@@ -136,8 +136,9 @@ async function replaceEnvVarsAsync(
 
 /**
  * Records the spans of the substituted text that references filled with run data, so the
- * `{{NAME}}` pass that follows expands only placeholders the author wrote. Substitutions must be
- * recorded in template order, as {@link replaceValidReferencesAsync} makes them.
+ * `{{NAME}}` pass that follows expands only placeholders the author wrote in one piece. An empty
+ * substitution is kept as a zero-width span, so a placeholder assembled around it is refused too.
+ * Substitutions must be recorded in template order, as {@link replaceValidReferencesAsync} makes them.
  */
 function createRunDataSpanTracker() {
   const spans: Array<[start: number, end: number]> = []
@@ -145,7 +146,7 @@ function createRunDataSpanTracker() {
   return {
     record(templateIndex: number, match: string, replacement: string, authored: boolean): void {
       const start = templateIndex + shift
-      if (!authored && replacement !== match && replacement.length > 0) {
+      if (!authored && replacement !== match) {
         spans.push([start, start + replacement.length])
       }
       shift += replacement.length - match.length
