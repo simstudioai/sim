@@ -971,13 +971,14 @@ const WorkflowContent = React.memo(
           )
         }
 
-        collaborativeBatchAddBlocks(
+        const added = collaborativeBatchAddBlocks(
           [block],
           autoConnectEdge ? [autoConnectEdge] : [],
           {},
           {},
           subBlockValues
         )
+        if (!added) return
         usePanelEditorStore.getState().setCurrentBlockId(id)
         if (type === 'note') usePanelStore.getState().setIsMobilePanelOpen(false)
       },
