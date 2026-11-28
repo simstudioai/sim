@@ -53,6 +53,12 @@ export interface ParseResult {
   /** Stream with the OSC 633 sequences removed, safe to hand to xterm.js. */
   text: string
   markers: ShellMarker[]
+  /**
+   * Where each marker fell in `text`: `markers[i]` came after `text.slice(0, offsets[i])`. A fast
+   * command's start, output and end can share one chunk, so output belongs to a command only
+   * between its own markers.
+   */
+  offsets: number[]
 }
 
 /** Undoes the escaping applied by the shell hooks. */
@@ -84,6 +90,7 @@ export class ShellIntegrationParser {
     this.pending = ''
 
     const markers: ShellMarker[] = []
+    const offsets: number[] = []
     let text = ''
     let index = 0
 
@@ -110,11 +117,14 @@ export class ShellIntegrationParser {
 
       const body = buffer.slice(start + '\u001b]633;'.length, terminator.index)
       const marker = this.toMarker(body)
-      if (marker) markers.push(marker)
+      if (marker) {
+        markers.push(marker)
+        offsets.push(text.length)
+      }
       index = terminator.index + terminator.length
     }
 
-    return { text, markers }
+    return { text, markers, offsets }
   }
 
   private toMarker(body: string): ShellMarker | null {

@@ -824,11 +824,7 @@ export class TerminalSession {
   }
 
   private handleData(chunk: string): void {
-    const { text, markers } = this.parser.parse(chunk)
-
-    for (const marker of markers) {
-      this.applyMarker(marker)
-    }
+    const { text, markers, offsets } = this.parser.parse(chunk)
 
     if (text) {
       this.lastOutputAt = Date.now()
@@ -837,15 +833,30 @@ export class TerminalSession {
       if (this.scrollback.length > MAX_SCROLLBACK_CHARS + TRIM_SLACK_CHARS) {
         this.scrollback = this.scrollback.slice(-MAX_SCROLLBACK_CHARS)
       }
-      if (this.pendingCommand?.capturing) {
-        this.pendingCommand.lastActivityAt = Date.now()
-        this.captureOutput(this.pendingCommand, text)
-        if (text.includes(ALT_SCREEN_ENTER)) {
-          this.resolveInteractiveCommand()
-        }
-      }
+    }
+
+    // Text is attributed in stream order, so a command keeps only the output between its own
+    // start and end markers even when they share this chunk with the output.
+    let from = 0
+    markers.forEach((marker, index) => {
+      this.captureCommandOutput(text.slice(from, offsets[index]))
+      from = offsets[index]
+      this.applyMarker(marker)
+    })
+    this.captureCommandOutput(text.slice(from))
+
+    if (text) {
       this.pendingOutput += text
       this.scheduleFlush()
+    }
+  }
+
+  private captureCommandOutput(text: string): void {
+    if (!text || !this.pendingCommand?.capturing) return
+    this.pendingCommand.lastActivityAt = Date.now()
+    this.captureOutput(this.pendingCommand, text)
+    if (text.includes(ALT_SCREEN_ENTER)) {
+      this.resolveInteractiveCommand()
     }
   }
 
