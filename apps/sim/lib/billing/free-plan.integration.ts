@@ -305,6 +305,20 @@ describe('handleTrialWillEnd', () => {
 
     expect(mockSendEmail).not.toHaveBeenCalled()
   })
+  it('sends nothing for a reminder about an end date the trial no longer has', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = await addSubscription(userId, 'trialing')
+    const event = trialWillEnd(stripeSubscriptionId)
+    // Still trialing, but its end moved after this event was sent.
+    liveSubscriptions.set(stripeSubscriptionId, {
+      ...event,
+      trial_end: (event.trial_end ?? 0) + 7 * 86_400,
+    })
+
+    await handleTrialWillEnd(event)
+
+    expect(mockSendEmail).not.toHaveBeenCalled()
+  })
 })
 
 describe('endProTrial', () => {
