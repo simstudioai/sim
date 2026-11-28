@@ -240,6 +240,9 @@ function buildExecutionSnapshot(
     },
     resolvedSecretTraceProvenance:
       context.resolvedSecretTraceRegistry?.exportCheckpointProvenance(),
+    reassignedWorkflowVariableIds: context.reassignedWorkflowVariableIds
+      ? Array.from(context.reassignedWorkflowVariableIds)
+      : undefined,
     workflowVariableResolvedSecretTraceProvenance:
       context.workflowVariableResolvedSecretTraceProvenance,
     workflowInputResolvedSecretTraceProvenance: context.workflowInputResolvedSecretTraceProvenance,

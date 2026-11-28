@@ -24,6 +24,7 @@ import { getBlock } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
 import { BlockType } from '@/executor/constants'
 import { ExecutionState } from '@/executor/execution/state'
+import { VariablesBlockHandler } from '@/executor/handlers/variables/handler'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { buildStartBlockOutput } from '@/executor/utils/start-block'
@@ -536,6 +537,73 @@ describe('VariableResolver function block inputs', () => {
     expect(registry.getActiveMatches()).toEqual([
       { plaintext: 'resolved-secret', replacement: '{{TOKEN}}' },
     ])
+  })
+
+  it('never expands a secret placeholder that arrives as run data', async () => {
+    const { ctx, resolver, state } = createResolver()
+    state.setBlockOutput('producer', { result: '{{TOKEN}}', name: 'TOKEN', empty: '' } as never)
+    ctx.environmentVariables = { TOKEN: 'resolved-secret' }
+
+    const result = await resolver.resolveInputs(ctx, 'function', {
+      query: 'note=<producer.result>&auth={{TOKEN}}',
+      assembled: '{{<producer.name>}}',
+      split: '{{TO<producer.empty>KEN}}',
+    })
+
+    expect(result).toEqual({
+      query: 'note={{TOKEN}}&auth=resolved-secret',
+      assembled: '{{TOKEN}}',
+      split: '{{TOKEN}}',
+    })
+  })
+
+  it('never expands a secret placeholder a Variables block assigned from run data', async () => {
+    const { block, ctx, resolver } = createResolver('javascript')
+    ctx.environmentVariables = { TOKEN: 'resolved-secret' }
+    ctx.workflowVariables = {
+      'var-1': { id: 'var-1', name: 'note', type: 'string', value: 'authored' },
+    }
+    await new VariablesBlockHandler().execute(
+      ctx,
+      createBlock('vars', 'Vars', BlockType.VARIABLES),
+      {
+        variables: [
+          { variableId: 'var-1', variableName: 'note', type: 'string', value: '{{TOKEN}}' },
+        ],
+      }
+    )
+
+    const resolved = await resolver.resolveInputs(ctx, 'function', { value: '<variable.note>' })
+    const code = await resolver.resolveInputsForFunctionBlock(
+      ctx,
+      'function',
+      { code: 'const note = <variable.note>' },
+      block
+    )
+
+    expect(resolved.value).toBe('{{TOKEN}}')
+    expect(code.resolvedInputs.code).toBe('const note = globalThis["__blockRef_0"]')
+    expect(code.contextVariables).toEqual({ __blockRef_0: '{{TOKEN}}' })
+  })
+
+  it('keeps a secret placeholder that arrives as run data out of resolved condition text', async () => {
+    const { ctx, resolver, state } = createResolver()
+    state.setBlockOutput('producer', { result: '{{COUNT}}' } as never)
+    ctx.environmentVariables = { COUNT: '7' }
+    const conditionBlock = createBlock('condition', 'Condition', BlockType.CONDITION)
+
+    const resolved = await resolver.resolveInputs(
+      ctx,
+      conditionBlock.id,
+      {
+        conditions: JSON.stringify([
+          { id: 'condition-1', title: 'if', value: `<producer.result> === {{COUNT}}` },
+        ]),
+      },
+      conditionBlock
+    )
+
+    expect((resolved.conditions as Array<{ value: string }>)[0].value).toBe(`'{{COUNT}}' === 7`)
   })
 
   it('binds propagated references to exact model-selected inputs without changing runtime values', async () => {

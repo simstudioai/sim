@@ -62,7 +62,7 @@ describe('serializePauseSnapshot', () => {
     expect(snapshot.snapshot).not.toContain('raw-secret')
   })
 
-  it('persists only encrypted value-adjacent provenance across pause and resume', () => {
+  it('persists only encrypted provenance and the variable-reassignment set across pause and resume', () => {
     const provenance = {
       version: 1 as const,
       complete: true,
@@ -95,6 +95,7 @@ describe('serializePauseSnapshot', () => {
       workflowVariables: {
         secretResult: { type: 'string', value: '{{TOKEN}}' },
       },
+      reassignedWorkflowVariableIds: new Set(['secretResult']),
       workflowVariableResolvedSecretTraceProvenance: {
         secretResult: provenance,
       },
@@ -112,6 +113,7 @@ describe('serializePauseSnapshot', () => {
     expect(serialized.state.workflowVariableResolvedSecretTraceProvenance.secretResult).toEqual(
       provenance
     )
+    expect(serialized.state.reassignedWorkflowVariableIds).toEqual(['secretResult'])
     expect(serialized.state.workflowInputResolvedSecretTraceProvenance).toEqual(provenance)
     expect(serialized.state.finalOutputResolvedSecretTraceProvenance).toEqual(provenance)
     expect(snapshot.snapshot).not.toContain('raw-secret')

@@ -128,6 +128,8 @@ export class VariablesBlockHandler implements BlockHandler {
             ...variable,
             value,
           })
+          ctx.reassignedWorkflowVariableIds ??= new Set()
+          ctx.reassignedWorkflowVariableIds.add(id)
           if (provenance) {
             ctx.workflowVariableResolvedSecretTraceProvenance ??= {}
             setWorkflowVariableProvenance(

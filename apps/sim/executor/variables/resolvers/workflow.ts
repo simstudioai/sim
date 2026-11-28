@@ -14,6 +14,13 @@ import type { VariableType } from '@/stores/variables/types'
 
 const logger = createLogger('WorkflowResolver')
 
+interface WorkflowVariableEntry {
+  id?: string
+  name?: string
+  type?: VariableType
+  value?: unknown
+}
+
 export class WorkflowResolver implements Resolver {
   constructor(
     private workflowVariables: Record<string, any>,
@@ -33,6 +40,43 @@ export class WorkflowResolver implements Resolver {
   }
 
   resolve(reference: string, context: ResolutionContext): any {
+    const match = this.findVariable(reference, context)
+    if (!match) return undefined
+    const { variable: v, variableName, pathParts } = match
+
+    const normalizedType = (v.type === 'string' ? 'plain' : v.type) || 'plain'
+    const value = this.resolveVariableValue(v.value, normalizedType, variableName)
+
+    if (pathParts.length > 0) {
+      return navigatePath(value, pathParts, {
+        allowLargeValueRefs: context.allowLargeValueRefs,
+        executionContext: context.executionContext,
+      })
+    }
+
+    if (!context.allowLargeValueRefs) {
+      assertNoLargeValueRefs(value)
+    }
+    return value
+  }
+
+  /** The `workflowVariables` key of the variable `reference` reads, if one matches. */
+  findVariableId(reference: string, context: ResolutionContext): string | undefined {
+    return this.findVariable(reference, context)?.variableId
+  }
+
+  /** Matches a variable by normalized name or exact id. */
+  private findVariable(
+    reference: string,
+    context: ResolutionContext
+  ):
+    | {
+        variableId: string
+        variable: WorkflowVariableEntry
+        variableName: string
+        pathParts: string[]
+      }
+    | undefined {
     const parts = parseReferencePath(reference)
     if (parts.length < 2) {
       logger.warn('Invalid variable reference - missing variable name', { reference })
@@ -44,79 +88,42 @@ export class WorkflowResolver implements Resolver {
       splitLeadingBracketPath(rawVariableName)
     const pathParts = [...bracketPathParts, ...rawPathParts]
     const normalizedRefName = normalizeName(variableName)
-
     const workflowVars = context.executionContext.workflowVariables || this.workflowVariables
 
-    for (const varObj of Object.values(workflowVars)) {
-      const v = varObj as any
-      if (!v) continue
-
-      // Match by normalized name or exact ID
-      const normalizedVarName = v.name ? normalizeName(v.name) : ''
-      if (normalizedVarName === normalizedRefName || v.id === variableName) {
-        const normalizedType = (v.type === 'string' ? 'plain' : v.type) || 'plain'
-        let value: any
-        value = this.resolveVariableValue(v.value, normalizedType, variableName)
-
-        if (pathParts.length > 0) {
-          return navigatePath(value, pathParts, {
-            allowLargeValueRefs: context.allowLargeValueRefs,
-            executionContext: context.executionContext,
-          })
-        }
-
-        if (!context.allowLargeValueRefs) {
-          assertNoLargeValueRefs(value)
-        }
-        return value
+    for (const [variableId, variable] of Object.entries<WorkflowVariableEntry | undefined>(
+      workflowVars
+    )) {
+      if (!variable) continue
+      const normalizedVarName = variable.name ? normalizeName(variable.name) : ''
+      if (normalizedVarName === normalizedRefName || variable.id === variableName) {
+        return { variableId, variable, variableName, pathParts }
       }
     }
-
     return undefined
   }
 
   async resolveAsync(reference: string, context: ResolutionContext): Promise<any> {
-    const parts = parseReferencePath(reference)
-    if (parts.length < 2) {
-      logger.warn('Invalid variable reference - missing variable name', { reference })
-      return undefined
+    const match = this.findVariable(reference, context)
+    if (!match) return undefined
+    const { variableId, variable: v, variableName, pathParts } = match
+
+    const normalizedType = (v.type === 'string' ? 'plain' : v.type) || 'plain'
+    const value = this.resolveVariableValue(v.value, normalizedType, variableName)
+
+    if (pathParts.length > 0) {
+      const resolved = this.navigatePathAsync
+        ? this.navigatePathAsync(value, pathParts, context)
+        : navigatePath(value, pathParts, {
+            allowLargeValueRefs: context.allowLargeValueRefs,
+            executionContext: context.executionContext,
+          })
+      return this.importResolvedVariableProvenance(variableId, await resolved, context)
     }
 
-    const [_, rawVariableName, ...rawPathParts] = parts
-    const { property: variableName, pathParts: bracketPathParts } =
-      splitLeadingBracketPath(rawVariableName)
-    const pathParts = [...bracketPathParts, ...rawPathParts]
-    const normalizedRefName = normalizeName(variableName)
-    const workflowVars = context.executionContext.workflowVariables || this.workflowVariables
-
-    for (const [variableId, varObj] of Object.entries(workflowVars)) {
-      const v = varObj as any
-      if (!v) continue
-
-      const normalizedVarName = v.name ? normalizeName(v.name) : ''
-      if (normalizedVarName === normalizedRefName || v.id === variableName) {
-        const normalizedType = (v.type === 'string' ? 'plain' : v.type) || 'plain'
-        let value: any
-        value = this.resolveVariableValue(v.value, normalizedType, variableName)
-
-        if (pathParts.length > 0) {
-          const resolved = this.navigatePathAsync
-            ? this.navigatePathAsync(value, pathParts, context)
-            : navigatePath(value, pathParts, {
-                allowLargeValueRefs: context.allowLargeValueRefs,
-                executionContext: context.executionContext,
-              })
-          return this.importResolvedVariableProvenance(variableId, await resolved, context)
-        }
-
-        if (!context.allowLargeValueRefs) {
-          assertNoLargeValueRefs(value)
-        }
-        return this.importResolvedVariableProvenance(variableId, value, context)
-      }
+    if (!context.allowLargeValueRefs) {
+      assertNoLargeValueRefs(value)
     }
-
-    return undefined
+    return this.importResolvedVariableProvenance(variableId, value, context)
   }
 
   private async importResolvedVariableProvenance(

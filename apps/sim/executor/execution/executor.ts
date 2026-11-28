@@ -230,6 +230,8 @@ export class DAGExecutor {
 
     const filteredSnapshot: SerializableExecutionState = {
       ...sourceSnapshot,
+      // Variables restart from their saved values, so no reassignment carries over.
+      reassignedWorkflowVariableIds: undefined,
       blockStates: filteredBlockStates,
       executedBlocks: filteredExecutedBlocks,
       loopExecutions: filteredLoopExecutions,
@@ -507,6 +509,7 @@ export class DAGExecutor {
       environmentVariables: this.environmentVariables,
       resolvedSecretTraceRegistry: this.contextExtensions.resolvedSecretTraceRegistry,
       workflowVariables: this.workflowVariables,
+      reassignedWorkflowVariableIds: new Set(snapshotState?.reassignedWorkflowVariableIds),
       workflowVariableResolvedSecretTraceProvenance: {
         ...(snapshotState?.workflowVariableResolvedSecretTraceProvenance ?? {}),
       },

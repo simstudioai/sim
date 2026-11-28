@@ -141,6 +141,8 @@ export interface SerializableExecutionState {
   }
   /** Encrypted-only provenance for Secrets-tab values resolved during this execution. */
   resolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
+  /** Workflow variables a Variables block reassigned before the pause; see `ExecutionContext`. */
+  reassignedWorkflowVariableIds?: string[]
   /** Exact-value provenance for mutable workflow variables, keyed by persisted variable id. */
   workflowVariableResolvedSecretTraceProvenance?: Record<string, ResolvedSecretTraceProvenanceV1>
   /** Exact-value provenance for the persisted workflow input. Absence means legacy/untracked. */

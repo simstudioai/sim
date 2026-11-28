@@ -526,6 +526,11 @@ export interface ExecutionContext {
   /** Exact candidates that may be carried by this block's terminal error, never its normal output. */
   errorResolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
   workflowVariables?: Record<string, any>
+  /**
+   * Ids of workflow variables a Variables block reassigned this run. Their values may be run
+   * data, so a `{{NAME}}` they carry is never expanded as if the author had written it.
+   */
+  reassignedWorkflowVariableIds?: Set<string>
   workflowVariableResolvedSecretTraceProvenance?: Record<string, ResolvedSecretTraceProvenanceV1>
   workflowInputResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
   finalOutputResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
