@@ -21,7 +21,10 @@ import { executeSearchTool } from '@/lib/internal/search/execute-tool'
 import { applyScheduleRunFailureUpdate } from '@/background/schedule-execution'
 
 const { stripeStub, mockSendEmail, mockNotifyScheduleAutoDisabled } = vi.hoisted(() => ({
-  stripeStub: { subscriptions: { update: vi.fn() }, invoices: { createPreview: vi.fn() } },
+  stripeStub: {
+    subscriptions: { update: vi.fn(), retrieve: vi.fn() },
+    invoices: { createPreview: vi.fn() },
+  },
   mockSendEmail: vi.fn(),
   mockNotifyScheduleAutoDisabled: vi.fn(),
 }))
@@ -110,8 +113,12 @@ function search(userId: string, workspaceId: string) {
   })
 }
 
+/** The subscriptions as Stripe holds them now, which the reminder reads back. */
+const liveSubscriptions = new Map<string, TrialEndingSubscription>()
+
+/** A `trial_will_end` payload, which Stripe also holds as the live subscription. */
 function trialWillEnd(stripeSubscriptionId: string, status = 'trialing'): TrialEndingSubscription {
-  return {
+  const subscription = {
     id: stripeSubscriptionId,
     status,
     trial_end: Math.floor((Date.now() + 3 * DAY_MS) / 1000),
@@ -119,6 +126,8 @@ function trialWillEnd(stripeSubscriptionId: string, status = 'trialing'): TrialE
       data: [{ quantity: 1, price: { unit_amount: 2500, recurring: { interval: 'month' } } }],
     },
   }
+  liveSubscriptions.set(stripeSubscriptionId, subscription)
+  return subscription
 }
 
 async function addClaimedSchedule() {
@@ -152,6 +161,10 @@ beforeEach(() => {
   mockSendEmail.mockResolvedValue({ success: true })
   stripeStub.invoices.createPreview.mockReset()
   stripeStub.invoices.createPreview.mockResolvedValue({ amount_due: 2500 })
+  stripeStub.subscriptions.retrieve.mockReset()
+  stripeStub.subscriptions.retrieve.mockImplementation(async (id: string) =>
+    liveSubscriptions.get(id)
+  )
   mockNotifyScheduleAutoDisabled.mockReset()
 })
 
@@ -277,6 +290,18 @@ describe('handleTrialWillEnd', () => {
     const stripeSubscriptionId = await addSubscription(userId, 'active')
 
     await handleTrialWillEnd(trialWillEnd(stripeSubscriptionId, 'active'))
+
+    expect(mockSendEmail).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when the trial ended before the reminder arrived', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = await addSubscription(userId, 'trialing')
+    const event = trialWillEnd(stripeSubscriptionId)
+    // A card that already had a trial ends the new one at once; the event still says trialing.
+    liveSubscriptions.set(stripeSubscriptionId, { ...event, status: 'past_due', trial_end: null })
+
+    await handleTrialWillEnd(event)
 
     expect(mockSendEmail).not.toHaveBeenCalled()
   })

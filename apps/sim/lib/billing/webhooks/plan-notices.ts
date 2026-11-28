@@ -68,12 +68,15 @@ async function readRenewalCharge(
  * Handles Stripe's `customer.subscription.trial_will_end`, which arrives three days before a trial
  * converts: emails the trialing account the date, the charge, and how to cancel. Sent once per
  * subscription and trial end, however often Stripe redelivers the event.
+ *
+ * Reads the subscription as Stripe holds it now: the event's copy can predate a trial ended early
+ * (a card that already had a trial is charged at once), and Stripe does not order its webhooks.
  */
-export async function handleTrialWillEnd(
-  stripeSubscription: TrialEndingSubscription
-): Promise<void> {
+export async function handleTrialWillEnd(event: TrialEndingSubscription): Promise<void> {
+  const stripeSubscription: TrialEndingSubscription =
+    await requireStripeClient().subscriptions.retrieve(event.id)
   const trialEnd = stripeSubscription.trial_end
-  if (stripeSubscription.status !== 'trialing' || !trialEnd) return
+  if (stripeSubscription.status !== 'trialing' || !trialEnd || trialEnd !== event.trial_end) return
 
   const [recorded] = await db
     .select({ plan: subscription.plan, referenceId: subscription.referenceId })
