@@ -10,6 +10,37 @@ function recordValue(value: unknown): Record<string, unknown> | undefined {
     : undefined
 }
 
+/** Path segments that reach an object's prototype instead of its own data. */
+const PROTOTYPE_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
+
+/** The operations 1Password's item patch accepts; anything else would be applied as a removal. */
+const PATCH_OPS = new Set<unknown>(['add', 'remove', 'replace'])
+
+/**
+ * Whether every operation is one 1Password accepts and its path names only an item's own data.
+ * Patches are applied to a plain object in this process, so a path through `__proto__` would
+ * write onto every object here.
+ */
+export function isSafeOnePasswordPatch(operations: unknown): operations is JsonPatchOperation[] {
+  return (
+    Array.isArray(operations) &&
+    operations.every((operation) => {
+      const record = recordValue(operation)
+      const path = record?.path
+      return (
+        PATCH_OPS.has(record?.op) &&
+        typeof path === 'string' &&
+        path.split('/').every((segment) => !PROTOTYPE_SEGMENTS.has(segment))
+      )
+    })
+  )
+}
+
+/** A record's own property, never one inherited from its prototype. */
+function ownValue(record: Record<string, unknown> | undefined, key: string): unknown {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 function arrayIndexForSegment(target: unknown[], segment: string): number {
   const byId = target.findIndex((element) => recordValue(element)?.id === segment)
   if (byId !== -1) return byId
@@ -29,7 +60,7 @@ export function applyOnePasswordPatch(
 ): void {
   const segments = operation.path.split('/').filter(Boolean)
   const rootKey = segments[0]
-  if (!rootKey) return
+  if (!rootKey || segments.some((segment) => PROTOTYPE_SEGMENTS.has(segment))) return
 
   if (segments.length === 1) {
     if (operation.op === 'replace' || operation.op === 'add') {
@@ -47,7 +78,7 @@ export function applyOnePasswordPatch(
     if (Array.isArray(target)) {
       target = arrayElementForSegment(target, segment)
     } else {
-      target = recordValue(target)?.[segment]
+      target = ownValue(recordValue(target), segment)
     }
     if (target === undefined || target === null) return
   }
