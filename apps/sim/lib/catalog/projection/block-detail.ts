@@ -29,6 +29,7 @@ import {
   type OutputFieldDefinition,
   type SubBlockConfig,
 } from '@/blocks/types'
+import { isSafeKey } from '@/tools/safe-assign'
 import { getTrigger, isTriggerValid } from '@/triggers'
 
 const logger = createLogger('CatalogBlockProjection')
@@ -300,6 +301,7 @@ export function computeOperationLevelInputs(
     const definition = declaredInputFor(subBlock, inputs)
     if (!definition) continue
     for (const operationId of gate.values) {
+      if (!isSafeKey(operationId) || !isSafeKey(subBlock.id)) continue
       operationInputs[operationId] ??= {}
       operationInputs[operationId][subBlock.id] = definition
     }

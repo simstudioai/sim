@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   applyOnePasswordPatch,
   isSafeOnePasswordPatch,
+  MAX_PATCH_OPERATIONS,
+  MAX_PATCH_PATH_DEPTH,
 } from '@/lib/internal/onepassword/json-patch'
 
 describe('applyOnePasswordPatch', () => {
@@ -70,4 +72,31 @@ describe('prototype paths', () => {
       expect(isSafeOnePasswordPatch([{ op, path: '/title', value: 'keep' }])).toBe(false)
     }
   )
+})
+
+describe('patch bounds', () => {
+  it.each([
+    { name: 'no operations', operations: [] },
+    { name: 'an empty path', operations: [{ op: 'replace', path: '', value: 1 }] },
+    { name: 'the root path', operations: [{ op: 'replace', path: '/', value: 1 }] },
+  ])('refuses a patch with $name', ({ operations }) => {
+    expect(isSafeOnePasswordPatch(operations)).toBe(false)
+  })
+
+  it('refuses a patch with more operations than the cap', () => {
+    const operations = Array.from({ length: MAX_PATCH_OPERATIONS + 1 }, () => ({
+      op: 'replace',
+      path: '/title',
+      value: 'x',
+    }))
+    expect(isSafeOnePasswordPatch(operations)).toBe(false)
+    expect(isSafeOnePasswordPatch(operations.slice(0, MAX_PATCH_OPERATIONS))).toBe(true)
+  })
+
+  it('refuses a path deeper than the cap', () => {
+    const deep = `/${Array.from({ length: MAX_PATCH_PATH_DEPTH + 1 }, () => 'a').join('/')}`
+    const atCap = `/${Array.from({ length: MAX_PATCH_PATH_DEPTH }, () => 'a').join('/')}`
+    expect(isSafeOnePasswordPatch([{ op: 'add', path: deep, value: 1 }])).toBe(false)
+    expect(isSafeOnePasswordPatch([{ op: 'add', path: atCap, value: 1 }])).toBe(true)
+  })
 })

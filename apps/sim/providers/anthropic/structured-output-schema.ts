@@ -149,7 +149,7 @@ function resolvePath(root: JsonSchemaNode, path: (string | number)[]): JsonSchem
       current = current[segment]
       continue
     }
-    if (!isSchemaNode(current)) return null
+    if (!isSchemaNode(current) || !Object.hasOwn(current, segment)) return null
     current = current[segment]
   }
   return isSchemaNode(current) ? current : null

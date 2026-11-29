@@ -33,6 +33,8 @@ import { OnePasswordOperationError } from '@/lib/internal/onepassword/errors'
 import {
   applyOnePasswordPatch,
   isSafeOnePasswordPatch,
+  MAX_PATCH_OPERATIONS,
+  MAX_PATCH_PATH_DEPTH,
 } from '@/lib/internal/onepassword/json-patch'
 import {
   createInternalToolFileResult,
@@ -279,7 +281,7 @@ export async function executeOnePasswordUpdateItem(
   const operations: unknown = JSON.parse(input.operations)
   if (!isSafeOnePasswordPatch(operations)) {
     throw new OnePasswordOperationError(400, {
-      error: "Each patch operation needs a path to the item's own fields.",
+      error: `Patch operations must be 1 to ${MAX_PATCH_OPERATIONS} add, remove or replace operations, each with a path of 1 to ${MAX_PATCH_PATH_DEPTH} segments naming the item's own fields.`,
     })
   }
   if (credentials.mode === 'service_account') {
