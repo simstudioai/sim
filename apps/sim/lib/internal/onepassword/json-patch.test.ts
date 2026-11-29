@@ -48,6 +48,15 @@ describe('prototype paths', () => {
     }
   )
 
+  it('never walks into a property the item only inherits', () => {
+    const shared: Record<string, unknown> = {}
+    const item = Object.create({ section: shared }) as Record<string, unknown>
+
+    applyOnePasswordPatch(item, { op: 'add', path: '/section/label', value: 'yes' })
+
+    expect(shared).toEqual({})
+  })
+
   it('refuses a patch whose path reaches a prototype', () => {
     expect(isSafeOnePasswordPatch([{ op: 'add', path: '/__proto__/polluted', value: 1 }])).toBe(
       false
