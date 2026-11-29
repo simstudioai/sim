@@ -828,7 +828,25 @@ describe('MCP Serve Route', () => {
       'a JSON-RPC 1.0 envelope',
       JSON.stringify({ jsonrpc: '1.0', id: 1, method: 'ping' }),
       ErrorCode.InvalidRequest,
-      'not_a_request',
+      'invalid_version',
+    ],
+    [
+      'a JSON-RPC batch',
+      JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'ping' }]),
+      ErrorCode.InvalidRequest,
+      'batch',
+    ],
+    [
+      'a message without a method',
+      JSON.stringify({ jsonrpc: '2.0', id: 1 }),
+      ErrorCode.InvalidRequest,
+      'missing_method',
+    ],
+    [
+      'a request with a null id',
+      JSON.stringify({ jsonrpc: '2.0', id: null, method: 'ping' }),
+      ErrorCode.InvalidRequest,
+      'invalid_id',
     ],
   ])('names why it refuses %s on the route log line', async (_label, body, code, reason) => {
     dbChainMockFns.limit.mockResolvedValueOnce([
@@ -852,6 +870,35 @@ describe('MCP Serve Route', () => {
     expect((await response.clone().json()).error.code).toBe(code)
     expect(readResponseError(response)).toEqual({ errorCode: String(code), errorReason: reason })
   })
+
+  it.each([
+    ['result', { jsonrpc: '2.0', id: 'srv-1', result: {} }],
+    ['error', { jsonrpc: '2.0', id: 'srv-1', error: { code: -32601, message: 'Unsupported' } }],
+  ])(
+    'accepts a client-posted JSON-RPC %s response with 202 and no body',
+    async (_kind, message) => {
+      dbChainMockFns.limit.mockResolvedValueOnce([
+        {
+          id: 'server-1',
+          name: 'Public Server',
+          workspaceId: 'ws-1',
+          isPublic: true,
+          createdBy: 'owner-1',
+        },
+      ])
+
+      const req = new NextRequest('http://localhost:3000/api/mcp/serve/server-1', {
+        method: 'POST',
+        body: JSON.stringify(message),
+      })
+
+      const response = await POST(req, createRouteContext({ serverId: 'server-1' }))
+
+      expect(response.status).toBe(202)
+      expect(await response.text()).toBe('')
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
 
   it('rejects streamed MCP request bodies that exceed the cap without content-length', async () => {
     const cancelSpy = vi.fn()
