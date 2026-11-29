@@ -63,4 +63,11 @@ describe('prototype paths', () => {
     )
     expect(isSafeOnePasswordPatch([{ op: 'replace', path: '/title', value: 'ok' }])).toBe(true)
   })
+
+  it.each(['test', 'copy', 'move', undefined])(
+    'refuses a %s operation, which would otherwise be applied as a removal',
+    (op) => {
+      expect(isSafeOnePasswordPatch([{ op, path: '/title', value: 'keep' }])).toBe(false)
+    }
+  )
 })

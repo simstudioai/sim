@@ -13,16 +13,22 @@ function recordValue(value: unknown): Record<string, unknown> | undefined {
 /** Path segments that reach an object's prototype instead of its own data. */
 const PROTOTYPE_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
 
+/** The operations 1Password's item patch accepts; anything else would be applied as a removal. */
+const PATCH_OPS = new Set<unknown>(['add', 'remove', 'replace'])
+
 /**
- * Whether every operation's path names only an item's own data. Patches are applied to a plain
- * object in this process, so a path through `__proto__` would write onto every object here.
+ * Whether every operation is one 1Password accepts and its path names only an item's own data.
+ * Patches are applied to a plain object in this process, so a path through `__proto__` would
+ * write onto every object here.
  */
 export function isSafeOnePasswordPatch(operations: unknown): operations is JsonPatchOperation[] {
   return (
     Array.isArray(operations) &&
     operations.every((operation) => {
-      const path = recordValue(operation)?.path
+      const record = recordValue(operation)
+      const path = record?.path
       return (
+        PATCH_OPS.has(record?.op) &&
         typeof path === 'string' &&
         path.split('/').every((segment) => !PROTOTYPE_SEGMENTS.has(segment))
       )
