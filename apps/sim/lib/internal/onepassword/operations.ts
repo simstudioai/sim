@@ -32,7 +32,7 @@ import {
 import { OnePasswordOperationError } from '@/lib/internal/onepassword/errors'
 import {
   applyOnePasswordPatch,
-  type JsonPatchOperation,
+  isSafeOnePasswordPatch,
 } from '@/lib/internal/onepassword/json-patch'
 import {
   createInternalToolFileResult,
@@ -276,7 +276,12 @@ export async function executeOnePasswordUpdateItem(
   context: OnePasswordOperationContext
 ): Promise<unknown> {
   const credentials = resolveCredentials(input)
-  const operations = JSON.parse(input.operations) as JsonPatchOperation[]
+  const operations: unknown = JSON.parse(input.operations)
+  if (!isSafeOnePasswordPatch(operations)) {
+    throw new OnePasswordOperationError(400, {
+      error: "Each patch operation needs a path to the item's own fields.",
+    })
+  }
   if (credentials.mode === 'service_account') {
     const client = await createOnePasswordClient(credentials.serviceAccountToken, context.signal)
     const existing = await runSdk(context.signal, () =>

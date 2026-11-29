@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { applyOnePasswordPatch } from '@/lib/internal/onepassword/json-patch'
+import {
+  applyOnePasswordPatch,
+  isSafeOnePasswordPatch,
+} from '@/lib/internal/onepassword/json-patch'
 
 describe('applyOnePasswordPatch', () => {
   it('resolves array segments by 1Password ID before numeric index', () => {
@@ -29,5 +32,26 @@ describe('applyOnePasswordPatch', () => {
     applyOnePasswordPatch(item, { op: 'remove', path: '/tags/0' })
 
     expect(item.tags).toEqual(['two'])
+  })
+})
+
+describe('prototype paths', () => {
+  it.each(['/__proto__/polluted', '/constructor/prototype/polluted', '/fields/__proto__/polluted'])(
+    'never writes through %s onto shared prototypes',
+    (path) => {
+      const item: Record<string, unknown> = { fields: [] }
+
+      applyOnePasswordPatch(item, { op: 'add', path, value: 'yes' })
+
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+      expect(Object.hasOwn(Object.prototype, 'polluted')).toBe(false)
+    }
+  )
+
+  it('refuses a patch whose path reaches a prototype', () => {
+    expect(isSafeOnePasswordPatch([{ op: 'add', path: '/__proto__/polluted', value: 1 }])).toBe(
+      false
+    )
+    expect(isSafeOnePasswordPatch([{ op: 'replace', path: '/title', value: 'ok' }])).toBe(true)
   })
 })
