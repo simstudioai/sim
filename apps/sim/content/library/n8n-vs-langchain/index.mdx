@@ -76,8 +76,8 @@ The comparison below reflects n8n's documentation for [AI workflows](https://doc
 | Who builds with it | Automation engineers, technical operators, developers, and teams comfortable with visual workflows | Software engineers and AI engineers working primarily in Python or JavaScript or TypeScript |
 | Primary interface | [Visual workflows with configurable nodes and optional code](https://docs.n8n.io/build/code-in-n8n) | [Code libraries, agent APIs, tools, prompts, and middleware](https://docs.langchain.com/oss/javascript/langchain/agents) |
 | Agent reasoning | [AI Agent nodes select tools](https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.agent) and participate in larger workflows | Developers define agents, tools, models, middleware, and runtime behavior in code |
-| Integrations | [Built-in and community nodes](https://docs.n8n.io/integrations/) connect applications, databases, webhooks, APIs, and MCP servers | Model, tool, retrieval, and data integrations are composed in application code |
-| Memory and retrieval | [Memory, vector database, embedding, and retriever components](https://docs.n8n.io/build/integrate-ai/understand-ai-components) are available in the AI workflow system | Developers can compose [memory](https://docs.langchain.com/oss/python/langchain/short-term-memory), retrieval, state, and context in application code |
+| Integrations | [Built-in and community nodes](https://docs.n8n.io/integrations/) connect applications, databases, webhooks, APIs, and MCP servers, which expose tools and data through the Model Context Protocol | Model, tool, retrieval, and data integrations are composed in application code |
+| Memory and retrieval | [Memory, vector database, embedding, and retriever components](https://docs.n8n.io/build/integrate-ai/understand-ai-components) are available in the AI workflow system. A vector database finds semantically similar content for retrieval | Developers can compose [memory](https://docs.langchain.com/oss/python/langchain/short-term-memory), retrieval, state, and context in application code |
 | Human in the loop | [AI tool calls can pause for human approval](https://docs.n8n.io/build/integrate-ai/ai-examples/human-in-the-loop-for-tools) before continuing | [Middleware can interrupt tool calls](https://docs.langchain.com/oss/python/langchain/human-in-the-loop), persist state, and resume after a reviewer decides |
 | Observability | [Execution logs expose data at each node](https://docs.n8n.io/build/work-with-data), along with run status and errors | Middleware provides instrumentation hooks, while [LangSmith](https://docs.langchain.com/langsmith/observability) provides tracing and production monitoring |
 | Self-hosting | [n8n provides a self-hosted application](https://docs.n8n.io/deploy/host-n8n) that teams operate | LangChain applications run in infrastructure selected and managed by the development team |
@@ -159,7 +159,7 @@ Ask these questions during a pilot:
 1. Can the platform combine deterministic rules and agent decisions without hiding either one?
 2. Can the team inspect every tool call, model response, branch, and application action?
 3. Can a person review or change data before an irreversible action?
-4. Can the system connect to existing tools through native integrations, APIs, webhooks, or MCP servers?
+4. Can the system connect to existing tools through native integrations, APIs, webhooks, or MCP servers that expose tools and data through the Model Context Protocol?
 5. Can developers extend the workflow when visual components are insufficient?
 6. Can the system be deployed in the environment required by security and compliance teams?
 7. Does the license permit the intended production and commercial use?
