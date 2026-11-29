@@ -1,3 +1,5 @@
+import { isSafeKey } from '@/tools/safe-assign'
+
 export interface JsonPatchOperation {
   op: 'add' | 'remove' | 'replace'
   path: string
@@ -10,27 +12,35 @@ function recordValue(value: unknown): Record<string, unknown> | undefined {
     : undefined
 }
 
-/** Path segments that reach an object's prototype instead of its own data. */
-const PROTOTYPE_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
+/** The most operations one item patch may carry. */
+export const MAX_PATCH_OPERATIONS = 500
+
+/** The most segments one patch path may have; 1Password item paths are a few levels deep. */
+export const MAX_PATCH_PATH_DEPTH = 16
 
 /** The operations 1Password's item patch accepts; anything else would be applied as a removal. */
 const PATCH_OPS = new Set<unknown>(['add', 'remove', 'replace'])
 
 /**
- * Whether every operation is one 1Password accepts and its path names only an item's own data.
- * Patches are applied to a plain object in this process, so a path through `__proto__` would
- * write onto every object here.
+ * Whether every operation is one 1Password accepts and its path names a field of the item's own
+ * data, within the size bounds. Patches are applied to a plain object in this process, so a path
+ * through `__proto__` would write onto every object here, and a path naming nothing would report
+ * success for a patch that changed nothing.
  */
 export function isSafeOnePasswordPatch(operations: unknown): operations is JsonPatchOperation[] {
   return (
     Array.isArray(operations) &&
+    operations.length > 0 &&
+    operations.length <= MAX_PATCH_OPERATIONS &&
     operations.every((operation) => {
       const record = recordValue(operation)
       const path = record?.path
+      if (!PATCH_OPS.has(record?.op) || typeof path !== 'string') return false
+      const segments = path.split('/').filter(Boolean)
       return (
-        PATCH_OPS.has(record?.op) &&
-        typeof path === 'string' &&
-        path.split('/').every((segment) => !PROTOTYPE_SEGMENTS.has(segment))
+        segments.length > 0 &&
+        segments.length <= MAX_PATCH_PATH_DEPTH &&
+        path.split('/').every((segment) => isSafeKey(segment))
       )
     })
   )
@@ -60,7 +70,7 @@ export function applyOnePasswordPatch(
 ): void {
   const segments = operation.path.split('/').filter(Boolean)
   const rootKey = segments[0]
-  if (!rootKey || segments.some((segment) => PROTOTYPE_SEGMENTS.has(segment))) return
+  if (!rootKey || !segments.every((segment) => isSafeKey(segment))) return
 
   if (segments.length === 1) {
     if (operation.op === 'replace' || operation.op === 'add') {
