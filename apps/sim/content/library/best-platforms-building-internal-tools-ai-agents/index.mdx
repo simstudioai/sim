@@ -15,7 +15,7 @@ faq:
   - q: "Can non engineers build internal tools powered by AI agents?"
     a: "Sim lets non engineers and technical operators assemble agent workflows visually, but production internal tools still require IT ownership of credentials, permissions, approvals, and data access."
   - q: "Does every internal AI tool need a custom user interface?"
-    a: "Sim shows that an internal AI tool does not need a custom application when Chat, Slack, a table, a form, or an existing business system gives users the interaction they need."
+    a: "Sim shows that an internal AI tool does not need a custom application when Chat, Slack, a table, a form, or an existing business system gives teams the interaction they need."
   - q: "Can internal AI agent tools be self hosted?"
     a: "Sim, Appsmith, n8n, and Retool support self-hosted deployment options, while Superblocks documents a hybrid model for private resources. Sim's core is Apache 2.0, but enterprise code in apps/sim/ee is covered by the separate Sim Enterprise License and requires an active Enterprise subscription for production use."
   - q: "Is Sim free and open source?"
@@ -49,7 +49,7 @@ All feature, license, hosting, and pricing notes below are current as of Novembe
 | Platform | Primary job | Agent approach | Access and governance | Deployment | Pricing model, as of November 2026 |
 | --- | --- | --- | --- | --- | --- |
 | [Sim](https://www.sim.ai) | Build, deploy, and manage agents that act across business systems | The [workspace](https://docs.sim.ai/introduction) combines workflows, tools, knowledge, tables, and Chat. [Human in the Loop](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses a run for submitted input, then a Condition routes on that input. | Workspace credentials and roles are documented in [roles and permissions](https://docs.sim.ai/platform/permissions). Enterprise features include [permission groups](https://docs.sim.ai/platform/enterprise/access-control) and [audit logs](https://docs.sim.ai/platform/enterprise/audit-logs). | [Self-hosting](https://docs.sim.ai/platform/self-hosting) is available. Sim's core is [Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), while `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). | Sim publishes Cloud billing and BYOK availability in its [cost documentation](https://docs.sim.ai/platform/costs). Workspace BYOK works on every Sim Cloud plan, while organization keys require a supported team or Enterprise plan. |
-| [Retool](https://retool.com) | Build internal applications over databases, APIs, and business systems | Retool documents [Apps, Agents, and Workflows](https://docs.retool.com/), with agents able to call tools and connect to apps or workflows. | Retool documents [resource permissions](https://docs.retool.com/permissions/quickstart) and [audit logs](https://docs.retool.com/org-users/guides/monitoring/audit-logs), with availability depending on the plan. | Retool offers [self-hosted deployment options](https://docs.retool.com/self-hosted), including managed and self-managed approaches. | Retool's [pricing page](https://retool.com/pricing) uses user types and AI credits, while agent billing also depends on [agent runtime](https://docs.retool.com/support/billing-usage/agents). |
+| [Retool](https://retool.com) | Build internal applications over databases, APIs, and business systems | Retool documents [Apps, Agents, and Workflows](https://docs.retool.com/), with agents able to call tools and connect to apps or workflows. | Retool documents [resource permissions](https://docs.retool.com/permissions/quickstart) and [audit logs](https://docs.retool.com/org-users/guides/monitoring/audit-logs), with availability depending on the plan. | Retool offers [self-hosted deployment options](https://docs.retool.com/self-hosted), including managed and self-managed approaches. | Retool's [pricing page](https://retool.com/pricing) uses seat types and AI credits, while agent billing also depends on [agent runtime](https://docs.retool.com/support/billing-usage/agents). |
 | [Superblocks](https://www.superblocks.com) | Build enterprise internal applications, workflows, and operational interfaces | Superblocks connects applications to centrally managed [databases, APIs, and SaaS integrations](https://docs.superblocks.com/integrations/overview). | Superblocks documents [resource roles](https://docs.superblocks.com/admin/org-administration/resource-roles), [SSO](https://docs.superblocks.com/admin/org-administration/auth/single-sign-on), and [audit logs](https://docs.superblocks.com/admin/audit-logs). | [Superblocks Hybrid](https://docs.superblocks.com/enterprise/hybrid-architecture/overview) keeps production execution in a customer cloud while the control plane remains managed by Superblocks. | Superblocks documents self-serve usage units and enterprise [contract billing](https://docs.superblocks.com/admin/billing-overview). |
 | [Appsmith](https://docs.appsmith.com/) | Build internal applications, admin panels, forms, and dashboards | Appsmith is centered on visual applications, queries, APIs, and JavaScript rather than autonomous agent execution. | Appsmith documents [granular access control](https://docs.appsmith.com/advanced-concepts/granular-access-control) for applications, workspaces, queries, and other resources. | Appsmith provides [self-hosting](https://docs.appsmith.com/getting-started/setup) and separate Community and Commercial editions. | Appsmith publishes usage-based and enterprise options on its [pricing page](https://www.appsmith.com/pricing). |
 | [n8n](https://n8n.io) | Build event-driven automations and AI workflows across applications | The [AI Agent node](https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.agent) connects models with tools, while workflows handle triggers and application-to-application execution. | [Projects](https://docs.n8n.io/administer/manage-users-and-access/organize-work-in-projects) group workflows and credentials, with access features varying by edition. | n8n can be self-hosted. Its [Sustainable Use License](https://docs.n8n.io/n8n-community-license/community-license/license-faq) is source available rather than an OSI-approved open-source license. | n8n says its [Cloud pricing](https://n8n.io/pricing/) is based on monthly workflow executions, with paid self-hosted editions also available. |
@@ -106,7 +106,7 @@ Sim fits a finance reconciliation helper when the main job is matching records, 
 
 A Sim workflow can ingest records from connected systems, use deterministic logic for exact matches, apply a model where interpretation is useful, store intermediate results in a table, and pause for human input before a sensitive update. This pattern keeps ordinary matches efficient while giving ambiguous transactions a review path.
 
-Application builders such as [Retool](https://docs.retool.com/build/apps/concepts/intro), [Superblocks](https://docs.superblocks.com/getting-started/what-is-superblocks), and [Appsmith](https://docs.appsmith.com/) become more valuable when finance users need a dense reconciliation workbench with extensive filtering, inline editing, and record-by-record navigation. [n8n](https://docs.n8n.io/) is a practical alternative when the process is mostly scheduled data movement and workflow execution.
+Application builders such as [Retool](https://docs.retool.com/build/apps/concepts/intro), [Superblocks](https://docs.superblocks.com/getting-started/what-is-superblocks), and [Appsmith](https://docs.appsmith.com/) become more valuable when finance teams need a dense reconciliation workbench with extensive filtering, inline editing, and record-by-record navigation. [n8n](https://docs.n8n.io/) is a practical alternative when the process is mostly scheduled data movement and workflow execution.
 
 For a dedicated comparison of this job, see [AI agents for invoice processing and finance reconciliation](https://www.sim.ai/library/best-ai-agents-invoice-processing-finance-reconciliation-2026).
 
@@ -114,11 +114,11 @@ For a dedicated comparison of this job, see [AI agents for invoice processing an
 
 Sim fits a product team building internal automations when the team needs agent reasoning, visual workflows, connected tools, reusable data, human review, and multiple deployment surfaces without first building a full application interface.
 
-Product teams should choose based on the interface their users need and where the operational logic should live.
+Product teams should choose based on the interface their teams need and where the operational logic should live.
 
 ### When should a product team choose Sim?
 
-Choose Sim when an agent or workflow is the product's operational core and users can interact through Chat, Slack, tables, forms, or an existing application.
+Choose Sim when an agent or workflow is the product's operational core and teams can interact through Chat, Slack, tables, forms, or an existing application.
 
 Sim fits processes that span several tools, mix model reasoning with deterministic conditions, use company knowledge, and need human review before sensitive actions. Technical teams can [self-host Sim's core](https://docs.sim.ai/platform/self-hosting) and connect local models through Ollama, vLLM, LM Studio, or LiteLLM on that deployment.
 
@@ -126,7 +126,7 @@ Sim fits processes that span several tools, mix model reasoning with determinist
 
 Choose Retool when the internal tool needs a rich custom interface and AI is one feature within that interface.
 
-[Retool Apps](https://docs.retool.com/build/apps/concepts/intro) fit admin panels, case management tools, database editors, and operational applications where users need precise control over records and screen layout. Teams evaluating replacements can read [Retool alternatives for building AI agents](https://www.sim.ai/library/best-retool-alternatives-ai-agents-2026).
+[Retool Apps](https://docs.retool.com/build/apps/concepts/intro) fit admin panels, case management tools, database editors, and operational applications where teams need precise control over records and screen layout. Teams evaluating replacements can read [Retool alternatives for building AI agents](https://www.sim.ai/library/best-retool-alternatives-ai-agents-2026).
 
 ### When should a product team choose Superblocks?
 
@@ -148,7 +148,7 @@ Choose n8n when the internal tool is primarily an event-driven automation. [n8n 
 
 IT, operations, and product teams should compare the user experience, agent execution model, data boundaries, approval design, governance, deployment model, and billing unit before selecting a platform.
 
-1. Define whether users need a full application, a conversational interface, a Slack interaction, or only an automated background process.
+1. Define whether teams need a full application, a conversational interface, a Slack interaction, or only an automated background process.
 
 2. Test whether the agent can call the required systems, return structured data, and combine model decisions with deterministic conditions.
 
@@ -160,7 +160,7 @@ IT, operations, and product teams should compare the user experience, agent exec
 
 6. Decide whether full self-hosting, a hybrid connector, or vendor-hosted deployment meets the organization's security requirements.
 
-7. Model costs using the vendor's actual billing unit, such as users, workflow executions, agent runtime, usage units, or an enterprise contract.
+7. Model costs using the vendor's actual billing unit, such as seats, workflow executions, agent runtime, usage units, or an enterprise contract.
 
 For a broader selection framework, see the [AI workflow automation platform buyer's checklist](https://www.sim.ai/library/ai-workflow-automation-platform-buyers-checklist). For identity and governance requirements, see the [enterprise AI agent platform comparison](https://www.sim.ai/library/best-ai-agent-platforms-for-enterprise-teams-2026).
 
