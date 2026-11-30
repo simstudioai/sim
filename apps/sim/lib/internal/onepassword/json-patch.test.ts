@@ -50,6 +50,15 @@ describe('applyOnePasswordPatch', () => {
     expect(item).toEqual({ fields: [{ id: 'password', value: 'old' }] })
   })
 
+  it('inserts an array add at its index rather than overwriting the element there', () => {
+    const item: Record<string, unknown> = { tags: ['a', 'b'] }
+
+    expect(applyOnePasswordPatch(item, { op: 'add', path: '/tags/0', value: 'first' })).toBe(true)
+    expect(applyOnePasswordPatch(item, { op: 'add', path: '/tags/3', value: 'last' })).toBe(true)
+    expect(applyOnePasswordPatch(item, { op: 'add', path: '/tags/9', value: 'x' })).toBe(false)
+    expect(item.tags).toEqual(['first', 'a', 'b', 'last'])
+  })
+
   it('adds a new key under an existing parent', () => {
     const item: Record<string, unknown> = { fields: [{ id: 'password', value: 'old' }] }
 

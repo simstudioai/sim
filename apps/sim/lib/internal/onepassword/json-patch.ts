@@ -65,8 +65,9 @@ function arrayElementForSegment(target: unknown[], segment: string): unknown {
 
 /**
  * Applies one operation with the Connect API's ID-aware RFC 6902 path semantics, and returns
- * whether it reached its target. As in RFC 6902, `replace` and `remove` need an existing target and
- * `add` an existing parent; a patch naming nothing is refused, never reported as a change.
+ * whether it reached its target. As in RFC 6902, `replace` and `remove` need an existing target,
+ * `add` an existing parent, and `add` into an array inserts; a patch naming nothing is refused,
+ * never reported as a change.
  */
 export function applyOnePasswordPatch(
   item: Record<string, unknown>,
@@ -85,8 +86,13 @@ export function applyOnePasswordPatch(
   }
 
   if (Array.isArray(target)) {
-    if (operation.op === 'add' && lastSegment === '-') {
-      target.push(operation.value)
+    if (operation.op === 'add') {
+      const index =
+        lastSegment === '-' || lastSegment === String(target.length)
+          ? target.length
+          : arrayIndexForSegment(target, lastSegment)
+      if (index === -1) return false
+      target.splice(index, 0, operation.value)
       return true
     }
     const index = arrayIndexForSegment(target, lastSegment)
