@@ -1,6 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { SOURCE_ENTRY_FILE as ENTRY_FILE } from '@sim/workflow-code/limits'
-import { type Command, Option } from 'commander'
+import type { Command } from 'commander'
 import { publishSummary } from '#sim-cli/output/github-actions'
 import { printError } from '#sim-cli/output/io'
 import type { NextStep } from '#sim-cli/output/next-step'
@@ -21,7 +21,6 @@ import {
   liveAgainstDraft,
   liveDeploymentStatus,
 } from '../../runtime/deployment-live'
-import { collectRepeated } from '../../runtime/options'
 import { simInvocation } from '../../runtime/run-next'
 import { searchTasks } from '../search'
 import {
@@ -640,17 +639,22 @@ async function checkedWriteOptions(options: SourceWriteOptions): Promise<SourceW
   return { ...options, runs: await readRuns(options.run) }
 }
 
-/** `--run [input]` and `--deploy` on a write: test the saved draft, then deploy it. */
+/**
+ * `--run [input]`, repeatable, and `--deploy` on a write: test the saved draft, then deploy it.
+ * Each `--run` is kept as typed, a bare one as `''` (commander alone would turn it into `true`
+ * and drop the values before it).
+ */
 function runAndDeployOptions(command: Command): Command {
+  const runs: string[] = []
   return command
-    .addOption(
-      new Option(
-        '--run [input]',
-        "After the write is saved, dry-run the draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it): a run that does not complete exits 1 and deploys nothing. With several triggers (an API and a webhook), name the one to enter through by its const: --run 'shopWebhook={…}' (--run shopWebhook alone: no input). Repeat --run to test more inputs or triggers: every run is made and reported, and --deploy needs all to complete. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in sideEffects.unchecked, so --run --deploy in CI sends those"
-      )
-        .preset('')
-        .argParser(collectRepeated)
+    .option(
+      '--run [input]',
+      "After the write is saved, dry-run the draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it): a run that does not complete exits 1 and deploys nothing. With several triggers (an API and a webhook), name the one to enter through by its const: --run 'shopWebhook={…}' (--run shopWebhook alone: no input). Repeat --run to test more inputs or triggers: every run is made and reported, and --deploy needs all to complete. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in sideEffects.unchecked, so --run --deploy in CI sends those"
     )
+    .on('option:run', (value: string | null) => {
+      runs.push(value ?? '')
+      command.setOptionValue('run', [...runs])
+    })
     .option(
       '--deploy',
       'After the write is saved (and a --run completed), deploy the workflow (as `sim workflows deploy <workflowId>` does)'
