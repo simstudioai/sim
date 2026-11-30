@@ -566,12 +566,12 @@ describe('the usage limit card', () => {
   })
 })
 
-describe('a Team upgrade during a Pro trial', () => {
-  it('is refused while the personal Pro plan is still trialing', async () => {
+describe('a personal checkout during a Pro trial', () => {
+  it('is refused while the personal Pro plan is still trialing, so the trial cap never restarts', async () => {
     const userId = await createUser()
     await addSubscription(userId, { status: 'trialing', trialStart: new Date() })
 
-    await expect(assertPersonalCheckoutAllowed(userId, 'team_8000')).rejects.toMatchObject({
+    await expect(assertPersonalCheckoutAllowed(userId)).rejects.toMatchObject({
       status: 'CONFLICT',
     })
   })
@@ -580,6 +580,6 @@ describe('a Team upgrade during a Pro trial', () => {
     const userId = await createUser()
     await addSubscription(userId, { status: 'active' })
 
-    await expect(assertPersonalCheckoutAllowed(userId, 'team_8000')).resolves.toBeUndefined()
+    await expect(assertPersonalCheckoutAllowed(userId)).resolves.toBeUndefined()
   })
 })

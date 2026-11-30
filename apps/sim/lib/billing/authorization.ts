@@ -118,20 +118,26 @@ export function assertSelfServeCheckoutRequest(body: {
   }
 }
 
-/** Refuse an organization-plan upgrade while the account's own Pro plan is still in its free trial. */
-async function assertNoPersonalTrial(userId: string): Promise<void> {
+/**
+ * Refuse any plan change while the account's own Pro plan is in its free trial. A trial's allowance
+ * is a fixed cap counted per billing period, and a price change restarts Stripe's period, so a
+ * change during the trial would start the cap over. A Team upgrade would also keep the trial,
+ * running the team free without the trial's cap.
+ */
+export async function assertNoPersonalTrial(userId: string): Promise<void> {
   const trialing = await db
     .select({ plan: subscription.plan })
     .from(subscription)
     .where(and(eq(subscription.referenceId, userId), eq(subscription.status, 'trialing')))
   if (!trialing.some((row) => isPro(row.plan))) return
 
-  logger.warn('Blocking team upgrade - personal plan is in its free trial', { userId })
-  throw new APIError('CONFLICT', {
-    message:
-      'Your Pro free trial has to end before you can move to a Team plan. End it from Settings > Billing (restore it first if you canceled it), or wait for it to end, then upgrade.',
-  })
+  logger.warn('Blocking plan change - personal plan is in its free trial', { userId })
+  throw new APIError('CONFLICT', { message: TRIAL_PLAN_CHANGE_MESSAGE })
 }
+
+/** Why a plan change is refused during a free trial, and how to get past it. */
+export const TRIAL_PLAN_CHANGE_MESSAGE =
+  'Your plan can change once your Pro free trial ends. End the trial from Settings > Billing (restore it first if you canceled it), or wait for it to end, then change your plan.'
 
 /**
  * Classify a `/subscription/upgrade` request as a personal checkout using
@@ -161,9 +167,8 @@ export function isPersonalCheckoutRequest(
  *
  * Blocks an account AWS Marketplace bills, a bound, incomplete Stripe
  * subscription, a member already covered by an entitled organization
- * subscription, and a Team upgrade of a Pro free trial: Stripe keeps the trial
- * across the price change, so the team would run free without the trial's
- * capped allowance. Throws {@link APIError} with a user-facing message; the
+ * subscription, and any plan change during a Pro free trial
+ * ({@link assertNoPersonalTrial}). Throws {@link APIError} with a user-facing message; the
  * checkout UI surfaces it as-is.
  *
  * Called from the Better Auth `hooks.before` middleware, NOT from
@@ -174,12 +179,10 @@ export function isPersonalCheckoutRequest(
  * Fails closed: when coverage cannot be determined, the checkout is
  * rejected rather than risking a duplicate subscription.
  */
-export async function assertPersonalCheckoutAllowed(userId: string, plan?: unknown): Promise<void> {
+export async function assertPersonalCheckoutAllowed(userId: string): Promise<void> {
   await assertNotBilledThroughMarketplace(userId)
   await assertNoBoundIncompleteSubscription(userId)
-  if (isOrgPlan(normalizeCheckoutPlan(plan))) {
-    await assertNoPersonalTrial(userId)
-  }
+  await assertNoPersonalTrial(userId)
 
   const coverage = await getOrganizationCoverageForMember(userId)
 
