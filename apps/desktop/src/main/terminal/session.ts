@@ -838,12 +838,19 @@ export class TerminalSession {
     // Text is attributed in stream order, so a command keeps only the output between its own
     // start and end markers even when they share this chunk with the output.
     let from = 0
+    let enteredFullScreen = false
     markers.forEach((marker, index) => {
-      this.captureCommandOutput(text.slice(from, offsets[index]))
+      enteredFullScreen =
+        this.captureCommandOutput(text.slice(from, offsets[index])) || enteredFullScreen
       from = offsets[index]
       this.applyMarker(marker)
     })
-    this.captureCommandOutput(text.slice(from))
+    enteredFullScreen = this.captureCommandOutput(text.slice(from)) || enteredFullScreen
+    // Judged once the whole read is applied: a program that opened and closed the alternate
+    // screen and finished within it already has its result, and one that left it is not holding it.
+    if (enteredFullScreen && this.pendingCommand?.capturing && this.altScreen) {
+      this.resolveInteractiveCommand()
+    }
 
     if (text) {
       this.pendingOutput += text
@@ -851,13 +858,12 @@ export class TerminalSession {
     }
   }
 
-  private captureCommandOutput(text: string): void {
-    if (!text || !this.pendingCommand?.capturing) return
+  /** Adds text to the running command's output; true when it entered the alternate screen. */
+  private captureCommandOutput(text: string): boolean {
+    if (!text || !this.pendingCommand?.capturing) return false
     this.pendingCommand.lastActivityAt = Date.now()
     this.captureOutput(this.pendingCommand, text)
-    if (text.includes(ALT_SCREEN_ENTER)) {
-      this.resolveInteractiveCommand()
-    }
+    return text.includes(ALT_SCREEN_ENTER)
   }
 
   private applyMarker(
