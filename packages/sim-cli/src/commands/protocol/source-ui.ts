@@ -253,7 +253,7 @@ function withCliHint(diagnostic: Diagnostic): Diagnostic {
   if (param === undefined) return diagnostic
   return {
     ...diagnostic,
-    hint: `Store the value as a secret, never in the file: \`printf %s '<value>' | sim secrets set NAME --scope workspace --value @-\`, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
+    hint: `Store the value as a secret, never in the file: \`sim secrets set NAME --scope workspace --value @-\` with the value piped from a file or variable, never typed into the command, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
   }
 }
 

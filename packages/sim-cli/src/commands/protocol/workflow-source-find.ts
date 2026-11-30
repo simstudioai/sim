@@ -245,8 +245,9 @@ function statementText(index: SourceIndex, span: SourceSpan): string {
 /** A function file's text when it is short enough to print beside its block, else `null`. */
 function shortCodeText(index: SourceIndex, codeFile: string | null): string | null {
   const lines = codeFile ? index.linesOf(codeFile) : null
-  if (!lines || lines.lines.length > MAX_CODE_LINES) return null
-  return lines.text
+  if (!lines) return null
+  const count = lines.lines.length - (lines.lines.at(-1) === '' ? 1 : 0)
+  return count > MAX_CODE_LINES ? null : lines.text
 }
 
 function describeBlock(

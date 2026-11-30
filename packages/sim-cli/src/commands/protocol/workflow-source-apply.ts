@@ -303,7 +303,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
     report(data)
     return
   }
-  let runs: NamedTestRun[] = []
+  const runs: NamedTestRun[] = []
   /** Runs a step after the stored write; a failure prints the write's result first: it stands. */
   const afterWrite = async <T>(step: () => Promise<T>): Promise<T> => {
     try {
@@ -322,9 +322,9 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
         workspaceId: args.workspaceId,
         lock: data.lock,
         runs: requests,
+        onRun: (run) => runs.push(run),
       })
     )
-    runs = outcomes.map((outcome) => outcome.run)
     const failed = outcomes.filter((outcome) => outcome.failure !== undefined)
     if (failed.length > 0) {
       const refused = failed.some((outcome) => outcome.refused)

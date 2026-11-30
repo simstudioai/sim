@@ -28,8 +28,12 @@ export interface RunOutcome extends DraftTest {
   next: string
 }
 
-/** A trigger named before `=`: a const or block key, never a JSON literal or `@file`. */
-const NAMED_RUN = /^([A-Za-z_$][\w$-]*)(?:=([\s\S]*))?$/
+/**
+ * A trigger named before `=`: a const, block key or block id (a UUID), never a JSON literal or
+ * `@file`.
+ */
+const NAMED_RUN =
+  /^([A-Za-z_$][\w$-]*|[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})(?:=([\s\S]*))?$/i
 
 /** The JSON literals a bare word can be, which name no trigger. */
 const JSON_WORDS: ReadonlySet<string> = new Set(['true', 'false', 'null'])
@@ -95,10 +99,14 @@ function triggerId(blocks: readonly LockBlock[], name: string): string {
   return match?.id ?? name
 }
 
-/** The consts of the triggers a refusal lists by id, in its order. */
-function listedTriggers(message: string, blocks: readonly LockBlock[]): string[] {
+/** The consts of the triggers a refusal lists by id, in its order, but the block `refusedId`. */
+function listedTriggers(
+  message: string,
+  blocks: readonly LockBlock[],
+  refusedId: string | undefined
+): string[] {
   return blocks
-    .filter((block) => message.includes(block.id))
+    .filter((block) => block.id !== refusedId && message.includes(block.id))
     .sort((a, b) => message.indexOf(a.id) - message.indexOf(b.id))
     .map((block) => block.ident)
 }
@@ -106,14 +114,15 @@ function listedTriggers(message: string, blocks: readonly LockBlock[]): string[]
 /**
  * A refused run's failure in `--run` terms: the server names triggers by id and asks for
  * `run.entry.blockId`, which a `--run` writes as `<const>=<input>`. Returns the failure and the
- * `--run` value a next command repeats (the first listed trigger, when the run named none).
+ * `--run` value a next command repeats: its input through the first listed trigger.
  */
 function triggerRefusal(
   request: RunRequest,
   message: string,
-  blocks: readonly LockBlock[]
+  blocks: readonly LockBlock[],
+  refusedId: string | undefined
 ): { failure: string; next: string } | undefined {
-  const triggers = listedTriggers(message, blocks)
+  const triggers = listedTriggers(message, blocks, refusedId)
   if (triggers.length === 0) return undefined
   if (request.trigger === undefined && SEVERAL_TRIGGERS.test(message)) {
     const [first, ...others] = triggers
@@ -126,7 +135,7 @@ function triggerRefusal(
   if (request.trigger !== undefined && NOT_A_TRIGGER.test(message)) {
     return {
       failure: `${request.trigger} is not a trigger of this workflow; name one of ${triggers.join(', ')} before = in --run`,
-      next: request.raw,
+      next: `${triggers[0]}${request.raw.slice(request.trigger.length)}`,
     }
   }
   return undefined
@@ -135,7 +144,8 @@ function triggerRefusal(
 /**
  * Runs each `--run` in turn against the saved draft of `workflowId`, through the trigger it names
  * (found in the saved `lock`, so a trigger the write just added is found too). Every run is made,
- * whatever an earlier one did, so one apply reports both a happy and a failure path.
+ * whatever an earlier one did, so one apply reports both a happy and a failure path. `onRun`
+ * gets each run as it ends, so a later run that cannot be sent still leaves the earlier reported.
  */
 export async function runTests(
   client: OperationClient<'executeWorkflow'>,
@@ -145,33 +155,35 @@ export async function runTests(
     workspaceId: string
     lock: unknown
     runs: readonly RunRequest[]
+    onRun: (run: NamedTestRun) => void
   }
 ): Promise<RunOutcome[]> {
   const blocks = lockBlocks(args.lock)
   const outcomes: RunOutcome[] = []
   for (const request of args.runs) {
+    const entryId = request.trigger === undefined ? undefined : triggerId(blocks, request.trigger)
     const test = await testRunDraft(
       client,
       args.dir,
       args.workflowId,
       request.input,
       args.workspaceId,
-      request.trigger === undefined ? undefined : triggerId(blocks, request.trigger)
+      entryId
     )
     const named = request.trigger === undefined ? {} : { trigger: request.trigger }
     const refusal = test.refused
-      ? triggerRefusal(request, String(test.run.error), blocks)
+      ? triggerRefusal(request, String(test.run.error), blocks, entryId)
       : undefined
-    outcomes.push(
-      refusal
-        ? {
-            ...test,
-            run: { ...named, ...test.run, error: refusal.failure },
-            failure: `the server refused it before it started: ${refusal.failure}`,
-            next: refusal.next,
-          }
-        : { ...test, run: { ...named, ...test.run }, next: request.raw }
-    )
+    const outcome: RunOutcome = refusal
+      ? {
+          ...test,
+          run: { ...named, ...test.run, error: refusal.failure },
+          failure: `the server refused it before it started: ${refusal.failure}`,
+          next: refusal.next,
+        }
+      : { ...test, run: { ...named, ...test.run }, next: request.raw }
+    outcomes.push(outcome)
+    args.onRun(outcome.run)
   }
   return outcomes
 }
