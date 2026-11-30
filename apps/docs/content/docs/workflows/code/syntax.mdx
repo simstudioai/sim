@@ -226,7 +226,7 @@ In a JavaScript file, `$ref.block.path` reads another block's output and `$env.N
 - A condition's params object lists its rows in order, each a string or template. Write `else: true` last for the empty else. Two or more rows must end with `else` (`E_BRANCH_ELSE_LAST`).
 - A router's rows are `routes: { key: text }`.
 - A branch key is unique (`E_DUPLICATE_BRANCH_KEY`) and may not be an output name, `to` or `onError` (`E_BRANCH_KEY_COLLIDES`).
-- A branch that no edge leaves ends the run on that path; `check` reports it as `W_BRANCH_UNWIRED`.
+- A branch that no edge leaves ends the run on that path, and the run completes; `check` reports it as the warning `W_BRANCH_UNWIRED`, so an `else` that should do nothing needs no block.
 
 ## Loops and parallel blocks
 

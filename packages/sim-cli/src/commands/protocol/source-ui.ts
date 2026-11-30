@@ -239,11 +239,29 @@ function findingAnnotation(diagnostic: Diagnostic, dir: string | undefined): str
  */
 const QUIET_INFO_CODES: ReadonlySet<Diagnostic['code']> = new Set(['I_MAT_NEEDS_LAYOUT'])
 
+/** The compiler's message on a password field holding a literal: `<param> holds a literal secret …`. */
+const LITERAL_PASSWORD = /^(\S+) holds a literal secret instead of an env reference/
+
+/**
+ * A finding with the CLI's own next step in its hint: a literal secret in a password field (a
+ * webhook token, an API key) names the commands that store it and the reference that reads it,
+ * so the fix is one command and one edit, not a lookup.
+ */
+function withCliHint(diagnostic: Diagnostic): Diagnostic {
+  if (diagnostic.code !== 'W_LITERAL_SECRET') return diagnostic
+  const param = LITERAL_PASSWORD.exec(diagnostic.message)?.[1]
+  if (param === undefined) return diagnostic
+  return {
+    ...diagnostic,
+    hint: `Store the value as a secret, never in the file: \`printf %s '<value>' | sim secrets set NAME --scope workspace --value @-\`, then write ${param}: env.NAME (import env from '@sim/workflow-sdk'). A check passes a name set since the get; the apply checks it against the workspace.`,
+  }
+}
+
 /**
  * The {@link FindingsOutput} of `format`; `verbose` keeps info findings in a machine result, and
  * the {@link QUIET_INFO_CODES} in a display one. In a GitHub Actions step every error and warning
  * is also annotated at its file under the source directory `dir`, whatever the format. It is
- * the CLI's output edge, where each finding's message and hint are cut (`boundFindingText`): a
+ * the CLI's output edge, where a finding gets the CLI's hint (`withCliHint`) and each message and hint is cut (`boundFindingText`): a
  * finding an offline check made is as long as its source made it until here.
  */
 export function findingsOutput(
@@ -262,14 +280,14 @@ export function findingsOutput(
             (verbose || !QUIET_INFO_CODES.has(diagnostic.code)) &&
             fresh(printed, findingKey(diagnostic))
         )
-        .map((diagnostic) => boundFindingText(diagnostic))
+        .map((diagnostic) => boundFindingText(withCliHint(diagnostic)))
       if (!machine) printDiagnostics(unseen)
       printAnnotations(unseen.flatMap((diagnostic) => findingAnnotation(diagnostic, dir)))
     },
     result: (diagnostics) =>
       resultDiagnostics(
         format,
-        diagnostics.map((diagnostic) => boundFindingText(diagnostic)),
+        diagnostics.map((diagnostic) => boundFindingText(withCliHint(diagnostic))),
         verbose
       ),
   }

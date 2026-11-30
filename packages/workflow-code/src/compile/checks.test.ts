@@ -496,7 +496,9 @@ describe('unwired branches', () => {
     expect(unwired?.message).toBe(
       'Route has no edge from its else branch, so a run that takes it ends there.'
     )
-    expect(unwired?.hint).toBe('Wire it: route.else.to(...).')
+    expect(unwired?.hint).toBe(
+      'If that path should do nothing, leave it unwired (no block needed); else wire it: route.else.to(...).'
+    )
   })
 
   it('stays quiet when every branch is wired', () => {

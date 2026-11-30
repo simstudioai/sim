@@ -559,3 +559,33 @@ export async function withStaleTableHints(
     }
   })
 }
+
+/**
+ * tsc's error on an `env.NAME` the generated `WorkspaceEnv` lacks, with no close name to suggest
+ * (a near miss is TS2551, "Did you mean", and stays an error: likely a typo).
+ */
+const UNTYPED_ENV_NAME =
+  /^TS2339: Property '([^']+)' does not exist on type '\{ readonly [^']*: EnvRef;[^']*\}'\.?$/
+
+/**
+ * Downgrades a type error on an env name the types the last get wrote lack to the warning the
+ * server gives an unknown env name (`W_ENV_UNKNOWN`), naming the refresh: a secret set since
+ * (`sim secrets set`) is missing from those types until a command that reads the server
+ * (`source status`) rewrites them, and a check makes no request. The apply checks the name against
+ * the server's env either way, so a check never fails on what it cannot know is stale.
+ */
+export function withStaleEnvTypes(findings: Diagnostic[], dir: string): Diagnostic[] {
+  const refresh = `sim workflows source status --dir ${shellWord(dir)}`
+  return findings.map((finding) => {
+    const untyped = finding.code === 'E_TYPE' ? UNTYPED_ENV_NAME.exec(finding.message) : null
+    if (!untyped) return finding
+    const name = untyped[1]
+    return {
+      ...finding,
+      code: 'W_ENV_UNKNOWN',
+      severity: 'warning',
+      message: `env.${name} is not among the env names the types the last get wrote hold.`,
+      hint: `If it was set since (sim secrets set), the apply finds it; \`${refresh}\` refreshes the types. Otherwise set it: sim secrets set ${name} --scope workspace.`,
+    }
+  })
+}

@@ -508,14 +508,16 @@ function testRunResult(record: Record<string, unknown>): TestRun {
 
 /**
  * The run record of `sim workflows run <workflowId> --dry --input <input>`: the saved draft run
- * with its writes stubbed, waited for. `input` is read as `--input` reads it (JSON, or `@file`).
- * A failed run is returned, not thrown: the caller decides what it stops.
+ * with its writes stubbed, waited for, entering through the trigger block `triggerBlockId` when
+ * given (`--trigger`). `input` is read as `--input` reads it (JSON, or `@file`). A failed run is
+ * returned, not thrown: the caller decides what it stops.
  */
 async function dryRunDraft(
   client: OperationClient<'executeWorkflow'>,
   workflowId: string,
   input: string | undefined,
-  workspaceId: string | null
+  workspaceId: string | null,
+  triggerBlockId: string | undefined
 ): Promise<Record<string, unknown>> {
   const commandSpec = CLI_CONTRACT.executeWorkflow ?? {}
   try {
@@ -524,7 +526,11 @@ async function dryRunDraft(
       workflowId,
       input === undefined ? {} : { input },
       workspaceId,
-      { source: 'draft', dry: true }
+      {
+        source: 'draft',
+        dry: true,
+        ...(triggerBlockId ? { entry: { type: 'trigger', blockId: triggerBlockId } } : {}),
+      }
     )
     // A dry run is never detached (it cannot take --wait-timeout); a server that did is reported.
     if ('detachedRunId' in result) {
@@ -569,20 +575,23 @@ export interface DraftTest {
 }
 
 /**
- * Dry-runs the saved draft of `workflowId` with `input` and, when the run does not complete, maps
- * its failure to a line of `sourceDir` and says why. A run the server refuses (a 400: an input the
- * trigger's fields do not match) is a test that failed before it started, not an error of the write.
+ * Dry-runs the saved draft of `workflowId` with `input`, through the trigger block
+ * `triggerBlockId` when given, and, when the run does not complete, maps its failure to a line of
+ * `sourceDir` and says why. A run the server refuses (a 400: an input the trigger's fields do not
+ * match, or no trigger named where the workflow has several) is a test that failed before it
+ * started, not an error of the write.
  */
 export async function testRunDraft(
   client: OperationClient<'executeWorkflow'>,
   sourceDir: string,
   workflowId: string,
   input: string | undefined,
-  workspaceId: string | null
+  workspaceId: string | null,
+  triggerBlockId?: string
 ): Promise<DraftTest> {
   let record: Record<string, unknown>
   try {
-    record = await dryRunDraft(client, workflowId, input, workspaceId)
+    record = await dryRunDraft(client, workflowId, input, workspaceId, triggerBlockId)
   } catch (error) {
     if (!(error instanceof SimApiError) || error.status !== 400) throw error
     return {

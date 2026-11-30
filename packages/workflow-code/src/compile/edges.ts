@@ -284,9 +284,11 @@ export class EdgeCollector {
   }
 
   /**
-   * Reports each condition or router branch row no edge leaves: a run that takes it ends there,
-   * which a source author rarely means. A branch the stored workflow holds unwired on the same
-   * block stays quiet, so a canvas-built workflow keeps compiling without new warnings.
+   * Reports each condition or router branch row no edge leaves: a run that takes it ends there
+   * and completes (the executor treats the chosen branch as a dead end), which is right for an
+   * `else` that should do nothing but a slip for a branch meant to act. A branch the stored
+   * workflow holds unwired on the same block stays quiet, so a canvas-built workflow keeps
+   * compiling without new warnings.
    */
   reportUnwiredBranches(stored: CanonicalWorkflow | undefined): void {
     const wiredIn = (edges: readonly CanonicalEdge[]) =>
@@ -310,7 +312,10 @@ export class EdgeCollector {
           'W_BRANCH_UNWIRED',
           `${decl.name} has no edge from its ${branch} branch, so a run that takes it ends there.`,
           rangeOf(this.ctx, decl.anchorNode),
-          { hint: `Wire it: ${decl.ident ?? 'block'}.${branch}.to(...).`, blockKey: key }
+          {
+            hint: `If that path should do nothing, leave it unwired (no block needed); else wire it: ${decl.ident ?? 'block'}.${branch}.to(...).`,
+            blockKey: key,
+          }
         )
       }
     }
