@@ -239,7 +239,7 @@ function findingAnnotation(diagnostic: Diagnostic, dir: string | undefined): str
  */
 const QUIET_INFO_CODES: ReadonlySet<Diagnostic['code']> = new Set(['I_MAT_NEEDS_LAYOUT'])
 
-/** The compiler's message on a password field holding a literal: `<param> holds a literal secret …`. */
+/** The compiler's message on a password field holding a literal secret, naming the param. */
 const LITERAL_PASSWORD = /^(\S+) holds a literal secret instead of an env reference/
 
 /**
@@ -261,8 +261,9 @@ function withCliHint(diagnostic: Diagnostic): Diagnostic {
  * The {@link FindingsOutput} of `format`; `verbose` keeps info findings in a machine result, and
  * the {@link QUIET_INFO_CODES} in a display one. In a GitHub Actions step every error and warning
  * is also annotated at its file under the source directory `dir`, whatever the format. It is
- * the CLI's output edge, where a finding gets the CLI's hint (`withCliHint`) and each message and hint is cut (`boundFindingText`): a
- * finding an offline check made is as long as its source made it until here.
+ * the CLI's output edge, where a finding gets the CLI's hint (`withCliHint`) and each message
+ * and hint is cut (`boundFindingText`): a finding an offline check made is as long as its source
+ * made it until here.
  */
 export function findingsOutput(
   format: OutputFormat,

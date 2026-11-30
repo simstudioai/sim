@@ -196,7 +196,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
    * an apply's own command; a create's is an apply of the workflow it created, whose name a
    * second create finds taken.
    */
-  savedCommand: (run: readonly string[] | undefined) => string
+  savedCommand: (run: string[] | undefined) => string
 }): Promise<void> {
   const { options, creating } = args
   assertSendableCodeFiles(args.body.files)
@@ -725,8 +725,7 @@ export function attachWorkflowSourceApply(source: Command): void {
             creating: false,
             question: `Apply these changes to workflow ${workflowId}?`,
             command: applyCommand(options, sim),
-            savedCommand: (run) =>
-              applyCommand({ ...options, run: run ? [...run] : undefined }, sim),
+            savedCommand: (run) => applyCommand({ ...options, run }, sim),
             output: profile.output,
             client,
             workspaceId: base.workspaceId,
@@ -854,8 +853,7 @@ export function attachWorkflowSourceCreate(source: Command): void {
               creating: true,
               question: 'Create this workflow?',
               command: createLine(workspaceId),
-              savedCommand: (run) =>
-                applyCommand({ ...options, run: run ? [...run] : undefined }, sim),
+              savedCommand: (run) => applyCommand({ ...options, run }, sim),
               output: profile.output,
               client,
               operation: 'createWorkflowFromSource',

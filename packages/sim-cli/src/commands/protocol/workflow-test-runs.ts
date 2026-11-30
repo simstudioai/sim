@@ -74,15 +74,21 @@ export function runFlags(values: readonly string[] | undefined): string {
     .join('')
 }
 
-/** Each block of the saved lock by the names a `--run` may give it: its const, key and id. */
-function lockTriggers(lock: unknown): Array<{ id: string; ident: string; key: string }> {
+/** A block of the saved lock by the names a `--run` may give it: its const, key and id. */
+interface LockBlock {
+  id: string
+  ident: string
+  key: string
+}
+
+/** Each block of the saved lock by the names a `--run` may give it. */
+function lockBlocks(lock: unknown): LockBlock[] {
   const blocks = parseWorkflowLock(lock).lock?.blocks ?? {}
   return Object.entries(blocks).map(([key, block]) => ({ id: block.id, ident: block.ident, key }))
 }
 
 /** The id of the block `name` is in the saved lock, or `name` itself for the server to judge. */
-function triggerId(lock: unknown, name: string): string {
-  const blocks = lockTriggers(lock)
+function triggerId(blocks: readonly LockBlock[], name: string): string {
   const match =
     blocks.find((block) => block.ident === name) ??
     blocks.find((block) => block.key === name || block.id === name)
@@ -90,8 +96,8 @@ function triggerId(lock: unknown, name: string): string {
 }
 
 /** The consts of the triggers a refusal lists by id, in its order. */
-function listedTriggers(message: string, lock: unknown): string[] {
-  return lockTriggers(lock)
+function listedTriggers(message: string, blocks: readonly LockBlock[]): string[] {
+  return blocks
     .filter((block) => message.includes(block.id))
     .sort((a, b) => message.indexOf(a.id) - message.indexOf(b.id))
     .map((block) => block.ident)
@@ -105,9 +111,9 @@ function listedTriggers(message: string, lock: unknown): string[] {
 function triggerRefusal(
   request: RunRequest,
   message: string,
-  lock: unknown
+  blocks: readonly LockBlock[]
 ): { failure: string; next: string } | undefined {
-  const triggers = listedTriggers(message, lock)
+  const triggers = listedTriggers(message, blocks)
   if (triggers.length === 0) return undefined
   if (request.trigger === undefined && SEVERAL_TRIGGERS.test(message)) {
     const [first, ...others] = triggers
@@ -141,6 +147,7 @@ export async function runTests(
     runs: readonly RunRequest[]
   }
 ): Promise<RunOutcome[]> {
+  const blocks = lockBlocks(args.lock)
   const outcomes: RunOutcome[] = []
   for (const request of args.runs) {
     const test = await testRunDraft(
@@ -149,11 +156,11 @@ export async function runTests(
       args.workflowId,
       request.input,
       args.workspaceId,
-      request.trigger === undefined ? undefined : triggerId(args.lock, request.trigger)
+      request.trigger === undefined ? undefined : triggerId(blocks, request.trigger)
     )
     const named = request.trigger === undefined ? {} : { trigger: request.trigger }
     const refusal = test.refused
-      ? triggerRefusal(request, String(test.run.error), args.lock)
+      ? triggerRefusal(request, String(test.run.error), blocks)
       : undefined
     outcomes.push(
       refusal

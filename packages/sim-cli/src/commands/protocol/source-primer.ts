@@ -62,7 +62,7 @@ function sharedRules(extra: { renames?: string; patterns?: string; debug?: strin
 ${PATTERNS_HEADING} (\`.sim/examples/\`, indexed atop \`cookbook.ts\`; any builder: \`${PARAMS_COMMAND} <builder>\`):
   - Condition: keys test in order, first true wins, \`else: true\` last; wire \`route.high.to(alert)\`.
   - Loop: \`const each = loop.forEach('Each Order', { collection: recent.rows }, (p) => {\`; inside, \`p.currentItem.data.orderId\` and \`p.index\`; after, \`each.results\`.
-  - Failure: \`shape.onError(invalid)\`; \`invalid\` reads \`shape.error\` (an \`api\` block's too); only a Function also has \`.errorMessage\` (message only).
+  - Failure: \`lookup.onError(failed)\`; \`failed\` reads its message as \`lookup.error\` (any block; a Function's adds the line: \`.errorMessage\` doesn't).
   - Retry: an \`api\` block resends with \`retries: 3\`, \`retryDelayMs: 500\`; any block's Retry on fail: 3rd argument, \`{ retry: { enabled: true, maxTries: 3, waitBetweenTriesMs: 2000 } }\`.
   - Child: \`const enrich = runWorkflow('Enrich Lead', {\` with \`workflowId: childWorkflow('enrich-lead')\`, \`inputMapping: { email: start.email }\`; read \`enrich.result.data.<field>\`.
   - Tables: \`table.queryRows\` outputs \`rows\` (\`recent.rows[0].data.status\`), not \`row\`; \`table.upsertRow\` takes \`conflictColumn: 'orderId'\`.
@@ -210,14 +210,36 @@ function builderSnippets(catalog: BlockCatalog, sources: Iterable<string>): stri
   return `## Builders this source uses\n\n${snippets.join('\n')}\n${rest}`
 }
 
-/** The `surface` primer with the snippets of the builders `sources` call. */
+/**
+ * A workflow source at least this many lines long gets {@link longSourceNote}: past a few hundred
+ * lines, an agent spends turns searching it for the blocks a change names.
+ */
+const LONG_SOURCE_LINES = 300
+
+/**
+ * The note on reading a long workflow source by block: one `find` naming every block a change
+ * touches prints their lines, function files, wiring and readers, where rounds of grep and sed
+ * would. Empty for a workspace (its primer names `find`) or a short source.
+ */
+function longSourceNote(kind: PrimerKind, sources: readonly string[]): string {
+  if (kind !== 'workflow') return ''
+  const lines = Math.max(0, ...sources.map((text) => text.split('\n').length))
+  if (lines < LONG_SOURCE_LINES) return ''
+  return `## A long source
+
+\`${SOURCE_ENTRY_FILE}\` has ${lines} lines: read only the blocks a change touches. Name them all in one call (a part of a name matches every block with it): \`sim workflows source find '<Block>' '<Block>' --dir .\` prints each block's lines, function file, wiring and readers, each as file:line.
+`
+}
+
+/** The `surface` primer, a long source's note, then the snippets of the builders `sources` call. */
 export function primerFor(
   kind: PrimerKind,
   surface: PrimerSurface,
   catalog: BlockCatalog,
   sources: Iterable<string>
 ): string {
-  const primer = sourcePrimer(kind, surface)
-  const snippets = builderSnippets(catalog, sources)
-  return snippets ? `${primer}\n${snippets}` : primer
+  const texts = [...sources]
+  return [sourcePrimer(kind, surface), longSourceNote(kind, texts), builderSnippets(catalog, texts)]
+    .filter((part) => part !== '')
+    .join('\n')
 }

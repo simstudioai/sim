@@ -163,6 +163,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  process.exitCode = undefined
   rmSync(rootDir, { recursive: true, force: true })
 })
 
@@ -335,6 +336,20 @@ describe('sim workflows source get --dir', () => {
     const agents = readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')
     expect(agents).toContain('- `gmail.sendEmail` (Gmail: Send Email)')
     expect(agents).not.toContain('`slack.sendMessage`')
+  })
+
+  it('tells the guide of a long source to read the blocks a change names with one find, and a short one nothing', async () => {
+    const block = (at: number) => `const step${at} = fn('Step ${at}', {})\n`
+    const long = `// @sim-sdk 1\n${Array.from({ length: 400 }, (_, at) => block(at)).join('')}`
+    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': long }) })
+    await get('--dir', outDir)
+    expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).toMatch(
+      /`sim workflows source find '<Block>' '<Block>' --dir \.`/
+    )
+
+    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': `// @sim-sdk 1\n${block(1)}` }) })
+    await get('--dir', outDir, '--force')
+    expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).not.toContain('source find')
   })
 
   it("names the primer's edit loop: the test run and deploy for a coding agent, the apply alone in Mothership", async () => {
