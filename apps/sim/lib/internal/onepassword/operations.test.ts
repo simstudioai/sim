@@ -87,6 +87,31 @@ describe('1Password operations', () => {
     expect(put).toHaveBeenCalledOnce()
   })
 
+  it('refuses a patch naming a field the item does not have, without saving', async () => {
+    const put = vi.fn()
+    clientMocks.createOnePasswordClient.mockResolvedValue({
+      items: {
+        get: vi
+          .fn()
+          .mockResolvedValue({ id: 'item-1', fields: [{ id: 'password', value: 'old' }] }),
+        put,
+      },
+    })
+
+    await expect(
+      executeOnePasswordUpdateItem(
+        {
+          ...SERVICE_CREDENTIALS,
+          vaultId: 'vault-1',
+          itemId: 'item-1',
+          operations: '[{"op":"replace","path":"/fields/missing-id/value","value":"new"}]',
+        },
+        {}
+      )
+    ).rejects.toMatchObject<Partial<OnePasswordOperationError>>({ status: 400 })
+    expect(put).not.toHaveBeenCalled()
+  })
+
   it('bounds SDK file reads before and after materialization', async () => {
     const read = vi.fn().mockResolvedValue(new Uint8Array(6))
     clientMocks.createOnePasswordClient.mockResolvedValue({

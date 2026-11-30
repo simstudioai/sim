@@ -22,10 +22,10 @@ export const MAX_PATCH_PATH_DEPTH = 16
 const PATCH_OPS = new Set<unknown>(['add', 'remove', 'replace'])
 
 /**
- * Whether every operation is one 1Password accepts and its path names a field of the item's own
- * data, within the size bounds. Patches are applied to a plain object in this process, so a path
- * through `__proto__` would write onto every object here, and a path naming nothing would report
- * success for a patch that changed nothing.
+ * Whether every operation is one 1Password accepts and its path is a non-empty path of safe keys,
+ * within the size bounds. Patches are applied to a plain object in this process, so a path through
+ * `__proto__` would write onto every object here. Whether a path reaches a field of the item is
+ * known only once applied ({@link applyOnePasswordPatch}).
  */
 export function isSafeOnePasswordPatch(operations: unknown): operations is JsonPatchOperation[] {
   return (
@@ -63,57 +63,43 @@ function arrayElementForSegment(target: unknown[], segment: string): unknown {
   return index === -1 ? undefined : target[index]
 }
 
-/** Applies the Connect API's ID-aware RFC6902 path semantics. */
+/**
+ * Applies one operation with the Connect API's ID-aware RFC 6902 path semantics, and returns
+ * whether it reached its target. As in RFC 6902, `replace` and `remove` need an existing target and
+ * `add` an existing parent; a patch naming nothing is refused, never reported as a change.
+ */
 export function applyOnePasswordPatch(
   item: Record<string, unknown>,
   operation: JsonPatchOperation
-): void {
+): boolean {
   const segments = operation.path.split('/').filter(Boolean)
-  const rootKey = segments[0]
-  if (!rootKey || !segments.every((segment) => isSafeKey(segment))) return
-
-  if (segments.length === 1) {
-    if (operation.op === 'replace' || operation.op === 'add') {
-      item[rootKey] = operation.value
-    } else {
-      delete item[rootKey]
-    }
-    return
-  }
+  const lastSegment = segments.at(-1)
+  if (!lastSegment || !segments.every((segment) => isSafeKey(segment))) return false
 
   let target: unknown = item
-  for (let index = 0; index < segments.length - 1; index++) {
-    const segment = segments[index]
-    if (!segment) return
-    if (Array.isArray(target)) {
-      target = arrayElementForSegment(target, segment)
-    } else {
-      target = ownValue(recordValue(target), segment)
-    }
-    if (target === undefined || target === null) return
-  }
-
-  const lastSegment = segments.at(-1)
-  if (!lastSegment) return
-
-  if (operation.op === 'replace' || operation.op === 'add') {
-    if (Array.isArray(target) && lastSegment === '-') {
-      target.push(operation.value)
-    } else if (Array.isArray(target)) {
-      const index = arrayIndexForSegment(target, lastSegment)
-      if (index !== -1) target[index] = operation.value
-    } else {
-      const record = recordValue(target)
-      if (record) record[lastSegment] = operation.value
-    }
-    return
+  for (const segment of segments.slice(0, -1)) {
+    target = Array.isArray(target)
+      ? arrayElementForSegment(target, segment)
+      : ownValue(recordValue(target), segment)
+    if (target === undefined) return false
   }
 
   if (Array.isArray(target)) {
+    if (operation.op === 'add' && lastSegment === '-') {
+      target.push(operation.value)
+      return true
+    }
     const index = arrayIndexForSegment(target, lastSegment)
-    if (index !== -1) target.splice(index, 1)
-  } else {
-    const record = recordValue(target)
-    if (record) delete record[lastSegment]
+    if (index === -1) return false
+    if (operation.op === 'remove') target.splice(index, 1)
+    else target[index] = operation.value
+    return true
   }
+
+  const record = recordValue(target)
+  if (!record) return false
+  if (operation.op !== 'add' && !Object.hasOwn(record, lastSegment)) return false
+  if (operation.op === 'remove') delete record[lastSegment]
+  else record[lastSegment] = operation.value
+  return true
 }

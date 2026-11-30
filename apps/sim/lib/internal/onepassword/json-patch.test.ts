@@ -35,6 +35,29 @@ describe('applyOnePasswordPatch', () => {
 
     expect(item.tags).toEqual(['two'])
   })
+
+  it.each([
+    { name: 'a missing field ID', op: 'replace', path: '/fields/missing-id/value' },
+    { name: 'a missing array element', op: 'remove', path: '/fields/missing-id' },
+    { name: 'an absent key', op: 'replace', path: '/title' },
+    { name: 'removal of an absent key', op: 'remove', path: '/fields/0/label' },
+    { name: 'a parent that is not a container', op: 'add', path: '/fields/0/value/x' },
+    { name: 'an append that is not an add', op: 'replace', path: '/fields/-' },
+  ] as const)('reports $name as missed and leaves the item unchanged', ({ op, path }) => {
+    const item: Record<string, unknown> = { fields: [{ id: 'password', value: 'old' }] }
+
+    expect(applyOnePasswordPatch(item, { op, path, value: 'new' })).toBe(false)
+    expect(item).toEqual({ fields: [{ id: 'password', value: 'old' }] })
+  })
+
+  it('adds a new key under an existing parent', () => {
+    const item: Record<string, unknown> = { fields: [{ id: 'password', value: 'old' }] }
+
+    expect(
+      applyOnePasswordPatch(item, { op: 'add', path: '/fields/password/label', value: 'pw' })
+    ).toBe(true)
+    expect(item.fields).toEqual([{ id: 'password', value: 'old', label: 'pw' }])
+  })
 })
 
 describe('prototype paths', () => {

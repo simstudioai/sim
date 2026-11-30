@@ -290,7 +290,12 @@ export async function executeOnePasswordUpdateItem(
       client.items.get(input.vaultId, input.itemId)
     )
     const connectItem: Record<string, unknown> = { ...normalizeSdkItem(existing) }
-    for (const operation of operations) applyOnePasswordPatch(connectItem, operation)
+    const missed = operations.find((operation) => !applyOnePasswordPatch(connectItem, operation))
+    if (missed) {
+      throw new OnePasswordOperationError(400, {
+        error: `Patch operation "${missed.op} ${missed.path}" names nothing on this item, so the item was not changed.`,
+      })
+    }
     const result = await runSdk(context.signal, () =>
       client.items.put(connectItemToSdkItem(connectItem, existing))
     )
