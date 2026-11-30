@@ -289,8 +289,17 @@ export async function executeOnePasswordUpdateItem(
     const existing = await runSdk(context.signal, () =>
       client.items.get(input.vaultId, input.itemId)
     )
-    const connectItem: Record<string, unknown> = { ...normalizeSdkItem(existing) }
-    for (const operation of operations) applyOnePasswordPatch(connectItem, operation)
+    // The Connect shape has no notes, but the SDK item has them and saves a patch to them.
+    const connectItem: Record<string, unknown> = {
+      ...normalizeSdkItem(existing),
+      notes: existing.notes,
+    }
+    const missed = operations.find((operation) => !applyOnePasswordPatch(connectItem, operation))
+    if (missed) {
+      throw new OnePasswordOperationError(400, {
+        error: `Patch operation "${missed.op} ${missed.path}" names nothing on this item, so the item was not changed.`,
+      })
+    }
     const result = await runSdk(context.signal, () =>
       client.items.put(connectItemToSdkItem(connectItem, existing))
     )
