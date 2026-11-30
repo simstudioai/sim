@@ -6,6 +6,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { billingSwitchPlanContract } from '@/lib/api/contracts/subscription'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
+import { TRIAL_PLAN_CHANGE_MESSAGE } from '@/lib/billing/authorization'
 import {
   type CheckoutAdmissionClaim,
   claimCheckoutAdmission,
@@ -19,13 +20,14 @@ import {
   getHighestPrioritySubscription,
 } from '@/lib/billing/core/plan'
 import { readSwitchBasis, recordPlanSwitch } from '@/lib/billing/core/plan-switch'
-import { getPlanTierCredits, getPlanType, isEnterprise } from '@/lib/billing/plan-helpers'
+import { getPlanTierCredits, getPlanType, isEnterprise, isPro } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   hasUsableSubscriptionAccess,
   hasUsableSubscriptionStatus,
   isOrgScopedSubscription,
+  isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -106,6 +108,13 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
+    // A Pro trial's fixed allowance is counted per billing period, and a price change restarts the
+    // period, so a switch during the trial would start the cap over. Pro is only ever personal.
+    const isProPlan = isPro(sub.plan)
+    if (isProPlan && isTrialingSubscription(sub)) {
+      return NextResponse.json({ error: TRIAL_PLAN_CHANGE_MESSAGE }, { status: 409 })
+    }
+
     const targetPlan = getPlanByName(targetPlanName)
     if (!targetPlan) {
       return NextResponse.json({ error: 'Target plan not found' }, { status: 400 })
@@ -155,6 +164,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     if (!hasUsableSubscriptionStatus(stripeSubscription.status)) {
       return NextResponse.json({ error: 'Stripe subscription is not active' }, { status: 400 })
+    }
+    // The row can trail Stripe: a trial whose start webhook has not landed is still a trial.
+    if (isProPlan && isTrialingSubscription(stripeSubscription)) {
+      return NextResponse.json({ error: TRIAL_PLAN_CHANGE_MESSAGE }, { status: 409 })
     }
 
     const subscriptionItem = stripeSubscription.items.data[0]
