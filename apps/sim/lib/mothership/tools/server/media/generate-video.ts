@@ -1,5 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import {
+  HostedKeyRequiresPaidPlanError,
+  mayUseHostedKey,
+} from '@/lib/billing/core/hosted-key-access'
 import { MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { generateFalVideo } from '@/lib/media/falai-video'
 import {
@@ -67,6 +71,13 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
     }
     if (!params.prompt) {
       return { success: false, message: 'prompt is required' }
+    }
+    // Generation always draws Sim's own fal key, so only a paid payer may run it.
+    if (!(await mayUseHostedKey(workspaceId, context.billingAttribution))) {
+      return {
+        success: false,
+        message: new HostedKeyRequiresPaidPlanError('Video generation', { byok: false }).message,
+      }
     }
 
     try {

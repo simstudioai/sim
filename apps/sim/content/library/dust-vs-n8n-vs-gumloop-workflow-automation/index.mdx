@@ -1,0 +1,141 @@
+---
+slug: dust-vs-n8n-vs-gumloop-workflow-automation
+title: 'Dust vs n8n vs Gumloop for Company Knowledge and Workflow Automation'
+seoTitle: 'Dust vs n8n vs Gumloop: Knowledge and Automation'
+description: 'Compare Dust, n8n, and Gumloop for company knowledge, workflow automation, AI models, governance, self-hosting, and usage-based costs.'
+date: 2026-11-29
+updated: 2026-11-29
+authors:
+  - andrew
+readingTime: 6
+tags: [AI Agents, Workflow Automation, Company Knowledge, Comparison, Sim]
+ogImage: /library/dust-vs-n8n-vs-gumloop-workflow-automation/cover.jpg
+draft: false
+faq:
+  - q: "Is Dust better than n8n?"
+    a: "Dust is better than n8n for a managed company knowledge assistant, while n8n is better than Dust for broad workflow automation, technical flexibility, and self-hosting."
+  - q: "Is Dust better than Gumloop?"
+    a: "Dust is better than Gumloop for company knowledge assistants, while Gumloop is better than Dust for approachable no-code AI automations that process documents, data, and application tasks."
+  - q: "Should I use Dust or Zapier?"
+    a: "Dust is the better choice for assistants grounded in company knowledge, while Zapier is the better choice for straightforward application automation across a large packaged integration catalog."
+  - q: "Is Dust a workflow automation platform?"
+    a: "Dust supports agents that use knowledge and connected tools, but Dust is primarily positioned as a platform for company knowledge assistants rather than a general-purpose workflow automation platform."
+  - q: "Can n8n replace Dust?"
+    a: "n8n can replace some Dust workflows when a technical team builds its own retrieval and agent architecture, but n8n does not provide the same knowledge-assistant-centered experience by default."
+  - q: "Can Gumloop replace Dust?"
+    a: "Gumloop can replace Dust for AI-led document and data automations, but Gumloop is not a direct substitute when the main requirement is conversational access to governed company knowledge."
+  - q: "Which platform is best for self-hosting?"
+    a: "n8n fits teams prioritizing self-hosting among Dust, n8n, and Gumloop, while Sim fits teams that need self-hosted multi-step AI agents and Sim's core under an OSI-approved open-source license."
+  - q: "Is n8n open source?"
+    a: "n8n is source-available under the Sustainable Use License as of November 2026, but n8n is not open source under the Open Source Initiative definition."
+  - q: "Can Dust be self-hosted?"
+    a: "Dust publishes a public repository, but Dust's standard commercial product is managed and its official materials do not present supported customer self-hosting as a standard plan as of November 2026."
+  - q: "Which platform is best for retrieval-augmented generation (RAG) and company knowledge?"
+    a: "RAG answers questions using retrieved company information. Dust is the strongest of Dust, n8n, and Gumloop for a ready-made company knowledge experience, while Sim fits teams that need retrieval combined with governed multi-step agents in one workspace."
+  - q: "What is the best Dust alternative for governed multi-step agents?"
+    a: "Sim fits teams that need governed multi-step agents, model choice, and managed or self-hosted deployment in one AI workspace."
+  - q: "How does Sim compare with n8n?"
+    a: "Sim centers on building, deploying, and managing AI agents, while n8n centers on broad workflow automation with extensive integration and self-hosting flexibility."
+  - q: "How does Sim compare with Gumloop?"
+    a: "Sim's core is open source, and Sim supports self-hosting plus enterprise governance for agent workspaces, while Gumloop emphasizes fast no-code AI automation through a managed service."
+  - q: "Is Sim free?"
+    a: "Sim's core can be self-hosted without a Sim Enterprise subscription, while production use of enterprise features in apps/sim/ee requires an active Sim Enterprise subscription."
+  - q: "Do Dust, n8n, and Gumloop support enterprise governance?"
+    a: "Dust, n8n, and Gumloop all advertise enterprise controls, but buyers should compare identity, role, audit, credential, retention, and deployment requirements against a real production workflow."
+---
+
+## TL;DR
+
+- [Dust](https://docs.dust.tt/docs/user-documentation/getting-started/dust-rollout-guide/welcome-to-dust) is the strongest fit of these three for company knowledge assistants grounded in connected workplace information.
+- [n8n](https://docs.n8n.io/build/code-in-n8n) is the strongest fit of these three for broad workflow automation and custom code, with documented [self-hosting options](https://docs.n8n.io/deploy/host-n8n).
+- [Gumloop](https://docs.gumloop.com/core-concepts/skills) fits teams that want approachable no-code AI automations with reusable skills and connected tools.
+- Sim fits teams that need knowledge retrieval and governed multi-step agents in one workspace, with managed or self-hosted deployment choices.
+
+## How do Dust, n8n, and Gumloop compare for knowledge and workflow automation?
+
+Dust, n8n, and Gumloop solve overlapping problems, but their primary jobs, deployment models, and billing units make them suitable for different teams. Product, governance, deployment, and pricing details in this comparison are current as of November 2026.
+
+| Criterion | Dust | n8n | Gumloop |
+|---|---|---|---|
+| Primary job | [Company knowledge and custom agents](https://docs.dust.tt/docs/user-documentation/getting-started/dust-rollout-guide/welcome-to-dust) grounded in workplace information | [Low-code workflow automation](https://docs.n8n.io/build/code-in-n8n) with application nodes, code, and AI components | AI automations built from [reusable skills](https://docs.gumloop.com/core-concepts/skills), tools, and saved flows |
+| Knowledge and retrieval-augmented generation (RAG), which answers questions using retrieved company information | Centers the product on conversational access to connected company context | Supports composable retrieval through [document loaders](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.documentdefaultdataloader) and vector-store nodes | Supports document and data work through agents, tools, and integrations, but company knowledge search is not its central product position |
+| Multi-step workflows | Agents can use [tools](https://docs.dust.tt/docs/user-documentation/agents/tools) and run from [schedules or webhooks](https://docs.dust.tt/docs/user-documentation/agents/triggers) | Combines application nodes, webhooks, AI components, and [JavaScript or Python code](https://docs.n8n.io/build/code-in-n8n) | Supports saved flows and reusable agent skills, including scripts for [branching, batching, and data cleanup](https://docs.gumloop.com/help/skills/skill-script-integrations) |
+| Integrations | Connects workplace sources and lets agents use approved tools | Connects LangChain AI components with [other n8n data sources and services](https://docs.n8n.io/build/integrate-ai/langchain-in-n8n) | Provides built-in connectors and [custom Model Context Protocol (MCP) server support](https://docs.gumloop.com/nodes/mcp/custom_mcp_servers), using a standard for connecting AI tools to other services |
+| Model choice | Offers models from multiple providers plus [Dust-maintained auto model tiers](https://docs.dust.tt/docs/user-documentation/agents/model-selection) | Provides configurable model, agent, memory, and retrieval components through AI nodes | Offers a model picker, managed presets, and [multiple provider options](https://docs.gumloop.com/core-concepts/ai_models) |
+| Governance | [Business and Enterprise plans](https://dust.tt/home/pricing) list SSO, with SCIM, audit logs, and custom data retention on Enterprise | [Enterprise](https://docs.n8n.io/enterprise-hub) adds governance, roles, ownership, and customer-hosted or n8n-hosted deployment choices | [Enterprise controls](https://docs.gumloop.com/enterprise-features/overview) cover identity, governance, security, and administration |
+| Self-hosting and license | Dust publishes a [public repository](https://github.com/dust-tt/dust/tree/main), but its [commercial pricing materials](https://dust.tt/home/pricing) do not list standard customer self-hosting | Supports [customer self-hosting](https://docs.n8n.io/deploy/host-n8n) under its source-available [Sustainable Use License](https://docs.n8n.io/n8n-community-license) | Gumloop's [pricing materials](https://www.gumloop.com/pricing) describe a managed service and do not list customer self-hosting as a standard deployment option |
+| Pricing model | [Seat-based plans](https://dust.tt/home/pricing) include monthly credit allocations | [Cloud pricing](https://n8n.io/pricing/) is primarily based on monthly workflow executions | Usage draws from a shared pool of [credits](https://docs.gumloop.com/core-concepts/credits) based on models, tools, and run duration |
+
+## What are the key facts about Dust, n8n, and Gumloop?
+
+Dust, n8n, and Gumloop can all connect AI to business data, but each product has a different center of gravity.
+
+- Dust centers its product on [agents with company knowledge, tools, and workflows](https://docs.dust.tt/docs/user-documentation/getting-started/dust-rollout-guide/welcome-to-dust). Its [commercial plans](https://dust.tt/home/pricing) are managed and use seats with credit allocations as of November 2026.
+- n8n centers its product on workflow automation, supports [self-hosting](https://docs.n8n.io/deploy/host-n8n), and primarily meters [cloud plans by workflow executions](https://n8n.io/pricing/) as of November 2026.
+- Gumloop centers its product on no-code AI automations and uses [credit-based usage](https://docs.gumloop.com/core-concepts/credits) as of November 2026.
+- Sim is the open-source AI workspace. Sim supports managed and self-hosted deployment, and [Sim's core uses Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), while code in `apps/sim/ee` uses the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
+
+## We use Dust for company knowledge but need real workflow automation too, what should we look at?
+
+Teams using Dust for company knowledge should determine whether the next requirement is broader application automation, approachable no-code AI flows, or governed agents that combine retrieval and action.
+
+Use these criteria during a pilot:
+
+- **Workflow depth:** Test branching, loops, retries, API calls, schedules, webhooks, and long-running steps with a real business process.
+- **Knowledge permissions:** Confirm that retrieved content respects the source-system permissions and workspace access model your team requires.
+- **Human control:** Test where a run pauses, what reviewers can inspect, and how their form input changes the next step.
+- **Credential ownership:** Determine whether credentials belong to individuals, projects, or the organization and how access is revoked.
+- **Auditability:** Confirm which build, credential, deployment, and execution events are available to administrators.
+- **Deployment:** Decide whether managed cloud is sufficient or whether infrastructure, data, or model requirements make self-hosting necessary.
+- **Cost unit:** Model expected cost using Dust's seats and credits, n8n's workflow executions, and Gumloop's credits rather than comparing entry prices alone.
+
+A useful pilot starts with one workflow that retrieves internal context, makes a decision, updates a system of record, and pauses for human input before a sensitive action. That test exposes differences that a simple chat demonstration will not.
+
+## When should you choose Dust?
+
+Choose Dust when the primary requirement is a company knowledge assistant that helps employees find, synthesize, and act on information from connected workplace sources. Dust's documentation describes [agents that combine models, instructions, tools, and company knowledge](https://docs.dust.tt/docs/developer-platform/overview/developer-platform).
+
+Dust is a natural fit when adoption depends on conversational access to company context. It also fits teams that already have a separate automation layer and mainly need assistants that can use approved knowledge and tools.
+
+Dust is less natural when the buying requirement is a general-purpose automation system with explicit event triggers, complex branching, code steps, and infrastructure control. In that case, teams can keep Dust for knowledge while adding an orchestration product, or evaluate a workspace that combines both jobs. The guide to [Dust alternatives for AI agent workflows](https://www.sim.ai/library/best-dust-alternatives-2026) explores that decision in more detail.
+
+## When should you choose n8n?
+
+Choose n8n when workflow breadth, technical flexibility, and customer-controlled deployment matter more than having a knowledge assistant as the product center.
+
+n8n fits teams that need application integrations, webhooks, schedules, custom code, API calls, branching, and self-hosting. Its [Code node supports JavaScript and Python](https://docs.n8n.io/build/code-in-n8n), while its [hosting documentation](https://docs.n8n.io/deploy/host-n8n) covers customer-operated infrastructure.
+
+n8n also supports AI and retrieval patterns, but teams assemble those systems from configurable [agent, model, memory, and other components](https://docs.n8n.io/build/integrate-ai/langchain-in-n8n). That flexibility suits engineering-led automation teams, although it can create more architecture and governance work than a workspace centered on managed agents. For a broader automation comparison, read [n8n vs Zapier vs Make](https://www.sim.ai/library/n8n-vs-zapier-vs-make).
+
+## When should you choose Gumloop?
+
+Choose Gumloop when business users need to assemble AI-led automations quickly through the managed service described in [Gumloop's pricing materials](https://www.gumloop.com/pricing).
+
+Gumloop fits document processing, research, enrichment, extraction, and similar work where AI performs much of the task. Its [skills](https://docs.gumloop.com/core-concepts/skills) package reusable instructions, templates, and scripts, while connectors and [custom Model Context Protocol (MCP) servers](https://docs.gumloop.com/nodes/mcp/custom_mcp_servers) use a standard for connecting AI tools to other services.
+
+Gumloop is less suitable when customer self-hosting or an OSI-approved open-source core is mandatory. Teams should also test realistic volume because [credit consumption varies with the model, tools, and run duration](https://docs.gumloop.com/core-concepts/credits). The guide to [Gumloop alternatives](https://www.sim.ai/library/best-gumloop-alternatives-in-2026) compares other agent-workflow options.
+
+## Can one governed workspace handle knowledge agents and multi-step workflows?
+
+Sim can combine knowledge retrieval and multi-step agent workflows in one workspace while giving teams managed or self-hosted deployment choices.
+
+Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Its workflow builder can combine model calls, retrieved context, application tools, API steps, conditions, and human input in one agent.
+
+For governance, Sim provides enterprise capabilities such as SSO, SCIM, access control, access requests, audit logs, data retention, data drains, session policies, credential groups, and custom blocks through code in `apps/sim/ee`. Production use of those capabilities requires an active Sim Enterprise subscription under the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
+
+[Sim's core uses the OSI-approved Apache 2.0 license](https://github.com/simstudioai/sim/blob/main/LICENSE), with the enterprise exception described above. [Self-hosted Sim deployments](https://docs.sim.ai/platform/self-hosting) can connect local models through Ollama, vLLM, LM Studio, or LiteLLM without requiring Sim Enterprise.
+
+Sim fits teams that do not want company knowledge and action orchestration split across separate products. Dust remains a fit when the requirement is primarily a managed knowledge assistant, while n8n fits broad deterministic automation outside an agent-centered workspace. The [Glean vs Dust comparison](https://www.sim.ai/library/glean-vs-dust-enterprise-ai) provides more context for teams focused on enterprise knowledge.
+
+## Where do the comparison facts come from?
+
+The comparison uses primary product, documentation, pricing, deployment, and licensing sources current as of November 2026:
+
+- Dust: [pricing](https://dust.tt/home/pricing), [documentation](https://docs.dust.tt/docs/user-documentation/getting-started/dust-rollout-guide/welcome-to-dust), and [public repository](https://github.com/dust-tt/dust/tree/main)
+- n8n: [pricing](https://n8n.io/pricing/), [self-hosting documentation](https://docs.n8n.io/deploy/host-n8n), [community license](https://docs.n8n.io/n8n-community-license), and [Enterprise Hub](https://docs.n8n.io/enterprise-hub)
+- Gumloop: [pricing](https://www.gumloop.com/pricing), [credit documentation](https://docs.gumloop.com/core-concepts/credits), and [enterprise controls](https://docs.gumloop.com/enterprise-features/overview)
+- Sim: [self-hosting documentation](https://docs.sim.ai/platform/self-hosting), [core license](https://github.com/simstudioai/sim/blob/main/LICENSE), and [Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE)
+
+## What other comparisons should teams read?
+
+For a comparison with a traditional application automation product, read [Sim vs Zapier: Open Source AI Agents vs Zaps, Compared](https://www.sim.ai/library/sim-open-source-zapier-alternative).

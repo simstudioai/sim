@@ -1,0 +1,133 @@
+---
+slug: dify-vs-n8n
+title: 'Dify vs n8n: Which Should Self Hosted AI Workflow Teams Choose?'
+description: 'Compare Dify vs n8n for self-hosted AI workflows, including RAG, agents, automation, licensing, pricing models, and enterprise fit.'
+seoTitle: 'Dify vs n8n for Self-Hosted AI Workflows'
+date: 2026-11-29
+updated: 2026-11-29
+authors:
+  - andrew
+readingTime: 7
+tags: [AI Agents, Workflow Automation, Self Hosting, Sim]
+ogImage: /library/dify-vs-n8n/cover.jpg
+draft: false
+faq:
+  - q: "Are Dify and n8n open source?"
+    a: "Dify and n8n make source code available, but neither product's main community license is an unmodified OSI approved open source license. Dify uses the Dify Open Source License, which is based on Apache 2.0 with added conditions, while n8n uses the Sustainable Use License, a source available fair code license that is not OSI approved."
+  - q: "Can Dify and n8n both be self hosted?"
+    a: "Dify and n8n can both be self hosted on infrastructure controlled by the customer. Teams still need to review each license, commercial feature boundary, upgrade process, backup model, scaling architecture, and operational burden before choosing a deployment."
+  - q: "Can Dify replace n8n?"
+    a: "Dify can replace n8n for some model centered workflows, but Dify is not a direct substitute for n8n's full range of general application automation. Dify is the stronger replacement candidate when the workflow exists mainly to support an LLM application, knowledge base, or RAG chatbot."
+  - q: "Can n8n replace Dify?"
+    a: "n8n can replace Dify for some AI enhanced automations, but n8n requires teams to assemble more of the application and retrieval experience themselves. n8n is the stronger replacement candidate when AI is one component within a wider operational workflow."
+  - q: "Is Dify or n8n easier to use?"
+    a: "Dify is usually easier for a team starting with an LLM application, while n8n is usually easier for a team starting with application triggers and automation steps. Familiarity with retrieval systems, APIs, data mapping, and infrastructure can change the result for a particular team."
+  - q: "Does Dify support workflow automation?"
+    a: "Dify supports visual workflows for orchestrating models, tools, retrieval, logic, and external API calls. Dify is less focused than n8n on being a general integration and business process automation layer across an organization."
+  - q: "Does n8n support RAG and AI agents?"
+    a: "n8n supports RAG and AI agents through its AI nodes, model connections, document components, retrievers, vector store integrations, tools, and AI Agent nodes. n8n gives teams flexibility, but a production RAG application may require more explicit assembly than it would in Dify."
+  - q: "Which platform has better integrations, Dify or n8n?"
+    a: "n8n has the stronger general application integration proposition because connecting business systems is central to the product. Dify focuses its integration model more heavily on model providers, knowledge sources, tools, extensions, and APIs used by LLM applications."
+  - q: "Which platform gives teams more model choice, Dify or n8n?"
+    a: "Dify provides a model centered experience with support for multiple model providers, while n8n connects models through credentials and AI nodes inside workflows. The better choice depends on whether model configuration should be a primary application concern or one component of a larger automation."
+  - q: "What open source workflow automation tools are worth considering?"
+    a: "Sim's Apache 2.0 core is worth considering when OSI approved licensing, self hosting, AI agents, and visual workflows are central requirements. Dify and n8n are also self hostable and source available, but buyers should not describe their main licenses as equivalent to Apache 2.0."
+  - q: "We want to self host our workflow automation instead of relying on a cloud only tool, what open source platforms should we look at besides n8n?"
+    a: "Sim's Apache 2.0 core fits teams that want self hosted AI agents and visual workflows under an OSI approved core license. Dify is also worth evaluating for RAG and LLM applications, although its license adds conditions to Apache 2.0 and should not be treated as the unmodified Apache license."
+  - q: "We're evaluating Dify vs other open source agent platforms for a RAG chatbot, what should we compare?"
+    a: "Dify should be compared on retrieval quality, ingestion controls, model support, tool use, evaluation, observability, deployment, access controls, license terms, and total operating cost. Sim belongs on that shortlist when the chatbot must also perform multistep work across external systems and the team values an Apache 2.0 core."
+  - q: "When should a team choose Sim instead of Dify or n8n?"
+    a: "Sim fits teams that want an open-source AI workspace combining agent reasoning and deterministic workflow logic without making either a RAG application or traditional automation the sole center of the architecture. Sim's core is Apache 2.0, while its enterprise directory uses the separate Sim Enterprise License."
+---
+
+## TL;DR
+
+[Dify](https://docs.dify.ai/en/cloud/use-dify/build/workflow-chatflow) fits teams building retrieval-augmented generation (RAG) applications, which ground AI responses in selected source material, and conversational AI products. [n8n](https://docs.n8n.io/build/understand-workflows/workflow-components/work-with-nodes) fits teams automating business processes across a broad collection of systems.
+
+Both products document self-hosted deployment and AI capabilities, but their centers of gravity differ. Dify starts with applications powered by large language models (LLMs), which understand and generate text, plus knowledge retrieval, prompts, and model orchestration. n8n starts with workflow automation, triggers, application integrations, and data movement.
+
+All third-party product, license, plan, and pricing claims in this comparison are current as of November 2026 and link to first-party sources.
+
+## Should self hosted AI workflow teams choose Dify or n8n?
+
+Dify should lead the shortlist for an AI product centered on RAG or chat, while n8n should lead the shortlist for automation spanning many business applications and events.
+
+Choose Dify when the main deliverable is an LLM application with a [knowledge base and retrieval pipeline](https://docs.dify.ai/en/cloud/use-dify/nodes/knowledge-retrieval), chat experience, or model-centered workflow. Choose n8n when the main deliverable is an operational workflow that uses [nodes and triggers](https://docs.n8n.io/integrations/builtin/node-types) to move data among systems and add AI to selected steps.
+
+The distinction matters because feature overlap does not make the products interchangeable. [Dify can call tools and external services](https://docs.dify.ai/en/self-host/use-dify/workspace/tools), and [n8n can build retrieval workflows](https://docs.n8n.io/build/integrate-ai/understand-ai-components/retrieve-relevant-context). Each product is still easier to reason about when used for the job its architecture emphasizes.
+
+## How do Dify and n8n compare for AI workflows, RAG, agents, licensing, and enterprise use?
+
+Dify fits integrated LLM application development and RAG, while n8n fits general workflow automation and application connectivity.
+
+| Criterion | Dify | n8n |
+|---|---|---|
+| Core purpose | Dify's [Workflow and Chatflow builders](https://docs.dify.ai/en/cloud/use-dify/build/workflow-chatflow) organize models, tools, logic, and conversational applications. | n8n uses [nodes as workflow building blocks](https://docs.n8n.io/build/understand-workflows/workflow-components/work-with-nodes) for triggers, data processing, application actions, and AI steps. |
+| Visual builder | Dify provides visual Workflow and Chatflow builders designed around LLM application logic. | n8n provides a visual workflow editor organized around triggers, nodes, branches, and application actions. |
+| RAG and knowledge | Dify includes knowledge bases and [knowledge retrieval nodes](https://docs.dify.ai/en/cloud/use-dify/nodes/knowledge-retrieval) within applications. | n8n documents RAG workflows that combine [documents, vector stores, and retrieval](https://docs.n8n.io/build/integrate-ai/understand-ai-components/retrieve-relevant-context). |
+| Agents | Dify tools can run within [Agent nodes and agent applications](https://docs.dify.ai/en/self-host/use-dify/workspace/tools). | n8n supports AI agents and tools, including using the [HTTP Request node as an agent tool](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest). |
+| Integrations | Dify emphasizes model providers, tools, APIs, extensions, and workflow calls for AI applications. | n8n provides built-in and community [integration nodes](https://docs.n8n.io/integrations), plus custom REST API calls through its HTTP Request node. |
+| Self hosting | Dify documents [Docker Compose and other self-managed deployment methods](https://docs.dify.ai/en/self-host/deploy/overview). | n8n documents [self-hosting on customer-controlled infrastructure](https://docs.n8n.io/deploy/host-n8n), including Docker-based methods. |
+| License terms | Dify uses the [Dify Open Source License](https://github.com/langgenius/dify/blob/main/LICENSE), a modified Apache 2.0 license with additional conditions, including a restriction on operating a multitenant service without written authorization. | n8n uses the [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) for covered community code, with separate terms for enterprise code. |
+| SSO and governance | Dify Enterprise advertises [SSO, RBAC, and audit logs](https://dify.ai/dify-enterprise) for private deployments. | n8n documents paid enterprise capabilities such as [external secrets](https://docs.n8n.io/administer/manage-credentials/use-external-secret-stores) and [log streaming](https://docs.n8n.io/administer/observe-and-log/stream-logs-to-external-systems). |
+| Pricing | Dify's hosted [pricing plans](https://dify.ai/pricing) use allowances across messages, applications, knowledge resources, storage, and team features. | n8n says its [pricing](https://n8n.io/pricing/) is based on monthly workflow executions, with hosted and self-hosted commercial options. |
+
+The table compares product fit rather than declaring every overlapping feature equivalent. Security teams should also review the exact license files and deployment documentation rather than treating repository access as proof of an OSI-approved open-source license.
+
+## What are the key Dify and n8n facts at a glance?
+
+Dify and n8n both document self-hosted deployment, but Dify packages AI application resources while n8n centers commercial billing on workflow executions.
+
+1. Dify is [self hostable](https://docs.dify.ai/en/self-host/deploy/overview) under the [Dify Open Source License](https://github.com/langgenius/dify/blob/main/LICENSE), which modifies Apache 2.0 with additional conditions. Its [hosted plans](https://dify.ai/pricing) apply allowances to resources such as messages, applications, knowledge, and team usage.
+
+2. n8n is [self hostable](https://docs.n8n.io/deploy/host-n8n) under the source-available [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md). [n8n pricing](https://n8n.io/pricing/) primarily uses workflow executions as its billing unit.
+
+3. Dify is oriented toward [LLM applications and integrated knowledge retrieval](https://docs.dify.ai/en/cloud/use-dify/nodes/knowledge-retrieval), while n8n is oriented toward [application automation](https://docs.n8n.io/integrations) with optional AI and agent nodes.
+
+## Which platform fits each type of team?
+
+Dify fits teams shipping AI applications, while n8n fits teams whose primary requirement is broad operational automation.
+
+### Which platform fits a RAG chatbot?
+
+Dify is generally a closer fit for a RAG chatbot because [knowledge retrieval](https://docs.dify.ai/en/cloud/use-dify/nodes/knowledge-retrieval), model orchestration, and conversational application delivery are central parts of the product.
+
+Dify's integrated knowledge retrieval can reduce the number of separate workflow components a team must assemble before testing retrieval quality and deploying a user-facing AI application. n8n remains a credible option when its [RAG components](https://docs.n8n.io/build/integrate-ai/understand-ai-components/retrieve-relevant-context) are one part of a larger process involving application records, notifications, approvals, or data synchronization.
+
+### Which platform fits business process automation?
+
+n8n is generally a closer fit for business process automation because its [triggers and actions](https://docs.n8n.io/integrations/builtin/node-types) are designed around multistep operations across external systems.
+
+n8n is especially well suited when an AI model performs one task inside a larger deterministic process. Examples include classifying a request before routing it, extracting fields before updating a database, or drafting a response before a human approval step.
+
+### Which platform fits AI agents?
+
+Dify fits agents delivered as LLM applications, while n8n fits agents embedded inside broader application automation.
+
+Teams should compare the complete execution path rather than the presence of an agent feature alone. The important questions include how tools are authorized, how retrieval is configured, how failures are handled, how humans intervene, and how runs are observed.
+
+### Which platform fits enterprise governance?
+
+Dify and n8n both advertise enterprise deployment and governance capabilities, but the closer fit depends on whether governance must center on AI applications or cross-system automation.
+
+Dify is a natural evaluation for governing model-centered applications and knowledge resources through its [enterprise offering](https://dify.ai/dify-enterprise). n8n is a natural evaluation for governing workflows, credentials, and automation operations through features such as [external secrets](https://docs.n8n.io/administer/manage-credentials/use-external-secret-stores) and log streaming. Buyers should map required SSO, role, audit, secret management, retention, and deployment controls to the vendors' current commercial plans.
+
+## Where does Sim fit compared with Dify and n8n?
+
+Sim is the open-source AI workspace for teams that want to build, deploy, and manage AI agents while combining model reasoning with deterministic workflow steps.
+
+Sim fits teams that find Dify too centered on LLM applications and n8n too centered on traditional application automation. Its visual builder supports agent and workflow logic in one workspace, and [self-hosted deployments](https://docs.sim.ai/platform/self-hosting) can connect to local models through Ollama, vLLM, LM Studio, or LiteLLM.
+
+[Sim's core is Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), an OSI-approved license. Code in `apps/sim/ee`, including enterprise capabilities such as SSO, SCIM, access controls, and audit logs, is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). It is free for development, testing, and internal non-production use, while production use requires an active Sim Enterprise subscription.
+
+For a focused product comparison, read [Sim vs Dify: Open Source AI Workspace vs LLM App and RAG Platform](https://www.sim.ai/library/sim-vs-dify-open-source-ai-workspace-vs-llm-app-rag-platform). For a broader licensing explanation, read [Apache 2.0 vs Fair Code: Why Sim's Core License Differs From n8n's for Self Hosting](https://www.sim.ai/library/apache-2-0-vs-fair-code).
+
+## What related comparisons should buyers read next?
+
+Sim's related guides separate direct product comparison, alternative research, licensing, and broader self-hosted platform selection.
+
+1. [Best Dify Alternatives in 2026: Open Source and Self Hosted Options](https://www.sim.ai/library/dify-alternatives)
+
+2. [14 n8n Alternatives and Competitors: Choosing an n8n Alternative in 2026](https://www.sim.ai/library/n8n-alternatives)
+
+3. [What Are the Best Self Hosted AI Workflow Automation Platforms in 2026?](https://www.sim.ai/library/best-self-hosted-ai-workflow-automation-platforms-2026)

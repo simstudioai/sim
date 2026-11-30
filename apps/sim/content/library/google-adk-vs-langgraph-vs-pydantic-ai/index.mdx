@@ -1,0 +1,164 @@
+---
+slug: google-adk-vs-langgraph-vs-pydantic-ai
+title: 'Google ADK vs LangGraph vs Pydantic AI: Which Is Best for Production Agents?'
+description: 'Compare Google ADK, LangGraph, and Pydantic AI for production agents, including orchestration, type safety, deployment, MCP, and licensing.'
+seoTitle: 'Google ADK vs LangGraph vs Pydantic AI'
+date: 2026-11-29
+updated: 2026-11-29
+authors:
+  - andrew
+readingTime: 7
+tags: [AI Agents, Developer Tools, Agent Frameworks, Sim]
+ogImage: /library/google-adk-vs-langgraph-vs-pydantic-ai/cover.jpg
+draft: false
+faq:
+  - q: "Are Google ADK, LangGraph, and Pydantic AI open source?"
+    a: "Google ADK is available under the Apache License 2.0, while LangGraph and Pydantic AI are available under the MIT License as of November 2026. All three licenses are OSI approved and permit commercial use subject to their terms."
+  - q: "Can Google ADK, LangGraph, and Pydantic AI be self hosted?"
+    a: "Google ADK, LangGraph, and Pydantic AI can all run on infrastructure controlled by the engineering team as of November 2026. Teams remain responsible for model access, secrets, persistence, scaling, observability, and runtime security."
+  - q: "Do Google ADK, LangGraph, and Pydantic AI support MCP?"
+    a: "Google ADK, LangGraph, and Pydantic AI all provide documented ways to connect Model Context Protocol tools as of November 2026. Their APIs and lifecycle handling differ, so teams should test authentication, transport, error handling, and tool isolation before standardizing on one implementation."
+  - q: "Which framework emphasizes type safety?"
+    a: "Pydantic AI centers its developer experience on Python type hints and Pydantic validation across dependencies, tools, and structured results. Google ADK and LangGraph also support typed schemas, but typing is less central to their overall design."
+  - q: "Which framework fits long running agents?"
+    a: "LangGraph fits long running agents when durable state, checkpoints, interruptions, and resumable execution are primary requirements. Google ADK is also suitable when those agents are aligned with Google Cloud deployment, while Pydantic AI is more application oriented by default."
+  - q: "Which framework fits a Python API team?"
+    a: "Pydantic AI often fits a Python API team that already uses Pydantic because its dependencies, tools, and results follow familiar typed application patterns. LangGraph adds more orchestration concepts, while Google ADK adds an agent and deployment model aligned with the Google ecosystem."
+  - q: "Can these frameworks use models from multiple providers?"
+    a: "Google ADK, LangGraph, and Pydantic AI can all use models beyond a single provider as of November 2026. LangGraph and Pydantic AI are more provider neutral by design, while Google ADK has tighter integration with Gemini and Google Cloud."
+  - q: "Can Sim replace Google ADK, LangGraph, or Pydantic AI?"
+    a: "Sim can replace a code first framework when a team values a shared visual workspace more than application level orchestration code, but Sim is not a drop in framework replacement. Teams can also keep specialized agent logic in a framework and use Sim to coordinate the wider operational workflow."
+  - q: "Is n8n an open source alternative to these agent frameworks?"
+    a: "n8n is a source available visual automation alternative, not an OSI approved open source agent framework. Its Sustainable Use License and node based workflow model make it materially different from Google ADK, LangGraph, Pydantic AI, and Sim's core."
+---
+
+## TL;DR
+
+LangGraph fits complex, stateful production agents that need explicit orchestration. Google ADK fits teams centered on Gemini and Google Cloud, while Pydantic AI fits Python teams that prioritize type safety and structured outputs.
+
+All product and license details in this comparison are current as of November 2026 and come from official documentation and repositories.
+
+## How do Google ADK, LangGraph, and Pydantic AI compare?
+
+Google ADK, LangGraph, and Pydantic AI all give developers code control, with key differences in orchestration style, type safety, deployment assumptions, and ecosystem depth.
+
+| Criterion | Google ADK | LangGraph | Pydantic AI |
+|---|---|---|---|
+| Primary languages | [Python, TypeScript, Go, Java, and Kotlin](https://github.com/google/adk-docs/blob/main/docs/runtime/event-loop.md) | [Python](https://docs.langchain.com/oss/python/langgraph/overview) and [JavaScript or TypeScript](https://docs.langchain.com/oss/javascript/langgraph/overview) | [Python](https://pydantic.dev/docs/ai/overview) |
+| Orchestration model | [Agent composition plus sequential, parallel, loop, and graph workflows](https://github.com/google/adk-docs/blob/main/docs/get-started/about.md) | [Explicit graphs with shared state, nodes, edges, durable execution, and human input](https://docs.langchain.com/oss/python/langgraph/overview) | [Typed agents and dependencies](https://pydantic.dev/docs/ai/dependencies/), with [multi-agent patterns](https://pydantic.dev/docs/ai/guides/multi-agent-applications) when needed |
+| Typing and structured output | [Language-specific SDK interfaces](https://github.com/google/adk-docs/blob/main/docs/runtime/event-loop.md) | [Typed state schemas](https://docs.langchain.com/oss/javascript/langgraph/graph-api-state) | [Typed end to end](https://pydantic.dev/docs/ai/overview), with validated [agent output](https://pydantic.dev/docs/ai/output/) |
+| Model support | [Gemini plus other hosted or local models through direct integrations and connectors](https://adk.dev/agents/models/) | [Model and tool integrations can be supplied independently of the graph runtime](https://docs.langchain.com/oss/python/langgraph/overview) | [Multiple model developers, cloud platforms, gateways, and local model servers](https://pydantic.dev/docs/ai/models/) |
+| Tool and MCP support | [OpenAPI tools](https://adk.dev/tools-custom/openapi-tools/) and [MCP tools](https://adk.dev/tools-custom/mcp-tools/) | [MCP adapters](https://docs.langchain.com/oss/python/langchain/mcp) and the wider LangChain tool ecosystem | Typed function tools, [toolsets](https://pydantic.dev/docs/ai/toolsets/), and [MCP clients and servers](https://pydantic.dev/docs/ai/mcp/overview/) |
+| Multi-agent support | Native agent composition and workflow agents | [Subgraphs](https://docs.langchain.com/oss/python/langgraph/use-subgraphs), handoffs, and custom routing | [Delegation and programmatic control flow](https://pydantic.dev/docs/ai/guides/multi-agent-applications) |
+| Evals and tracing | [ADK includes evaluation concepts and runtime events](https://github.com/google/adk-docs/blob/main/docs/get-started/about.md) | [LangSmith observability](https://docs.langchain.com/langsmith/observability) and [evaluation](https://docs.langchain.com/langsmith/evaluation) are available around LangGraph | [Pydantic Evals](https://pydantic.dev/docs/ai/evals/) provides evaluation tooling alongside Pydantic AI |
+| Deployment targets | Local runtimes, compatible containers, and [Cloud Run](https://adk.dev/deploy/cloud-run/) | Compatible application runtimes or [LangSmith deployment options](https://docs.langchain.com/oss/python/langgraph/deploy) | [Compatible Python application runtimes](https://pydantic.dev/docs/ai/overview) |
+| License | [Apache License 2.0](https://github.com/google/adk-python/blob/main/LICENSE) | [MIT License](https://github.com/langchain-ai/langgraph/blob/main/LICENSE) | [MIT License](https://github.com/pydantic/pydantic-ai/blob/main/LICENSE) |
+| Fit | Gemini and Google Cloud teams | Complex, long-running, stateful agent systems | Typed Python services and structured-output-intensive agents |
+
+MCP stands for Model Context Protocol, a standard way for agents to connect to external tools and data sources.
+
+## Is Google ADK better than LangGraph for production agents?
+
+Google ADK fits production agents when a team is committed to Gemini, Google-managed agent runtimes, and Google Cloud deployment patterns. LangGraph fits provider-neutral systems that need explicit stateful orchestration.
+
+As of November 2026, [Google ADK](https://github.com/google/adk-docs/blob/main/docs/get-started/about.md) provides native concepts for agents, tools, callbacks, and sequential, parallel, or looping workflow agents. Its close alignment with Gemini and documented [Cloud Run deployment](https://adk.dev/deploy/cloud-run/) reduces integration work for teams already using that stack.
+
+[LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) gives engineers explicit control over state transitions, branching, durable execution, and human input. Its [persistence layer](https://docs.langchain.com/oss/python/langgraph/persistence) helps an agent continue a conversation, resume after interruption, recover from failure, or retain information across interactions.
+
+Choose Google ADK when Google ecosystem alignment is the main constraint. Choose LangGraph when orchestration control and provider flexibility matter more than a vertically integrated Google path.
+
+## Is Pydantic AI better than LangGraph for production agents?
+
+Pydantic AI fits typed Python agents with strict input and output contracts, while LangGraph fits complex orchestration that requires explicit state and durable execution.
+
+As of November 2026, [Pydantic AI](https://pydantic.dev/docs/ai/overview) uses Python typing and Pydantic validation throughout its agent interface. Its [dependency injection system](https://pydantic.dev/docs/ai/dependencies/) and [structured output options](https://pydantic.dev/docs/ai/output/) make it attractive for teams that already use Pydantic in APIs and data services.
+
+LangGraph requires engineers to model state and transitions more deliberately, but that additional structure supports [long-running agents, durable execution, streaming, and human input](https://docs.langchain.com/oss/python/langgraph/overview). Pydantic AI can implement complex control flow, but LangGraph makes orchestration the central abstraction rather than an optional layer.
+
+Choose Pydantic AI when correctness at typed boundaries is the priority. Choose LangGraph when execution state and control flow are the harder production problem.
+
+## Is Google ADK better than Pydantic AI for production agents?
+
+Google ADK fits teams deploying agent systems across Google Cloud, while Pydantic AI fits Python teams that want a smaller, strongly typed application framework.
+
+As of November 2026, Google ADK offers documented support for [Gemini and other model integrations](https://adk.dev/agents/models/), agent composition, session handling, and [deployment to Google Cloud runtimes](https://adk.dev/deploy/cloud-run/). Pydantic AI offers a Python-native development experience centered on [dependency injection](https://pydantic.dev/docs/ai/dependencies/), [validated outputs](https://pydantic.dev/docs/ai/output/), typed tools, and [multiple model providers](https://pydantic.dev/docs/ai/models/).
+
+Google ADK fits a Google Cloud architecture. Pydantic AI fits cases where the agent should look and behave like a conventional typed Python service.
+
+## Which AI agent framework fits developers who want full code control?
+
+LangGraph fits developers who want full code control over complex production execution, while Google ADK and Pydantic AI fit narrower Google Cloud and typed Python requirements.
+
+[LangGraph exposes the execution graph, state, nodes, edges, durable execution, and human intervention points](https://docs.langchain.com/oss/python/langgraph/overview). Engineers can inspect and customize the orchestration model instead of relying on a hidden planner. The tradeoff is that teams must design and maintain more execution infrastructure and application logic.
+
+[Pydantic AI provides direct code control through typed agents, dependencies, tools, and outputs](https://pydantic.dev/docs/ai/overview) with less orchestration machinery. It fits cases where the agent is primarily a typed service that calls tools and returns validated results.
+
+[Google ADK provides code control through agents, workflow agents, tools, and callbacks](https://github.com/google/adk-docs/blob/main/docs/get-started/about.md). It fits when Google ecosystem alignment removes more work than provider neutrality would save.
+
+Teams comparing the broader platform market can also read the [AI agent platforms and builders comparison for 2026](https://www.sim.ai/library/best-ai-agent-platforms-2026).
+
+## What does each framework fit?
+
+Google ADK, LangGraph, and Pydantic AI each fit a different production engineering priority.
+
+### What does Google ADK fit?
+
+Google ADK fits engineering teams building Gemini-centered agents that will run on Google Cloud or a Google-managed agent runtime.
+
+As of November 2026, [Google ADK combines model agents, workflow agents, tools, callbacks, and evaluation concepts](https://github.com/google/adk-docs/blob/main/docs/get-started/about.md). It fits companies that already standardize identity, data, observability, and infrastructure in Google Cloud.
+
+### What does LangGraph fit?
+
+LangGraph fits engineering teams building stateful agents with complex branching, durable execution, human intervention, and multi-agent coordination.
+
+As of November 2026, [LangGraph treats agent execution as a graph over shared state](https://docs.langchain.com/oss/python/langgraph/overview). That architecture gives developers precise control over nodes, edges, checkpoints, interrupts, subgraphs, and recovery behavior. The cost is a steeper design burden than a smaller agent library.
+
+### What does Pydantic AI fit?
+
+Pydantic AI fits Python teams that want validated structured output, typed dependencies, and agent code that follows established application patterns.
+
+As of November 2026, [Pydantic AI applies typing across its agent interface](https://pydantic.dev/docs/ai/overview), including [dependencies](https://pydantic.dev/docs/ai/dependencies/) and [outputs](https://pydantic.dev/docs/ai/output/). It is a practical fit for API teams that value testable interfaces and explicit data contracts more than a graph-centered orchestration system.
+
+## Which AI agent builder fits a technical team that wants both visual and code control?
+
+Sim fits technical teams that want a visual workspace for shared production workflows without treating every integration and control path as framework code.
+
+Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Its workflow builder makes execution paths visible to engineers and operational collaborators, while code-first frameworks remain more appropriate when every state transition must live inside an application repository.
+
+Sim is not a drop-in replacement for Google ADK, LangGraph, or Pydantic AI. A team can use a code framework for a specialized agent service and use Sim to coordinate model calls, APIs, approvals, and business systems around it. This division can keep specialized logic in code while making the wider workflow easier to inspect and manage.
+
+Sim's core is available under the Apache License 2.0, while code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). Enterprise capabilities include single sign-on (SSO), automated user provisioning through the System for Cross-domain Identity Management (SCIM), access control, and audit logs, and they require an active Sim Enterprise subscription for production use.
+
+For a deeper decision guide, read [Visual AI Agent Builder vs Code-First Framework: How Technical Teams Should Choose](https://www.sim.ai/library/visual-ai-agent-builder-vs-code-first-framework).
+
+## How does n8n compare with Google ADK, LangGraph, and Pydantic AI?
+
+n8n is a visual automation product rather than a code-first agent framework, so it competes for workflow orchestration projects but does not provide the same application-level control as Google ADK, LangGraph, or Pydantic AI.
+
+As of November 2026, n8n provides node-based workflows with a [Code node for JavaScript or Python](https://docs.n8n.io/build/code-in-n8n/using-the-code-node) and documented [self-hosting options](https://docs.n8n.io/deploy/host-n8n). It fits teams that need to connect business systems quickly and can express most execution logic through workflows and nodes.
+
+Google ADK, LangGraph, and Pydantic AI fit cases where agents must be embedded in a software product, tested as application code, or controlled through custom state and runtime logic. Sim occupies a different middle ground as the open-source AI workspace, with a visual builder focused on building, deploying, and managing AI agents.
+
+n8n's self-hosted Community edition uses its [Sustainable Use License](https://docs.n8n.io/n8n-community-license/community-license/license-faq), which is source available rather than an OSI-approved open-source license. The license permits internal business use but restricts some commercial offerings to third parties.
+
+## What are the key facts at a glance?
+
+Google ADK, LangGraph, Pydantic AI, Sim, and n8n differ in licensing, self-hosting, and how teams incur operating costs.
+
+| Product | Key fact as of November 2026 |
+|---|---|
+| Google ADK | [Google ADK uses the Apache License 2.0](https://github.com/google/adk-python/blob/main/LICENSE) and can run on team-managed infrastructure, so costs come from models, infrastructure, and optional cloud services rather than a framework billing unit. |
+| LangGraph | [LangGraph uses the MIT License](https://github.com/langchain-ai/langgraph/blob/main/LICENSE) and can run in an application runtime or through [LangSmith deployment options](https://docs.langchain.com/oss/python/langgraph/deploy). |
+| Pydantic AI | [Pydantic AI uses the MIT License](https://github.com/pydantic/pydantic-ai/blob/main/LICENSE) and supports [multiple model providers and runtime endpoints](https://pydantic.dev/docs/ai/models/). |
+| Sim | Sim's core is Apache License 2.0 and can be self-hosted, while `apps/sim/ee` uses the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) and requires an Enterprise subscription for production use. Operating costs depend on cloud usage, self-hosted infrastructure, and model usage. |
+| n8n | n8n is self-hostable under its [source-available Sustainable Use License](https://docs.n8n.io/n8n-community-license/community-license/license-faq), while [hosted pricing is based on monthly workflow executions](https://n8n.io/pricing/). |
+
+## What related comparisons should engineering teams read next?
+
+Sim's related framework guides help engineering teams separate multi-agent design, framework architecture, and visual workspace decisions.
+
+For the relationship between LangChain components and LangGraph orchestration, read [LangChain vs LangGraph: Key Differences and When to Use Each](https://www.sim.ai/library/langchain-vs-langgraph).
+
+For a wider production shortlist, read the [multi-agent frameworks comparison for production in 2026](https://www.sim.ai/library/best-multi-agent-frameworks-2026).
+
+For teams choosing between a shared visual workspace and application code, read [Visual AI Agent Builder vs Code-First Framework: How Technical Teams Should Choose](https://www.sim.ai/library/visual-ai-agent-builder-vs-code-first-framework).
