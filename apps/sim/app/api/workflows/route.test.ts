@@ -193,4 +193,3 @@ describe('Workflows API Route - GET pagination', () => {
     }
   })
 })
-
