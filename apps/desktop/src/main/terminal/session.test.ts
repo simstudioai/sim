@@ -128,6 +128,30 @@ describe('TerminalSession command lifecycle', () => {
     }
   })
 
+  it('shows a full-screen program as open when it starts in the same read the previous command ended', () => {
+    const originalShell = process.env.SHELL
+    process.env.SHELL = '/bin/zsh'
+    const session = TerminalSession.create({
+      terminalId: 'terminal-1',
+      cwd: '/tmp',
+      cols: 80,
+      rows: 24,
+      callbacks: { onData: () => {}, onState: () => {}, onCommand: () => {}, onExit: () => {} },
+    })
+
+    try {
+      // Typed-ahead `ls` then `vim`: the end of one and the start of the next can share a read.
+      ptyStub.dataHandler?.(
+        '\u001b]633;C;test-nonce\u0007a b\r\n\u001b]633;D;0;test-nonce\u0007\u001b]633;A;test-nonce\u0007% \u001b]633;C;test-nonce\u0007\u001b[?1049h'
+      )
+      expect(session.tabState(true).interactive).toBe(true)
+    } finally {
+      session.dispose()
+      if (originalShell === undefined) process.env.SHELL = undefined
+      else process.env.SHELL = originalShell
+    }
+  })
+
   it('keeps normal long-command activity until the foreground process exits', async () => {
     vi.useFakeTimers()
     const originalShell = process.env.SHELL

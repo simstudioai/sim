@@ -828,24 +828,22 @@ export class TerminalSession {
 
     if (text) {
       this.lastOutputAt = Date.now()
-      this.trackAltScreen(text)
       this.scrollback += text
       if (this.scrollback.length > MAX_SCROLLBACK_CHARS + TRIM_SLACK_CHARS) {
         this.scrollback = this.scrollback.slice(-MAX_SCROLLBACK_CHARS)
       }
     }
 
-    // Text is attributed in stream order, so a command keeps only the output between its own
-    // start and end markers even when they share this chunk with the output.
+    // Text is applied in stream order, so a command keeps only the output between its own start
+    // and end markers, and a screen switch lands on whichever command was running when it came.
     let from = 0
     let enteredFullScreen = false
     markers.forEach((marker, index) => {
-      enteredFullScreen =
-        this.captureCommandOutput(text.slice(from, offsets[index])) || enteredFullScreen
+      enteredFullScreen = this.applyText(text.slice(from, offsets[index])) || enteredFullScreen
       from = offsets[index]
       this.applyMarker(marker)
     })
-    enteredFullScreen = this.captureCommandOutput(text.slice(from)) || enteredFullScreen
+    enteredFullScreen = this.applyText(text.slice(from)) || enteredFullScreen
     // Judged once the whole read is applied: a program that opened and closed the alternate
     // screen and finished within it already has its result, and one that left it is not holding it.
     if (enteredFullScreen && this.pendingCommand?.capturing && this.altScreen) {
@@ -858,9 +856,14 @@ export class TerminalSession {
     }
   }
 
-  /** Adds text to the running command's output; true when it entered the alternate screen. */
-  private captureCommandOutput(text: string): boolean {
-    if (!text || !this.pendingCommand?.capturing) return false
+  /**
+   * Follows the screen switches in `text` and adds it to the running command's output; true when
+   * that command entered the alternate screen.
+   */
+  private applyText(text: string): boolean {
+    if (!text) return false
+    this.trackAltScreen(text)
+    if (!this.pendingCommand?.capturing) return false
     this.pendingCommand.lastActivityAt = Date.now()
     this.captureOutput(this.pendingCommand, text)
     return text.includes(ALT_SCREEN_ENTER)
