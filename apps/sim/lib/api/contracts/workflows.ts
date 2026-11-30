@@ -13,6 +13,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2PaginationFields } from '@/lib/api/contracts/v2/shared'
 import { MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS } from '@/lib/billing/execution-timeout-defaults'
 import { PRIVATE_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 
@@ -238,6 +239,9 @@ export const workflowIdParamsSchema = z.object({
 export const workflowListQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
   scope: workflowScopeSchema.default('active'),
+    // Same page shape as the v2 workflow list: `limit` 1-100, default 50, and an
+    // opaque `cursor` minted by the previous page's `nextCursor`.
+    ...v2PaginationFields(),
 })
 
 export type WorkflowListItem = z.output<typeof workflowListItemSchema>
@@ -719,6 +723,12 @@ export const listWorkflowsContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       data: z.array(workflowListItemSchema),
+            nextCursor: z
+              .string()
+              .nullable()
+              .describe(
+                          'Opaque cursor for the next page. Send it back as `cursor`; `null` means there are no more pages.'
+                        ),
     }),
   },
 })
