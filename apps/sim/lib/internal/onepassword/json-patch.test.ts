@@ -59,6 +59,23 @@ describe('applyOnePasswordPatch', () => {
     expect(item.tags).toEqual(['first', 'a', 'b', 'last'])
   })
 
+  it('resolves an add segment by ID before treating it as the array length', () => {
+    const item: Record<string, unknown> = { fields: [{ id: '1', value: 'by-id' }] }
+
+    expect(
+      applyOnePasswordPatch(item, { op: 'add', path: '/fields/1', value: { id: 'new' } })
+    ).toBe(true)
+    expect(item.fields).toEqual([{ id: 'new' }, { id: '1', value: 'by-id' }])
+  })
+
+  it('appends a single field added at the fields array, as Connect does', () => {
+    const item: Record<string, unknown> = { fields: [{ id: 'password', value: 'old' }] }
+    const field = { label: 'API key', type: 'CONCEALED', value: 'secret' }
+
+    expect(applyOnePasswordPatch(item, { op: 'add', path: '/fields', value: field })).toBe(true)
+    expect(item.fields).toEqual([{ id: 'password', value: 'old' }, field])
+  })
+
   it('adds a new key under an existing parent', () => {
     const item: Record<string, unknown> = { fields: [{ id: 'password', value: 'old' }] }
 
@@ -114,6 +131,15 @@ describe('patch bounds', () => {
   ])('refuses a patch with $name', ({ operations }) => {
     expect(isSafeOnePasswordPatch(operations)).toBe(false)
   })
+
+  it.each(['add', 'replace'])(
+    'refuses a %s without a value, which would blank its target',
+    (op) => {
+      expect(isSafeOnePasswordPatch([{ op, path: '/fields/password/value' }])).toBe(false)
+      expect(isSafeOnePasswordPatch([{ op, path: '/fields/password/value', value: '' }])).toBe(true)
+      expect(isSafeOnePasswordPatch([{ op: 'remove', path: '/fields/password' }])).toBe(true)
+    }
+  )
 
   it('refuses a patch with more operations than the cap', () => {
     const operations = Array.from({ length: MAX_PATCH_OPERATIONS + 1 }, () => ({

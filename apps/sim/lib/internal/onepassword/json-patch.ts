@@ -35,7 +35,9 @@ export function isSafeOnePasswordPatch(operations: unknown): operations is JsonP
     operations.every((operation) => {
       const record = recordValue(operation)
       const path = record?.path
-      if (!PATCH_OPS.has(record?.op) || typeof path !== 'string') return false
+      if (!record || !PATCH_OPS.has(record.op) || typeof path !== 'string') return false
+      // RFC 6902: add and replace carry a value; without one the target would be blanked.
+      if (record.op !== 'remove' && !Object.hasOwn(record, 'value')) return false
       const segments = path.split('/').filter(Boolean)
       return (
         segments.length > 0 &&
@@ -66,8 +68,8 @@ function arrayElementForSegment(target: unknown[], segment: string): unknown {
 /**
  * Applies one operation with the Connect API's ID-aware RFC 6902 path semantics, and returns
  * whether it reached its target. As in RFC 6902, `replace` and `remove` need an existing target,
- * `add` an existing parent, and `add` into an array inserts; a patch naming nothing is refused,
- * never reported as a change.
+ * `add` an existing parent, and `add` into an array inserts. As in the Connect API, a single element
+ * added at an array appends to it. A patch naming nothing is refused, never reported as a change.
  */
 export function applyOnePasswordPatch(
   item: Record<string, unknown>,
@@ -87,10 +89,11 @@ export function applyOnePasswordPatch(
 
   if (Array.isArray(target)) {
     if (operation.op === 'add') {
+      const found = lastSegment === '-' ? -1 : arrayIndexForSegment(target, lastSegment)
       const index =
-        lastSegment === '-' || lastSegment === String(target.length)
+        found === -1 && (lastSegment === '-' || lastSegment === String(target.length))
           ? target.length
-          : arrayIndexForSegment(target, lastSegment)
+          : found
       if (index === -1) return false
       target.splice(index, 0, operation.value)
       return true
@@ -104,6 +107,12 @@ export function applyOnePasswordPatch(
 
   const record = recordValue(target)
   if (!record) return false
+  const existing = ownValue(record, lastSegment)
+  // Connect appends a single element added to an array, e.g. a field added at `/fields`.
+  if (operation.op === 'add' && Array.isArray(existing) && !Array.isArray(operation.value)) {
+    existing.push(operation.value)
+    return true
+  }
   if (operation.op !== 'add' && !Object.hasOwn(record, lastSegment)) return false
   if (operation.op === 'remove') delete record[lastSegment]
   else record[lastSegment] = operation.value
