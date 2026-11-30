@@ -20,7 +20,7 @@ import {
   getHighestPrioritySubscription,
 } from '@/lib/billing/core/plan'
 import { readSwitchBasis, recordPlanSwitch } from '@/lib/billing/core/plan-switch'
-import { getPlanTierCredits, getPlanType, isEnterprise } from '@/lib/billing/plan-helpers'
+import { getPlanTierCredits, getPlanType, isEnterprise, isPro } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
@@ -108,9 +108,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    // A trial's fixed allowance is counted per billing period, and a price change restarts the
-    // period, so a switch during the trial would start the cap over.
-    if (isTrialingSubscription(sub)) {
+    // A Pro trial's fixed allowance is counted per billing period, and a price change restarts the
+    // period, so a switch during the trial would start the cap over. Pro is only ever personal.
+    const isProPlan = isPro(sub.plan)
+    if (isProPlan && isTrialingSubscription(sub)) {
       return NextResponse.json({ error: TRIAL_PLAN_CHANGE_MESSAGE }, { status: 409 })
     }
 
@@ -165,7 +166,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Stripe subscription is not active' }, { status: 400 })
     }
     // The row can trail Stripe: a trial whose start webhook has not landed is still a trial.
-    if (isTrialingSubscription(stripeSubscription)) {
+    if (isProPlan && isTrialingSubscription(stripeSubscription)) {
       return NextResponse.json({ error: TRIAL_PLAN_CHANGE_MESSAGE }, { status: 409 })
     }
 

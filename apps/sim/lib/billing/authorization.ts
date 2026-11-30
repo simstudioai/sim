@@ -124,7 +124,7 @@ export function assertSelfServeCheckoutRequest(body: {
  * change during the trial would start the cap over. A Team upgrade would also keep the trial,
  * running the team free without the trial's cap.
  */
-export async function assertNoPersonalTrial(userId: string): Promise<void> {
+async function assertNoPersonalTrial(userId: string): Promise<void> {
   const trialing = await db
     .select({ plan: subscription.plan })
     .from(subscription)
