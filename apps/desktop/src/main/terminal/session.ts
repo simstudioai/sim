@@ -824,11 +824,7 @@ export class TerminalSession {
   }
 
   private handleData(chunk: string): void {
-    const { text, markers } = this.parser.parse(chunk)
-
-    for (const marker of markers) {
-      this.applyMarker(marker)
-    }
+    const { text, markers, offsets } = this.parser.parse(chunk)
 
     if (text) {
       this.lastOutputAt = Date.now()
@@ -837,16 +833,37 @@ export class TerminalSession {
       if (this.scrollback.length > MAX_SCROLLBACK_CHARS + TRIM_SLACK_CHARS) {
         this.scrollback = this.scrollback.slice(-MAX_SCROLLBACK_CHARS)
       }
-      if (this.pendingCommand?.capturing) {
-        this.pendingCommand.lastActivityAt = Date.now()
-        this.captureOutput(this.pendingCommand, text)
-        if (text.includes(ALT_SCREEN_ENTER)) {
-          this.resolveInteractiveCommand()
-        }
-      }
+    }
+
+    // Text is attributed in stream order, so a command keeps only the output between its own
+    // start and end markers even when they share this chunk with the output.
+    let from = 0
+    let enteredFullScreen = false
+    markers.forEach((marker, index) => {
+      enteredFullScreen =
+        this.captureCommandOutput(text.slice(from, offsets[index])) || enteredFullScreen
+      from = offsets[index]
+      this.applyMarker(marker)
+    })
+    enteredFullScreen = this.captureCommandOutput(text.slice(from)) || enteredFullScreen
+    // Judged once the whole read is applied: a program that opened and closed the alternate
+    // screen and finished within it already has its result, and one that left it is not holding it.
+    if (enteredFullScreen && this.pendingCommand?.capturing && this.altScreen) {
+      this.resolveInteractiveCommand()
+    }
+
+    if (text) {
       this.pendingOutput += text
       this.scheduleFlush()
     }
+  }
+
+  /** Adds text to the running command's output; true when it entered the alternate screen. */
+  private captureCommandOutput(text: string): boolean {
+    if (!text || !this.pendingCommand?.capturing) return false
+    this.pendingCommand.lastActivityAt = Date.now()
+    this.captureOutput(this.pendingCommand, text)
+    return text.includes(ALT_SCREEN_ENTER)
   }
 
   private applyMarker(
