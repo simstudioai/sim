@@ -36,7 +36,7 @@ vi.mock('@/lib/workflows/defaults', () => ({
 
 vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
 
-import { POST } from '@/app/api/workflows/route'
+import { GET, POST } from '@/app/api/workflows/route'
 
 describe('Workflows API Route - POST ordering', () => {
   afterAll(() => {
@@ -103,3 +103,94 @@ describe('Workflows API Route - POST ordering', () => {
     expect(dbChainMockFns.values).toHaveBeenCalledWith(expect.objectContaining({ sortOrder: 1 }))
   })
 })
+
+/** One row of the workflow list, shaped as the `listColumns` projection. */
+const workflowListRow = (id: string, sortOrder: number) => ({
+  id,
+  name: `Workflow ${id}`,
+  description: null,
+  workspaceId: 'ws-1',
+  folderId: null,
+  sortOrder,
+  createdAt: new Date(Date.UTC(2026, 0, 1, 0, sortOrder, 0)),
+  updatedAt: new Date(Date.UTC(2026, 0, 1, 0, sortOrder, 0)),
+  archivedAt: null,
+  locked: false,
+  forkSyncExcluded: false,
+  isDeployed: false,
+})
+
+describe('Workflows API Route - GET pagination', () => {
+  beforeEach(() => {
+    permissionsMockFns.mockWorkspaceExists.mockResolvedValue(true)
+  })
+
+  const getWorkflows = (searchParams: Record<string, string>) =>
+    GET(createMockRequest({ method: 'GET', url: '/api/workflows', searchParams }))
+
+  it('returns one page with nextCursor null when the workspace fits in a page', async () => {
+    queueTableRows(schemaMock.workflow, [workflowListRow('w-1', 1), workflowListRow('w-2', 2)])
+
+    const response = await getWorkflows({ workspaceId: 'ws-1' })
+    const data = await response.json()
+    expect(response.status).toBe(200)
+    expect(data.data).toHaveLength(2)
+    expect(data.nextCursor).toBeNull()
+  })
+
+  it('caps the page at limit and returns a cursor when more workflows remain', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => workflowListRow(`w-${i + 1}`, i + 1))
+    dbChainMockFns.limit.mockResolvedValueOnce(rows)
+
+    const response = await getWorkflows({ workspaceId: 'ws-1', limit: '50' })
+    const data = await response.json()
+    expect(response.status).toBe(200)
+    expect(data.data).toHaveLength(50)
+    expect(data.data[49].id).toBe('w-50')
+    expect(data.nextCursor).toEqual(expect.any(String))
+  })
+
+  /**
+   * A cursor minted under one scope must not resume under another: the keys
+   * name a position in the first scope's row set, and replaying them under a
+   * narrower filter would return a coherent page silently missing every match
+   * sorting before that position. The refusal happens at decode time, before
+   * the query runs — the same split the v2 workflow list test pins.
+   *
+   * A full page-two resume through `resumeKeyset` is deliberately not covered
+   * here: the mocked schema columns are plain strings, so the timestamp key's
+   * `column.getSQLType()` has nothing to call on (see `timestampKey.bind`).
+   * That path is covered at the SQL level by `lib/api/list-query.test.ts`
+   * (real drizzle columns) and needs a real Postgres read to prove end to end.
+   */
+  it('refuses a cursor replayed under a different scope', async () => {
+    const rows = Array.from({ length: 3 }, (_, i) => workflowListRow(`w-${i + 1}`, i + 1))
+    dbChainMockFns.limit.mockResolvedValueOnce(rows)
+
+    const first = await getWorkflows({ workspaceId: 'ws-1', limit: '2' })
+    const firstData = await first.json()
+    expect(first.status).toBe(200)
+    expect(firstData.data).toHaveLength(2)
+    expect(firstData.nextCursor).toEqual(expect.any(String))
+
+    const replayed = await getWorkflows({
+      workspaceId: 'ws-1',
+      scope: 'archived',
+      cursor: firstData.nextCursor,
+    })
+    expect(replayed.status).toBe(400)
+  })
+
+  it('rejects a cursor that cannot be decoded', async () => {
+    const response = await getWorkflows({ workspaceId: 'ws-1', cursor: 'not-a-cursor' })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects limit values outside 1-100', async () => {
+    for (const limit of ['0', '101', '2.5']) {
+      const response = await getWorkflows({ workspaceId: 'ws-1', limit })
+      expect(response.status).toBe(400)
+    }
+  })
+})
+
