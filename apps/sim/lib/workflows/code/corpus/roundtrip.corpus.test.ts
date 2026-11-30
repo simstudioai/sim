@@ -36,6 +36,7 @@ import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registr
 import { generateReapplyCorpus, generateRejectedCorpus } from '@/lib/workflows/code/corpus'
 import {
   CORPUS_RESOURCES,
+  caseSubject,
   corpusBudgetMs,
   corpusSubjects,
   type ProofSubject,
@@ -74,11 +75,7 @@ const SERIALIZING_PROPERTIES: ReadonlySet<ProofProperty> = new Set(['P2', 'O2'])
 const subjects: ProofSubject[] = corpusSubjects()
 
 /** Subjects only the re-apply property judges (`generateReapplyCorpus`). */
-const reapplySubjects: ProofSubject[] = generateReapplyCorpus().map((corpusCase) => ({
-  id: corpusCase.id,
-  blockTypes: corpusCase.blockTypes,
-  state: corpusCase.state,
-}))
+const reapplySubjects: ProofSubject[] = generateReapplyCorpus().map(caseSubject)
 
 /** Cases the registry corpus generates from one block's declarations, every value one it can hold. */
 const REGISTRY_CASE = /^(operation|trigger|standalone-advanced|error-edge):/
@@ -341,7 +338,8 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
     'applies printed source as a new workflow, then re-applies it as a no-op',
     () => {
       const notNoop: string[] = []
-      const refused: string[] = []
+      const reapplyIds = new Set(reapplySubjects.map((subject) => subject.id))
+      const refusedReapply: string[] = []
       let applied = 0
       for (const subject of [...subjects, ...reapplySubjects]) {
         if (subject.unknownTypes) continue
@@ -350,7 +348,7 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
         const first = compileWorkflow({ entry, files, catalog, sdkMajor: catalog.sdkMajor })
         // `stored()` keeps a value only a stored workflow holds; a fresh apply refuses it.
         if (!first.workflow || first.diagnostics.some((d) => d.severity === 'error')) {
-          refused.push(subject.id)
+          if (reapplyIds.has(subject.id)) refusedReapply.push(subject.id)
           continue
         }
         applied++
@@ -384,9 +382,11 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
         if (!diff.noop || !identity.ok) notNoop.push(subject.id)
       }
       expect(applied).toBeGreaterThan(subjects.length / 2)
-      expect(refused.filter((id) => reapplySubjects.some((subject) => subject.id === id))).toEqual(
-        []
-      )
+      expect([...reapplyIds].sort(compareStrings)).toEqual([
+        'reapply:generic_webhook:minted-token',
+        'reapply:generic_webhook:minted-token-require-auth',
+      ])
+      expect(refusedReapply).toEqual([])
       expect(notNoop).toEqual([])
     },
     corpusBudgetMs(subjects.length, PROPERTY_BUDGET_MS)

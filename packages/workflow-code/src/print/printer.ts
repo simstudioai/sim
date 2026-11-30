@@ -152,31 +152,21 @@ function blockCall(ctx: PrintContext, block: CanonicalBlock): Expr {
 
   let generic = found === null
   let topLevel: Property[] = paramProps
-  const unlifted = branchSpec ? getOwn(block.params, branchSpec.subBlockId) : undefined
-  if (branchSpec && unlifted?.kind === 'value' && isJson(unlifted.value)) {
-    // A stored branch value canonicalize could not lift into rows is written back verbatim. The
-    // condition builder's params are its branches, so there it takes the generic form.
-    if (branchesAtTopLevel(branchSpec.kind, !generic)) generic = true
-    topLevel = [
-      ...paramProps,
-      {
-        key: printKey(branchSpec.subBlockId),
-        value: ctx.values.call('raw', [ctx.values.json(unlifted.value)]),
-      },
-    ]
-  } else if (block.branches && branchSpec) {
+  // A stored branch value canonicalize could not lift into rows prints verbatim under its own key.
+  const storedParam = branchSpec ? getOwn(block.params, branchSpec.subBlockId) : undefined
+  const unlifted =
+    storedParam?.kind === 'value' && isJson(storedParam.value) ? storedParam.value : undefined
+  if (branchSpec && (block.branches || unlifted !== undefined)) {
     const collides = paramProps.some((prop) =>
       branchProps.some((branch) => branch.key === prop.key)
     )
     const atTopLevel = branchesAtTopLevel(branchSpec.kind, !generic)
-    if (atTopLevel && !collides) {
+    if (atTopLevel && !collides && unlifted === undefined) {
       topLevel = [...branchProps, ...paramProps]
     } else {
       if (atTopLevel) generic = true
-      topLevel = [
-        ...paramProps,
-        { key: printKey(branchSpec.subBlockId), value: objectExpr(branchProps) },
-      ]
+      const value = unlifted === undefined ? objectExpr(branchProps) : ctx.values.raw(unlifted)
+      topLevel = [...paramProps, { key: printKey(branchSpec.subBlockId), value }]
     }
   }
   let triggerMode: boolean | undefined

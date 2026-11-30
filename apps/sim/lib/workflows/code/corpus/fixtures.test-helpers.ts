@@ -201,6 +201,16 @@ export function sampleCorpus(
 const CASES_PER_BLOCK_TYPE = 3
 const FUZZ_RUNS = 50
 
+/** A generated corpus case as a proof subject, in the shape the normalized tables store. */
+export function caseSubject(corpusCase: CorpusCase): ProofSubject {
+  return {
+    id: corpusCase.id,
+    blockTypes: corpusCase.blockTypes,
+    state: persistedShape(corpusCase.state),
+    ...(corpusCase.unknownTypes && { unknownTypes: true as const }),
+  }
+}
+
 /**
  * Every workflow a corpus property runs against: the generated registry corpus (sampled unless
  * `ROUNDTRIP_CORPUS_FULL=1`), the landing templates, the `@sim/testing` states, redacted production
@@ -214,12 +224,7 @@ export function corpusSubjects(): ProofSubject[] {
     process.env.ROUNDTRIP_CORPUS_FULL === '1'
       ? generated
       : sampleCorpus(generated, { perType: CASES_PER_BLOCK_TYPE })
-  ).map((corpusCase) => ({
-    id: corpusCase.id,
-    blockTypes: corpusCase.blockTypes,
-    state: persistedShape(corpusCase.state),
-    ...(corpusCase.unknownTypes && { unknownTypes: true as const }),
-  }))
+  ).map(caseSubject)
   return [
     ...corpus,
     ...loadLandingTemplateStates().map(fixtureSubject),

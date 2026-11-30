@@ -103,6 +103,11 @@ export class ValuePrinter {
     return objectExpr(properties)
   }
 
+  /** `raw(value)`: the canonical value verbatim, which compile stores as written. */
+  raw(value: Json): Expr {
+    return this.call('raw', [this.json(value)])
+  }
+
   /** Plain JSON with no ref or SimNode interpretation, as `literal()` and `raw()` take it. */
   json(value: Json): Expr {
     if (value === null) return { doc: 'null', shape: 'literal', depth: 1 }
@@ -132,7 +137,7 @@ export class ValuePrinter {
       const callee = getOwn<string>(SDK_RESOURCE_CALLS, node.kind)
       if (callee) return { ...this.call(callee, [this.string(node.key)]), selector: true }
     }
-    return this.call('raw', [this.json(simNodeJson(node))])
+    return this.raw(simNodeJson(node))
   }
 
   /** Text with its references; plain text is a string, or `raw()` of one when `rawPlain`. */

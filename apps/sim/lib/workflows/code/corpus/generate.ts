@@ -186,7 +186,7 @@ function operationsOf(config: BlockConfig): string[] {
   return (resolveOptions(operation, {}) ?? []).map((option) => option.id)
 }
 
-function startBlock(builder: CaseBuilder, registry: Registry, inputFormat?: unknown[]): string {
+function startBlock(builder: CaseBuilder, registry: Registry, inputFormat?: unknown): string {
   const config = registry.byType.get('start_trigger')
   if (!config) throw new Error('The registry has no start_trigger block')
   const fixture = buildBlockFixture({
@@ -202,7 +202,7 @@ function startBlock(builder: CaseBuilder, registry: Registry, inputFormat?: unkn
     position: { x: 0, y: 0 },
   })
   const inputFormatState = fixture.block.subBlocks.inputFormat
-  if (inputFormat && inputFormatState) {
+  if (inputFormat !== undefined && inputFormatState) {
     inputFormatState.value = inputFormat as typeof inputFormatState.value
   }
   return builder.add(fixture.block)
@@ -996,8 +996,8 @@ function storedShapeCases(registry: Registry, seed: number): CorpusCase[] {
   const quirk = { storedQuirk: 'legacy-stored-value' } as const
   const setValue = (block: BlockState, id: string, value: unknown) => {
     const subBlock = block.subBlocks[id]
-    if (subBlock) subBlock.value = value as typeof subBlock.value
-    else block.subBlocks[id] = { id, type: 'short-input', value: value as never }
+    if (!subBlock) throw new Error(`The ${block.type} fixture has no ${id} subBlock`)
+    subBlock.value = value as typeof subBlock.value
   }
 
   const condition = at('condition')
@@ -1040,8 +1040,7 @@ function storedShapeCases(registry: Registry, seed: number): CorpusCase[] {
     ['input-format-object-text', JSON.stringify(pastedSchema, null, 2)],
   ] as const) {
     const builder = new CaseBuilder(seed, `stored-shapes:start_trigger:${detail}`)
-    const start = startBlock(builder, registry)
-    setValue(builder.blocks[start], 'inputFormat', value)
+    startBlock(builder, registry, value)
     cases.push(builder.build('stored-shapes', quirk))
   }
 

@@ -149,11 +149,26 @@ describe('generateRegistryCorpus', () => {
       'unicode-names',
       'crlf-text',
       'agent-tools',
+      'stored-shapes',
     ]) {
       expect(kinds).toContain(kind)
     }
     expect(corpus.some((c) => c.id.endsWith(':advanced'))).toBe(true)
-    expect(corpus.some((c) => c.id === 'branches:condition:null-rows')).toBe(true)
+    const ids = new Set(corpus.map((c) => c.id))
+    const pinned = [
+      'branches:condition:null-rows',
+      'agent-tools:agent:params-repeat-operation',
+      'stored-shapes:condition:native-legacy-rows',
+      'stored-shapes:condition:empty-string-branches',
+      'stored-shapes:router_v2:empty-string-branches',
+      'stored-shapes:start_trigger:input-format-schema-object',
+      'stored-shapes:start_trigger:input-format-object-text',
+      'stored-shapes:api:native-json-object',
+      'stored-shapes:api:native-json-array',
+      'stored-shapes:response:native-json-object',
+      'stored-shapes:apollo:extra-code-param',
+    ]
+    expect(pinned.filter((id) => !ids.has(id))).toEqual([])
     const toolLists = known
       .filter((c) => c.kind !== 'agent-tools')
       .flatMap((c) =>

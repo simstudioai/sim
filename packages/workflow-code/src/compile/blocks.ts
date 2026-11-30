@@ -849,16 +849,15 @@ function keepStored(
   if (field && mode) setOwn(modes, field.param, mode)
 }
 
-/**
- * Whether the stored block this one continues holds `id` as a native object or array rather than
- * JSON text. A JSON code field written as a literal keeps that encoding: it compiles to the plain
- * value instead of JSON text, so an unchanged print writes nothing.
- */
-function storedNative(ctx: CompileContext, state: BlockState, id: SubBlockId): boolean {
-  const stored = ctx.stored ? getOwn(ctx.stored.blocks, state.decl.key) : undefined
-  if (!stored || stored.type !== catalogBlockOf(state.decl)?.type) return false
-  const param = getOwn(stored.params, id)
-  return param?.kind === 'value' && param.value !== null && typeof param.value === 'object'
+/** The stored param `id` of the block `decl` continues, when the stored block has the same type. */
+function storedParamOf(
+  ctx: CompileContext,
+  decl: BlockDecl,
+  id: SubBlockId
+): CanonicalParam | undefined {
+  const stored = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
+  if (!stored || stored.type !== catalogBlockOf(decl)?.type) return undefined
+  return getOwn(stored.params, id)
 }
 
 /** Compiles one catalog param into its member subBlock (`pairMode` picks a pair's member). */
@@ -872,12 +871,8 @@ function compileField(
   const firstSub = field.kind === 'single' ? field.sub : field.members[0]
   const site = fieldSite(state.site, firstSub)
   if (firstSub?.valueKind === 'tools') {
-    const storedBlock = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
-    const storedParam = storedBlock ? getOwn(storedBlock.params, firstSub.id) : undefined
-    const storedTools =
-      storedBlock?.type === catalogBlockOf(decl)?.type && storedParam?.kind === 'tools'
-        ? storedParam.tools
-        : []
+    const storedParam = storedParamOf(ctx, decl, firstSub.id)
+    const storedTools = storedParam?.kind === 'tools' ? storedParam.tools : []
     const tools = compileToolList(ctx, property.value, site, storedTools)
     if (tools) setOwn(params, firstSub.id, { kind: 'tools', tools })
     return
@@ -890,7 +885,12 @@ function compileField(
         : field.kind === 'single'
           ? field.sub
           : undefined
-    if (jsonTarget?.type === 'code' && !storedNative(ctx, state, jsonTarget.id)) {
+    // A field stored as a native object or array keeps that encoding: it compiles as a plain
+    // value below, not as JSON text, so an unchanged print writes nothing.
+    const stored = jsonTarget && storedParamOf(ctx, decl, jsonTarget.id)
+    const storedNative =
+      stored?.kind === 'value' && stored.value !== null && typeof stored.value === 'object'
+    if (jsonTarget?.type === 'code' && !storedNative) {
       const value = compileJsonField(ctx, property.value, site, params, jsonTarget.id)
       if (value === undefined) return
       if (mode && isModalPair(field)) setOwn(modes, field.param, mode)
@@ -1115,23 +1115,23 @@ function compileWrittenParams(
     addItem(property, encodeAnchor({ kind: 'param', block: decl.key, param: name }))
     recordSpan(ctx, { kind: 'param', block: decl.key, param: name }, property)
     if (branchField && key === branchField.subBlockId) {
-      if (property.value.type === 'CallExpression') {
+      if (property.value.type !== 'ObjectExpression') {
         // `raw(v)`: a stored branch value that does not lift into rows, kept verbatim.
-        const compiled = compileValue(ctx, property.value, site)
+        const compiled =
+          property.value.type === 'CallExpression'
+            ? compileValue(ctx, property.value, site)
+            : undefined
         if (compiled?.kind === 'value' && compiled.form === 'raw') {
           setOwn(params, key, { kind: 'value', value: compiled.value })
-          continue
+        } else if (compiled !== null) {
+          unsupported(
+            ctx,
+            property.value,
+            'Branches are an object literal, or raw(value) for a stored value kept verbatim.',
+            'Write { if: js`...`, else: true }.',
+            decl.key
+          )
         }
-        if (!compiled) continue
-      }
-      if (property.value.type !== 'ObjectExpression') {
-        unsupported(
-          ctx,
-          property.value,
-          'Branches are an object literal, or raw(value) for a stored value kept verbatim.',
-          'Write { if: js`...`, else: true }.',
-          decl.key
-        )
         continue
       }
       const rows = objectEntries(ctx, property.value, (duplicate, name) => {
