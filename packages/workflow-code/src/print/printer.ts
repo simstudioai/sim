@@ -21,7 +21,7 @@ import { branchesAtTopLevel, printsAsElseTrue } from '../forms/condition'
 import { readResponseForm } from '../forms/response'
 import { printedConfig } from '../forms/subflow'
 import { SOURCE_ENTRY_FILE } from '../limits'
-import type { SourceHintBlock, SourceHints } from '../lock'
+import { isJson, type SourceHintBlock, type SourceHints } from '../lock'
 import type { AnchorKey, BlockKey, CanonicalBlock, Json } from '../model'
 import { getOwn, pushTo, setOwn } from '../records'
 import { type BlockMetaKey, GENERIC_BUILDER, SDK_MODULE, type TemplateTag } from '../sdk'
@@ -152,7 +152,19 @@ function blockCall(ctx: PrintContext, block: CanonicalBlock): Expr {
 
   let generic = found === null
   let topLevel: Property[] = paramProps
-  if (block.branches && branchSpec) {
+  const unlifted = branchSpec ? getOwn(block.params, branchSpec.subBlockId) : undefined
+  if (branchSpec && unlifted?.kind === 'value' && isJson(unlifted.value)) {
+    // A stored branch value canonicalize could not lift into rows is written back verbatim. The
+    // condition builder's params are its branches, so there it takes the generic form.
+    if (branchesAtTopLevel(branchSpec.kind, !generic)) generic = true
+    topLevel = [
+      ...paramProps,
+      {
+        key: printKey(branchSpec.subBlockId),
+        value: ctx.values.call('raw', [ctx.values.json(unlifted.value)]),
+      },
+    ]
+  } else if (block.branches && branchSpec) {
     const collides = paramProps.some((prop) =>
       branchProps.some((branch) => branch.key === prop.key)
     )

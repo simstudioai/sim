@@ -849,6 +849,18 @@ function keepStored(
   if (field && mode) setOwn(modes, field.param, mode)
 }
 
+/**
+ * Whether the stored block this one continues holds `id` as a native object or array rather than
+ * JSON text. A JSON code field written as a literal keeps that encoding: it compiles to the plain
+ * value instead of JSON text, so an unchanged print writes nothing.
+ */
+function storedNative(ctx: CompileContext, state: BlockState, id: SubBlockId): boolean {
+  const stored = ctx.stored ? getOwn(ctx.stored.blocks, state.decl.key) : undefined
+  if (!stored || stored.type !== catalogBlockOf(state.decl)?.type) return false
+  const param = getOwn(stored.params, id)
+  return param?.kind === 'value' && param.value !== null && typeof param.value === 'object'
+}
+
 /** Compiles one catalog param into its member subBlock (`pairMode` picks a pair's member). */
 function compileField(
   ctx: CompileContext,
@@ -878,7 +890,7 @@ function compileField(
         : field.kind === 'single'
           ? field.sub
           : undefined
-    if (jsonTarget?.type === 'code') {
+    if (jsonTarget?.type === 'code' && !storedNative(ctx, state, jsonTarget.id)) {
       const value = compileJsonField(ctx, property.value, site, params, jsonTarget.id)
       if (value === undefined) return
       if (mode && isModalPair(field)) setOwn(modes, field.param, mode)
@@ -1103,11 +1115,20 @@ function compileWrittenParams(
     addItem(property, encodeAnchor({ kind: 'param', block: decl.key, param: name }))
     recordSpan(ctx, { kind: 'param', block: decl.key, param: name }, property)
     if (branchField && key === branchField.subBlockId) {
+      if (property.value.type === 'CallExpression') {
+        // `raw(v)`: a stored branch value that does not lift into rows, kept verbatim.
+        const compiled = compileValue(ctx, property.value, site)
+        if (compiled?.kind === 'value' && compiled.form === 'raw') {
+          setOwn(params, key, { kind: 'value', value: compiled.value })
+          continue
+        }
+        if (!compiled) continue
+      }
       if (property.value.type !== 'ObjectExpression') {
         unsupported(
           ctx,
           property.value,
-          'Branches are an object literal.',
+          'Branches are an object literal, or raw(value) for a stored value kept verbatim.',
           'Write { if: js`...`, else: true }.',
           decl.key
         )

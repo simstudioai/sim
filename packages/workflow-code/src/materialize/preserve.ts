@@ -9,6 +9,8 @@
  *   editor defaults compile filled into fields that never run;
  * - the config fields of the loop or parallel types not in effect, and prev's spelling of a config
  *   that runs the same (`count: 0` and `count: 5`);
+ * - a value creation minted (`mintsFreshValue`, a webhook token) that source leaves out, since
+ *   source cannot state it and leaving it out asks for the minted value, not for none;
  * - unknown `block.data` extra data source does not carry;
  * - a container's subBlocks `block.data` supersedes (`SUPERSEDED_CONTAINER_PARAMS`).
  *
@@ -19,6 +21,7 @@
 import { SUBFLOW_DATA_KEYS, SUPERSEDED_CONTAINER_PARAMS } from '../canonicalize/subflows'
 import { canonicalActivityInputs, isInactive, withStoredValue } from '../catalog/activity'
 import { type CanonicalGroup, isCanonicalPair } from '../catalog/canonical-index'
+import { mintsFreshValue } from '../catalog/defaults'
 import { serializedCanonicalIndex } from '../catalog/surface'
 import type { BlockCatalog, CatalogBlock } from '../catalog/types'
 import { catalogBlock, declarationsOf } from '../catalog/view'
@@ -163,6 +166,18 @@ function restoreInactive(
   }
 }
 
+/**
+ * Restores prev's minted value of each field creation mints per block that source leaves out:
+ * applying the source that created the block again keeps the value its first apply minted.
+ */
+function restoreMinted(next: CanonicalBlock, prev: CanonicalBlock, declared: CatalogBlock): void {
+  for (const subBlock of declared.subBlocks) {
+    if (!mintsFreshValue(subBlock) || getOwn(next.params, subBlock.id) !== undefined) continue
+    const minted = getOwn(prev.params, subBlock.id)
+    if (minted) setOwn(next.params, subBlock.id, minted)
+  }
+}
+
 /** Fields of a loop or parallel config that the executor reads for its type. */
 function liveFields(spec: LoopSpec | ParallelSpec): Set<string> {
   return new Set(Object.keys(executableSubflow(spec).config))
@@ -245,6 +260,7 @@ export function restorePreserved(
   if (declared) {
     restorePairs(next, prev, declared, catalog)
     restoreInactive(next, prev, declared, catalog)
+    restoreMinted(next, prev, declared)
   }
   if (target.subflow) {
     next.subflow = restoreSubflow(target.subflow, prev.subflow)

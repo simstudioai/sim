@@ -33,7 +33,7 @@ import {
   printWorkflow,
 } from '@sim/workflow-code'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { generateRejectedCorpus } from '@/lib/workflows/code/corpus'
+import { generateReapplyCorpus, generateRejectedCorpus } from '@/lib/workflows/code/corpus'
 import {
   CORPUS_RESOURCES,
   corpusBudgetMs,
@@ -72,6 +72,13 @@ const hooks = createMaterializeHooks()
 const SERIALIZING_PROPERTIES: ReadonlySet<ProofProperty> = new Set(['P2', 'O2'])
 
 const subjects: ProofSubject[] = corpusSubjects()
+
+/** Subjects only the re-apply property judges (`generateReapplyCorpus`). */
+const reapplySubjects: ProofSubject[] = generateReapplyCorpus().map((corpusCase) => ({
+  id: corpusCase.id,
+  blockTypes: corpusCase.blockTypes,
+  state: corpusCase.state,
+}))
 
 /** Cases the registry corpus generates from one block's declarations, every value one it can hold. */
 const REGISTRY_CASE = /^(operation|trigger|standalone-advanced|error-edge):/
@@ -334,14 +341,18 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
     'applies printed source as a new workflow, then re-applies it as a no-op',
     () => {
       const notNoop: string[] = []
+      const refused: string[] = []
       let applied = 0
-      for (const subject of subjects) {
+      for (const subject of [...subjects, ...reapplySubjects]) {
         if (subject.unknownTypes) continue
         const [entry, ...codeFiles] = sourceRun(subject).printed.files
         const files = new Map(codeFiles.map((file) => [file.path, file.text]))
         const first = compileWorkflow({ entry, files, catalog, sdkMajor: catalog.sdkMajor })
         // `stored()` keeps a value only a stored workflow holds; a fresh apply refuses it.
-        if (!first.workflow || first.diagnostics.some((d) => d.severity === 'error')) continue
+        if (!first.workflow || first.diagnostics.some((d) => d.severity === 'error')) {
+          refused.push(subject.id)
+          continue
+        }
         applied++
         const stored = materialized(first.workflow)
         const base = canonicalize(stored, {
@@ -373,6 +384,9 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
         if (!diff.noop || !identity.ok) notNoop.push(subject.id)
       }
       expect(applied).toBeGreaterThan(subjects.length / 2)
+      expect(refused.filter((id) => reapplySubjects.some((subject) => subject.id === id))).toEqual(
+        []
+      )
       expect(notNoop).toEqual([])
     },
     corpusBudgetMs(subjects.length, PROPERTY_BUDGET_MS)

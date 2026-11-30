@@ -28,6 +28,13 @@ import { getBlockRegistry } from '@/blocks/registry'
 const corpus = generateRegistryCorpus()
 const known = corpus.filter((c) => !c.unknownTypes)
 
+/** Field types whose stored value a `legacy-stored-value` case holds in a shape their validator refuses. */
+const LEGACY_SHAPE_TYPES: ReadonlySet<string> = new Set([
+  'condition-input',
+  'router-input',
+  'input-format',
+])
+
 function valueProblems(corpusCase: CorpusCase): string[] {
   const problems: string[] = []
   for (const block of Object.values(corpusCase.state.blocks)) {
@@ -47,7 +54,10 @@ function valueProblems(corpusCase: CorpusCase): string[] {
         corpusCase.storedQuirk === 'legacy-scalar-text' &&
         typeof subBlock.value === 'string' &&
         declarations.some((declared) => declared.type === 'switch' || declared.type === 'slider')
-      if (!legacyText && !results.some((result) => result.valid)) {
+      const legacyShape =
+        corpusCase.storedQuirk === 'legacy-stored-value' &&
+        declarations.some((declared) => LEGACY_SHAPE_TYPES.has(declared.type))
+      if (!legacyText && !legacyShape && !results.some((result) => result.valid)) {
         problems.push(`${block.type}.${id}: ${results[0]?.error?.error}`)
       }
     }

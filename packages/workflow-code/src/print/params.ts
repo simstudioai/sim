@@ -120,13 +120,23 @@ export function fieldContext(
   }
 }
 
+/**
+ * Where a param prints: as a builder param (`typed`), whose type takes a code file, and, for a
+ * single field (not a pair member), a JSON code field's object or array literal; anything else
+ * goes under `meta.extra`, which compile reads verbatim and where `codeFile()` is refused.
+ */
+interface ParamPosition {
+  typed: boolean
+  single: boolean
+}
+
 function printParamValue(
   ctx: PrintContext,
   block: CanonicalBlock,
   declared: CatalogBlock | undefined,
   id: string,
   sb: CatalogSubBlock | undefined,
-  single = false
+  position: ParamPosition
 ): PrintedValue | null {
   const param = getOwn(block.params, id)
   if (!param) return null
@@ -134,7 +144,13 @@ function printParamValue(
   if (holdsSecret(sb, param.value)) {
     return storedSecret(ctx, block, sb?.id ?? id, sb?.password === true)
   }
-  if (single && sb?.type === 'code' && sb.valueKind === 'json' && typeof param.value === 'string') {
+  if (
+    position.typed &&
+    position.single &&
+    sb?.type === 'code' &&
+    sb.valueKind === 'json' &&
+    typeof param.value === 'string'
+  ) {
     const literal = printJsonField(ctx, block, param.value)
     if (literal) return literal
   }
@@ -147,6 +163,7 @@ function printParamValue(
   if (structured) return structured
   if (
     ctx.options.functionCode === 'files' &&
+    position.typed &&
     sb?.valueKind === 'code' &&
     (context.tag === 'js' || context.tag === 'py' || context.tag === 'sh') &&
     typeof param.value === 'string' &&
@@ -352,7 +369,10 @@ export function collectParams(
         if (hasValue(block, effective.id)) {
           if (inactiveIds.has(effective.id)) continue
           if (mode === 'basic' && member === field.basic && isDefault(effective.id)) continue
-          const printed = printParamValue(ctx, block, declared, effective.id, effective)
+          const printed = printParamValue(ctx, block, declared, effective.id, effective, {
+            typed,
+            single: false,
+          })
           if (printed) {
             if (typed) push(params, field.name, printed)
             else push(extra, effective.id, printed)
@@ -385,9 +405,7 @@ export function collectParams(
         continue
       }
       if (inactiveIds.has(sb.id) || isDefault(sb.id)) continue
-      // A JSON code field prints as an object literal only as a builder param: compile reads
-      // `extra` verbatim, so there the stored text is written as text.
-      const printed = printParamValue(ctx, block, declared, sb.id, sb, typed)
+      const printed = printParamValue(ctx, block, declared, sb.id, sb, { typed, single: true })
       if (printed) {
         if (typed) push(params, field.name, printed)
         else push(extra, sb.id, printed)
@@ -399,7 +417,10 @@ export function collectParams(
     .filter((id) => !handled.has(id) && !inactiveIds.has(id))
     .sort(compareStrings)
   for (const id of rest) {
-    const printed = printParamValue(ctx, block, declared, id, undefined)
+    const printed = printParamValue(ctx, block, declared, id, undefined, {
+      typed: !declared,
+      single: false,
+    })
     if (printed) push(declared ? extra : params, id, printed)
   }
   return { params, extra }

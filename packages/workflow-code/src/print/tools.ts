@@ -203,6 +203,7 @@ export function printTools(
       !declared ||
       !hasToolForm(found.path, found.builder, declared) ||
       Object.keys(tool.params).some((id) => aliasNames.has(id)) ||
+      pinsDropParam(tool, found.builder) ||
       !toolParamsTyped(tool, declared, found.builder)
     ) {
       return rawToolCall(ctx, block, tool, declared, aliases)
@@ -255,6 +256,18 @@ export function printTools(
     return ctx.values.call(callee, args)
   })
   return arrayExpr(elements)
+}
+
+/**
+ * Whether the builder form would lose a stored param: compile writes the builder's pinned
+ * `operation` to the tool entry only and its `fixed` values into params, so a params `operation`
+ * or a fixed param holding another value does not come back.
+ */
+function pinsDropParam(tool: CanonicalTool, builder: CatalogBuilder): boolean {
+  const fixed = builder.fixed ?? {}
+  return [...builderPins(builder).keys()].some(
+    (id) => Object.hasOwn(tool.params, id) && getOwn(tool.params, id) !== getOwn(fixed, id)
+  )
 }
 
 /**
