@@ -314,14 +314,17 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     const streamItems = Math.max(MIN_STREAM_ITEMS, topK)
     const readAccount = async (account: LiveAccount): Promise<AccountRead> => {
       const settled = new AbortController()
-      const signal = AbortSignal.any([
-        callSignal,
-        settled.signal,
-        AbortSignal.timeout(ACCOUNT_DEADLINE_MS),
-      ])
+      /** Aborts at the account's own deadline, which starts once it gets a slot to open. */
+      const deadline = new AbortController()
+      const signal = AbortSignal.any([callSignal, settled.signal, deadline.signal])
       let session: Awaited<ReturnType<typeof openLiveAccountSession>> | undefined
       try {
         session = await opening(async () => {
+          const expiry = AbortSignal.timeout(ACCOUNT_DEADLINE_MS)
+          expiry.addEventListener('abort', () => deadline.abort(expiry.reason), {
+            once: true,
+            signal: settled.signal,
+          })
           const resolved = await waitWithAbort(
             resolveListedLiveAccount(owner, userId, account, signal),
             signal
