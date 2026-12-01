@@ -18,6 +18,7 @@ import {
 } from '@sim/workflow-code'
 import { diagnostic } from '@sim/workflow-code/diagnostics'
 import { and, inArray, ne } from 'drizzle-orm'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
 import { createLocator, hasErrors } from '@/lib/workflows/application/source-locate'
@@ -266,9 +267,22 @@ export async function resolveSubmission(
   let materialized = materializeWith(lock)
   if (materialized.diagnostics.some((d) => d.code === 'E_MAT_UNKNOWN_RESOURCE')) {
     // Only on a miss: list the keys the source could have named, for the finding's did-you-mean.
-    const missingKinds = compiledKeys
+    let missingKinds = compiledKeys
       .filter(({ kind, key }) => resources.toId(kind, key) === null)
       .map(({ kind }) => kind)
+    // As in the source resources manifest, file paths stay unlisted when the caller's group
+    // withholds Files.
+    if (
+      missingKinds.includes('file') &&
+      (await isWorkspaceCapabilityWithheld(
+        scope.subjectUserId,
+        scope.workspaceId,
+        'files.use',
+        scope.workspaceOrganizationId
+      ))
+    ) {
+      missingKinds = missingKinds.filter((kind) => kind !== 'file')
+    }
     if (missingKinds.length > 0) {
       const available = await loadAvailableResourceKeys(
         scope.workspaceId,

@@ -237,8 +237,9 @@ function capped<T>(rows: T[]): { rows: T[]; truncated: boolean } {
  * `visibleSections`). The CLI writes it as
  * `workspace.d.ts`, so `table('tickets')`, `skill('triage')` and `env.X` type-check.
  *
- * Every listed resource gets its key here (`resolveKeys` allocates one for a resource no source
- * has named yet), so a key an agent reads from the manifest resolves on apply. That allocation is
+ * Every listed resource but a file (named by its path) gets its key here (`resolveKeys` allocates
+ * one for a resource no source has named yet), so a key an agent reads from the manifest resolves
+ * on apply. That allocation is
  * idempotent identity bookkeeping, not a change to any resource, which is why a read-role caller
  * (Copilot included) may cause it. Not audited, like the other catalog reads.
  */

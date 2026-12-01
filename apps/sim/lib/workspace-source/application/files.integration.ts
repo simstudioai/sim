@@ -231,6 +231,30 @@ export default workflow('Path reader', {}, () => {
 
 const workflowsOnly = sourceRunner(['workflow'], owner)
 
+/** Puts the `blocked` member in a permission group that withholds Files in `workspaceId`. */
+async function withholdFilesFromBlocked(workspaceId: string) {
+  const groupId = generateId()
+  await db.insert(permissionGroup).values({
+    id: groupId,
+    organizationId,
+    name: `No files ${groupId}`,
+    createdBy: ownerId,
+    config: { hideFilesTab: true },
+  })
+  await db.insert(permissionGroupWorkspace).values({
+    id: generateId(),
+    permissionGroupId: groupId,
+    workspaceId,
+    organizationId,
+  })
+  await db.insert(permissionGroupMember).values({
+    id: generateId(),
+    permissionGroupId: groupId,
+    organizationId,
+    userId: blockedId,
+  })
+}
+
 function fileId(base: WorkspaceBaseV1, key: string): string {
   const id = base.resources[`file:${key}`]?.id
   if (!id) throw new Error(`The base has no file ${key}`)
@@ -415,26 +439,7 @@ describe('workspace source files', () => {
     'a member whose permission group withholds Files is refused before anything is written',
     async () => {
       const workspaceId = await newWorkspace()
-      const groupId = generateId()
-      await db.insert(permissionGroup).values({
-        id: groupId,
-        organizationId,
-        name: `No files ${groupId}`,
-        createdBy: ownerId,
-        config: { hideFilesTab: true },
-      })
-      await db.insert(permissionGroupWorkspace).values({
-        id: generateId(),
-        permissionGroupId: groupId,
-        workspaceId,
-        organizationId,
-      })
-      await db.insert(permissionGroupMember).values({
-        id: generateId(),
-        permissionGroupId: groupId,
-        organizationId,
-        userId: blockedId,
-      })
+      await withholdFilesFromBlocked(workspaceId)
 
       const refused = await refusal(apply(workspaceId, STARTER, { principal: blocked }))
 
@@ -1058,6 +1063,42 @@ export default workflow('Reader', {}, () => {
       const targetWorkflowId = promoted.base.resources['workflow:path-reader']?.id
       if (!targetWorkflowId) throw new Error('The apply wrote no workflow')
       expect(await storedFileInput(targetWorkflowId)).toMatchObject({ id: own.id, key: own.key })
+    }
+  )
+
+  check(
+    'a file path resolves as written, percent signs and a top-level files folder included',
+    async () => {
+      const workspaceId = await newWorkspace()
+      const stored = await uploadInUi(workspaceId, 'files', 'a%20b.txt', 'literal name')
+      const applied = await workflowsOnly.apply(workspaceId, {
+        files: { 'workflows/path-reader/workflow.ts': fileReader("file('files/a%20b.txt')") },
+      })
+      expect(applied.failed).toBeUndefined()
+      const workflowId = applied.base.resources['workflow:path-reader']?.id
+      if (!workflowId) throw new Error('The apply wrote no workflow')
+      expect(await storedFileInput(workflowId)).toMatchObject({ id: stored.id, key: stored.key })
+    }
+  )
+
+  check(
+    'an unknown file path lists no workspace files to a member whose permission group withholds Files',
+    async () => {
+      const workspaceId = await newWorkspace()
+      await uploadInUi(workspaceId, 'moved', 'a.txt', 'hidden from the member')
+      await withholdFilesFromBlocked(workspaceId)
+
+      const unknown = await refusal(
+        workflowsOnly.apply(workspaceId, {
+          files: { 'workflows/lost/workflow.ts': fileReader("file('nowhere/a.txt')") },
+          principal: blocked,
+        })
+      )
+      const missing = unknown.diagnostics.find(
+        (finding) => finding.code === 'E_MAT_UNKNOWN_RESOURCE'
+      )
+      expect(missing?.message).toContain('nowhere/a.txt')
+      expect(JSON.stringify(unknown.diagnostics)).not.toContain('moved/a.txt')
     }
   )
 
