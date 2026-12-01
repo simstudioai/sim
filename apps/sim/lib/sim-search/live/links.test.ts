@@ -138,6 +138,21 @@ describe('parseDocumentLinks', () => {
         },
       ],
     ],
+    [
+      'a commit on a self-hosted GitLab',
+      'https://git.acme.dev/platform/api/-/commit/4109c2d872d5fdb1ed057400d103766aaea97f98',
+      [
+        {
+          provider: 'gitlab',
+          host: 'git.acme.dev',
+          reference: {
+            container: 'platform/api',
+            id: '4109c2d872d5fdb1ed057400d103766aaea97f98',
+            kind: 'commits',
+          },
+        },
+      ],
+    ],
   ])('reads %s on any host, for the account on that host', (_case, link, expected) => {
     expect(parseDocumentLinks(link)).toEqual(expected)
   })
@@ -158,6 +173,7 @@ describe('parseDocumentLinks', () => {
       'https://mail.google.com/mail/u/0/#inbox/FMfcgzQXJ',
     ],
     ['an unrelated site', 'https://example.com/about'],
+    ['a GitLab commit link naming a branch', 'https://git.acme.dev/platform/api/-/commit/main'],
   ])('names nothing for %s', (_case, link) => {
     expect(parseDocumentLinks(link)).toEqual([])
   })

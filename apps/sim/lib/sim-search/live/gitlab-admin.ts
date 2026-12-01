@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
+import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
 import { decryptApiKey } from '@/lib/api-key/crypto'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
@@ -17,8 +18,20 @@ import {
 } from '@/lib/knowledge/connectors/permission-store'
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import { dateSortDirection, hasDateBounds } from '@/lib/sim-search/live/dates'
-import { readGitLab, searchGitLab } from '@/lib/sim-search/live/gitlab'
-import { array, NativeSearchError, object, segment, string } from '@/lib/sim-search/live/http'
+import {
+  GITLAB_OPT_IN_KINDS,
+  gitLabDocumentUrl,
+  readGitLab,
+  searchGitLab,
+} from '@/lib/sim-search/live/gitlab'
+import {
+  array,
+  isCommitSha,
+  NativeSearchError,
+  object,
+  segment,
+  string,
+} from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
 import type {
   LiveAccount,
@@ -159,12 +172,34 @@ export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: L
 type Reference = Pick<NativeDocument, 'id' | 'container' | 'kind' | 'revision'>
 type AdminSource = { id: string; config: Record<string, unknown> }
 
-export function gitLabSourceKinds(config: Record<string, unknown>): string[] {
+/** The source's kinds a search covers: the one it names, or all but the opt-in kinds. */
+function defaultKinds(kinds: GitLabSearchKind[], requested?: string): GitLabSearchKind[] {
+  return kinds.filter((kind) =>
+    requested ? kind === requested : !GITLAB_OPT_IN_KINDS.includes(kind)
+  )
+}
+
+/** The connector document ID prefix each kind's permissions are evaluated under. */
+const GITLAB_DOCUMENT_PREFIXES = {
+  code: 'file',
+  commits: 'commit',
+  issues: 'issue',
+  merge_requests: 'merge_request',
+  wiki: 'wiki',
+} satisfies Record<GitLabSearchKind, string>
+
+/**
+ * The collections a source serves. Commits come with code, except where the source limits code to
+ * a path or file types: a commit's message and diff span files outside that limit.
+ */
+export function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] {
+  const commits: GitLabSearchKind[] =
+    string(config.pathPrefix).trim() || string(config.fileExtensions).trim() ? [] : ['commits']
   switch (config.contentTypes || 'both') {
     case 'all':
-      return ['code', 'wiki', 'issues', 'merge_requests']
+      return ['code', 'wiki', 'issues', 'merge_requests', ...commits]
     case 'repo':
-      return ['code']
+      return ['code', ...commits]
     case 'wiki':
       return ['wiki']
     case 'issues':
@@ -275,9 +310,10 @@ async function createProjectSession(
   const permittedReference = (reference: Reference) => {
     if (
       ![project, projectPath].includes(reference.container ?? '') ||
-      !kinds.includes(reference.kind ?? '')
+      !kinds.some((kind) => kind === reference.kind)
     )
       return false
+    if (reference.kind === 'commits') return isCommitSha(reference.id)
     if (reference.kind !== 'code') return true
     const path = reference.id
     if (
@@ -338,15 +374,17 @@ async function createProjectSession(
           return false
       }
     }
-    const prefix =
-      reference.kind === 'code'
-        ? 'file'
-        : reference.kind === 'issues'
-          ? 'issue'
-          : reference.kind === 'merge_requests'
-            ? 'merge_request'
-            : 'wiki'
-    const externalId = `${prefix}:${reference.id}`
+    if (reference.kind === 'commits' && string(config.ref)) {
+      // A source limited to one branch serves only the commits on that branch.
+      const branches = await client.json(
+        `/api/v4/projects/${segment(project)}/repository/commits/${segment(reference.id)}/refs`,
+        { query: { type: 'branch', per_page: '100' }, memo: true }
+      )
+      if (!array(branches).some((branch) => branch.name === string(config.ref))) return false
+    }
+    const kind = kinds.find((candidate) => candidate === reference.kind)
+    if (!kind) return false
+    const externalId = `${GITLAB_DOCUMENT_PREFIXES[kind]}:${reference.id}`
     const acl = await getGitLabDocumentAcls(
       token,
       config,
@@ -361,32 +399,22 @@ async function createProjectSession(
     async search(search: NativeSearchInput) {
       if (search.native?.project && ![project, projectPath].includes(search.native.project))
         return { documents: [] }
-      const selected = search.native?.kind
-        ? kinds.filter((kind) => kind === search.native?.kind)
-        : kinds
-      const scopedClient: NativeClient = {
-        ...client,
-        json: (path, options) =>
-          client.json(path, {
-            ...options,
-            ...(path.endsWith('/search') &&
-            string(config.ref) &&
-            ['blobs', 'wiki_blobs'].includes(options?.query?.scope as string)
-              ? { query: { ...options?.query, ref: string(config.ref) } }
-              : {}),
-          }),
-      }
-      const request = (kind: string) =>
-        searchGitLab(scopedClient, {
-          ...search,
-          native: {
-            provider: 'gitlab',
-            query: search.query,
-            ...search.native,
-            project,
-            kind: kind as 'code' | 'wiki' | 'issues' | 'merge_requests',
+      const selected = defaultKinds(kinds, search.native?.kind)
+      const request = (kind: GitLabSearchKind) =>
+        searchGitLab(
+          client,
+          {
+            ...search,
+            native: {
+              provider: 'gitlab',
+              query: search.query,
+              ...search.native,
+              project,
+              kind,
+            },
           },
-        })
+          { ref: string(config.ref) || undefined }
+        )
       const page =
         selected.length === 1
           ? await request(selected[0]!)
@@ -519,12 +547,13 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   }
   const searchGroup = async (
     search: NativeSearchInput,
-    kinds: string[],
+    kinds: GitLabSearchKind[],
     raw?: string
   ): Promise<NativePage> => {
+    /** Group search takes no branch, so a source limited to one searches its projects instead. */
     const fallback = (kind: string) =>
       Boolean(
-        (['code', 'wiki'].includes(kind) && string(source.config.ref)) ||
+        (['code', 'wiki', 'commits'].includes(kind) && string(source.config.ref)) ||
           hasDateBounds(search.filters) ||
           dateSortDirection(search.filters)
       )
@@ -585,7 +614,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           provider: 'gitlab',
           query: search.query,
           ...search.native,
-          kind: kind as 'code' | 'wiki' | 'issues' | 'merge_requests',
+          kind,
           cursor: String(position.page),
         },
       }
@@ -593,7 +622,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       try {
         let result: NativePage
         if (position.mode === 'group') {
-          result = await searchGitLab(client, query, metadata.group.id)
+          result = await searchGitLab(client, query, { groupId: metadata.group.id })
           const byId = new Set(result.documents.map((document) => document.container))
           const candidates = projects.filter((project) => byId.has(String(project.id)))
           const allowed = new Map(
@@ -605,13 +634,12 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           for (const document of result.documents) {
             const project = allowed.get(document.container ?? '')
             if (!document.url && project) {
-              const base = `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`
-              document.url =
-                kind === 'code'
-                  ? `${base}/-/blob/${segment(document.revision || 'HEAD')}/${document.id.split('/').map(segment).join('/')}`
-                  : kind === 'wiki'
-                    ? `${base}/-/wikis/${document.id.split('/').map(segment).join('/')}`
-                    : `${base}/-/${kind}/${segment(document.id)}`
+              document.url = gitLabDocumentUrl(
+                `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`,
+                kind,
+                document.id,
+                document.revision
+              )
             }
           }
         } else {
@@ -710,9 +738,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         const project = await referencedProject(search.native.project)
         return project ? (await session(project)).search(search) : { documents: [] }
       }
-      const kinds = gitLabSourceKinds(source.config).filter(
-        (kind) => !search.native?.kind || kind === search.native.kind
-      )
+      const kinds = defaultKinds(gitLabSourceKinds(source.config), search.native?.kind)
       if (!kinds.length) return { documents: [] }
       const raw = search.native?.cursor
       if (metadata.mode === 'csv' && (!raw || raw.startsWith('g1.')))
@@ -753,7 +779,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
               query: search.query,
               ...search.native,
               project: String(project.id),
-              kind: kind as 'code' | 'wiki' | 'issues' | 'merge_requests',
+              kind,
               cursor: String(page),
             },
           })

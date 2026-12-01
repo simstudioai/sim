@@ -38,7 +38,8 @@ vi.mock('@/connectors/gitlab/permissions', () => ({
   getGitLabDocumentAcls: mocks.acl,
   validateGitLabCsvToken: mocks.csv,
 }))
-vi.mock('@/lib/sim-search/live/gitlab', () => ({
+vi.mock('@/lib/sim-search/live/gitlab', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sim-search/live/gitlab')>()),
   searchGitLab: mocks.search,
   readGitLab: mocks.read,
 }))
@@ -170,6 +171,50 @@ describe('administrator-managed live GitLab authorization', () => {
       'no longer available'
     )
     expect(mocks.acl).toHaveBeenCalledTimes(2)
+  })
+  it('serves a commit only from the branch a source is limited to, under the repository ACL', async () => {
+    const sha = '4109c2d872d5fdb1ed057400d103766aaea97f98'
+    const commit = { id: sha, container: '42', kind: 'commits' }
+    const current = await session({ ...source.config, ref: 'main' })
+    client.json.mockResolvedValue([{ type: 'branch', name: 'feature' }])
+    expect(await current.verify(commit)).toBe(false)
+    expect(mocks.acl).not.toHaveBeenCalled()
+    client.json.mockResolvedValue([{ type: 'branch', name: 'main' }])
+    expect(await current.verify(commit)).toBe(true)
+    await current.search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
+    })
+    expect(mocks.search).toHaveBeenCalledWith(client, expect.any(Object), { ref: 'main' })
+    expect(mocks.acl).toHaveBeenCalledWith(
+      'admin-token',
+      expect.any(Object),
+      [expect.objectContaining({ externalId: `commit:${sha}` })],
+      expect.any(Object)
+    )
+  })
+  it('leaves commits out of a source that limits code to a path, whose commits span other files', async () => {
+    const current = await session({ ...source.config, pathPrefix: 'docs' })
+    expect(await current.verify({ id: '4109c2d8', container: '42', kind: 'commits' })).toBe(false)
+    await current.search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
+    })
+    expect(mocks.search).not.toHaveBeenCalled()
+  })
+  it('searches commits only when asked, as a search without a source does', async () => {
+    const current = await session()
+    await current.search({ query: 'fix', limit: 10, scopes: [] })
+    expect(mocks.search.mock.calls.map(([, input]) => input.native.kind)).toEqual([
+      'code',
+      'wiki',
+      'issues',
+      'merge_requests',
+    ])
   })
   it('propagates the caller deadline into the canonical permission directory', async () => {
     await session()

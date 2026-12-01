@@ -19,12 +19,15 @@ export const MAX_NATIVE_QUERIES_PER_ACCOUNT = 4
  */
 const PROVIDER_KIND_SCHEMAS = {
   github: z.enum(['issues', 'code', 'repositories', 'commits']),
-  gitlab: z.enum(['issues', 'code', 'merge_requests', 'wiki']),
+  gitlab: z.enum(['issues', 'code', 'merge_requests', 'wiki', 'commits']),
   hubspot: z.enum(['contacts', 'companies', 'deals', 'tickets']),
   lucid: z.enum(['lucidchart', 'lucidspark']),
   google_meet: z.enum(['transcript', 'smart_notes']),
   zoom: z.enum(['meeting']),
 } as const
+
+/** A collection one GitLab search selects. */
+export type GitLabSearchKind = z.output<typeof PROVIDER_KIND_SCHEMAS.gitlab>
 
 function hasSearchKinds(
   provider: LiveSearchProvider
