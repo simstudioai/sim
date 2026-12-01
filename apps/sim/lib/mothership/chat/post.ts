@@ -83,6 +83,7 @@ import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { hasAddressableId } from '@/lib/mothership/resources/types'
 import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -1309,6 +1310,16 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         })
         // Admission committed. A failure to attach this HTTP sink must leave the turn recoverable.
         sendClaim = undefined
+        const activity = {
+          userId: authenticatedUserId,
+          surface:
+            branch.kind === 'organization' && body.mode === 'assistant' ? 'assistant' : 'agent',
+          scope:
+            branch.kind === 'organization'
+              ? { kind: 'organization', organizationId: branch.organizationId }
+              : { kind: 'workspace', workspaceId: branch.workspaceId },
+        } as const
+        void recordMemberActivity(activity)
       }
       const stream = createSSEStream({
         requestPayload,

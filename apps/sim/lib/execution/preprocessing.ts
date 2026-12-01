@@ -39,6 +39,7 @@ import type { SubscriptionPlan } from '@/lib/core/rate-limiter/types'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
 import { claimBlockedRunLog } from '@/lib/execution/blocked-run-log'
 import { LoggingSession, type SessionStartParams } from '@/lib/logs/execution/logging-session'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import type { CoreTriggerType } from '@/stores/logs/filters/types'
 
 const logger = createLogger('ExecutionPreprocessing')
@@ -1108,6 +1109,13 @@ export async function preprocessExecution(
     executionType,
     effectiveTimeoutMs: executionTimeout[executionType],
   })
+  if (useAuthenticatedUserAsActor && userId && workspaceId) {
+    void recordMemberActivity({
+      userId,
+      surface: 'workflows',
+      scope: { kind: 'workspace', workspaceId },
+    })
+  }
 
   return {
     success: true,

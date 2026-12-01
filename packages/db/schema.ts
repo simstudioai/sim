@@ -6572,6 +6572,8 @@ export const organizationSearchMcpInvocation = pgTable(
       table.createdAt
     ),
     userIdIdx: index('organization_search_mcp_invocation_user_idx').on(table.userId),
+    /** Serves the retention sweep, which deletes across organizations by age. */
+    createdAtIdx: index('organization_search_mcp_invocation_created_idx').on(table.createdAt),
     toolNameCheck: check(
       'organization_search_mcp_invocation_tool_check',
       sql`${table.toolName} IN ('search', 'read_document', 'chat', 'search_people')`
@@ -6594,6 +6596,43 @@ export const organizationSearchMcpInvocation = pgTable(
         OR (${table.authKind} IN ('personal_api_key', 'workspace_api_key') AND ${table.oauthClientId} IS NULL AND ${table.clientName} IS NULL)`
     ),
   })
+)
+
+/**
+ * How many times a member used each Sim surface on one UTC day, counted as the action happens.
+ * Content-free: adoption reads who was active where, never what they asked. Only members of the
+ * organization are counted, so the rows leave with the membership's user or organization.
+ */
+export const organizationMemberActivityDaily = pgTable(
+  'organization_member_activity_daily',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    surface: text('surface')
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .notNull(),
+    eventCount: integer('event_count').notNull(),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'organization_member_activity_daily_pk',
+      columns: [table.organizationId, table.day, table.surface, table.userId],
+    }),
+    index('organization_member_activity_daily_day_idx').on(table.day),
+    index('organization_member_activity_daily_user_idx').on(table.userId),
+    check(
+      'organization_member_activity_daily_surface_check',
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+    ),
+    check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
+  ]
 )
 
 export const usageLog = pgTable(

@@ -1687,6 +1687,15 @@ export const GENERATED_SCHEMA_TABLES = {
     'durationMs',
     'createdAt',
   ],
+  organizationMemberActivityDaily: [
+    'organizationId',
+    'userId',
+    'day',
+    'surface',
+    'eventCount',
+    'firstAt',
+    'lastAt',
+  ],
   usageLog: [
     'id',
     'userId',

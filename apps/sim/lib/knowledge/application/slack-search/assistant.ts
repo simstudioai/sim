@@ -52,6 +52,7 @@ import {
 import { AbortReason, isExplicitStopReason } from '@/lib/mothership/request/session/abort-reason'
 import type { OrchestratorResult } from '@/lib/mothership/request/types'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { SlackSearchAssistantStream } from '@/lib/slack-search/assistant-stream'
 import { deliverSlackSearchConnections } from '@/lib/slack-search/connections'
 import {
@@ -183,6 +184,11 @@ export async function runSlackSearchAssistant(
     await checkAccess()
     await persistSlackSearchQuestion(chat.id, userId, messageId, job.message.query)
     questionPersisted = true
+    void recordMemberActivity({
+      userId,
+      surface: 'slack',
+      scope: { kind: 'organization', organizationId: installation.organizationId },
+    })
     titleTask = generateSlackSearchChatTitle(memberPrincipal(), {
       job,
       signal: controller.signal,
