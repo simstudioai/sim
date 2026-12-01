@@ -6600,8 +6600,9 @@ export const organizationSearchMcpInvocation = pgTable(
 
 /**
  * How many times a member used each Sim surface on one UTC day, counted as the action happens.
- * Content-free: adoption reads who was active where, never what they asked. Only members of the
- * organization are counted, so the rows leave with the membership's user or organization.
+ * Content-free: adoption reads who was active where, never what they asked. Only a member of the
+ * organization at the time is counted; their rows stay after they leave, as history, and go with
+ * the user or the organization.
  */
 export const organizationMemberActivityDaily = pgTable(
   'organization_member_activity_daily',

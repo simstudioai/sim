@@ -5,8 +5,9 @@
  * shows the months before the live recorder shipped.
  *
  * - Assistant, agent and Slack days come from the person's own chat questions in
- *   `copilot_messages` (automated task and job turns and benchmark chats excluded). Chats the
- *   person later deleted still count: the use happened. A Search MCP `chat` question is
+ *   `copilot_messages` (automated task and job turns and benchmark chats excluded), each counted
+ *   once even when a forked chat copied it, under the mode it was asked in. Chats the person
+ *   later deleted still count: the use happened. A Search MCP `chat` question is
  *   indistinguishable from an in-app Assistant question here, so it counts as `assistant`.
  * - Search MCP days come from `organization_search_mcp_invocation` (rate-limited calls excluded).
  * - The Search page and workflow runs kept no per-person history, so they start at the deploy.
@@ -43,7 +44,8 @@ const DAY_MS = 86_400_000
 function parseDay(name: string, raw: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new Error(`--${name} must be YYYY-MM-DD`)
   const day = new Date(`${raw}T00:00:00.000Z`)
-  if (Number.isNaN(day.getTime())) throw new Error(`--${name} must be a calendar date`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw)
+    throw new Error(`--${name} must be a calendar date`)
   return day
 }
 
@@ -53,11 +55,12 @@ function chatActivity(from: string, to: string): SQL {
     SELECT org.organization_id, c.user_id, m.created_at::date AS day,
       CASE
         WHEN c.external_conversation_key LIKE 'slack:%' THEN 'slack'
-        WHEN c.organization_id IS NOT NULL
-          AND coalesce(c.config->>'conversationMode', '') NOT IN ('agent', 'plan') THEN 'assistant'
+        WHEN c.organization_id IS NOT NULL AND coalesce(
+          m.content->>'requestMode', c.config->>'conversationMode', 'assistant'
+        ) = 'assistant' THEN 'assistant'
         ELSE 'agent'
       END AS surface,
-      count(*)::int AS event_count,
+      count(DISTINCT m.message_id)::int AS event_count,
       min(m.created_at) AT TIME ZONE 'UTC' AS first_at,
       max(m.created_at) AT TIME ZONE 'UTC' AS last_at
     FROM ${copilotMessages} m
@@ -81,7 +84,8 @@ function searchMcpActivity(from: string, to: string): SQL {
     FROM ${organizationSearchMcpInvocation} i
     JOIN ${member} mb ON mb.user_id = i.user_id AND mb.organization_id = i.organization_id
     WHERE i.user_id IS NOT NULL AND i.outcome <> 'rate_limited'
-      AND i.created_at >= ${from}::timestamptz AND i.created_at < ${to}::timestamptz
+      AND i.created_at >= (${from}::timestamp AT TIME ZONE 'UTC')
+      AND i.created_at < (${to}::timestamp AT TIME ZONE 'UTC')
     GROUP BY 1, 2, 3, 4`
 }
 

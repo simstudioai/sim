@@ -10,28 +10,34 @@ export const SEARCH_MCP_INVOCATION_RETENTION_DAYS = 270
 
 const DAY_MS = 86_400_000
 const DELETE_BATCH = 5_000
-/** Stops admitting batches before the cron's 60-second request timeout. */
-const SWEEP_BUDGET_MS = 45_000
+/**
+ * Each table's share of the cron's 60-second request timeout, so a backlog in one never starves
+ * the other. A batch cannot outlast its table's remaining share.
+ */
+const TABLE_BUDGET_MS = 20_000
 
-/** Runs a `LIMIT DELETE_BATCH` delete until it comes up short or the deadline passes. */
-async function drain(statement: SQL, deadline: number): Promise<number> {
-  let total = 0
-  while (Date.now() < deadline) {
-    const { count } = await cleanupDb.execute(statement)
-    total += count
-    if (count < DELETE_BATCH) break
+/** Runs a `LIMIT DELETE_BATCH` delete until it comes up short or the table's budget is spent. */
+async function drain(statement: SQL): Promise<{ deleted: number; finished: boolean }> {
+  const deadline = Date.now() + TABLE_BUDGET_MS
+  let deleted = 0
+  for (let remaining = TABLE_BUDGET_MS; remaining > 0; remaining = deadline - Date.now()) {
+    const { count } = await cleanupDb.transaction(async (tx) => {
+      await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.ceil(remaining)}`))
+      return tx.execute(statement)
+    })
+    deleted += count
+    if (count < DELETE_BATCH) return { deleted, finished: true }
   }
-  return total
+  return { deleted, finished: false }
 }
 
 /**
  * Removes adoption history past its retention: daily member activity older than
  * {@link MEMBER_ACTIVITY_RETENTION_DAYS} and Search MCP invocations older than
- * {@link SEARCH_MCP_INVOCATION_RETENTION_DAYS}. Batched by age index and time-boxed, so a backlog
- * drains over several runs without one long transaction.
+ * {@link SEARCH_MCP_INVOCATION_RETENTION_DAYS}. Batched by age index and time-boxed per table, so a
+ * backlog drains over several runs without one long transaction.
  */
 export async function sweepActivityHistory(now = new Date()) {
-  const deadline = Date.now() + SWEEP_BUDGET_MS
   const dayCutoff = new Date(now.getTime() - MEMBER_ACTIVITY_RETENTION_DAYS * DAY_MS)
     .toISOString()
     .slice(0, 10)
@@ -48,8 +54,7 @@ export async function sweepActivityHistory(now = new Date()) {
         LIMIT ${DELETE_BATCH}
       ) AS old
       WHERE d.organization_id = old.organization_id AND d.day = old.day
-        AND d.surface = old.surface AND d.user_id = old.user_id`,
-    deadline
+        AND d.surface = old.surface AND d.user_id = old.user_id`
   )
   const searchMcpInvocations = await drain(
     sql`
@@ -58,8 +63,11 @@ export async function sweepActivityHistory(now = new Date()) {
         SELECT id FROM ${organizationSearchMcpInvocation}
         WHERE created_at < ${invocationCutoff}::timestamptz
         LIMIT ${DELETE_BATCH}
-      )`,
-    deadline
+      )`
   )
-  return { memberActivityDays, searchMcpInvocations, deadlineReached: Date.now() >= deadline }
+  return {
+    memberActivityDays: memberActivityDays.deleted,
+    searchMcpInvocations: searchMcpInvocations.deleted,
+    finished: memberActivityDays.finished && searchMcpInvocations.finished,
+  }
 }

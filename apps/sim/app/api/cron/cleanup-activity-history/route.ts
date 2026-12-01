@@ -10,6 +10,7 @@ export const maxDuration = 60
 
 const logger = createLogger('CleanupActivityHistoryAPI')
 
+/** Removes organization adoption history past its retention windows; cron-authenticated. */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'activity history cleanup')
   if (authError) return authError

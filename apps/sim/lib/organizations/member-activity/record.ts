@@ -37,7 +37,8 @@ export async function recordMemberActivity(input: {
         WHERE ${member.userId} = ${input.userId} AND ${member.organizationId} = ${organizationId}
         ON CONFLICT (organization_id, day, surface, user_id) DO UPDATE SET
           event_count = ${organizationMemberActivityDaily}.event_count + 1,
-          last_at = EXCLUDED.last_at`)
+          first_at = LEAST(${organizationMemberActivityDaily}.first_at, EXCLUDED.first_at),
+          last_at = GREATEST(${organizationMemberActivityDaily}.last_at, EXCLUDED.last_at)`)
     })
   } catch (error) {
     logger.warn('Failed to record organization member activity', {

@@ -1109,7 +1109,13 @@ export async function preprocessExecution(
     executionType,
     effectiveTimeoutMs: executionTimeout[executionType],
   })
-  if (useAuthenticatedUserAsActor && userId && workspaceId) {
+  /** A run the person started from the editor or with their own API key, never a child or table run. */
+  if (
+    useAuthenticatedUserAsActor &&
+    (triggerType === 'manual' || triggerType === 'api') &&
+    userId &&
+    workspaceId
+  ) {
     void recordMemberActivity({
       userId,
       surface: 'workflows',
