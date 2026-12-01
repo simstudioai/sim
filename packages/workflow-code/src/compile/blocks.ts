@@ -849,15 +849,20 @@ function keepStored(
   if (field && mode) setOwn(modes, field.param, mode)
 }
 
+/** The stored block `decl` continues, when it exists with the same type. */
+function storedBlockOf(ctx: CompileContext, decl: BlockDecl): CanonicalBlock | undefined {
+  const stored = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
+  return stored && stored.type === catalogBlockOf(decl)?.type ? stored : undefined
+}
+
 /** The stored param `id` of the block `decl` continues, when the stored block has the same type. */
 function storedParamOf(
   ctx: CompileContext,
   decl: BlockDecl,
   id: SubBlockId
 ): CanonicalParam | undefined {
-  const stored = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
-  if (!stored || stored.type !== catalogBlockOf(decl)?.type) return undefined
-  return getOwn(stored.params, id)
+  const stored = storedBlockOf(ctx, decl)
+  return stored ? getOwn(stored.params, id) : undefined
 }
 
 /** Compiles one catalog param into its member subBlock (`pairMode` picks a pair's member). */
@@ -909,12 +914,12 @@ function compileField(
   if (compiled.kind === 'absent' || compiled.kind === 'todo') {
     for (const member of field.kind === 'pair' ? field.members : [field.sub]) {
       state.unset.add(member.id)
-      // Leaving out a field creation mints keeps the stored value; a written `null` clears a
-      // stored one (nothing to clear when none is stored, so an unchanged apply stays a no-op).
+      // Leaving out a field creation mints keeps the stored value; a written `null` stores null
+      // on a new block and clears a stored value (none stored: nothing to write, still a no-op).
       if (
         compiled.kind === 'absent' &&
         mintsFreshValue(member) &&
-        storedParamOf(ctx, decl, member.id) !== undefined
+        (!storedBlockOf(ctx, decl) || storedParamOf(ctx, decl, member.id) !== undefined)
       ) {
         setOwn(params, member.id, { kind: 'value', value: null })
       }

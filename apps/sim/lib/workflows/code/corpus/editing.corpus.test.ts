@@ -1010,4 +1010,36 @@ describe('a webhook token creation minted', () => {
     )
     expect(applied.noop).toBe(true)
   })
+
+  it('keeps an explicit null on a new webhook, and re-applying it is a no-op', () => {
+    const [webhookCase] = generateReapplyCorpus()
+    if (!webhookCase) throw new Error('the registry has no generic_webhook block')
+    const state = structuredClone(webhookCase.state)
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    const added =
+      "  const hookTwo = trigger.webhook('Hook Two', { token: null }, { triggerMode: true })\n})"
+    expect(entry.trimEnd().endsWith('})')).toBe(true)
+    const withNew = `${entry.trimEnd().slice(0, -2)}${added}\n`
+    const created = applySource(state, got, { ...got.files, [SOURCE_ENTRY_FILE]: withNew }, catalog)
+    const next = created.materialized?.state
+    if (!next) throw new Error('adding the webhook did not apply')
+    const hookTwo = Object.values(next.blocks).find((block) => block.name === 'Hook Two')
+    expect(hookTwo?.subBlocks.token?.value ?? null).toBeNull()
+
+    const again = getSource(next, catalog)
+    const againEntry = again.files[SOURCE_ENTRY_FILE] ?? ''
+    const reapplied = againEntry.replace(
+      "trigger.webhook('Hook Two', {",
+      "trigger.webhook('Hook Two', { token: null,"
+    )
+    expect(reapplied).toContain("trigger.webhook('Hook Two', { token: null,")
+    const second = applySource(
+      next,
+      again,
+      { ...again.files, [SOURCE_ENTRY_FILE]: reapplied },
+      catalog
+    )
+    expect(second.noop).toBe(true)
+  })
 })
