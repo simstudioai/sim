@@ -1,7 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { isPlainRecord } from '@sim/utils/object'
 import type { z } from 'zod'
 import {
   liveSearchMcpDefaultTopK,
@@ -9,9 +8,14 @@ import {
   type readLiveDocumentMcpSchema,
 } from '@/lib/api/contracts/knowledge/mcp'
 import type { WorkspaceKnowledgeSearchData } from '@/lib/api/contracts/mothership-assistant-tools'
-import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import { ContentDeliveryUnobservedError } from '@/lib/core/application/content-delivery'
+import {
+  asOrchestrationError,
+  messageForOrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
-import { shareReadBudget } from '@/lib/knowledge/mcp/read-budget'
+import { shareReadBudget } from '@/lib/knowledge/search/read-budget'
 import {
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
@@ -23,7 +27,6 @@ import {
 } from '@/lib/sim-search/live/application'
 import { separateMessages } from '@/lib/sim-search/live/pages'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
-import { v2CaughtOrchestrationError } from '@/app/api/v2/lib/response'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('OrganizationSearchTools')
@@ -46,15 +49,20 @@ interface OrganizationToolCall<I> {
   surface: 'mcp' | 'workflow'
 }
 
-/** The message a caller may see for an expected failure; undefined for an internal error. */
-export async function callerErrorMessage(error: unknown): Promise<string | undefined> {
-  if (error instanceof LiveReadError) return error.message
-  const response = v2CaughtOrchestrationError(error)
-  if (!response) return undefined
-  const body: unknown = await response.json()
-  return isPlainRecord(body) && isPlainRecord(body.error) && typeof body.error.message === 'string'
-    ? body.error.message
-    : undefined
+/**
+ * The message a caller may see for an expected failure, or undefined for an unclassified one: a
+ * provider read failure says what to do next, and a classified domain failure its own message,
+ * except an internal one, which never shows its detail.
+ */
+export function callerErrorMessage(error: unknown): string | undefined {
+  if (error instanceof LiveReadError || error instanceof ContentDeliveryUnobservedError)
+    return error.message
+  const classified = asOrchestrationError(error)
+  if (!classified) return undefined
+  return messageForOrchestrationError(
+    { error: classified.message, errorCode: classified.code },
+    'Internal server error'
+  )
 }
 
 interface SourceRow {
@@ -225,7 +233,7 @@ export async function readOrganizationDocuments({
         return projectReadResult(await read(id))
       } catch (error) {
         signal.throwIfAborted()
-        const message = await callerErrorMessage(error)
+        const message = callerErrorMessage(error)
         if (message)
           logger.info('Batched organization read returned an error', {
             operation: knowledgeOperations.readDocument.id,

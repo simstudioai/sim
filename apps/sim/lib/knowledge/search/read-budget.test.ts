@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { shareReadBudget } from '@/lib/knowledge/mcp/read-budget'
+import { shareReadBudget } from '@/lib/knowledge/search/read-budget'
 
 const read = (characters: number, text = 'x') => ({
   documentId: `doc-${characters}`,

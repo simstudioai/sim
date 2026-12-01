@@ -15,16 +15,16 @@ import { afterResponse } from '@/lib/core/utils/after-response'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
+  callerErrorMessage,
+  readOrganizationDocuments,
+  searchOrganizationSources,
+} from '@/lib/knowledge/application/organization-tools'
+import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
 import { registerListMyChatHistoryTool } from '@/lib/knowledge/mcp/chat-history'
 import { registerListMyActivityTool } from '@/lib/knowledge/mcp/my-activity'
-import {
-  callerErrorMessage,
-  readOrganizationDocuments,
-  searchOrganizationSources,
-} from '@/lib/knowledge/mcp/organization-tools'
 import { registerSearchPeopleTool } from '@/lib/knowledge/mcp/people'
 import {
   KNOWLEDGE_MCP_READ_ONLY,
@@ -87,7 +87,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       return result
     } catch (error) {
       if (signal.aborted) outcome = 'cancelled'
-      const message = await callerErrorMessage(error)
+      const message = callerErrorMessage(error)
       if (message) return toolError(message)
       logger.error('Knowledge MCP operation failed', { operation: operation.id, error })
       return toolError('Unable to complete this operation. Please try again.')

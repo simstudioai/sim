@@ -10,11 +10,14 @@ export function presentFields(fields: Record<string, unknown>): Record<string, u
   )
 }
 
-/** Document IDs from a list, or from text with one ID per line or comma, as a block field holds them. */
+/**
+ * Document IDs from a list, or from text with one ID per line, as a block field holds them. Lines,
+ * not commas, separate them: a link such as a Jira search URL can hold a comma.
+ */
 export function documentIdList(value: string[] | string | undefined): unknown {
   if (typeof value !== 'string') return value
   const ids = value
-    .split(/[\n,]/)
+    .split('\n')
     .map((id) => id.trim())
     .filter(Boolean)
   return ids.length ? ids : undefined

@@ -91,6 +91,8 @@ export interface PausePoint {
   response: any
   registeredAt: string
   resumeStatus: ResumeStatus
+  /** The caller who resumed this point, recorded when the resume is admitted. */
+  resumedBy?: ExecutionResumer
   automaticResumeWaitingReason?: string
   snapshotReady: boolean
   parallelScope?: ParallelPauseScope
@@ -451,6 +453,17 @@ export interface ExecutorDelegationOrigin {
   executionId?: string
   principal?: WorkflowExecutionPrincipal
   currentWorkflow?: WorkflowExecutionAuthority
+  /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
+  resumedBy?: ExecutionResumer
+}
+
+/**
+ * The caller who resumed a paused run: their Sim user, or `null` for a caller acting for no
+ * person (a workspace API key). Operations that act as the run's person refuse a run resumed by
+ * anyone else, so a resume cannot steer them as the person who started it.
+ */
+export interface ExecutionResumer {
+  subjectUserId: string | null
 }
 
 export interface ExecutionContext {

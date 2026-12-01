@@ -101,6 +101,19 @@ export async function createExecutorPrincipalFromExecutionContext({
   )
 }
 
+/**
+ * A run resumed by someone other than the person who started it. Organization reads act as that
+ * person, so a resume by another member or a workspace API key cannot steer them.
+ */
+class ExecutorResumedByAnotherError extends OrchestrationError {
+  constructor() {
+    super(
+      'forbidden',
+      'This tool acts as the person who started the run, and this run was resumed by someone else'
+    )
+  }
+}
+
 /** A workflow run outside an organization workspace has no organization to act in. */
 class ExecutorOrganizationRequiredError extends OrchestrationError {
   constructor() {
@@ -125,6 +138,10 @@ export async function createExecutorOrganizationPrincipal({
   const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
   // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
   const subjectUserId = requirePrincipalSubjectUserId(bound)
+  const { resumedBy } = context.executorDelegationOrigin ?? {}
+  if (resumedBy && resumedBy.subjectUserId !== subjectUserId) {
+    throw new ExecutorResumedByAnotherError()
+  }
   const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
   if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()
   const { workflowId, executionId } = bound.delegationContext

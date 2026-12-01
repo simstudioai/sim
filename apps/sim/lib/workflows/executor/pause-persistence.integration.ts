@@ -455,6 +455,33 @@ describe('readPausedRunPoints', () => {
     }
   })
 
+  it('records who resumed each point, for a resume that starts and one that waits in the queue', async () => {
+    const registry = registryWithResolvedSecret()
+    const executionId = await publishPausedRun([
+      humanBranchPoint(0, registry),
+      humanBranchPoint(1, registry),
+    ])
+    const resumeAs = (contextId: string, subjectUserId: string | null) =>
+      PauseResumeManager.enqueueOrStartResume({
+        executionId,
+        workflowId: ids.workflow,
+        contextId,
+        resumeInput: {},
+        userId: ids.owner,
+        resumedBy: { subjectUserId },
+      })
+    const starting = await resumeAs(BRANCH_IDS[0], ids.owner)
+    const queued = await resumeAs(BRANCH_IDS[1], null)
+    expect([starting.status, queued.status]).toEqual(['starting', 'queued'])
+    const [row] = await db
+      .select({ pausePoints: pausedExecutions.pausePoints })
+      .from(pausedExecutions)
+      .where(eq(pausedExecutions.executionId, executionId))
+    const points = row?.pausePoints as Record<string, PausePoint>
+    expect(points[BRANCH_IDS[0]]?.resumedBy).toEqual({ subjectUserId: ids.owner })
+    expect(points[BRANCH_IDS[1]]?.resumedBy).toEqual({ subjectUserId: null })
+  })
+
   it('returns the selected point display and input fields once, not again in every listed point', async () => {
     const registry = registryWithResolvedSecret()
     const executionId = await publishPausedRun([

@@ -7,6 +7,7 @@ import type { NodeMetadata } from '@/executor/dag/types'
 import type {
   BlockLog,
   BlockState,
+  ExecutionResumer,
   ExecutorDelegationOrigin,
   NormalizedBlockOutput,
   StartBlockRunMetadata,
@@ -62,6 +63,8 @@ export interface ExecutionMetadata {
   resumeTerminalNoop?: boolean
   /** Other durable pauses remain after the current context resumes. */
   resumeHasPendingPauses?: boolean
+  /** Who resumed this attempt, for operations that act as the run's person. */
+  resumedBy?: ExecutionResumer
   /** Original workflow block ID, before loop/parallel sentinel resolution. */
   stopAfterBlockId?: string
   /** A resumed pause completed the stop target before the engine starts. */

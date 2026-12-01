@@ -1319,6 +1319,7 @@ async function executeWorkflowCoreImpl(
         currentWorkflow: deploymentVersionId
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
+        ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

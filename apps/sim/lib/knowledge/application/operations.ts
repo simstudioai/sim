@@ -33,10 +33,7 @@ type AllowedKnowledgeDelegation = {
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
   organizationDelegatedServices?: OrganizationDelegatedServices
 }
-type DeniedKnowledgeDelegation = {
-  organizationDelegation?: 'deny'
-  organizationDelegatedServices?: OrganizationDelegatedServices
-}
+type DeniedKnowledgeDelegation = { organizationDelegation?: 'deny' }
 type ExplicitKnowledgeDelegation<O extends WorkspaceOperation> = ScopedKnowledgeOperation<O> & {
   readonly organizationDelegation: 'allow'
 }
@@ -418,7 +415,10 @@ export const knowledgeOperations = {
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
     }),
-    { organizationDelegatedServices: ['copilot', 'slack-search', 'executor'] }
+    {
+      organizationDelegation: 'allow',
+      organizationDelegatedServices: ['copilot', 'slack-search', 'executor'],
+    }
   ),
   /**
    * The caller's own activity across their connected sources. It always reads the person the
@@ -504,7 +504,7 @@ export const knowledgeOperations = {
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
     }),
-    { organizationDelegatedServices: ['copilot', 'executor'] }
+    { organizationDelegation: 'allow', organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   /**
    * The single-request upload path: the caller hands over file bytes, so the

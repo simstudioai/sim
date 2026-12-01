@@ -1,4 +1,4 @@
-import { resolvePrincipalAttribution } from '@sim/auth/principal'
+import { resolvePrincipalAttribution, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { withholdUnadmittedInlineFiles } from '@/lib/workflows/application/admit-run-files'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { resolveActiveWorkflowRunApplicationContext } from '@/lib/workflows/application/context'
@@ -31,6 +31,7 @@ export const resumeWorkflowRun = defineAuthorizedWorkflowUseCase({
       contextId: input.contextId,
       workspaceId: context.workspaceId,
       userId: attribution.attributedUserId,
+      resumedBy: { subjectUserId: resolvePrincipalSubjectUserId(principal) ?? null },
       resumeInput: input.resumeInput,
       isApiCaller: principal.kind !== 'session',
       pollingSurface: input.surface,

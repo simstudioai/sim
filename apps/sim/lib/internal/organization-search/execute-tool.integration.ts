@@ -4,26 +4,42 @@
  * row, and People's own authorization decides what the person may read. Each case is a way a run
  * could read the directory as someone it is not.
  */
-import type { ExecutorOrganizationDelegatedPrincipal } from '@sim/auth/principal'
+import type {
+  ExecutorOrganizationDelegatedPrincipal,
+  WorkflowExecutionPrincipal,
+} from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   copilotChats,
   copilotMessages,
+  environment,
   member,
   organization,
   organizationSearchIntegration,
+  permissions,
   user,
   workflow,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { encryptSecret } from '@/lib/core/security/encryption'
+import {
+  addModelInputProvenanceToRequest,
+  createModelInputProvenanceRequestMetadata,
+} from '@/lib/execution/model-input-provenance'
 import { executeOrganizationSearchTool } from '@/lib/internal/organization-search/execute-tool'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
+import {
+  listLiveSearchAccounts,
+  readLiveDocument,
+  searchLiveKnowledge,
+} from '@/lib/sim-search/live/application'
+import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 vi.hoisted(() => {
   vi.stubEnv('PEOPLE', 'true')
@@ -126,6 +142,13 @@ beforeAll(async () => {
       billedAccountUserId: memberUserId,
     },
   ])
+  await db.insert(permissions).values({
+    id: generateId(),
+    entityType: 'workspace',
+    entityId: organizationWorkspaceId,
+    userId: memberUserId,
+    permissionType: 'admin',
+  })
   await db.insert(workflow).values(
     [
       [organizationWorkflowId, organizationWorkspaceId],
@@ -146,6 +169,7 @@ afterAll(async () => {
   await db
     .delete(workflow)
     .where(inArray(workflow.id, [organizationWorkflowId, personalWorkflowId]))
+  await db.delete(permissions).where(eq(permissions.entityId, organizationWorkspaceId))
   await deleteWorkspaceFixture(
     db,
     inArray(workspace.id, [organizationWorkspaceId, personalWorkspaceId])
@@ -237,6 +261,40 @@ describe('Organization Search tools in a workflow run', () => {
   })
 
   it.each([
+    ['another member', () => colleagueUserId],
+    ['a workspace API key', () => null],
+  ])('refuses a run resumed by %s', async (_resumer, resumer) => {
+    const run = runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId)
+    const response = await call(
+      {
+        ...run,
+        executorDelegationOrigin: {
+          ...run.executorDelegationOrigin,
+          resumedBy: { subjectUserId: resumer() },
+        },
+      },
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(403)
+    expect((await response.json()).error).toMatch(/resumed by someone else/)
+  })
+
+  it('searches as the person who started a run they resumed themselves', async () => {
+    const run = runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId)
+    const response = await call(
+      {
+        ...run,
+        executorDelegationOrigin: {
+          ...run.executorDelegationOrigin,
+          resumedBy: { subjectUserId: memberUserId },
+        },
+      },
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(200)
+  })
+
+  it.each([
     ['organization_search_people', { query: colleagueName }],
     ['organization_list_my_chat_history', { startDate: '2026-11-01T00:00:00Z' }],
     ['organization_list_my_activity', {}],
@@ -268,6 +326,76 @@ describe('Organization Search tools in a workflow run', () => {
     }
   )
 
+  it.each<[string, WorkflowExecutionPrincipal]>([
+    [
+      'a webhook run whose sender is an external user',
+      {
+        kind: 'system',
+        serviceId: 'webhook',
+        workspaceId: organizationWorkspaceId,
+        workflowId: organizationWorkflowId,
+        webhookId: 'webhook-1',
+        provider: 'slack',
+        subject: { kind: 'external_user', provider: 'slack', id: 'U-EXTERNAL' },
+      },
+    ],
+    [
+      'a run started with a workspace API key',
+      {
+        kind: 'workspace_api_key',
+        keyId: 'key-1',
+        workspaceId: organizationWorkspaceId,
+      },
+    ],
+  ])('refuses %s, which has no Sim user to search as', async (_case, principal) => {
+    const response = await call(
+      {
+        workflowId: organizationWorkflowId,
+        workspaceId: organizationWorkspaceId,
+        userId: memberUserId,
+        executorDelegationOrigin: {
+          workflowId: organizationWorkflowId,
+          principal,
+        },
+      },
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(403)
+  })
+
+  it('projects a run secret in the query out of what the directory returns', async () => {
+    const { encrypted } = await encryptSecret(colleagueName)
+    await db
+      .insert(environment)
+      .values({ id: memberUserId, userId: memberUserId, variables: { COLLEAGUE: encrypted } })
+    try {
+      const registry = new ResolvedSecretTraceRegistry(
+        [{ name: 'COLLEAGUE', plaintext: colleagueName, encryptedValue: encrypted }],
+        { userId: memberUserId, workspaceId: organizationWorkspaceId }
+      )
+      registry.recordResolvedAtInputPath('COLLEAGUE', colleagueName, ['query'])
+      const headers = new Headers()
+      const input = addModelInputProvenanceToRequest(
+        { query: colleagueName },
+        headers,
+        createModelInputProvenanceRequestMetadata(registry, [['query']])
+      )
+      const response = await executeOrganizationSearchTool({
+        toolId: 'organization_search_people',
+        input,
+        headers,
+        context: runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+        requestId: generateId(),
+      })
+      expect(response.status).toBe(200)
+      const text = await response.text()
+      expect(text).toContain('organization-search.test')
+      expect(text).not.toContain(colleagueName)
+    } finally {
+      await db.delete(environment).where(eq(environment.userId, memberUserId))
+    }
+  })
+
   it("refuses a person who is not a member of the workflow's organization", async () => {
     const response = await call(
       runAs(outsiderUserId, organizationWorkflowId, organizationWorkspaceId),
@@ -292,6 +420,25 @@ describe('Organization Search tools in a workflow run', () => {
 })
 
 describe('executor organization delegation', () => {
+  it('reaches the organization forms of knowledge search and read, and nothing a workflow is not admitted to', async () => {
+    const principal = executorPrincipal()
+    await expect(
+      searchLiveKnowledge.execute({
+        principal,
+        input: { organizationId, query: 'billing', topK: 5, surface: 'workflow' },
+      })
+    ).resolves.toMatchObject({ results: [] })
+    await expect(
+      readLiveDocument.execute({
+        principal,
+        input: { organizationId, documentId: 'not-a-live-reference', surface: 'workflow' },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+    await expect(
+      listLiveSearchAccounts.execute({ principal, input: { organizationId } })
+    ).rejects.toThrow(/cannot perform/)
+  })
+
   const issuedAt = new Date(Date.now() - 1000)
   it.each([
     [
