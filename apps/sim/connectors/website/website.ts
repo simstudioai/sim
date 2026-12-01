@@ -92,7 +92,10 @@ interface WebsiteSession {
  * or consent wall in front of the whole site rather than one moved page. Read at most once a sync,
  * the first time a page redirects out of the scope.
  */
-function siteRedirectsAway(session: WebsiteSession): Promise<boolean> {
+function siteRedirectsAway(
+  session: WebsiteSession,
+  retryOptions?: SecureFetchRetryOptions
+): Promise<boolean> {
   const { scope } = session
   session.siteRedirectsAway ??= fetchSiteResource(
     {
@@ -100,10 +103,13 @@ function siteRedirectsAway(session: WebsiteSession): Promise<boolean> {
       site: scope.site,
       headers: session.headers,
       accept: PAGE_ACCEPT,
+      retryOptions,
       pace: session.pace,
     },
     PAGE_MAX_BYTES,
-    (target) => scopedPage(target.toString(), { ...scope, include: [], exclude: [] }) !== null
+    // Any path the site serves from counts, except one the configuration excludes, such as a
+    // sign-in page: a wall redirecting there still leaves every page out of scope.
+    (target) => scopedPage(target.toString(), { ...scope, include: [] }) !== null
   ).then(
     () => false,
     (error) => {
@@ -332,7 +338,7 @@ async function readPage(
     )
   } catch (error) {
     if (error instanceof RedirectOutOfScopeError) {
-      if (await siteRedirectsAway(session)) throw error
+      if (await siteRedirectsAway(session, retryOptions)) throw error
       return excluded('The page redirects outside this source')
     }
     if (!isPayloadSizeLimitError(error)) throw error
@@ -361,14 +367,7 @@ async function readPage(
   if (!text.trim()) return excluded('The page has no text content', { links, base })
   const identity = identify ? (scopedPage(finalUrl, scope) ?? page) : page
   const canonical = identify && canonicalHref ? scopedPage(canonicalHref, scope, base) : null
-  if (canonical && pageKey(canonical.url) !== pageKey(identity.url))
-    // Not stored: the crawl reads the canonical page in this one's place.
-    return {
-      ...unlisted(withdrawn(page, 'The page names another page as canonical')),
-      canonical,
-      links,
-      base,
-    }
+  const handOff = canonical && pageKey(canonical.url) !== pageKey(identity.url)
   const stub = pageToStub(identity)
   const document: ExternalDocument = {
     ...stub,
@@ -379,7 +378,13 @@ async function readPage(
       ? stub.contentHash
       : `website:${identity.url}:${await computeContentHash(text)}`,
   }
-  return { value: document, listedAs: identity, links, base }
+  return {
+    value: document,
+    listedAs: identity,
+    links,
+    base,
+    ...(canonical && handOff ? { canonical } : {}),
+  }
 }
 
 class CrawlCursorError extends Error {
@@ -393,6 +398,7 @@ const crawlCursorSchema = z.object({
   level: z.array(z.string()),
   next: z.array(z.string()),
   seen: z.array(z.string()),
+  handedOff: z.array(z.string()).default([]),
   admitted: z.number().int().min(0),
   listed: z.number().int().min(0),
   capped: z.boolean(),

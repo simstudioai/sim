@@ -26,7 +26,8 @@ export interface CrawledPage<T> {
   withdrawn?: boolean
   /**
    * Another page the page names as canonical: it is read and listed in this page's place, under
-   * its own URL and text, so its listing and its later reads agree.
+   * its own URL and text, so its listing and its later reads agree. The page is listed itself
+   * only when that cannot happen: the cap is full, or the canonical page named it back.
    */
   canonical?: WebsitePage
   links: string[]
@@ -44,6 +45,8 @@ export interface CrawlFrontier {
   level: string[]
   next: string[]
   seen: string[]
+  /** Pages that handed their place to a canonical page, so a canonical cycle lists one of them. */
+  handedOff: string[]
   admitted: number
   listed: number
   capped: boolean
@@ -114,6 +117,7 @@ export async function crawlSitePages<T>(
   let level = resume ? rescope(resume.level, within()) : [start]
   let next = resume ? rescope(resume.next, scope) : []
   const seen = new Set(resume?.seen ?? [identityHash(start.url)])
+  const handedOff = new Set(resume?.handedOff ?? [])
   let admitted = resume?.admitted ?? 1
   const listed: CrawlSlice<T>['listed'] = []
   /** Admits a page the crawl has not met while `maxPages` allows; a full crawl is truncated. */
@@ -130,8 +134,11 @@ export async function crawlSitePages<T>(
   }
   // A frontier names pages on the site's own origin by path, which resolves back against it, so
   // thousands of long URLs fit in one cursor.
+  // A path starting `//` would read back as another host, so such a URL stays whole.
   const shortUrl = ({ url }: WebsitePage) =>
-    url.startsWith(`${scope.site.origin}/`) ? url.slice(scope.site.origin.length) : url
+    url.startsWith(`${scope.site.origin}/`) && !url.startsWith(`${scope.site.origin}//`)
+      ? url.slice(scope.site.origin.length)
+      : url
   const withdrawn: T[] = []
   const listedTotal = () => (resume?.listed ?? 0) + listed.length
   let truncated = resume?.capped ?? false
@@ -152,7 +159,8 @@ export async function crawlSitePages<T>(
       depth++
       continue
     }
-    for (let offset = 0; offset < level.length; offset += CRAWL_CONCURRENCY) {
+    // Advances by the pages actually read, so canonical pages appended to the level are read too.
+    for (let offset = 0; offset < level.length; ) {
       if (
         limits.signal?.aborted ||
         (limits.endsAt !== undefined && Date.now() >= limits.endsAt) ||
@@ -165,11 +173,13 @@ export async function crawlSitePages<T>(
           level: level.slice(offset).map(shortUrl),
           next: next.map(shortUrl),
           seen: [...seen],
+          handedOff: [...handedOff],
           admitted,
           listed: listedTotal(),
           capped: truncated,
         })
       const batch = level.slice(offset, offset + CRAWL_CONCURRENCY)
+      offset += batch.length
       const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, (page) =>
         read(page, within(), limits.signal)
       )
@@ -184,8 +194,16 @@ export async function crawlSitePages<T>(
         const inScope = depth > 0 || listedStart
         if (inScope && result.value.withdrawn) withdrawn.push(value)
         const { canonical } = result.value
-        if (canonical && inScope && admit(canonical) === 'admitted') level.push(canonical)
-        if (listedAs && inScope) {
+        let handOff = false
+        if (canonical && inScope) {
+          const admission = admit(canonical)
+          if (admission === 'admitted') level.push(canonical)
+          handOff =
+            admission === 'admitted' ||
+            (admission === 'seen' && !handedOff.has(identityHash(canonical.url)))
+          if (handOff) handedOff.add(identityHash(page.url))
+        }
+        if (listedAs && inScope && !handOff) {
           // A page served from a URL the crawl has already met is that page.
           const identity = identityHash(listedAs.url)
           if (identity === identityHash(page.url) || !seen.has(identity)) {

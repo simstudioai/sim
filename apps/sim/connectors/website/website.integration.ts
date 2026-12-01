@@ -33,7 +33,9 @@ let crawlDelay = ''
 let lockedLink = false
 let extraLinks = ''
 let bareHome = false
-let signInWall = false
+let signInWall: 'off-host' | 'on-host' | false = false
+let homeVisits = 0
+let homeStallsAfterFirst = false
 let flakyFailures = 0
 const pageRequests: { path: string; at: number }[] = []
 const sitemapRequests: number[] = []
@@ -61,14 +63,32 @@ const siteServer = createServer((request, response) => {
   const send = (status: number, type: string, body: string | Buffer) =>
     response.writeHead(status, { 'Content-Type': type }).end(body)
   if (request.headers.host?.startsWith('www.')) wwwRequests.push(request)
+  if (request.url === '//double')
+    return send(200, 'text/html', page('Double', '<p>Double slash</p>'))
   const path = new URL(request.url ?? '/', site).pathname
   if (/^\/child-\d+\.xml$/.test(path)) return send(200, 'application/xml', '<urlset></urlset>')
   if (/\.(xml|gz)$/.test(path)) sitemapRequests.push(Date.now())
   else if (!path.endsWith('.txt')) pageRequests.push({ path, at: Date.now() })
-  if (signInWall && !/\.(xml|gz|txt)$/.test(path)) {
-    response.writeHead(302, { Location: `${foreign}/login` }).end()
+  if (signInWall && path !== '/login' && !/\.(xml|gz|txt)$/.test(path)) {
+    response
+      .writeHead(302, { Location: signInWall === 'on-host' ? `${site}/login` : `${foreign}/login` })
+      .end()
     return
   }
+  if (path === '/' && homeStallsAfterFirst && homeVisits++ > 0) {
+    hung.push(response)
+    return
+  }
+  if (/^\/cycle-[ab]$/.test(path))
+    return send(
+      200,
+      'text/html',
+      page(
+        'Cycle',
+        `<p>Cycle ${path}</p>`,
+        `<link rel="canonical" href="${site}/cycle-${path.endsWith('a') ? 'b' : 'a'}">`
+      )
+    )
   if (/^\/long-\d+-x+$/.test(path)) return send(200, 'text/html', page('Long', '<p>Long path</p>'))
   if (/^\/big-\d+$/.test(path))
     return send(200, 'text/html', page('Big', `<p>${'word '.repeat(80_000)}${path}</p>`))
@@ -85,7 +105,7 @@ const siteServer = createServer((request, response) => {
         200,
         'text/html',
         bareHome
-          ? `<html><head><title>Home</title></head><body><main><p>Welcome.</p>${extraLinks}</main></body></html>`
+          ? `<html><head><title>Home</title>${homeStallsAfterFirst ? '<meta name="robots" content="noindex">' : ''}</head><body><main><p>Welcome.</p>${extraLinks}</main></body></html>`
           : `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
       )
     case '/corrupt.xml.gz':
@@ -354,6 +374,8 @@ beforeEach(() => {
   extraLinks = ''
   bareHome = false
   signInWall = false
+  homeVisits = 0
+  homeStallsAfterFirst = false
   flakyFailures = 0
   pageRequests.length = 0
   sitemapRequests.length = 0
@@ -871,11 +893,71 @@ describe('website connector over real HTTP', () => {
   })
 
   it('keeps stored pages when the whole site redirects to a sign-in wall', async () => {
-    signInWall = true
+    signInWall = 'off-host'
     await expect(
       websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}/benefits`, {})
     ).rejects.toThrow('off its host')
     expect(foreignRequests).toHaveLength(0)
+  })
+
+  it('keeps stored pages when the wall is an excluded sign-in page on the same host', async () => {
+    signInWall = 'on-host'
+    await expect(
+      websiteConnector.getDocument(
+        `X-Api-Key: ${KEY}`,
+        { ...config(), excludePaths: '/login' },
+        `${site}/benefits`,
+        {}
+      )
+    ).rejects.toThrow('outside the configured scope')
+  })
+
+  it('holds the site-wide redirect check to validation’s deadline', async () => {
+    bareHome = true
+    homeStallsAfterFirst = true
+    extraLinks = '<a href="/moved">Moved</a>'
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    const spy = vi
+      .spyOn(AbortSignal, 'timeout')
+      // 20_000 is VALIDATE_DEADLINE_MS; every other deadline stays real.
+      .mockImplementation((ms) => timeout(ms === 20_000 ? 500 : ms))
+    const started = Date.now()
+    try {
+      expect(
+        await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, {
+          ...config(),
+          discovery: 'links',
+        })
+      ).toEqual({ valid: false, error: expect.stringContaining('did not answer') })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(Date.now() - started).toBeLessThan(5_000)
+  })
+
+  it('reads a canonical page named at the end of a short batch', async () => {
+    bareHome = true
+    extraLinks = ['/many-0', '/many-1', '/many-2', '/many-3', '/print-only']
+      .map((href) => `<a href="${href}">Link</a>`)
+      .join('')
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls).toContain(`${site}/canon-target`)
+  })
+
+  it('lists one page of a pair that name each other as canonical', async () => {
+    bareHome = true
+    extraLinks = '<a href="/cycle-a">Cycle</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls.filter((url) => /cycle-/.test(url))).toHaveLength(1)
+  })
+
+  it('resumes a page whose path starts with two slashes on the site’s own host', async () => {
+    bareHome = true
+    extraLinks = [...Array.from({ length: 60 }, (_, index) => `/many-${index}`), `${site}//double`]
+      .map((href) => `<a href="${href}">Link</a>`)
+      .join('')
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls).toContain(`${site}//double`)
   })
 
   it('reads a page named as canonical on its own, so its listing and later reads agree', async () => {
