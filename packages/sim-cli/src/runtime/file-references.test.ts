@@ -229,6 +229,23 @@ describe('one --workflow flag across commands', () => {
     }
   })
 
+  it.each([
+    [
+      ['files', 'rename', 'file_1', '--', '--name'],
+      'Example: sim files rename <fileId> --name <value>',
+    ],
+    [
+      ['workflows', 'runs', 'get', '--', '-Ab3x'],
+      'Example: sim workflows runs get <runId> --workflow',
+    ],
+  ])('names no unknown option for an operand escaped with -- (%j)', async (argv, example) => {
+    const result = await runEmbeddedCli(argv, identity)
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).not.toContain('is not an option of')
+    expect(result.stderr).not.toContain('Did you mean')
+    expect(result.stderr).toContain(example)
+  })
+
   it('suggests the required flag an unknown one was typed for, which commander never reaches', async () => {
     const result = await runEmbeddedCli(
       ['workflows', 'runs', 'get', 'run_a', '--workflow-id', WORKFLOW_ID],
