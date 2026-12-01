@@ -17,6 +17,13 @@ import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 /** One character beyond a valid SCIM resource ID keeps oversized PATCH values unresolved. */
 const UNRESOLVED_MANAGER_LENGTH = 257
 
+/** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
+function extraAttribute(name: string, max: number) {
+  return sql<string | null>`(select nullif(left(trim(entry.value #>> '{}'),${max}),'')
+      from jsonb_each(${scimUser.attributes}->'extra') entry
+      where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`
+}
+
 function projectedPeople(
   tx: DbTransaction,
   organizationId: string,
@@ -38,9 +45,8 @@ function projectedPeople(
       from jsonb_array_elements(case when jsonb_typeof(${scimUser.attributes} #> '{extra,addresses}')='array'
         then ${scimUser.attributes} #> '{extra,addresses}' else '[]'::jsonb end) with ordinality as a(address,idx)
       where lower(address->>'type')='work' order by case when address->>'primary'='true' then 0 else 1 end, idx limit 1)`,
-      title: sql<string | null>`(select left(trim(entry.value #>> '{}'),${max})
-      from jsonb_each(${scimUser.attributes}->'extra') entry
-      where lower(entry.key)='title' and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`,
+      title: extraAttribute('title', max),
+      timezone: memberOnly ? sql<null>`null` : extraAttribute('timezone', 64),
       department: sql<
         string | null
       >`left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${memberOnly ? max : DIRECTORY_TEXT_MAX_LENGTH + 1})`,
@@ -139,11 +145,11 @@ export async function stageScimDirectory(
     oversized: boolean
     total: string
   }>(sql`
-    WITH source(external_id,email,name,location,title,department,manager_external_id) AS (${source}),
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id) AS (${source}),
     staged AS (
-      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,name,title,department,location,manager_external_id,reports_complete)
+      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,name,title,department,location,timezone,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,email,
-             coalesce(nullif(btrim(name),''),email),nullif(title,''),nullif(department,''),nullif(location,''),nullif(manager_external_id,''),true
+             coalesce(nullif(btrim(name),''),email),nullif(title,''),nullif(department,''),nullif(location,''),timezone,nullif(manager_external_id,''),true
       FROM source WHERE char_length(external_id) BETWEEN 1 AND 512 AND char_length(email) <= 320 AND email ~ ${z.regexes.email.source}
       ON CONFLICT DO NOTHING RETURNING 1
     ), counts AS (SELECT (SELECT count(*) FROM source) AS expected,(SELECT count(*) FROM staged) AS actual)

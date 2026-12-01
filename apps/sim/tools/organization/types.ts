@@ -23,9 +23,15 @@ export interface OrganizationReadDocumentParams {
   startOffset?: number
 }
 
-/** `organization_search_people` input: a directory query or one personId. */
+/** `organization_search_people` input: a directory query and per-field filters, or one personId. */
 export interface OrganizationSearchPeopleParams {
   query?: string
+  name?: string
+  email?: string
+  title?: string
+  department?: string
+  location?: string
+  managerPersonId?: string
   personId?: string
   cursor?: string
 }

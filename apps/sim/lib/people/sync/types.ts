@@ -7,6 +7,10 @@ export interface DirectoryPerson {
   title: string | null
   department: string | null
   location: string | null
+  /** `YYYY-MM-DD`, when the source records a hire or start date. */
+  startDate: string | null
+  /** IANA time zone, when the source records one. */
+  timezone: string | null
 }
 
 export interface DirectoryReportRequest {

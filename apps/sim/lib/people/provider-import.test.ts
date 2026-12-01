@@ -4,7 +4,7 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { describe, expect, it, vi } from 'vitest'
-import { readProviderProfiles } from '@/lib/people/provider-import'
+import { externalDirectoryUsers, readProviderProfiles } from '@/lib/people/provider-import'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -81,5 +81,78 @@ describe('directory imports', () => {
       )
       .mockResolvedValueOnce(jsonResponse({}, 429))
     await expect(readProviderProfiles(okta)).rejects.toThrow(/rate limit/i)
+  })
+
+  it.each([
+    [
+      'Okta',
+      okta,
+      [
+        {
+          id: 'okta-dated',
+          status: 'ACTIVE',
+          profile: {
+            email: 'dated@example.test',
+            timezone: 'America/Denver',
+            hireDate: '2022-08-01T00:00:00.000Z',
+          },
+        },
+        {
+          id: 'okta-invalid',
+          status: 'ACTIVE',
+          profile: {
+            email: 'invalid@example.test',
+            timezone: 'Not/AZone',
+            startDate: '31/12/2022',
+          },
+        },
+      ],
+      'America/Denver',
+    ],
+    [
+      'Entra',
+      entra,
+      {
+        value: [
+          {
+            id: 'entra-dated',
+            accountEnabled: true,
+            mail: 'dated@example.test',
+            employeeHireDate: '2022-08-01T00:00:00Z',
+          },
+          {
+            id: 'entra-invalid',
+            accountEnabled: true,
+            mail: 'invalid@example.test',
+            employeeHireDate: 'not-a-date',
+          },
+        ],
+      },
+      null,
+    ],
+  ] as const)(
+    'reads %s start dates and time zones, dropping values that are not a date or zone',
+    async (_name, source, page, zone) => {
+      fetchPage.mockResolvedValueOnce(jsonResponse(page))
+      const { people } = await externalDirectoryUsers(source).users(null)
+      expect(people.map(({ startDate, timezone }) => ({ startDate, timezone }))).toEqual([
+        { startDate: '2022-08-01', timezone: zone },
+        { startDate: null, timezone: null },
+      ])
+    }
+  )
+
+  it('falls back to the Okta hire date when the start date attribute is not a date', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'okta-fallback',
+          status: 'ACTIVE',
+          profile: { email: 'fallback@example.test', startDate: 'soon', hireDate: '2021-05-06' },
+        },
+      ])
+    )
+    const { people } = await externalDirectoryUsers(okta).users(null)
+    expect(people[0]?.startDate).toBe('2021-05-06')
   })
 })

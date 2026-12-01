@@ -10,7 +10,11 @@ import {
   readDirectoryResponse,
 } from '@/lib/people/sync/provider-request'
 import type { DirectoryPerson } from '@/lib/people/sync/types'
-import { DIRECTORY_TEXT_MAX_LENGTH } from '@/lib/people/validation'
+import {
+  DIRECTORY_TEXT_MAX_LENGTH,
+  directoryTimeZone,
+  parseStartDate,
+} from '@/lib/people/validation'
 
 type ProviderInput = Extract<PeopleImportBody, { source: 'okta' | 'entra' }>
 
@@ -37,6 +41,10 @@ const oktaPage = z
         state: optionalText,
         countryCode: optionalText,
         managerId: optionalText,
+        timezone: optionalText.catch(null),
+        // Okta has no standard start date; these are the custom attribute names HR feeds use.
+        startDate: optionalText.catch(null),
+        hireDate: optionalText.catch(null),
       }),
     })
   )
@@ -53,6 +61,7 @@ const entraPage = z.object({
         jobTitle: optionalText,
         department: optionalText,
         officeLocation: optionalText,
+        employeeHireDate: optionalText.catch(null),
         manager: z.object({ id }).nullish(),
       })
     )
@@ -69,7 +78,7 @@ function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
     const url = new URL('https://graph.microsoft.com/v1.0/users')
     url.searchParams.set(
       '$select',
-      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation'
+      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate'
     )
     if (appOnly) url.searchParams.set('$filter', 'accountEnabled eq true')
     else url.searchParams.set('$expand', 'manager($select=id)')
@@ -132,6 +141,8 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
         title: person.jobTitle || null,
         department: person.department || null,
         location: person.officeLocation || null,
+        startDate: parseStartDate(person.employeeHireDate),
+        timezone: null,
         managerExternalId: person.manager?.id ?? null,
       }))
     return { profiles, next: page.data['@odata.nextLink'] }
@@ -154,6 +165,8 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
       department: profile.department || null,
       location:
         [profile.city, profile.state, profile.countryCode].filter(Boolean).join(', ') || null,
+      startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
+      timezone: directoryTimeZone(profile.timezone),
       managerExternalId: profile.managerId || null,
     }))
   return { profiles, next: oktaNextLink(link) }

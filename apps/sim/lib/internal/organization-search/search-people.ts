@@ -8,15 +8,27 @@ import { findDirectoryPeople, readDirectoryPerson } from '@/lib/people/directory
 export const searchOrganizationPeople: OrganizationSearchToolHandler = async (call) => {
   const parsed = parseInternalOperationInput({ body: searchPeopleInputSchema }, call.input)
   if (!parsed.success) return parsed.response
-  const { query, personId, cursor } = parsed.data.body
+  const { personId, ...listing } = parsed.data.body
   const scope = {
     principal: call.principal,
     organizationId: call.principal.organizationId,
     request: { headers: call.operation.headers },
   }
-  return respondWithResultProvenance(call, query, async () =>
+  const { query, name, email, title, department, location, managerPersonId } = listing
+  /** Every argument a run's secret could fill is projected out of what the directory returns. */
+  const modelInput = [
+    query,
+    name,
+    email,
+    title,
+    department,
+    location,
+    managerPersonId,
+    personId,
+  ].filter(Boolean)
+  return respondWithResultProvenance(call, modelInput, async () =>
     personId
       ? readDirectoryPerson({ ...scope, personId })
-      : findDirectoryPeople({ ...scope, query, cursor })
+      : findDirectoryPeople({ ...scope, ...listing })
   )
 }

@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { parseRetryAfter } from '@sim/utils/retry'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 
@@ -11,6 +12,8 @@ export interface SlackApiResult {
   status: number
   statusText: string
   grantedScopes?: string[]
+  /** Milliseconds Slack asked the caller to wait, from a rate-limited response's `Retry-After`. */
+  retryAfterMs?: number
 }
 
 export interface SlackApiRequest {
@@ -103,10 +106,12 @@ export async function requestSlackApi({
   signal?.throwIfAborted()
   if (!isRecordLike(parsed)) throw new Error('Slack API returned an invalid response')
   const scopeHeader = response.headers.get('x-oauth-scopes')
+  const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
   return {
     data: parsed,
     status: response.status,
     statusText: response.statusText,
+    ...(retryAfterMs === null ? {} : { retryAfterMs }),
     ...(scopeHeader !== null
       ? {
           grantedScopes: scopeHeader

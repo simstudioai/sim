@@ -38,6 +38,14 @@ const personSchema = personSummarySchema.extend({
   location: z.string().nullable(),
   /** `YYYY-MM-DD`. */
   startDate: z.string().nullable(),
+  /** IANA time zone, from the directory source or the person's Slack profile. */
+  timezone: z.string().nullable(),
+  /** The person's user ID in one of the organization's Slack Search workspaces. */
+  slackUserId: z.string().nullable(),
+  /** The Slack workspace {@link slackUserId} belongs to. */
+  slackTeamId: z.string().nullable(),
+  /** People who report to this person; listed people only. */
+  reportCount: z.number().int().optional(),
   /** The manager as shown; `null` when there is none or they are suspended. */
   manager: personSummarySchema.nullable(),
   /** The stored manager link, kept while that manager is suspended. */

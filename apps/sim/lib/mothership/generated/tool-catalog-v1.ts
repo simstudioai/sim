@@ -13,7 +13,7 @@ export interface ToolCatalogEntry {
     | 'List currently accessible workspaces with roles and explicit capability restrictions. Bulk results report copilotAllowed and deniedCapabilities; exact workspaceId returns the full capability map. Omitted restrictions never authorize an operation.'
     | 'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, oldest first, each with a link to its conversation. Covers only your own conversations that still exist.'
     | 'List what you did across your connected sources in a date window, newest first: messages and mail you sent or replied to, meetings you attended, Jira issues you created or are assigned, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.'
-    | 'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.'
+    | 'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.'
     | 'Publish and edit the selected workspace’s changelog. publish takes a title, a markdown body, the changes (one line each, with the workflowId, deploymentVersionId, and chatId they came from when known), and bump: major, minor, or patch for how significant the release is, with a one-line bumpReason. The server computes the version from the workspace’s highest one; never write a version number on publish. It returns the release with its revision and changelog/<id>.md, the body file: edit the body there with the file tools, for example to add impact charts once there is data. update changes the title, bumpReason, version label, or the whole change list, and requires expectedRevision from get, list, or publish so a concurrent edit is never overwritten. A deployment ships in one release: a deploymentVersionId already in another release is rejected. list pages newest first; get returns one release with its revision and its changelog/<id>.md path.'
     | 'Read and manage account, organization, and workspace settings. list finds sections; get returns current values, updateSchema and operation names; describe returns one operation’s exact input schema; update changes narrow preferences; execute performs a listed operation; open returns the existing user setup flow. When user setup is needed, put the returned setupUrl in a clickable Markdown link at the end of the reply. Workspace resources retain their CLI commands. Account is the acting user; organization is the conversation’s organization. Every operation checks current permissions and entitlements.'
     | 'Read and save the selected workspace’s single dashboard, validated YAML over live tables. Load the create-dashboard skill for the schema. get returns content and revision, or nulls when the workspace has no dashboard yet; set with no revision creates it. Replacing an existing dashboard requires expectedRevision from get, so a concurrent edit is never overwritten. Use open_resource with type dashboard to show the result.'
@@ -7765,7 +7765,7 @@ export const ListWorkspaces: ToolCatalogEntry = {
 export const SearchPeople: ToolCatalogEntry = {
   id: 'search_people',
   description:
-    'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
+    'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
   route: 'sim',
   parameters: {
     $schema: 'http://json-schema.org/draft-07/schema#',
@@ -7785,8 +7785,44 @@ export const SearchPeople: ToolCatalogEntry = {
         minLength: 1,
         maxLength: 255,
       },
+      name: {
+        description: 'Only people whose name contains this text.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+      },
+      email: {
+        description: 'Only the person with this exact email address.',
+        type: 'string',
+        minLength: 3,
+        maxLength: 320,
+      },
+      title: {
+        description: 'Only people whose title contains this text.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+      },
+      department: {
+        description: 'Only people whose department contains this text.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+      },
+      location: {
+        description: 'Only people whose location contains this text.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+      },
+      managerPersonId: {
+        description: 'Only the direct reports of this personId.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 255,
+      },
       cursor: {
-        description: 'nextCursor from the previous page of the same query.',
+        description: 'nextCursor from the previous page of the same query and filters.',
         type: 'string',
         minLength: 1,
         maxLength: 1024,

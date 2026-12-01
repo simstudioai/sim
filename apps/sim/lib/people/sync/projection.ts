@@ -83,15 +83,17 @@ export async function publishStagedSnapshot(
     )
 
   await tx.execute(sql`
-    INSERT INTO ${entry} AS live (id,organization_id,source,external_id,email,name,title,department,location,manager_external_id)
+    INSERT INTO ${entry} AS live (id,organization_id,source,external_id,email,name,title,department,location,start_date,timezone,manager_external_id)
     SELECT s.proposed_id, s.organization_id, ${source}, s.external_id, s.email, s.name, s.title, s.department, s.location,
-      s.manager_external_id
+      s.start_date, s.timezone, s.manager_external_id
     FROM ${stage} s
     WHERE s.organization_id = ${run.organizationId} AND s.run_id = ${run.runId}
     ON CONFLICT (organization_id,external_id) DO UPDATE SET email=excluded.email, name=excluded.name, title=excluded.title,
-      department=excluded.department, location=excluded.location, manager_external_id=excluded.manager_external_id
-    WHERE (live.email,live.name,live.title,live.department,live.location,live.manager_external_id)
-      IS DISTINCT FROM (excluded.email,excluded.name,excluded.title,excluded.department,excluded.location,excluded.manager_external_id)
+      department=excluded.department, location=excluded.location, start_date=excluded.start_date,
+      timezone=excluded.timezone, manager_external_id=excluded.manager_external_id
+    WHERE (live.email,live.name,live.title,live.department,live.location,live.start_date,live.timezone,live.manager_external_id)
+      IS DISTINCT FROM (excluded.email,excluded.name,excluded.title,excluded.department,excluded.location,excluded.start_date,
+        excluded.timezone,excluded.manager_external_id)
   `)
   // Physical row IDs live only within this statement and keep deletion independent of directory-wide join estimates.
   await tx.execute(sql`
