@@ -312,7 +312,10 @@ const PLAN_CODES = [
   'W_SERVER_MOVED',
   /** A key bound to a deleted resource was bound to the one this apply wrote. */
   'I_KEY_REBOUND',
-  /** A declaration under a new key for a resource the base read under another: keys never move. */
+  /**
+   * A declaration under a new key for a resource the base read under another: keys never move,
+   * except a renamed workflow folder's.
+   */
   'E_KEY_RENAMED',
 ] as const
 

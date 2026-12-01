@@ -187,7 +187,7 @@ export function sourceExitCodeRows(prefix: SourceCommandGroup): SourceExitCodeRo
         'workflows source status':
           "rate limited (HTTP 429) after the CLI's retries: wait a minute and run it again",
         'workspaces source apply':
-          "rate limited (HTTP 429) after the CLI's retries, before anything was written: wait a minute and apply again (binary files already uploaded are not sent again)",
+          "rate limited (HTTP 429) after the CLI's retries: wait a minute and apply again (binary files already uploaded are not sent again). Nothing was written, unless the apply's result printed first: then the apply was saved into the directory, and only a step --run takes after it (deployments/ or its check) was limited",
         'workspaces source get':
           "rate limited (HTTP 429) after the CLI's retries: nothing was written, the binary files already downloaded are kept in .sim/downloads, and running the get again downloads only the rest",
         'workspaces source status':
