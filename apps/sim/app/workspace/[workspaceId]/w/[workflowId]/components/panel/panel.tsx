@@ -46,7 +46,6 @@ import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/reso
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { getWorkflowCopilotUseChatOptions, useChat } from '@/app/workspace/[workspaceId]/home/hooks'
 import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
-import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -192,17 +191,18 @@ export const Panel = memo(function Panel() {
   /**
    * The Chat tab is hidden when the deployment has Chat off, or when the user's
    * permission group hides it. Tab bodies stay mounted and are toggled with
-   * `hidden`, so a persisted `activeTab: 'copilot'` would hide all three and
+   * `hidden`, so a persisted `activeTab: 'copilot'` would hide all of them and
    * paint an empty panel — resolve it to the toolbar instead.
    */
   const isCopilotTabAvailable = chatEnabled && !permissionConfig.hideCopilot
-  /** A persisted `activeTab: 'code'` resolves to the toolbar while workflows as code is off. */
-  const isCodeTabAvailable = useFeatureFlag('workflow-code')
   const activeTab: PanelTab =
-    (storedActiveTab === 'copilot' && !isCopilotTabAvailable) ||
-    (storedActiveTab === 'code' && !isCodeTabAvailable)
-      ? 'toolbar'
-      : storedActiveTab
+    storedActiveTab === 'copilot' && !isCopilotTabAvailable ? 'toolbar' : storedActiveTab
+  /**
+   * The Code tab mounts the first time it opens and stays mounted: its draft subscriptions then
+   * keep the source fresh while hidden, and a session that never opens it pays for none of them.
+   */
+  const [hasOpenedCode, setHasOpenedCode] = useState(false)
+  if (activeTab === 'code' && !hasOpenedCode) setHasOpenedCode(true)
   const duplicateWorkflowMutation = useDuplicateWorkflowMutation()
   const { data: workflows = {} } = useWorkflowMap(workspaceId)
   const { data: folders = {} } = useFolderMap(workspaceId)
@@ -928,15 +928,13 @@ export const Panel = memo(function Panel() {
                     <Download />
                     Export workflow
                   </DropdownMenuItem>
-                  {isCodeTabAvailable && (
-                    <DropdownMenuItem
-                      onSelect={handleDownloadSource}
-                      disabled={isExporting || !currentWorkflow}
-                    >
-                      <CodeIcon />
-                      Download as code
-                    </DropdownMenuItem>
-                  )}
+                  <DropdownMenuItem
+                    onSelect={handleDownloadSource}
+                    disabled={isExporting || !currentWorkflow}
+                  >
+                    <CodeIcon />
+                    Download as code
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={handleDuplicateWorkflow}
                     disabled={!userPermissions.canEdit || isDuplicating}
@@ -1047,16 +1045,14 @@ export const Panel = memo(function Panel() {
               >
                 Editor
               </Button>
-              {isCodeTabAvailable && (
-                <Button
-                  className={tabButtonClass(_hasHydrated && activeTab === 'code')}
-                  variant={_hasHydrated && activeTab === 'code' ? 'active' : 'ghost'}
-                  onClick={() => handleTabClick('code')}
-                  data-tab-button='code'
-                >
-                  Code
-                </Button>
-              )}
+              <Button
+                className={tabButtonClass(_hasHydrated && activeTab === 'code')}
+                variant={_hasHydrated && activeTab === 'code' ? 'active' : 'ghost'}
+                onClick={() => handleTabClick('code')}
+                data-tab-button='code'
+              >
+                Code
+              </Button>
             </div>
           </div>
 
@@ -1186,7 +1182,7 @@ export const Panel = memo(function Panel() {
             >
               <Toolbar ref={toolbarRef} isActive={activeTab === 'toolbar'} />
             </div>
-            {isCodeTabAvailable && (
+            {hasOpenedCode && (
               <div
                 className={_hasHydrated && activeTab === 'code' ? 'h-full' : 'hidden'}
                 data-tab-content='code'

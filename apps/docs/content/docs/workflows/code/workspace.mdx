@@ -3,13 +3,9 @@ title: Manage a workspace as code
 description: Keep a workspace's tables, knowledge bases, files, custom tools, skills and workflows in one directory, and apply it in one step.
 ---
 
-import { Callout } from '@/components/ui/callout'
-
 A whole workspace can be read and written as a directory: one folder per kind of resource, with each workflow written exactly as [workflows as code](/workflows/code) writes it. One apply creates the resources before the workflows that use them, so a coding agent can build a working setup from scratch.
 
-<Callout type="info">
-Workspace as code is in preview, behind the [same setting](/workflows/code) as workflows as code. It adds the `sim workspaces source` commands to the [CLI](/cli/workspaces#workspace-as-code).
-</Callout>
+The [CLI](/cli/workspaces#workspace-as-code) reads and applies the directory with the `sim workspaces source` commands.
 
 ## The directory
 

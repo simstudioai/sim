@@ -33,7 +33,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock, realtimeNotifyMockFns } from '@sim/testing/mocks/realtime-notify.mock'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -268,9 +268,6 @@ async function expectRejected(promise: Promise<unknown>, code: string) {
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values({
     id: ownerId,
@@ -2674,23 +2671,6 @@ export default workflow('Fresh', {}, () => {
       })
     }
   )
-
-  check('the workflow-code flag turned off between get and apply refuses the apply', async () => {
-    const seeded = await seedWorkflow()
-    const source = await getSource(seeded.workflowId)
-    const before = await snapshot(seeded.workflowId)
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(async () => false)
-    try {
-      await expect(
-        apply(source, edit(source.files, SCORE_CODE, 'return 91'))
-      ).rejects.toMatchObject({ code: 'forbidden' })
-    } finally {
-      featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-        async (flag: string) => flag === 'workflow-code'
-      )
-    }
-    expect(await snapshot(seeded.workflowId)).toEqual(before)
-  })
 
   check('a get of a workflow over the block limit answers 413 before printing', async () => {
     const blocks = Array.from({ length: SOURCE_LIMITS.maxBlocks + 1 }, (_, i) =>

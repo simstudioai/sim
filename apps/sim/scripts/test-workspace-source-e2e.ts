@@ -20,8 +20,8 @@ import postgres from 'postgres'
  * changed, uploads a workspace file then deletes it once it is removed from the directory, and
  * round-trips a knowledge base with one document: created by an apply, re-applied as a no-op,
  * downloaded byte for byte by a fresh get (the document content route and the CLI's hash check),
- * and replaced when the document is edited. The app must run with the `workflow-code` flag on and
- * an embedding model configured for knowledge bases.
+ * and replaced when the document is edited. The app must run with an embedding model configured
+ * for knowledge bases.
  *
  *   WORKSPACE_SOURCE_E2E_BASE_URL=http://127.0.0.1:3000 \
  *   WORKSPACE_SOURCE_E2E_DATABASE_URL=postgres://…/sim_test \

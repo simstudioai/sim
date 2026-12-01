@@ -13,7 +13,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { generateId } from '@sim/utils/id'
@@ -217,9 +217,6 @@ async function setUp(workspaceId: string) {
 }
 
 beforeAll(async () => {
-  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-    async (flag: string) => flag === 'workflow-code'
-  )
   const now = new Date()
   await db.insert(user).values(
     [ownerId, readerId].map((id) => ({
@@ -240,18 +237,6 @@ afterAll(async () => {
 })
 
 describe('workspace source apply', () => {
-  /** Runs `run` with the workflow-code flag off, restoring it after. */
-  async function flagOff(run: () => Promise<void>) {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(async () => false)
-    try {
-      await run()
-    } finally {
-      featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-        async (flag: string) => flag === 'workflow-code'
-      )
-    }
-  }
-
   check(
     'a real apply reports each finding of a written workflow once, as its dry run does',
     async () => {
@@ -395,47 +380,6 @@ describe('workspace source apply', () => {
       })
     }
   )
-
-  check('the workflow-code flag off refuses a get, and no key is allocated', async () => {
-    const workspaceId = await newWorkspace()
-    await setUp(workspaceId)
-    const keyRows = () =>
-      db
-        .select({ key: workspaceResourceKey.key })
-        .from(workspaceResourceKey)
-        .where(eq(workspaceResourceKey.workspaceId, workspaceId))
-    await db.delete(workspaceResourceKey).where(eq(workspaceResourceKey.workspaceId, workspaceId))
-
-    await flagOff(async () => {
-      await expect(get(workspaceId)).rejects.toMatchObject({ code: 'forbidden' })
-    })
-
-    expect(await keyRows()).toEqual([])
-  })
-
-  check('the workflow-code flag off refuses an apply, and nothing is written', async () => {
-    const workspaceId = await newWorkspace()
-    const source = await setUp(workspaceId)
-    const before = {
-      tables: await tableSnapshot(workspaceId),
-      workflows: await workflows(workspaceId),
-    }
-    const files = {
-      ...source.files,
-      'tables/leads.ts': LEADS.replace("name: 'leads'", "name: 'prospects'"),
-    }
-
-    await flagOff(async () => {
-      await expect(apply(workspaceId, files, { base: source.base })).rejects.toMatchObject({
-        code: 'forbidden',
-      })
-    })
-
-    expect({
-      tables: await tableSnapshot(workspaceId),
-      workflows: await workflows(workspaceId),
-    }).toEqual(before)
-  })
 
   check('creates a table and a workflow that writes to it in one apply', async () => {
     const workspaceId = await newWorkspace()

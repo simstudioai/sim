@@ -83,7 +83,6 @@ Ctrl-C. If the CLI says a write may have happened, `status` shows whether it did
 
 ## A command answers `403` [#forbidden]
 
-- **"Workflows as code is in preview and not enabled for this workspace".** The feature is off for this workspace; see [Workflows as code](/workflows/code) for how it is enabled.
 - **A workspace API key.** Saving a workflow acts as a person, so it needs a personal API key or an OAuth login. In a workspace directory, a workspace key can apply only some kinds and the rest are refused with `E_APPLY_FORBIDDEN`; see [Workspace API keys](/workflows/code/workspace#workspace-api-keys).
 
 ## By diagnostic code
@@ -157,7 +156,6 @@ You deleted or retyped a block that serves a live webhook, schedule, chat or MCP
 ## Other problems
 
 - **The builder does not show a change.** An apply saves the draft. The builder shows it at once, but runs of the deployed version do not change until you deploy.
-- **The Code tab is missing.** Workflows as code is not enabled for the workspace; see [Workflows as code](/workflows/code).
 
 ## Related docs
 

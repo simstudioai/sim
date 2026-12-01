@@ -27,8 +27,7 @@ export const revalidate = 0
  * GET /api/v2/workspaces/[workspaceId]/source — the workspace as a source directory: declaration
  * files, workflow folders, binary files by hash, and the base. Unaudited. `headSafe: false`
  * because the first read of a resource with no key allocates one. Draws on its own source-read
- * budget; a server already running as many gets as it allows answers 429. Answers 403 while the
- * `workflow-code` flag is off.
+ * budget; a server already running as many gets as it allows answers 429.
  */
 export const GET = defineV2JsonRoute({
   contract: v2GetWorkspaceSourceContract,

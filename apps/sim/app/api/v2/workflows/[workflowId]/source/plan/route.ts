@@ -13,7 +13,7 @@ export const revalidate = 0
  * without writing: the dry run `sim workflows source status` reads. A read at the `read` role on
  * the source-plan budget (`v2RateLimits.sourcePlan`), so asking for a status never spends the
  * source-write budget an apply needs; a server already running as many plans as it allows
- * answers 429. Answers 403 while the `workflow-code` flag is off.
+ * answers 429.
  */
 export const POST = defineV2JsonRoute({
   contract: v2PlanWorkflowSourceContract,

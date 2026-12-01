@@ -17,18 +17,13 @@ import postgres from 'postgres'
  * (`GET /api/v2/workspaces/{id}/workflows/source/resources`), creates a workflow from source
  * (`POST /api/v2/workspaces/{id}/workflows/source`: dry run, create, name conflict on a create and
  * on its dry run, refusal) and applies to the new workflow with the lock the create returned. The
- * app must have the `workflow-code` flag on. The script seeds its own owner, workspace and
- * personal API key (graph writes refuse workspace keys) in the app's disposable database and
- * removes them when it finishes.
+ * script seeds its own owner, workspace and personal API key (graph writes refuse workspace keys)
+ * in the app's disposable database and removes them when it finishes.
  *
  * The refusals are driven against the same app with fixtures seeded in its disposable database: a
  * locked workflow (423), an oversized body (413 in the v2 envelope), a personal key of a user
  * outside the workspace (404, concealed), a create into a missing folder (404, no folder made) and
  * into a locked one (423), and a create with a workspace key or a read-only member's key (403).
- *
- * The `workflow-code` flag cannot be turned off between a get and an apply here: off AppConfig it
- * is the app process's `WORKFLOW_CODE` environment, read when the app starts, and this script runs
- * outside that process. The flag-off apply is proven in `apply-workflow-source.integration.ts`.
  *
  *   WORKFLOW_SOURCE_APPLY_E2E_BASE_URL=http://127.0.0.1:3000 \
  *   WORKFLOW_SOURCE_APPLY_E2E_DATABASE_URL=postgres://…/sim_test \
