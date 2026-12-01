@@ -597,6 +597,38 @@ export const listMyChatHistoryInputSchema = z
   .strict()
 export type ListMyChatHistoryInput = z.output<typeof listMyChatHistoryInputSchema>
 
+/** Who knows a topic, ranked by what they did on matching items the caller can read. */
+export const searchExpertsInputSchema = z
+  .object({
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .describe('The topic, system, customer or project to find people for.'),
+    source: workspaceSearchFiltersSchema.shape.source.describe(
+      'Only this source, such as jira, confluence, google_drive, slack, gitlab or github.'
+    ),
+    startDate: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        `Inclusive start of the activity window, an ISO datetime with offset. With endDate, at most ${MAX_ACTIVITY_WINDOW_DAYS} days; without either, all time, with recent work weighted higher.`
+      ),
+    endDate: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe('Exclusive end of the activity window, an ISO datetime with offset.'),
+    department: peopleFieldFilter('Only experts whose directory department contains this text.'),
+    location: peopleFieldFilter('Only experts whose directory location contains this text.'),
+    topK: z.number().int().min(1).max(25).default(10).describe('Maximum experts to return.'),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
+
+export const SEARCH_EXPERTS_DESCRIPTION =
+  'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Drive files owned or edited, Slack messages, GitLab and GitHub merge and pull requests, Linear issues). Each expert comes with a score, their directory profile when they are in it, what they did by source, and evidence links to the items. Only items your own access returns count. Narrow with source, a date window, department or location.'
+
 /** Connection requests name a provider and optionally an owned account to repair. */
 export const oauthGetAuthLinkInputSchema = z.object({
   providerName: z
@@ -680,6 +712,12 @@ export const assistantToolContracts = [
     description:
       'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
     inputSchema: listMyActivityInputSchema,
+  },
+  {
+    id: 'search_experts',
+    route: 'sim',
+    description: SEARCH_EXPERTS_DESCRIPTION,
+    inputSchema: searchExpertsInputSchema,
   },
   {
     id: 'oauth_get_auth_link',

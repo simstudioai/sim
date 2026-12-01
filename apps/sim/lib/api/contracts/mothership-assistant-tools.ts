@@ -574,7 +574,6 @@ export const listMyChatHistoryInputSchema = z
   .strict()
 export type ListMyChatHistoryInput = z.output<typeof listMyChatHistoryInputSchema>
 
-/** The longest activity window an expert search reads. */
 /** Who knows a topic, ranked by what they did on matching items the caller can read. */
 export const searchExpertsInputSchema = z
   .object({
