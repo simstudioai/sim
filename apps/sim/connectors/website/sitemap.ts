@@ -5,6 +5,7 @@ import { normalizePath, type RobotsPolicy } from '@/connectors/website/robots'
 import {
   fetchSiteResource,
   isUnderPath,
+  type SitePace,
   siteUrl,
   type WebsiteSite,
 } from '@/connectors/website/site'
@@ -47,8 +48,6 @@ export interface WebsitePage {
   path: string
   /** The sitemap's `<lastmod>`, as an ISO timestamp, when it gives a valid one. */
   lastModified?: string
-  /** The hash of the text a crawl read from the page, its change indicator when it has no date. */
-  contentHash?: string
 }
 
 /** The pages one discovery found, and why they may not be all the site has. */
@@ -67,7 +66,12 @@ interface SitemapDiscoveryOptions {
   limit?: number
   /** Retry policy for every sitemap request; its `signal` bounds the whole discovery. */
   retryOptions?: SecureFetchRetryOptions
+  /** The pace the site's Crawl-delay asks sitemap requests to keep. */
+  pace?: SitePace
 }
+
+/** No sitemap could be read because each one is missing or not a sitemap, rather than failing. */
+export class SitemapUnavailableError extends Error {}
 
 /** What a page must satisfy to be synced: the site, its robots.txt, and the configured paths. */
 export interface WebsiteScope {
@@ -168,6 +172,20 @@ function readSitemapEntries(
   return closed && !implied && isSitemap() ? 'complete' : 'invalid'
 }
 
+/** Query parameters that only attribute a visit, so they never make a page a different page. */
+const TRACKING_PARAM = /^(utm_\w+|gclid|fbclid|msclkid)$/i
+
+/**
+ * The identity of a page's URL: its host without `www`, its path without a trailing slash, and its
+ * query, so `https://www.example.com/a/` and `http://example.com/a` name one page. Two URLs with
+ * one key are one document, under whichever URL was found first.
+ */
+export function pageKey(url: string): string {
+  const parsed = new URL(url)
+  const path = normalizePath(parsed.pathname).replace(/\/+$/, '')
+  return `${parsed.hostname.replace(/^www\./, '').toLowerCase()}:${parsed.port}${path}${parsed.search}`
+}
+
 /** The page a location names, resolved against `base`, when it is a page within the scope. */
 export function scopedPage(
   location: string,
@@ -177,6 +195,8 @@ export function scopedPage(
   const url = siteUrl(location, base, scope.site)
   if (!url) return null
   url.hash = ''
+  for (const name of [...url.searchParams.keys()])
+    if (TRACKING_PARAM.test(name)) url.searchParams.delete(name)
   const path = normalizePath(url.pathname).replace(/\/+$/, '') || '/'
   if (NON_PAGE_PATH.test(path) || !isUnderPath(path, scope.site.basePath)) return null
   if (scope.include.length && !scope.include.some((matches) => matches(path))) return null
@@ -189,10 +209,18 @@ async function readSitemap(
   url: string,
   site: WebsiteSite,
   headers: Record<string, string>,
-  retryOptions?: SecureFetchRetryOptions
+  retryOptions?: SecureFetchRetryOptions,
+  pace?: SitePace
 ): Promise<{ xml: string; html: boolean } | null> {
   const resource = await fetchSiteResource(
-    { url, site, headers, accept: 'application/xml, text/xml;q=0.9, */*;q=0.1', retryOptions },
+    {
+      url,
+      site,
+      headers,
+      accept: 'application/xml, text/xml;q=0.9, */*;q=0.1',
+      retryOptions,
+      pace,
+    },
     SITEMAP_MAX_BYTES
   )
   if (!resource) return null
@@ -232,12 +260,13 @@ function rootSitemaps(
  * their children; reaching the limit with more pages listed reports the discovery as truncated.
  * A sitemap the site lists that cannot be read (a stale robots.txt entry, a child an index lists
  * that is gone) is skipped and the discovery reported as incomplete, since the sync cannot tell
- * its pages from deletions. Discovery fails only when it found no pages and some sitemap failed.
+ * its pages from deletions. Discovery fails only when it found no pages and some sitemap failed,
+ * with {@link SitemapUnavailableError} when every failure was a missing or invalid sitemap.
  */
 export async function discoverSitemapPages(
   scope: WebsiteScope,
   headers: Record<string, string>,
-  { configuredSitemap, limit = MAX_SITEMAP_PAGES, retryOptions }: SitemapDiscoveryOptions = {}
+  { configuredSitemap, limit = MAX_SITEMAP_PAGES, retryOptions, pace }: SitemapDiscoveryOptions = {}
 ): Promise<WebsiteDiscovery> {
   const { site } = scope
   const pageLimit = Math.min(limit, MAX_SITEMAP_PAGES)
@@ -248,6 +277,7 @@ export async function discoverSitemapPages(
   let truncated = roots.length > queue.length
   let full = false
   let failure: unknown
+  let unavailable: SitemapUnavailableError | undefined
   const visit = (entry: SitemapEntry, base: string): boolean => {
     if (entry.kind === 'sitemap') {
       const child = siteUrl(entry.loc, base, site)?.toString()
@@ -260,30 +290,33 @@ export async function discoverSitemapPages(
       return true
     }
     const page = scopedPage(entry.loc, scope)
-    if (!page || pages.has(page.url)) return true
+    const key = page && pageKey(page.url)
+    if (!page || !key || pages.has(key)) return true
     if (pages.size >= pageLimit) {
       full = truncated = true
       return false
     }
     const modified = lastModified(entry.lastmod)
-    pages.set(page.url, { ...page, ...(modified ? { lastModified: modified } : {}) })
+    pages.set(key, { ...page, ...(modified ? { lastModified: modified } : {}) })
     return true
   }
   for (let next = queue.shift(); next && !full; next = queue.shift()) {
     const { url, required } = next
     try {
-      const sitemap = await readSitemap(url, site, headers, retryOptions)
+      const sitemap = await readSitemap(url, site, headers, retryOptions, pace)
       const outcome = sitemap && readSitemapEntries(sitemap.xml, (entry) => visit(entry, url))
       if (outcome === 'stopped') truncated = true
       if (outcome === 'complete' || outcome === 'stopped') continue
       // A guessed location may be absent, or a page the site serves for any unknown path.
       if (!required && (!sitemap || sitemap.html)) continue
-      failure ??= new Error(`Sitemap ${url} is unavailable or not a valid sitemap`)
+      unavailable ??= new SitemapUnavailableError(
+        `Sitemap ${url} is unavailable or not a valid sitemap`
+      )
     } catch (error) {
       if (retryOptions?.signal?.aborted) throw error
       failure ??= error
     }
   }
-  if (pages.size === 0 && failure) throw failure
-  return { pages: [...pages.values()], truncated, incomplete: Boolean(failure) }
+  if (pages.size === 0 && (failure || unavailable)) throw failure ?? unavailable
+  return { pages: [...pages.values()], truncated, incomplete: Boolean(failure || unavailable) }
 }

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
+import { z } from 'zod'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { isHtmlComplexityError } from '@/lib/file-parsers/html-parser'
 import type { SecureFetchRetryOptions } from '@/lib/knowledge/documents/secure-fetch.server'
@@ -12,7 +13,7 @@ import {
   parseTagDate,
   sizeLimitSkipReason,
 } from '@/connectors/utils'
-import { type CrawledPage, crawlSitePages } from '@/connectors/website/crawl'
+import { type CrawledPage, type CrawlFrontier, crawlSitePages } from '@/connectors/website/crawl'
 import {
   WEBSITE_DEFAULT_MAX_DEPTH,
   WEBSITE_DEFAULT_MAX_PAGES,
@@ -27,11 +28,15 @@ import {
   fetchSiteResource,
   parseRequestHeader,
   pathPatterns,
+  RedirectOutOfScopeError,
   resolveSite,
+  type SitePace,
+  sitePace,
   siteUrl,
 } from '@/connectors/website/site'
 import {
   discoverSitemapPages,
+  SitemapUnavailableError,
   scopedPage,
   type WebsiteDiscovery,
   type WebsitePage,
@@ -49,46 +54,29 @@ const PAGE_MAX_BYTES = 2 * 1024 * 1024
 /** Whole-validation deadline: validation runs inside a request, which a slow site must not hold. */
 const VALIDATE_DEADLINE_MS = 20_000
 
-/** Wall-clock one crawl may spend discovering pages; what it found by then still syncs. */
-const CRAWL_DEADLINE_MS = 120_000
+/**
+ * Wall-clock one listing call spends crawling before it returns what it found with a cursor to
+ * resume from, so a crawl the site's Crawl-delay slows reaches the whole site over later calls.
+ */
+const CRAWL_SLICE_MS = 120_000
 
 /**
- * What one sync reads once and every page read reuses: the scope, its request headers, and the
- * pace robots.txt asks page requests to keep.
+ * Text a crawl slice hands the sync with its listing, so a page it just read is not fetched again;
+ * pages past it are listed for the sync to read itself.
  */
+const CRAWL_SLICE_TEXT_BYTES = 16 * 1024 * 1024
+
+/** Longest crawl cursor; a longer frontier ends the crawl as capped. */
+const CRAWL_CURSOR_MAX_CHARS = 400 * 1024
+
+const CRAWL_CURSOR_PREFIX = 'crawl:'
+
+/** What one sync reads once and every page read reuses: the scope, its headers and its pace. */
 interface WebsiteSession {
   scope: WebsiteScope
   headers: Record<string, string>
-  /** The Crawl-delay robots.txt asks for, which every page request, retries included, keeps. */
-  crawlDelayMs: number
-  pace: (signal?: AbortSignal) => Promise<void>
-}
-
-/**
- * Spaces calls at least `delayMs` apart, in the order they ask, however many run at once: the
- * Crawl-delay a site requests, applied to every page request of the sync.
- */
-function pacer(delayMs: number): (signal?: AbortSignal) => Promise<void> {
-  let nextSlot = 0
-  return async (signal) => {
-    signal?.throwIfAborted()
-    if (!delayMs) return
-    const now = Date.now()
-    const slot = Math.max(now, nextSlot)
-    nextSlot = slot + delayMs
-    if (slot <= now) return
-    await new Promise<void>((resolve, reject) => {
-      const abort = () => {
-        clearTimeout(timer)
-        reject(signal?.reason)
-      }
-      const timer = setTimeout(() => {
-        signal?.removeEventListener('abort', abort)
-        resolve()
-      }, slot - now)
-      signal?.addEventListener('abort', abort, { once: true })
-    })
-  }
+  /** The pace robots.txt's Crawl-delay asks every request after robots.txt to keep. */
+  pace: SitePace
 }
 
 type DiscoveryMode = 'auto' | 'sitemap' | 'links'
@@ -126,6 +114,14 @@ function parseMaxDepth(value: unknown): number | null {
     : null
 }
 
+/** The configured reach of a links crawl. */
+function crawlLimits(sourceConfig: Record<string, unknown>) {
+  return {
+    maxPages: resolveMaxPages(sourceConfig.maxPages),
+    maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
+  }
+}
+
 /**
  * A listed page this read deliberately leaves out: recorded as skipped and replacing whatever was
  * indexed before, so a page that disappears or opts out of indexing stops being searchable.
@@ -153,8 +149,7 @@ async function openSession(
   const policy = robots === null ? ALLOW_ALL_ROBOTS : parseRobots(robots)
   const session: WebsiteSession = {
     headers,
-    crawlDelayMs: policy.crawlDelayMs,
-    pace: pacer(policy.crawlDelayMs),
+    pace: sitePace(policy.crawlDelayMs),
     scope: {
       site,
       robots: policy,
@@ -191,9 +186,7 @@ function pageToStub(page: WebsitePage): ExternalDocument {
     sourceUrl: page.url,
     contentHash: page.lastModified
       ? `website:${page.url}:${page.lastModified}`
-      : page.contentHash
-        ? `website:${page.url}:${page.contentHash}`
-        : `website:${page.url}`,
+      : `website:${page.url}`,
     metadata: {
       section: page.path.split('/').filter(Boolean)[0],
       lastModified: page.lastModified,
@@ -202,22 +195,30 @@ function pageToStub(page: WebsitePage): ExternalDocument {
 }
 
 /**
- * Holds a discovery as this sync's listing, sorted by URL, and reports what it could not prove
- * to the engine: a truncated discovery caps the listing, an incomplete one makes absence from it
- * no evidence of deletion. Either way the pages it did find still sync.
+ * Reports what a listing could not prove to the engine: a truncated one caps the listing, an
+ * incomplete one makes absence from it no evidence of deletion. Either way the pages it did find
+ * still sync.
  */
+function reportListing(
+  { listed, truncated, incomplete }: { listed: number; truncated: boolean; incomplete: boolean },
+  syncContext?: Record<string, unknown>
+) {
+  if (truncated && syncContext) {
+    syncContext.listingCapped = true
+    logger.info('Website page listing capped', { listed })
+  }
+  if (incomplete && syncContext) {
+    syncContext.reconciliationUnsafe = true
+    logger.warn('Website listing is incomplete', { listed })
+  }
+}
+
+/** Holds a sitemap discovery as this sync's listing, sorted by URL, and reports its gaps. */
 function holdListing(
   { pages, truncated, incomplete }: WebsiteDiscovery,
   syncContext?: Record<string, unknown>
 ): WebsiteListing {
-  if (truncated && syncContext) {
-    syncContext.listingCapped = true
-    logger.info('Website page listing capped', { listed: pages.length })
-  }
-  if (incomplete && syncContext) {
-    syncContext.reconciliationUnsafe = true
-    logger.warn('Website listing is incomplete', { listed: pages.length })
-  }
+  reportListing({ listed: pages.length, truncated, incomplete }, syncContext)
   pages.sort((left, right) => compareStrings(left.url, right.url))
   const listing = { pages, byUrl: new Map(pages.map((page) => [page.url, page])) }
   if (syncContext) syncContext[LISTING_KEY] = listing
@@ -241,48 +242,42 @@ function listingPage(listing: WebsiteListing, cursor?: string): ExternalDocument
   }
 }
 
-interface PageRead extends CrawledPage {
-  document: ExternalDocument
-}
+type PageRead = CrawledPage<ExternalDocument>
 
 /**
  * Reads one page: its document (with text, or recorded as withdrawn or skipped), whether it
- * belongs in a crawl's listing, and the links a crawl may follow from it. A redirect may not leave
- * the scope, and requests keep the pace the site's robots.txt asks for. `retryOptions.signal`,
- * when given, bounds the wait for that pace as well as the request.
+ * belongs in a crawl's listing, and the links a crawl may follow from it. Requests keep the pace
+ * the site's robots.txt asks for, and `retryOptions.signal`, when given, bounds that wait too.
+ *
+ * What a page itself says is permanent until the page changes, so it withdraws the page rather
+ * than leaving the listing incomplete: a redirect out of the scope, a size or markup past what is
+ * read, no text, or a request not to be indexed. A crawl does not reach pages linked only from
+ * such a page, as it does not reach pages past its depth. Only a page that could not be fetched
+ * (a network failure, a 5xx, a deadline) throws, which leaves a crawl incomplete. With `identify`,
+ * a crawl's page is listed under the URL a redirect finally served it from, or the in-scope
+ * `rel="canonical"` URL it names; a read by external ID keeps that ID.
  */
 async function readPage(
   session: WebsiteSession,
   page: WebsitePage,
-  retryOptions?: SecureFetchRetryOptions,
-  scope = session.scope
+  {
+    retryOptions,
+    scope = session.scope,
+    identify = false,
+  }: { retryOptions?: SecureFetchRetryOptions; scope?: WebsiteScope; identify?: boolean } = {}
 ): Promise<PageRead> {
-  const { headers } = session
-  const unlisted = (document: ExternalDocument): PageRead => ({
-    document,
-    listed: false,
-    links: [],
-  })
-  const unreadable = (document: ExternalDocument): PageRead => ({
-    ...unlisted(document),
-    unreadable: true,
-  })
+  const unlisted = (value: ExternalDocument): PageRead => ({ value, links: [] })
   let resource: Awaited<ReturnType<typeof fetchSiteResource>>
   let finalUrl = page.url
-  await session.pace(retryOptions?.signal)
   try {
     resource = await fetchSiteResource(
       {
         url: page.url,
         site: scope.site,
-        headers,
+        headers: session.headers,
         accept: 'text/html, application/xhtml+xml;q=0.9',
-        retryOptions: session.crawlDelayMs
-          ? {
-              ...retryOptions,
-              initialDelayMs: Math.max(retryOptions?.initialDelayMs ?? 1000, session.crawlDelayMs),
-            }
-          : retryOptions,
+        retryOptions,
+        pace: session.pace,
       },
       PAGE_MAX_BYTES,
       (target) => {
@@ -292,8 +287,10 @@ async function readPage(
       }
     )
   } catch (error) {
+    if (error instanceof RedirectOutOfScopeError)
+      return unlisted(withdrawn(page, 'The page redirects outside this source'))
     if (!isPayloadSizeLimitError(error)) throw error
-    return unreadable(markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES)))
+    return unlisted(markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES)))
   }
   if (!resource) return unlisted(withdrawn(page, 'The page no longer exists on the site'))
   const contentType = resource.headers.get('content-type') ?? ''
@@ -306,9 +303,9 @@ async function readPage(
   } catch (error) {
     // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
     if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
-    return unreadable(withdrawn(page, 'The page is too complex to read'))
+    return unlisted(withdrawn(page, 'The page is too complex to read'))
   }
-  const { title, text, noindex, baseHref } = extracted
+  const { title, text, noindex, baseHref, canonicalHref } = extracted
   const links = header.nofollow ? [] : extracted.links
   let base = finalUrl
   try {
@@ -316,42 +313,87 @@ async function readPage(
   } catch {}
   // A page that opts out of indexing is not listed, but a crawl may still follow its links.
   if (noindex || header.noindex)
-    return {
-      document: withdrawn(page, 'The page asks not to be indexed'),
-      listed: false,
-      links,
-      base,
-    }
-  if (!text.trim())
-    return { document: withdrawn(page, 'The page has no text content'), listed: false, links, base }
-  const contentHash = await computeContentHash(text)
-  const stub = pageToStub(page)
-  return {
-    listed: true,
-    contentHash,
-    links,
-    base,
-    document: {
-      ...stub,
-      title: title || stub.title,
-      content: text,
-      contentDeferred: false,
-      contentHash: page.lastModified ? stub.contentHash : `website:${page.url}:${contentHash}`,
-    },
+    return { value: withdrawn(page, 'The page asks not to be indexed'), links, base }
+  if (!text.trim()) return { value: withdrawn(page, 'The page has no text content'), links, base }
+  const identity = identify
+    ? ((canonicalHref ? scopedPage(canonicalHref, scope, base) : null) ??
+      scopedPage(finalUrl, scope) ??
+      page)
+    : page
+  const stub = pageToStub(identity)
+  const document: ExternalDocument = {
+    ...stub,
+    title: title || stub.title,
+    content: text,
+    contentDeferred: false,
+    contentHash: identity.lastModified
+      ? stub.contentHash
+      : `website:${identity.url}:${await computeContentHash(text)}`,
+  }
+  return { value: document, listedAs: identity, links, base }
+}
+
+class CrawlCursorError extends Error {
+  constructor() {
+    super('The website crawl cursor is unreadable; the listing restarts')
   }
 }
 
-/** Discovers a site's pages by following its links, each page read once and in scope. */
-function crawlDiscovery(session: WebsiteSession, sourceConfig: Record<string, unknown>) {
-  return crawlSitePages(
+const crawlCursorSchema = z.object({
+  depth: z.number().int().min(0).max(WEBSITE_MAX_DEPTH_LIMIT),
+  level: z.array(z.string()),
+  next: z.array(z.string()),
+  seen: z.array(z.string()),
+  listed: z.number().int().min(0),
+})
+
+/** A crawl cursor's frontier, or a {@link CrawlCursorError} that restarts the listing. */
+function parseCrawlCursor(cursor: string): CrawlFrontier {
+  try {
+    return crawlCursorSchema.parse(JSON.parse(cursor.slice(CRAWL_CURSOR_PREFIX.length)))
+  } catch {
+    throw new CrawlCursorError()
+  }
+}
+
+/**
+ * One slice of a links crawl as a listing page. Pages come with the text the crawl read, within
+ * {@link CRAWL_SLICE_TEXT_BYTES}, so the sync does not fetch them again; the cursor carries the
+ * crawl's frontier to the next call, in this run or a later one.
+ */
+async function crawlListing(
+  session: WebsiteSession,
+  sourceConfig: Record<string, unknown>,
+  cursor: string | undefined,
+  syncContext?: Record<string, unknown>
+): Promise<ExternalDocumentList> {
+  const slice = await crawlSitePages(
     session.scope,
-    (page, signal, within) => readPage(session, page, { signal }, within),
+    (page, within) => readPage(session, page, { scope: within, identify: true }),
     {
-      maxPages: resolveMaxPages(sourceConfig.maxPages),
-      maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
-      signal: AbortSignal.timeout(CRAWL_DEADLINE_MS),
-    }
+      ...crawlLimits(sourceConfig),
+      endsAt: Date.now() + CRAWL_SLICE_MS,
+      maxListed: DOCS_PER_PAGE,
+    },
+    cursor ? parseCrawlCursor(cursor) : undefined
   )
+  let nextCursor = slice.frontier && `${CRAWL_CURSOR_PREFIX}${JSON.stringify(slice.frontier)}`
+  const truncated = slice.truncated || (nextCursor?.length ?? 0) > CRAWL_CURSOR_MAX_CHARS
+  if (truncated) nextCursor = undefined
+  // An empty listing would reconcile every stored page away, so fail instead.
+  if (!nextCursor && slice.listedTotal === 0)
+    throw new Error(
+      'No pages found in the site’s sitemaps or by following its links within the configured scope'
+    )
+  reportListing({ listed: slice.listedTotal, truncated, incomplete: slice.incomplete }, syncContext)
+  let textBytes = 0
+  const documents = slice.listed.map(({ value: document }) => {
+    textBytes += Buffer.byteLength(document.content)
+    return textBytes <= CRAWL_SLICE_TEXT_BYTES
+      ? document
+      : { ...document, content: '', contentDeferred: true }
+  })
+  return { documents, nextCursor, hasMore: Boolean(nextCursor) }
 }
 
 /** Discovers website pages and reads their text within the configured scope. */
@@ -364,27 +406,30 @@ export const websiteConnector: ConnectorConfig = {
     cursor?: string,
     syncContext?: Record<string, unknown>
   ): Promise<ExternalDocumentList> => {
+    const mode = discoveryMode(sourceConfig.discovery)
     let listing = syncContext?.[LISTING_KEY] as WebsiteListing | undefined
     if (!listing) {
       const session = await openSession(accessToken, sourceConfig, syncContext)
-      const { scope, headers } = session
-      const mode = discoveryMode(sourceConfig.discovery)
-      let discovery =
-        mode === 'links'
-          ? await crawlDiscovery(session, sourceConfig)
-          : await discoverSitemapPages(scope, headers, {
-              configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
-              limit: resolveMaxPages(sourceConfig.maxPages),
-            })
-      if (mode === 'auto' && discovery.pages.length === 0 && !discovery.incomplete)
-        discovery = await crawlDiscovery(session, sourceConfig)
-      // An empty listing would reconcile every stored page away, so fail instead.
-      if (discovery.pages.length === 0)
-        throw new Error(
-          mode === 'sitemap'
-            ? 'No pages found in the site’s sitemaps within the configured scope'
-            : 'No pages found in the site’s sitemaps or by following its links within the configured scope'
-        )
+      if (mode === 'links' || cursor?.startsWith(CRAWL_CURSOR_PREFIX))
+        return crawlListing(session, sourceConfig, cursor, syncContext)
+      const { scope, headers, pace } = session
+      let discovery: WebsiteDiscovery
+      try {
+        discovery = await discoverSitemapPages(scope, headers, {
+          configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
+          limit: resolveMaxPages(sourceConfig.maxPages),
+          pace,
+        })
+      } catch (error) {
+        // A site whose sitemaps are all missing or invalid is crawled instead, as one without any.
+        if (mode === 'sitemap' || !(error instanceof SitemapUnavailableError)) throw error
+        return crawlListing(session, sourceConfig, undefined, syncContext)
+      }
+      if (discovery.pages.length === 0) {
+        if (mode === 'auto') return crawlListing(session, sourceConfig, undefined, syncContext)
+        // An empty listing would reconcile every stored page away, so fail instead.
+        throw new Error('No pages found in the site’s sitemaps within the configured scope')
+      }
       listing = holdListing(discovery, syncContext)
     }
     return listingPage(listing, cursor)
@@ -401,8 +446,10 @@ export const websiteConnector: ConnectorConfig = {
     // A page this sync did not list must still pass the current scope before it is read.
     const page = listed ?? scopedPage(externalId, session.scope)
     if (!page) return null
-    return (await readPage(session, page)).document
+    return (await readPage(session, page)).value
   },
+
+  isListingCursorInvalidError: (error: unknown) => error instanceof CrawlCursorError,
 
   validateConfig: async (
     accessToken: string,
@@ -418,32 +465,36 @@ export const websiteConnector: ConnectorConfig = {
     }
     try {
       const session = await openSession(accessToken, sourceConfig, undefined, retryOptions)
-      const { scope, headers } = session
+      const { scope, headers, pace } = session
       const mode = discoveryMode(sourceConfig.discovery)
-      const { pages } =
-        mode === 'links'
-          ? { pages: [] }
-          : await discoverSitemapPages(scope, headers, {
-              configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
-              limit: 1,
-              retryOptions,
-            })
+      let pages: WebsitePage[] = []
+      if (mode !== 'links') {
+        try {
+          ;({ pages } = await discoverSitemapPages(scope, headers, {
+            configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
+            limit: 1,
+            retryOptions,
+            pace,
+          }))
+        } catch (error) {
+          if (mode === 'sitemap' || !(error instanceof SitemapUnavailableError)) throw error
+        }
+      }
       if (pages.length === 0 && mode !== 'sitemap') {
         // The crawl reads pages the way a sync does, within the configured limits, and stops at
         // the first page it would list.
         const crawl = await crawlSitePages(
           scope,
-          (page, _signal, within) => readPage(session, page, retryOptions, within),
+          (page, within) => readPage(session, page, { retryOptions, scope: within }),
           {
-            maxPages: resolveMaxPages(sourceConfig.maxPages),
-            maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
+            ...crawlLimits(sourceConfig),
             signal: retryOptions.signal,
             maxListed: 1,
           }
         )
         // A crawl the deadline stopped before it found a page says nothing about the site.
-        if (!crawl.pages.length) retryOptions.signal.throwIfAborted()
-        return crawl.pages.length
+        if (!crawl.listed.length) retryOptions.signal.throwIfAborted()
+        return crawl.listed.length
           ? { valid: true }
           : {
               valid: false,

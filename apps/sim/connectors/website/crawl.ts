@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto'
 import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
 import {
+  pageKey,
   scopedPage,
-  type WebsiteDiscovery,
   type WebsitePage,
   type WebsiteScope,
 } from '@/connectors/website/sitemap'
@@ -10,45 +11,74 @@ import {
 const CRAWL_CONCURRENCY = 4
 
 /**
- * What reading one page told the crawl: whether the page belongs in the listing (with the hash of
- * its text, the listing's change indicator), and the links it offers. A page the site no longer
- * serves, or that is not an HTML page, is not listed.
+ * What reading one page told the crawl: the page as it belongs in the listing, if it does, and the
+ * links it offers. A listed page is identified by the URL it was finally served at or names as
+ * canonical, which may differ from the URL the crawl requested.
  */
-export interface CrawledPage {
-  listed: boolean
-  contentHash?: string
+export interface CrawledPage<T> {
+  value: T
+  /** The page as it belongs in the listing, absent when it does not. */
+  listedAs?: WebsitePage
   links: string[]
   /** Where the page's relative links resolve: its final URL after redirects, or its `<base>`. */
   base?: string
-  /** The page exists but could not be read, so the links it holds are unknown. */
-  unreadable?: boolean
+}
+
+/**
+ * Where a crawl stands between slices, small enough to carry in a listing cursor: the pages left
+ * at the current depth, those found for the next, a short hash of every page queued or listed, and
+ * how many pages the crawl has listed so far.
+ */
+export interface CrawlFrontier {
+  depth: number
+  level: string[]
+  next: string[]
+  seen: string[]
+  listed: number
 }
 
 interface CrawlLimits {
   maxPages: number
   maxDepth: number
-  /**
-   * Ends the crawl: reads in flight are cancelled and none start after it, and what the crawl found
-   * by then is a truncated listing.
-   */
-  signal: AbortSignal
-  /** Stops the crawl once this many pages are listed, when only some are needed. */
+  /** Cancels reads in flight; what was found by then is still returned. */
+  signal?: AbortSignal
+  /** No read starts after this time; reads in flight finish and the slice ends with a frontier. */
+  endsAt?: number
+  /** Ends the slice once this many pages are listed. */
   maxListed?: number
 }
 
+/** One slice of a crawl: what it listed, and the frontier to resume from unless it finished. */
+export interface CrawlSlice<T> {
+  listed: { page: WebsitePage; value: T }[]
+  /** Pages the whole crawl has listed, this slice and those before it. */
+  listedTotal: number
+  truncated: boolean
+  incomplete: boolean
+  frontier?: CrawlFrontier
+}
+
+/** A page's identity, hashed short enough that a frontier holds thousands of them. */
+function identityHash(url: string): string {
+  return createHash('sha256').update(pageKey(url)).digest('base64url').slice(0, 12)
+}
+
 /**
- * Discovers a site's pages by following links breadth-first from the configured URL: each
- * in-scope page is read once, never deeper than `maxDepth` links from the start, and no more pages
- * are queued than `maxPages`. A crawl cut by the page cap or its signal is truncated, and one
- * where a page could not be read is incomplete, so neither lets an unlisted page read as removed.
- * A configured URL outside the include paths is still read for its links, but not listed: `read`
- * receives the scope a page and its redirects must stay within.
+ * Discovers a site's pages by following links breadth-first from the configured URL, one slice at
+ * a time: each in-scope page is read once across every slice, never deeper than `maxDepth` links
+ * from the start, and no more pages are queued than `maxPages`. A slice ends at `endsAt` or
+ * `maxListed` with a frontier the next slice resumes from, so a paced crawl reaches the whole site
+ * over as many listing calls (and sync runs) as it needs. A crawl cut by the page cap is
+ * truncated, and one where a page could not be read is incomplete, so neither lets an unlisted
+ * page read as removed. A configured URL outside the include paths is still read for its links,
+ * but not listed: `read` receives the scope a page and its redirects must stay within.
  */
-export async function crawlSitePages(
+export async function crawlSitePages<T>(
   scope: WebsiteScope,
-  read: (page: WebsitePage, signal: AbortSignal, within: WebsiteScope) => Promise<CrawledPage>,
-  limits: CrawlLimits
-): Promise<WebsiteDiscovery> {
+  read: (page: WebsitePage, within: WebsiteScope, signal?: AbortSignal) => Promise<CrawledPage<T>>,
+  limits: CrawlLimits,
+  resume?: CrawlFrontier
+): Promise<CrawlSlice<T>> {
   // Relative links resolve against the URL a page is finally served at, as a browser's would.
   const seed = (within: WebsiteScope) =>
     scopedPage(scope.site.baseUrl, within) ?? scopedPage(`${scope.site.baseUrl}/`, within)
@@ -59,48 +89,77 @@ export async function crawlSitePages(
     throw new Error(
       'The website URL is excluded by the configured paths or disallowed by robots.txt'
     )
-  const pages: WebsitePage[] = []
-  const seen = new Set([start.url])
-  let level = [start]
+  let depth = resume?.depth ?? 0
+  const within = () => (depth === 0 ? startScope : scope)
+  // A resumed frontier is held to the current scope, which robots.txt may have narrowed since.
+  const rescope = (urls: string[], target: WebsiteScope) =>
+    urls.flatMap((url) => scopedPage(url, target) ?? [])
+  let level = resume ? rescope(resume.level, within()) : [start]
+  let next = resume ? rescope(resume.next, scope) : []
+  const seen = new Set(resume?.seen ?? [identityHash(start.url)])
+  const listed: CrawlSlice<T>['listed'] = []
+  const listedTotal = () => (resume?.listed ?? 0) + listed.length
   let truncated = false
   let incomplete = false
-  for (let depth = 0; level.length; depth++) {
-    const next: WebsitePage[] = []
+  while (level.length) {
     for (let offset = 0; offset < level.length; offset += CRAWL_CONCURRENCY) {
-      if (limits.signal.aborted) return { pages, truncated: true, incomplete }
+      if (
+        limits.signal?.aborted ||
+        (limits.endsAt !== undefined && Date.now() >= limits.endsAt) ||
+        (limits.maxListed !== undefined && listed.length >= limits.maxListed)
+      ) {
+        const frontier = {
+          depth,
+          level: level.slice(offset).map((page) => page.url),
+          next: next.map((page) => page.url),
+          seen: [...seen],
+          listed: listedTotal(),
+        }
+        return { listed, listedTotal: listedTotal(), truncated, incomplete, frontier }
+      }
       const batch = level.slice(offset, offset + CRAWL_CONCURRENCY)
       const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, (page) =>
-        read(page, limits.signal, depth === 0 ? startScope : scope)
+        read(page, within(), limits.signal)
       )
       for (const [index, result] of results.entries()) {
         const page = batch[index]
         if (!page) continue
-        if (result.status === 'rejected' || result.value.unreadable) {
+        if (result.status === 'rejected') {
           incomplete = true
           continue
         }
-        if (result.value.listed && (depth > 0 || listedStart))
-          pages.push({ ...page, contentHash: result.value.contentHash })
-        if (limits.maxListed && pages.length >= limits.maxListed)
-          return { pages, truncated: true, incomplete }
+        const { value, listedAs, links, base } = result.value
+        if (listedAs && (depth > 0 || listedStart)) {
+          // A page served from, or canonical to, a URL the crawl has already met is that page.
+          const identity = identityHash(listedAs.url)
+          if (identity === identityHash(page.url) || !seen.has(identity)) {
+            seen.add(identity)
+            listed.push({ page: listedAs, value })
+          }
+        }
         if (depth >= limits.maxDepth) continue
-        const before = seen.size
-        for (const link of result.value.links) {
-          const found = scopedPage(link, scope, result.value.base ?? page.url)
-          if (!found || seen.has(found.url)) continue
+        let queued = 0
+        for (const link of links) {
+          const found = scopedPage(link, scope, base ?? page.url)
+          if (!found) continue
+          const identity = identityHash(found.url)
+          if (seen.has(identity)) continue
           if (seen.size >= limits.maxPages) {
             truncated = true
             break
           }
-          seen.add(found.url)
+          seen.add(identity)
           next.push(found)
+          queued++
         }
         // A start page that leads nowhere is more likely unread (a client-rendered site) than a
         // site of one page, so it does not prove the site's other pages are gone.
-        if (depth === 0 && seen.size === before && !truncated) incomplete = true
+        if (depth === 0 && queued === 0 && !truncated) incomplete = true
       }
     }
     level = next
+    next = []
+    depth++
   }
-  return { pages, truncated, incomplete }
+  return { listed, listedTotal: listedTotal(), truncated, incomplete }
 }

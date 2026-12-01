@@ -1,3 +1,4 @@
+import { interruptibleSleep } from '@sim/utils/helpers'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import type { SecureFetchResponse } from '@/lib/core/security/input-validation.server'
@@ -146,11 +147,60 @@ const REQUEST_DEADLINE_MS = 120_000
  */
 const ROBOTS_PARSE_BYTES = 500 * 1024
 
+/**
+ * The pace robots.txt's Crawl-delay asks a sync's requests to keep. `wait` holds a request until
+ * its turn; `charge` takes a turn for a request already on its way, a redirect hop, so the next
+ * request waits for both.
+ */
+export interface SitePace {
+  delayMs: number
+  wait: (signal?: AbortSignal) => Promise<void>
+  charge: () => void
+}
+
+/**
+ * Spaces requests at least `delayMs` apart, in the order they ask, however many run at once: the
+ * Crawl-delay a site requests, applied to every request of the sync.
+ */
+export function sitePace(delayMs: number): SitePace {
+  let nextSlot = 0
+  const reserve = () => {
+    const slot = Math.max(Date.now(), nextSlot)
+    if (delayMs) nextSlot = slot + delayMs
+    return slot
+  }
+  return {
+    delayMs,
+    charge: () => {
+      reserve()
+    },
+    wait: async (signal) => {
+      signal?.throwIfAborted()
+      const wait = reserve() - Date.now()
+      if (wait > 0) await interruptibleSleep(wait, signal)
+      signal?.throwIfAborted()
+    },
+  }
+}
+
 interface SiteRequest {
   url: string
   headers: Record<string, string>
   accept: string
   retryOptions?: SecureFetchRetryOptions
+  /** Paces the request, each redirect hop and every retry, which waits at least the delay. */
+  pace?: SitePace
+}
+
+/** A redirect the request may not follow: off the site's host, or out of the configured scope. */
+export class RedirectOutOfScopeError extends Error {
+  constructor(
+    from: string,
+    readonly target: URL,
+    where: 'off its host' | 'outside the configured scope'
+  ) {
+    super(`The site redirected ${from} ${where}`)
+  }
 }
 
 /**
@@ -168,11 +218,12 @@ const SAME_SITE_REDIRECTS: HttpRedirectPolicy = {
  * request's own deadline. The crawler's User-Agent and Accept survive every redirect hop; what
  * happens to the configured header is the redirect policy's call.
  */
-function siteGet(
-  { url, headers, accept, retryOptions }: SiteRequest,
+async function siteGet(
+  { url, headers, accept, retryOptions, pace }: SiteRequest,
   maxBytes: number,
   redirect: { policy: HttpRedirectPolicy; assertTarget?: (target: URL) => void }
 ): Promise<SecureFetchResponse> {
+  await pace?.wait(retryOptions?.signal)
   const signals = [AbortSignal.timeout(REQUEST_DEADLINE_MS)]
   if (retryOptions?.signal) signals.push(retryOptions.signal)
   const deadline = AbortSignal.any(signals)
@@ -184,12 +235,18 @@ function siteGet(
       signal: deadline,
       headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
       redirectPolicy: redirect.policy,
-      assertRedirectTarget: (target) => redirect.assertTarget?.(new URL(target)),
+      assertRedirectTarget: (target) => {
+        redirect.assertTarget?.(new URL(target))
+        pace?.charge()
+      },
     },
     {
       timeout: ATTEMPT_TIMEOUT_MS,
       retryBudgetMs: REQUEST_DEADLINE_MS,
       ...retryOptions,
+      ...(pace?.delayMs
+        ? { initialDelayMs: Math.max(retryOptions?.initialDelayMs ?? 1000, pace.delayMs) }
+        : {}),
       signal: deadline,
       maxResponseBytes: maxBytes,
     }
@@ -198,9 +255,10 @@ function siteGet(
 
 /**
  * Fetches a resource on the configured site, or `null` when it does not exist (404 or 410). A
- * redirect is refused before it is followed unless it stays on the site's host and, for a page,
- * within the configured scope (`allowsTarget`), so a page never indexes content from outside the
- * scope. The configured header follows the allowed hops ({@link SAME_SITE_REDIRECTS}).
+ * redirect is refused with {@link RedirectOutOfScopeError} before it is followed unless it stays on
+ * the site's host and, for a page, within the configured scope (`allowsTarget`), so a page never
+ * indexes content from outside the scope. The configured header follows the allowed hops
+ * ({@link SAME_SITE_REDIRECTS}).
  */
 export async function fetchSiteResource(
   request: SiteRequest & { site: WebsiteSite },
@@ -211,9 +269,9 @@ export async function fetchSiteResource(
     policy: SAME_SITE_REDIRECTS,
     assertTarget: (target) => {
       if (!onSiteHost(target, request.site))
-        throw new Error(`The site redirected ${request.url} off its host`)
+        throw new RedirectOutOfScopeError(request.url, target, 'off its host')
       if (allowsTarget && !allowsTarget(target))
-        throw new Error(`The site redirected ${request.url} outside the configured scope`)
+        throw new RedirectOutOfScopeError(request.url, target, 'outside the configured scope')
     },
   })
   if (response.status === 404 || response.status === 410) return null
@@ -254,13 +312,6 @@ async function readTextPrefix(
   return text.slice(0, Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1)
 }
 
-/** A robots.txt redirect that leaves the site, to be followed without the configured header. */
-class OffSiteRedirect extends Error {
-  constructor(readonly target: URL) {
-    super(`robots.txt redirected off the site to ${target.origin}`)
-  }
-}
-
 /**
  * The site's robots.txt as text, or `null` when it is unavailable, per RFC 9309: any 4xx but 429
  * means there are no rules. Redirects are followed to any host, still through the SSRF guard;
@@ -286,7 +337,8 @@ export async function fetchRobotsText({
       {
         policy: SAME_SITE_REDIRECTS,
         assertTarget: (target) => {
-          if (onSite && !onSiteHost(target, site)) throw new OffSiteRedirect(target)
+          if (onSite && !onSiteHost(target, site))
+            throw new RedirectOutOfScopeError(url, target, 'off its host')
         },
       }
     )
@@ -294,7 +346,7 @@ export async function fetchRobotsText({
   try {
     response = await get(`${site.origin}/robots.txt`, headers, true)
   } catch (error) {
-    if (!(error instanceof OffSiteRedirect)) throw error
+    if (!(error instanceof RedirectOutOfScopeError)) throw error
     response = await get(error.target.toString(), {}, false)
   }
   if (!response.ok) {

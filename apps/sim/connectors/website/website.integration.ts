@@ -34,6 +34,7 @@ let lockedLink = false
 let extraLinks = ''
 let flakyFailures = 0
 const pageRequests: { path: string; at: number }[] = []
+const sitemapRequests: number[] = []
 let faqBody = '<p>Original answer.</p>'
 
 /** More `<url>` entries than one sitemap may list, all disallowed, between two listed pages. */
@@ -60,7 +61,9 @@ const siteServer = createServer((request, response) => {
   if (request.headers.host?.startsWith('www.')) wwwRequests.push(request)
   const path = new URL(request.url ?? '/', site).pathname
   if (/^\/child-\d+\.xml$/.test(path)) return send(200, 'application/xml', '<urlset></urlset>')
-  if (!/\.(xml|gz|txt)$/.test(path)) pageRequests.push({ path, at: Date.now() })
+  if (/\.(xml|gz)$/.test(path)) sitemapRequests.push(Date.now())
+  else if (!path.endsWith('.txt')) pageRequests.push({ path, at: Date.now() })
+  if (/^\/many-\d+$/.test(path)) return send(200, 'text/html', page('Many', `<p>Page ${path}</p>`))
   switch (path) {
     case '/':
       return send(
@@ -68,6 +71,15 @@ const siteServer = createServer((request, response) => {
         'text/html',
         `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
       )
+    case '/print-faq':
+      return send(
+        200,
+        'text/html',
+        page('FAQ', '<p>Printable answers</p>', `<link rel="canonical" href="${site}/faq">`)
+      )
+    case '/old-faq':
+      response.writeHead(301, { Location: '/faq' }).end()
+      return
     case '/guide':
       response.writeHead(301, { Location: '/guide/' }).end()
       return
@@ -170,6 +182,7 @@ const siteServer = createServer((request, response) => {
         )
       )
     case '/benefits':
+    case '/benefits/':
       return send(
         200,
         'text/html; charset=utf-8',
@@ -311,6 +324,7 @@ beforeEach(() => {
   extraLinks = ''
   flakyFailures = 0
   pageRequests.length = 0
+  sitemapRequests.length = 0
 })
 
 /** `www.localhost` stands in for a site's www host; it resolves where `localhost` does. */
@@ -322,9 +336,13 @@ function resolveWwwLocalhost() {
   return vi.spyOn(dns, 'lookup').mockImplementation(stub as typeof dns.lookup)
 }
 
-async function listAll(sourceConfig: Record<string, unknown>, syncContext = {}) {
+async function listAll(
+  sourceConfig: Record<string, unknown>,
+  syncContext: Record<string, unknown> = {},
+  from?: string
+) {
   const urls: string[] = []
-  let cursor: string | undefined
+  let cursor = from
   do {
     const page = await websiteConnector.listDocuments(
       `X-Api-Key: ${KEY}`,
@@ -415,14 +433,29 @@ describe('website connector over real HTTP', () => {
     expect(await read('/private/salaries')).toBeNull()
   })
 
-  it('refuses a redirect off the site or out of scope before it is followed', async () => {
-    await expect(
-      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}/moved`, {})
-    ).rejects.toThrow('off its host')
+  it('withdraws a page that redirects off the site or out of scope, without following it', async () => {
+    for (const path of ['/moved', '/renamed'])
+      expect(
+        await websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}${path}`, {})
+      ).toMatchObject({
+        content: '',
+        skippedReason: 'The page redirects outside this source',
+        skippedExistingDisposition: 'replace',
+      })
     expect(foreignRequests).toHaveLength(0)
-    await expect(
-      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}/renamed`, {})
-    ).rejects.toThrow('outside the configured scope')
+  })
+
+  it('crawls past a page that redirects out of scope without giving up reconciliation', async () => {
+    extraLinks = '<a href="/moved">Partner</a><a href="/renamed">Renamed</a>'
+    const context: Record<string, unknown> = {}
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' }, context)
+    expect(pageRequests.map((request) => request.path)).toEqual(
+      expect.arrayContaining(['/moved', '/renamed'])
+    )
+    expect(urls).toContain(`${site}/benefits`)
+    expect(urls).not.toContain(`${site}/moved`)
+    expect(context.reconciliationUnsafe).toBeUndefined()
+    expect(foreignRequests).toHaveLength(0)
   })
 
   it('withdraws a page with more markup than the parser accepts instead of failing its read', async () => {
@@ -506,9 +539,15 @@ describe('website connector over real HTTP', () => {
     expect(capped.listingCapped).toBe(true)
   })
 
-  it('fails the sync when the only sitemap it could start from is unavailable', async () => {
+  it('fails a sitemap sync when the only sitemap it could start from is unavailable', async () => {
     missingIndex = true
-    await expect(listAll(config())).rejects.toThrow('unavailable')
+    await expect(listAll({ ...config(), discovery: 'sitemap' })).rejects.toThrow('unavailable')
+  })
+
+  it('crawls the site in auto mode when the sitemap robots.txt declares is missing', async () => {
+    missingIndex = true
+    const urls = await listAll({ ...config(), maxDepth: '1' })
+    expect(urls).toContain(`${site}/benefits`)
   })
 
   it('treats an unavailable robots.txt as allowing everything, per RFC 9309', async () => {
@@ -615,7 +654,9 @@ describe('website connector over real HTTP', () => {
     undeclared = 'html'
     await expect(listAll({ ...config(), discovery: 'sitemap' })).rejects.toThrow('No pages found')
     undeclared = 'text'
-    await expect(listAll(config())).rejects.toThrow('not a valid sitemap')
+    await expect(listAll({ ...config(), discovery: 'sitemap' })).rejects.toThrow(
+      'not a valid sitemap'
+    )
   })
 
   it('refuses the site without its configured header, and reports why on validation', async () => {
@@ -716,11 +757,71 @@ describe('website connector over real HTTP', () => {
     expect(urls).toContain(`${site}/docs/setup`)
   })
 
-  it('never lets a page it could not parse hide the pages it links to', async () => {
-    extraLinks = '<a href="/dense">Dense</a>'
+  it('leaves out a page too large or complex to read without giving up reconciliation', async () => {
+    extraLinks = '<a href="/dense">Dense</a><a href="/huge">Huge</a>'
     const context: Record<string, unknown> = {}
-    await listAll({ ...config(), discovery: 'links', maxDepth: '1' }, context)
-    expect(context.reconciliationUnsafe).toBe(true)
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' }, context)
+    expect(pageRequests.map((request) => request.path)).toEqual(
+      expect.arrayContaining(['/dense', '/huge'])
+    )
+    expect(urls).toContain(`${site}/benefits`)
+    expect(urls).not.toContain(`${site}/dense`)
+    expect(urls).not.toContain(`${site}/huge`)
+    expect(context.reconciliationUnsafe).toBeUndefined()
+  })
+
+  it('lists each page once under one URL, whatever variant a link or redirect names', async () => {
+    extraLinks = ['/benefits/', '/benefits?utm_source=newsletter', '/print-faq', '/old-faq']
+      .map((href) => `<a href="${href}">Variant</a>`)
+      .join('')
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls.filter((url) => url.includes('/benefits'))).toEqual([`${site}/benefits`])
+    expect(urls.filter((url) => /faq/.test(url))).toEqual([`${site}/faq`])
+  })
+
+  it('resumes a crawl from its cursor in a later run, reading each page once and keeping its text', async () => {
+    extraLinks = Array.from({ length: 60 }, (_, index) => `<a href="/many-${index}">Page</a>`).join(
+      ''
+    )
+    const sourceConfig = { ...config(), discovery: 'links', maxDepth: '1' }
+    const first = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      sourceConfig,
+      undefined,
+      {}
+    )
+    expect(first.hasMore).toBe(true)
+    expect(first.documents[0]).toMatchObject({
+      contentDeferred: false,
+      content: expect.any(String),
+    })
+    const resumed: Record<string, unknown> = {}
+    const rest = await listAll(sourceConfig, resumed, first.nextCursor)
+    const urls = [...first.documents.map((document) => document.externalId), ...rest]
+    expect(new Set(urls).size).toBe(urls.length)
+    expect(urls).toContain(`${site}/many-59`)
+    const paths = pageRequests.map((request) => request.path)
+    expect(paths.length).toBe(new Set(paths).size)
+    expect(resumed.reconciliationUnsafe).toBeUndefined()
+    expect(resumed.listingCapped).toBeUndefined()
+  })
+
+  it('charges a redirect hop to the Crawl-delay', async () => {
+    crawlDelay = '0.2'
+    await listAll({ siteUrl: `${site}/guide`, discovery: 'links' })
+    const at = (path: string) => pageRequests.find((request) => request.path === path)?.at ?? 0
+    expect(at('/guide')).toBeGreaterThan(0)
+    expect(at('/guide/intro') - at('/guide')).toBeGreaterThanOrEqual(350)
+  })
+
+  it('paces sitemap requests by the Crawl-delay', async () => {
+    crawlDelay = '0.2'
+    await listAll({ ...config(), discovery: 'sitemap' })
+    expect(sitemapRequests.length).toBeGreaterThanOrEqual(2)
+    for (let index = 1; index < sitemapRequests.length; index++)
+      expect(
+        (sitemapRequests[index] ?? 0) - (sitemapRequests[index - 1] ?? 0)
+      ).toBeGreaterThanOrEqual(150)
   })
 
   it('does not take a start page that links nowhere as proof the rest of the site is gone', async () => {
