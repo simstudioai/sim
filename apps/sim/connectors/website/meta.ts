@@ -7,6 +7,7 @@ export const WEBSITE_DEFAULT_MAX_PAGES = 500
 /** Hard ceiling on the configurable `maxPages` value. */
 export const WEBSITE_MAX_PAGES_LIMIT = 5000
 
+/** Client-safe metadata for the website connector: its setup fields, auth and tags. */
 export const websiteConnectorMeta: ConnectorMeta = {
   id: 'website',
   name: 'Website',

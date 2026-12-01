@@ -143,6 +143,7 @@ function pageToStub(page: WebsitePage): ExternalDocument {
   }
 }
 
+/** Discovers website pages from sitemaps and reads their text within the configured scope. */
 export const websiteConnector: ConnectorConfig = {
   ...websiteConnectorMeta,
 
