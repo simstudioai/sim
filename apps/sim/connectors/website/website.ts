@@ -17,9 +17,10 @@ import {
   WEBSITE_MAX_PAGES_LIMIT,
   websiteConnectorMeta,
 } from '@/connectors/website/meta'
-import { extractPageText } from '@/connectors/website/page'
+import { decodePage, extractPageText, robotsHeaderNoindex } from '@/connectors/website/page'
 import { ALLOW_ALL_ROBOTS, parseRobots } from '@/connectors/website/robots'
 import {
+  fetchRobotsText,
   fetchSiteResource,
   parseRequestHeader,
   pathPatterns,
@@ -40,7 +41,9 @@ const DOCS_PER_PAGE = 50
 
 /** Bytes read from one page; a larger page is recorded as skipped rather than truncated. */
 const PAGE_MAX_BYTES = 2 * 1024 * 1024
-const ROBOTS_MAX_BYTES = 512 * 1024
+
+/** Whole-validation deadline: validation runs inside a request, which a slow site must not hold. */
+const VALIDATE_DEADLINE_MS = 20_000
 
 /** What one sync reads once and every page read reuses: the scope and its request headers. */
 interface WebsiteSession {
@@ -49,13 +52,9 @@ interface WebsiteSession {
 }
 
 interface WebsiteListing {
+  /** Sorted by URL: a cursor is the last URL listed, so a listing rebuilt to resume picks up there. */
   pages: WebsitePage[]
   byUrl: Map<string, WebsitePage>
-  /**
-   * Rebuilt for a sync resuming from a cursor. Its offsets may not line up with the listing the
-   * cursor came from, so this sync's listing cannot prove a page was removed.
-   */
-  resumed: boolean
 }
 
 const SESSION_KEY = 'websiteSession'
@@ -81,9 +80,9 @@ function withdrawn(page: WebsitePage, reason: string): ExternalDocument {
 }
 
 /**
- * The sync's scope, built once per sync: the site, its path rules and its robots.txt. A missing
- * robots.txt allows everything; any other failure fails the sync, since guessing would either
- * crawl what the site forbids or drop every page.
+ * The sync's scope, built once per sync: the site, its path rules and its robots.txt. An
+ * unavailable robots.txt allows everything; any other failure fails the sync, since guessing would
+ * either crawl what the site forbids or drop every page.
  */
 async function openSession(
   accessToken: string,
@@ -95,19 +94,12 @@ async function openSession(
   if (cached) return cached
   const site = resolveSite(sourceConfig.siteUrl)
   const headers = parseRequestHeader(accessToken ?? '')
-  const robots = await fetchSiteResource(
-    `${site.origin}/robots.txt`,
-    site,
-    headers,
-    'text/plain',
-    ROBOTS_MAX_BYTES,
-    retryOptions
-  )
+  const robots = await fetchRobotsText({ site, headers, retryOptions })
   const session: WebsiteSession = {
     headers,
     scope: {
       site,
-      robots: robots ? parseRobots(robots.body.toString('utf8')) : ALLOW_ALL_ROBOTS,
+      robots: robots === null ? ALLOW_ALL_ROBOTS : parseRobots(robots),
       include: pathPatterns(sourceConfig.includePaths),
       exclude: pathPatterns(sourceConfig.excludePaths),
     },
@@ -163,7 +155,7 @@ export const websiteConnector: ConnectorConfig = {
     if (!listing) {
       const { scope, headers } = await openSession(accessToken, sourceConfig, syncContext)
       const maxPages = resolveMaxPages(sourceConfig.maxPages)
-      const { pages, truncated } = await discoverSitemapPages(scope, headers, {
+      const { pages, truncated, incomplete } = await discoverSitemapPages(scope, headers, {
         configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
         limit: maxPages,
       })
@@ -174,23 +166,24 @@ export const websiteConnector: ConnectorConfig = {
         syncContext.listingCapped = true
         logger.info('Website page listing capped', { listed: pages.length, maxPages })
       }
-      /** URL order keeps offsets stable across listings of an unchanged site. */
-      pages.sort((left, right) => compareStrings(left.url, right.url))
-      listing = {
-        pages,
-        byUrl: new Map(pages.map((page) => [page.url, page])),
-        resumed: Boolean(cursor),
+      if (incomplete && syncContext) {
+        syncContext.reconciliationUnsafe = true
+        logger.warn('Website sitemap skipped; listing is incomplete', { listed: pages.length })
       }
+      pages.sort((left, right) => compareStrings(left.url, right.url))
+      listing = { pages, byUrl: new Map(pages.map((page) => [page.url, page])) }
       if (syncContext) syncContext[LISTING_KEY] = listing
     }
-    const offset = cursor ? Number(cursor) : 0
+    const start = cursor
+      ? listing.pages.findIndex((page) => compareStrings(page.url, cursor) > 0)
+      : 0
+    const offset = start === -1 ? listing.pages.length : start
     const slice = listing.pages.slice(offset, offset + DOCS_PER_PAGE)
-    const next = offset + slice.length
+    const hasMore = offset + slice.length < listing.pages.length
     return {
       documents: slice.map(pageToStub),
-      nextCursor: next < listing.pages.length ? String(next) : undefined,
-      hasMore: next < listing.pages.length,
-      ...(listing.resumed ? { reconciliationSafe: false } : {}),
+      nextCursor: hasMore ? slice[slice.length - 1]?.url : undefined,
+      hasMore,
     }
   },
 
@@ -208,12 +201,13 @@ export const websiteConnector: ConnectorConfig = {
     let resource: Awaited<ReturnType<typeof fetchSiteResource>>
     try {
       resource = await fetchSiteResource(
-        page.url,
-        scope.site,
-        headers,
-        'text/html, application/xhtml+xml;q=0.9',
+        {
+          url: page.url,
+          site: scope.site,
+          headers,
+          accept: 'text/html, application/xhtml+xml;q=0.9',
+        },
         PAGE_MAX_BYTES,
-        undefined,
         (target) => scopedPage(target.toString(), scope) !== null
       )
     } catch (error) {
@@ -221,11 +215,14 @@ export const websiteConnector: ConnectorConfig = {
       return markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES))
     }
     if (!resource) return withdrawn(page, 'The page no longer exists on the site')
-    if (!/html/i.test(resource.contentType))
+    const contentType = resource.headers.get('content-type') ?? ''
+    if (!/html/i.test(contentType))
       return withdrawn(page, 'The URL serves a file, not an HTML page')
+    if (robotsHeaderNoindex(resource.headers.get('x-robots-tag')))
+      return withdrawn(page, 'The page asks not to be indexed')
     let extracted: ReturnType<typeof extractPageText>
     try {
-      extracted = extractPageText(resource.body.toString('utf8'))
+      extracted = extractPageText(decodePage(resource.body, contentType))
     } catch (error) {
       // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
       if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
@@ -252,17 +249,21 @@ export const websiteConnector: ConnectorConfig = {
   ): Promise<{ valid: boolean; error?: string }> => {
     if (parseMaxPages(sourceConfig.maxPages) === null)
       return { valid: false, error: 'Max Pages must be a positive whole number' }
+    const retryOptions = {
+      ...VALIDATE_RETRY_OPTIONS,
+      signal: AbortSignal.timeout(VALIDATE_DEADLINE_MS),
+    }
     try {
       const { scope, headers } = await openSession(
         accessToken,
         sourceConfig,
         undefined,
-        VALIDATE_RETRY_OPTIONS
+        retryOptions
       )
       const { pages } = await discoverSitemapPages(scope, headers, {
         configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
         limit: 1,
-        retryOptions: VALIDATE_RETRY_OPTIONS,
+        retryOptions,
       })
       if (pages.length === 0)
         return {
@@ -273,6 +274,11 @@ export const websiteConnector: ConnectorConfig = {
         }
       return { valid: true }
     } catch (error) {
+      if (retryOptions.signal.aborted)
+        return {
+          valid: false,
+          error: `The website did not answer within ${VALIDATE_DEADLINE_MS / 1000} seconds`,
+        }
       return { valid: false, error: getErrorMessage(error, 'Failed to reach the website') }
     }
   },

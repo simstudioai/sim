@@ -14,14 +14,27 @@ const SITEMAP_MAX_BYTES = 5 * 1024 * 1024
 /** Decompressed ceiling of a gzipped sitemap. */
 const SITEMAP_MAX_DECOMPRESSED_BYTES = 50 * 1024 * 1024
 
-/** Sitemap documents read in one discovery, bounding a hostile or huge sitemap index. */
+/**
+ * Sitemap documents read in one discovery, bounding a hostile or huge sitemap index. Children an
+ * index lists past it are skipped and the listing reported as truncated.
+ */
 const MAX_SITEMAP_DOCUMENTS = 20
+
+/**
+ * Entries read from one sitemap document, the sitemaps.org limit. A document listing more is read
+ * only that far, and the listing reported as truncated, so its size bounds work and memory
+ * however small its entries are.
+ */
+const MAX_SITEMAP_ENTRIES = 50_000
 
 /**
  * Pages accumulated across every sitemap read. Reaching it truncates the listing, which the
  * caller must report so deletion reconciliation never treats unlisted pages as removed.
  */
 const MAX_SITEMAP_PAGES = 50_000
+
+/** Characters handed to the XML parser at a time, so a read that has what it needs stops early. */
+const PARSE_CHUNK_CHARS = 64 * 1024
 
 /** Paths that are files rather than pages; only HTML pages are indexed from a sitemap. */
 const NON_PAGE_PATH =
@@ -36,11 +49,13 @@ export interface WebsitePage {
   lastModified?: string
 }
 
-/** The pages one sitemap discovery found, and whether it stopped before the sitemaps ran out. */
+/** The pages one sitemap discovery found, and why they may not be all the site lists. */
 export interface WebsiteDiscovery {
   pages: WebsitePage[]
-  /** The sitemaps listed more pages than one discovery reads. */
+  /** The sitemaps listed more pages, entries or child sitemaps than one discovery reads. */
   truncated: boolean
+  /** A sitemap the site lists could not be read, so pages it lists may be missing. */
+  incomplete: boolean
 }
 
 interface SitemapDiscoveryOptions {
@@ -48,6 +63,7 @@ interface SitemapDiscoveryOptions {
   configuredSitemap?: string
   /** Pages to discover before stopping. */
   limit?: number
+  /** Retry policy for every sitemap request; its `signal` bounds the whole discovery. */
   retryOptions?: SecureFetchRetryOptions
 }
 
@@ -84,28 +100,35 @@ function lastModified(value: string | undefined): string | undefined {
 }
 
 /**
- * The entries of a sitemap or sitemap index, read in one linear pass with a streaming XML parser,
+ * Reads the entries of a sitemap or sitemap index in one linear pass with a streaming XML parser,
  * so CDATA, entities and namespace prefixes are handled and a malformed document cannot cost more
  * than its length. Only an entry's own `<loc>` and `<lastmod>` count, never those of extensions
- * nested inside it such as `<image:loc>`. `null` when the document is not a complete sitemap: an
- * HTML page, another document, or one cut off or left unbalanced.
+ * nested inside it such as `<image:loc>`. Each entry goes to `visit` as it is read, and reading
+ * stops early (`stopped`) when `visit` returns false or the document lists more entries than
+ * {@link MAX_SITEMAP_ENTRIES}. `invalid` when the document is not a complete sitemap: an HTML page,
+ * another document, or one cut off or left unbalanced; entries it gave before that still count.
  */
-function sitemapEntries(xml: string): SitemapEntry[] | null {
-  const entries: SitemapEntry[] = []
+function readSitemapEntries(
+  xml: string,
+  visit: (entry: SitemapEntry) => boolean
+): 'complete' | 'stopped' | 'invalid' {
   let root: string | undefined
   let depth = 0
   let closed = false
   let implied = false
+  let stopped = false
+  let count = 0
   let entry: { value: SitemapEntry; depth: number } | undefined
   let field: { name: 'loc' | 'lastmod'; depth: number } | undefined
   let text = ''
+  const isSitemap = () => root === 'urlset' || root === 'sitemapindex'
   const parser = new Parser(
     {
       onopentag(name) {
         const element = localName(name)
         depth++
         if (depth === 1) root = element
-        if (depth === 2 && (element === 'url' || element === 'sitemap'))
+        if (depth === 2 && isSitemap() && (element === 'url' || element === 'sitemap'))
           entry = { value: { kind: element, loc: '' }, depth }
         else if (
           entry &&
@@ -126,7 +149,8 @@ function sitemapEntries(xml: string): SitemapEntry[] | null {
           if (entry) entry.value[field.name] = text.trim()
           field = undefined
         } else if (entry && depth === entry.depth) {
-          if (entry.value.loc) entries.push(entry.value)
+          if (entry.value.loc && !stopped)
+            stopped = ++count > MAX_SITEMAP_ENTRIES || !visit(entry.value)
           entry = undefined
         }
         depth--
@@ -135,9 +159,11 @@ function sitemapEntries(xml: string): SitemapEntry[] | null {
     },
     { xmlMode: true, decodeEntities: true, recognizeCDATA: true }
   )
-  parser.write(xml)
+  for (let offset = 0; offset < xml.length && !stopped; offset += PARSE_CHUNK_CHARS)
+    parser.write(xml.slice(offset, offset + PARSE_CHUNK_CHARS))
+  if (stopped) return 'stopped'
   parser.end()
-  return closed && !implied && (root === 'urlset' || root === 'sitemapindex') ? entries : null
+  return closed && !implied && isSitemap() ? 'complete' : 'invalid'
 }
 
 /** The page a sitemap location names, when it is a page within the configured scope. */
@@ -160,12 +186,8 @@ async function readSitemap(
   retryOptions?: SecureFetchRetryOptions
 ): Promise<{ xml: string; html: boolean } | null> {
   const resource = await fetchSiteResource(
-    url,
-    site,
-    headers,
-    'application/xml, text/xml;q=0.9, */*;q=0.1',
-    SITEMAP_MAX_BYTES,
-    retryOptions
+    { url, site, headers, accept: 'application/xml, text/xml;q=0.9, */*;q=0.1', retryOptions },
+    SITEMAP_MAX_BYTES
   )
   if (!resource) return null
   const gzipped = resource.body[0] === 0x1f && resource.body[1] === 0x8b
@@ -174,14 +196,14 @@ async function readSitemap(
       ? gunzipSync(resource.body, { maxOutputLength: SITEMAP_MAX_DECOMPRESSED_BYTES })
       : resource.body
     ).toString('utf8'),
-    html: /html/i.test(resource.contentType),
+    html: /html/i.test(resource.headers.get('content-type') ?? ''),
   }
 }
 
 /**
  * The sitemaps discovery starts from: a configured one, else those robots.txt declares on this
  * host, else the conventional `sitemap.xml` under the configured path and at the host root. A
- * configured or declared sitemap must exist; only a guessed location may be missing.
+ * configured or declared sitemap is expected to exist; only a guessed location may be missing.
  */
 function rootSitemaps(
   scope: WebsiteScope,
@@ -202,8 +224,9 @@ function rootSitemaps(
 /**
  * Discovers up to `limit` of the site's pages from its sitemaps, following sitemap indexes into
  * their children; reaching the limit with more pages listed reports the discovery as truncated.
- * A configured sitemap or a child an index lists must exist: skipping one would hand the sync a
- * listing short of that sitemap's pages, which it cannot tell from deletions.
+ * A sitemap the site lists that cannot be read (a stale robots.txt entry, a child an index lists
+ * that is gone) is skipped and the discovery reported as incomplete, since the sync cannot tell
+ * its pages from deletions. Discovery fails only when it found no pages and some sitemap failed.
  */
 export async function discoverSitemapPages(
   scope: WebsiteScope,
@@ -211,41 +234,50 @@ export async function discoverSitemapPages(
   { configuredSitemap, limit = MAX_SITEMAP_PAGES, retryOptions }: SitemapDiscoveryOptions = {}
 ): Promise<WebsiteDiscovery> {
   const { site } = scope
+  const pageLimit = Math.min(limit, MAX_SITEMAP_PAGES)
   const pages = new Map<string, WebsitePage>()
-  const queue = rootSitemaps(scope, configuredSitemap)
-  const visited = new Set<string>()
-  let truncated = false
-  let documents = 0
-  while (queue.length && !truncated) {
-    const next = queue.shift()
-    if (!next || visited.has(next.url)) continue
-    visited.add(next.url)
-    if (++documents > MAX_SITEMAP_DOCUMENTS)
-      throw new Error(
-        `The site's sitemaps span more than ${MAX_SITEMAP_DOCUMENTS} documents. Configure a sitemap URL that lists the pages to sync.`
-      )
-    const sitemap = await readSitemap(next.url, site, headers, retryOptions)
-    const entries = sitemap === null ? null : sitemapEntries(sitemap.xml)
-    if (entries === null) {
-      /** A guessed location may be absent, or a page the site serves for any unknown path. */
-      if (!next.required && (sitemap === null || sitemap.html)) continue
-      throw new Error(`Sitemap ${next.url} is unavailable or not a valid sitemap`)
+  const roots = rootSitemaps(scope, configuredSitemap)
+  const queue = roots.slice(0, MAX_SITEMAP_DOCUMENTS)
+  const enqueued = new Set(queue.map((sitemap) => sitemap.url))
+  let truncated = roots.length > queue.length
+  let full = false
+  let failure: unknown
+  const visit = (entry: SitemapEntry, base: string): boolean => {
+    if (entry.kind === 'sitemap') {
+      const child = siteUrl(entry.loc, base, site)?.toString()
+      if (!child || enqueued.has(child)) return true
+      if (enqueued.size >= MAX_SITEMAP_DOCUMENTS) truncated = true
+      else {
+        enqueued.add(child)
+        queue.push({ url: child, required: true })
+      }
+      return true
     }
-    for (const entry of entries) {
-      if (entry.kind === 'sitemap') {
-        const child = siteUrl(entry.loc, next.url, site)
-        if (child) queue.push({ url: child.toString(), required: true })
-        continue
-      }
-      const page = scopedPage(entry.loc, scope)
-      if (!page || pages.has(page.url)) continue
-      if (pages.size >= Math.min(limit, MAX_SITEMAP_PAGES)) {
-        truncated = true
-        break
-      }
-      const modified = lastModified(entry.lastmod)
-      pages.set(page.url, { ...page, ...(modified ? { lastModified: modified } : {}) })
+    const page = scopedPage(entry.loc, scope)
+    if (!page || pages.has(page.url)) return true
+    if (pages.size >= pageLimit) {
+      full = truncated = true
+      return false
+    }
+    const modified = lastModified(entry.lastmod)
+    pages.set(page.url, { ...page, ...(modified ? { lastModified: modified } : {}) })
+    return true
+  }
+  for (let next = queue.shift(); next && !full; next = queue.shift()) {
+    const { url, required } = next
+    try {
+      const sitemap = await readSitemap(url, site, headers, retryOptions)
+      const outcome = sitemap && readSitemapEntries(sitemap.xml, (entry) => visit(entry, url))
+      if (outcome === 'stopped') truncated = true
+      if (outcome === 'complete' || outcome === 'stopped') continue
+      // A guessed location may be absent, or a page the site serves for any unknown path.
+      if (!required && (!sitemap || sitemap.html)) continue
+      failure ??= new Error(`Sitemap ${url} is unavailable or not a valid sitemap`)
+    } catch (error) {
+      if (retryOptions?.signal?.aborted) throw error
+      failure ??= error
     }
   }
-  return { pages: [...pages.values()], truncated }
+  if (pages.size === 0 && failure) throw failure
+  return { pages: [...pages.values()], truncated, incomplete: Boolean(failure) }
 }

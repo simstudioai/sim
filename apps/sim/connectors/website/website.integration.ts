@@ -3,10 +3,12 @@
  * discovery (including a gzipped child), robots.txt, scope rules, configured headers, redirects that
  * leave the site, the listing cap, and page extraction.
  */
-import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { LookupAddress, LookupAllOptions } from 'node:dns'
+import dns from 'node:dns/promises'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { gzipSync } from 'node:zlib'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { websiteConnector } from '@/connectors/website/website'
 
 const KEY = 'synthetic-site-key'
@@ -17,8 +19,18 @@ let robotsStatus = 200
 let missingChild = false
 let missingIndex = false
 let truncatedPages = false
+let staleDeclared = false
+let manyChildren = false
+let robotsElsewhere = false
+let robotsOversized = false
+let robotsHang = false
+let hung: ServerResponse[] = []
+let wwwRequests: IncomingMessage[] = []
 let undeclared: 'html' | 'text' | undefined
 let faqBody = '<p>Original answer.</p>'
+
+/** More `<url>` entries than one sitemap may list, all disallowed, between two listed pages. */
+const OVERFULL_ENTRIES = 50_000
 
 function listen(server: Server, host: string): Promise<string> {
   return new Promise((resolve) =>
@@ -38,14 +50,24 @@ const siteServer = createServer((request, response) => {
   }
   const send = (status: number, type: string, body: string | Buffer) =>
     response.writeHead(status, { 'Content-Type': type }).end(body)
+  if (request.headers.host?.startsWith('www.')) wwwRequests.push(request)
   const path = new URL(request.url ?? '/', site).pathname
+  if (/^\/child-\d+\.xml$/.test(path)) return send(200, 'application/xml', '<urlset></urlset>')
   switch (path) {
     case '/robots.txt':
+      if (robotsHang) {
+        hung.push(response)
+        return
+      }
+      if (robotsElsewhere) {
+        response.writeHead(301, { Location: `${foreign}/robots.txt` }).end()
+        return
+      }
       if (robotsStatus !== 200) return send(robotsStatus, 'text/plain', 'error')
       return send(
         200,
         'text/plain',
-        `User-agent: *\nDisallow: /private\n${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}`
+        `User-agent: *\nDisallow: /private\n${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}${staleDeclared ? `Sitemap: ${site}/stale.xml\n` : ''}${robotsOversized ? `${'#'.repeat(600 * 1024)}\nDisallow: /benefits\n` : ''}`
       )
     case '/sitemap.xml':
       if (undeclared === 'html') return send(200, 'text/html', page('Not found', '<p>Nothing</p>'))
@@ -56,7 +78,19 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'application/xml',
-        `<?xml version="1.0"?><sitemapindex><sitemap><loc>${site}/pages.xml</loc></sitemap><sitemap><loc>${site}/more.xml.gz</loc></sitemap><sitemap><loc>${foreign}/elsewhere.xml</loc></sitemap></sitemapindex>`
+        `<?xml version="1.0"?><sitemapindex><sitemap><loc>${site}/pages.xml</loc></sitemap><sitemap><loc>${site}/more.xml.gz</loc></sitemap><sitemap><loc>${foreign}/elsewhere.xml</loc></sitemap>${manyChildren ? Array.from({ length: 25 }, (_, index) => `<sitemap><loc>${site}/child-${index}.xml</loc></sitemap>`).join('') : ''}</sitemapindex>`
+      )
+    case '/overfull.xml':
+      return send(
+        200,
+        'application/xml',
+        `<urlset><url><loc>${site}/benefits</loc></url>${`<url><loc>${site}/private/x</loc></url>`.repeat(OVERFULL_ENTRIES)}<url><loc>${site}/faq</loc></url></urlset>`
+      )
+    case '/cut-off.xml':
+      return send(
+        200,
+        'application/xml',
+        `<urlset><url><loc>${site}/benefits</loc></url><url><loc>${site}/faq</loc></url><url><loc>${site}/gone</loc></url><url><loc>${site}/hid`
       )
     case '/pages.xml': {
       const body = `<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${[
@@ -87,6 +121,30 @@ const siteServer = createServer((request, response) => {
         'text/html; charset=utf-8',
         page('Benefits', '<h1>Medical plans</h1><ul><li>Plan A</li><li>Plan B</li></ul>')
       )
+    case '/latin':
+      return send(
+        200,
+        'text/html; charset=iso-8859-1',
+        Buffer.from(page('Café', '<p>Crème brûlée</p>'), 'latin1')
+      )
+    case '/tagged':
+      response
+        .writeHead(200, {
+          'Content-Type': 'text/html',
+          'X-Robots-Tag': 'otherbot: none, simbot: noindex',
+        })
+        .end(page('Tagged', '<p>Internal</p>'))
+      return
+    case '/other-bot':
+      response
+        .writeHead(200, { 'Content-Type': 'text/html', 'X-Robots-Tag': 'otherbot: noindex' })
+        .end(page('Other bot', '<p>Public</p>'))
+      return
+    case '/apex-hop':
+      response
+        .writeHead(301, { Location: `http://www.localhost:${new URL(site).port}/benefits` })
+        .end()
+      return
     case '/faq':
       return send(
         200,
@@ -116,6 +174,10 @@ const siteServer = createServer((request, response) => {
 
 const foreignServer = createServer((request, response) => {
   foreignRequests.push(request)
+  if (request.url === '/robots.txt')
+    return response
+      .writeHead(200, { 'Content-Type': 'text/plain' })
+      .end(`User-agent: SimBot/1.0\nDisallow: /benefits\nSitemap: ${site}/sitemap-index.xml\n`)
   response.writeHead(200, { 'Content-Type': 'text/html' }).end(page('Elsewhere', '<p>Other</p>'))
 })
 
@@ -136,10 +198,18 @@ afterAll(async () => {
 
 beforeEach(() => {
   foreignRequests = []
+  wwwRequests = []
   robotsStatus = 200
   missingChild = false
   missingIndex = false
   truncatedPages = false
+  staleDeclared = false
+  manyChildren = false
+  robotsElsewhere = false
+  robotsOversized = false
+  robotsHang = false
+  for (const response of hung) response.destroy()
+  hung = []
   undeclared = undefined
   faqBody = '<p>Original answer.</p>'
 })
@@ -277,25 +347,139 @@ describe('website connector over real HTTP', () => {
     expect(complete.listingCapped).toBeUndefined()
   })
 
-  it('never lets a listing rebuilt for a resumed sync prove a page was removed', async () => {
-    const fresh = await websiteConnector.listDocuments(`X-Api-Key: ${KEY}`, config(), undefined, {})
-    expect(fresh.reconciliationSafe).toBeUndefined()
-    const resumed = await websiteConnector.listDocuments(`X-Api-Key: ${KEY}`, config(), '2', {})
-    expect(resumed.reconciliationSafe).toBe(false)
+  it('resumes a rebuilt listing after the last URL listed, without giving up reconciliation', async () => {
+    const resumed = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      config(),
+      `${site}/faq`,
+      {}
+    )
+    expect(resumed.documents.map((document) => document.externalId)).toEqual(
+      ['/gone', '/hidden', '/huge', '/moved', '/renamed'].map((path) => `${site}${path}`)
+    )
+    expect(resumed.reconciliationSafe).toBeUndefined()
   })
 
-  it('fails the sync rather than guess when robots.txt or a listed sitemap cannot be read', async () => {
-    robotsStatus = 403
-    await expect(listAll(config())).rejects.toThrow('status 403')
-    robotsStatus = 200
-    missingChild = true
-    await expect(listAll(config())).rejects.toThrow('unavailable')
-    missingChild = false
+  it('reads an oversized sitemap only to its entry limit, and stops once the cap is met', async () => {
+    const overfull: Record<string, unknown> = {}
+    expect(await listAll({ ...config(), sitemapUrl: `${site}/overfull.xml` }, overfull)).toEqual([
+      `${site}/benefits`,
+    ])
+    expect(overfull.listingCapped).toBe(true)
+    const capped: Record<string, unknown> = {}
+    expect(
+      await listAll({ ...config(), sitemapUrl: `${site}/cut-off.xml`, maxPages: '2' }, capped)
+    ).toHaveLength(2)
+    expect(capped).toMatchObject({ listingCapped: true })
+    expect(capped.reconciliationUnsafe).toBeUndefined()
+  })
+
+  it('skips a sitemap it cannot read and keeps the rest, without reconciling absent pages', async () => {
+    const cases: [() => void, string[]][] = [
+      [() => (missingChild = true), ['/faq']],
+      [() => (truncatedPages = true), []],
+      [() => (staleDeclared = true), []],
+    ]
+    for (const [arrange, absent] of cases) {
+      missingChild = truncatedPages = staleDeclared = false
+      arrange()
+      const context: Record<string, unknown> = {}
+      const urls = await listAll(config(), context)
+      expect(urls).toContain(`${site}/benefits`)
+      for (const path of absent) expect(urls).not.toContain(`${site}${path}`)
+      expect(context.reconciliationUnsafe).toBe(true)
+    }
+  })
+
+  it('caps how many child sitemaps an index fans out to', async () => {
+    manyChildren = true
+    const capped: Record<string, unknown> = {}
+    expect(await listAll(config(), capped)).toContain(`${site}/faq`)
+    expect(capped.listingCapped).toBe(true)
+  })
+
+  it('fails the sync when the only sitemap it could start from is unavailable', async () => {
     missingIndex = true
     await expect(listAll(config())).rejects.toThrow('unavailable')
-    missingIndex = false
-    truncatedPages = true
-    await expect(listAll(config())).rejects.toThrow('not a valid sitemap')
+  })
+
+  it('treats an unavailable robots.txt as allowing everything, per RFC 9309', async () => {
+    robotsStatus = 403
+    expect(await listAll({ ...config(), sitemapUrl: `${site}/sitemap-index.xml` })).toContain(
+      `${site}/private/salaries`
+    )
+  })
+
+  it('follows robots.txt to another host without the configured header, matching its product token', async () => {
+    robotsElsewhere = true
+    const urls = await listAll(config())
+    expect(urls).toContain(`${site}/faq`)
+    expect(urls).not.toContain(`${site}/benefits`)
+    expect(foreignRequests).toHaveLength(1)
+    expect(foreignRequests[0]?.headers['x-api-key']).toBeUndefined()
+    expect(foreignRequests[0]?.headers['user-agent']).toBe('SimBot/1.0')
+  })
+
+  it('parses an oversized robots.txt up to 500 KiB instead of failing', async () => {
+    robotsOversized = true
+    const urls = await listAll(config())
+    expect(urls).toContain(`${site}/benefits`)
+    expect(urls).not.toContain(`${site}/private/salaries`)
+  })
+
+  it('keeps the crawler headers and configured header across a www hop on the same site', async () => {
+    // `www.localhost` stands in for a site's www host; it resolves where `localhost` does.
+    const resolve: (hostname: string, options: LookupAllOptions) => Promise<LookupAddress[]> =
+      dns.lookup.bind(dns)
+    const stub = (hostname: string, options: LookupAllOptions) =>
+      resolve(hostname === 'www.localhost' ? 'localhost' : hostname, options)
+    const spy = vi.spyOn(dns, 'lookup').mockImplementation(stub as typeof dns.lookup)
+    try {
+      const apex = `http://localhost:${new URL(site).port}`
+      const document = await websiteConnector.getDocument(
+        `X-Api-Key: ${KEY}`,
+        { siteUrl: apex },
+        `${apex}/apex-hop`,
+        {}
+      )
+      expect(document?.content).toContain('Medical plans')
+      expect(wwwRequests[0]?.headers['user-agent']).toBe('SimBot/1.0')
+      expect(wwwRequests[0]?.headers['x-api-key']).toBe(KEY)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('decodes a page in the charset it declares', async () => {
+    const read = (path: string) =>
+      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}${path}`, {})
+    expect((await read('/latin'))?.content).toContain('Crème brûlée')
+  })
+
+  it('withdraws a page whose X-Robots-Tag tells this crawler not to index it', async () => {
+    const read = (path: string) =>
+      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}${path}`, {})
+    expect(await read('/tagged')).toMatchObject({
+      skippedReason: expect.stringContaining('not to be indexed'),
+    })
+    expect((await read('/other-bot'))?.content).toContain('Public')
+  })
+
+  it('gives validation an overall deadline a stalled site cannot hold past', async () => {
+    robotsHang = true
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    const spy = vi
+      .spyOn(AbortSignal, 'timeout')
+      // 20_000 is VALIDATE_DEADLINE_MS; every other deadline stays real.
+      .mockImplementation((ms) => timeout(ms === 20_000 ? 200 : ms))
+    try {
+      expect(await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, config())).toEqual({
+        valid: false,
+        error: expect.stringContaining('did not answer'),
+      })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('skips a guessed sitemap location the site answers with a page, but not one that is invalid', async () => {

@@ -1,4 +1,6 @@
+import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
+import type { SecureFetchResponse } from '@/lib/core/security/input-validation.server'
 import {
   type SecureFetchRetryOptions,
   secureFetchWithRetry,
@@ -139,34 +141,50 @@ const ATTEMPT_TIMEOUT_MS = 30_000
 const REQUEST_DEADLINE_MS = 120_000
 
 /**
- * Fetches a resource on the configured site, or `null` when it does not exist (404 or 410). A
- * redirect is refused before it is followed unless it stays on the site's host and, for a page,
- * within the configured scope (`allowsTarget`), so configured headers never reach another host
- * and a page never indexes content from outside the scope.
+ * robots.txt bytes parsed, the 500 KiB minimum RFC 9309 sets; a longer file is read only that far
+ * rather than failing the sync.
  */
-export async function fetchSiteResource(
-  url: string,
-  site: WebsiteSite,
-  headers: Record<string, string>,
-  accept: string,
+const ROBOTS_PARSE_BYTES = 500 * 1024
+
+interface SiteRequest {
+  url: string
+  headers: Record<string, string>
+  accept: string
+  retryOptions?: SecureFetchRetryOptions
+}
+
+/**
+ * Redirects confined to the site keep the configured header: `www` and apex, or an HTTP-to-HTTPS
+ * upgrade, count as one host, and a gateway in front of it needs the header on whichever of them
+ * it redirects to.
+ */
+const SAME_SITE_REDIRECTS: HttpRedirectPolicy = {
+  mode: 'standard',
+  sendCredentialsOnCrossOriginRedirect: true,
+}
+
+/**
+ * One GET on behalf of the site. `retryOptions.signal`, when given, bounds it alongside the
+ * request's own deadline. The crawler's User-Agent and Accept survive every redirect hop; what
+ * happens to the configured header is the redirect policy's call.
+ */
+function siteGet(
+  { url, headers, accept, retryOptions }: SiteRequest,
   maxBytes: number,
-  retryOptions?: SecureFetchRetryOptions,
-  allowsTarget?: (target: URL) => boolean
-): Promise<{ body: Buffer; contentType: string } | null> {
-  const deadline = AbortSignal.timeout(REQUEST_DEADLINE_MS)
-  const response = await secureFetchWithRetry(
+  redirect: { policy: HttpRedirectPolicy; assertTarget?: (target: URL) => void }
+): Promise<SecureFetchResponse> {
+  const signals = [AbortSignal.timeout(REQUEST_DEADLINE_MS)]
+  if (retryOptions?.signal) signals.push(retryOptions.signal)
+  const deadline = AbortSignal.any(signals)
+  return secureFetchWithRetry(
     url,
     {
       profile: 'configuredEndpoint',
       method: 'GET',
       signal: deadline,
       headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
-      assertRedirectTarget: (target) => {
-        const next = new URL(target)
-        if (!onSiteHost(next, site)) throw new Error(`The site redirected ${url} off its host`)
-        if (allowsTarget && !allowsTarget(next))
-          throw new Error(`The site redirected ${url} outside the configured scope`)
-      },
+      redirectPolicy: redirect.policy,
+      assertRedirectTarget: (target) => redirect.assertTarget?.(new URL(target)),
     },
     {
       timeout: ATTEMPT_TIMEOUT_MS,
@@ -176,10 +194,95 @@ export async function fetchSiteResource(
       maxResponseBytes: maxBytes,
     }
   )
+}
+
+/**
+ * Fetches a resource on the configured site, or `null` when it does not exist (404 or 410). A
+ * redirect is refused before it is followed unless it stays on the site's host and, for a page,
+ * within the configured scope (`allowsTarget`), so a page never indexes content from outside the
+ * scope. The configured header follows the allowed hops ({@link SAME_SITE_REDIRECTS}).
+ */
+export async function fetchSiteResource(
+  request: SiteRequest & { site: WebsiteSite },
+  maxBytes: number,
+  allowsTarget?: (target: URL) => boolean
+): Promise<{ body: Buffer; headers: SecureFetchResponse['headers'] } | null> {
+  const response = await siteGet(request, maxBytes, {
+    policy: SAME_SITE_REDIRECTS,
+    assertTarget: (target) => {
+      if (!onSiteHost(target, request.site))
+        throw new Error(`The site redirected ${request.url} off its host`)
+      if (allowsTarget && !allowsTarget(target))
+        throw new Error(`The site redirected ${request.url} outside the configured scope`)
+    },
+  })
   if (response.status === 404 || response.status === 410) return null
-  if (!response.ok) throw new Error(`The site returned status ${response.status} for ${url}`)
+  if (!response.ok)
+    throw new Error(`The site returned status ${response.status} for ${request.url}`)
   return {
     body: Buffer.from(await response.arrayBuffer()),
-    contentType: response.headers.get('content-type') ?? '',
+    headers: response.headers,
   }
+}
+
+/**
+ * The text of at most `maxBytes` of a body, cancelling the rest of the transfer. A cut body loses
+ * the line the cut falls in, which read whole could mean something else.
+ */
+async function readTextPrefix(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number
+): Promise<string> {
+  if (!body) return ''
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let length = 0
+  try {
+    while (length <= maxBytes) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      length += value.byteLength
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+  const text = Buffer.concat(chunks).subarray(0, maxBytes).toString('utf8')
+  return length > maxBytes ? text.slice(0, text.lastIndexOf('\n') + 1) : text
+}
+
+/**
+ * The site's robots.txt as text, or `null` when it is unavailable, per RFC 9309: any 4xx but 429
+ * means there are no rules. Redirects are followed to any host, still through the SSRF guard;
+ * the file is only read, and the pages it governs stay on the site. The configured header is not
+ * sent past a hop to another origin, so it never reaches a host the site did not name. A file over
+ * {@link ROBOTS_PARSE_BYTES} is parsed up to that point.
+ */
+export async function fetchRobotsText({
+  site,
+  headers,
+  retryOptions,
+}: {
+  site: WebsiteSite
+  headers: Record<string, string>
+  retryOptions?: SecureFetchRetryOptions
+}): Promise<string | null> {
+  const response = await siteGet(
+    { url: `${site.origin}/robots.txt`, headers, accept: 'text/plain', retryOptions },
+    // Uncapped in transport, which would fail the fetch: the read stops at ROBOTS_PARSE_BYTES.
+    Number.MAX_SAFE_INTEGER,
+    {
+      policy: {
+        mode: 'standard',
+        sendCredentialsOnCrossOriginRedirect: false,
+        sensitiveHeaders: Object.keys(headers),
+      },
+    }
+  )
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {})
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) return null
+    throw new Error(`The site returned status ${response.status} for its robots.txt`)
+  }
+  return readTextPrefix(response.body, ROBOTS_PARSE_BYTES)
 }
