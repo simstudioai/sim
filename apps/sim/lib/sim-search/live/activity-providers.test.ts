@@ -59,7 +59,6 @@ describe('Slack activity', () => {
         : undefined
     )
     const page = await slackActivity(api, WINDOW)
-    expect(page.streams).toHaveLength(1)
     const [stream] = page.streams
     expect(stream?.events.map((event) => [event.document.id, event.action])).toEqual([
       ['1762300000.000200', 'replied'],

@@ -36,7 +36,7 @@ export function isWebResearchTool(toolName: string): boolean {
 /**
  * A result in retrieval's citation fields. A web page names its address `url` and its heading
  * `title`, and leaves its site name and summary to the link preview; a compacted page already
- * carries the citation fields. An activity entry names its title, source, time and snippet.
+ * carries the citation fields.
  */
 export function toCitationResult(
   toolName: string,
@@ -82,7 +82,6 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
     const output = parseCitationRecord(call.result.output)
     if (!output || output.success === false) continue
     const data = parseCitationRecord(output.data) ?? output
-    /** Activity lists its entries, each a source, under `items`. */
     const list = call.name === 'list_my_activity' ? data.items : data.results
     const results = Array.isArray(list) ? list : [data]
     for (const raw of results) {

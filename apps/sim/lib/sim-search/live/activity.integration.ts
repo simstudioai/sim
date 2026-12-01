@@ -95,7 +95,7 @@ it('asks the member to connect each approved source that reports activity, and o
 
 it('refuses a delegation naming another member’s chat', async () => {
   const result = await listMyActivityServerTool.execute({}, turn(readerId, otherChat))
-  expect(result).toMatchObject({ success: false })
+  expect(result).toMatchObject({ success: false, message: 'Conversation not found' })
 })
 
 it('refuses a window longer than a quarter and a cursor it did not mint', async () => {
