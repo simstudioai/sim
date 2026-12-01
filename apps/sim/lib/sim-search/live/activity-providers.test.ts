@@ -733,11 +733,11 @@ describe('GitLab activity', () => {
   }
 
   /** Follows the listing's continuation for one GitLab account, as `list_my_activity` does. */
-  const pageAll = async (api: NativeClient, limit: number, topK: number) => {
+  const pageAll = async (api: NativeClient, limit: number, topK: number, maxPages = 30) => {
     let bound: ActivityBound | undefined = { end: WINDOW.end, seen: [] }
     const returned: string[] = []
     const stopped: string[] = []
-    for (let page = 0; bound && page < 30; page++) {
+    for (let page = 0; bound && page < maxPages; page++) {
       const current: ActivityBound = bound
       const read = await gitLabMemberActivity(api, {
         ...WINDOW,
@@ -773,8 +773,8 @@ describe('GitLab activity', () => {
   }
 
   it('pages through a busy day to the end, returning every event exactly once', async () => {
-    /** Sixty events on one day, newest first, two to a second so pages split an instant. */
-    const rows = Array.from({ length: 60 }, (_, index) =>
+    /** More events on one day than a GitLab page holds, two to a second so pages split an instant. */
+    const rows = Array.from({ length: 150 }, (_, index) =>
       event(
         1000 - index,
         new Date(Date.parse('2026-11-05T20:00:00Z') - Math.floor(index / 2) * 1000).toISOString(),
@@ -787,10 +787,10 @@ describe('GitLab activity', () => {
       )
     )
     const { api, requests } = eventsApi(rows)
-    const { returned, stopped } = await pageAll(api, 15, 10)
+    const { returned, stopped } = await pageAll(api, 15, 10, 40)
     expect(stopped).toEqual([])
-    expect(returned).toHaveLength(60)
-    expect(new Set(returned)).toEqual(new Set(rows.map((row) => `42:${row.target_iid}`)))
+    expect(returned).toHaveLength(150)
+    expect(new Set(returned)).toEqual(new Set(rows.map((_, index) => `42:${index + 1}`)))
     expect(requests.filter((path) => path === '/api/v4/projects/42').length).toBeLessThanOrEqual(
       requests.filter((path) => path === '/api/v4/user').length
     )
