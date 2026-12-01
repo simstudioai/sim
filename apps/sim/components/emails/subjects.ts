@@ -24,6 +24,7 @@ export type EmailSubjectType =
   | 'abandoned-checkout'
   | 'free-tier-exhausted'
   | 'schedule-disabled'
+  | 'deprecated-model'
   | 'subprocessor-change'
   | 'onboarding-followup'
   | 'welcome'
@@ -79,6 +80,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `You've run out of free credits on Sim`
     case 'schedule-disabled':
       return `A schedule was turned off on Sim`
+    case 'deprecated-model':
+      return `A workflow uses a retired model on Sim`
     case 'subprocessor-change':
       return `Upcoming change to Sim sub-processors`
     case 'onboarding-followup':

@@ -32,6 +32,14 @@ import { mcpRunOperationTool } from '@/tools/mcp/run-operation'
 import type { ToolConfig } from '@/tools/types'
 import { getTool } from '@/tools/utils'
 
+const { mockNotifyDeprecatedModelUsed } = vi.hoisted(() => ({
+  mockNotifyDeprecatedModelUsed: vi.fn(),
+}))
+
+vi.mock('@/lib/workflows/notifications/deprecated-model', () => ({
+  notifyDeprecatedModelUsed: (...args: unknown[]) => mockNotifyDeprecatedModelUsed(...args),
+}))
+
 const mockGetBlock = vi.mocked(getBlock)
 const mockGetTool = vi.mocked(getTool)
 const mockExecuteTool = executeTool as Mock
@@ -94,6 +102,29 @@ describe('GenericBlockHandler', () => {
 
     // Default mock implementations
     mockExecuteTool.mockResolvedValue({ success: true, output: { customResult: 'OK' } })
+  })
+
+  describe('deprecated model notice', () => {
+    beforeEach(() => {
+      mockNotifyDeprecatedModelUsed.mockReset().mockResolvedValue(undefined)
+    })
+
+    it('notifies when a tool-backed block runs a deprecated model', async () => {
+      await handler.execute(mockContext, mockBlock, { model: 'claude-sonnet-4-0' })
+
+      expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
+        workflowId: 'test-workflow-id',
+        model: 'claude-sonnet-4-0',
+      })
+    })
+
+    it('stays silent for a dry run or workflow test', async () => {
+      await handler.execute({ ...mockContext, sideEffects: {} } as ExecutionContext, mockBlock, {
+        model: 'claude-sonnet-4-0',
+      })
+
+      expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
+    })
   })
 
   describe('Flow field values', () => {

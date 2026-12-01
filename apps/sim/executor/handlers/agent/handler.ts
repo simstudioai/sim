@@ -102,6 +102,7 @@ import type {
   UserFile,
 } from '@/executor/types'
 import { collectBlockData } from '@/executor/utils/block-data'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { stringifyJSON } from '@/executor/utils/json'
 import {
   BLOCK_MODEL_CREDENTIAL_FIELDS,
@@ -2929,6 +2930,7 @@ export class AgentBlockHandler implements BlockHandler {
   ): Promise<BlockOutput | StreamingExecution> {
     const providerId = providerRequest.provider
     const model = providerRequest.model
+    noticeDeprecatedModel(ctx, model)
 
     try {
       const credentials: BlockModelCredentials = (await savedCredentials) ?? {}
