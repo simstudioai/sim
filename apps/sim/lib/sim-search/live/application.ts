@@ -438,7 +438,7 @@ export function notConnectedSources(
     approvals: ReadonlyMap<string, boolean>
     connected: readonly { provider: string }[]
     organizationId: string
-    source?: LiveSearchProvider | undefined
+    source?: string | undefined
   },
   include: (provider: LiveSearchProvider) => boolean = () => true
 ): LiveSourceStatus[] {
