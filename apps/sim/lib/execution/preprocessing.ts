@@ -39,7 +39,10 @@ import type { SubscriptionPlan } from '@/lib/core/rate-limiter/types'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
 import { claimBlockedRunLog } from '@/lib/execution/blocked-run-log'
 import { LoggingSession, type SessionStartParams } from '@/lib/logs/execution/logging-session'
-import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
+import {
+  isPersonWorkflowRun,
+  recordMemberActivity,
+} from '@/lib/organizations/member-activity/record'
 import type { CoreTriggerType } from '@/stores/logs/filters/types'
 
 const logger = createLogger('ExecutionPreprocessing')
@@ -1109,14 +1112,8 @@ export async function preprocessExecution(
     executionType,
     effectiveTimeoutMs: executionTimeout[executionType],
   })
-  /** A run the person started from the editor or with their own API key, never a child or table run. */
-  if (
-    useAuthenticatedUserAsActor &&
-    (triggerType === 'manual' || triggerType === 'api') &&
-    userId &&
-    workspaceId
-  ) {
-    void recordMemberActivity({
+  if (isPersonWorkflowRun(useAuthenticatedUserAsActor, triggerType) && userId && workspaceId) {
+    recordMemberActivity({
       userId,
       surface: 'workflows',
       scope: { kind: 'workspace', workspaceId },

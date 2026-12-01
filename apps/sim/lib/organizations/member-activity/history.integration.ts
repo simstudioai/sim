@@ -1,9 +1,10 @@
 /**
  * Organization adoption history against real PostgreSQL: which organization a person's use is
- * counted for, that concurrent uses lose no count, that a failed write stays silent, and that the
- * retention sweep removes only rows past their age.
+ * counted for, that buffered uses add up across flushes and scopes, which Search MCP calls and
+ * Search page queries count, that a failed write stays silent, and that the retention sweep
+ * removes only rows past their age and keeps going when one table is blocked.
  */
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   member,
   organization,
@@ -16,13 +17,15 @@ import {
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { recordOrganizationSearchMcpActivity } from '@/lib/knowledge/mcp/activity'
 import {
+  flushMemberActivity,
   type MemberActivitySurface,
   recordMemberActivity,
+  recordSearchPageActivity,
 } from '@/lib/organizations/member-activity/record'
 import {
-  MEMBER_ACTIVITY_RETENTION_DAYS,
-  SEARCH_MCP_INVOCATION_RETENTION_DAYS,
+  ADOPTION_HISTORY_RETENTION_DAYS,
   sweepActivityHistory,
 } from '@/lib/organizations/member-activity/retention'
 
@@ -37,6 +40,23 @@ const organizationProjectId = generateId()
 const personalProjectId = generateId()
 const organizations = [organizationId, otherOrganizationId]
 const users = [memberUserId, outsiderUserId]
+
+const orgScope = { kind: 'organization', organizationId } as const
+
+function use(
+  surface: MemberActivitySurface,
+  userId = memberUserId,
+  scope:
+    | { kind: 'organization'; organizationId: string }
+    | { kind: 'workspace'; workspaceId: string } = orgScope
+) {
+  recordMemberActivity({ userId, surface, scope })
+}
+
+async function counts(orgId = organizationId) {
+  await flushMemberActivity()
+  return Object.fromEntries((await rowsFor(orgId)).map((row) => [row.surface, row.eventCount]))
+}
 
 function rowsFor(orgId: string) {
   return db
@@ -112,22 +132,11 @@ describe('organization member activity history', () => {
     await db.delete(user).where(inArray(user.id, users))
   })
 
-  it('counts each use by a member on the day, per surface', async () => {
-    await recordMemberActivity({
-      userId: memberUserId,
-      scope: { kind: 'organization', organizationId },
-      surface: 'assistant',
-    })
-    await recordMemberActivity({
-      userId: memberUserId,
-      scope: { kind: 'organization', organizationId },
-      surface: 'assistant',
-    })
-    await recordMemberActivity({
-      userId: memberUserId,
-      scope: { kind: 'organization', organizationId },
-      surface: 'search_mcp',
-    })
+  it('counts each use by a member on the UTC day, per surface', async () => {
+    use('assistant')
+    use('assistant')
+    use('search_mcp')
+    await flushMemberActivity()
 
     const rows = await rowsFor(organizationId)
     const [{ today }] = await db.execute<{ today: string }>(
@@ -142,104 +151,153 @@ describe('organization member activity history', () => {
   })
 
   it('never counts a person toward an organization they do not belong to', async () => {
-    await recordMemberActivity({
-      userId: outsiderUserId,
-      scope: { kind: 'organization', organizationId },
-      surface: 'slack',
-    })
-    await recordMemberActivity({
-      userId: outsiderUserId,
-      scope: { kind: 'workspace', workspaceId: organizationWorkspaceId },
-      surface: 'workflows',
-    })
+    use('slack', outsiderUserId)
+    use('workflows', outsiderUserId, { kind: 'workspace', workspaceId: organizationWorkspaceId })
 
-    expect(await rowsFor(organizationId)).toEqual([])
-    expect(await rowsFor(otherOrganizationId)).toEqual([])
+    expect(await counts()).toEqual({})
+    expect(await counts(otherOrganizationId)).toEqual({})
   })
 
   it("counts workspace use toward the workspace's organization, and nothing for a workspace without one", async () => {
-    await recordMemberActivity({
-      userId: memberUserId,
-      scope: { kind: 'workspace', workspaceId: organizationWorkspaceId },
-      surface: 'agent',
-    })
-    await recordMemberActivity({
-      userId: memberUserId,
-      scope: { kind: 'workspace', workspaceId: personalWorkspaceId },
-      surface: 'agent',
-    })
+    use('agent', memberUserId, { kind: 'workspace', workspaceId: organizationWorkspaceId })
+    use('agent', memberUserId, { kind: 'workspace', workspaceId: personalWorkspaceId })
 
-    const rows = await rowsFor(organizationId)
-    expect(rows.map((row) => [row.surface, row.eventCount])).toEqual([['agent', 1]])
+    expect(await counts()).toEqual({ agent: 1 })
   })
 
-  it('loses no count when uses arrive at once', async () => {
-    await Promise.all(
-      Array.from({ length: 20 }, () =>
-        recordMemberActivity({
-          userId: memberUserId,
-          scope: { kind: 'organization', organizationId },
-          surface: 'search',
-        })
-      )
-    )
+  it('adds up uses across flushes, and an organization and its workspace into one row', async () => {
+    use('agent')
+    use('agent', memberUserId, { kind: 'workspace', workspaceId: organizationWorkspaceId })
+    expect(await counts()).toEqual({ agent: 2 })
+    use('agent')
+    expect(await counts()).toEqual({ agent: 3 })
+  })
 
-    const rows = await rowsFor(organizationId)
-    expect(rows.map((row) => row.eventCount)).toEqual([20])
+  it('waits for a flush already writing, and loses no count when flushes overlap', async () => {
+    for (let index = 0; index < 10; index++) use('search')
+    const timerFlush = flushMemberActivity()
+    expect(await counts()).toEqual({ search: 10 })
+    for (let index = 0; index < 10; index++) use('search')
+    await Promise.all([timerFlush, flushMemberActivity(), flushMemberActivity()])
+    expect(await counts()).toEqual({ search: 20 })
   })
 
   it('swallows a write the database refuses', async () => {
-    await expect(
-      recordMemberActivity({
-        userId: memberUserId,
-        scope: { kind: 'organization', organizationId },
-        surface: 'unknown' as MemberActivitySurface,
-      })
-    ).resolves.toBeUndefined()
+    use('unknown' as MemberActivitySurface)
+    await expect(flushMemberActivity()).resolves.toBeUndefined()
     expect(await rowsFor(organizationId)).toEqual([])
+  })
+
+  it('counts a Search MCP call by a person unless it was rate limited', async () => {
+    const call = (outcome: 'success' | 'rate_limited', userId: string | null = memberUserId) =>
+      recordOrganizationSearchMcpActivity({
+        organizationId,
+        userId,
+        authKind: 'personal_api_key',
+        oauthClientId: null,
+        clientName: null,
+        toolName: 'search',
+        outcome,
+        durationMs: 5,
+        createdAt: new Date(),
+      })
+    await call('rate_limited')
+    await call('success', null)
+    expect(await counts()).toEqual({})
+    await call('success')
+    expect(await counts()).toEqual({ search_mcp: 1 })
+  })
+
+  it('counts a Search page query once a minute, and no other search surface', async () => {
+    const search = (surface: string, query: string, userId?: string) =>
+      recordSearchPageActivity({ surface, userId, scope: orgScope, search: [query, {}] })
+    const query = `release notes ${generateId()}`
+    await search('mcp', query, memberUserId)
+    await search('workflow', query, memberUserId)
+    await search('dashboard', query, undefined)
+    expect(await counts()).toEqual({})
+
+    await search('dashboard', query, memberUserId)
+    await search('dashboard', query, memberUserId)
+    expect(await counts()).toEqual({ search: 1 })
+    await search('dashboard', `${query} again`, memberUserId)
+    expect(await counts()).toEqual({ search: 2 })
   })
 
   it('sweeps only history past its retention', async () => {
     const now = new Date()
     const dayAgo = (days: number) => new Date(now.getTime() - days * DAY_MS)
     const dayString = (days: number) => dayAgo(days).toISOString().slice(0, 10)
-    await db.insert(organizationMemberActivityDaily).values(
-      [MEMBER_ACTIVITY_RETENTION_DAYS - 1, MEMBER_ACTIVITY_RETENTION_DAYS + 1].map((days) => ({
-        organizationId,
-        userId: memberUserId,
-        day: dayString(days),
-        surface: 'assistant' as const,
-        eventCount: 1,
-        firstAt: dayAgo(days),
-        lastAt: dayAgo(days),
-      }))
-    )
-    await db.insert(organizationSearchMcpInvocation).values(
-      [SEARCH_MCP_INVOCATION_RETENTION_DAYS - 1, SEARCH_MCP_INVOCATION_RETENTION_DAYS + 1].map(
-        (days) => ({
-          id: generateId(),
-          organizationId,
-          userId: memberUserId,
-          authKind: 'personal_api_key' as const,
-          toolName: 'search' as const,
-          outcome: 'success' as const,
-          durationMs: 10,
-          createdAt: dayAgo(days),
-        })
-      )
-    )
+    await insertAged(dayAgo, dayString)
 
     await sweepActivityHistory(now)
 
     expect((await rowsFor(organizationId)).map((row) => row.day)).toEqual([
-      dayString(MEMBER_ACTIVITY_RETENTION_DAYS - 1),
+      dayString(ADOPTION_HISTORY_RETENTION_DAYS - 1),
     ])
-    const invocations = await db
-      .select({ createdAt: organizationSearchMcpInvocation.createdAt })
-      .from(organizationSearchMcpInvocation)
-      .where(eq(organizationSearchMcpInvocation.organizationId, organizationId))
-    expect(invocations.map((row) => row.createdAt.getTime())).toEqual([
-      dayAgo(SEARCH_MCP_INVOCATION_RETENTION_DAYS - 1).getTime(),
-    ])
+    expect(await invocationAges(now)).toEqual([ADOPTION_HISTORY_RETENTION_DAYS - 1])
   })
+
+  it('keeps sweeping the other table when one batch times out on a held row', async () => {
+    const now = new Date()
+    const dayAgo = (days: number) => new Date(now.getTime() - days * DAY_MS)
+    const dayString = (days: number) => dayAgo(days).toISOString().slice(0, 10)
+    await insertAged(dayAgo, dayString)
+
+    const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`
+        SELECT 1 FROM ${organizationMemberActivityDaily}
+        WHERE organization_id = ${organizationId}
+          AND day = ${dayString(ADOPTION_HISTORY_RETENTION_DAYS + 1)}::date
+        FOR UPDATE`)
+      // The sweep runs on its own cleanup connection while this one holds the row.
+      return runOutsideTransactionContext(() => sweepActivityHistory(now))
+    })
+
+    expect(result.finished).toBe(false)
+    expect((await rowsFor(organizationId)).map((row) => row.day).sort()).toEqual(
+      [
+        dayString(ADOPTION_HISTORY_RETENTION_DAYS + 1),
+        dayString(ADOPTION_HISTORY_RETENTION_DAYS - 1),
+      ].sort()
+    )
+    expect(await invocationAges(now)).toEqual([ADOPTION_HISTORY_RETENTION_DAYS - 1])
+  }, 60_000)
 })
+
+/** One row a day inside and one a day outside retention, in both tables. */
+async function insertAged(dayAgo: (days: number) => Date, dayString: (days: number) => string) {
+  const ages = [ADOPTION_HISTORY_RETENTION_DAYS - 1, ADOPTION_HISTORY_RETENTION_DAYS + 1]
+  await db.insert(organizationMemberActivityDaily).values(
+    ages.map((days) => ({
+      organizationId,
+      userId: memberUserId,
+      day: dayString(days),
+      surface: 'assistant' as const,
+      eventCount: 1,
+      firstAt: dayAgo(days),
+      lastAt: dayAgo(days),
+    }))
+  )
+  await db.insert(organizationSearchMcpInvocation).values(
+    ages.map((days) => ({
+      id: generateId(),
+      organizationId,
+      userId: memberUserId,
+      authKind: 'personal_api_key' as const,
+      toolName: 'search' as const,
+      outcome: 'success' as const,
+      durationMs: 10,
+      createdAt: dayAgo(days),
+    }))
+  )
+}
+
+/** The fixture organization's Search MCP rows left, as whole days before `now`. */
+async function invocationAges(now: Date) {
+  const rows = await db
+    .select({ createdAt: organizationSearchMcpInvocation.createdAt })
+    .from(organizationSearchMcpInvocation)
+    .where(eq(organizationSearchMcpInvocation.organizationId, organizationId))
+  return rows.map((row) => Math.round((now.getTime() - row.createdAt.getTime()) / DAY_MS))
+}
