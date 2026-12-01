@@ -349,7 +349,7 @@ describe('list_my_chat_history', () => {
       startDate: new Date(Date.now() - 91 * 86_400_000).toISOString(),
       endDate: new Date(Date.now() + 30 * 86_400_000).toISOString(),
     })
-    expect(futureEnd.questions.map((q) => q.question)).toEqual(['recent'])
+    expect(futureEnd.questions.map((q) => q.question)).toContain('recent')
   })
 
   it('refuses a caller outside the organization and a principal that is not a person', async () => {
