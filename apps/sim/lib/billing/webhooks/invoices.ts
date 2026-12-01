@@ -592,8 +592,10 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
 
 /**
  * Whether the same subscription still has another open, automatically charged invoice that failed:
- * its renewals and its metadata-linked overage and seat true-up invoices. A Stripe customer can
- * pay for several subscriptions, so invoices for any other one never hold this one's access.
+ * its renewals and its metadata-linked overage and seat true-up invoices. An open invoice Stripe
+ * has attempted is unpaid, including a charge outside the retry schedule, which counts no
+ * attempts. A Stripe customer can pay for several subscriptions, so invoices for any other one
+ * never hold this one's access.
  */
 async function hasOtherFailedInvoice(
   invoice: Stripe.Invoice,
@@ -609,7 +611,7 @@ async function hasOtherFailedInvoice(
     if (
       open.id !== invoice.id &&
       open.collection_method === 'charge_automatically' &&
-      (open.attempt_count ?? 0) > 0 &&
+      (open.attempted || (open.attempt_count ?? 0) > 0) &&
       resolveInvoiceSubscriptionContext(open).stripeSubscriptionId === stripeSubscriptionId
     ) {
       return true

@@ -232,4 +232,50 @@ describe('a failed invoice', () => {
 
     expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
   })
+
+  it('keeps its payer blocked when another invoice for the plan is paid while it stays unpaid', async () => {
+    const payer = await createPastDuePro()
+    const failed = {
+      id: `in_${generateId()}`,
+      object: 'invoice',
+      amount_due: 25500,
+      attempt_count: 0,
+      attempted: true,
+      billing_reason: 'subscription_update',
+      collection_method: 'charge_automatically',
+      customer: payer.stripeCustomerId,
+      currency: 'usd',
+      parent: {
+        type: 'subscription_details',
+        subscription_details: { subscription: payer.stripeSubscriptionId },
+      },
+    }
+    await handleInvoicePaymentFailed(
+      createMockStripeEvent('invoice.payment_failed', failed, { id: `evt_${generateId()}` })
+    )
+    stripeStub.invoices.list.mockImplementation(async function* () {
+      yield failed
+    })
+
+    await handleInvoicePaymentSucceeded(
+      createMockStripeEvent(
+        'invoice.payment_succeeded',
+        {
+          id: `in_${generateId()}`,
+          object: 'invoice',
+          amount_paid: 1200,
+          billing_reason: 'manual',
+          customer: payer.stripeCustomerId,
+          currency: 'usd',
+          metadata: {
+            subscriptionId: payer.stripeSubscriptionId,
+            type: 'overage_threshold_billing',
+          },
+        },
+        { id: `evt_${generateId()}` }
+      )
+    )
+
+    expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
+  })
 })
