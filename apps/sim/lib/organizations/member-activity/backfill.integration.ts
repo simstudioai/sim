@@ -1,7 +1,8 @@
 /**
  * The adoption backfill against real PostgreSQL: it counts what the live recorder counts (a
  * person's own questions under the mode they were asked in, Search MCP calls that were not rate
- * limited), each forked copy of a question once, never inbox email or automated turns, only the
+ * limited), each forked copy of a question once, never inbox email (forked or not) or automated
+ * turns, only the
  * day asked for, and the same rows when run again.
  */
 import { db } from '@sim/db'
@@ -111,7 +112,10 @@ describe('member activity backfill', () => {
       asked
     )
     const inboxChat = await chat({ organizationId: null, workspaceId })
-    await question(inboxChat, { content: 'an emailed request' })
+    const emailed = generateId()
+    await question(inboxChat, { content: 'an emailed request' }, undefined, emailed)
+    const forkedInbox = await chat({ organizationId: null, workspaceId })
+    await question(forkedInbox, { content: 'an emailed request' }, undefined, emailed)
     await db.insert(mothershipInboxTask).values({
       id: generateId(),
       workspaceId,

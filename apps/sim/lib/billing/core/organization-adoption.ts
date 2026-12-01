@@ -57,8 +57,13 @@ export function adoptionDays(
       ? utcDay(new Date(now.getTime() + DAY_MS))
       : utcDay(window.end)
   const from = utcDay(window.start)
-  // A window that starts after it ends, as one entirely in the future does, is empty.
-  if (from >= to) return { organizationId, from: to, to, asOf: to }
+  // A window that starts after it ends, as one entirely in the future does, is empty; any other
+  // window keeps at least the day it starts on, as a short one inside one UTC day would not.
+  if (window.start >= window.end || from > to) return { organizationId, from: to, to, asOf: to }
+  if (from === to) {
+    const next = utcDay(new Date(new Date(`${from}T00:00:00.000Z`).getTime() + DAY_MS))
+    return { organizationId, from, to: next, asOf: next }
+  }
   return { organizationId, from, to, asOf: to }
 }
 

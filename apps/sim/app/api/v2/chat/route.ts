@@ -286,8 +286,6 @@ export const POST = withRouteHandler(
       }
       const chatId = resolvedChat.chatId
       reqLogger = logger.withMetadata({ chatId, messageId, simRequestId: requestId })
-      // The route admits only a person's own credential, so every turn is that person's use.
-      recordMemberActivity({ userId, surface: 'agent', scope: { kind: 'workspace', workspaceId } })
 
       /**
        * Write this turn's display copy to the conversation the route just
@@ -386,6 +384,8 @@ export const POST = withRouteHandler(
         req.signal.addEventListener('abort', onAbort, { once: true })
       }
 
+      // Admitted and billed: the route takes only a person's own credential, so the turn is theirs.
+      recordMemberActivity({ userId, surface: 'agent', scope: { kind: 'workspace', workspaceId } })
       const runLifecycle = (onEvent?: (event: StreamEvent) => Promise<void>) =>
         runHeadlessCopilotLifecycle(requestPayload, {
           userId,

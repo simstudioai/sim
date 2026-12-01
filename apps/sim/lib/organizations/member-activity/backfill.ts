@@ -16,7 +16,8 @@ const DAY_MS = 86_400_000
  * One UTC day of people's own chat questions, as (organization, person, day, surface, count,
  * first, last). Counts what the live recorder counts: a forked chat's copies once, under the
  * mode each question was asked in; automated task and job turns, benchmark chats and inbox email
- * conversations (run for an external sender as the workspace owner) never. Chats the person later
+ * questions (run for an external sender as the workspace owner), including their forked copies,
+ * never. Chats the person later
  * deleted still count: the use happened.
  */
 function chatActivity(from: string, to: string): SQL {
@@ -41,7 +42,11 @@ function chatActivity(from: string, to: string): SQL {
       AND m.created_at >= ${from}::timestamp AND m.created_at < ${to}::timestamp
       AND m.content->>'origin' IS NULL
       AND c.config->'benchmark' IS NULL
-      AND NOT EXISTS (SELECT 1 FROM ${mothershipInboxTask} t WHERE t.chat_id = c.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM ${copilotMessages} im
+        JOIN ${mothershipInboxTask} t ON t.chat_id = im.chat_id
+        WHERE im.role = 'user' AND im.deleted_at IS NULL
+          AND im.created_at = m.created_at AND im.message_id = m.message_id)
     GROUP BY 1, 2, 3, 4`
 }
 

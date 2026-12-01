@@ -4,7 +4,7 @@ import { member, organizationMemberActivityDaily, workspace } from '@sim/db/sche
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sql } from 'drizzle-orm'
-import { LRUCache } from 'lru-cache'
+import { getRedisClient } from '@/lib/core/config/redis'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 
 const logger = createLogger('OrganizationMemberActivity')
@@ -42,14 +42,19 @@ interface PendingActivity {
 }
 
 const FLUSH_INTERVAL_MS = 5_000
-/** Distinct (scope, person, surface, day) keys held before a flush is forced. */
+/** Distinct (scope, person, surface, day) keys held before a flush is forced, and rows per write. */
 const FLUSH_THRESHOLD = 500
+/** Keys held while writes are failing or slow; a new key past this is dropped, as analytics. */
+const MAX_PENDING = 10_000
 
 let pending = new Map<string, PendingActivity>()
 let timer: ReturnType<typeof setInterval> | undefined
 let handlersRegistered = false
 /** The flush being written; flushes run one after another, never overlapping. */
 let inFlight: Promise<void> = Promise.resolve()
+/** Whether a flush is already waiting behind {@link inFlight}, so no second one queues. */
+let flushQueued: Promise<void> | undefined
+let droppedKeys = 0
 
 function scopeId(scope: ResourceScope): string {
   return scope.kind === 'organization' ? scope.organizationId : scope.workspaceId
@@ -94,6 +99,8 @@ export function recordMemberActivity(input: {
   if (existing) {
     existing.count += 1
     existing.lastAt = now
+  } else if (pending.size >= MAX_PENDING) {
+    droppedKeys += 1
   } else {
     pending.set(key, { ...input, day, count: 1, firstAt: now, lastAt: now })
   }
@@ -102,21 +109,36 @@ export function recordMemberActivity(input: {
 }
 
 /**
- * Writes every pending use in one statement, after any flush already writing, so flushes never
- * overlap and awaiting one also awaits the write before it. Uses that resolve to the same
- * organization row (an organization and one of its workspaces) are summed before the upsert. A
- * failed write is logged and its uses dropped, as analytics, rather than carried into the next
- * flush.
+ * Writes every pending use, after any flush already writing, so flushes never overlap and
+ * awaiting one also awaits the write before it; while one waits to run, later calls share it.
+ * Uses that resolve to the same organization row (an organization and one of its workspaces) are
+ * summed before the upsert. A failed write is logged and its uses dropped, as analytics, rather
+ * than carried into the next flush.
  */
 export function flushMemberActivity(): Promise<void> {
-  inFlight = inFlight.then(writePending)
-  return inFlight
+  if (flushQueued) return flushQueued
+  const queued = inFlight.then(() => {
+    flushQueued = undefined
+    return writePending()
+  })
+  flushQueued = queued
+  inFlight = queued
+  return queued
 }
 
 async function writePending(): Promise<void> {
+  if (droppedKeys) {
+    logger.warn('Dropped organization member activity while writes were behind', { droppedKeys })
+    droppedKeys = 0
+  }
   if (!pending.size) return
-  const batch = [...pending.values()]
+  const entries = [...pending.values()]
   pending = new Map()
+  for (let start = 0; start < entries.length; start += FLUSH_THRESHOLD)
+    await writeBatch(entries.slice(start, start + FLUSH_THRESHOLD))
+}
+
+async function writeBatch(batch: PendingActivity[]): Promise<void> {
   const rows = batch.map(
     (entry) => sql`(${entry.scope.kind}::text, ${scopeId(entry.scope)}::text,
       ${entry.userId}::text, ${entry.surface}::text, ${entry.day}::date, ${entry.count}::int,
@@ -152,24 +174,31 @@ async function writePending(): Promise<void> {
 
 /** How long the same search by the same person counts once: refetches and re-renders repeat it. */
 const SEARCH_REPEAT_WINDOW_MS = 60_000
-const recentSearches = new LRUCache<string, true>({ max: 10_000, ttl: SEARCH_REPEAT_WINDOW_MS })
 
 /**
  * Counts a Search page query as one `search` use. Only the Search page counts (other surfaces of
  * the same search use case record their own activity), and the same query with the same filters
- * by the same person counts once a minute, so the page refetching it is not counted as new use.
+ * by the same person counts once a minute on each UTC day, across every app replica, so the page
+ * refetching it is not counted as new use. If the shared check is unavailable the query counts.
  */
-export function recordSearchPageActivity(input: {
+export async function recordSearchPageActivity(input: {
   surface: string | undefined
   userId: string | undefined
   scope: ResourceScope
   search: unknown
-}): void {
+}): Promise<void> {
   if (input.surface !== 'dashboard' || !input.userId) return
-  const key = createHash('sha256')
-    .update(JSON.stringify([input.userId, input.scope, input.search]))
-    .digest('base64url')
-  if (recentSearches.has(key)) return
-  recentSearches.set(key, true)
+  const day = new Date().toISOString().slice(0, 10)
+  const key = `member-activity:search:${createHash('sha256')
+    .update(JSON.stringify([input.userId, input.scope, input.search, day]))
+    .digest('base64url')}`
+  try {
+    const first = await getRedisClient().set(key, '1', 'PX', SEARCH_REPEAT_WINDOW_MS, 'NX')
+    if (first === null) return
+  } catch (error) {
+    logger.warn('Search repeat check unavailable; counting the query', {
+      error: getErrorMessage(error),
+    })
+  }
   recordMemberActivity({ userId: input.userId, surface: 'search', scope: input.scope })
 }

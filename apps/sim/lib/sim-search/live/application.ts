@@ -963,7 +963,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     }
   },
   afterSuccess({ principal, input }) {
-    recordSearchPageActivity({
+    void recordSearchPageActivity({
       surface: input.surface,
       userId: resolvePrincipalSubjectUserId(principal),
       scope: resourceScopeFromOwner(input),

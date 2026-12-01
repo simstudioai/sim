@@ -51,7 +51,8 @@ async function drain(statement: SQL): Promise<{ deleted: number; finished: boole
 export async function sweepActivityHistory(now = new Date()) {
   const cutoff = new Date(now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS)
   const dayCutoff = cutoff.toISOString().slice(0, 10)
-  const invocationCutoff = cutoff.toISOString()
+  // Whole UTC days, as the daily counts keep them, so a kept day keeps its Search MCP breakdown.
+  const invocationCutoff = `${dayCutoff}T00:00:00.000Z`
 
   const memberActivityDays = await drain(
     sql`

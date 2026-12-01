@@ -170,6 +170,15 @@ describe('organization adoption', () => {
     ).toBe(true)
   })
 
+  it('keeps the day a short window inside one UTC day falls on', () => {
+    const short = adoptionDays(
+      organizationId,
+      { start: new Date('2026-11-10T00:30:00Z'), end: new Date('2026-11-10T23:30:00Z') },
+      new Date('2026-12-15T00:00:00Z')
+    )
+    expect([short.from, short.to]).toEqual(['2026-11-10', '2026-11-11'])
+  })
+
   it('runs a window ending now through today', () => {
     const now = new Date('2026-11-28T15:00:00Z')
     const trailing = adoptionDays(

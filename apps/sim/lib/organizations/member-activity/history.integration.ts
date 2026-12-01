@@ -209,21 +209,18 @@ describe('organization member activity history', () => {
   })
 
   it('counts a Search page query once a minute, and no other search surface', async () => {
-    const search = (
-      surface: string | undefined,
-      query: string,
-      userId: string | null = memberUserId
-    ) => recordSearchPageActivity({ surface, userId, scope: orgScope, search: [query, {}] })
+    const search = (surface: string, query: string, userId?: string) =>
+      recordSearchPageActivity({ surface, userId, scope: orgScope, search: [query, {}] })
     const query = `release notes ${generateId()}`
-    search('mcp', query)
-    search('workflow', query)
-    search('dashboard', query, null)
+    await search('mcp', query, memberUserId)
+    await search('workflow', query, memberUserId)
+    await search('dashboard', query, undefined)
     expect(await counts()).toEqual({})
 
-    search('dashboard', query)
-    search('dashboard', query)
+    await search('dashboard', query, memberUserId)
+    await search('dashboard', query, memberUserId)
     expect(await counts()).toEqual({ search: 1 })
-    search('dashboard', `${query} again`)
+    await search('dashboard', `${query} again`, memberUserId)
     expect(await counts()).toEqual({ search: 2 })
   })
 
