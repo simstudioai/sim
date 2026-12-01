@@ -103,13 +103,15 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
 
   function search(
     person: FixturePerson,
-    kind: 'issues' | 'code' | 'wiki' | 'merge_requests' | 'commits'
+    kind: 'issues' | 'code' | 'wiki' | 'merge_requests' | 'commits',
+    involving?: string
   ) {
     return searchLiveKnowledge.execute({
       principal: principal(person),
       input: {
         organizationId: ids.organizationId,
         query: QUERY,
+        ...(involving ? { involving } : {}),
         topK: 20,
         filters: { source: 'gitlab' },
         nativeQueries: [
@@ -237,10 +239,13 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
       content: `${QUERY} wiki content.`,
       format: 'markdown',
     })
+    const assignee = people.reporter
+    if (!assignee) throw new Error('Expected the reporter fixture')
     issueIid = (
       await api<{ iid: number }>(`/projects/${projectId}/issues`, 'POST', {
         title: `${QUERY} normal issue`,
         description: `${QUERY} normal issue body.`,
+        assignee_ids: [assignee.id],
       })
     ).iid
     confidentialIid = (
@@ -351,6 +356,17 @@ describe.skipIf(!fixtureFile)('federated self-hosted GitLab Search', () => {
     expect(content).toContain('### fixture.md (modified)')
     expect(content).toContain(`+${QUERY} proposed content.`)
     expect(content).not.toContain('security review')
+  }, 120_000)
+
+  it('filters issues to the person by their verified email', async () => {
+    const reporter = people.reporter
+    const guest = people.guest
+    if (!reporter || !guest) throw new Error('Expected the person fixtures')
+    const assigned = await search(reporter, 'issues', reporter.email)
+    expect(assigned.results.map((row) => decodeLiveReference(row.documentId).id)).toEqual([
+      String(issueIid),
+    ])
+    expect((await search(reporter, 'issues', guest.email)).results).toEqual([])
   }, 120_000)
 
   it('keeps references reader-bound and rechecks confidentiality before reads', async () => {

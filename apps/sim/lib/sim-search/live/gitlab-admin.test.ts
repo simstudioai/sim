@@ -34,7 +34,8 @@ vi.mock('@/lib/knowledge/connectors/permission-store', () => ({
   hasConnectorPermissionGrant: mocks.grant,
   readConnectorPermissionMetadata: mocks.metadata,
 }))
-vi.mock('@/connectors/gitlab/permissions', () => ({
+vi.mock('@/connectors/gitlab/permissions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/connectors/gitlab/permissions')>()),
   openGitLabDirectory: mocks.directory,
   getGitLabDocumentAcls: mocks.acl,
   validateGitLabCsvToken: mocks.csv,
@@ -264,6 +265,29 @@ describe('administrator-managed live GitLab authorization', () => {
       'issues',
       'merge_requests',
       'wiki',
+    ])
+  })
+  it('filters by the viewer’s own verified email for involving me, never the source’s account', async () => {
+    const current = await session()
+    const paths: string[] = []
+    client.json.mockImplementation(
+      async (path: string, options?: { query?: { search?: string } }) => {
+        paths.push(path)
+        if (path === '/api/v4/users')
+          return options?.query?.search === 'reader@example.com'
+            ? [{ id: 5, email: 'reader@example.com', state: 'active', confirmed_at: '2026-01-01' }]
+            : []
+        if (path === '/api/v4/users/5/emails') return []
+        return project
+      }
+    )
+    await current.search({ query: 'fix', limit: 10, scopes: [], involving: 'me' })
+    expect(paths).not.toContain('/api/v4/user')
+    expect(
+      mocks.search.mock.calls.map(([, input, scope]) => [input.native.kind, scope.person])
+    ).toEqual([
+      ['issues', { id: 5, emails: ['reader@example.com'] }],
+      ['merge_requests', { id: 5, emails: ['reader@example.com'] }],
     ])
   })
   it('propagates the caller deadline into the canonical permission directory', async () => {

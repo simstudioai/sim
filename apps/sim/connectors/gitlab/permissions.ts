@@ -405,15 +405,25 @@ async function listAll<T>(url: string, token: string, signal?: AbortSignal): Pro
   return items
 }
 
-function verifiedEmail(person: GitLabPermissionUser): string | null {
+/**
+ * A GitLab user's primary email when it identifies them: an active, unlocked user who confirmed
+ * it. An administrator token sees this email; a public profile email proves nothing.
+ */
+export function verifiedGitLabEmail(person: {
+  state?: unknown
+  locked?: unknown
+  confirmed_at?: unknown
+  email?: unknown
+}): string | null {
   if (
     person.state !== 'active' ||
     person.locked === true ||
     typeof person.confirmed_at !== 'string' ||
-    !Number.isFinite(Date.parse(person.confirmed_at))
+    !Number.isFinite(Date.parse(person.confirmed_at)) ||
+    typeof person.email !== 'string'
   )
     return null
-  return userToken(person.email) ? normalizeEmail(person.email as string) : null
+  return userToken(person.email) ? normalizeEmail(person.email) : null
 }
 
 function activeRole(member: GitLabPermissionMember | undefined, now: Date): number {
@@ -452,7 +462,7 @@ export function gitLabFeatureAudience(
       : null
   const emails = new Set<string>()
   for (const person of users) {
-    const email = verifiedEmail(person)
+    const email = verifiedGitLabEmail(person)
     if (!email) continue
     if (repositoryAudience && !repositoryAudience.has(email)) continue
     const role = roles.get(person.id) ?? 0
@@ -673,7 +683,8 @@ export async function getGitLabDocumentAcls(
         result[doc.externalId] = state.policy.implicitAdmin
           ? sortAccessTokens(
               state.users.flatMap((person) => {
-                const grant = person.is_admin === true ? userToken(verifiedEmail(person)) : null
+                const grant =
+                  person.is_admin === true ? userToken(verifiedGitLabEmail(person)) : null
                 return grant ? [grant] : []
               })
             )
@@ -699,7 +710,7 @@ export async function getGitLabDocumentAcls(
       if (typeof authorId === 'number') ids.add(authorId)
       for (const id of ids) {
         const person = users.get(id)
-        const email = person ? verifiedEmail(person) : null
+        const email = person ? verifiedGitLabEmail(person) : null
         const grant = userToken(email)
         if (grant && email && issueAudience.has(email)) acl.push(grant)
       }
