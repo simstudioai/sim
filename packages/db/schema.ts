@@ -6550,7 +6550,15 @@ export const organizationSearchMcpInvocation = pgTable(
     oauthClientId: text('oauth_client_id'),
     clientName: text('client_name'),
     toolName: text('tool_name')
-      .$type<'search' | 'read_document' | 'chat' | 'search_people'>()
+      .$type<
+        | 'search'
+        | 'read_document'
+        | 'chat'
+        | 'search_people'
+        | 'search_experts'
+        | 'list_my_activity'
+        | 'list_my_chat_history'
+      >()
       .notNull(),
     outcome: text('outcome').$type<'success' | 'error' | 'cancelled' | 'rate_limited'>().notNull(),
     durationMs: integer('duration_ms').notNull(),
@@ -6576,7 +6584,7 @@ export const organizationSearchMcpInvocation = pgTable(
     createdAtIdx: index('organization_search_mcp_invocation_created_idx').on(table.createdAt),
     toolNameCheck: check(
       'organization_search_mcp_invocation_tool_check',
-      sql`${table.toolName} IN ('search', 'read_document', 'chat', 'search_people')`
+      sql`${table.toolName} IN ('search', 'read_document', 'chat', 'search_people', 'search_experts', 'list_my_activity', 'list_my_chat_history')`
     ),
     outcomeCheck: check(
       'organization_search_mcp_invocation_outcome_check',

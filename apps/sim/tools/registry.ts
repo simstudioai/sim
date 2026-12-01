@@ -4041,6 +4041,11 @@ import {
   oracleUpdateTool,
 } from '@/tools/oracledb'
 import {
+  organizationReadDocumentTool,
+  organizationSearchPeopleTool,
+  organizationSearchTool,
+} from '@/tools/organization'
+import {
   otterCreateConversationTool,
   otterGetConversationAudioTool,
   otterGetConversationTool,
@@ -11256,6 +11261,9 @@ export const tools: Record<string, ExecutableToolConfig> = {
   memory_get_all: memoryGetAllTool,
   memory_delete: memoryDeleteTool,
   knowledge_search: knowledgeSearchTool,
+  organization_search: organizationSearchTool,
+  organization_read_document: organizationReadDocumentTool,
+  organization_search_people: organizationSearchPeopleTool,
   knowledge_upload_chunk: knowledgeUploadChunkTool,
   knowledge_create_document: knowledgeCreateDocumentTool,
   knowledge_list_tags: knowledgeListTagsTool,

@@ -4258,6 +4258,30 @@ export function PackageSearchIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+export function OrganizationSearchIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      xmlns='http://www.w3.org/2000/svg'
+      width='24'
+      height='24'
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    >
+      <path d='M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5' />
+      <path d='M7 7h1' />
+      <path d='M11 7h1' />
+      <path d='M7 11h1' />
+      <path d='M7 15h1' />
+      <circle cx='17' cy='16' r='3' />
+      <path d='m21 20-1.9-1.9' />
+    </svg>
+  )
+}
 export function HuggingFaceIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

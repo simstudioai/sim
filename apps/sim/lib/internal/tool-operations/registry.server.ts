@@ -2,6 +2,7 @@ import {
   DATABASE_CONNECTION_DESCRIPTORS,
   type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
+import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/tool-ids'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -1965,6 +1966,10 @@ registerFamily(handlerLoaders, SERVICENOW_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, PIPEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/pipedrive/execute-tool')).executePipedriveTool
+})
+registerFamily(handlerLoaders, ORGANIZATION_SEARCH_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/organization-search/execute-tool'))
+    .executeOrganizationSearchTool
 })
 registerFamily(handlerLoaders, MEMORY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/memory/execute-tool')).executeMemoryTool

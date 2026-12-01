@@ -273,7 +273,21 @@ export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase 
         serviceId: 'slack-search'
         resourceScope: { installationId: string; eventId: string }
       }
+    | {
+        /** A workflow run acting for its person, minted in-process from a bound executor delegation. */
+        serviceId: 'executor'
+        resourceScope: { workflowId: string; workspaceId: string; executionId?: string }
+      }
   )
+
+/** A workflow run's organization authority, acting as the run's person. */
+export type ExecutorOrganizationDelegatedPrincipal = Extract<
+  OrganizationDelegatedPrincipal,
+  { serviceId: 'executor' }
+>
+
+/** How long an executor delegation, workspace or organization, may live. */
+export const EXECUTOR_DELEGATION_TTL_MS = 5 * 60 * 1000
 
 /** Bearer identity established by a currently valid Credential Group invitation. */
 interface CredentialGroupEnrollmentIdentity {

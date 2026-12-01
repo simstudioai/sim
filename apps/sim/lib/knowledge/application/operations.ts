@@ -1,3 +1,4 @@
+import type { OrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import {
   type ApplicationOperation,
   assertOperationCapability,
@@ -15,16 +16,27 @@ export type ScopedKnowledgeOperation<O extends WorkspaceOperation = WorkspaceOpe
   readonly organizationOperation: OrganizationOperation
 }
 
+/**
+ * Services that may reach an operation's organization form, besides the organization Assistant:
+ * Slack Search answers with search alone, and a workflow run searches and reads as its person.
+ */
+type OrganizationDelegatedServices = readonly OrganizationDelegatedPrincipal['serviceId'][]
+
 interface KnowledgeOperationOptions {
   organizationDelegation?: 'allow' | 'deny'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
+  organizationDelegatedServices?: OrganizationDelegatedServices
 }
 
 type AllowedKnowledgeDelegation = {
   organizationDelegation: 'allow'
   organizationDelegationAudience?: 'sim:knowledge' | 'sim:settings'
+  organizationDelegatedServices?: OrganizationDelegatedServices
 }
-type DeniedKnowledgeDelegation = { organizationDelegation?: 'deny' }
+type DeniedKnowledgeDelegation = {
+  organizationDelegation?: 'deny'
+  organizationDelegatedServices?: OrganizationDelegatedServices
+}
 type ExplicitKnowledgeDelegation<O extends WorkspaceOperation> = ScopedKnowledgeOperation<O> & {
   readonly organizationDelegation: 'allow'
 }
@@ -64,8 +76,7 @@ function defineKnowledgeOperation<const O extends WorkspaceOperation>(
             'organization_delegated',
           ],
           delegationAudience: options?.organizationDelegationAudience ?? 'sim:knowledge',
-          delegatedServices:
-            operation.id === 'knowledge.search' ? ['copilot', 'slack-search'] : ['copilot'],
+          delegatedServices: options?.organizationDelegatedServices ?? ['copilot'],
           /** Chat reaches the organization form through the same use case, under one declaration. */
           contentDelivery: operation.contentDelivery ?? 'none',
         } as const)
@@ -406,7 +417,8 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
-    })
+    }),
+    { organizationDelegatedServices: ['copilot', 'slack-search', 'executor'] }
   ),
   listFolders: defineKnowledgeOperation(
     defineWorkspaceOperation({
@@ -474,7 +486,8 @@ export const knowledgeOperations = {
       capability: 'knowledge.use',
       contentDelivery: 'sourced',
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
-    })
+    }),
+    { organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   /**
    * The single-request upload path: the caller hands over file bytes, so the

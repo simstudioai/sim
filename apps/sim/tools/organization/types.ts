@@ -1,0 +1,36 @@
+import type { ToolResponse } from '@/tools/types'
+
+/** `organization_search` input: the Search MCP `search` arguments a block or agent may set. */
+export interface OrganizationSearchParams {
+  query?: string
+  source?: string
+  startDate?: string
+  endDate?: string
+  modifiedAfter?: string
+  modifiedBefore?: string
+  documentIds?: string[] | string
+  sortBy?: string
+  involving?: string
+  nativeQueries?: unknown[]
+  topK?: number
+}
+
+/** `organization_read_document` input: one document, or several read together. */
+export interface OrganizationReadDocumentParams {
+  documentId?: string
+  documentIds?: string[] | string
+  startChunkIndex?: number
+  startOffset?: number
+}
+
+/** `organization_search_people` input: a directory query or one personId. */
+export interface OrganizationSearchPeopleParams {
+  query?: string
+  personId?: string
+  cursor?: string
+}
+
+/** Every Organization Search tool returns its Search MCP tool's result as its output. */
+export interface OrganizationToolResponse extends ToolResponse {
+  output: Record<string, unknown>
+}
