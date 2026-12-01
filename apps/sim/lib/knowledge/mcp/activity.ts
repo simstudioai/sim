@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { sql } from 'drizzle-orm'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 
 const logger = createLogger('OrganizationSearchMcpActivity')
 
@@ -20,7 +21,10 @@ export type SearchMcpActivityInput = Pick<
   | 'createdAt'
 >
 
-/** Stores content-free metadata from an admitted MCP request, independently of tool success. */
+/**
+ * Stores content-free metadata from an admitted MCP request, independently of tool success, and
+ * counts a person's call that was not rate limited toward their adoption.
+ */
 export async function recordOrganizationSearchMcpActivity(
   input: SearchMcpActivityInput
 ): Promise<void> {
@@ -43,6 +47,13 @@ export async function recordOrganizationSearchMcpActivity(
   } catch (error) {
     logger.warn('Failed to record organization Search MCP activity', {
       error: getErrorMessage(error),
+    })
+  }
+  if (input.userId && input.outcome !== 'rate_limited') {
+    await recordMemberActivity({
+      userId: input.userId,
+      surface: 'search_mcp',
+      scope: { kind: 'organization', organizationId: input.organizationId },
     })
   }
 }

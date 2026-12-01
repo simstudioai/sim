@@ -1444,6 +1444,17 @@ cronjobs:
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1
 
+    # Deletes organization adoption history past its retention (daily member activity after
+    # 400 days, Search MCP call metadata after 270 days).
+    cleanupActivityHistory:
+      enabled: true
+      name: cleanup-activity-history
+      schedule: "45 4 * * *"
+      path: "/api/cron/cleanup-activity-history"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+
     # Deletes workspace source blobs staged for an apply that never came (a day after last use).
     cleanupSourceStaging:
       enabled: true

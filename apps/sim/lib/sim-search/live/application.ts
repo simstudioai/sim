@@ -54,6 +54,7 @@ import { RRF_K } from '@/lib/knowledge/search/recency'
 import { matchPassage } from '@/lib/knowledge/search/snippet'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { connectorDisplayName } from '@/lib/sim-search/connectors'
 import {
   type LiveAccountSession,
@@ -1028,6 +1029,14 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         guidance,
       },
     }
+  },
+  afterSuccess({ principal, input }) {
+    if (input.surface !== 'dashboard') return
+    void recordMemberActivity({
+      userId: requirePrincipalSubjectUserId(principal),
+      surface: 'search',
+      scope: resourceScopeFromOwner(input),
+    })
   },
 })
 export const searchLiveKnowledge = instrumentSearchUseCase(

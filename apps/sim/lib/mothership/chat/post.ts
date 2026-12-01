@@ -19,6 +19,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { type AtomicClaimResult, chatSendIdempotency } from '@/lib/core/idempotency'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import type { ResourceScope } from '@/lib/core/resource-scope'
 import { listPersonalCredentials } from '@/lib/credentials/application/personal-credentials'
 import {
   isKnowledgeMemberAccessAvailable,
@@ -83,6 +84,7 @@ import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { hasAddressableId } from '@/lib/mothership/resources/types'
 import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -1309,6 +1311,16 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         })
         // Admission committed. A failure to attach this HTTP sink must leave the turn recoverable.
         sendClaim = undefined
+        const activityScope: ResourceScope =
+          branch.kind === 'organization'
+            ? { kind: 'organization', organizationId: branch.organizationId }
+            : { kind: 'workspace', workspaceId: branch.workspaceId }
+        void recordMemberActivity({
+          userId: authenticatedUserId,
+          surface:
+            branch.kind === 'organization' && body.mode === 'assistant' ? 'assistant' : 'agent',
+          scope: activityScope,
+        })
       }
       const stream = createSSEStream({
         requestPayload,
