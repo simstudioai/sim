@@ -170,6 +170,34 @@ describe('organization adoption', () => {
     ).toBe(true)
   })
 
+  it('reads a period in another time zone as the same UTC days, for counts and Search MCP alike', async () => {
+    const pacific = adoptionDays(
+      organizationId,
+      { start: new Date('2026-11-01T08:00:00Z'), end: new Date('2026-11-29T08:00:00Z') },
+      new Date('2026-12-15T00:00:00Z')
+    )
+    expect([pacific.from, pacific.to]).toEqual([days.from, days.to])
+    const late = generateId()
+    await db.insert(organizationSearchMcpInvocation).values({
+      id: late,
+      organizationId,
+      userId: ben,
+      authKind: 'personal_api_key',
+      toolName: 'search',
+      outcome: 'success',
+      durationMs: 5,
+      createdAt: new Date('2026-11-29T05:00:00Z'),
+    })
+    try {
+      const tools = await readAdoptionBreakdown(pacific, 'mcp_tool')
+      expect(tools.rows.find((row) => row.id === 'search')?.total).toBe(2)
+    } finally {
+      await db
+        .delete(organizationSearchMcpInvocation)
+        .where(eq(organizationSearchMcpInvocation.id, late))
+    }
+  })
+
   it('lists every current member, inactive ones included, most days active first', async () => {
     const page = await readAdoptionMemberPage(days, 'days', 0)
 

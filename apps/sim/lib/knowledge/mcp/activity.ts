@@ -50,7 +50,7 @@ export async function recordOrganizationSearchMcpActivity(
     })
   }
   if (input.userId && input.outcome !== 'rate_limited') {
-    await recordMemberActivity({
+    recordMemberActivity({
       userId: input.userId,
       surface: 'search_mcp',
       scope: { kind: 'organization', organizationId: input.organizationId },

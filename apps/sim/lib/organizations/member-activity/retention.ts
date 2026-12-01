@@ -5,9 +5,12 @@ import { type SQL, sql } from 'drizzle-orm'
 
 const cleanupDb = dbFor('cleanup')
 
-/** Daily counts are kept 400 days, so a year compares with the same weeks of the year before. */
-export const MEMBER_ACTIVITY_RETENTION_DAYS = 400
-export const SEARCH_MCP_INVOCATION_RETENTION_DAYS = 270
+/**
+ * Adoption history is kept 400 days, so a year compares with the same weeks of the year before.
+ * Daily counts and Search MCP call metadata share it, so no period can show Search MCP use whose
+ * breakdown has already been swept.
+ */
+export const ADOPTION_HISTORY_RETENTION_DAYS = 400
 
 const DAY_MS = 86_400_000
 const DELETE_BATCH = 5_000
@@ -41,17 +44,16 @@ async function drain(statement: SQL): Promise<{ deleted: number; finished: boole
 }
 
 /**
- * Removes adoption history past its retention: daily member activity older than
- * {@link MEMBER_ACTIVITY_RETENTION_DAYS} and Search MCP invocations older than
- * {@link SEARCH_MCP_INVOCATION_RETENTION_DAYS}. Batched by age index and time-boxed per table, so a
+ * Removes adoption history older than {@link ADOPTION_HISTORY_RETENTION_DAYS}: daily member
+ * activity and Search MCP invocations. Batched by age index and time-boxed per table, so a
  * backlog drains over several runs without one long transaction.
  */
 export async function sweepActivityHistory(now = new Date()) {
-  const dayCutoff = new Date(now.getTime() - MEMBER_ACTIVITY_RETENTION_DAYS * DAY_MS)
+  const dayCutoff = new Date(now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS)
     .toISOString()
     .slice(0, 10)
   const invocationCutoff = new Date(
-    now.getTime() - SEARCH_MCP_INVOCATION_RETENTION_DAYS * DAY_MS
+    now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS
   ).toISOString()
 
   const memberActivityDays = await drain(

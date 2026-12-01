@@ -24,36 +24,38 @@ const BREAKDOWN_MAX_ROWS = 500
 /** The longest export, in members; an organization larger than this exports its most active. */
 export const ADOPTION_EXPORT_MAX_ROWS = 10_000
 
-/** A window as the UTC calendar days the daily counts are keyed by: `[from, to)`. */
+/**
+ * A window as the UTC calendar days every adoption read is keyed by, `[from, to)`: the daily
+ * counts and the Search MCP log alike, so the two never disagree about a period's edges.
+ */
 export interface AdoptionDays {
   organizationId: string
   from: string
   to: string
   /** The exclusive day the headline 1/7/28-day counts end at: the window's end, or today. */
   asOf: string
-  /** The instant the window started, for the Search MCP log, which keeps exact times. */
-  start: Date
-  end: Date
 }
 
 function utcDay(instant: Date): string {
   return instant.toISOString().slice(0, 10)
 }
 
-/** The UTC days a window touches, ending no later than today. */
+/**
+ * The UTC days of a window: from the day its start falls on to the day its end falls on
+ * (exclusive), or through today when the window runs past now. A period in another time zone
+ * therefore keeps its day count rather than gaining a partial UTC day at either edge.
+ */
 export function adoptionDays(
   organizationId: string,
   window: { start: Date; end: Date },
   now = new Date()
 ): AdoptionDays {
-  const end = window.end < now ? window.end : now
-  /** A window that starts after today is empty, not a window that runs backwards. */
-  const asOf = utcDay(new Date(end.getTime() - 1 + DAY_MS))
-  if (window.start >= end) {
-    const today = utcDay(end)
-    return { organizationId, from: today, to: today, asOf, start: end, end }
-  }
-  return { organizationId, from: utcDay(window.start), to: asOf, asOf, start: window.start, end }
+  const runsPastNow = window.end > now
+  const to = runsPastNow ? utcDay(new Date(now.getTime() + DAY_MS)) : utcDay(window.end)
+  const from = utcDay(window.start)
+  /** A window that starts after it ends, as one entirely in the future does, is empty. */
+  if (from >= to) return { organizationId, from: to, to, asOf: to }
+  return { organizationId, from, to, asOf: to }
 }
 
 function dayBefore(day: string, days: number): string {
@@ -250,8 +252,8 @@ export async function readAdoptionBreakdown(
     FROM ${organizationSearchMcpInvocation} i
     JOIN ${member} m ON m.user_id = i.user_id AND m.organization_id = i.organization_id
     WHERE i.organization_id = ${days.organizationId}
-      AND i.created_at >= ${days.start.toISOString()}::timestamptz
-      AND i.created_at < ${days.end.toISOString()}::timestamptz
+      AND i.created_at >= (${days.from}::timestamp AT TIME ZONE 'UTC')
+      AND i.created_at < (${days.to}::timestamp AT TIME ZONE 'UTC')
     GROUP BY 1
     ORDER BY total DESC, label ASC
     LIMIT ${BREAKDOWN_MAX_ROWS + 1}`)

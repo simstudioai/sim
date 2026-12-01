@@ -1444,8 +1444,8 @@ cronjobs:
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1
 
-    # Deletes organization adoption history past its retention (daily member activity after
-    # 400 days, Search MCP call metadata after 270 days).
+    # Deletes organization adoption history past its retention (daily member activity and
+    # Search MCP call metadata after 400 days).
     cleanupActivityHistory:
       enabled: true
       name: cleanup-activity-history

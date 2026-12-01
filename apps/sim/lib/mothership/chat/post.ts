@@ -84,7 +84,7 @@ import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { hasAddressableId } from '@/lib/mothership/resources/types'
 import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context'
-import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
+import { chatTurnSurface, recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -1315,10 +1315,9 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           branch.kind === 'organization'
             ? { kind: 'organization', organizationId: branch.organizationId }
             : { kind: 'workspace', workspaceId: branch.workspaceId }
-        void recordMemberActivity({
+        recordMemberActivity({
           userId: authenticatedUserId,
-          surface:
-            branch.kind === 'organization' && body.mode === 'assistant' ? 'assistant' : 'agent',
+          surface: chatTurnSurface(branch.kind === 'organization', body.mode),
           scope: activityScope,
         })
       }

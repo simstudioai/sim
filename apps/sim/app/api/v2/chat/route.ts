@@ -50,6 +50,7 @@ import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/
 import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/explicit-abort'
 import type { OrchestratorResult, StreamEvent } from '@/lib/mothership/request/types'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
+import { recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { CAPABILITY_RULES } from '@/lib/permission-groups/capabilities'
 import {
   capabilityRefusal,
@@ -285,6 +286,8 @@ export const POST = withRouteHandler(
       }
       const chatId = resolvedChat.chatId
       reqLogger = logger.withMetadata({ chatId, messageId, simRequestId: requestId })
+      // The route admits only a person's own credential, so every turn is that person's use.
+      recordMemberActivity({ userId, surface: 'agent', scope: { kind: 'workspace', workspaceId } })
 
       /**
        * Write this turn's display copy to the conversation the route just

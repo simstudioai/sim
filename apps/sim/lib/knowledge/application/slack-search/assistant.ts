@@ -184,7 +184,7 @@ export async function runSlackSearchAssistant(
     await checkAccess()
     await persistSlackSearchQuestion(chat.id, userId, messageId, job.message.query)
     questionPersisted = true
-    void recordMemberActivity({
+    recordMemberActivity({
       userId,
       surface: 'slack',
       scope: { kind: 'organization', organizationId: installation.organizationId },
