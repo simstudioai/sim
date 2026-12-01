@@ -1,4 +1,3 @@
-import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { dbFor } from '@sim/db'
 import { pausedExecutions, resumeQueue, workflowExecutionLogs } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -59,6 +58,7 @@ import {
   type AutomaticResumeWaitingMetadata,
   normalizeAutomaticResumeWaitingReason,
   resolveAutomaticResumeAdmissionFailure,
+  resumerOf,
 } from '@/lib/workflows/executor/resume-policy'
 import { pausedRunIdOf } from '@/lib/workflows/executor/run-pause'
 import {
@@ -70,7 +70,6 @@ import type {
   BlockCompletionCallbackData,
   ChildWorkflowContext,
   ExecutionCallbacks,
-  ExecutionMetadata,
   IterationContext,
   SerializableExecutionState,
 } from '@/executor/execution/types'
@@ -291,33 +290,6 @@ function scrubbedPauseDisplay(
 
 function isResumablePausedStatus(status: string): boolean {
   return RESUMABLE_PAUSED_STATUSES.includes(status as (typeof RESUMABLE_PAUSED_STATUSES)[number])
-}
-
-/**
- * Who this resume attempt runs as for operations that act as the run's person. Once someone other
- * than that person resumed the run, their input is in its state, so that resumer stays for every
- * later segment; otherwise the point's own resumer applies, and a timer resume, which records none,
- * keeps the earlier one.
- */
-function resumerOf(
-  base: Pick<ExecutionMetadata, 'principal' | 'resumedBy'>,
-  current: unknown
-): { resumedBy?: ExecutionResumer } {
-  const earlier = base.resumedBy
-  const person = resolvePrincipalSubjectUserId(base.principal) ?? null
-  const resumedBy =
-    earlier && earlier.subjectUserId !== person
-      ? earlier
-      : isExecutionResumer(current)
-        ? current
-        : earlier
-  return resumedBy ? { resumedBy } : {}
-}
-
-function isExecutionResumer(value: unknown): value is ExecutionResumer {
-  return (
-    isRecordLike(value) && (value.subjectUserId === null || typeof value.subjectUserId === 'string')
-  )
 }
 
 function updatePausePointResumeStateSql(
@@ -1643,7 +1615,13 @@ export class PauseResumeManager {
       resumeHasPendingPauses: Object.entries(pausePoints).some(
         ([id, point]) => id !== contextId && point.resumeStatus !== 'resumed'
       ),
-      ...resumerOf(baseSnapshot.metadata, pausePoint.resumedBy),
+      ...resumerOf(
+        baseSnapshot.metadata,
+        pausePoint.resumedBy,
+        Object.entries(pausePoints)
+          .filter(([id, point]) => id !== contextId && point.resumeStatus === 'resumed')
+          .map(([, point]) => point)
+      ),
     }
 
     const resumeSnapshot = new ExecutionSnapshot(

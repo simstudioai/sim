@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_AUTOMATIC_RESUME_ADMISSION_RETRIES,
   resolveAutomaticResumeAdmissionFailure,
+  resumerOf,
 } from '@/lib/workflows/executor/resume-policy'
 
 describe('automatic resume admission policy', () => {
@@ -47,5 +48,35 @@ describe('automatic resume admission policy', () => {
       retryCount: 1,
       retryAt: null,
     })
+  })
+})
+
+describe('who a resumed run acts as', () => {
+  const base = {
+    principal: { kind: 'session', userId: 'starter' } as const,
+  }
+
+  it('keeps a member who resumed a branch that completed without pausing again', () => {
+    expect(
+      resumerOf(base, { subjectUserId: 'starter' }, [{ resumedBy: { subjectUserId: 'member' } }])
+    ).toEqual({ resumedBy: { subjectUserId: 'member' } })
+  })
+
+  it('keeps a workspace key that resumed an earlier segment over the starter resuming now', () => {
+    expect(
+      resumerOf({ ...base, resumedBy: { subjectUserId: null } }, { subjectUserId: 'starter' }, [])
+    ).toEqual({ resumedBy: { subjectUserId: null } })
+  })
+
+  it('runs as the starter when only the starter has resumed it', () => {
+    expect(
+      resumerOf(base, { subjectUserId: 'starter' }, [{ resumedBy: { subjectUserId: 'starter' } }])
+    ).toEqual({ resumedBy: { subjectUserId: 'starter' } })
+  })
+
+  it('keeps the earlier resumer for a timer resume, which records none', () => {
+    expect(
+      resumerOf({ ...base, resumedBy: { subjectUserId: 'starter' } }, undefined, [{}])
+    ).toEqual({ resumedBy: { subjectUserId: 'starter' } })
   })
 })
