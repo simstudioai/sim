@@ -2,8 +2,10 @@ import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { copilotChats, copilotMessages } from '@sim/db/schema'
 import { truncate } from '@sim/utils/string'
-import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import type { ListMyChatHistoryInput } from '@/lib/api/contracts/mothership-assistant-tools'
+import { classifyTimestampCursor, preciseTimestampText } from '@/lib/api/list-query'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -19,9 +21,9 @@ const DEFAULT_TOP_K = 50
 const QUESTION_MAX_CHARS = 2_000
 const ANSWER_EXCERPT_MAX_CHARS = 600
 
-export type ChatHistorySurface = 'assistant' | 'agent' | 'slack'
+type ChatHistorySurface = 'assistant' | 'agent' | 'slack'
 
-export interface ChatHistoryQuestion {
+interface ChatHistoryQuestion {
   /** When the question was asked, as an ISO datetime in UTC. */
   timestamp: string
   question: string
@@ -32,39 +34,32 @@ export interface ChatHistoryQuestion {
   answerExcerpt?: string
 }
 
-export interface ChatHistoryPage {
+interface ChatHistoryPage {
   questions: ChatHistoryQuestion[]
   nextCursor?: string
 }
 
-type ListMyChatHistoryUseCaseInput = ListMyChatHistoryInput & { organizationId: string }
+/** A position in the caller's questions: the stored time at full precision and the message id. */
+const cursorSchema = z.tuple([
+  z.string().refine((value) => classifyTimestampCursor(value) === 'precise'),
+  z.string().uuid(),
+])
 
-/** A position in the caller's questions: the exact stored time and message id of the last row. */
 function encodeCursor(createdAt: string, id: string): string {
   return Buffer.from(JSON.stringify([createdAt, id])).toString('base64url')
 }
 
 function decodeCursor(cursor: string): [string, string] {
   try {
-    const decoded: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
-    if (
-      Array.isArray(decoded) &&
-      decoded.length === 2 &&
-      typeof decoded[0] === 'string' &&
-      !Number.isNaN(Date.parse(`${decoded[0]}Z`)) &&
-      typeof decoded[1] === 'string' &&
-      /^[0-9a-f-]{36}$/i.test(decoded[1])
-    )
-      return [decoded[0], decoded[1]]
+    const parsed = cursorSchema.safeParse(JSON.parse(Buffer.from(cursor, 'base64url').toString()))
+    if (parsed.success) return parsed.data
   } catch {}
   throw new OrchestrationError('validation', 'cursor is not a nextCursor from this tool')
 }
 
-function resolveWindow(input: ListMyChatHistoryUseCaseInput): { from: Date; to: Date } {
+function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } {
   const from = new Date(input.startDate)
   const to = input.endDate ? new Date(input.endDate) : new Date()
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()))
-    throw new OrchestrationError('validation', 'startDate and endDate must be ISO datetimes')
   if (to <= from) throw new OrchestrationError('validation', 'endDate must be after startDate')
   if (to.getTime() - from.getTime() > MAX_WINDOW_DAYS * DAY_MS)
     throw new OrchestrationError(
@@ -93,30 +88,61 @@ function answerExcerpt(content: string | null): string | undefined {
  */
 export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
   operation: listMyChatHistoryOperation,
-  async execute({ principal, input }): Promise<ChatHistoryPage> {
+  async execute({ principal, input, context }): Promise<ChatHistoryPage> {
     const userId = requirePrincipalSubjectUserId(principal)
-    const { organizationId } = input
+    const { organizationId } = context
     const { from, to } = resolveWindow(input)
     const topK = input.topK ?? DEFAULT_TOP_K
     const after = input.cursor ? decodeCursor(input.cursor) : undefined
 
-    const workspaceIds = (await listAccessibleWorkspaceRowsForUser(userId, 'active'))
+    const workspaceIds = (
+      await listAccessibleWorkspaceRowsForUser(userId, 'active', organizationId)
+    )
       .filter(({ workspace }) => workspace.organizationId === organizationId)
       .map(({ workspace }) => workspace.id)
-    const owned: SQL | undefined = workspaceIds.length
-      ? or(
-          eq(copilotChats.organizationId, organizationId),
-          inArray(copilotChats.workspaceId, workspaceIds)
+    /** The caller's chats first: few per person, so the message read probes each chat's index. */
+    const chats = await db
+      .select({
+        id: copilotChats.id,
+        workspaceId: copilotChats.workspaceId,
+        slack: sql<boolean>`coalesce(${copilotChats.externalConversationKey} LIKE 'slack:%', false)`,
+        mode: conversationModeSelection,
+      })
+      .from(copilotChats)
+      .where(
+        and(
+          eq(copilotChats.userId, userId),
+          eq(copilotChats.type, 'mothership'),
+          workspaceIds.length
+            ? or(
+                eq(copilotChats.organizationId, organizationId),
+                inArray(copilotChats.workspaceId, workspaceIds)
+              )
+            : eq(copilotChats.organizationId, organizationId),
+          isNull(copilotChats.deletedAt),
+          sql`${copilotChats.config}->'benchmark' IS NULL`
         )
-      : eq(copilotChats.organizationId, organizationId)
+      )
+    if (!chats.length) return { questions: [] }
+    const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
+    /**
+     * The first reply to this question, never one that answers a later question in the chat. The
+     * outer row is named in full: a single-table select leaves its own columns unqualified, which
+     * inside these subqueries would resolve to the inner rows.
+     */
     const answer = input.includeAnswers
       ? sql<string | null>`(
           SELECT coalesce(a.display_content, a.content)->>'content'
           FROM ${copilotMessages} a
-          WHERE a.chat_id = ${copilotMessages.chatId} AND a.role = 'assistant'
+          WHERE a.chat_id = copilot_messages.chat_id AND a.role = 'assistant'
             AND a.deleted_at IS NULL
-            AND (a.created_at, a.id) > (${copilotMessages.createdAt}, ${copilotMessages.id})
+            AND (a.created_at, a.id) > (copilot_messages.created_at, copilot_messages.id)
+            AND NOT EXISTS (
+              SELECT 1 FROM ${copilotMessages} u
+              WHERE u.chat_id = a.chat_id AND u.role = 'user' AND u.deleted_at IS NULL
+                AND (u.created_at, u.id) > (copilot_messages.created_at, copilot_messages.id)
+                AND (u.created_at, u.id) < (a.created_at, a.id))
           ORDER BY a.created_at, a.id
           LIMIT 1)`
       : sql<null>`NULL`
@@ -125,57 +151,55 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
       .select({
         id: copilotMessages.id,
         chatId: copilotMessages.chatId,
-        createdAt: sql<string>`${copilotMessages.createdAt}::text`,
+        createdAt: preciseTimestampText(copilotMessages.createdAt),
         question: sql<string | null>`${copilotMessages.content}->>'content'`,
         answer,
-        workspaceId: copilotChats.workspaceId,
-        slack: sql<boolean>`coalesce(${copilotChats.externalConversationKey} LIKE 'slack:%', false)`,
-        mode: conversationModeSelection,
       })
       .from(copilotMessages)
-      .innerJoin(copilotChats, eq(copilotChats.id, copilotMessages.chatId))
       .where(
         and(
-          eq(copilotChats.userId, userId),
-          eq(copilotChats.type, 'mothership'),
-          owned,
-          isNull(copilotChats.deletedAt),
-          sql`${copilotChats.config}->'benchmark' IS NULL`,
+          inArray(copilotMessages.chatId, [...chatById.keys()]),
           eq(copilotMessages.role, 'user'),
           isNull(copilotMessages.deletedAt),
           sql`${copilotMessages.content}->>'origin' IS NULL`,
-          sql`${copilotMessages.createdAt} >= (${from.toISOString()}::timestamptz AT TIME ZONE 'UTC')`,
-          sql`${copilotMessages.createdAt} < (${to.toISOString()}::timestamptz AT TIME ZONE 'UTC')`,
+          gte(copilotMessages.createdAt, from),
+          lt(copilotMessages.createdAt, to),
           after
-            ? sql`(${copilotMessages.createdAt}, ${copilotMessages.id}) > (${after[0]}::timestamp, ${after[1]}::uuid)`
+            ? sql`(${copilotMessages.createdAt}, ${copilotMessages.id}) > (cast(${after[0]} as timestamp), ${after[1]}::uuid)`
             : undefined
         )
       )
       .orderBy(copilotMessages.createdAt, copilotMessages.id)
       .limit(topK + 1)
 
+    const routes = organizationRoutes(organizationId)
     const page = rows.slice(0, topK)
     const last = page[page.length - 1]
     return {
-      questions: page.map((row) => {
+      questions: page.flatMap((row) => {
+        const chat = chatById.get(row.chatId)
+        if (!chat) return []
+        const surface: ChatHistorySurface = chat.slack
+          ? 'slack'
+          : chat.workspaceId || chat.mode !== 'assistant'
+            ? 'agent'
+            : 'assistant'
+        const path = chat.workspaceId
+          ? `/workspace/${chat.workspaceId}/chat/${chat.id}`
+          : surface === 'assistant'
+            ? routes.searchChat(chat.id)
+            : routes.chat(chat.id)
         const excerpt = answerExcerpt(row.answer)
-        return {
-          timestamp: new Date(`${row.createdAt.replace(' ', 'T')}Z`).toISOString(),
-          question: truncate(row.question ?? '', QUESTION_MAX_CHARS),
-          chatId: row.chatId,
-          conversationUrl: new URL(
-            row.workspaceId
-              ? `/workspace/${row.workspaceId}/chat/${row.chatId}`
-              : organizationRoutes(organizationId).chat(row.chatId),
-            getBaseUrl()
-          ).href,
-          surface: row.slack
-            ? 'slack'
-            : row.workspaceId || row.mode !== 'assistant'
-              ? 'agent'
-              : 'assistant',
-          ...(excerpt ? { answerExcerpt: excerpt } : {}),
-        }
+        return [
+          {
+            timestamp: new Date(row.createdAt).toISOString(),
+            question: truncate(row.question ?? '', QUESTION_MAX_CHARS),
+            chatId: chat.id,
+            conversationUrl: new URL(path, getBaseUrl()).href,
+            surface,
+            ...(excerpt ? { answerExcerpt: excerpt } : {}),
+          },
+        ]
       }),
       ...(rows.length > topK && last ? { nextCursor: encodeCursor(last.createdAt, last.id) } : {}),
     }

@@ -203,7 +203,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
 
   if (context.searchPeople)
     registerSearchPeopleTool(server, { execute, principal, organizationId, request })
-  /** Only a person has a chat history; a workspace API key acts for no one. */
+  // Only a person has a chat history; a workspace API key acts for no one.
   if (resolvePrincipalSubjectUserId(principal))
     registerListMyChatHistoryTool(server, { execute, principal, organizationId })
 

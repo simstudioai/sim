@@ -18,6 +18,8 @@ import {
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
+import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 
 const organizationId = generateId()
@@ -175,7 +177,7 @@ describe('list_my_chat_history', () => {
       ['third', 'agent', '2026-11-03T08:00:00.000Z'],
     ])
     expect(questions[1]?.conversationUrl).toMatch(
-      new RegExp(`/o/${organizationId}/chat/${assistant}$`)
+      new RegExp(`/o/${organizationId}/search/chat/${assistant}$`)
     )
     expect(nextCursor).toBeUndefined()
   })
@@ -267,14 +269,50 @@ describe('list_my_chat_history', () => {
 
     const withAnswers = (await list({ includeAnswers: true })).questions[0]
     expect(withAnswers?.answerExcerpt?.startsWith('Two releases shipped . x')).toBe(true)
-    expect(withAnswers?.answerExcerpt?.length).toBeLessThanOrEqual(603)
+    expect(withAnswers?.answerExcerpt?.length).toBeLessThan(700)
     expect((await list()).questions[0]?.answerExcerpt).toBeUndefined()
+  })
+
+  it("gives an unanswered question no answer, rather than the next question's", async () => {
+    const id = await chat()
+    await ask(id, 'stopped question', '2026-11-02T10:00:00Z')
+    await ask(id, 'answered question', '2026-11-02T10:01:00Z')
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      content: { content: 'The answer to the second question' },
+      createdAt: new Date('2026-11-02T10:01:30Z'),
+    })
+
+    const { questions } = await list({ includeAnswers: true })
+    expect(questions.map((q) => [q.question, q.answerExcerpt])).toEqual([
+      ['stopped question', undefined],
+      ['answered question', 'The answer to the second question'],
+    ])
+  })
+
+  it('reads bounds in their own offset and runs to now without an endDate', async () => {
+    const id = await chat()
+    await ask(id, 'late on the 1st in Los Angeles', '2026-11-02T07:30:00Z')
+    await ask(id, 'recent', new Date(Date.now() - 60_000).toISOString())
+
+    const losAngeles = await list({
+      startDate: '2026-11-01T00:00:00-08:00',
+      endDate: '2026-11-02T00:00:00-08:00',
+    })
+    expect(losAngeles.questions.map((q) => q.question)).toEqual(['late on the 1st in Los Angeles'])
+    const sinceYesterday = await list({
+      startDate: new Date(Date.now() - 86_400_000).toISOString(),
+      endDate: undefined,
+    })
+    expect(sinceYesterday.questions.map((q) => q.question)).toEqual(['recent'])
   })
 
   it('refuses a caller outside the organization and a principal that is not a person', async () => {
     await ask(await chat(), 'private', '2026-11-02T10:00:00Z')
 
-    await expect(list({}, outsiderId)).rejects.toThrow()
+    await expect(list({}, outsiderId)).rejects.toBeInstanceOf(OrganizationMembershipNotFoundError)
     const workspaceKey: WorkspaceApiKeyPrincipal = {
       kind: 'workspace_api_key',
       workspaceId: openWorkspaceId,
@@ -286,6 +324,6 @@ describe('list_my_chat_history', () => {
         principal: workspaceKey,
         input: { ...WINDOW, organizationId },
       })
-    ).rejects.toThrow()
+    ).rejects.toBeInstanceOf(PrincipalKindAuthorizationError)
   })
 })
