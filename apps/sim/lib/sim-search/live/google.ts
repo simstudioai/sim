@@ -893,9 +893,12 @@ export async function calendarActivity(
   events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
   /**
    * Whole slices can hold more meetings than a page needs: keep the newest `limit`, plus any
-   * sharing the last kept start, and resume below them.
+   * sharing the last kept start, and resume below them. Meetings at the inclusive end may be ones
+   * an earlier page returned, so they never count toward the limit.
    */
-  const lastKept = events[input.limit - 1]
+  const lastKept = events.filter((event) => Date.parse(event.at) < Date.parse(input.end))[
+    input.limit - 1
+  ]
   const kept = lastKept
     ? events.filter((event) => Date.parse(event.at) >= Date.parse(lastKept.at))
     : events

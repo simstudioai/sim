@@ -164,6 +164,28 @@ describe('Calendar activity paging', () => {
     expect(stream?.events.map((event) => event.document.id)).toEqual(['third', 'second'])
     expect(stream).toMatchObject({ more: true, scannedTo: '2026-11-04T15:00:00.000Z' })
   })
+
+  it('reads past meetings at the bound an earlier page may have returned', async () => {
+    const meeting = (id: string, day: number) => ({
+      id,
+      summary: id,
+      start: { dateTime: `2026-11-0${day}T15:00:00Z` },
+      end: { dateTime: `2026-11-0${day}T16:00:00Z` },
+      organizer: { self: true },
+      attendees: [{ email: 'ann@x.com' }],
+    })
+    const api = client((path) =>
+      path === '/calendar/v3/calendars/primary/events'
+        ? { items: [meeting('older', 2), meeting('tied-a', 6), meeting('tied-b', 6)] }
+        : undefined
+    )
+    const [stream] = (
+      await calendarActivity(api, { ...WINDOW, end: '2026-11-06T15:00:00.000Z', limit: 2 })
+    ).streams
+    expect(stream?.events.map((event) => event.document.id)).toEqual(
+      expect.arrayContaining(['tied-a', 'tied-b', 'older'])
+    )
+  })
 })
 
 describe('Atlassian activity', () => {
