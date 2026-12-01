@@ -1,9 +1,12 @@
+import { searchPeopleInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import type {
   OrganizationSearchPeopleParams,
   OrganizationToolResponse,
 } from '@/tools/organization/types'
 import { organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
+
+const peopleFields = searchPeopleInputSchema.shape
 
 /** Looks people up in the organization's directory, as the Search MCP `search_people` tool does. */
 export const organizationSearchPeopleTool: InternalToolConfig<
@@ -13,7 +16,7 @@ export const organizationSearchPeopleTool: InternalToolConfig<
   id: 'organization_search_people',
   name: 'Organization Search People',
   description:
-    'Look up people in this organization’s directory by name, email, title, department, or location, as the person running the workflow, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports.',
+    'Look up people in this organization’s directory by name, email, title, department, or location, as the person running the workflow, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use Organization Search for customers, vendors, and other outside contacts. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   version: '1.0.0',
   effect: 'read',
 
@@ -22,57 +25,55 @@ export const organizationSearchPeopleTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        'Up to 8 words from a name, email, title, department, or location; a person matches when every word appears in one of them.',
+      description: peopleFields.query.description,
     },
     name: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only people whose name contains this text.',
+      description: peopleFields.name.description,
     },
     email: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only the person with this exact email address.',
+      description: peopleFields.email.description,
     },
     title: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only people whose title contains this text.',
+      description: peopleFields.title.description,
     },
     department: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only people whose department contains this text.',
+      description: peopleFields.department.description,
     },
     location: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only people whose location contains this text.',
+      description: peopleFields.location.description,
     },
     managerPersonId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only the direct reports of this personId.',
+      description: peopleFields.managerPersonId.description,
     },
     personId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        'A personId from an earlier result, to show that person with their managers and direct reports. Used instead of query.',
+      description: peopleFields.personId.description,
     },
     cursor: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'nextCursor from the previous page of the same query.',
+      description: peopleFields.cursor.description,
     },
   },
 

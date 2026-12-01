@@ -16,7 +16,6 @@ import {
   internalToolIdentityFaultStatus,
 } from '@/lib/internal/tool-operations/identity-faults'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
-import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
@@ -48,8 +47,7 @@ function failureResponse(toolId: string, error: unknown): Response {
 
 /**
  * Runs an Organization Search block tool as the workflow run's person, through the same use cases
- * as the Search MCP tool of the same name, in an organization that has Search. A run without a
- * person fails before any read.
+ * as the Search MCP tool of the same name. A run without a person fails before any read.
  */
 export const executeOrganizationSearchTool: InternalToolOperationHandler = async (request) => {
   const { toolId, signal } = request
@@ -71,8 +69,6 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     signal?.throwIfAborted()
     const raw = isPlainRecord(request.input) ? request.input : {}
     const { [RESOLVED_SECRET_PROVENANCE_FIELD]: _provenance, ...input } = raw
-    await requireOrganizationSearchAvailable(principal.organizationId)
-    signal?.throwIfAborted()
     return await handler({
       principal,
       input,

@@ -1,6 +1,13 @@
+import {
+  searchWorkspaceInputFieldsSchema,
+  workspaceSearchFiltersSchema,
+} from '@/lib/api/contracts/mothership-assistant-tools'
 import type { OrganizationSearchParams, OrganizationToolResponse } from '@/tools/organization/types'
 import { documentIdList, organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
+
+const searchFields = searchWorkspaceInputFieldsSchema.shape
+const filters = workspaceSearchFiltersSchema.shape
 
 /** Searches the organization's sources as the run's person, as the Search MCP `search` tool does. */
 export const organizationSearchTool: InternalToolConfig<
@@ -10,7 +17,7 @@ export const organizationSearchTool: InternalToolConfig<
   id: 'organization_search',
   name: 'Organization Search',
   description:
-    'Search the organization’s connected sources through their live APIs, as the person running the workflow and within the admin’s source settings. Results carry a passage around their match; use Read Document with a returned documentId for more, and cite citationUrl.',
+    'Search the organization’s connected sources through their live APIs, as the person running the workflow and within the admin’s source settings. Results carry a passage around their match. Inspect live.accounts for provider status and continuation cursors (a true flag on an account, such as moreBelow, means the live.notes sentence under that key applies to it), and live.guidance for query syntax. Results are candidates, not proof of complete coverage. When a passage does not answer the question, use Read Document with the exact returned documentId, and cite citationUrl. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   version: '1.0.0',
   effect: 'read',
 
@@ -19,44 +26,43 @@ export const organizationSearchTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        'Search terms. May be empty for a listing bounded by startDate/endDate or sorted newest or oldest.',
+      description: searchFields.query.description,
     },
     source: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only this source, such as slack, jira, confluence, google_drive or gitlab.',
+      description: filters.source.description,
     },
     startDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Inclusive lower date bound, an ISO datetime with its timezone offset.',
+      description: filters.startDate.description,
     },
     endDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Exclusive upper date bound, an ISO datetime with its timezone offset.',
+      description: filters.endDate.description,
     },
     modifiedAfter: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only documents modified after this ISO datetime.',
+      description: filters.modifiedAfter.description,
     },
     modifiedBefore: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only documents modified before this ISO datetime.',
+      description: filters.modifiedBefore.description,
     },
     documentIds: {
       type: 'array',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only these documents, by the documentId a search returned (up to 20).',
+      description: filters.documentIds.description,
       items: { type: 'string' },
       minItems: 1,
       maxItems: 20,
@@ -65,28 +71,26 @@ export const organizationSearchTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'relevance (default), newest, or oldest.',
+      description: filters.sortBy.description,
     },
     involving: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        'Only items this person acted on: "me" (the person running the workflow) or a colleague’s email address.',
+      description: searchFields.involving.description,
     },
     nativeQueries: {
       type: 'array',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        'Queries in a provider’s own language ({ provider, query, accountId?, kind?, cursor? }), written from the live.guidance a search returns. To read an account’s next page, repeat the query its live.accounts entry names by queryIndex, with that entry’s nextCursor as cursor.',
+      description: searchFields.nativeQueries.description,
       items: { type: 'object' },
     },
     topK: {
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum results, from 1 to 50.',
+      description: searchFields.topK.description,
     },
   },
 

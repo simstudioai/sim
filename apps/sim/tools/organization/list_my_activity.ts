@@ -13,7 +13,7 @@ export const organizationListMyActivityTool: InternalToolConfig<
   id: 'organization_list_my_activity',
   name: 'Organization List My Activity',
   description:
-    'List what the person running the workflow did across their connected sources in a date window, newest first: Slack messages and Gmail mail they sent or replied to, Google Calendar meetings they attended, Jira issues they created or are assigned, and Confluence pages they created or edited and comments they wrote. Defaults to the last 7 days; the window spans at most 92 days. When truncated is true, pass nextCursor as cursor with the same other arguments for the next page. sources reports each source, including the ones the person has not connected.',
+    'List what the person running the workflow did across their connected sources in a date window, newest first: Slack messages and Gmail mail they sent or replied to, Google Calendar meetings they attended, Jira issues they created or are assigned, and Confluence pages they created or edited and comments they wrote. Defaults to the last 7 days; the window spans at most 92 days. When truncated is true, pass nextCursor as cursor with the same other arguments for the next page. sources reports each source, including the ones the person has not connected. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   version: '1.0.0',
   effect: 'read',
 

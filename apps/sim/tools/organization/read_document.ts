@@ -1,9 +1,12 @@
+import { readLiveDocumentMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type {
   OrganizationReadDocumentParams,
   OrganizationToolResponse,
 } from '@/tools/organization/types'
 import { documentIdList, organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
+
+const readFields = readLiveDocumentMcpSchema.shape
 
 /** Reads documents a search returned, as the run's person, as the Search MCP `read_document` tool does. */
 export const organizationReadDocumentTool: InternalToolConfig<
@@ -13,7 +16,7 @@ export const organizationReadDocumentTool: InternalToolConfig<
   id: 'organization_read_document',
   name: 'Organization Read Document',
   description:
-    'Read live documents by the documentId Organization Search returned, or by a link to the item in its source, as the person running the workflow. Access is checked again on every read. When hasMore is true, pass next.startChunkIndex and next.startOffset with the same documentId to continue.',
+    'Read live documents by the documentId Organization Search returned, or by a link to the item in its source, as the person running the workflow. Access and the admin’s source settings are checked again on every read. When a document’s hasMore is true, pass its next.startChunkIndex and next.startOffset with the same documentId to continue. Cite citationUrl. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   version: '1.0.0',
   effect: 'read',
 
@@ -22,13 +25,13 @@ export const organizationReadDocumentTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'A documentId returned by search, or a link to the document in its source.',
+      description: readFields.documentId.unwrap().description,
     },
     documentIds: {
       type: 'array',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Up to 10 document IDs or links to read together. Use instead of documentId.',
+      description: readFields.documentIds.description,
       items: { type: 'string' },
       minItems: 1,
       maxItems: 10,
@@ -37,13 +40,13 @@ export const organizationReadDocumentTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'next.startChunkIndex from a prior read, to continue it.',
+      description: readFields.startChunkIndex.description,
     },
     startOffset: {
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'next.startOffset from a prior read, to continue it.',
+      description: readFields.startOffset.description,
     },
   },
 

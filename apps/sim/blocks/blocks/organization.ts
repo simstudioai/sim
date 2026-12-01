@@ -1,4 +1,9 @@
 import { OrganizationSearchIcon } from '@/components/icons'
+import {
+  ORGANIZATION_SEARCH_OPERATIONS,
+  ORGANIZATION_SEARCH_TOOL_IDS,
+  organizationSearchToolId,
+} from '@/lib/internal/organization-search/tool-ids'
 import type { BlockConfig } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
@@ -7,16 +12,7 @@ import {
   parseOptionalNumberInput,
 } from '@/blocks/utils'
 
-/** Operations, keyed by the Search MCP tool they run; each runs the tool `organization_<id>`. */
-const OPERATIONS = [
-  { label: 'Search', id: 'search' },
-  { label: 'Read Document', id: 'read_document' },
-  { label: 'Search People', id: 'search_people' },
-  { label: 'List My Chat History', id: 'list_my_chat_history' },
-  { label: 'List My Activity', id: 'list_my_activity' },
-] as const
-
-const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id))
+const OPERATION_IDS = new Set<string>(ORGANIZATION_SEARCH_OPERATIONS.map(({ id }) => id))
 
 /** Organization Search: the Search MCP tools as one workflow block, run as the run's person. */
 export const OrganizationBlock: BlockConfig = {
@@ -25,12 +21,13 @@ export const OrganizationBlock: BlockConfig = {
   description:
     'Search your organization’s sources, people directory, and your own chat history and activity',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
   - List My Activity covers only the run's person's own activity; use Search to find what anyone else did.
-  - Runs started by a schedule, a webhook, or a workspace API key have no person to search as, and fail.
+  - Runs started by a schedule, a webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it.
+  - Results are returned to the workflow and appear in its run logs, which other workspace members can read. Pass on only what the workflow needs.
   `,
   bgColor: '#2563EB',
   icon: OrganizationSearchIcon,
@@ -60,7 +57,7 @@ export const OrganizationBlock: BlockConfig = {
       id: 'operation',
       title: 'Operation',
       type: 'dropdown',
-      options: [...OPERATIONS],
+      options: [...ORGANIZATION_SEARCH_OPERATIONS],
       value: () => 'search',
     },
     {
@@ -297,9 +294,9 @@ export const OrganizationBlock: BlockConfig = {
     },
   ],
   tools: {
-    access: OPERATIONS.map((operation) => `organization_${operation.id}`),
+    access: [...ORGANIZATION_SEARCH_TOOL_IDS],
     config: {
-      tool: (params) => `organization_${params.operation || 'search'}`,
+      tool: (params) => organizationSearchToolId(params.operation || 'search'),
       params: (params, context) => {
         const operation = mapperOperation(params, context) || 'search'
         if (!OPERATION_IDS.has(operation))

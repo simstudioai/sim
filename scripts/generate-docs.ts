@@ -184,6 +184,7 @@ const NATIVE_RESOURCE_BLOCK_TYPES = new Set([
   'enrichment',
   'logs',
   'deployments',
+  'organization',
 ])
 
 /** Trigger doc pages that are hand-written and must never be overwritten. */
