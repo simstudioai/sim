@@ -14,7 +14,8 @@ import { GET } from '@/app/api/cron/people-directory-sync/route'
 
 function sweep() {
   return GET(
-    createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/cron/people-directory-sync')
+    createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/cron/people-directory-sync'),
+    undefined
   )
 }
 
