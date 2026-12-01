@@ -2,6 +2,7 @@ import { type Command, Option } from 'commander'
 import type { CommandSpec } from '../contract/types'
 import type { V2OperationName } from '../generated/v2-api'
 import {
+  bothSpellingsRefusal,
   cursorSlot,
   type FieldSpec,
   flagNameFor,
@@ -258,7 +259,6 @@ function addFieldOption(
       : ''
   }${literalNull ? literalNullHint(documented, name) : ''}`
 
-  const hiddenNames = otherSpellings(flag).map(({ name }) => name)
   const option = new Option(`${short}--${name} ${placeholder}`, describe)
   if (choices && !takesList) option.choices([...choices])
   if (descriptor.default !== undefined && field !== 'limit') {
@@ -271,29 +271,40 @@ function addFieldOption(
   if (descriptor.required && !flag.trailing) option.makeOptionMandatory()
   command.addOption(option)
 
-  for (const previous of hiddenNames) {
+  for (const { name: previous, renamed } of otherSpellings(flag)) {
     const hidden = new Option(`--${previous} ${placeholder}`).hideHelp()
     if (choices && !takesList) hidden.choices([...choices])
     command.addOption(hidden)
-    copyOntoCurrentSpelling(command, hidden, option)
+    copyOntoCurrentSpelling(command, hidden, option, renamed)
   }
 }
 
 /**
  * Copies a value typed under another spelling onto the documented flag as it is parsed, so the
  * documented flag is the one commander's mandatory check, help, the command inventory and any
- * action read. The copy is marked `implied`, so `foldOtherSpellings` tells it from a value typed
- * under the documented flag: it still warns about a former name and refuses both spellings at once.
+ * action read. The copy is marked `implied`, so `foldOtherSpellings` can still warn about a former
+ * name. Both spellings at once are refused here, as they are parsed in either order, so no hook or
+ * action (a workflow name resolved to its id) runs on a command line that names the flag twice.
  */
-function copyOntoCurrentSpelling(command: Command, other: Option, current: Option): void {
+function copyOntoCurrentSpelling(
+  command: Command,
+  other: Option,
+  current: Option,
+  renamed: boolean
+): void {
+  const refuseBoth = () =>
+    command.error(bothSpellingsRefusal(other.name(), renamed, current.name()))
   command.on(`option:${other.name()}`, () => {
     const target = current.attributeName()
-    if (command.getOptionValueSource(target) === 'cli') return
+    if (command.getOptionValueSource(target) === 'cli') refuseBoth()
     command.setOptionValueWithSource(
       target,
       command.getOptionValue(other.attributeName()),
       OTHER_SPELLING_SOURCE
     )
+  })
+  command.on(`option:${current.name()}`, () => {
+    if (command.getOptionValueSource(other.attributeName()) === 'cli') refuseBoth()
   })
 }
 

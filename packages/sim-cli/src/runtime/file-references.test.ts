@@ -214,6 +214,21 @@ describe('one --workflow flag across commands', () => {
     expect(result.requests).toEqual([])
   })
 
+  it.each([
+    [['--workflow-id', 'Nightly sync', '--workflow', 'Nightly sync']],
+    [['--workflow', 'Nightly sync', '--workflow-id', 'Nightly sync']],
+  ])(
+    'refuses both spellings on workflows source catalog before resolving a name (%j)',
+    async (flags) => {
+      const result = await invoke(['workflows', 'source', 'catalog', ...flags])
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain(
+        '--workflow-id is the former name of --workflow; pass one, not both'
+      )
+      expect(result.requests).toEqual([])
+    }
+  )
+
   it('still requires a workflow on workflow-mcp-servers tools create, by either spelling', async () => {
     const result = await invoke(['workflow-mcp-servers', 'tools', 'create', 'srv_a'])
     expect(result.exitCode).toBe(1)

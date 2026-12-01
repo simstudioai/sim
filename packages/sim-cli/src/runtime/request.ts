@@ -167,6 +167,11 @@ export function otherSpellings(flag: FlagSpec): { name: string; renamed: boolean
   ]
 }
 
+/** The refusal when a flag is given under its documented name and another spelling at once. */
+export function bothSpellingsRefusal(other: string, renamed: boolean, current: string): string {
+  return `--${other} is ${renamed ? 'the former name' : 'another spelling'} of --${current}; pass one, not both`
+}
+
 /** The list field whose values may also follow the command as arguments, if any. */
 export function trailingListField(commandSpec: CommandSpec): string | undefined {
   return Object.entries(commandSpec.flags ?? {}).find(([, flag]) => flag.trailing)?.[0]

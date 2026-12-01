@@ -18,6 +18,7 @@ import { DEFAULT_PAGE_SIZE, defaultListLimit, OTHER_SPELLING_SOURCE } from './op
 import { renameWarningOptions, warnRenamedFlag } from './renamed'
 import {
   type BuiltRequest,
+  bothSpellingsRefusal,
   buildRequest,
   cursorSlot,
   flagNameFor,
@@ -422,10 +423,7 @@ function foldOtherSpellings(
       const supplied = flags[camel(name)]
       if (supplied === undefined) continue
       if (taken) {
-        throw new SimApiError(
-          `--${name} is ${renamed ? 'the former name' : 'another spelling'} of --${current}; pass one, not both`,
-          0
-        )
+        throw new SimApiError(bothSpellingsRefusal(name, renamed, current), 0)
       }
       if (renamed) warnRenamedFlag(host, name, current)
       if (!copied) flags[camel(current)] = supplied
