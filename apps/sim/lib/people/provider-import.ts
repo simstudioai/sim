@@ -2,6 +2,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { PEOPLE_IMPORT_MAX_ROWS, type PeopleImportBody } from '@/lib/api/contracts/people'
+import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
 import {
@@ -9,7 +10,7 @@ import {
   MAX_NEXT_LINK_LENGTH,
   readDirectoryResponse,
 } from '@/lib/people/sync/provider-request'
-import type { DirectoryPerson } from '@/lib/people/sync/types'
+import type { DirectoryFieldIssue, DirectoryPerson } from '@/lib/people/sync/types'
 import {
   DIRECTORY_TEXT_MAX_LENGTH,
   directoryTimeZone,
@@ -24,6 +25,11 @@ const MAX_IMPORT_PROFILE_BYTES = 32 * 1024 * 1024
 const IMPORT_TIMEOUT_MS = 60_000
 const optionalText = z.string().trim().max(DIRECTORY_TEXT_MAX_LENGTH).nullish()
 const id = z.string().min(1).max(512)
+/** Marks a value the page kept but the reader must clear and report, so one account can't fail its page. */
+const CLEARED = Symbol('cleared')
+const clearable = <T extends z.ZodType>(schema: T) =>
+  z.union([schema, z.unknown().transform((): typeof CLEARED => CLEARED)])
+const clearableText = clearable(optionalText)
 const oktaPage = z
   .array(
     z.object({
@@ -33,14 +39,14 @@ const oktaPage = z
         displayName: optionalText.catch(null),
         firstName: optionalText.catch(null),
         lastName: optionalText.catch(null),
-        email: optionalText,
-        login: optionalText,
-        title: optionalText,
-        department: optionalText,
-        city: optionalText,
-        state: optionalText,
-        countryCode: optionalText,
-        managerId: optionalText,
+        email: clearableText,
+        login: optionalText.catch(null),
+        title: clearableText,
+        department: clearableText,
+        city: clearableText,
+        state: clearableText,
+        countryCode: clearableText,
+        managerId: clearableText,
         timezone: optionalText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
         startDate: optionalText.catch(null),
@@ -56,18 +62,38 @@ const entraPage = z.object({
         id,
         accountEnabled: z.boolean(),
         displayName: optionalText.catch(null),
-        mail: optionalText,
-        userPrincipalName: optionalText,
-        jobTitle: optionalText,
-        department: optionalText,
-        officeLocation: optionalText,
+        mail: clearableText,
+        userPrincipalName: optionalText.catch(null),
+        jobTitle: clearableText,
+        department: clearableText,
+        officeLocation: clearableText,
         employeeHireDate: optionalText.catch(null),
-        manager: z.object({ id }).nullish(),
+        manager: clearable(z.object({ id }).nullish()),
       })
     )
     .max(PAGE_SIZE),
   '@odata.nextLink': z.string().min(1).max(MAX_NEXT_LINK_LENGTH).optional(),
 })
+
+/**
+ * The address an account is keyed by: its email, or its login when it has none. An unreadable
+ * email is not replaced by the login; it stays empty, so publication treats it as invalid.
+ */
+function accountEmail(email: string | null | undefined | typeof CLEARED, login?: string | null) {
+  return email === CLEARED ? '' : normalizeEmail(email || login || '')
+}
+
+/** Reads one account's clearable fields, recording each field the source returned unusable once. */
+function fieldReader() {
+  const issues: DirectoryFieldIssue[] = []
+  const read = <T>(value: T | typeof CLEARED, field: DirectoryIssueField): T | null => {
+    if (value !== CLEARED) return value
+    if (!issues.some((issue) => issue.field === field))
+      issues.push({ kind: 'field_cleared', field })
+    return null
+  }
+  return { issues, read }
+}
 
 type DirectoryAccess =
   | { source: 'okta'; domain: string; token: string }
@@ -134,17 +160,23 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
       )
     const profiles: DirectoryPerson[] = page.data.value
       .filter((person) => person.accountEnabled)
-      .map((person) => ({
-        externalId: person.id,
-        name: person.displayName || person.mail || person.userPrincipalName || person.id,
-        email: normalizeEmail(person.mail || person.userPrincipalName || ''),
-        title: person.jobTitle || null,
-        department: person.department || null,
-        location: person.officeLocation || null,
-        startDate: parseStartDate(person.employeeHireDate),
-        timezone: null,
-        managerExternalId: person.manager?.id ?? null,
-      }))
+      .map((person) => {
+        const { issues, read } = fieldReader()
+        const mail = person.mail === CLEARED ? null : person.mail
+        return {
+          externalId: person.id,
+          name: person.displayName || mail || person.userPrincipalName || person.id,
+          email: accountEmail(person.mail, person.userPrincipalName),
+          login: person.userPrincipalName || null,
+          title: read(person.jobTitle, 'title') || null,
+          department: read(person.department, 'department') || null,
+          location: read(person.officeLocation, 'location') || null,
+          startDate: parseStartDate(person.employeeHireDate),
+          timezone: null,
+          managerExternalId: read(person.manager, 'manager')?.id ?? null,
+          issues,
+        }
+      })
     return { profiles, next: page.data['@odata.nextLink'] }
   }
   const page = oktaPage.safeParse(data)
@@ -152,23 +184,33 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
     throw new OrchestrationError('validation', 'Okta returned an incomplete directory page.')
   const profiles: DirectoryPerson[] = page.data
     .filter((person) => person.status === 'ACTIVE')
-    .map(({ id, profile }) => ({
-      externalId: id,
-      name:
-        profile.displayName ||
-        [profile.firstName, profile.lastName].filter(Boolean).join(' ') ||
-        profile.email ||
-        profile.login ||
-        id,
-      email: normalizeEmail(profile.email || profile.login || ''),
-      title: profile.title || null,
-      department: profile.department || null,
-      location:
-        [profile.city, profile.state, profile.countryCode].filter(Boolean).join(', ') || null,
-      startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
-      timezone: directoryTimeZone(profile.timezone),
-      managerExternalId: profile.managerId || null,
-    }))
+    .map(({ id, profile }) => {
+      const { issues, read } = fieldReader()
+      const place = [profile.city, profile.state, profile.countryCode].map((part) =>
+        read(part, 'location')
+      )
+      const email = profile.email === CLEARED ? null : profile.email
+      return {
+        externalId: id,
+        name:
+          profile.displayName ||
+          [profile.firstName, profile.lastName].filter(Boolean).join(' ') ||
+          email ||
+          profile.login ||
+          id,
+        email: accountEmail(profile.email, profile.login),
+        login: profile.login || null,
+        title: read(profile.title, 'title') || null,
+        department: read(profile.department, 'department') || null,
+        location: issues.some((issue) => issue.field === 'location')
+          ? null
+          : place.filter(Boolean).join(', ') || null,
+        startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
+        timezone: directoryTimeZone(profile.timezone),
+        managerExternalId: read(profile.managerId, 'manager') || null,
+        issues,
+      }
+    })
   return { profiles, next: oktaNextLink(link) }
 }
 
@@ -188,7 +230,12 @@ export function externalDirectoryUsers(input: DirectoryAccess, appOnly = false) 
       const next = page.next ? checkedDirectoryNextLink(page.next, endpoint).href : null
       if (next === url.href)
         throw new OrchestrationError('validation', 'The directory repeated its pagination link.')
-      if (appOnly) for (const person of page.profiles) person.managerExternalId = null
+      // App-only reads take reporting lines from each manager's direct reports instead.
+      if (appOnly)
+        for (const person of page.profiles) {
+          person.managerExternalId = null
+          person.issues = person.issues.filter((issue) => issue.field !== 'manager')
+        }
       return { people: page.profiles, next }
     },
   }

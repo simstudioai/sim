@@ -142,6 +142,30 @@ describe('directory imports', () => {
     }
   )
 
+  it('imports the rest of an Okta page when a title is too long or an email is missing or unreadable', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'okta-long',
+          status: 'ACTIVE',
+          profile: { email: 'long@example.test', title: 'x'.repeat(2100), department: 'Ops' },
+        },
+        { id: 'okta-no-email', status: 'ACTIVE', profile: { firstName: 'Nobody' } },
+        {
+          id: 'okta-unreadable-email',
+          status: 'ACTIVE',
+          profile: { email: `${'x'.repeat(2100)}@example.test`, login: 'login@example.test' },
+        },
+      ])
+    )
+    const { rows } = await readProviderProfiles(okta)
+    expect(rows).toEqual([
+      { email: '' },
+      { email: '' },
+      { email: 'long@example.test', department: 'Ops' },
+    ])
+  })
+
   it('falls back to the Okta hire date when the start date attribute is not a date', async () => {
     fetchPage.mockResolvedValueOnce(
       jsonResponse([

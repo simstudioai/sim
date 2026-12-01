@@ -2439,7 +2439,11 @@ export const peopleDirectoryEntry = pgTable(
   ]
 )
 
-/** A private working generation. Only a complete generation may replace the public People entries. */
+/**
+ * A private working generation. Only a complete generation may replace the public People entries.
+ * An account the source returned unusable keeps a row with its `issue`, so publication can skip it
+ * or keep its last published version instead of failing the whole run.
+ */
 export const peopleDirectoryStage = pgTable(
   'people_directory_stage',
   {
@@ -2449,7 +2453,17 @@ export const peopleDirectoryStage = pgTable(
     runId: text('run_id').notNull(),
     externalId: text('external_id').notNull(),
     proposedId: text('proposed_id').notNull(),
-    email: text('email').notNull(),
+    /** Normalized; null only when the source gave no usable address (`issue` is then set). */
+    email: text('email'),
+    /** The source's sign-in name, which decides which account keeps an email two accounts share. */
+    login: text('login'),
+    /**
+     * `invalid_email` cannot be published as read; `field_cleared` is published without the
+     * fields in `issueField`; publication marks accounts that share an email `duplicate_email`.
+     */
+    issue: text('issue').$type<'invalid_email' | 'field_cleared' | 'duplicate_email'>(),
+    /** Comma-separated fields a `field_cleared` row lost: title, department, location, manager. */
+    issueField: text('issue_field'),
     name: text('name').notNull(),
     title: text('title'),
     department: text('department'),
@@ -2462,7 +2476,7 @@ export const peopleDirectoryStage = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.organizationId, table.runId, table.externalId] }),
-    uniqueIndex('people_directory_stage_email_idx').on(
+    index('people_directory_stage_run_email_idx').on(
       table.organizationId,
       table.runId,
       table.email
@@ -2470,7 +2484,42 @@ export const peopleDirectoryStage = pgTable(
     index('people_directory_stage_pending_idx')
       .on(table.organizationId, table.runId, table.externalId)
       .where(sql`NOT ${table.reportsComplete}`),
+    check(
+      'people_directory_stage_email_check',
+      sql`${table.email} IS NOT NULL OR ${table.issue} IS NOT NULL`
+    ),
   ]
+)
+
+/**
+ * Accounts the last published directory generation could not take as the source gave them, and
+ * what publication did instead. Each publish replaces the organization's rows; `since` is the
+ * first publish that saw the account with this kind of issue and carries forward while it stays.
+ */
+export const peopleDirectoryIssue = pgTable(
+  'people_directory_issue',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    kind: text('kind')
+      .$type<'duplicate_email' | 'invalid_email' | 'field_cleared' | 'manager_cleared'>()
+      .notNull(),
+    /** The address as the source gave it, which for `invalid_email` may be missing or malformed. */
+    email: text('email'),
+    login: text('login'),
+    name: text('name').notNull(),
+    title: text('title'),
+    /** Comma-separated fields a `field_cleared` account lost. */
+    field: text('field'),
+    /** How a shared email was settled; null for every other kind. */
+    resolution: text('resolution').$type<'auto' | 'needs_review'>(),
+    /** The chart still shows this account's last published details. */
+    keptPrevious: boolean('kept_previous').notNull().default(false),
+    since: timestamp('since').notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.externalId, table.kind] })]
 )
 
 /**

@@ -31,6 +31,10 @@ export const peopleSyncConfigSchema = z.discriminatedUnion('source', [
 ])
 export type PeopleSyncConfig = z.infer<typeof peopleSyncConfigSchema>
 
+/** Directory fields a sync clears, instead of failing, when the source returns them too long or as the wrong type. */
+export const directoryIssueFieldSchema = z.enum(['title', 'department', 'location', 'manager'])
+export type DirectoryIssueField = z.infer<typeof directoryIssueFieldSchema>
+
 const status = z.object({
   source: z.enum(['okta', 'entra', 'scim']),
   state: z.enum(['scheduled', 'syncing', 'failed', 'queued', 'paused']),
@@ -50,8 +54,43 @@ const status = z.object({
     .nullable(),
   retryAt: z.iso.datetime().nullable(),
   retryBlocked: z.boolean(),
+  /** People the chart shows from this directory. */
+  peopleCount: z.number().int().nonnegative(),
+  /** What the last publish could not take as the source gave it. */
+  issueCounts: z.object({
+    /** Shared emails no account's login settles. */
+    needsReview: z.number().int().nonnegative(),
+    /** Unreadable accounts the chart still shows with their last published details. */
+    kept: z.number().int().nonnegative(),
+    /** Unreadable accounts left out of the chart. */
+    skipped: z.number().int().nonnegative(),
+    /** Accounts published without a field or a manager link. */
+    changed: z.number().int().nonnegative(),
+  }),
 })
 export type PeopleSyncStatus = z.infer<typeof status>
+
+/** One account the last publish skipped, kept or changed, and why. */
+const syncIssue = z.object({
+  kind: z.enum(['duplicate_email', 'invalid_email', 'field_cleared', 'manager_cleared']),
+  externalId: z.string(),
+  /** The address as the source gave it; missing or malformed for `invalid_email`. */
+  email: z.string().nullable(),
+  login: z.string().nullable(),
+  name: z.string(),
+  title: z.string().nullable(),
+  /** Fields a `field_cleared` account lost. */
+  fields: z.array(directoryIssueFieldSchema),
+  /** How a shared email was settled; null for every other kind. */
+  resolution: z.enum(['auto', 'needs_review']).nullable(),
+  /** The chart still shows this account's last published details. */
+  keptPrevious: z.boolean(),
+  /** The first publish that recorded this issue for the account. */
+  since: z.iso.datetime(),
+  /** For a shared email settled automatically, the account the chart shows with it. */
+  chosenName: z.string().nullable(),
+})
+export type PeopleSyncIssue = z.infer<typeof syncIssue>
 
 export const getPeopleSyncContract = defineRouteContract({
   method: 'GET',
@@ -71,6 +110,20 @@ export const runPeopleSyncContract = defineRouteContract({
   path: '/api/organizations/[id]/people/sync/run',
   params,
   response: { mode: 'json', schema: z.object({ sync: status }) },
+})
+/**
+ * Shared emails awaiting review, then automatically settled ones, kept, skipped and changed
+ * accounts, each section by email.
+ */
+export const listPeopleSyncIssuesContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/people/sync/issues',
+  params,
+  query: z.object({ cursor: z.string().min(1).max(1024).optional() }),
+  response: {
+    mode: 'json',
+    schema: z.object({ issues: z.array(syncIssue), nextCursor: z.string().nullable() }),
+  },
 })
 export const disconnectPeopleSyncContract = defineRouteContract({
   method: 'DELETE',

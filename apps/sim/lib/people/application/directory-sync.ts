@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { PeopleSyncConfig } from '@/lib/api/contracts/people-sync'
+import type { CursorKey } from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -10,6 +11,7 @@ import {
   configureDirectorySync,
   disconnectDirectorySync,
   getDirectorySync,
+  listDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 
@@ -32,6 +34,22 @@ export const getPeopleSync = defineAuthorizedOrganizationUseCase({
   authorizeResource: authorizePeople,
   async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
     return { sync: await getDirectorySync(input.organizationId) }
+  },
+})
+
+/** The accounts the last publish skipped, kept or changed, for administrators to correct at the source. */
+export const listPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
+  // permission-group-exempt: administrators manage directory sources independently of member-directory visibility.
+  operation: defineOrganizationOperation({
+    id: 'organization.people.sync.issues.list',
+    capability: 'none',
+    ...admin,
+  }),
+  authorizeResource: authorizePeople,
+  async execute({
+    input,
+  }: OrganizationUseCaseContext<OrganizationInput & { cursorKeys?: CursorKey[] }>) {
+    return listDirectorySyncIssues(input.organizationId, input.cursorKeys)
   },
 })
 

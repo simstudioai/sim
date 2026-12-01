@@ -53,6 +53,7 @@ function projectedPeople(
       manager: sql<
         string | null
       >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
+      login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -114,7 +115,9 @@ export async function readProvisionedProfiles(
 /**
  * Holds provisioning status through publication; null means an administrator paused the source.
  * SCIM records a time zone as free text, so it is staged only when Postgres knows it, in the
- * catalog's own spelling whatever its case; person reads then take stored zones as they are.
+ * catalog's own spelling whatever its case; person reads then take stored zones as they are. An
+ * account without a valid email, or with an oversized department, is staged with its issue for
+ * publication to settle, as a provider read stages it.
  */
 export async function stageScimDirectory(
   tx: DbTransaction,
@@ -144,34 +147,36 @@ export async function stageScimDirectory(
       'Directory provisioning is unavailable for this organization.'
     )
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
-  const [result] = await tx.execute<{
-    complete: boolean
-    oversized: boolean
-    total: string
-  }>(sql`
-    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id) AS (${source}),
+  const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login) AS (${source}),
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
+    checked AS (
+      SELECT source.*,
+        coalesce(char_length(email) <= 320 AND email ~ ${z.regexes.email.source}, false) AS usable,
+        coalesce(char_length(department) > ${DIRECTORY_TEXT_MAX_LENGTH}, false) AS oversized
+      FROM source
+    ),
     staged AS (
-      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,name,title,department,location,timezone,manager_external_id,reports_complete)
-      SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,email,
-             coalesce(nullif(btrim(name),''),email),nullif(title,''),nullif(department,''),nullif(location,''),
+      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,issue,issue_field,
+        name,title,department,location,timezone,manager_external_id,reports_complete)
+      SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
+             CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
+             nullif(btrim(login),''),
+             CASE WHEN NOT usable THEN 'invalid_email' WHEN oversized THEN 'field_cleared' END,
+             CASE WHEN usable AND oversized THEN 'department' END,
+             coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
+             CASE WHEN NOT oversized THEN nullif(department,'') END,nullif(location,''),
              zones.zone_name,nullif(manager_external_id,''),true
-      FROM source LEFT JOIN zones ON zones.zone_key = lower(btrim(source.timezone))
-      WHERE char_length(external_id) BETWEEN 1 AND 512 AND char_length(email) <= 320 AND email ~ ${z.regexes.email.source}
+      FROM checked LEFT JOIN zones ON zones.zone_key = lower(btrim(checked.timezone))
+      WHERE char_length(external_id) BETWEEN 1 AND 512
       ON CONFLICT DO NOTHING RETURNING 1
     ), counts AS (SELECT (SELECT count(*) FROM source) AS expected,(SELECT count(*) FROM staged) AS actual)
-    SELECT expected=actual AS complete, actual::text AS total,
-      EXISTS (SELECT 1 FROM source WHERE char_length(department) > ${DIRECTORY_TEXT_MAX_LENGTH}) AS oversized FROM counts
+    SELECT expected=actual AS complete, actual::text AS total FROM counts
   `)
-  if (result?.oversized)
-    throw new OrchestrationError(
-      'validation',
-      `A SCIM department exceeds ${DIRECTORY_TEXT_MAX_LENGTH} characters. Shorten it in the directory and sync again.`
-    )
   if (!result?.complete)
     throw new OrchestrationError(
       'validation',
-      'Each directory user needs a unique ID and valid, unique email. Correct the source and sync again.'
+      'The directory returned an invalid user ID. Correct the source and sync again.'
     )
   return Number(result.total)
 }

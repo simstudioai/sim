@@ -1,11 +1,28 @@
 import { db } from '@sim/db'
 import {
   peopleDirectoryScimChange as change,
+  peopleDirectoryEntry as entry,
+  peopleDirectoryIssue as issue,
   scimConnection,
   peopleDirectorySync as sync,
 } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
-import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
+import { and, eq, sql } from 'drizzle-orm'
+import {
+  type DirectoryIssueField,
+  directoryIssueFieldSchema,
+  type PeopleSyncConfig,
+  type PeopleSyncIssue,
+  type PeopleSyncStatus,
+} from '@/lib/api/contracts/people-sync'
+import {
+  type CursorKey,
+  type KeysetPage,
+  keysetOrderBy,
+  keysetPage,
+  numberKey,
+  resumeKeyset,
+  textKey,
+} from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { oktaDirectoryHost } from '@/lib/people/provider-import'
@@ -32,11 +49,25 @@ const statusColumns = {
   leaseExpiresAt: sync.leaseExpiresAt,
 }
 
+const ISSUE_PAGE_SIZE = 100
+
+/** The organization's published people and its issue counts; the dialog polls these with the status. */
+function issueSummary(organizationId: string) {
+  return db.execute<PeopleSyncStatus['issueCounts'] & { peopleCount: number }>(sql`
+    SELECT (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}) AS "peopleCount",
+      count(DISTINCT email) FILTER (WHERE kind = 'duplicate_email' AND resolution = 'needs_review')::int AS "needsReview",
+      count(*) FILTER (WHERE kind = 'invalid_email' AND kept_previous)::int AS kept,
+      count(*) FILTER (WHERE kind = 'invalid_email' AND NOT kept_previous)::int AS skipped,
+      count(DISTINCT external_id) FILTER (WHERE kind IN ('field_cleared', 'manager_cleared'))::int AS changed
+    FROM ${issue} WHERE organization_id = ${organizationId}
+  `)
+}
+
 export async function getDirectorySync(organizationId: string): Promise<PeopleSyncStatus | null> {
-  const [row] = await db
-    .select(statusColumns)
-    .from(sync)
-    .where(eq(sync.organizationId, organizationId))
+  const [[row], [summary]] = await Promise.all([
+    db.select(statusColumns).from(sync).where(eq(sync.organizationId, organizationId)),
+    issueSummary(organizationId),
+  ])
   if (!row) return null
   const now = Date.now()
   const nextSyncAt =
@@ -65,6 +96,79 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     lastFailedAt: row.lastFailedAt?.toISOString() ?? null,
     lastError: row.lastError,
     nextSyncAt: row.paused ? null : nextSyncAt.toISOString(),
+    peopleCount: summary.peopleCount,
+    issueCounts: {
+      needsReview: summary.needsReview,
+      kept: summary.kept,
+      skipped: summary.skipped,
+      changed: summary.changed,
+    },
+  }
+}
+
+type IssueRow = Omit<PeopleSyncIssue, 'fields'> & {
+  field: string | null
+  section: number
+  sortEmail: string
+}
+
+/** Review first, then automatically settled emails, kept, skipped and changed accounts. */
+const ISSUE_KEYS = [
+  numberKey<IssueRow>(sql`i.section`, (row) => row.section),
+  textKey<IssueRow>(sql`i.sort_email`, (row) => row.sortEmail),
+  textKey<IssueRow>(sql`i.external_id`, (row) => row.externalId),
+  textKey<IssueRow>(sql`i.kind`, (row) => row.kind),
+]
+
+function issueFields(field: string | null): DirectoryIssueField[] {
+  return (field?.split(',') ?? []).flatMap((value) => {
+    const parsed = directoryIssueFieldSchema.safeParse(value)
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+/** One page of the issues the organization's last publish recorded, grouped by section and email. */
+export async function listDirectorySyncIssues(
+  organizationId: string,
+  cursorKeys?: CursorKey[]
+): Promise<KeysetPage<PeopleSyncIssue>> {
+  const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
+  const order = sql.join(keysetOrderBy(ISSUE_KEYS, 'asc'), sql`, `)
+  const rows = await db.execute<IssueRow>(sql`
+    WITH i AS (
+      SELECT t.*, coalesce(t.email, '') AS sort_email,
+        CASE WHEN t.kind = 'duplicate_email' AND t.resolution = 'needs_review' THEN 0
+          WHEN t.kind = 'duplicate_email' THEN 1
+          WHEN t.kind = 'invalid_email' AND t.kept_previous THEN 2
+          WHEN t.kind = 'invalid_email' THEN 3 ELSE 4 END AS section
+      FROM ${issue} t WHERE t.organization_id = ${organizationId}
+    )
+    SELECT i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title, i.field,
+      i.resolution, i.kept_previous AS "keptPrevious", i.section, i.sort_email AS "sortEmail",
+      to_char(i.since, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS since,
+      CASE WHEN i.kind = 'duplicate_email' AND i.resolution = 'auto' THEN (
+        SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email
+        ORDER BY e.external_id LIMIT 1
+      ) END AS "chosenName"
+    FROM i ${after ? sql`WHERE ${after}` : sql``}
+    ORDER BY ${order} LIMIT ${ISSUE_PAGE_SIZE + 1}
+  `)
+  const page = keysetPage(ISSUE_KEYS, [...rows], ISSUE_PAGE_SIZE)
+  return {
+    data: page.data.map((row) => ({
+      kind: row.kind,
+      externalId: row.externalId,
+      email: row.email,
+      login: row.login,
+      name: row.name,
+      title: row.title,
+      fields: issueFields(row.field),
+      resolution: row.resolution,
+      keptPrevious: row.keptPrevious,
+      since: row.since,
+      chosenName: row.chosenName,
+    })),
+    nextCursorKeys: page.nextCursorKeys,
   }
 }
 

@@ -225,12 +225,14 @@ async function run() {
         [{ ...outsider, orgId }, 404],
       ] as const) {
         await api(subject, '/sync', { expected: denial })
+        await api(subject, '/sync/issues', { expected: denial })
         await api(subject, '/sync', { method: 'PUT', body: credentials, expected: denial })
         await api(subject, '/sync/run', { method: 'POST', expected: denial })
         await api(subject, '/sync', { method: 'DELETE', expected: denial })
       }
       await api(owner, '/sync', { method: 'PUT', body: credentials, expected: 400 })
       assert.equal((await api(owner, '/sync', {})).sync, null)
+      assert.deepEqual(await api(owner, '/sync/issues', {}), { issues: [], nextCursor: null })
     }
   )
 

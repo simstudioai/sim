@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import {
   type QueryClient,
+  useInfiniteQuery,
   useIsMutating,
   useMutation,
   useQuery,
@@ -13,6 +14,7 @@ import {
   configurePeopleSyncContract,
   disconnectPeopleSyncContract,
   getPeopleSyncContract,
+  listPeopleSyncIssuesContract,
   type PeopleSyncConfig,
   type PeopleSyncStatus,
   runPeopleSyncContract,
@@ -20,6 +22,7 @@ import {
 import { peopleKeys } from '@/hooks/queries/people'
 
 const SYNC_STATUS_STALE_TIME = 5_000
+const SYNC_ISSUES_STALE_TIME = 30_000
 const ACTIVE_SYNC_POLL_MS = 2_500
 const IDLE_SYNC_POLL_MS = 30_000
 const syncKeys = {
@@ -27,6 +30,7 @@ const syncKeys = {
   organization: (organizationId: string) => [...syncKeys.all, organizationId] as const,
   actions: (organizationId: string) =>
     [...syncKeys.organization(organizationId), 'action'] as const,
+  issues: (organizationId: string) => [...syncKeys.organization(organizationId), 'issues'] as const,
 }
 
 type SyncResult = ContractJsonResponse<typeof getPeopleSyncContract>
@@ -38,7 +42,10 @@ export function isDirectorySyncAccessError(error: unknown) {
 function refreshPublishedPeople(client: QueryClient, organizationId: string, result: SyncResult) {
   const previous = client.getQueryData<SyncResult>(syncKeys.organization(organizationId))
   if ((previous?.sync?.lastSuccessAt ?? null) !== (result.sync?.lastSuccessAt ?? null)) {
-    return client.invalidateQueries({ queryKey: peopleKeys.organization(organizationId) })
+    return Promise.all([
+      client.invalidateQueries({ queryKey: peopleKeys.organization(organizationId) }),
+      client.invalidateQueries({ queryKey: syncKeys.issues(organizationId) }),
+    ])
   }
 }
 
@@ -66,6 +73,23 @@ export function usePeopleSyncStatus(organizationId: string, enabled = true) {
         ? ACTIVE_SYNC_POLL_MS
         : IDLE_SYNC_POLL_MS
     },
+  })
+}
+
+/** The accounts the last publish skipped, kept or changed, a page at a time. */
+export function usePeopleSyncIssues(organizationId: string, enabled = true) {
+  return useInfiniteQuery({
+    enabled,
+    queryKey: syncKeys.issues(organizationId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listPeopleSyncIssuesContract, {
+        params: { id: organizationId },
+        query: { cursor: pageParam },
+        signal,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    staleTime: SYNC_ISSUES_STALE_TIME,
   })
 }
 
