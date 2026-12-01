@@ -1,11 +1,13 @@
 import { isDeepStrictEqual } from 'node:util'
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
 import { adoptToolFailure } from '@/lib/core/errors/failure-log'
 import { getBlock } from '@/blocks/index'
 import { isMcpTool } from '@/executor/constants'
 import type { BlockHandler, BlockNodeMetadata, ExecutionContext } from '@/executor/types'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { readStatusCode } from '@/executor/utils/errors'
 import { mayBeJsonText } from '@/executor/utils/json'
 import { prepareResolvedSecretProjectedInputs } from '@/executor/utils/resolved-secret-input-projection'
@@ -309,6 +311,8 @@ export class GenericBlockHandler implements BlockHandler {
         }
       }
     }
+
+    noticeDeprecatedModel(ctx, toStringOrNull(finalInputs.model))
 
     try {
       const result = await executeTool(
