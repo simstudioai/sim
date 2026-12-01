@@ -8,10 +8,10 @@ import { credentialAccessClause, credentialMembershipJoin } from '@/lib/credenti
 import { getWorkspaceEnvironmentVariableNames } from '@/lib/environment/utils'
 import {
   lookupActiveWorkspaceFiles,
+  type QueryWorkspaceFilesOptions,
   queryWorkspaceFiles,
   type WorkspaceFileRecord,
 } from '@/lib/uploads/contexts/workspace/file-manager'
-import { encodeVfsPathSegments, VfsPathError } from '@/lib/vfs/path'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-path'
 import { checkWorkspaceAccess, type WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
@@ -139,20 +139,6 @@ const credentialIdsOf = (refs: ResourceIdRef[]) =>
   refs.flatMap((ref) => (ref.kind === 'credential' ? [ref.id] : []))
 
 /**
- * `path` in the VFS form a file reference is read in (`files/` prefix stripped, segments
- * percent-decoded), so its folder and file names resolve exactly as written; `null` for a path
- * with an empty or dot segment, which names no file.
- */
-function vfsReference(path: string): string | null {
-  try {
-    return `files/${encodeVfsPathSegments(path.split('/'))}`
-  } catch (error) {
-    if (error instanceof VfsPathError) return null
-    throw error
-  }
-}
-
-/**
  * The live workspace files `references` name: by the id or storage key a stored file-upload
  * object carries (`stored`) and by source path (`paths`), each file under its source path.
  */
@@ -163,13 +149,13 @@ async function loadReferencedFiles(
 ): Promise<Map<string, WorkspaceFileRecord>> {
   const byPath = new Map<string, WorkspaceFileRecord>()
   if (stored.length === 0 && paths.length === 0) return byPath
+  // A path is matched as written, never read as a VFS path: `docs/content` names a file
+  // called `content`, not the folder `docs`.
   const { files } = await lookupActiveWorkspaceFiles(workspaceId, {
     ids: stored,
     keys: stored,
-    references: paths.flatMap((path) => {
-      const reference = vfsReference(path)
-      return reference === null ? [] : [reference]
-    }),
+    names: paths.flatMap((path) => path.split('/').at(-1) || []),
+    references: [],
   })
   for (const file of files) {
     const path = workspaceFileSourcePath(file)
@@ -289,7 +275,8 @@ export async function loadAvailableResourceKeys(
   const entries = await Promise.all(
     [...new Set(kinds)].map(async (kind) => {
       if (kind === 'file') {
-        return [kind, await loadWorkspaceFilePaths(workspaceId, AVAILABLE_KEYS_LIMIT)] as const
+        const { paths } = await loadWorkspaceFilePaths(workspaceId, AVAILABLE_KEYS_LIMIT)
+        return [kind, paths] as const
       }
       const rows = await listLiveKeys(workspaceId, kind, { limit: AVAILABLE_KEYS_LIMIT })
       if (kind !== 'credential') return [kind, rows.map((row) => row.key)] as const
@@ -306,22 +293,32 @@ export async function loadAvailableResourceKeys(
 
 /**
  * The source paths (`file('<path>')`) of up to `limit` of the workspace's live files, oldest upload
- * first; a file no slash-separated path names is left out.
+ * first, and whether more follow; a file no slash-separated path names is left out, so pages are
+ * read until `limit` paths are found or none remain.
  */
 export async function loadWorkspaceFilePaths(
   workspaceId: string,
   limit: number
-): Promise<string[]> {
-  const { files } = await queryWorkspaceFiles(workspaceId, {
-    scope: 'active',
-    sortBy: 'uploadedAt',
-    sortOrder: 'asc',
-    limit,
-  })
-  return files.flatMap((file) => {
-    const path = workspaceFileSourcePath(file)
-    return path === null ? [] : [path]
-  })
+): Promise<{ paths: string[]; truncated: boolean }> {
+  const paths: string[] = []
+  let after: QueryWorkspaceFilesOptions['after']
+  for (;;) {
+    const page = await queryWorkspaceFiles(workspaceId, {
+      scope: 'active',
+      sortBy: 'uploadedAt',
+      sortOrder: 'asc',
+      limit: limit + 1 - paths.length,
+      after,
+    })
+    for (const file of page.files) {
+      const path = workspaceFileSourcePath(file)
+      if (path !== null) paths.push(path)
+    }
+    if (paths.length > limit || page.nextKeys === null) {
+      return { paths: paths.slice(0, limit), truncated: paths.length > limit }
+    }
+    after = page.nextKeys
+  }
 }
 
 /** `idsByKey` without the credential keys bound to a credential `userId` cannot see. */

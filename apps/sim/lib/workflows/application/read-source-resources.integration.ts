@@ -35,6 +35,7 @@ import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/featur
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { MAX_MANIFEST_RESOURCES_PER_KIND } from '@/lib/api/contracts/v2/source-resources'
 import { readSourceResources } from '@/lib/workflows/application/read-source-resources'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
@@ -527,5 +528,37 @@ describe('source resources manifest', () => {
       })
       expect(manifest.env).toEqual([])
     })
+  })
+
+  it('marks the files section truncated when a file no path names sits among the first page', async () => {
+    const before = Date.now() - 60 * 60 * 1000
+    const rows = Array.from({ length: MAX_MANIFEST_RESOURCES_PER_KIND + 1 }, (_, index) => ({
+      id: generateId(),
+      key: `workspace/${workspaceId}/bulk-${index}`,
+      userId: adminId,
+      workspaceId,
+      context: 'workspace',
+      originalName: index === 0 ? 'a/b.txt' : `bulk-${index}.txt`,
+      contentType: 'text/plain',
+      sizeBytes: 1,
+      uploadedAt: new Date(before + index),
+    }))
+    await db.insert(workspaceFiles).values(rows)
+    try {
+      const manifest = await readSourceResources.execute({
+        principal: session(adminId),
+        input: { workspaceId },
+      })
+      expect(manifest.files).toHaveLength(MAX_MANIFEST_RESOURCES_PER_KIND)
+      expect(manifest.files).not.toContain('plan.md')
+      expect(manifest.truncated).toBe(true)
+    } finally {
+      await db.delete(workspaceFiles).where(
+        inArray(
+          workspaceFiles.id,
+          rows.map((row) => row.id)
+        )
+      )
+    }
   })
 })

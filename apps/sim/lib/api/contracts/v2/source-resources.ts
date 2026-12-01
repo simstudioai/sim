@@ -111,7 +111,7 @@ const sourceResourcesSchema = z
     files: z
       .array(z.string())
       .describe(
-        'Workspace files by folder path and name (`docs/report.pdf`), as `file(path)` names them, oldest upload first.'
+        "Workspace files by folder path and name (`docs/report.pdf`), each named in source as `file('docs/report.pdf')`, oldest upload first."
       ),
     env: z
       .array(z.string())

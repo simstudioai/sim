@@ -189,7 +189,19 @@ export async function resolveSubmission(
     collectResourceKeys(block, compiledKeys, span)
   }
   const storedResources = resources
-  const newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
+  let filesWithheld: Promise<boolean> | undefined
+  // permission-group-enforced: files.use — a path the stored workflow does not hold names a file only for a caller the file list serves; for any other it names no file
+  const isFilesWithheld = () =>
+    (filesWithheld ??= isWorkspaceCapabilityWithheld(
+      scope.subjectUserId,
+      scope.workspaceId,
+      'files.use',
+      scope.workspaceOrganizationId
+    ))
+  let newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
+  if (newKeys.some(({ kind }) => kind === 'file') && (await isFilesWithheld())) {
+    newKeys = newKeys.filter(({ kind }) => kind !== 'file')
+  }
   if (newKeys.length > 0) {
     const extra = await loadResourceKeyResolver(
       scope.workspaceId,
@@ -272,15 +284,7 @@ export async function resolveSubmission(
       .map(({ kind }) => kind)
     // As in the source resources manifest, file paths stay unlisted when the caller's group
     // withholds Files.
-    if (
-      missingKinds.includes('file') &&
-      (await isWorkspaceCapabilityWithheld(
-        scope.subjectUserId,
-        scope.workspaceId,
-        'files.use',
-        scope.workspaceOrganizationId
-      ))
-    ) {
+    if (missingKinds.includes('file') && (await isFilesWithheld())) {
       missingKinds = missingKinds.filter((kind) => kind !== 'file')
     }
     if (missingKinds.length > 0) {

@@ -265,7 +265,7 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
       skillRows,
       customToolRows,
       mcpServerRows,
-      filePaths,
+      files,
       env,
     ] = await Promise.all([
       visible.tables
@@ -326,7 +326,9 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
             .orderBy(asc(mcpServers.createdAt), asc(mcpServers.id))
             .limit(PAGE)
         : [],
-      visible.files ? loadWorkspaceFilePaths(workspaceId, PAGE) : [],
+      visible.files
+        ? loadWorkspaceFilePaths(workspaceId, MAX_MANIFEST_RESOURCES_PER_KIND)
+        : { paths: [], truncated: false },
       visible.env ? loadEnvNames(workspaceId, userId, access) : [],
     ])
 
@@ -337,7 +339,6 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
     const skills = capped(skillRows)
     const tools = capped(customToolRows)
     const servers = capped(mcpServerRows)
-    const files = capped(filePaths)
 
     const refs: ResourceIdRef[] = [
       ...tables.rows.map((row) => ({ kind: 'table' as const, id: row.id })),
@@ -387,7 +388,7 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
         const names = mcpTools.get(server.id)
         return names ? { ...server, tools: names } : server
       }),
-      files: files.rows,
+      files: files.paths,
       env,
       truncated: [tables, kbs, credentials, workflows, skills, tools, servers, files].some(
         (section) => section.truncated
