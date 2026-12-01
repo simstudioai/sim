@@ -217,7 +217,9 @@ export default defineConfig({
    * deliberately not warmed here: only the tasks that execute a workflow ever
    * subscribe, and they are a minority of runs, so that connection is warmed
    * on intent at the execution entry point instead. The same step refreshes
-   * workload-identity AWS credentials (`prepareTriggerAttempt`).
+   * workload-identity AWS credentials (`prepareTriggerAttempt`) and registers
+   * the member activity shutdown flush, since workflow runs record uses here
+   * and this process never runs `instrumentation-node.ts`.
    *
    * @see https://trigger.dev/docs/config/config-file#lifecycle-functions
    */
@@ -231,6 +233,10 @@ export default defineConfig({
     reportAccountTokenSealing()
     const { prepareTriggerAttempt } = await import('./lib/core/config/trigger-attempt')
     await prepareTriggerAttempt()
+    const { startMemberActivityRecorder } = await import(
+      './lib/organizations/member-activity/record'
+    )
+    startMemberActivityRecorder()
   },
   ...(grafanaTelemetry ? { telemetry: grafanaTelemetry } : {}),
   build: {
