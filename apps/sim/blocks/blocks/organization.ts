@@ -19,13 +19,14 @@ export const OrganizationBlock: BlockConfig = {
   type: 'organization',
   name: 'Organization Search',
   description:
-    'Search your organization’s sources, people directory, and your own chat history and activity',
+    'Search your organization’s sources and people directory, find who knows a topic, and list your own chat history and activity',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, find who knows a topic with Search Experts, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
-  - List My Activity covers only the run's person's own activity; use Search to find what anyone else did.
+  - Search Experts finds who knows a topic, ranked by what people did on matching items; use Search People to look someone up by name or role.
+  - List My Activity covers only the run's person's own activity, newest first; use Search with involving to find what a colleague did.
   - Runs started by a schedule, a webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it.
   - Results are returned to the workflow and appear in its run logs, which other workspace members can read. Pass on only what the workflow needs.
   `,
@@ -191,7 +192,8 @@ export const OrganizationBlock: BlockConfig = {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: '20 for Search, 10 for experts, 50 for activity and chat history',
+      placeholder:
+        'Search: 30 across sources, 20 for one source; experts: 10; activity and chat history: 50',
       condition: {
         field: 'operation',
         value: ['search', 'list_my_chat_history', 'list_my_activity', 'search_experts'],
@@ -401,10 +403,15 @@ export const OrganizationBlock: BlockConfig = {
       description: 'List My Chat History: questions in the window, on the first page only',
     },
     note: { type: 'string', description: 'Search People and Search Experts: guidance' },
-    window: { type: 'json', description: 'List My Activity: the window read' },
+    window: {
+      type: 'json',
+      description: 'List My Chat History and List My Activity: the window read',
+    },
     items: { type: 'array', description: 'List My Activity: activity entries, newest first' },
-    truncated: { type: 'boolean', description: 'List My Activity: whether more entries remain' },
-    coverage: { type: 'string', description: 'List My Activity: complete or partial' },
+    coverage: {
+      type: 'string',
+      description: 'List My Activity and Search Experts: complete or partial',
+    },
     sources: {
       type: 'array',
       description:

@@ -128,3 +128,26 @@ it('sends the connected sources only the projected query, and never answers with
   expect(sentQueries).toEqual(['Who owns {{TEAM}}'])
   expect(JSON.stringify(result)).not.toContain(team)
 })
+
+it('refuses a run secret in any text argument rather than sending it to the sources', async () => {
+  const start = new Date(Date.now() - 86_400_000).toISOString()
+  const registry = new ResolvedSecretTraceRegistry([
+    { name: 'SINCE', plaintext: start, encryptedValue: 'ciphertext' },
+  ])
+  registry.recordResolved('SINCE', start)
+  sentQueries.length = 0
+  const result = await searchExpertsServerTool.execute(
+    { query: 'billing', startDate: start },
+    {
+      userId: readerId,
+      organizationId: org,
+      chatId: readerChat,
+      toolCallId: generateId(),
+      copilotToolExecution: true,
+      requestMode: 'assistant',
+      resolvedSecretTraceRegistry: registry,
+    }
+  )
+  expect(result).toMatchObject({ success: false, message: expect.stringContaining('protected') })
+  expect(sentQueries).toEqual([])
+})

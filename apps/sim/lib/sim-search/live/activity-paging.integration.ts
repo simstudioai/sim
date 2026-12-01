@@ -153,6 +153,9 @@ it('returns every item of every account exactly once, newest first, across pages
         },
       })
       seen.push(...result.items.map(({ title }) => title))
+      for (const item of result.items)
+        expect(item.citationUrl).toBe(`https://example.com/${item.title}`)
+      expect(result).not.toHaveProperty('truncated')
       cursor = result.nextCursor
     }
     expect(cursor).toBeUndefined()

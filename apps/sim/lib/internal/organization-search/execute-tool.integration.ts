@@ -50,7 +50,10 @@ vi.hoisted(() => {
 
 const { searchAvailable, liveItems } = vi.hoisted(() => ({
   searchAvailable: { value: true },
-  /** Items a stubbed live search hands expert search; null searches the connected sources. */
+  /**
+   * Items a stubbed live search returns, also handed to expert search; null searches the
+   * connected sources.
+   */
   liveItems: { value: null as LiveContributionItem[] | null },
 }))
 vi.mock('@/lib/sim-search/live/application', async (importOriginal) => {
@@ -65,7 +68,7 @@ vi.mock('@/lib/sim-search/live/application', async (importOriginal) => {
         args.input.onContributions?.(liveItems.value)
         return {
           query: args.input.query,
-          results: [],
+          results: liveItems.value.map(({ result }) => result),
           retrieval: { status: 'complete', timedOutLegs: [] },
           live: { backend: 'live', accounts: [], guidance: '' },
         }
@@ -238,14 +241,19 @@ describe('Organization Search tools in a workflow run', () => {
       })
     }
 
+    /** Dates without an offset read as UTC, as the Search MCP reads them. */
     const response = await call(
       runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
-      { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-08T00:00:00Z' },
+      { startDate: '2026-11-01T00:00:00', endDate: '2026-11-08T00:00:00' },
       'organization_list_my_chat_history'
     )
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body.questions.map((q: { question: string }) => q.question)).toEqual(['my question'])
+    expect(body.window).toEqual({
+      startDate: '2026-11-01T00:00:00.000Z',
+      endDate: '2026-11-08T00:00:00.000Z',
+    })
   })
 
   it("lists the run's person's activity sources in the workflow's organization", async () => {
@@ -280,9 +288,17 @@ describe('Organization Search tools in a workflow run', () => {
       requestId: generateId(),
     })
     expect(response.status).toBe(200)
+    /** Slack is approved but not connected, so it is named with where to connect it. */
     expect(await response.json()).toMatchObject({
       experts: [],
-      sources: [],
+      sources: [
+        {
+          source: 'slack',
+          status: 'not_connected',
+          connect: { providerId: 'slack', url: expect.stringContaining('/integrations') },
+        },
+      ],
+      coverage: 'complete',
       note: expect.stringMatching(/no connected sources.*\/integrations/),
     })
   })
@@ -500,6 +516,62 @@ describe('Organization Search tools in a workflow run', () => {
       liveItems.value = null
       await db.delete(environment).where(eq(environment.userId, memberUserId))
       await db.delete(memberProfile).where(eq(memberProfile.memberId, colleagueMemberId))
+    }
+  })
+
+  it('projects a run secret in the involving filter out of what the sources return', async () => {
+    const colleagueEmail = `${colleagueUserId}@organization-search.test`
+    const { encrypted } = await encryptSecret(colleagueEmail)
+    await db
+      .insert(environment)
+      .values({ id: memberUserId, userId: memberUserId, variables: { PERSON: encrypted } })
+    liveItems.value = [
+      {
+        provider: 'jira',
+        rank: 1,
+        contributors: [],
+        result: {
+          documentId: 'ENG-2',
+          knowledgeBaseId: '',
+          knowledgeBaseName: 'jira',
+          documentName: 'Handover',
+          sourceUrl: 'https://example.test/ENG-2',
+          connectorType: 'jira',
+          sourceModifiedAt: null,
+          sourceDate: null,
+          author: null,
+          content: `Assigned to ${colleagueEmail} for the handover`,
+          chunkIndex: 0,
+          similarity: 1,
+        },
+      },
+    ]
+    try {
+      const registry = new ResolvedSecretTraceRegistry(
+        [{ name: 'PERSON', plaintext: colleagueEmail, encryptedValue: encrypted }],
+        { userId: memberUserId, workspaceId: organizationWorkspaceId }
+      )
+      registry.recordResolvedAtInputPath('PERSON', colleagueEmail, ['involving'])
+      const headers = new Headers()
+      const input = addModelInputProvenanceToRequest(
+        { query: 'handover', involving: colleagueEmail },
+        headers,
+        createModelInputProvenanceRequestMetadata(registry, [['involving']])
+      )
+      const response = await executeOrganizationSearchTool({
+        toolId: 'organization_search',
+        input,
+        headers,
+        context: runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+        requestId: generateId(),
+      })
+      expect(response.status).toBe(200)
+      const text = await response.text()
+      expect(text).toContain('for the handover')
+      expect(text).not.toContain(colleagueEmail)
+    } finally {
+      liveItems.value = null
+      await db.delete(environment).where(eq(environment.userId, memberUserId))
     }
   })
 

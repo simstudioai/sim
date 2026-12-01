@@ -13,6 +13,8 @@ import type {
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import {
   type LiveSearchAccountStatus,
+  type LiveSearchProvider,
+  type LiveSourceStatus,
   type NativeSearchQuery,
   nativeSearchQueriesSchema,
   workspaceSearchFiltersSchema,
@@ -89,6 +91,10 @@ import {
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
 import { joinMessages } from '@/lib/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
+import {
+  LIVE_SEARCH_PROVIDER_CATALOG,
+  LIVE_SEARCH_PROVIDER_IDS,
+} from '@/lib/sim-search/live/provider-catalog'
 import { filtersByPerson, liveSearchGuidance } from '@/lib/sim-search/live/providers'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/sim-search/live/read-window'
@@ -177,6 +183,16 @@ interface LiveSearchOptions {
    * name, before the cross-account merge cuts them to `topK`. Expert ranking reads these.
    */
   onContributions?: ((items: LiveContributionItem[]) => void) | undefined
+  /**
+   * Server-only: the caller ranks each account's own results, so the merge's note that more
+   * matches ranked below the returned ones would be wrong advice and is left out.
+   */
+  rankedByAccount?: true | undefined
+  /**
+   * Admits the provider searches a call is about to make, one per account, before it makes them;
+   * a surface with a per-call budget rejects by throwing.
+   */
+  admitReads?: ((accounts: number) => Promise<void>) | undefined
 }
 
 /** One verified item of a live search, with the people its source names on it. */
@@ -409,6 +425,57 @@ export function liveIntegrationsUrl(owner: ResourceOwner): string {
 }
 
 /**
+ * Approved sources the caller has no account for, as `not_connected` statuses with where to
+ * connect each, limited to `source` when set and to the providers `include` accepts.
+ */
+export function notConnectedSources(
+  {
+    approvals,
+    connected,
+    organizationId,
+    source,
+  }: {
+    approvals: ReadonlyMap<string, boolean>
+    connected: readonly { provider: string }[]
+    organizationId: string
+    source?: LiveSearchProvider | undefined
+  },
+  include: (provider: LiveSearchProvider) => boolean = () => true
+): LiveSourceStatus[] {
+  return LIVE_SEARCH_PROVIDER_IDS.filter(
+    (provider) =>
+      (!source || provider === source) &&
+      include(provider) &&
+      approvals.get(provider) === true &&
+      !connected.some((account) => account.provider === provider)
+  ).map(
+    (provider): LiveSourceStatus => ({
+      source: provider,
+      status: 'not_connected',
+      message: `Connect your ${provider} account to include it.`,
+      connect: connectHint(provider, { organizationId }),
+    })
+  )
+}
+
+/** `partial` when any source was cut short, needs reconnecting, or failed. */
+export function liveCoverage(statuses: readonly Pick<LiveSourceStatus, 'status'>[]) {
+  return statuses.some(
+    ({ status }) => status === 'partial' || status === 'reconnect' || status === 'failed'
+  )
+    ? ('partial' as const)
+    : ('complete' as const)
+}
+
+/** The connection a source's status asks the caller to make: its provider and where to connect it. */
+export function connectHint(provider: LiveSearchProvider, owner: ResourceOwner) {
+  return {
+    providerId: LIVE_SEARCH_PROVIDER_CATALOG[provider].credentialProviderIds[0] ?? provider,
+    url: liveIntegrationsUrl(owner),
+  }
+}
+
+/**
  * Why a plain search that reached no account returned nothing, and where the caller connects one;
  * an empty result would otherwise read as a search that found nothing.
  */
@@ -506,6 +573,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     )
     const nothingSearched = !queries && reachable.length === 0
     const selected = eligible.slice(0, MAX_ACCOUNTS)
+    await input.admitReads?.(selected.length)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
     annotateSearchDiagnostics({
       operation: 'search_workspace',
@@ -920,7 +988,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
      * from this merge, including a fused result it shares with another query. Those queries drop
      * the cursor and point to a targeted search instead.
      */
-    const truncated = new Set(ranked.slice(input.topK).flatMap(({ queries }) => queries))
+    const truncated = new Set(
+      input.rankedByAccount ? [] : ranked.slice(input.topK).flatMap(({ queries }) => queries)
+    )
     const accounts: LiveSearchAccountStatus[] = searched.map(({ status }, index) => {
       if (!truncated.has(index)) return status
       const { nextCursor: _, ...rest } = status
@@ -967,6 +1037,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           message: 'No connection with this provider is configured and approved in this scope.',
         })
     }
+    for (const [index, account] of accounts.entries())
+      if (account.status === 'reconnect')
+        accounts[index] = { ...account, connect: connectHint(account.provider, input) }
     const retrievalStatus =
       nothingSearched || accounts.some((account) => account.status !== 'ok')
         ? 'partial'

@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { searchExpertsInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -31,23 +30,20 @@ export const searchExpertsServerTool: BaseServerTool = {
     try {
       const registry = context.resolvedSecretTraceRegistry
       if (!registry) throw new Error('Knowledge result provenance is unavailable')
-      const input = searchExpertsInputSchema.parse(raw)
-      const { query, department, location } = input
-      const projected = projectResolvedSecretModelContent({ query, department, location }, registry)
-      if (
-        !projected.safe ||
-        !isRecordLike(projected.value) ||
-        typeof projected.value.query !== 'string'
-      )
+      const { topK, ...text } = searchExpertsInputSchema.parse(raw)
+      /** Every text argument is projected; one a secret filled no longer parses and is refused. */
+      const projected = projectResolvedSecretModelContent(text, registry)
+      const input =
+        projected.safe && isRecordLike(projected.value)
+          ? searchExpertsInputSchema.safeParse({ ...projected.value, topK })
+          : undefined
+      if (!input?.success)
         return {
           success: false,
           message: 'Expert search arguments contain protected content. Rephrase them.',
         }
       const data = await executeCopilotOrganizationKnowledgeUseCase(context, searchExperts, {
-        ...input,
-        query: projected.value.query,
-        department: toStringOrNull(projected.value.department) ?? undefined,
-        location: toStringOrNull(projected.value.location) ?? undefined,
+        ...input.data,
         organizationId: context.organizationId,
         surface: 'copilot',
         resultSecretRegistry: registry,

@@ -93,7 +93,12 @@ it('answers a member in their own chat with the matching person and reporting li
     await searchPeopleServerTool.execute({ personId: leadMember }, turn(readerId, readerChat))
   ).toMatchObject({
     success: true,
-    data: { person: { personId: leadMember, directReports: [{ personId: readerMember }] } },
+    data: {
+      person: {
+        personId: leadMember,
+        directReports: [{ personId: readerMember, directReports: 0, totalDirectReports: 0 }],
+      },
+    },
   })
 })
 

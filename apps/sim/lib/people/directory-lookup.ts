@@ -60,7 +60,9 @@ function reportFacts(report: PersonSummary & { department: string | null; report
   return {
     ...summaryFacts(report),
     ...(report.department ? { department: report.department } : {}),
+    /** Kept for existing callers; totalDirectReports names it as a person's own entry does. */
     directReports: report.reportCount,
+    totalDirectReports: report.reportCount,
   }
 }
 

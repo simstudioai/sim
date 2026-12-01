@@ -80,7 +80,7 @@ it('asks the member to connect each approved source that reports activity, and o
   const result = await listMyActivityServerTool.execute({}, turn(readerId, readerChat))
   expect(result).toMatchObject({
     success: true,
-    data: { items: [], truncated: false, coverage: 'complete' },
+    data: { items: [], coverage: 'complete' },
   })
   const data = (result as { data: { sources: Record<string, unknown>[] } }).data
   expect(data.sources.map((source) => [source.source, source.status])).toEqual([

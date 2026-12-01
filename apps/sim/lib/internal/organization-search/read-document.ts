@@ -9,7 +9,9 @@ export const readOrganizationDocument: OrganizationSearchToolHandler = async (ca
   const parsed = parseInternalOperationInput({ body: readLiveDocumentMcpSchema }, call.input)
   if (!parsed.success) return parsed.response
   const input = parsed.data.body
-  return respondWithResultProvenance(call, undefined, (registry) =>
+  // A document ID a run's secret filled is projected out of what the source returns.
+  const modelInput = [input.documentId, input.documentIds].filter(Boolean)
+  return respondWithResultProvenance(call, modelInput, (registry) =>
     readOrganizationDocuments({
       principal: call.principal,
       organizationId: call.principal.organizationId,

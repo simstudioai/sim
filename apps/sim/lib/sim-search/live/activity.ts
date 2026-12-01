@@ -35,7 +35,7 @@ import {
   readActivityCursor,
   writeActivityCursor,
 } from '@/lib/sim-search/live/activity-page'
-import { liveIntegrationsUrl } from '@/lib/sim-search/live/application'
+import { connectHint, liveCoverage, notConnectedSources } from '@/lib/sim-search/live/application'
 import {
   candidateFor,
   compareAccounts,
@@ -44,10 +44,7 @@ import {
 } from '@/lib/sim-search/live/candidates'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
-import {
-  LIVE_SEARCH_PROVIDER_CATALOG,
-  LIVE_SEARCH_PROVIDER_IDS,
-} from '@/lib/sim-search/live/provider-catalog'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
 import { supportsActivity } from '@/lib/sim-search/live/providers'
 import { liveReferenceOwner } from '@/lib/sim-search/live/reference'
 import type { LiveAccount, NativeActivityEvent } from '@/lib/sim-search/live/types'
@@ -139,14 +136,6 @@ function resolveWindow(input: { startDate?: string; endDate?: string }, now: num
   return { start: new Date(start).toISOString(), end: new Date(end).toISOString() }
 }
 
-/** The connection a source's status asks the caller to make. */
-export function connectHint(provider: LiveSearchProvider, organizationId: string) {
-  return {
-    providerId: LIVE_SEARCH_PROVIDER_CATALOG[provider].credentialProviderIds[0] ?? provider,
-    url: liveIntegrationsUrl({ organizationId }),
-  }
-}
-
 /** An account's own activity as entries ready to merge, keyed within the account. */
 interface Entry extends ActivityEntry {
   event: NativeActivityEvent
@@ -188,7 +177,7 @@ function failureStatus(
     return accountStatus(account, {
       status: 'reconnect',
       message: error.message,
-      connect: connectHint(account.provider, organizationId),
+      connect: connectHint(account.provider, { organizationId }),
       itemCount: 0,
     })
   return accountStatus(account, {
@@ -273,23 +262,10 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
       ? eligible.filter((account) => cursor.accounts[account.id])
       : eligible.slice(0, MAX_ACTIVITY_ACCOUNTS)
     const statuses: SourceStatus[] = approvals
-      ? [
-          ...LIVE_SEARCH_PROVIDER_IDS.filter(
-            (provider) =>
-              (!parsed.source || provider === parsed.source) &&
-              supportsActivity(provider) &&
-              approvals.get(provider) === true &&
-              !accounts.some((account) => account.provider === provider)
-          ).map(
-            (provider): SourceStatus => ({
-              source: provider,
-              status: 'not_connected',
-              message: `Connect your ${provider} account to include it.`,
-              connect: connectHint(provider, organizationId),
-              itemCount: 0,
-            })
-          ),
-        ]
+      ? notConnectedSources(
+          { approvals, connected: accounts, organizationId, source: parsed.source },
+          supportsActivity
+        ).map((status) => ({ ...status, itemCount: 0 }))
       : []
     /** Named once, not as a status each, since every one would repeat the same sentence. */
     const unsupportedSources = approvals
@@ -451,7 +427,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
           source: account.provider,
           action: event.action,
           title: safeContent(document.title, registry),
-          url: isKnowledgeSourceUrl(document.url) ? document.url : null,
+          citationUrl: isKnowledgeSourceUrl(document.url) ? document.url : null,
           ...(document.containerName && document.containerName !== document.title
             ? { container: safeContent(document.containerName, registry) }
             : {}),
@@ -510,13 +486,8 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     return {
       window: { startDate: window.start, endDate: window.end },
       items,
-      truncated: Boolean(nextCursor),
       ...(nextCursor ? { nextCursor } : {}),
-      coverage: statuses.some((status) =>
-        ['partial', 'reconnect', 'failed'].includes(status.status)
-      )
-        ? 'partial'
-        : 'complete',
+      coverage: liveCoverage(statuses),
       sources: statuses,
       ...(unsupportedSources.length
         ? {
