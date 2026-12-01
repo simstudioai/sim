@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  ORGANIZATION_SEARCH_OPERATIONS,
   ORGANIZATION_TOOL_CATALOG,
   ORGANIZATION_TOOL_NAMES,
   type OrganizationToolEntry,
@@ -161,7 +162,11 @@ function organizationBlockTool(
   return {
     id: organizationSearchToolId(name),
     name: `Organization ${tool.label}`,
-    description: tool.description({ surface: 'workflow', offers: () => true }),
+    // A block run offers every operation the block lists; each one's own gates refuse at run time.
+    description: tool.description({
+      surface: 'workflow',
+      offers: (other) => ORGANIZATION_SEARCH_OPERATIONS.some(({ id }) => id === other),
+    }),
     version: '1.0.0',
     effect: 'read',
     params,

@@ -44,30 +44,51 @@ interface OrganizationToolRun<Schema extends z.ZodType> {
   execute: (input: z.output<Schema>, context: OrganizationToolContext) => Promise<unknown>
 }
 
-/** A tool's run, taking any input: it parses with the catalog schema before it runs. */
-export interface OrganizationToolExecution {
-  operation: (input: unknown) => ApplicationOperation
-  /** The operations a call counts as, or undefined for one. */
-  cost: (input: unknown) => number | undefined
-  execute: (input: unknown, context: OrganizationToolContext) => Promise<unknown>
+/**
+ * One call of a tool, its input parsed once with the catalog schema: the operation and cost it
+ * counts as, and its run. Input that does not parse carries its error, counts as the tool's
+ * default operation once, and fails when run.
+ */
+interface PreparedOrganizationToolCall {
+  /** The parsed input, or the raw input when it did not parse. */
+  input: unknown
+  error?: z.ZodError
+  operation: ApplicationOperation
+  /** The operations the call counts as, or undefined for one. */
+  cost?: number
+  run: (context: OrganizationToolContext) => Promise<unknown>
 }
 
-/** A tool's run over its catalog input schema, which parses every call before it runs. */
+/** A tool's execution: it prepares each call from any input. */
+export interface OrganizationToolExecution {
+  prepare: (input: unknown) => PreparedOrganizationToolCall
+}
+
+/** A tool's execution over its catalog input schema. */
 function bind<Schema extends z.ZodType>(
   schema: Schema,
   run: OrganizationToolRun<Schema>
 ): OrganizationToolExecution {
-  const parsed = (input: unknown) => schema.safeParse(input)
   return {
-    operation: (input) => {
-      const result = run.operationFor && parsed(input)
-      return result?.success && run.operationFor ? run.operationFor(result.data) : run.operation
+    prepare: (raw) => {
+      const parsed = schema.safeParse(raw)
+      if (!parsed.success)
+        return {
+          input: raw,
+          error: parsed.error,
+          operation: run.operation,
+          run: async () => {
+            throw parsed.error
+          },
+        }
+      const input = parsed.data
+      return {
+        input,
+        operation: run.operationFor ? run.operationFor(input) : run.operation,
+        cost: run.cost?.(input),
+        run: (context) => run.execute(input, context),
+      }
     },
-    cost: (input) => {
-      const result = run.cost && parsed(input)
-      return result?.success && run.cost ? run.cost(result.data) : undefined
-    },
-    execute: (input, context) => run.execute(schema.parse(input), context),
   }
 }
 
