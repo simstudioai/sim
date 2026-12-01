@@ -215,18 +215,31 @@ describe('administrator-managed live GitLab authorization', () => {
     ).toHaveLength(1)
   })
   it('reads with no repository content from a source that does not serve code', async () => {
+    const actual = await vi.importActual<typeof import('@/lib/sim-search/live/gitlab')>(
+      '@/lib/sim-search/live/gitlab'
+    )
+    mocks.read.mockImplementation(actual.readGitLab)
     const current = await session({ ...source.config, contentTypes: 'merge_requests' })
-    client.json.mockResolvedValue({ project_id: 42, iid: 9, author: { id: 8 }, assignees: [] })
-    mocks.read.mockResolvedValue({
-      id: '9',
-      container: '42',
-      kind: 'merge_requests',
-      title: '',
-      url: '',
-      content: '',
+    const mergeRequest = {
+      project_id: 42,
+      iid: 9,
+      title: 'Add cache',
+      description: 'Adds the cache layer',
+      target_branch: 'main',
+      author: { id: 8 },
+      assignees: [],
+    }
+    client.json.mockImplementation(async (path: string) => {
+      if (path.endsWith('/merge_requests/9')) return mergeRequest
+      if (path.endsWith('/merge_requests/9/discussions')) return []
+      if (path.endsWith('/merge_requests/9/diffs'))
+        return [{ new_path: 'src/secret.ts', old_path: 'src/secret.ts', diff: '+const key = 1' }]
+      return project
     })
-    await current.read({ id: '9', container: '42', kind: 'merge_requests' })
-    expect(mocks.read.mock.calls[0]?.[5]).toBeNull()
+    const document = await current.read({ id: '9', container: '42', kind: 'merge_requests' })
+    expect(document.content).toContain('Adds the cache layer')
+    expect(document.content).not.toContain('const key')
+    expect(document.content).toContain('Changes are not shown')
   })
   it('leaves commits out of a source that limits code to a path, whose commits span other files', async () => {
     const current = await session({ ...source.config, pathPrefix: 'docs' })
