@@ -188,6 +188,24 @@ const siteServer = createServer((request, response) => {
         })
         .end(page('Tagged', '<p>Internal</p>'))
       return
+    case '/header-nofollow':
+      response
+        .writeHead(200, { 'Content-Type': 'text/html', 'X-Robots-Tag': 'simbot: nofollow' })
+        .end(page('Header nofollow', '<p>Listed</p><a href="/unfollowed">Unfollowed</a>'))
+      return
+    case '/image-policy':
+      return send(
+        200,
+        'text/html',
+        page(
+          'Image policy',
+          '<p>Followed</p><a href="/followed">Followed</a>',
+          '<meta name="robots" content="max-image-preview:none">'
+        )
+      )
+    case '/stall':
+      hung.push(response)
+      return
     case '/other-bot':
       response
         .writeHead(200, { 'Content-Type': 'text/html', 'X-Robots-Tag': 'otherbot: noindex' })
@@ -697,5 +715,39 @@ describe('website connector over real HTTP', () => {
   it('resolves relative links against the URL a redirect served the page from', async () => {
     const urls = await listAll({ siteUrl: `${site}/guide`, discovery: 'links' })
     expect(urls).toContain(`${site}/guide/intro`)
+  })
+
+  it('follows no links from a page whose X-Robots-Tag forbids it, but still lists the page', async () => {
+    extraLinks = '<a href="/header-nofollow">Tagged</a><a href="/image-policy">Images</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2' })
+    expect(urls).toContain(`${site}/header-nofollow`)
+    const paths = pageRequests.map((request) => request.path)
+    expect(paths).not.toContain('/unfollowed')
+    expect(paths).toContain('/followed')
+  })
+
+  it('reads a start page outside the include paths for its links without listing it', async () => {
+    const urls = await listAll({ ...config(), discovery: 'links', includePaths: '/benefits' })
+    expect(urls).toEqual([`${site}/benefits`])
+  })
+
+  it('holds link validation to its deadline when a page stalls', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    const spy = vi
+      .spyOn(AbortSignal, 'timeout')
+      // 20_000 is VALIDATE_DEADLINE_MS; every other deadline stays real.
+      .mockImplementation((ms) => timeout(ms === 20_000 ? 300 : ms))
+    const started = Date.now()
+    try {
+      expect(
+        await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, {
+          siteUrl: `${site}/stall`,
+          discovery: 'links',
+        })
+      ).toEqual({ valid: false, error: expect.stringContaining('did not answer') })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(Date.now() - started).toBeLessThan(5_000)
   })
 })

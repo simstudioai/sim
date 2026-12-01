@@ -27,25 +27,34 @@ export interface CrawledPage {
 interface CrawlLimits {
   maxPages: number
   maxDepth: number
-  /** The instant a crawl stops queueing reads; what it found by then is a truncated listing. */
-  deadline: number
+  /**
+   * Ends the crawl: reads in flight are cancelled and none start after it, and what the crawl found
+   * by then is a truncated listing.
+   */
+  signal: AbortSignal
 }
 
 /**
  * Discovers a site's pages by following links breadth-first from the configured URL: each
  * in-scope page is read once, never deeper than `maxDepth` links from the start, and no more pages
- * are queued than `maxPages`. A crawl cut by the page cap or its deadline is truncated, and one
+ * are queued than `maxPages`. A crawl cut by the page cap or its signal is truncated, and one
  * where a page could not be read is incomplete, so neither lets an unlisted page read as removed.
+ * A configured URL outside the include paths is still read for its links, but not listed.
  */
 export async function crawlSitePages(
   scope: WebsiteScope,
-  read: (page: WebsitePage) => Promise<CrawledPage>,
+  read: (page: WebsitePage, signal: AbortSignal) => Promise<CrawledPage>,
   limits: CrawlLimits
 ): Promise<WebsiteDiscovery> {
   // Relative links resolve against the URL a page is finally served at, as a browser's would.
-  const start = scopedPage(scope.site.baseUrl, scope) ?? scopedPage(`${scope.site.baseUrl}/`, scope)
+  const seed = (within: WebsiteScope) =>
+    scopedPage(scope.site.baseUrl, within) ?? scopedPage(`${scope.site.baseUrl}/`, within)
+  const listedStart = seed(scope)
+  const start = listedStart ?? seed({ ...scope, include: [] })
   if (!start)
-    throw new Error('The website URL is outside the configured paths or disallowed by robots.txt')
+    throw new Error(
+      'The website URL is excluded by the configured paths or disallowed by robots.txt'
+    )
   const pages: WebsitePage[] = []
   const seen = new Set([start.url])
   let level = [start]
@@ -54,12 +63,11 @@ export async function crawlSitePages(
   for (let depth = 0; level.length; depth++) {
     const next: WebsitePage[] = []
     for (let offset = 0; offset < level.length; offset += CRAWL_CONCURRENCY) {
-      if (Date.now() >= limits.deadline) {
-        truncated = true
-        return { pages, truncated, incomplete }
-      }
+      if (limits.signal.aborted) return { pages, truncated: true, incomplete }
       const batch = level.slice(offset, offset + CRAWL_CONCURRENCY)
-      const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, read)
+      const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, (page) =>
+        read(page, limits.signal)
+      )
       for (const [index, result] of results.entries()) {
         const page = batch[index]
         if (!page) continue
@@ -67,7 +75,8 @@ export async function crawlSitePages(
           incomplete = true
           continue
         }
-        if (result.value.listed) pages.push({ ...page, contentHash: result.value.contentHash })
+        if (result.value.listed && (depth > 0 || listedStart))
+          pages.push({ ...page, contentHash: result.value.contentHash })
         if (depth >= limits.maxDepth) continue
         const before = seen.size
         for (const link of result.value.links) {

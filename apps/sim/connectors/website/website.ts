@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { isHtmlComplexityError } from '@/lib/file-parsers/html-parser'
@@ -21,7 +20,7 @@ import {
   WEBSITE_MAX_PAGES_LIMIT,
   websiteConnectorMeta,
 } from '@/connectors/website/meta'
-import { decodePage, extractPageText, robotsHeaderNoindex } from '@/connectors/website/page'
+import { decodePage, extractPageText, robotsDirectives } from '@/connectors/website/page'
 import { ALLOW_ALL_ROBOTS, parseRobots } from '@/connectors/website/robots'
 import {
   fetchRobotsText,
@@ -60,21 +59,33 @@ const CRAWL_DEADLINE_MS = 120_000
 interface WebsiteSession {
   scope: WebsiteScope
   headers: Record<string, string>
-  pace: () => Promise<void>
+  pace: (signal?: AbortSignal) => Promise<void>
 }
 
 /**
  * Spaces calls at least `delayMs` apart, in the order they ask, however many run at once: the
  * Crawl-delay a site requests, applied to every page request of the sync.
  */
-function pacer(delayMs: number): () => Promise<void> {
+function pacer(delayMs: number): (signal?: AbortSignal) => Promise<void> {
   let nextSlot = 0
-  return async () => {
+  return async (signal) => {
+    signal?.throwIfAborted()
     if (!delayMs) return
     const now = Date.now()
     const slot = Math.max(now, nextSlot)
     nextSlot = slot + delayMs
-    if (slot > now) await sleep(slot - now)
+    if (slot <= now) return
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        clearTimeout(timer)
+        reject(signal?.reason)
+      }
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', abort)
+        resolve()
+      }, slot - now)
+      signal?.addEventListener('abort', abort, { once: true })
+    })
   }
 }
 
@@ -234,9 +245,14 @@ interface PageRead extends CrawledPage {
 /**
  * Reads one page: its document (with text, or recorded as withdrawn or skipped), whether it
  * belongs in a crawl's listing, and the links a crawl may follow from it. A redirect may not leave
- * the scope, and requests keep the pace the site's robots.txt asks for.
+ * the scope, and requests keep the pace the site's robots.txt asks for. `retryOptions.signal`,
+ * when given, bounds the wait for that pace as well as the request.
  */
-async function readPage(session: WebsiteSession, page: WebsitePage): Promise<PageRead> {
+async function readPage(
+  session: WebsiteSession,
+  page: WebsitePage,
+  retryOptions?: SecureFetchRetryOptions
+): Promise<PageRead> {
   const { scope, headers } = session
   const unlisted = (document: ExternalDocument): PageRead => ({
     document,
@@ -249,7 +265,7 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
   })
   let resource: Awaited<ReturnType<typeof fetchSiteResource>>
   let finalUrl = page.url
-  await session.pace()
+  await session.pace(retryOptions?.signal)
   try {
     resource = await fetchSiteResource(
       {
@@ -257,6 +273,7 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
         site: scope.site,
         headers,
         accept: 'text/html, application/xhtml+xml;q=0.9',
+        retryOptions,
       },
       PAGE_MAX_BYTES,
       (target) => {
@@ -273,7 +290,7 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
   const contentType = resource.headers.get('content-type') ?? ''
   if (!/html/i.test(contentType))
     return unlisted(withdrawn(page, 'The URL serves a file, not an HTML page'))
-  const headerNoindex = robotsHeaderNoindex(resource.headers.get('x-robots-tag'))
+  const header = robotsDirectives(resource.headers.get('x-robots-tag'))
   let extracted: ReturnType<typeof extractPageText>
   try {
     extracted = extractPageText(decodePage(resource.body, contentType))
@@ -282,13 +299,14 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
     if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
     return unreadable(withdrawn(page, 'The page is too complex to read'))
   }
-  const { title, text, noindex, links, baseHref } = extracted
+  const { title, text, noindex, baseHref } = extracted
+  const links = header.nofollow ? [] : extracted.links
   let base = finalUrl
   try {
     if (baseHref) base = new URL(baseHref, finalUrl).toString()
   } catch {}
   // A page that opts out of indexing is not listed, but a crawl may still follow its links.
-  if (noindex || headerNoindex)
+  if (noindex || header.noindex)
     return {
       document: withdrawn(page, 'The page asks not to be indexed'),
       listed: false,
@@ -316,10 +334,10 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
 
 /** Discovers a site's pages by following its links, each page read once and in scope. */
 function crawlDiscovery(session: WebsiteSession, sourceConfig: Record<string, unknown>) {
-  return crawlSitePages(session.scope, (page) => readPage(session, page), {
+  return crawlSitePages(session.scope, (page, signal) => readPage(session, page, { signal }), {
     maxPages: resolveMaxPages(sourceConfig.maxPages),
     maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
-    deadline: Date.now() + CRAWL_DEADLINE_MS,
+    signal: AbortSignal.timeout(CRAWL_DEADLINE_MS),
   })
 }
 
@@ -399,11 +417,13 @@ export const websiteConnector: ConnectorConfig = {
             })
       if (pages.length === 0 && mode !== 'sitemap') {
         // The crawl reads its first page the way a sync does, and needs text or links to go on.
-        const crawl = await crawlSitePages(scope, (page) => readPage(session, page), {
+        const crawl = await crawlSitePages(scope, (page) => readPage(session, page, retryOptions), {
           maxPages: 2,
           maxDepth: 1,
-          deadline: Date.now() + VALIDATE_DEADLINE_MS,
+          signal: retryOptions.signal,
         })
+        // A crawl the deadline stopped before it found a page says nothing about the site.
+        if (!crawl.pages.length) retryOptions.signal.throwIfAborted()
         return crawl.pages.length
           ? { valid: true }
           : {

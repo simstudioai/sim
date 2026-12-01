@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodePage, robotsHeaderNoindex } from '@/connectors/website/page'
+import { decodePage, extractPageText, robotsDirectives } from '@/connectors/website/page'
 
 const html = (head: string, text: string) => `<html><head>${head}</head><body>${text}</body></html>`
 
@@ -44,7 +44,25 @@ describe('website page decoding', () => {
 
 describe('X-Robots-Tag', () => {
   it('honors an unqualified noindex after another crawler’s directive in a repeated header', () => {
-    expect(robotsHeaderNoindex('otherbot: noindex, noindex')).toBe(true)
-    expect(robotsHeaderNoindex('otherbot: noindex')).toBe(false)
+    expect(robotsDirectives('otherbot: noindex, noindex').noindex).toBe(true)
+    expect(robotsDirectives('otherbot: noindex').noindex).toBe(false)
+  })
+
+  it('reads nofollow and none as forbidding links, for this crawler only', () => {
+    expect(robotsDirectives('simbot: nofollow')).toEqual({ noindex: false, nofollow: true })
+    expect(robotsDirectives('none')).toEqual({ noindex: true, nofollow: true })
+    expect(robotsDirectives('otherbot: none').nofollow).toBe(false)
+  })
+})
+
+describe('robots meta tag', () => {
+  const links = (content: string) =>
+    extractPageText(html(`<meta name="robots" content="${content}">`, '<a href="/next">Next</a>'))
+  it('never reads a valued directive’s value as a directive', () => {
+    expect(links('max-image-preview:none')).toMatchObject({ noindex: false, links: ['/next'] })
+  })
+
+  it('reads directives separated by spaces as well as commas', () => {
+    expect(links('noindex nofollow')).toMatchObject({ noindex: true, links: [] })
   })
 })
