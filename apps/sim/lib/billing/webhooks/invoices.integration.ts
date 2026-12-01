@@ -288,6 +288,15 @@ describe('a failed invoice', () => {
     expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
   })
 
+  it('blocks its payer when the invoice was written off as uncollectible, which is still owed', async () => {
+    const payer = await createPastDuePro()
+    stripeStub.invoices.retrieve.mockResolvedValue({ status: 'uncollectible', attempt_count: 4 })
+
+    await handleInvoicePaymentFailed(failedInvoiceEvent(payer, 4))
+
+    expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
+  })
+
   it('blocks its payer once Stripe has since counted an attempt, whatever the event said', async () => {
     const payer = await createPastDuePro()
     stripeStub.subscriptions.retrieve.mockResolvedValue({ status: 'active' })
