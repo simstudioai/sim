@@ -69,8 +69,9 @@ function ensureBackground(): void {
 }
 
 /**
- * Called once when the server boots, before any use is recorded, so a process that recorded
- * nothing yet still knows it is shutting down when a draining request records its use.
+ * Called when a process starts (server boot, each Trigger.dev attempt), before any use is recorded.
+ * Only the first call registers handlers, so a process that recorded nothing yet still knows it is
+ * shutting down when a draining request records its use.
  */
 export function startMemberActivityRecorder(): void {
   if (handlersRegistered) return
