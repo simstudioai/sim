@@ -506,8 +506,14 @@ const groupCursorSchema = z
             projectIndex: z.number().int().min(0).max(GITLAB_GROUP_MAX_PROJECTS),
             /** The collection's own cursor; absent on its first page. */
             cursor: z.string().max(512).optional(),
+            /** A page number, as cursors issued before collection cursors carried it. */
+            page: z.number().int().min(1).max(10_000).optional(),
           })
           .strict()
+          .transform(({ page, ...position }) => ({
+            ...position,
+            cursor: position.cursor ?? (page && page > 1 ? String(page) : undefined),
+          }))
           .nullable()
       )
       .min(1)
@@ -637,6 +643,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         positions: kinds.map((kind) => ({
           mode: fallback(kind) ? 'project' : 'group',
           projectIndex: 0,
+          cursor: undefined,
         })),
       }
     }
