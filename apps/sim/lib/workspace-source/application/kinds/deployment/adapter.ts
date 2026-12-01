@@ -26,12 +26,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
 import type { Json } from '@sim/workflow-code'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
-import {
-  type BaseResource,
-  fingerprintOf,
-  resourceAddress,
-  type WorkspaceDiagnosticCode,
-} from '@sim/workspace-code'
+import { type BaseResource, fingerprintOf, resourceAddress } from '@sim/workspace-code'
 import {
   type ChatDecl,
   type DeploymentDecl,
@@ -220,15 +215,6 @@ function declaredPasswordEnv(decl: DeploymentDecl): string | undefined {
   return auth.password === 'stored' ? undefined : auth.password.env
 }
 
-function deploymentFinding(
-  key: string,
-  code: WorkspaceDiagnosticCode,
-  message: string,
-  hint?: string
-) {
-  return kindFinding('deployment', key, code, message, { hint })
-}
-
 /** The live workflow bound to `key`, by id, or `undefined`. */
 async function workflowIdByKey(ctx: SourceContext, key: string): Promise<string | undefined> {
   const ids = await resolveIds(ctx.workspace.workspaceId, [{ kind: 'workflow', key }])
@@ -282,11 +268,12 @@ async function checkChat(
     (await isChatIdentifierHeldElsewhere(chat.identifier, options.workflowId))
   ) {
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_CHAT_IDENTIFIER',
         `Another chat already serves at "${chat.identifier}".`,
-        'Choose another chat identifier.'
+        { hint: 'Choose another chat identifier.' }
       )
     )
   }
@@ -294,11 +281,12 @@ async function checkChat(
     if (auth.password === 'stored') {
       if (!options.storedPassword) {
         change.diagnostics.push(
-          deploymentFinding(
+          kindFinding(
+            'deployment',
             key,
             'E_DEPLOY_SECRET',
             '`stored()` keeps a stored chat password, but this chat has none.',
-            'Set the password from a secret: `auth: { password: env.NAME }`.'
+            { hint: 'Set the password from a secret: `auth: { password: env.NAME }`.' }
           )
         )
       }
@@ -310,11 +298,12 @@ async function checkChat(
       )
       if (value === undefined) {
         change.diagnostics.push(
-          deploymentFinding(
+          kindFinding(
+            'deployment',
             key,
             'E_DEPLOY_SECRET',
             `The secret ${auth.password.env} is not set for this workspace or you.`,
-            `Set it first: \`sim secrets set ${auth.password.env}\`.`
+            { hint: `Set it first: \`sim secrets set ${auth.password.env}\`.` }
           )
         )
       }
@@ -334,11 +323,12 @@ async function checkChat(
   for (const output of outputs) {
     if (blocks.has(normalizeWorkflowBlockName(output.block))) continue
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_CHAT_OUTPUT',
         `The chat output names block "${output.block}", which ${where('workflow', key)} does not have.`,
-        'Name a block of the workflow by its name.'
+        { hint: 'Name a block of the workflow by its name.' }
       )
     )
   }
@@ -379,11 +369,12 @@ function checkKeptOutputs(
     }
     if (matches === 0) continue
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         change.key,
         'E_DEPLOY_CHAT_OUTPUT',
         `The chat answers from block "${output.block}", which this edit re-creates, and ${matches} blocks of ${where('workflow', change.key)} now share its name.`,
-        'Give the chat output block a name no other block has.'
+        { hint: 'Give the chat output block a name no other block has.' }
       )
     )
   }
@@ -422,15 +413,18 @@ async function vouchedDraft(
 
 /** `W_DEPLOY_DRAFT_NOT_SOURCE`: the draft of workflow `key` holds edits the directory does not. */
 function draftNotSourceFinding(key: string, declared: boolean) {
-  return deploymentFinding(
+  return kindFinding(
+    'deployment',
     key,
     'W_DEPLOY_DRAFT_NOT_SOURCE',
     declared
       ? `${where('workflow', key)}'s draft holds edits ${workflowFolder(key)}/ does not (made outside source), so this apply does not deploy it; the live version keeps running.`
       : `${where('workflow', key)}'s draft differs from its live version, and this directory does not declare the workflow, so this apply does not deploy it; the live version keeps running.`,
-    declared
-      ? `To deploy those edits, get them into the directory (\`sim workspaces source get\` into a fresh directory) and apply, or deploy from the editor. To drop them, edit ${workflowFolder(key)}/ and apply.`
-      : `Add ${workflowFolder(key)}/ to deploy what it declares, or deploy from the editor.`
+    {
+      hint: declared
+        ? `To deploy those edits, get them into the directory (\`sim workspaces source get\` into a fresh directory) and apply, or deploy from the editor. To drop them, edit ${workflowFolder(key)}/ and apply.`
+        : `Add ${workflowFolder(key)}/ to deploy what it declares, or deploy from the editor.`,
+    }
   )
 }
 
@@ -455,20 +449,24 @@ async function planLiveDraft(
   const { key, workflowChange } = facts
   if (decl.live !== 'draft') {
     next.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'I_DEPLOY_DRAFT_NOT_LIVE',
         `${where('workflow', key)}'s draft differs from its live version, which keeps running: the deployment is pinned.`,
-        "Set `live: 'draft'` to deploy the draft with this apply."
+        { hint: "Set `live: 'draft'` to deploy the draft with this apply." }
       )
     )
     if (detail.chat === 'replace') {
       next.diagnostics.push(
-        deploymentFinding(
+        kindFinding(
+          'deployment',
           key,
           'E_DEPLOY_PINNED_CHAT',
           'Writing the chat deploys the draft, which this pinned deployment keeps out of the live version.',
-          "Set `live: 'draft'`, or leave the chat as it is until the draft should go live."
+          {
+            hint: "Set `live: 'draft'`, or leave the chat as it is until the draft should go live.",
+          }
         )
       )
     }
@@ -490,11 +488,12 @@ async function planLiveDraft(
   next.diagnostics.push(draftNotSourceFinding(key, workflowChange !== undefined))
   if (detail.chat === 'replace') {
     next.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_DRAFT_NOT_SOURCE_CHAT',
         'Writing the chat deploys the draft, which holds edits this directory does not declare.',
-        `Get those edits into ${workflowFolder(key)}/ first, or leave the chat as it is.`
+        { hint: `Get those edits into ${workflowFolder(key)}/ first, or leave the chat as it is.` }
       )
     )
   }
@@ -537,11 +536,14 @@ async function planDeployment(
     (creating ? undefined : await workflowIdByKey(ctx, key))
   if (!workflowId && !creating) {
     change.diagnostics.push(
-      deploymentFinding(
+      kindFinding(
+        'deployment',
         key,
         'E_DEPLOY_WORKFLOW',
         `${deploymentDeclarationPath(key)} deploys workflow "${key}", which this workspace does not hold.`,
-        `Name a workflow by its folder key (workflows/<key>/), or add ${where('workflow', key)}/.`
+        {
+          hint: `Name a workflow by its folder key (workflows/<key>/), or add ${where('workflow', key)}/.`,
+        }
       )
     )
     return change
@@ -734,7 +736,8 @@ async function outputConfigs(
   if (missing.length > 0) {
     throw new WorkspaceSourceRejectedError(
       missing.map((output) =>
-        deploymentFinding(
+        kindFinding(
+          'deployment',
           key,
           'E_DEPLOY_CHAT_OUTPUT',
           `The chat output names block "${output.block}", which ${where('workflow', key)} does not have.`

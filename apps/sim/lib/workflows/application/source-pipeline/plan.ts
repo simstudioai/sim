@@ -2,7 +2,6 @@ import type { Principal } from '@sim/auth/principal'
 import type {
   BlockCatalog,
   EnvReference,
-  ResourceKind,
   SourceBase,
   SourceFingerprint,
   WorkflowLockV1,
@@ -121,8 +120,6 @@ export interface SourcePlanSummary {
   workflowName?: string
   /** Each block of the planned graph, by id; absent for a refusal. */
   blocks?: ReadonlyArray<{ id: string; name: string }>
-  /** The id the plan resolved for a resource the source names by key, or null. */
-  resolveId(kind: ResourceKind, key: string): string | null
 }
 
 /** The {@link SourcePlanSummary} of a plan or a refusal. */
@@ -134,7 +131,6 @@ export function summarizePlan(outcome: PlannedSource | RefusedSource): SourcePla
       references: outcome.compiledReferences?.references ?? [],
       envReferences: outcome.compiledReferences?.envReferences ?? [],
       sourceMetaChanged: false,
-      resolveId: () => null,
     }
   }
   const { plan } = outcome
@@ -146,7 +142,6 @@ export function summarizePlan(outcome: PlannedSource | RefusedSource): SourcePla
     sourceMetaChanged: outcome.noop?.sourceMetaChanged ?? false,
     workflowName: plan.meta.name,
     blocks: Object.values(plan.blocks).map(({ id, name }) => ({ id, name })),
-    resolveId: (kind, key) => plan.resources.toId(kind, key),
   }
 }
 

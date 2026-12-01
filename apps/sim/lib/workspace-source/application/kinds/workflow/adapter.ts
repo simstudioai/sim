@@ -38,7 +38,6 @@ import {
   type ResourceFingerprint,
   resourceAddress,
 } from '@sim/workspace-code'
-import { isResourceKeyed } from '@sim/workspace-code/kinds/registry'
 import {
   type WorkflowDecl,
   workflowCodec,
@@ -203,31 +202,22 @@ export interface WorkflowPlan {
 type WorkflowChange = PlannedChange<'workflow'>
 
 /**
- * The resources a compiled workflow names that a workspace directory declares: by the same key
- * for a kind whose source key is its resource key, once per member it names (an MCP server's
- * tools); by the id `planned` resolves for one keyed otherwise (a workspace file, whose source
- * key is its path), which the plan matches to that kind's change; and each secret it reads by name
- * (`env.NAME`), where it first reads it.
+ * The resources a compiled workflow names that a workspace directory declares, by the key their
+ * own kind's change plans them under (a workspace file by its path), once per member it names (an
+ * MCP server's tools), and each secret it reads by name (`env.NAME`), where it first reads it.
  */
 function sourceRefs(summary: SourcePlanSummary): NonNullable<WorkflowChange['refs']> {
   const refs = new Map<string, NonNullable<WorkflowChange['refs']>[number]>()
   for (const { kind, key, member, span } of summary.references) {
     if (!isWorkspaceKind(kind)) continue
-    if (isResourceKeyed(kind)) {
-      const id = JSON.stringify([kind, key, member ?? null])
-      if (refs.has(id)) continue
-      refs.set(id, {
-        kind,
-        key,
-        ...(member !== undefined ? { member } : {}),
-        ...(span !== undefined ? { span } : {}),
-      })
-      continue
-    }
-    const id = summary.resolveId(kind, key)
-    if (id) {
-      refs.set(JSON.stringify([kind, key, null]), { kind, key, id, ...(span ? { span } : {}) })
-    }
+    const id = JSON.stringify([kind, key, member ?? null])
+    if (refs.has(id)) continue
+    refs.set(id, {
+      kind,
+      key,
+      ...(member !== undefined ? { member } : {}),
+      ...(span !== undefined ? { span } : {}),
+    })
   }
   for (const { name, span } of summary.envReferences) {
     refs.set(JSON.stringify(['secret', name, null]), { kind: 'secret', key: name, span })
