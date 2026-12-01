@@ -229,10 +229,9 @@ export class EdgeCollector {
    * error.
    */
   reportCycles(stored: CanonicalWorkflow | undefined): void {
-    const enabled = (key: string) => this.blocks.get(key)?.enabled !== false
     const outgoing = new Map<string, number[]>()
     this.edges.forEach((edge, index) => {
-      if (!enabled(edge.from) || !enabled(edge.to)) return
+      if (!this.enabled(edge.from) || !this.enabled(edge.to)) return
       const list = outgoing.get(edge.from)
       if (list) list.push(index)
       else outgoing.set(edge.from, [index])
@@ -325,18 +324,27 @@ export class EdgeCollector {
   }
 
   /**
-   * Reports each enabled loop or parallel with enabled blocks inside but no edge from its start:
-   * the executor runs only the body blocks its start reaches, so a run that reaches it fails.
+   * Reports each enabled loop or parallel with enabled blocks inside but no edge from its start to
+   * an enabled one: the executor runs only the body blocks its start reaches, so a run that
+   * reaches it fails.
    */
   reportUnwiredBodies(): void {
     const started = new Set(
-      this.edges.flatMap((edge) => (edge.port.kind === 'subflowStart' ? [edge.from] : []))
+      this.edges.flatMap((edge) =>
+        edge.port.kind === 'subflowStart' && this.enabled(edge.to) ? [edge.from] : []
+      )
     )
     const entered = new Set(this.edges.map((edge) => edge.to))
-    for (const decl of this.ctx.decls) {
+    const bodies = new Map<BlockDecl, BlockDecl[]>()
+    for (const child of this.ctx.decls) {
+      if (!child.parent || !this.runs(child)) continue
+      const body = bodies.get(child.parent)
+      if (body) body.push(child)
+      else bodies.set(child.parent, [child])
+    }
+    for (const [decl, body] of bodies) {
       const kind = containerKindOf(decl)
       if (!kind || started.has(decl.key) || !this.runs(decl)) continue
-      const body = this.ctx.decls.filter((child) => child.parent === decl && this.runs(child))
       const first = body.find((child) => !entered.has(child.key)) ?? body[0]
       if (!first) continue
       const callback = decl.call.arguments[2]
@@ -357,20 +365,22 @@ export class EdgeCollector {
   }
 
   /**
-   * Reports each enabled guardrails block no error edge leaves: a failed check leaves through the
-   * error port, so without one the run ends there with no output (a Condition on `.passed` never
-   * runs). A block the stored workflow already holds without an error edge stays quiet.
+   * Reports each enabled guardrails block no error edge to an enabled block leaves: a failed check
+   * leaves through the error port, so without a handler the run ends there with no output (a
+   * Condition on `.passed` never runs). A block the stored workflow already holds that way stays
+   * quiet.
    */
   reportUnhandledGuardrails(stored: CanonicalWorkflow | undefined): void {
-    const handled = (edges: readonly CanonicalEdge[]) =>
-      new Set(edges.flatMap((edge) => (edge.port.kind === 'error' ? [edge.from] : [])))
-    const wired = handled(this.edges)
-    const storedWired = handled(stored?.edges ?? [])
+    const handled = new Set(
+      this.edges.flatMap((edge) =>
+        edge.port.kind === 'error' && this.enabled(edge.to) ? [edge.from] : []
+      )
+    )
     for (const [key, block] of this.blocks) {
       const decl = this.ctx.declsByKey.get(key)
-      if (block.type !== GUARDRAILS_BLOCK_TYPE || !decl || !block.enabled || wired.has(key))
+      if (block.type !== GUARDRAILS_BLOCK_TYPE || !decl || !block.enabled || handled.has(key))
         continue
-      if (stored?.blocks[key]?.type === GUARDRAILS_BLOCK_TYPE && !storedWired.has(key)) continue
+      if (this.storedUnhandledGuardrails(key, stored)) continue
       const ident = decl.ident ?? 'check'
       this.ctx.reporter.report(
         'W_GUARDRAILS_UNHANDLED',
@@ -382,6 +392,28 @@ export class EdgeCollector {
         }
       )
     }
+  }
+
+  /**
+   * Whether the stored workflow holds `key` as a guardrails block no error edge leaves. Unread
+   * (`CompileInput.storedUnread`): a block its lock binds, from which the get printed no error edge
+   * (any bound block without `CompileInput.storedUnreadEdges`).
+   */
+  private storedUnhandledGuardrails(key: BlockKey, stored: CanonicalWorkflow | undefined): boolean {
+    if (stored) {
+      return (
+        stored.blocks[key]?.type === GUARDRAILS_BLOCK_TYPE &&
+        !stored.edges.some((edge) => edge.from === key && edge.port.kind === 'error')
+      )
+    }
+    const lockKey = this.unreadBound?.lockKeys.get(key)
+    if (lockKey === undefined) return false
+    const errorEdge = edgeTupleKey(lockKey, portKey({ kind: 'error' }), '')
+    return ![...(this.unreadBound?.edges ?? [])].some((tuple) => tuple.startsWith(errorEdge))
+  }
+
+  private enabled(key: BlockKey): boolean {
+    return this.blocks.get(key)?.enabled !== false
   }
 
   /** Whether a declared block is in the run graph: compiled, enabled and not a note. */

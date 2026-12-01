@@ -7,7 +7,7 @@ import type { BlockCatalog, CatalogBlock } from '../catalog/types'
 import { FINDING_LIMITS } from '../diagnostics/bound'
 import type { CanonicalWorkflow } from '../model'
 import { TEST_CATALOG } from './catalog.test-helpers'
-import type { CompileResult } from './index'
+import type { CompileResult, StoredEdgeRef } from './index'
 import { compileWorkflow } from './index'
 
 const IMPORTS =
@@ -548,6 +548,16 @@ describe('unwired container bodies', () => {
       expect(findings(run(body.join('\n')), 'W_BODY_UNWIRED')).toEqual([])
     }
   })
+
+  it('warns when the start reaches only a disabled block', () => {
+    const body = [
+      ...ORPHAN.slice(0, 3),
+      "  const off = api('Off', { url: 'https://x' }, { disabled: true })",
+      '  p.to(off)',
+      ...ORPHAN.slice(3),
+    ]
+    expect(findings(run(body.join('\n')), 'W_BODY_UNWIRED')).toHaveLength(1)
+  })
 })
 
 describe('unhandled guardrails', () => {
@@ -575,10 +585,42 @@ describe('unhandled guardrails', () => {
     expect(findings(run(body.join('\n')), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
   })
 
+  it('warns when the only error edge reaches a disabled block', () => {
+    const body = [
+      ...CHECK,
+      "const off = api('Off', { url: 'https://x' }, { disabled: true })",
+      'check.onError(off)',
+    ]
+    expect(findings(run(body.join('\n')), 'W_GUARDRAILS_UNHANDLED')).toHaveLength(1)
+  })
+
   it('stays quiet for a block the stored workflow already holds without one', () => {
     const stored = run(CHECK.join('\n')).workflow
     if (!stored) throw new Error('expected a workflow')
     expect(findings(run(CHECK.join('\n'), stored), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+  })
+
+  it('offline, stays quiet for a bound block the get printed without one', () => {
+    const offline = (storedUnreadEdges: StoredEdgeRef[]) =>
+      compileWorkflow({
+        entry: { path: 'workflow.ts', text: source(CHECK.join('\n')) },
+        files: new Map(),
+        catalog: TEST_CATALOG,
+        sdkMajor: 1,
+        storedUnread: {
+          version: 1,
+          blocks: {
+            start: { id: 'b-1', parent: null, ident: 'start', order: 0 },
+            check: { id: 'b-2', parent: null, ident: 'check', order: 1 },
+            ok: { id: 'b-3', parent: null, ident: 'ok', order: 2 },
+          },
+          variables: {},
+        },
+        storedUnreadEdges,
+      })
+    expect(findings(offline([]), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+    const removed = offline([{ from: 'check', port: 'error', to: 'ok' }])
+    expect(findings(removed, 'W_GUARDRAILS_UNHANDLED')).toHaveLength(1)
   })
 })
 
