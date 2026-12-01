@@ -724,6 +724,32 @@ export async function handleInvoicePaymentSucceeded(event: Stripe.Event) {
   }
 }
 
+/** Subscription statuses in which Stripe has given up collecting on schedule and holds the debt. */
+const UNPAID_SUBSCRIPTION_STATUSES: ReadonlySet<Stripe.Subscription.Status> = new Set([
+  'past_due',
+  'unpaid',
+])
+
+/**
+ * Whether a failed invoice still holds its payer's access when the event is handled. Webhooks can
+ * arrive late or out of order, so the invoice is read back from Stripe: one paid or voided since
+ * blocks nobody. A failure Stripe counted no attempt for (a charge made outside its retry
+ * schedule, often one awaiting the customer's authentication) blocks only once Stripe has put the
+ * plan past due; a plan still active keeps its access while the customer completes the payment.
+ */
+async function isInvoiceStillOwed(
+  invoiceId: string,
+  attemptCount: number,
+  stripeSubscriptionId: string
+): Promise<boolean> {
+  const stripe = requireStripeClient()
+  const current = await stripe.invoices.retrieve(invoiceId)
+  if (current.status !== 'open') return false
+  if (attemptCount > 0) return true
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
+  return UNPAID_SUBSCRIPTION_STATUSES.has(subscription.status)
+}
+
 /**
  * Handle invoice payment failed webhook
  * This is triggered when a user's payment fails for any invoice (subscription or overage)
@@ -805,8 +831,18 @@ export async function handleInvoicePaymentFailed(event: Stripe.Event) {
           logger.warn('Failed to record payment_failed instrumentation', { auditError })
         }
 
-        // Any failed payment blocks, whatever Stripe's retry count: a charge made outside Stripe's
-        // retry schedule, such as ending a trial at once, fails with no attempts counted.
+        if (
+          !invoice.id ||
+          !(await isInvoiceStillOwed(invoice.id, attemptCount, stripeSubscriptionId))
+        ) {
+          logger.info('Skipping payment failure block; the invoice is no longer owed', {
+            invoiceId: invoice.id,
+            attemptCount,
+            stripeSubscriptionId,
+          })
+          return
+        }
+
         logger.error('Payment failure - blocking users', {
           customerId,
           attemptCount,

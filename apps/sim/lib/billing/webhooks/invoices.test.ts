@@ -149,6 +149,9 @@ describe('invoice billing recovery', () => {
   })
 
   it('blocks org members when a metadata-backed invoice payment fails', async () => {
+    stripeClientMock.requireStripeClient.mockReturnValue({
+      invoices: { retrieve: async () => ({ status: 'open' }) },
+    })
     queueSelectResponse({
       limitResult: [
         {

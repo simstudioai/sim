@@ -453,14 +453,6 @@ describe('endProTrial', () => {
 
   it.each([
     {
-      label: 'a charge past the card currency limit',
-      refusal: new Stripe.errors.StripeInvalidRequestError({
-        type: 'invalid_request_error',
-        code: 'amount_too_large',
-        message: 'Amount must be no more than the currency maximum.',
-      }),
-    },
-    {
       label: "a subscription past Stripe's daily invoice limit",
       refusal: new Stripe.errors.StripeInvalidRequestError({
         type: 'invalid_request_error',
@@ -485,6 +477,25 @@ describe('endProTrial', () => {
     ).rejects.toMatchObject({
       code: 'conflict',
       message: expect.stringContaining('trial keeps running'),
+    })
+  })
+
+  it('asks for a different card when the charge is too large for this one', async () => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    stripeStub.subscriptions.update.mockRejectedValueOnce(
+      new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        code: 'amount_too_large',
+        message: 'Amount must be no more than the currency maximum.',
+      })
+    )
+
+    await expect(
+      endProTrial.execute({ principal: asSession(userId), input: {} })
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('different card'),
     })
   })
 
