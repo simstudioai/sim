@@ -407,9 +407,10 @@ async function consumeStagedBlobs(target: StagingScope, consumed: StagedBlob[]):
 /**
  * Moves the base entry of each no-op that follows a workflow rename (an unchanged deployment) to
  * the new key, once that rename was written: the base then records the workflow under the new key
- * and no longer under the old one. A deployment this apply does not plan (an apply without
- * deployments/, as the first write of `--run`) moves with its workflow too, since its key is the
- * workflow's. A rename held back or stopped by a failed write moves nothing.
+ * and no longer under the old one. Any other deployment entry still under the old key moves with
+ * its workflow too, since its key is the workflow's: one this apply does not plan (an apply
+ * without deployments/, as the first write of `--run`), or one whose own write was held or failed.
+ * A rename held back or stopped by a failed write moves nothing.
  */
 function moveUnwrittenWithRenames(base: WorkspaceBaseV1, changes: readonly PlannedChange[]): void {
   const plannedDeployments = new Set(
@@ -428,7 +429,7 @@ function moveUnwrittenWithRenames(base: WorkspaceBaseV1, changes: readonly Plann
       continue
     }
     const deployment = base.resources[resourceAddress('deployment', from)]
-    if (change.kind !== 'workflow' || plannedDeployments.has(change.key) || !deployment) continue
+    if (change.kind !== 'workflow' || plannedDeployments.has(from) || !deployment) continue
     delete base.resources[resourceAddress('deployment', from)]
     base.resources[resourceAddress('deployment', change.key)] = deployment
   }

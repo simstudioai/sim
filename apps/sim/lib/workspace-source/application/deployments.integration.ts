@@ -1684,6 +1684,32 @@ export default defineSecrets({
     })
 
     check(
+      'moves the deployment base entry with a written folder rename when its deployment write fails',
+      async () => {
+        const { workspaceId, id, files, base } = await deployedWorkspace()
+        const renamed = moved(files, 'nightly', 'evening')
+        delete renamed[DEPLOYMENT]
+        const sent: Files = {
+          ...asUnchanged(renamed, workspaceId),
+          'deployments/evening.ts': answerChat('moved-folder-chat'),
+        }
+        const stopped = vi
+          .spyOn(replaceWorkflowChatDeployment, 'execute')
+          .mockRejectedValueOnce(new Error('process stopped'))
+        try {
+          const result = await apply(workspaceId, sent, { base })
+
+          expect(result.failed?.key).toBe('evening')
+          expect(result.base.resources['workflow:evening']?.id).toBe(id)
+          expect(result.base.resources['deployment:evening']?.id).toBe(id)
+          expect(result.base.resources['deployment:nightly']).toBeUndefined()
+        } finally {
+          stopped.mockRestore()
+        }
+      }
+    )
+
+    check(
       'keeps the deployment under the old key when the renamed folder is held back',
       async () => {
         const deployed = await deployedWorkspace(PINNED)
