@@ -7,12 +7,17 @@ import {
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockAttachLargeFileRemoteUrls, mockExecuteRequest, mockUploadLargeFilesToProvider } =
-  vi.hoisted(() => ({
-    mockAttachLargeFileRemoteUrls: vi.fn(),
-    mockExecuteRequest: vi.fn(),
-    mockUploadLargeFilesToProvider: vi.fn(),
-  }))
+const {
+  mockAttachLargeFileRemoteUrls,
+  mockExecuteRequest,
+  mockNotifyDeprecatedModelUsed,
+  mockUploadLargeFilesToProvider,
+} = vi.hoisted(() => ({
+  mockAttachLargeFileRemoteUrls: vi.fn(),
+  mockExecuteRequest: vi.fn(),
+  mockNotifyDeprecatedModelUsed: vi.fn(),
+  mockUploadLargeFilesToProvider: vi.fn(),
+}))
 
 vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 
@@ -34,6 +39,10 @@ vi.mock(
 )
 
 vi.mock('@/tools', () => toolsMock)
+
+vi.mock('@/lib/workflows/notifications/deprecated-model', () => ({
+  notifyDeprecatedModelUsed: (...args: unknown[]) => mockNotifyDeprecatedModelUsed(...args),
+}))
 
 import type { AgentTurnState } from '@/lib/memory/conversation-types'
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'
@@ -2192,5 +2201,35 @@ describe('native evaluation provider boundary', () => {
       output: 0,
       total: isBYOK ? 0 : 0.0000084,
     })
+  })
+})
+
+describe('executeProviderRequest — deprecated model notice', () => {
+  const DEPRECATED_MODEL = 'claude-sonnet-4-0'
+
+  beforeEach(() => {
+    mockNotifyDeprecatedModelUsed.mockReset().mockResolvedValue(undefined)
+    mockExecuteRequest.mockResolvedValue({ content: 'ready', model: DEPRECATED_MODEL })
+  })
+
+  it('notifies the workflow owner when a live run calls a deprecated model', async () => {
+    await executeProviderRequest('anthropic', { model: DEPRECATED_MODEL, workflowId: 'wf-1' })
+
+    expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
+      workflowId: 'wf-1',
+      model: DEPRECATED_MODEL,
+    })
+  })
+
+  it('stays silent for a dry run or workflow test', async () => {
+    const executionContext = { workflowId: 'wf-1', sideEffects: {} } as ExecutionContext
+
+    await executeProviderRequest(
+      'anthropic',
+      { model: DEPRECATED_MODEL, workflowId: 'wf-1' },
+      { executionContext }
+    )
+
+    expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
   })
 })

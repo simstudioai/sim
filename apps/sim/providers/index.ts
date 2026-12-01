@@ -259,7 +259,12 @@ export async function executeProviderRequest(
     throw new Error('The selected model and request must use the same evaluation or chat modality')
   }
 
-  if (request.workflowId && getModelSunsetStatus(request.model) === 'deprecated') {
+  // A run with a side-effect policy (dry run, workflow test) must not email anyone.
+  if (
+    request.workflowId &&
+    !runtimeContext?.executionContext?.sideEffects &&
+    getModelSunsetStatus(request.model) === 'deprecated'
+  ) {
     void notifyDeprecatedModelUsed({ workflowId: request.workflowId, model: request.model })
   }
 

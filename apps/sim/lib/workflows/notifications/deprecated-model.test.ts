@@ -13,6 +13,8 @@ import { notifyDeprecatedModelUsed } from '@/lib/workflows/notifications/depreca
 
 const sendEmailSpy = emailMailerMockFns.mockSendEmail
 const acquireLockMock = redisConfigMockFns.mockAcquireLock
+const extendLockMock = redisConfigMockFns.mockExtendLock
+const releaseLockMock = redisConfigMockFns.mockReleaseLock
 
 const WORKFLOW_ROW = { name: 'Support triage', userId: 'owner-1', workspaceId: 'ws-1' }
 const OWNER = { email: 'owner@example.com', name: 'Ada' }
@@ -41,11 +43,26 @@ describe('notifyDeprecatedModelUsed', () => {
       'owner@example.com',
       'admin@example.com',
     ])
-    expect(acquireLockMock).toHaveBeenCalledWith(
+    expect(extendLockMock).toHaveBeenCalledWith(
       'deprecated-model-notice:v1:wf-1:claude-sonnet-4-5',
       '1',
-      expect.any(Number)
+      30 * 24 * 60 * 60
     )
+    expect(releaseLockMock).not.toHaveBeenCalled()
+  })
+
+  it('releases the claim so a later run retries when no email is delivered', async () => {
+    queueTableRows(schemaMock.workflow, [WORKFLOW_ROW])
+    queueTableRows(schemaMock.user, [OWNER])
+    sendEmailSpy.mockResolvedValue({ success: false, message: 'provider down' })
+
+    await notifyDeprecatedModelUsed(NOTICE)
+
+    expect(releaseLockMock).toHaveBeenCalledWith(
+      'deprecated-model-notice:v1:wf-1:claude-sonnet-4-5',
+      '1'
+    )
+    expect(extendLockMock).not.toHaveBeenCalled()
   })
 
   it('sends nothing while an earlier notice for the same workflow and model is live', async () => {
