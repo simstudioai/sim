@@ -1,3 +1,5 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { fetchAppConfigProfile } from '@/lib/core/config/appconfig'
 import type { AppConfigGateContext, AppConfigGateRule } from '@/lib/core/config/appconfig-rules'
 import { matchesRule, parseGateConfig } from '@/lib/core/config/appconfig-rules'
@@ -12,6 +14,8 @@ import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availab
  * the infra stack (`BLOCK_VISIBILITY_PROFILE_NAME`).
  */
 const BLOCK_VISIBILITY_PROFILE = 'block-visibility'
+
+const logger = createLogger('BlockVisibility')
 
 /**
  * Custom (deploy-as-block) block types are org-scoped and managed by their own
@@ -67,8 +71,19 @@ async function resolveAdmin(userId: string, executor?: DbOrTx): Promise<boolean>
  * so a personal workspace or an organization without Search never offers a block that would fail.
  */
 async function unavailableOrganizationBlocks(orgId: string | null | undefined): Promise<string[]> {
-  if (orgId && (await isKnowledgeMemberAccessAvailable({ organizationId: orgId }))) return []
-  return ['organization']
+  if (!orgId) return ['organization']
+  try {
+    return (await isKnowledgeMemberAccessAvailable({ organizationId: orgId }))
+      ? []
+      : ['organization']
+  } catch (error) {
+    // An unknown answer hides only the block it is about; every other block stays offered.
+    logger.warn('Could not resolve Search availability for block visibility', {
+      organizationId: orgId,
+      error: getErrorMessage(error),
+    })
+    return ['organization']
+  }
 }
 
 /**

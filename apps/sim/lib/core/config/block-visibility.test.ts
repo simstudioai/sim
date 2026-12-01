@@ -158,4 +158,14 @@ describe('getBlockVisibility', () => {
     const vis = await getBlockVisibility({ userId: 'u1', orgId: 'search-org' })
     expect(vis.disabled.has('organization')).toBe(false)
   })
+
+  it('hides only the Organization Search block when its Search availability cannot be read', async () => {
+    withAppConfig({ gmail_v2: { enabled: true } })
+    knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable.mockRejectedValueOnce(
+      new Error('billing read failed')
+    )
+    const vis = await getBlockVisibility({ userId: 'u1', orgId: 'search-org' })
+    expect(vis.disabled).toEqual(new Set(['organization']))
+    expect(vis.revealed.has('gmail_v2')).toBe(true)
+  })
 })

@@ -1,5 +1,5 @@
-import { createMockRequest } from '@sim/testing'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { syncDueDirectories, refreshDueSlackIdentities } = vi.hoisted(() => ({
