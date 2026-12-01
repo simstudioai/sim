@@ -199,6 +199,25 @@ describe('POST /api/v2/workspaces/{workspaceId}/source', () => {
     expect(data.diagnostics).toHaveLength(1_001)
     expect(data.diagnostics.at(-1)).toMatchObject({ code: 'I_FINDINGS_TRUNCATED' })
   })
+
+  it('reads a body past the 10 MiB proxy ceiling whole, as a large table rows file sends', async () => {
+    mocks.apply.mockResolvedValue({
+      workspaceId: WORKSPACE_ID,
+      dryRun: false,
+      plan: [],
+      applied: [],
+      needBlobs: [],
+      files: {},
+      base: { version: 1, workspaceId: WORKSPACE_ID, resources: {} },
+      diagnostics: [],
+    })
+    const rows = `${'{"code":"a","note":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}\n'.repeat(160_000)}`
+
+    const response = await apply('', { 'tables/leads.rows.jsonl': rows })
+
+    expect(response.status).toBe(200)
+    expect(mocks.apply.mock.calls[0][0].input.files['tables/leads.rows.jsonl']).toBe(rows)
+  })
 })
 
 /** `count` warnings, one per workflow, as a stored workspace whose tables are gone reads. */

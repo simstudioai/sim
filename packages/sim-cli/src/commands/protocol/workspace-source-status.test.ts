@@ -481,6 +481,35 @@ describe('workspaces source status', () => {
     expect(mockRequest.mock.calls[0][1].query).toBeUndefined()
   })
 
+  it('sends an unchanged workflow folder by its base when the whole directory is over the body cap', async () => {
+    // Each control character is six bytes once JSON-escaped: the workflow alone fits one apply's
+    // workflow budget and the rows alone fit the body, but not both.
+    const workflow = `${INGEST}// ${'\u0001'.repeat(7_000_000)}\n`
+    const files: Record<string, string> = {
+      ...GOT,
+      'workflows/ingest/workflow.ts': workflow,
+      'tables/leads.rows.jsonl': '\u0001'.repeat(3_000_000),
+    }
+    for (const [path, text] of Object.entries(files)) write(path, text)
+    write(
+      '.sim/written.json',
+      JSON.stringify({
+        version: 1,
+        files: Object.fromEntries(
+          Object.entries(files).map(([path, text]) => [path, digest(text)])
+        ),
+      })
+    )
+    mockRequest.mockResolvedValue(dry())
+
+    await run('status')
+
+    const sent = sentFiles()[0]
+    expect(sent['workflows/ingest/workflow.ts']).toBeUndefined()
+    expect(sent['workflows/ingest/.sim/base.json']).toBe(INGEST_BASE)
+    expect(sent['tables/leads.rows.jsonl']).toBe(files['tables/leads.rows.jsonl'])
+  })
+
   it('past one dry run, sends an unchanged workflow folder by its base and an edited one whole', async () => {
     const files: Record<string, string> = { ...GOT }
     for (let index = 0; index < 100; index++) {

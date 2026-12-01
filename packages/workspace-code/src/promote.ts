@@ -26,9 +26,8 @@ import {
   resourceAddress,
   type WorkspaceBaseV1,
 } from './base'
-import { isFileKind, KIND_DIRS, type WorkspaceKind } from './kind'
-import { fileKindGroupKey } from './kinds/entries'
-import { FILE_KIND_CODECS, KIND_LAYOUTS } from './kinds/registry'
+import type { WorkspaceKind } from './kind'
+import { declaredKeys, KIND_LAYOUTS } from './kinds/registry'
 import { workflowFolder } from './kinds/workflow'
 import { kindOfPath } from './layout'
 
@@ -80,24 +79,6 @@ function isWorkflowRecord(path: string): boolean {
   if (kindOfPath(path) !== 'workflow') return false
   const relative = path.split('/').slice(2).join('/')
   return relative === SOURCE_LOCK_FILE || relative === SOURCE_BASE_FILE
-}
-
-/** The keys the directory declares for `kind`, from its paths or its root file. */
-function declaredKeys(
-  kind: WorkspaceKind,
-  files: Readonly<Record<string, string>>,
-  paths: readonly string[]
-): Set<string> {
-  if (!isFileKind(kind)) {
-    return new Set(
-      KIND_LAYOUTS[kind].group(paths.filter((path) => kindOfPath(path) === kind)).groups.keys()
-    )
-  }
-  const file = KIND_DIRS[kind]
-  const text = files[file]
-  if (text === undefined) return new Set()
-  const read = FILE_KIND_CODECS[kind].parse(fileKindGroupKey(kind), { [file]: text }, [])
-  return new Set(read.decl ? Object.keys(read.decl) : [])
 }
 
 /**
@@ -225,7 +206,7 @@ export function promotionSubmission(input: PromotionInput): PromotionSubmission 
   }
   const paths = [...Object.keys(files), ...input.blobPaths]
   const declared = new Map(
-    input.kinds.map((kind) => [kind, declaredKeys(kind, files, paths)] as const)
+    input.kinds.map((kind) => [kind, new Set(declaredKeys(kind, files, paths))] as const)
   )
   for (const key of declared.get('workflow') ?? []) {
     const folder = workflowFolder(key)

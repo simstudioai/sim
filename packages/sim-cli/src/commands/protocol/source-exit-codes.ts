@@ -159,7 +159,7 @@ export function sourceExitCodeRows(prefix: SourceCommandGroup): SourceExitCodeRo
         'workflows source create': 'the source is too large',
         'workflows source get': 'the workflow is too large to print as source',
         'workflows source status': STATUS_TOO_LARGE,
-        'workspaces source apply': 'the directory is too large',
+        'workspaces source apply': 'the directory is too large (apply part of it with --only)',
         'workspaces source status': STATUS_TOO_LARGE,
       },
     },

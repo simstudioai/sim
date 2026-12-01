@@ -155,7 +155,7 @@ export function attachWorkspaceSourceCheck(source: Command): void {
             file,
             line,
             column,
-          } of declarations.rowFindings) {
+          } of declarations.tableFindings) {
             findings.push({
               code,
               severity,

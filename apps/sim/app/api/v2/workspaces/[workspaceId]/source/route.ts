@@ -55,7 +55,7 @@ export const POST = defineV2JsonRoute({
   operation: workspaceSourceOperations.apply,
   rateLimit: v2RateLimits.sourceApply,
   errorPolicy: v2WorkspaceSourceErrorPolicy,
-  parseOptions: { maxBodyBytes: WORKSPACE_SOURCE_REQUEST_MAX_BYTES },
+  parseOptions: { maxBodyBytes: WORKSPACE_SOURCE_REQUEST_MAX_BYTES, bypassesProxy: true },
   mapInput: ({ params, query, body }) => ({
     workspaceId: params.workspaceId,
     files: body.files,

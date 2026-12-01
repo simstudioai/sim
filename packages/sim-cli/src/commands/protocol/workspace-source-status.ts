@@ -72,10 +72,12 @@ import {
 import { withSourceExitCode } from './source-tree'
 import { type Diagnostic, shellWord, summaryFileOption } from './source-ui'
 import {
+  assertRequestFits,
   assertWorkspaceDir,
   ONLY_KINDS_HELP,
   parseKinds,
   readWorkspaceDir,
+  requestFits,
   type WorkspaceSubmission,
   withUnchangedWorkflowsPruned,
 } from './workspace-source-dir'
@@ -295,16 +297,18 @@ function planLine(plan: WorkspacePlanSummary): string {
 
 /**
  * Whether one dry run can compare every workflow folder whole: within the workflows and bytes
- * one apply evaluates. Past either, the status sends unchanged folders by their base, as an apply
- * does, and says their server edits went unchecked.
+ * one apply evaluates, and with every other folder in a body the server reads whole. Past any,
+ * the status sends unchanged folders by their base, as an apply does, and says their server
+ * edits went unchecked.
  */
-function fitsWhole(files: Readonly<Record<string, string>>): boolean {
-  const paths = Object.keys(files).filter((path) => kindOfPath(path) === 'workflow')
+function fitsWhole(body: PlanWorkspaceSourceBody): boolean {
+  const paths = Object.keys(body.files).filter((path) => kindOfPath(path) === 'workflow')
   const folders = KIND_LAYOUTS.workflow.group(paths).groups.size
-  const bytes = paths.reduce((sum, path) => sum + utf8ByteLength(files[path]), 0)
+  const bytes = paths.reduce((sum, path) => sum + utf8ByteLength(body.files[path]), 0)
   return (
     folders <= WORKSPACE_SOURCE_LIMITS.maxWorkflows &&
-    bytes <= WORKSPACE_SOURCE_LIMITS.maxWorkflowBytes
+    bytes <= WORKSPACE_SOURCE_LIMITS.maxWorkflowBytes &&
+    requestFits(body)
   )
 }
 
@@ -387,17 +391,18 @@ export function attachWorkspaceSourceStatus(source: Command): void {
             if (local.readFrom === null && profile.sources.workspaceId === 'flag') {
               workspaceScope = ` --workspace ${target}`
             }
-            let submission = local.submission
-            if (!fitsWhole(submission.files)) {
-              submission = withUnchangedWorkflowsPruned(submission, local.written, target)
-              note = `More workflow folders than one dry run compares: an unchanged folder's server edits are not checked (\`${PREFIX} get\` shows them).`
-            }
-            const body: PlanWorkspaceSourceBody = {
+            const planBody = (submission: WorkspaceSubmission): PlanWorkspaceSourceBody => ({
               files: submission.files,
               kinds: submission.kinds,
               blobs: submission.blobs,
               ...(submission.base ? { base: submission.base } : {}),
               options: { allowDelete: true, ...(only ? { only } : {}) },
+            })
+            let body = planBody(local.submission)
+            if (!fitsWhole(body)) {
+              body = planBody(withUnchangedWorkflowsPruned(local.submission, local.written, target))
+              assertRequestFits(body)
+              note = `More workflow folders than one dry run compares: an unchanged folder's server edits are not checked (\`${PREFIX} get\` shows them).`
             }
             try {
               const response = await connection.client.request<PlanWorkspaceSourceResponse>(

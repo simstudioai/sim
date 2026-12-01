@@ -37,8 +37,11 @@ const RESOURCES_PATH = '/api/v2/workspaces/ws_local/workflows/source/resources'
 const CATALOG = JSON.parse(
   readFileSync(join(__dirname, '../../../../workflow-sdk/test/fixtures/catalog.json'), 'utf8')
 )
-const LEADS = "// @sim-sdk 1\nexport default defineTable({ name: 'leads', columns: {} })\n"
-const ACCOUNTS = "// @sim-sdk 1\nexport default defineTable({ name: 'accounts', columns: {} })\n"
+/** A table declaration as a get prints it. */
+const table = (name: string) =>
+  `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\nexport default defineTable({ name: '${name}', columns: { email: column.string() } })\n`
+const LEADS = table('leads')
+const ACCOUNTS = table('accounts')
 
 let rootDir: string
 let dir: string
@@ -1225,10 +1228,7 @@ describe('the type check of workspaces source check', () => {
       )
       await get()
       expect(existsSync(join(dir, '.sim/sdk/workspace.d.ts'))).toBe(true)
-      writeFileSync(
-        join(dir, 'tables/daily_totals.ts'),
-        "// @sim-sdk 1\nimport { defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: 'daily_totals', columns: {} })\n"
-      )
+      writeFileSync(join(dir, 'tables/daily_totals.ts'), table('daily_totals'))
       writeInserting('daily_totals')
 
       await runWorkspaceSource('check', dir)

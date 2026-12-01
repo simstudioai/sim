@@ -15,7 +15,10 @@ import {
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
+import {
+  WORKSPACE_SOURCE_LIMITS,
+  WORKSPACE_SOURCE_REQUEST_MAX_BYTES,
+} from '@sim/workspace-code/limits'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SimApiError } from '../../http/client'
 import { cacheCatalogText } from '../../test/catalog-cache'
@@ -1620,6 +1623,22 @@ describe('workspaces source apply', () => {
     await expect(apply('--yes')).rejects.toMatchObject({
       exitCode: 7,
       message: expect.stringContaining('files/huge.bin'),
+    })
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('refuses a request over the body cap before sending it, exit 7, naming the bytes by folder and the --only split', async () => {
+    // Each control character is six bytes once JSON-escaped, so the body passes the cap.
+    const escapedBytes = Math.ceil(WORKSPACE_SOURCE_REQUEST_MAX_BYTES / 6) + 1
+    write('tables/leads.rows.jsonl', '\u0001'.repeat(escapedBytes))
+    request.mockResolvedValue(answer())
+
+    await expect(apply('--dry')).rejects.toMatchObject({
+      code: 'SOURCE_TOO_LARGE',
+      exitCode: 7,
+      message: expect.stringMatching(
+        /over the \d+-byte limit; nothing was sent\. Bytes by folder: tables \d+, workflows \d+\. .*`--only tables`, then `--only workflows`/
+      ),
     })
     expect(request).not.toHaveBeenCalled()
   })

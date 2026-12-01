@@ -14,7 +14,7 @@ import {
   resourceAddress,
   type WorkspaceKind,
 } from '@sim/workspace-code'
-import { isBlobPath, KIND_LAYOUTS } from '@sim/workspace-code/kinds/registry'
+import { declaredKeys, isBlobPath, KIND_LAYOUTS } from '@sim/workspace-code/kinds/registry'
 import { workflowFolder } from '@sim/workspace-code/kinds/workflow'
 import { kindOfPath, WORKSPACE_BASE_FILE } from '@sim/workspace-code/layout'
 import {
@@ -96,9 +96,9 @@ import {
   stageBlobs,
 } from './workspace-source-blobs'
 import {
+  assertRequestFits,
   assertWorkspaceDir,
   assertWorkspacePaths,
-  declaredKeys,
   kindFolders,
   ONLY_KINDS_HELP,
   parseKinds,
@@ -781,6 +781,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
           },
           provenance: { client: 'cli', ...provenance },
         }
+        assertRequestFits(body)
         const response = await client.request<ApplyWorkspaceSourceResponse>(
           'applyWorkspaceSource',
           {

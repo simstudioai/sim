@@ -109,4 +109,13 @@ describe('POST /api/v2/workspaces/{workspaceId}/source/plan', () => {
     expect(data.diagnostics).toHaveLength(1_001)
     expect(data.diagnostics.at(-1)).toMatchObject({ code: 'I_FINDINGS_TRUNCATED' })
   })
+
+  it('reads a body past the 10 MiB proxy ceiling whole, as a large table rows file sends', async () => {
+    const rows = `${'{"code":"a","note":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}\n'.repeat(160_000)}`
+
+    const response = await plan({ 'tables/leads.rows.jsonl': rows })
+
+    expect(response.status).toBe(200)
+    expect(mocks.plan.mock.calls[0][0].input.files['tables/leads.rows.jsonl']).toBe(rows)
+  })
 })

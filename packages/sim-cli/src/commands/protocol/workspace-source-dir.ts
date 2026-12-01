@@ -6,6 +6,7 @@
  */
 import { realpath, stat } from 'node:fs/promises'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { utf8ByteLength } from '@sim/utils/paste'
 import { compareStrings } from '@sim/utils/string'
 import type { ChildResultFields, WorkflowInput } from '@sim/workflow-code'
 import { SOURCE_CODE_DIR, SOURCE_ENTRY_FILE, SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'
@@ -26,8 +27,7 @@ import {
   type WorkspaceDiagnosticCode,
   type WorkspaceKind,
 } from '@sim/workspace-code'
-import { fileKindGroupKey } from '@sim/workspace-code/kinds/entries'
-import { FILE_KIND_CODECS, isBlobPath, KIND_LAYOUTS } from '@sim/workspace-code/kinds/registry'
+import { declaredKeys, isBlobPath, KIND_LAYOUTS } from '@sim/workspace-code/kinds/registry'
 import {
   columnName,
   createTableCodec,
@@ -46,7 +46,10 @@ import {
   kindOfPath,
   WORKSPACE_BASE_FILE,
 } from '@sim/workspace-code/layout'
-import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
+import {
+  WORKSPACE_SOURCE_LIMITS,
+  WORKSPACE_SOURCE_REQUEST_MAX_BYTES,
+} from '@sim/workspace-code/limits'
 import {
   RATE_LIMITED_EXIT_CODE,
   SOURCE_BUSY_EXIT_CODE,
@@ -289,25 +292,6 @@ export async function writtenLocalDeclarations(
 }
 
 /**
- * The keys `files` (path → text) declare for `kind`: a root file's entries, or the resources its
- * folder's paths group into. `null` for a root file that is absent or does not read, whose keys
- * are unknown.
- */
-export function declaredKeys(
-  kind: WorkspaceKind,
-  files: Readonly<Record<string, string>>
-): string[] | null {
-  if (!isFileKind(kind)) {
-    const paths = Object.keys(files).filter((path) => kindOfPath(path) === kind)
-    return [...KIND_LAYOUTS[kind].group(paths).groups.keys()]
-  }
-  const file = KIND_DIRS[kind]
-  if (!Object.hasOwn(files, file)) return null
-  const read = FILE_KIND_CODECS[kind].parse(fileKindGroupKey(kind), { [file]: files[file] }, [])
-  return read.decl ? Object.keys(read.decl) : null
-}
-
-/**
  * The kinds whose keys an offline check holds a workflow's references to. A skill counts too: a
  * built-in skill is stored by id and never printed as `skill('<key>')`, so a key names a
  * workspace skill, which a managed `skills/` folder declares.
@@ -346,11 +330,13 @@ export interface WorkspaceDeclarations {
   /** Each declared table's columns, by table key and then by stored column name. */
   tables: ReadonlyMap<string, ReadonlyMap<string, DeclaredColumn>>
   /**
-   * What the declared rows of each table (`tables/<key>.rows.jsonl`) hold that an apply refuses,
-   * each at its line: a line that is not a JSON object of declared columns, a managed key two
-   * lines share, and a row the write refuses (`refusedTableRows`).
+   * What an apply refuses in each table's files, each at its line: a declaration the table codec
+   * cannot read (an option listed twice, an unsupported currency code), whose table then goes
+   * unchecked, and in the declared rows of a table that reads (`tables/<key>.rows.jsonl`) a line
+   * that is not a JSON object of declared columns, a managed key two lines share, and a row the
+   * write refuses (`refusedTableRows`).
    */
-  rowFindings: readonly RowFinding[]
+  tableFindings: readonly TableFinding[]
   /** What `workspace.d.ts` types from the directory's declarations (`localDeclarations`). */
   local: LocalDeclarations
   /**
@@ -371,10 +357,10 @@ export interface WorkspaceDeclarations {
 }
 
 /**
- * A finding about a line of a table's rows file: `E_TABLE_ROWS`, an error, or the
- * `I_FINDINGS_TRUNCATED` that ends a long list.
+ * A finding about a line of a table's files: its declaration's codec finding, or about its rows
+ * file `E_TABLE_ROWS`, an error, or the `I_FINDINGS_TRUNCATED` that ends a long list.
  */
-interface RowFinding {
+interface TableFinding {
   code: WorkspaceDiagnosticCode
   severity: FlatDiagnostic['severity']
   message: string
@@ -410,26 +396,44 @@ export async function readWorkspaceDeclarations(root: string): Promise<Workspace
   }
   const secrets = present.includes('secret') ? declaredKeys('secret', files) : null
   const tables = new Map<string, ReadonlyMap<string, DeclaredColumn>>()
-  const rowFindings: RowFinding[] = []
+  const tableFindings: TableFinding[] = []
   for (const [key, tablePaths] of KIND_LAYOUTS.table.group(
     paths.filter((path) => kindOfPath(path) === 'table')
   ).groups) {
     const rowsPath = tableRowsPath(key)
-    const { decl } = declaredTable(
+    const { decl, diagnostics } = declaredTable(
       key,
       tablePaths.filter((path) => path !== rowsPath),
       files
     )
+    tableFindings.push(...diagnostics.map((finding) => declarationFinding(key, finding)))
     if (!decl) continue
     tables.set(key, declaredColumns(decl))
-    rowFindings.push(...tableRowFindings(key, decl, files[rowsPath]))
+    tableFindings.push(...tableRowFindings(key, decl, files[rowsPath]))
   }
   return {
     ...(secrets ? { envNames: new Set(secrets) } : {}),
     keys,
     tables,
-    rowFindings,
+    tableFindings,
     local: localDeclarations(files),
+  }
+}
+
+/** A finding of table `key`'s declaration codec, at its span or else the declaration's first line. */
+function declarationFinding(
+  key: string,
+  finding: ParsedTable['diagnostics'][number]
+): TableFinding {
+  const { code, severity, message, hint, span } = finding
+  return {
+    code,
+    severity,
+    message,
+    ...(hint ? { hint } : {}),
+    file: span?.file ?? `${KIND_DIRS.table}/${key}${DECLARATION_EXTENSION}`,
+    line: span?.line ?? 1,
+    column: span?.column ?? 1,
   }
 }
 
@@ -438,13 +442,13 @@ export async function readWorkspaceDeclarations(root: string): Promise<Workspace
  * file): the reader's own (a line that is not a JSON object of declared columns, a managed key two
  * lines share) and each row the write refuses, at the row's line.
  */
-function tableRowFindings(key: string, decl: TableDecl, text: string | undefined): RowFinding[] {
+function tableRowFindings(key: string, decl: TableDecl, text: string | undefined): TableFinding[] {
   const file = tableRowsPath(key)
   const rows = decl.rows
   if (!rows || text === undefined) return []
   const parsed = parseTableRows(key, text, rows, new Set(Object.keys(decl.columns)))
   const read = parsed.diagnostics.map(
-    ({ code, severity, message, hint, span }): RowFinding => ({
+    ({ code, severity, message, hint, span }): TableFinding => ({
       code,
       severity,
       message,
@@ -455,7 +459,7 @@ function tableRowFindings(key: string, decl: TableDecl, text: string | undefined
     })
   )
   const refused = refusedTableRows(decl, parsed.data).map(
-    ({ row, errors }): RowFinding => ({
+    ({ row, errors }): TableFinding => ({
       code: 'E_TABLE_ROWS',
       severity: 'error',
       message: `Line ${parsed.lines[row] ?? 1} does not fit the declared columns: ${errors.join('; ')}.`,
@@ -821,6 +825,39 @@ export async function readWorkspaceDir(
     }
   }
   return { kinds, files, blobs, ignored, unnamed, hashed, ...(base ? { base } : {}) }
+}
+
+/** Whether the JSON `body` of an apply or status is within what the server reads of one. */
+export function requestFits(body: unknown): boolean {
+  return utf8ByteLength(JSON.stringify(body)) <= WORKSPACE_SOURCE_REQUEST_MAX_BYTES
+}
+
+/**
+ * Refuses (exit 7) an apply or status whose JSON `body` is over what the server reads of one,
+ * before it is sent: the server would answer only that the body is too large. Names the bytes
+ * each folder carries, largest first, and the `--only` split that sends them in turn.
+ */
+export function assertRequestFits(body: { files: Readonly<Record<string, string>> }): void {
+  const bytes = utf8ByteLength(JSON.stringify(body))
+  if (bytes <= WORKSPACE_SOURCE_REQUEST_MAX_BYTES) return
+  const byFolder = new Map<string, number>()
+  for (const [path, text] of Object.entries(body.files)) {
+    const kind = kindOfPath(path)
+    if (kind === null) continue
+    const folder = KIND_DIRS[kind]
+    byFolder.set(folder, (byFolder.get(folder) ?? 0) + utf8ByteLength(JSON.stringify(text)))
+  }
+  const folders = [...byFolder].sort(([, a], [, b]) => b - a)
+  const carried = folders.map(([folder, size]) => `${folder} ${size}`).join(', ')
+  const [largest, ...rest] = folders.map(([folder]) => folder)
+  const split =
+    largest !== undefined && rest.length > 0
+      ? ` Send part of it at a time with --only: for example \`--only ${largest}\`, then \`--only ${rest.join(',')}\`.`
+      : ''
+  throw new SourceDirError(
+    `The request would carry ${bytes} bytes, over the ${WORKSPACE_SOURCE_REQUEST_MAX_BYTES}-byte limit; nothing was sent. Bytes by folder: ${carried}.${split}`,
+    { code: 'SOURCE_TOO_LARGE', exitCode: SOURCE_TOO_LARGE_EXIT_CODE }
+  )
 }
 
 /** `.sim/skipped.json`, or `null` when nothing was skipped. */

@@ -261,6 +261,11 @@ describe('proxy matcher', () => {
     expect(matches('/api/internal/project-file-doc/project-1/file-1/persist')).toBe(false)
   })
 
+  it('leaves a workspace source apply and plan unbuffered, so a body past 10 MB reaches the route', () => {
+    expect(matches('/api/v2/workspaces/ws-1/source')).toBe(false)
+    expect(matches('/api/v2/workspaces/ws-1/source/plan')).toBe(false)
+  })
+
   it('runs for the marketing documents, so the indexing policy reaches them', () => {
     expect(matches('/index.md')).toBe(true)
     expect(matches('/llms.txt')).toBe(true)
@@ -278,6 +283,8 @@ describe('proxy matcher', () => {
     expect(matches('/api/internal/project-file-doc/project-1/file-1/persist/other')).toBe(true)
     expect(matches('/api/internal/file-doc/persist/other')).toBe(true)
     expect(matches('/api/internal/file-doc/seed')).toBe(true)
+    expect(matches('/api/v2/workspaces/ws-1/source/blobs')).toBe(true)
+    expect(matches('/api/v2/workspaces/ws-1/source/blobs/missing')).toBe(true)
   })
 })
 
