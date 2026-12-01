@@ -40,10 +40,11 @@ vi.mock('@/lib/sim-search/live/application', () => ({
           backend: 'live',
           accounts: [
             { accountId: 'a1', provider: 'jira', displayName: 'Jira', status: 'ok' },
+            { accountId: 'a2', provider: 'slack', displayName: 'Slack', status: 'ok' },
             {
-              accountId: 'a2',
-              provider: 'slack',
-              displayName: 'Slack',
+              accountId: 'a3',
+              provider: 'gmail',
+              displayName: 'Gmail',
               status: 'rate_limited',
               retryAfterSeconds: 30,
             },
@@ -187,8 +188,9 @@ it('ranks people by their contributions across sources, with profiles and eviden
   ])
   expect(result.sources).toEqual([
     expect.objectContaining({ source: 'jira', status: 'ok' }),
+    expect.objectContaining({ source: 'slack', status: 'ok' }),
     expect.objectContaining({
-      source: 'slack',
+      source: 'gmail',
       status: 'failed',
       reason: 'rate_limited',
       retryAfterSeconds: 30,

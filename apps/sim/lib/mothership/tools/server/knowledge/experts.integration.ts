@@ -104,13 +104,13 @@ afterAll(async () => {
   vi.unstubAllEnvs()
 })
 
-it('sends the connected sources only the projected query, and never answers with a secret filter', async () => {
+it('sends the connected sources only the projected query, and never answers with the secret', async () => {
   const registry = new ResolvedSecretTraceRegistry([
     { name: 'TEAM', plaintext: team, encryptedValue: 'ciphertext' },
   ])
   registry.recordResolved('TEAM', team)
   const result = await searchExpertsServerTool.execute(
-    { query: `Who owns ${team}`, department: team },
+    { query: `Who owns ${team}` },
     {
       userId: readerId,
       organizationId: org,
@@ -121,7 +121,10 @@ it('sends the connected sources only the projected query, and never answers with
       resolvedSecretTraceRegistry: registry,
     }
   )
-  expect(result).toMatchObject({ success: true })
+  expect(result).toMatchObject({
+    success: true,
+    data: { experts: [expect.objectContaining({ name: 'Grace Lead' })] },
+  })
   expect(sentQueries).toEqual(['Who owns {{TEAM}}'])
   expect(JSON.stringify(result)).not.toContain(team)
 })

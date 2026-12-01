@@ -17,6 +17,7 @@ import {
 } from '@/lib/people/repository'
 import { connectHint } from '@/lib/sim-search/live/activity'
 import { type LiveContributionItem, searchLiveKnowledge } from '@/lib/sim-search/live/application'
+import { safeContent } from '@/lib/sim-search/live/candidates'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /** Items each account contributes to the ranking; the merge across accounts does not cut them. */
@@ -76,6 +77,19 @@ function contributorIdentity(
       : undefined)
   if (email) return { email, ...(contributor.name ? { name: contributor.name } : {}) }
   return contributor.name?.trim() ? { name: contributor.name } : undefined
+}
+
+/** A profile's text as the caller may see it: a run's secrets in the directory are projected out. */
+function safeProfile<T extends Record<string, unknown>>(
+  profile: T,
+  registry: ResolvedSecretTraceRegistry | undefined
+): T {
+  return Object.fromEntries(
+    Object.entries(profile).map(([field, value]) => [
+      field,
+      typeof value === 'string' ? safeContent(value, registry) : value,
+    ])
+  ) as T
 }
 
 function contains(value: string | null | undefined, filter: string | undefined) {
@@ -169,9 +183,15 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
           contains(person.department, input.department) &&
           contains(person.location, input.location)
         )
-          experts.push({ ...personFacts(person), ...ranking })
+          experts.push({
+            ...safeProfile(personFacts(person), input.resultSecretRegistry),
+            ...ranking,
+          })
       } else if ((!filtered || !directoryOpen) && others.length < MAX_OTHER_CONTRIBUTORS) {
-        others.push({ ...identities.get(key), ...ranking })
+        others.push({
+          ...safeProfile(identities.get(key) ?? {}, input.resultSecretRegistry),
+          ...ranking,
+        })
       }
     }
 
