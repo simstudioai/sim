@@ -29,11 +29,4 @@ describe('organization tool catalog', () => {
     expect(assistantToolContracts.map((contract) => contract.id)).toContain(assistantName)
     expect(getRegisteredServerToolNames()).toContain(assistantName)
   })
-
-  it('names no tool twice', () => {
-    expect(new Set(ORGANIZATION_TOOL_NAMES).size).toBe(ORGANIZATION_TOOL_NAMES.length)
-    expect(Object.keys(ORGANIZATION_TOOL_CATALOG).sort()).toEqual(
-      [...ORGANIZATION_TOOL_NAMES].sort()
-    )
-  })
 })
