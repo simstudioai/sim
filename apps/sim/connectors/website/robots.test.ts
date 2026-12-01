@@ -15,6 +15,7 @@ describe('robots.txt rules for the website connector', () => {
     expect(robots.allows('/private/salaries')).toBe(false)
     expect(robots.allows('/private/handbook/leave')).toBe(true)
     expect(robots.allows('/tie')).toBe(true)
+    expect(parseRobots('User-agent: *\nAllow: /foo\nDisallow: /foo$').allows('/foo')).toBe(true)
     expect(robots.allows('/public')).toBe(true)
   })
 

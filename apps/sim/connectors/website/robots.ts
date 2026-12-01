@@ -3,7 +3,7 @@ export const WEBSITE_CRAWLER_TOKEN = 'SimBot'
 
 interface RobotsRule {
   allow: boolean
-  pattern: string
+  length: number
   matches: (path: string) => boolean
 }
 
@@ -92,7 +92,8 @@ export function parseRobots(body: string): RobotsPolicy {
     if (!value) continue
     current.rules.push({
       allow: field === 'allow',
-      pattern: value,
+      /** Precedence counts the path a rule names, not its end anchor. */
+      length: normalizePath(value.replace(/\$$/, '')).length,
       matches: patternMatcher(value),
     })
   }
@@ -110,8 +111,8 @@ export function parseRobots(body: string): RobotsPolicy {
         if (!rule.matches(path)) continue
         if (
           !decision ||
-          rule.pattern.length > decision.pattern.length ||
-          (rule.pattern.length === decision.pattern.length && rule.allow)
+          rule.length > decision.length ||
+          (rule.length === decision.length && rule.allow)
         )
           decision = rule
       }
