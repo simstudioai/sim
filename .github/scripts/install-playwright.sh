@@ -25,6 +25,19 @@ deps_present() {
 # dpkg, not apt: apt prefers a repository copy of a package whose version matches a cached file
 # and fetches it. The cache key pins the runner image, so the files are the exact set apt
 # installed there, and dpkg resolves their dependencies among themselves without the network.
+# Removes the archives dpkg names under "Errors were encountered while processing:" (a .deb path
+# or a package name), so the cache keeps every file that installed and loses only those that failed.
+drop_failed_archives() {
+  local entry
+  printf '%s\n' "$1" | sed -n '/^Errors were encountered while processing:/,$p' | tail -n +2 |
+    sed 's/^[[:space:]]*//' | while IFS= read -r entry; do
+      case "$entry" in
+        *.deb) rm -f "$entry" ;;
+        ?*) rm -f "$cache/${entry%%:*}"_*.deb ;;
+      esac
+    done
+}
+
 install_from_cache() {
   [ -n "$cache" ] && compgen -G "$cache/*.deb" > /dev/null || return 1
   # Snap transitional packages (Ubuntu's firefox, for one) install snapd and fail offline; a
@@ -33,6 +46,7 @@ install_from_cache() {
   local output
   if ! output=$(sudo DEBIAN_FRONTEND=noninteractive dpkg -i "$cache"/*.deb 2>&1); then
     printf '%s\n' "$output" | tail -n 5 | sed 's/^/Cache install failed: /'
+    drop_failed_archives "$output"
     dpkg_failed=true
     return 1
   fi
@@ -46,11 +60,9 @@ if ! deps_present; then
     echo "Installed system dependencies from $cache"
   else
     # Only a failed dpkg run leaves packages half-configured; apt must finish or remove them
-    # before install-deps can install anything. The failed set is dropped so the cache stored
-    # below is rebuilt from what apt installs now instead of keeping the files that failed.
+    # before install-deps can install anything.
     if [ "$dpkg_failed" = true ]; then
       sudo DEBIAN_FRONTEND=noninteractive apt-get -f install -y > /dev/null
-      rm -f "$cache"/*.deb
     fi
     bunx --no-install playwright install-deps "${browsers[@]}"
     if [ -n "$cache" ] && compgen -G '/var/cache/apt/archives/*.deb' > /dev/null; then
