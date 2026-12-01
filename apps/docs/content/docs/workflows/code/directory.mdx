@@ -18,6 +18,7 @@ description: Every file a workflow directory and a workspace directory holds, wh
 | `.sim/written.json` | A digest of each file as the CLI last wrote it, so `status` and `get` tell your edits from the CLI's | Commit |
 | `.sim/stored-edges.json` | The connections the stored workflow held when it was printed, so an offline `check` tells them from connections you added. The CLI's own record, never sent | Commit |
 | `.sim/starter.json` | The workspace a starter was written for, before `create` | Not kept: removed once the workflow exists |
+| `AGENTS.md` | A pointer for coding agents to `.sim/AGENTS.md`, with the edit loop and exit codes | Optional, written again by `get` unless you delete its first line |
 | `.sim/AGENTS.md` | The guide for coding agents: the primer, then a reference | Optional, written again by `get` |
 | `.sim/GUIDE-advanced.md` | The rest of the guide, by task: the edit loop step by step and what a dry run stubs, a new workflow or a fork, finding a builder and its types, the rules, and every diagnostic and exit code | Optional, written again by `get` |
 | `.sim/examples/` | Example workflows to copy from | Optional, written again by `get` |
@@ -76,6 +77,7 @@ Beside the resources:
 | `.sim/written.json` | A digest of each file as the CLI last wrote it, so `status` and `get` tell your edits from the CLI's | Commit |
 | `.sim/targets/<workspaceId>.json` | What each [promotion](/workflows/code/promote) left in that workspace | Commit |
 | `.sim/skipped.json` | Documents and files a get left out, with the reason | Optional |
+| `AGENTS.md` | A pointer for coding agents to `.sim/AGENTS.md`, as for a workflow directory | Optional, written again by `get` unless you delete its first line |
 | `.sim/AGENTS.md`, `.sim/GUIDE-advanced.md`, `.sim/examples/`, `.sim/sdk/` | The agent guide with deletes, Git and CI, and promotion in depth; examples of every kind; type declarations including `.sim/sdk/workspace.d.ts` | Optional, written again by `get` |
 | `.sim/cache/` | This machine's file stats. It ignores itself | Not committed |
 | `tsconfig.json`, `tsconfig.full.json`, `.gitattributes`, `.gitignore` | As for a workflow directory. `.gitattributes` also keeps workspace files and knowledge base documents byte for byte | Commit all but `tsconfig.full.json` |
