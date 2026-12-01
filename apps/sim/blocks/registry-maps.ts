@@ -322,6 +322,7 @@ import {
   OracleFusionFinancialsBlockMeta,
 } from '@/blocks/blocks/oracle_fusion_financials'
 import { OracleDatabaseBlock, OracleDatabaseBlockMeta } from '@/blocks/blocks/oracledb'
+import { OrganizationBlock } from '@/blocks/blocks/organization'
 import { OtterBlock, OtterBlockMeta, OtterV2Block } from '@/blocks/blocks/otter'
 import { OutlookBlock, OutlookBlockMeta } from '@/blocks/blocks/outlook'
 import { PagerDutyBlock, PagerDutyBlockMeta, PagerDutyV2Block } from '@/blocks/blocks/pagerduty'
@@ -807,6 +808,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   openai: OpenAIBlock,
   oracle_fusion_financials: OracleFusionFinancialsBlock,
   oracledb: OracleDatabaseBlock,
+  organization: OrganizationBlock,
   otter: OtterBlock,
   otter_v2: OtterV2Block,
   outlook: OutlookBlock,

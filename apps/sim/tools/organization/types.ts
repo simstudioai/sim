@@ -1,0 +1,29 @@
+import type { ToolResponse } from '@/tools/types'
+
+export interface OrganizationSearchParams {
+  query?: string
+  source?: string
+  startDate?: string
+  endDate?: string
+  sortBy?: string
+  involving?: string
+  topK?: number
+}
+
+export interface OrganizationReadDocumentParams {
+  documentId?: string
+  documentIds?: string[] | string
+  startChunkIndex?: number
+  startOffset?: number
+}
+
+export interface OrganizationSearchPeopleParams {
+  query?: string
+  personId?: string
+  cursor?: string
+}
+
+/** Every Organization Search tool returns its Search MCP tool's result as its output. */
+export interface OrganizationToolResponse extends ToolResponse {
+  output: Record<string, unknown>
+}

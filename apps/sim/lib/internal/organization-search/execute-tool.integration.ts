@@ -1,0 +1,225 @@
+/**
+ * Organization Search tools run as the workflow run's person, against real PostgreSQL: the
+ * executor delegation is bound to the real workflow, the organization comes from the workspace
+ * row, and People's own authorization decides what the person may read. Each case is a way a run
+ * could read the directory as someone it is not.
+ */
+import type { ExecutorOrganizationDelegatedPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import { member, organization, user, workflow, workspace } from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { generateId } from '@sim/utils/id'
+import { inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { executeOrganizationSearchTool } from '@/lib/internal/organization-search/execute-tool'
+import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
+
+vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
+
+const organizationId = generateId()
+const memberUserId = generateId()
+const colleagueUserId = generateId()
+const outsiderUserId = generateId()
+const organizationWorkspaceId = generateId()
+const personalWorkspaceId = generateId()
+const organizationWorkflowId = generateId()
+const personalWorkflowId = generateId()
+const colleagueName = `Colleague ${generateId().slice(0, 8)}`
+const users = [memberUserId, colleagueUserId, outsiderUserId]
+
+function call(
+  context: Partial<InternalToolOperationContext> & { workflowId: string },
+  input: unknown
+) {
+  return executeOrganizationSearchTool({
+    toolId: 'organization_search_people',
+    input,
+    headers: new Headers(),
+    context,
+    requestId: generateId(),
+  })
+}
+
+/** A run of `workflowId` started by `subjectUserId`, as the manual and chat paths delegate it. */
+function runAs(subjectUserId: string, workflowId: string, workspaceId: string) {
+  return {
+    workflowId,
+    workspaceId,
+    userId: subjectUserId,
+    executorDelegationOrigin: { subjectUserId, workflowId },
+  }
+}
+
+function executorPrincipal(
+  overrides: Partial<ExecutorOrganizationDelegatedPrincipal> = {}
+): ExecutorOrganizationDelegatedPrincipal {
+  const issuedAt = new Date(Date.now() - 1000)
+  return {
+    kind: 'organization_delegated',
+    serviceId: 'executor',
+    organizationId,
+    subjectUserId: memberUserId,
+    delegationId: generateId(),
+    audience: 'sim:knowledge',
+    issuedAt,
+    expiresAt: new Date(issuedAt.getTime() + 60_000),
+    resourceScope: { workflowId: organizationWorkflowId, workspaceId: organizationWorkspaceId },
+    ...overrides,
+  }
+}
+
+beforeAll(async () => {
+  const now = new Date()
+  await db.insert(user).values(
+    users.map((id) => ({
+      id,
+      name: id === colleagueUserId ? colleagueName : `Person ${id.slice(0, 8)}`,
+      email: `${id}@organization-search.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db
+    .insert(organization)
+    .values({ id: organizationId, slug: organizationId, name: 'Search fixture', createdAt: now })
+  await db.insert(member).values([
+    { id: generateId(), organizationId, userId: memberUserId, role: 'member' },
+    { id: generateId(), organizationId, userId: colleagueUserId, role: 'member' },
+  ])
+  await insertWorkspaceFixture(db, [
+    {
+      id: organizationWorkspaceId,
+      name: 'Organization workspace',
+      ownerId: memberUserId,
+      billedAccountUserId: memberUserId,
+      organizationId,
+    },
+    {
+      id: personalWorkspaceId,
+      name: 'Personal workspace',
+      ownerId: memberUserId,
+      billedAccountUserId: memberUserId,
+    },
+  ])
+  await db.insert(workflow).values(
+    [
+      [organizationWorkflowId, organizationWorkspaceId],
+      [personalWorkflowId, personalWorkspaceId],
+    ].map(([id, workspaceId]) => ({
+      id,
+      userId: memberUserId,
+      workspaceId,
+      name: 'Organization Search fixture',
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+})
+
+afterAll(async () => {
+  await db
+    .delete(workflow)
+    .where(inArray(workflow.id, [organizationWorkflowId, personalWorkflowId]))
+  await deleteWorkspaceFixture(
+    db,
+    inArray(workspace.id, [organizationWorkspaceId, personalWorkspaceId])
+  )
+  await db.delete(organization).where(inArray(organization.id, [organizationId]))
+  await db.delete(user).where(inArray(user.id, users))
+  vi.unstubAllEnvs()
+})
+
+describe('Organization Search tools in a workflow run', () => {
+  it("finds a colleague as the run's person, in the workspace's organization", async () => {
+    const response = await call(
+      runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.person).toMatchObject({
+      name: colleagueName,
+      email: `${colleagueUserId}@organization-search.test`,
+    })
+  })
+
+  it('refuses a scheduled run, which has no person to search as', async () => {
+    const response = await call(
+      {
+        workflowId: organizationWorkflowId,
+        workspaceId: organizationWorkspaceId,
+        userId: memberUserId,
+        executorDelegationOrigin: {
+          workflowId: organizationWorkflowId,
+          principal: {
+            kind: 'system',
+            serviceId: 'schedule',
+            workspaceId: organizationWorkspaceId,
+            workflowId: organizationWorkflowId,
+          },
+        },
+      },
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({
+      error: expect.stringContaining('scheduled and webhook triggers run without a user'),
+    })
+  })
+
+  it("refuses a person who is not a member of the workflow's organization", async () => {
+    const response = await call(
+      runAs(outsiderUserId, organizationWorkflowId, organizationWorkspaceId),
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({ error: 'Organization not found' })
+  })
+
+  it('takes the organization from the workflow, refusing one outside any organization', async () => {
+    const response = await call(
+      {
+        ...runAs(memberUserId, personalWorkflowId, personalWorkspaceId),
+        organizationId,
+        workspaceId: organizationWorkspaceId,
+      },
+      { query: colleagueName }
+    )
+    expect(response.status).toBe(403)
+    expect((await response.json()).error).toMatch(/belong to an organization/)
+  })
+})
+
+describe('executor organization delegation', () => {
+  const issuedAt = new Date(Date.now() - 1000)
+  it.each([
+    [
+      'outlives the executor grant',
+      { issuedAt, expiresAt: new Date(issuedAt.getTime() + 10 * 60_000) },
+    ],
+    [
+      'has no workflow',
+      { resourceScope: { workflowId: '', workspaceId: organizationWorkspaceId } },
+    ],
+    [
+      'has no workspace',
+      { resourceScope: { workflowId: organizationWorkflowId, workspaceId: '' } },
+    ],
+  ] as const)('refuses a delegation that %s', async (_case, overrides) => {
+    await expect(
+      listPeople.execute({ principal: executorPrincipal(overrides), input: { organizationId } })
+    ).rejects.toThrow('Organization delegation is no longer valid')
+  })
+
+  it('is refused by an operation that does not admit workflows', async () => {
+    await expect(
+      listDepartments.execute({ principal: executorPrincipal(), input: { organizationId } })
+    ).rejects.toThrow('cannot perform operation organization.people.departments.list')
+    await expect(
+      listPeople.execute({ principal: executorPrincipal(), input: { organizationId } })
+    ).resolves.toMatchObject({ data: expect.any(Array) })
+  })
+})

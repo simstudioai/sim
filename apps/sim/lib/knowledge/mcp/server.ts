@@ -2,17 +2,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { isPlainRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
 import type { NextRequest } from 'next/server'
 import {
   chatSearchMcpSchema,
-  liveSearchMcpDefaultTopK,
   liveSearchMcpSchema,
   readLiveDocumentMcpSchema,
 } from '@/lib/api/contracts/knowledge/mcp'
-import type { WorkspaceKnowledgeSearchData } from '@/lib/api/contracts/mothership-assistant-tools'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
 import { afterResponse } from '@/lib/core/utils/after-response'
@@ -22,132 +18,21 @@ import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
+import {
+  callerErrorMessage,
+  readOrganizationDocuments,
+  searchOrganizationSources,
+} from '@/lib/knowledge/mcp/organization-tools'
 import { registerSearchPeopleTool } from '@/lib/knowledge/mcp/people'
-import { shareReadBudget } from '@/lib/knowledge/mcp/read-budget'
 import {
   KNOWLEDGE_MCP_READ_ONLY,
   type KnowledgeMcpToolRunner,
   projectResult,
 } from '@/lib/knowledge/mcp/tool-runner'
 import { toolError } from '@/lib/mcp/tool-result'
-import {
-  LIVE_DATE_ORDER_MESSAGE,
-  LIVE_MORE_RANKED_BELOW_MESSAGE,
-  LIVE_NO_PERSON_FILTER_MESSAGE,
-  LIVE_NOT_STARTED_MESSAGE,
-  LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
-  readLiveDocument,
-  searchLiveKnowledge,
-} from '@/lib/sim-search/live/application'
-import { separateMessages } from '@/lib/sim-search/live/pages'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
-import { v2CaughtOrchestrationError } from '@/app/api/v2/lib/response'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('KnowledgeMcp')
-/** Provider reads one read_document call runs at once, however many documents it names. */
-const READ_DOCUMENT_CONCURRENCY = 5
-
-/** The message a caller may see for an expected failure; undefined for an internal error. */
-async function callerErrorMessage(error: unknown): Promise<string | undefined> {
-  if (error instanceof LiveReadError) return error.message
-  const response = v2CaughtOrchestrationError(error)
-  if (!response) return undefined
-  const body: unknown = await response.json()
-  return isPlainRecord(body) && isPlainRecord(body.error) && typeof body.error.message === 'string'
-    ? body.error.message
-    : undefined
-}
-
-interface SourceRow {
-  documentName: string | null
-  sourceUrl: string | null
-  sourceModifiedAt?: string | null
-  sourceDate?: string | null
-  sourceContainerName?: string
-}
-
-/**
- * A document's title, link and dates, each sent once: every turn of the client's conversation
- * re-reads them. `sourceModifiedAt` repeats `sourceDate` except where the date is an event start,
- * and a Slack message is titled by its channel, so each is kept only when it says something else.
- */
-function sourceFacts(row: SourceRow) {
-  const { documentName: title, sourceModifiedAt, sourceDate, sourceContainerName } = row
-  const modifiedDiffers =
-    sourceModifiedAt && (!sourceDate || Date.parse(sourceModifiedAt) !== Date.parse(sourceDate))
-  return {
-    title,
-    citationUrl: row.sourceUrl,
-    ...(modifiedDiffers ? { sourceModifiedAt } : {}),
-    sourceDate: sourceDate ?? null,
-    ...(sourceContainerName && sourceContainerName !== title ? { sourceContainerName } : {}),
-  }
-}
-
-/**
- * Account status sentences that repeat across `live.accounts`, keyed by the flag that marks an
- * entry carrying one. The search result states each sentence once in `live.notes` under its flag.
- */
-const LIVE_ACCOUNT_NOTES = {
-  moreBelow: LIVE_MORE_RANKED_BELOW_MESSAGE,
-  dateOrderPartial: LIVE_DATE_ORDER_MESSAGE,
-  notSearchedByDeadline: LIVE_NOT_STARTED_MESSAGE,
-  notSearchedOverLimit: LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
-  notFilteredByPerson: LIVE_NO_PERSON_FILTER_MESSAGE,
-}
-
-/**
- * Live coverage with each repeated status sentence moved to `live.notes` and flagged on the
- * entries that carried it. A reconnect entry for a provider with no connection has no account ID
- * and is named by its provider, so it sends neither. `backend` is always `live` here.
- */
-function projectLiveCoverage(live: NonNullable<WorkspaceKnowledgeSearchData['live']>) {
-  const notes: Record<string, string> = {}
-  const accounts = live.accounts.map((entry) => {
-    const { accountId, displayName, message, ...status } = entry
-    const { found, rest: remaining } = separateMessages(message, LIVE_ACCOUNT_NOTES)
-    const flags: Record<string, true> = {}
-    for (const flag of found) {
-      flags[flag] = true
-      notes[flag] = LIVE_ACCOUNT_NOTES[flag]
-    }
-    return {
-      ...(accountId ? { accountId } : {}),
-      ...(accountId || displayName !== entry.provider ? { displayName } : {}),
-      ...status,
-      ...(remaining === undefined ? {} : { message: remaining }),
-      ...flags,
-    }
-  })
-  return {
-    ...(Object.keys(notes).length ? { notes } : {}),
-    accounts,
-    guidance: live.guidance,
-  }
-}
-
-/** A search result's retrieval status, without the timed-out legs a live search never has. */
-function projectRetrieval({
-  timedOutLegs,
-  ...retrieval
-}: WorkspaceKnowledgeSearchData['retrieval']) {
-  return timedOutLegs.length ? { ...retrieval, timedOutLegs } : retrieval
-}
-
-/** One read_document result in the shape the tool returns it. */
-function projectReadResult(result: Awaited<ReturnType<typeof readLiveDocument.execute>>) {
-  const {
-    knowledgeBaseId: _knowledgeBaseId,
-    knowledgeBaseName: _name,
-    documentName: _documentName,
-    sourceUrl: _sourceUrl,
-    sourceModifiedAt: _sourceModifiedAt,
-    sourceContainerName: _sourceContainerName,
-    ...document
-  } = result
-  return { ...document, ...sourceFacts(result) }
-}
 
 /** Characters of text a tool result hands the client. */
 function resultCharacters(result: CallToolResult): number {
@@ -237,41 +122,20 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
     async (input: unknown, extra: { signal: AbortSignal }) =>
-      execute('search', knowledgeOperations.search, extra.signal, async (registry, signal) => {
-        const parsed = liveSearchMcpSchema.parse(input)
-        const { query, topK, nativeQueries, involving, ...filters } = parsed
-        const result = await searchLiveKnowledge.execute({
-          principal,
-          input: {
-            surface: 'mcp',
+      execute('search', knowledgeOperations.search, extra.signal, async (registry, signal) =>
+        projectResult(
+          await searchOrganizationSources({
+            principal,
             organizationId,
-            query,
-            topK: topK ?? liveSearchMcpDefaultTopK(parsed),
-            nativeQueries,
-            involving,
-            filters,
-            resultSecretRegistry: registry,
+            input: liveSearchMcpSchema.parse(input),
+            registry,
             signal,
-          },
-          request,
-        })
-        return projectResult(
-          {
-            results: result.results.map((row) => ({
-              documentId: row.documentId,
-              ...sourceFacts(row),
-              sourceContainerUrl: row.sourceContainerUrl,
-              ...(row.author ? { author: row.author } : {}),
-              ...(row.queryIndexes ? { queryIndexes: row.queryIndexes } : {}),
-              connectorType: row.connectorType,
-              ...(row.content && row.content !== row.documentName ? { content: row.content } : {}),
-            })),
-            retrieval: projectRetrieval(result.retrieval),
-            ...(result.live ? { live: projectLiveCoverage(result.live) } : {}),
-          },
+            request,
+            surface: 'mcp',
+          }),
           registry
         )
-      })
+      )
   )
   server.registerTool(
     'read_document',
@@ -284,60 +148,29 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
     },
     async (raw: unknown, extra: { signal: AbortSignal }) => {
       const parsed = readLiveDocumentMcpSchema.safeParse(raw)
-      const batch =
-        parsed.success && parsed.data.documentIds ? [...new Set(parsed.data.documentIds)] : []
+      /** Each document a batched read reads counts against the rate limit. */
+      const cost =
+        parsed.success && parsed.data.documentIds ? new Set(parsed.data.documentIds).size : 1
       return execute(
         'read_document',
         knowledgeOperations.readDocument,
         extra.signal,
         async (registry, signal) => {
           if (!parsed.success) throw parsed.error
-          const { documentId, documentIds: _documentIds, ...options } = parsed.data
-          const read = (id: string) =>
-            readLiveDocument.execute({
+          return projectResult(
+            await readOrganizationDocuments({
               principal,
-              input: {
-                ...options,
-                surface: 'mcp',
-                documentId: id,
-                organizationId,
-                scaledWindow: true,
-                resultSecretRegistry: registry,
-                signal,
-              },
+              organizationId,
+              input: parsed.data,
+              registry,
+              signal,
               request,
-            })
-          if (documentId) return projectResult(projectReadResult(await read(documentId)), registry)
-          /** One unreadable document leaves the others; each failure is reported in its place. */
-          const documents = await mapWithConcurrency(
-            batch,
-            READ_DOCUMENT_CONCURRENCY,
-            async (id) => {
-              try {
-                return projectReadResult(await read(id))
-              } catch (error) {
-                signal.throwIfAborted()
-                const message = await callerErrorMessage(error)
-                if (message)
-                  logger.info('Knowledge MCP batched read returned an error', {
-                    operation: knowledgeOperations.readDocument.id,
-                    reason: message,
-                  })
-                else
-                  logger.error('Knowledge MCP batched read failed', {
-                    operation: knowledgeOperations.readDocument.id,
-                    error,
-                  })
-                return {
-                  documentId: id,
-                  error: message ?? 'Unable to read this document. Please try again.',
-                }
-              }
-            }
+              surface: 'mcp',
+            }),
+            registry
           )
-          return projectResult({ documents: shareReadBudget(documents) }, registry)
         },
-        Math.max(1, batch.length)
+        cost
       )
     }
   )

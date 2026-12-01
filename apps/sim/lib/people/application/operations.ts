@@ -2,14 +2,15 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 
 const session = { principalKinds: ['session'] } as const
 /**
- * The People page, Search MCP clients finding a person under the scope that admits Search, and
- * the organization Assistant under its Search delegation, bound to the member's private chat.
+ * The People page, Search MCP clients finding a person under the scope that admits Search, the
+ * organization Assistant under its Search delegation, bound to the member's private chat, and a
+ * workflow run acting as its person.
  */
 const directoryReaders = {
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
   oauthScope: 'search:read',
   delegationAudience: 'sim:knowledge',
-  delegatedServices: ['copilot'],
+  delegatedServices: ['copilot', 'executor'],
   contentDelivery: 'none',
 } as const
 

@@ -1,13 +1,19 @@
-import { type DelegatedPrincipal, resolvePrincipalSubject } from '@sim/auth/principal'
+import {
+  type DelegatedPrincipal,
+  EXECUTOR_DELEGATION_TTL_MS,
+  type ExecutorOrganizationDelegatedPrincipal,
+  requirePrincipalSubjectUserId,
+  resolvePrincipalSubject,
+} from '@sim/auth/principal'
 import { generateId } from '@sim/utils/id'
 import { bindInternalExecutorDelegation } from '@/lib/auth/internal-delegation'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
+import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
-
-const EXECUTOR_DELEGATION_TTL_MS = 5 * 60 * 1000
 
 export function resolveExecutorOriginSubject(origin: ExecutorDelegationOrigin): string | undefined {
   const principalSubject = origin.principal ? resolvePrincipalSubject(origin.principal) : null
@@ -93,4 +99,47 @@ export async function createExecutorPrincipalFromExecutionContext({
     expiresAt,
     context.userId
   )
+}
+
+/** A workflow run outside an organization workspace has no organization to act in. */
+class ExecutorOrganizationRequiredError extends OrchestrationError {
+  constructor() {
+    super('forbidden', 'This tool is available only in workflows that belong to an organization')
+  }
+}
+
+/**
+ * Organization authority for a workflow run, acting as the run's person. The executor delegation
+ * is bound first, so the workflow, run and deployment are re-validated as for any executor call;
+ * a run without a Sim user (a schedule, a workspace API key, an external webhook or chat sender)
+ * fails with {@link PrincipalSubjectUserRequiredError} instead of borrowing anyone. The
+ * organization is the workspace's own, never tool input.
+ */
+export async function createExecutorOrganizationPrincipal({
+  context,
+  audience,
+}: {
+  context: InternalToolOperationContext
+  audience: string
+}): Promise<ExecutorOrganizationDelegatedPrincipal> {
+  const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
+  const subjectUserId = requirePrincipalSubjectUserId(bound)
+  const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
+  if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()
+  const { workflowId, executionId } = bound.delegationContext
+  return {
+    kind: 'organization_delegated',
+    serviceId: 'executor',
+    organizationId: workspace.workspaceOrganizationId,
+    subjectUserId,
+    delegationId: bound.delegationId,
+    audience,
+    issuedAt: bound.issuedAt,
+    expiresAt: bound.expiresAt,
+    resourceScope: {
+      workflowId,
+      workspaceId: bound.workspaceId,
+      ...(executionId ? { executionId } : {}),
+    },
+  }
 }

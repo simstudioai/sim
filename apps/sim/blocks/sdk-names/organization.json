@@ -1,0 +1,8 @@
+{
+  "namespace": "organization",
+  "methods": {
+    "read_document": "readDocument",
+    "search": "search",
+    "search_people": "searchPeople"
+  }
+}
