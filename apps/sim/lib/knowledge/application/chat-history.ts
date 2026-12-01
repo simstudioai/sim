@@ -230,7 +230,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           sql`${copilotChats.config}->'benchmark' IS NULL`
         )
       )
-    if (!chats.length) return { questions: [] }
+    if (!chats.length) return after ? { questions: [] } : { total: 0, questions: [] }
     const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
     /**
