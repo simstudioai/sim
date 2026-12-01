@@ -1409,6 +1409,43 @@ export default workflow('W', {}, () => {
     expect(process.exitCode).toBeUndefined()
   })
 
+  it('passes a new condition whose else branch is unwired, as the run ends there, and says it may stay so', async () => {
+    cacheCatalog()
+    writeFileSync(
+      join(dir, 'workflow.ts'),
+      CLEAN.replace('import { response,', 'import { condition, response,').replace(
+        '  start.to(done)',
+        "  const route = condition('Route', { paid: 'x > 1', else: true })\n  start.to(route)\n  route.paid.to(done)"
+      )
+    )
+
+    await check()
+
+    expect(findingLines()).toMatch(
+      /warning W_BRANCH_UNWIRED: Route has no edge from its else branch[\s\S]*hint: .*leave it unwired/
+    )
+    expect(result()).toMatchObject({ errors: 0 })
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('names the secret flow on a literal secret in a new webhook trigger, and still fails on it', async () => {
+    cacheCatalog()
+    writeFileSync(
+      join(dir, 'workflow.ts'),
+      CLEAN.replace(
+        "trigger.start('Start', { inputFormat: { message: 'string' } })",
+        "trigger.webhook('Hook', { requireAuth: true, token: 'ordsync-hook-7d41c9', secretHeaderName: 'X-Shop-Token', inputFormat: { message: 'string' } })"
+      )
+    )
+
+    await check()
+
+    expect(findingLines()).toMatch(
+      /error W_LITERAL_SECRET: token holds a literal secret[\s\S]*hint: .*sim secrets set NAME --scope workspace --value @-.*token: env\.NAME/
+    )
+    expect(process.exitCode).toBe(1)
+  })
+
   it('passes that stored state on blocks renamed in source, which keep their lock ident', async () => {
     cacheCatalog()
     writeFileSync(join(dir, 'workflow.ts'), STORED_SHAPES_RENAMED)

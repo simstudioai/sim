@@ -80,7 +80,16 @@ import {
   writeSourceDirectory,
   writeSourceScaffold,
 } from './workflow-dir'
-import { printSideEffects, readRunInput, type TestRun, testRunDraft } from './workflow-run-follow'
+import { printSideEffects } from './workflow-run-follow'
+import {
+  type NamedTestRun,
+  type RunOutcome,
+  type RunRequest,
+  readRuns,
+  runFlags,
+  runLabel,
+  runTests,
+} from './workflow-test-runs'
 
 type SourceApplyData = ApplyWorkflowSourceResponse['data']
 
@@ -91,15 +100,11 @@ interface SourceWriteOptions {
   allowDelete?: boolean
   verbose?: boolean
   deploy?: boolean
-  /** `--run [input]`: the test run's input as `--input` takes it, or `true` for none. */
-  run?: string | true
+  /** Each `--run [[<trigger>=]<input>]` as typed, `''` for a bare `--run`. */
+  run?: string[]
+  /** The `--run` values read and checked, before anything is saved. */
+  runs?: RunRequest[]
   summaryFile?: string
-}
-
-/** The `--run` flag as written in a next command. */
-function runFlag(run: SourceWriteOptions['run']): string {
-  if (run === undefined) return ''
-  return run === true ? ' --run' : ` --run ${shellWord(run)}`
 }
 
 /**
@@ -187,10 +192,11 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
   /** This write as a command, without `--yes`: what a `plan` run names next with it. */
   command: string
   /**
-   * The write to run again once this one is saved, without `--yes`: an apply's own command; a
-   * create's is an apply of the workflow it created, whose name a second create finds taken.
+   * The write to run again once this one is saved, with these `--run` values and without `--yes`:
+   * an apply's own command; a create's is an apply of the workflow it created, whose name a
+   * second create finds taken.
    */
-  savedCommand: string
+  savedCommand: (run: string[] | undefined) => string
 }): Promise<void> {
   const { options, creating } = args
   assertSendableCodeFiles(args.body.files)
@@ -222,7 +228,11 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
    * Prints the result: a one-line `summary` first and `errors`, `warnings`, `live` and `next`
    * last, so both `| head` and `| tail` of a long result (findings, many blocks) show the outcome.
    */
-  const report = (data: SourceApplyData, deployment: DeployOutcome = {}, run?: TestRun) => {
+  const report = (
+    data: SourceApplyData,
+    deployment: DeployOutcome = {},
+    runs: readonly NamedTestRun[] = []
+  ) => {
     const { live: deployedLive, deployed, next, ...outcome } = deployment
     const live = deployedLive ?? liveAgainstDraft(data.deployedVersion, data.needsRedeployment)
     publishSummary(() => planMarkdown(data, creating, live), {
@@ -235,9 +245,10 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
     // `deployed.version` is the version the deploy admitted, which may not be live yet: a person
     // reads `live` instead, and a machine result keeps the record.
     const result = {
-      summary: summaryLine(data, creating, { errors, warnings, run, live }),
+      summary: summaryLine(data, creating, { errors, warnings, runs, live }),
       ...details,
-      ...(run ? { run } : {}),
+      // One run keeps the `run` field a single `--run` always had; several are listed in order.
+      ...(runs.length === 1 ? { run: runs[0] } : runs.length > 1 ? { runs } : {}),
       ...(deployed && findings.machine ? { deployed } : {}),
       ...outcome,
       ...findings.result(data.diagnostics),
@@ -247,8 +258,8 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
       ...(next ? { next } : {}),
     }
     // Before the result, so its errors, warnings, live and next stay the last lines printed.
-    if (run?.sideEffects && !findings.machine) {
-      printSideEffects(run.sideEffects, undefined, data.workflowId)
+    for (const run of findings.machine ? [] : runs) {
+      if (run.sideEffects) printSideEffects(run.sideEffects, undefined, data.workflowId)
     }
     printProtocolResult(args.output, result, {
       ...(details.created ? { created: createdText(details.created) } : {}),
@@ -292,35 +303,43 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
     report(data)
     return
   }
-  let run: TestRun | undefined
+  const runs: NamedTestRun[] = []
   /** Runs a step after the stored write; a failure prints the write's result first: it stands. */
   const afterWrite = async <T>(step: () => Promise<T>): Promise<T> => {
     try {
       return await step()
     } catch (error) {
-      report(data, {}, run)
+      report(data, {}, runs)
       throw error
     }
   }
-  if (options.run !== undefined) {
-    const input = options.run === true ? undefined : options.run
-    const test = await afterWrite(() =>
-      testRunDraft(args.client, options.dir, data.workflowId, input, args.workspaceId)
+  if (options.runs?.length) {
+    const requests = options.runs
+    const outcomes = await afterWrite(() =>
+      runTests(args.client, {
+        dir: options.dir,
+        workflowId: data.workflowId,
+        workspaceId: args.workspaceId,
+        lock: data.lock,
+        runs: requests,
+        onRun: (run) => runs.push(run),
+      })
     )
-    run = test.run
-    if (test.failure !== undefined) {
+    const failed = outcomes.filter((outcome) => outcome.failure !== undefined)
+    if (failed.length > 0) {
+      const refused = failed.some((outcome) => outcome.refused)
       const next = {
-        command: `${args.savedCommand} --yes`,
-        reason: test.refused
+        command: `${args.savedCommand(outcomes.map((outcome) => outcome.next))} --yes`,
+        reason: refused
           ? 'applies again and tests it with your fixed --run input'
           : 'applies your fix and tests it again',
       }
-      report(data, { next }, run)
+      report(data, { next }, runs)
       const written = data.applied
         ? `The ${verb} was saved into ${options.dir}, but`
         : `Nothing changed: the draft already matched ${options.dir}, and`
       throw new SimApiError(
-        `${written} the test run ${String(run.status)}: ${asSentence(test.failure)}${options.deploy ? ' Nothing was deployed.' : ''} Fix the ${test.refused ? '--run input' : 'source'}, then run \`${next.command}\`.`,
+        `${written} ${failedRunsText(outcomes)}${options.deploy ? ' Nothing was deployed.' : ''} Fix the ${refused ? '--run input' : 'source'}, then run \`${next.command}\`.`,
         0
       )
     }
@@ -332,12 +351,27 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
       machine: findings.machine,
       // Read only without --deploy: an untested draft's next names the tested deploy too.
       testedDeploy:
-        run === undefined && !creating
-          ? `${args.savedCommand} --yes --run '{…}' --deploy`
+        runs.length === 0 && !creating
+          ? `${args.savedCommand(options.run)} --yes --run '{…}' --deploy`
           : undefined,
     })
   )
-  report(data, deployment, run)
+  report(data, deployment, runs)
+}
+
+/**
+ * Each run that did not complete, as one sentence: `the test run failed: …` for a lone run, else
+ * each named by its trigger (`the test run api failed: …; the test run #2 …`).
+ */
+function failedRunsText(outcomes: readonly RunOutcome[]): string {
+  const failures = outcomes.flatMap((outcome, index) =>
+    outcome.failure === undefined
+      ? []
+      : [
+          `the test run${outcomes.length > 1 ? ` ${runLabel(outcome.run, index)}` : ''} ${String(outcome.run.status)}: ${outcome.failure.replace(/[.!?]$/, '')}`,
+        ]
+  )
+  return asSentence(failures.join('; '))
 }
 
 /** `text` ending as a sentence, so a sentence can follow it. */
@@ -357,7 +391,7 @@ function countOf(data: SourceApplyData, severity: 'error' | 'warning'): number {
 function summaryLine(
   data: SourceApplyData,
   creating: boolean,
-  outcome: { errors: number; warnings: number; run?: TestRun; live?: string }
+  outcome: { errors: number; warnings: number; runs: readonly NamedTestRun[]; live?: string }
 ): string {
   const { blocks, edges } = data.diff
   const changes = data.diff.noop
@@ -366,9 +400,21 @@ function summaryLine(
   return [
     `${writeOutcome(data, creating, outcome.errors)}: ${changes}`,
     `${outcome.errors} error(s), ${outcome.warnings} warning(s)`,
-    ...(outcome.run ? [`test run ${String(outcome.run.status)}`] : []),
+    ...(outcome.runs.length > 0 ? [testRunsClause(outcome.runs)] : []),
     ...(outcome.live ? [`live: ${outcome.live}`] : []),
   ].join('; ')
+}
+
+/**
+ * The test runs in a clause: `test run completed` for one, `2 test runs completed` when every one
+ * did, else each by its trigger (`test runs: api failed, shopWebhook completed`).
+ */
+function testRunsClause(runs: readonly NamedTestRun[]): string {
+  if (runs.length === 1) return `test run ${String(runs[0].status)}`
+  if (runs.every((run) => run.status === 'completed')) {
+    return `${runs.length} test runs completed`
+  }
+  return `test runs: ${runs.map((run, index) => `${runLabel(run, index)} ${String(run.status)}`).join(', ')}`
 }
 
 /** What a write did, in a word or two. */
@@ -571,11 +617,11 @@ function deployFailure(
  * invocation with the server options the caller typed ({@link simInvocation}).
  */
 function applyCommand(options: SourceWriteOptions, sim: string): string {
-  return `${sim} workflows source apply --dir ${shellWord(options.dir)}${options.allowDelete ? ' --allow-delete' : ''}${runFlag(options.run)}${options.deploy ? ' --deploy' : ''}${summaryFileFlag(options.summaryFile)}`
+  return `${sim} workflows source apply --dir ${shellWord(options.dir)}${options.allowDelete ? ' --allow-delete' : ''}${runFlags(options.run)}${options.deploy ? ' --deploy' : ''}${summaryFileFlag(options.summaryFile)}`
 }
 
 /**
- * The write options with `--run`'s input read and checked as JSON, before anything is saved: a
+ * The write options with each `--run` input read and checked as JSON, before anything is saved: a
  * bad input never leaves a saved draft behind an error. Refuses `--deploy` or `--run` beside
  * `--dry`, as a dry run stores nothing to deploy or run.
  */
@@ -585,25 +631,30 @@ async function checkedWriteOptions(options: SourceWriteOptions): Promise<SourceW
       '--deploy deploys what the write saves, and --dry saves nothing: drop one of them.'
     )
   }
-  if (options.dry && options.run !== undefined) {
+  if (options.dry && options.run?.length) {
     throw new CliUsageError(
       '--run test-runs what the write saves, and --dry saves nothing: drop one of them.'
     )
   }
-  if (typeof options.run !== 'string') return options
-  return {
-    ...options,
-    run: await readRunInput(options.run, '--run: its input is not JSON. Nothing was saved.'),
-  }
+  return { ...options, runs: await readRuns(options.run) }
 }
 
-/** `--run [input]` and `--deploy` on a write: test the saved draft, then deploy it. */
+/**
+ * `--run [input]`, repeatable, and `--deploy` on a write: test the saved draft, then deploy it.
+ * Each `--run` is kept as typed, a bare one as `''` (commander alone would turn it into `true`
+ * and drop the values before it).
+ */
 function runAndDeployOptions(command: Command): Command {
+  const runs: string[] = []
   return command
     .option(
       '--run [input]',
-      'After the write is saved, dry-run the draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it): a run that does not complete exits 1 and deploys nothing. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in sideEffects.unchecked, so --run --deploy in CI sends those'
+      "After the write is saved, dry-run the draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it): a run that does not complete exits 1 and deploys nothing. With several triggers (an API and a webhook), name the one to enter through by its const: --run 'shopWebhook={…}' (--run shopWebhook alone: no input). Repeat --run to test more inputs or triggers: every run is made and reported, and --deploy needs all to complete. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in sideEffects.unchecked, so --run --deploy in CI sends those"
     )
+    .on('option:run', (value: string | null) => {
+      runs.push(value ?? '')
+      command.setOptionValue('run', [...runs])
+    })
     .option(
       '--deploy',
       'After the write is saved (and a --run completed), deploy the workflow (as `sim workflows deploy <workflowId>` does)'
@@ -674,7 +725,7 @@ export function attachWorkflowSourceApply(source: Command): void {
             creating: false,
             question: `Apply these changes to workflow ${workflowId}?`,
             command: applyCommand(options, sim),
-            savedCommand: applyCommand(options, sim),
+            savedCommand: (run) => applyCommand({ ...options, run }, sim),
             output: profile.output,
             client,
             workspaceId: base.workspaceId,
@@ -750,7 +801,7 @@ export function attachWorkflowSourceCreate(source: Command): void {
         const sim = simInvocation(invoked)
         /** This create in `workspaceId` as a command, without `--yes`: every flag the caller chose. */
         const createLine = (workspaceId: string) =>
-          `${createCommand(options.dir, workspaceId, sim)}${options.name !== undefined ? ` --name ${shellWord(options.name)}` : ''}${options.folder !== undefined ? ` --folder ${shellWord(options.folder)}` : ''}${runFlag(options.run)}${options.deploy ? ' --deploy' : ''}${summaryFileFlag(options.summaryFile)}`
+          `${createCommand(options.dir, workspaceId, sim)}${options.name !== undefined ? ` --name ${shellWord(options.name)}` : ''}${options.folder !== undefined ? ` --folder ${shellWord(options.folder)}` : ''}${runFlags(options.run)}${options.deploy ? ' --deploy' : ''}${summaryFileFlag(options.summaryFile)}`
         await withSourceCommandLock(
           options.dir,
           async () => {
@@ -802,7 +853,7 @@ export function attachWorkflowSourceCreate(source: Command): void {
               creating: true,
               question: 'Create this workflow?',
               command: createLine(workspaceId),
-              savedCommand: applyCommand(options, sim),
+              savedCommand: (run) => applyCommand({ ...options, run }, sim),
               output: profile.output,
               client,
               operation: 'createWorkflowFromSource',

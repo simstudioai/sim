@@ -145,6 +145,28 @@ describe('sim workflows source find', () => {
     expect(stdoutJson().blocks.map((block) => block.name)).toEqual(['Fetch Policy', 'Score'])
   })
 
+  it('prints every block it is named in one call, each once', async () => {
+    await find('Score', 'Audit', 'score')
+    expect(stdoutJson().blocks.map((block) => block.name)).toEqual(['Score', 'Audit'])
+  })
+
+  it("prints a block's declaration and a short function file's text, so it reads without a sed or cat", async () => {
+    await find('Score')
+    expect(stdoutJson().blocks[0]).toMatchObject({
+      declaration: "  const score = fn('Score', { code: codeFile('./functions/score.js') })",
+      codeFile: 'functions/score.js',
+      codeText: expect.stringContaining('return $ref.fetchpolicy.data ?? $ref.fetchpolicy.status'),
+    })
+  })
+
+  it('prints the blocks it found before refusing a name no block has', async () => {
+    await expect(find('Score', 'Fetch Polcy')).rejects.toMatchObject({
+      code: 'BLOCK_UNKNOWN',
+      message: expect.stringContaining('Did you mean Fetch Policy?'),
+    })
+    expect(stdoutJson().blocks.map((block) => block.name)).toEqual(['Score'])
+  })
+
   it('refuses a name no block has, suggesting the closest', async () => {
     await expect(find('Fetch Polcy')).rejects.toMatchObject({
       code: 'BLOCK_UNKNOWN',

@@ -1259,6 +1259,225 @@ describe('sim workflows source apply', () => {
         expect(printed.at(-1)?.to).toBe('stdout')
       })
 
+      describe('in a workflow with an API and a webhook trigger', () => {
+        /** An apply whose stored lock binds an API trigger `api` and a webhook `shopWebhook`. */
+        const twoTriggers = () => {
+          const answer = outcome()
+          answer.data.lock = {
+            ...LOCK,
+            blocks: {
+              api: { id: 'b-api', parent: null, ident: 'api', order: 0 },
+              shopwebhook: { id: 'b-hook', parent: null, ident: 'shopWebhook', order: 1 },
+            },
+          } as typeof LOCK
+          return answer
+        }
+        const serveTwoTriggers = () =>
+          request.mockImplementation(async (path: string) =>
+            path === DEPLOY_PATH ? deployed : path === STATUS_PATH ? liveStatus : twoTriggers()
+          )
+        const several =
+          'This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: b-api (API), b-hook (Shop Webhook).'
+
+        it('names each trigger and the corrected command when a --run names none', async () => {
+          setTerminal(false)
+          serveTwoTriggers()
+          contextMockFns.mockRequestRaw.mockRejectedValue(
+            new SimApiError(several, 400, 'BAD_REQUEST')
+          )
+
+          const failure = apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', '{"x":1}', '--deploy')
+
+          await expect(failure).rejects.toThrow(
+            /more than one trigger.*--run 'api=\{"x":1\}'.*shopWebhook=/
+          )
+          expect(request.mock.calls.map((call) => call[0])).toEqual([APPLY_PATH])
+          expect(stdoutJson()).toMatchObject({
+            next: {
+              command: `sim workflows source apply --dir ${dir} --run 'api={"x":1}' --deploy --yes`,
+            },
+          })
+        })
+
+        it('enters each --run through the trigger it names, reports every run, then deploys', async () => {
+          setTerminal(false)
+          serveTwoTriggers()
+          contextMockFns.mockRequestRaw
+            .mockResolvedValueOnce(runAnswer({ status: 'completed', output: { source: 'api' } }))
+            .mockResolvedValueOnce(runAnswer({ status: 'completed', output: { written: 0 } }))
+
+          await apply(
+            WORKFLOW_ID,
+            '--dir',
+            dir,
+            '--yes',
+            '--run',
+            'api={"orderId":"O-1"}',
+            '--run',
+            'shopWebhook={"event":"ping","data":{}}',
+            '--deploy'
+          )
+
+          const sent = contextMockFns.mockRequestRaw.mock.calls.map(([, request]) => request.body)
+          expect(sent).toEqual([
+            expect.objectContaining({
+              input: { orderId: 'O-1' },
+              run: { source: 'draft', dry: true, entry: { type: 'trigger', blockId: 'b-api' } },
+            }),
+            expect.objectContaining({
+              input: { event: 'ping', data: {} },
+              run: { source: 'draft', dry: true, entry: { type: 'trigger', blockId: 'b-hook' } },
+            }),
+          ])
+          const result = stdoutJson()
+          expect(result).toMatchObject({
+            runs: [
+              { trigger: 'api', status: 'completed', output: { source: 'api' } },
+              { trigger: 'shopWebhook', status: 'completed', output: { written: 0 } },
+            ],
+            live: 'version 4, serving (this deploy)',
+          })
+          expect(String(result.summary)).toContain('2 test runs completed')
+        })
+
+        it('enters a --run through a trigger named by its block id, a UUID', async () => {
+          setTerminal(false)
+          const hookId = '5f0c2b1e-8a4d-4c3b-9e2f-1a2b3c4d5e6f'
+          request.mockImplementation(async (path: string) => {
+            if (path === DEPLOY_PATH) return deployed
+            if (path === STATUS_PATH) return liveStatus
+            const answer = twoTriggers()
+            answer.data.lock = {
+              ...LOCK,
+              blocks: {
+                api: { id: 'b-api', parent: null, ident: 'api', order: 0 },
+                shopwebhook: { id: hookId, parent: null, ident: 'shopWebhook', order: 1 },
+              },
+            } as typeof LOCK
+            return answer
+          })
+          contextMockFns.mockRequestRaw.mockResolvedValueOnce(
+            runAnswer({ status: 'completed', output: {} })
+          )
+
+          await apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', `${hookId}={"event":"ping"}`)
+
+          expect(contextMockFns.mockRequestRaw.mock.calls[0][1].body).toMatchObject({
+            input: { event: 'ping' },
+            run: { entry: { type: 'trigger', blockId: hookId } },
+          })
+        })
+
+        it('enters a --run through a trigger named by a block key a plain name cannot be, like a collision suffix', async () => {
+          setTerminal(false)
+          request.mockImplementation(async (path: string) => {
+            if (path === DEPLOY_PATH) return deployed
+            if (path === STATUS_PATH) return liveStatus
+            const answer = twoTriggers()
+            answer.data.lock = {
+              ...LOCK,
+              blocks: {
+                api: { id: 'b-api', parent: null, ident: 'api', order: 0 },
+                'shopwebhook~2': { id: 'b-hook', parent: null, ident: 'shopWebhook2', order: 1 },
+              },
+            } as typeof LOCK
+            return answer
+          })
+          contextMockFns.mockRequestRaw.mockResolvedValueOnce(
+            runAnswer({ status: 'completed', output: {} })
+          )
+
+          await apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', 'shopwebhook~2={"event":"ping"}')
+
+          expect(contextMockFns.mockRequestRaw.mock.calls[0][1].body).toMatchObject({
+            input: { event: 'ping' },
+            run: { entry: { type: 'trigger', blockId: 'b-hook' } },
+          })
+        })
+
+        it('names a runnable trigger, not the refused block, when a --run names a block that is no trigger', async () => {
+          setTerminal(false)
+          serveTwoTriggers()
+          contextMockFns.mockRequestRaw.mockRejectedValue(
+            new SimApiError(
+              'run.entry.blockId "b-hook" is not a runnable trigger in the saved workflow. Valid triggers: b-api (API).',
+              400,
+              'BAD_REQUEST'
+            )
+          )
+
+          const failure = apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', 'shopWebhook={"x":1}')
+
+          await expect(failure).rejects.toThrow(
+            /shopWebhook is not a trigger.*name one of api before/
+          )
+          expect(stdoutJson()).toMatchObject({
+            next: { command: `sim workflows source apply --dir ${dir} --run 'api={"x":1}' --yes` },
+          })
+        })
+
+        it('keeps the runs that finished when a later --run cannot be sent', async () => {
+          setTerminal(false)
+          serveTwoTriggers()
+          contextMockFns.mockRequestRaw
+            .mockResolvedValueOnce(runAnswer({ status: 'completed', output: { source: 'api' } }))
+            .mockRejectedValueOnce(new SimApiError('Internal error', 500, 'INTERNAL'))
+
+          const failure = apply(
+            WORKFLOW_ID,
+            '--dir',
+            dir,
+            '--yes',
+            '--run',
+            'api={}',
+            '--run',
+            'shopWebhook={}'
+          )
+
+          await expect(failure).rejects.toThrow(/Internal error/)
+          expect(stdoutJson()).toMatchObject({
+            run: { trigger: 'api', status: 'completed', output: { source: 'api' } },
+          })
+        })
+
+        it('runs every --run, and deploys nothing when one fails', async () => {
+          setTerminal(false)
+          serveTwoTriggers()
+          contextMockFns.mockRequestRaw
+            .mockResolvedValueOnce(
+              runAnswer({ status: 'failed', error: { message: 'status is not a string' } })
+            )
+            .mockResolvedValueOnce(runAnswer({ status: 'completed', output: {} }))
+
+          const failure = apply(
+            WORKFLOW_ID,
+            '--dir',
+            dir,
+            '--yes',
+            '--run',
+            'api={}',
+            '--run',
+            'shopWebhook={}',
+            '--deploy'
+          )
+
+          await expect(failure).rejects.toThrow(
+            /the test run api failed: status is not a string\. Nothing was deployed\./
+          )
+          expect(contextMockFns.mockRequestRaw).toHaveBeenCalledTimes(2)
+          expect(request.mock.calls.map((call) => call[0])).toEqual([APPLY_PATH])
+          expect(stdoutJson()).toMatchObject({
+            runs: [
+              { trigger: 'api', status: 'failed' },
+              { trigger: 'shopWebhook', status: 'completed' },
+            ],
+            next: {
+              command: `sim workflows source apply --dir ${dir} --run 'api={}' --run 'shopWebhook={}' --deploy --yes`,
+            },
+          })
+        })
+      })
+
       it('refuses beside --dry, before sending anything', async () => {
         await expect(apply(WORKFLOW_ID, '--dir', dir, '--dry', '--run', '{}')).rejects.toThrow(
           /--run test-runs what the write saves, and --dry saves nothing/

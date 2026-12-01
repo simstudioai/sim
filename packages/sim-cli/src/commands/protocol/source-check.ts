@@ -93,14 +93,6 @@ const SERVER_ONLY_CODES: ReadonlySet<string> = new Set(['E_STORED_VALUE_MISSING'
 const STRICT_CODES: ReadonlySet<string> = new Set(STRICT_FINDINGS.keys())
 
 /**
- * {@link STRICT_CODES} warnings the stored workflow exempts, which a check never fails on a block
- * the lock binds, `--strict` included: the server stays quiet when the stored workflow holds the
- * same state, and an offline check cannot read it. `W_BRANCH_UNWIRED`: a branch the stored
- * workflow leaves unwired.
- */
-const STORED_EXEMPT_CODES: ReadonlySet<string> = new Set(['W_BRANCH_UNWIRED'])
-
-/**
  * Warnings a check reports, as the server does, only on a JSON field the edit made store a
  * reference anew: the compile reads what the source the last get or apply printed held from
  * `.sim/stored-edges.json`. A field counts when its text differs from what it held, through the
@@ -153,9 +145,9 @@ every finding under diagnostics.
 These warnings, which an apply saves as written, fail the check as errors on every block the lock
 does not bind (a block added since the get, or every block of a new workflow):
 ${[...STRICT_CODES].map((code) => `  ${code}`).join(',\n')}.
---strict fails on them in every block, except ${[...STORED_EXEMPT_CODES].join(', ')} on a block the
-lock binds (the stored workflow may hold it, and the server then stays quiet); --no-strict fails
-on none of them. In every mode, as the server refuses them: ${EDIT_REFUSALS.map(
+--strict fails on them in every block; --no-strict fails on none of them. An unwired condition or
+router branch (W_BRANCH_UNWIRED) stays a warning: a run that takes it ends there, as an else that
+should do nothing may. In every mode, as the server refuses them: ${EDIT_REFUSALS.map(
     ({ warning, refusal, where }) => `${warning} is the error ${refusal} ${REFUSAL_WHERE[where]}`
   ).join('; ')}. A block counts as changed when the lock does not bind it, when the source moved it
 into another container, or when it compiles differently than in the source the last get or
@@ -730,7 +722,6 @@ export async function checkWorkflowDir(
   }
   const fails = (code: string, blockKey: string | undefined) =>
     STRICT_CODES.has(code) &&
-    !(STORED_EXEMPT_CODES.has(code) && bound(blockKey)) &&
     (options.strict === 'all' || (options.strict === 'new' && !bound(blockKey)))
   const prefix = options.prefix ?? ''
   const reported = (code: string, blockKey: string | undefined) =>

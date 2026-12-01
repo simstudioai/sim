@@ -163,6 +163,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  process.exitCode = undefined
   rmSync(rootDir, { recursive: true, force: true })
 })
 
@@ -335,6 +336,20 @@ describe('sim workflows source get --dir', () => {
     const agents = readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')
     expect(agents).toContain('- `gmail.sendEmail` (Gmail: Send Email)')
     expect(agents).not.toContain('`slack.sendMessage`')
+  })
+
+  it('tells the guide of a long source to read the blocks a change names with one find, and a short one nothing', async () => {
+    const block = (at: number) => `const step${at} = fn('Step ${at}', {})\n`
+    const long = `// @sim-sdk 1\n${Array.from({ length: 400 }, (_, at) => block(at)).join('')}`
+    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': long }) })
+    await get('--dir', outDir)
+    expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).toMatch(
+      /`sim workflows source find '<Block>' '<Block>' --dir \.`/
+    )
+
+    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': `// @sim-sdk 1\n${block(1)}` }) })
+    await get('--dir', outDir, '--force')
+    expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).not.toContain('source find')
   })
 
   it("names the primer's edit loop: the test run and deploy for a coding agent, the apply alone in Mothership", async () => {
@@ -748,6 +763,60 @@ describe('sim workflows source get --dir', () => {
         hint: expect.stringContaining(`sim workflows source status --dir ${outDir}`),
       }),
     ])
+  })
+
+  it('passes an env name set since the get, which the types it wrote lack, with a warning naming the refresh', async () => {
+    const workflow = [
+      '// @sim-sdk 1',
+      "import { trigger, workflow } from '@sim/workflow-sdk'",
+      '',
+      "export default workflow('W', {}, () => {",
+      "  const hook = trigger.webhook('Hook', { requireAuth: true, token: env.OPENAI_KEY })",
+      '})',
+      '',
+    ].join('\n')
+    serve({
+      [SOURCE_PATH]: () => source({ 'workflow.ts': workflow }, ['generic_webhook']),
+      [MANIFEST_PATH]: () => ({ data: { ...MANIFEST.data, env: ['OPENAI_KEY'] } }),
+    })
+    await get('--dir', outDir)
+    writeFileSync(
+      join(outDir, 'workflow.ts'),
+      workflow
+        .replace('{ trigger, workflow }', '{ env, trigger, workflow }')
+        .replace('env.OPENAI_KEY', 'env.SHOP_TOKEN')
+    )
+    contextMockFns.mockProfileFrom.mockReturnValue({
+      ...mockedProfile(),
+      workspaceId: WORKSPACE_ID,
+      output: 'json',
+    })
+    const check = new Command('source')
+    attachWorkflowSourceCheck(check)
+    check.commands.forEach((command) => command.exitOverride())
+    await check.parseAsync(['node', 'source', 'check', '--dir', outDir])
+
+    expect(process.exitCode).toBeUndefined()
+    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
+    expect(printed.checked).toEqual(['compile', 'types'])
+    expect(printed.errors).toBe(0)
+    expect(printed.diagnostics).toContainEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        file: 'workflow.ts',
+        line: 5,
+        message: expect.stringContaining('env.SHOP_TOKEN'),
+        hint: expect.stringContaining(`sim workflows source status --dir ${outDir}`),
+      })
+    )
+
+    writeFileSync(
+      join(outDir, 'workflow.ts'),
+      readFileSync(join(outDir, 'workflow.ts'), 'utf8').replace('SHOP_TOKEN', 'OPENAI_KYE')
+    )
+    await check.parseAsync(['node', 'source', 'check', '--dir', outDir])
+    expect(process.exitCode).toBe(1)
+    process.exitCode = undefined
   })
 
   it('writes the example workflows beside the guide, outside what the tsconfig files type-check', async () => {

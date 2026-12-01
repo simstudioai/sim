@@ -16,7 +16,6 @@ export const STRICT_FINDINGS: ReadonlyMap<string, string> = new Map([
   ['W_TABLE_UNKNOWN_COLUMN', 'a table write to an unknown column'],
   ['W_CHILD_INPUT_UNKNOWN', 'an input a child workflow does not declare'],
   ['W_CHILD_RESULT_PATH', "a path a child workflow's result does not hold"],
-  ['W_BRANCH_UNWIRED', 'an unwired condition or router branch'],
   ['W_UNRESOLVED_REF', 'a reference that names nothing'],
   ['W_REF_OUT_OF_SCOPE', 'an iteration field read outside its loop or parallel'],
   ['W_LOOP_CONDITION_SYNTAX', 'a loop condition that is not a JavaScript expression'],

@@ -30,6 +30,7 @@ import {
   type TypesOptions,
   typeCheck,
   typesFlag,
+  withStaleEnvTypes,
   withStaleTableHints,
 } from './source-types'
 import { verboseFlag } from './source-ui'
@@ -128,7 +129,10 @@ export function attachWorkflowSourceCheck(source: Command): void {
               const checked = await typeCheck(options.dir, { enabled, compiled: findings })
               types = {
                 ...checked,
-                findings: await withStaleTableHints(checked.findings, options.dir),
+                findings: withStaleEnvTypes(
+                  await withStaleTableHints(checked.findings, options.dir),
+                  options.dir
+                ),
               }
             }
             reportCheck(

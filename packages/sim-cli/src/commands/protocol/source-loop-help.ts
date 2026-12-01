@@ -83,6 +83,9 @@ export function workflowSourceLoopHelp(surface: PrimerSurface): string {
   return `
 ${WORKFLOW_LOOP_LINES[surface]} --allow-delete lets an edit remove a block or variable; apply --dry only
 prints the plan; get --force replaces unapplied edits or another workflow's source.
+A large workflow: chain \`&& sim workflows source find '<Block>' '<Block>' --dir ./wf\` onto the
+get, naming every block the change touches: it prints only those (lines, function file, wiring,
+readers), not the whole workflow.ts.
 A new workflow: \`sim workflows source create --dir ./new --workspace <workspaceId>\` writes a
 starter; edit and check it, then \`create --dir ./new --yes${surface === 'chat' ? '' : " --run '{…}' --deploy"}\`.
 ${WORKSPACE_LINE}
