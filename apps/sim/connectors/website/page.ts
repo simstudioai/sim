@@ -16,6 +16,13 @@ export interface WebsitePageText {
   text: string
   /** The page asks not to be indexed (`noindex` or `none` in its robots meta tag). */
   noindex: boolean
+  /**
+   * The links a crawl may follow from the page, as written (relative or absolute): none when the
+   * page asks not to be followed, and never a link marked `rel="nofollow"`.
+   */
+  links: string[]
+  /** The page's first `<base href>`, as written, which relative links resolve against. */
+  baseHref?: string
 }
 
 /**
@@ -26,20 +33,40 @@ export interface WebsitePageText {
 export function extractPageText(html: string): WebsitePageText {
   assertHtmlStringWithinLimits(html)
   const $ = cheerio.load(html)
-  const directives = $(`meta[name="robots" i], meta[name="${WEBSITE_CRAWLER_TOKEN}" i]`)
-    .map((_, element) => $(element).attr('content') ?? '')
-    .get()
-    .join(',')
+  const directives = robotsDirectives(
+    $(`meta[name="robots" i], meta[name="${WEBSITE_CRAWLER_TOKEN}" i]`)
+      .map((_, element) => $(element).attr('content') ?? '')
+      .get()
+      .join(',')
+  )
   const title =
     $('meta[property="og:title"]').attr('content')?.trim() ||
     $('title').first().text().trim() ||
     $('h1').first().text().trim()
+  // Read before page chrome is dropped: navigation is where most of a site's links live.
+  const links = directives.nofollow
+    ? []
+    : $('a[href], area[href]')
+        .filter(
+          (_, element) =>
+            !($(element).attr('rel') ?? '').toLowerCase().split(/\s+/).includes('nofollow')
+        )
+        .map((_, element) => $(element).attr('href') ?? '')
+        .get()
+        .filter(Boolean)
   $(CHROME_SELECTOR).remove()
   const region = ['main', 'article'].find((selector) => $(selector).length > 0) ?? 'body'
   const regionText = loadedHtmlToStructuredText($, region)
   // A client-rendered page leaves <main>/<article> empty; fall back to the body.
   const text = regionText || region === 'body' ? regionText : loadedHtmlToStructuredText($)
-  return { title, text, noindex: /\b(noindex|none)\b/i.test(directives) }
+  const baseHref = $('base[href]').first().attr('href')?.trim()
+  return {
+    title,
+    text,
+    noindex: directives.noindex,
+    links,
+    ...(baseHref ? { baseHref } : {}),
+  }
 }
 
 const META_TAG = /<meta\s[^>]*>/gi
@@ -105,23 +132,38 @@ const VALUED_DIRECTIVES = new Set([
   'max-video-preview',
 ])
 
+/** What a page's robots directives ask of this crawler. */
+export interface RobotsDirectives {
+  /** `noindex` or `none`: leave the page out of the index. */
+  noindex: boolean
+  /** `nofollow` or `none`: do not follow the page's links. */
+  nofollow: boolean
+}
+
 /**
- * Whether an `X-Robots-Tag` header asks this crawler not to index the page: `noindex` or `none`,
- * either unqualified or after this crawler's name (`SimBot: noindex`). Only a directive right
- * after another crawler's name is left to that crawler. Repeated headers arrive joined by commas,
- * which hides where one ends, so a crawler name never carries over to the directives after it:
- * an unqualified `noindex` is never mistaken for another crawler's.
+ * The directives a robots `<meta>` tag's content or an `X-Robots-Tag` header gives this crawler:
+ * each directive, either unqualified or after this crawler's name
+ * (`SimBot: noindex`). Only a directive right after another crawler's name is left to that
+ * crawler, and a valued directive (`max-image-preview: none`) is never read as its value.
+ * Repeated headers arrive joined by commas, which hides where one ends, so a crawler name never
+ * carries over to the directives after it: an unqualified `noindex` is never mistaken for another
+ * crawler's.
  */
-export function robotsHeaderNoindex(value: string | null): boolean {
-  if (!value) return false
+export function robotsDirectives(value: string | null | undefined): RobotsDirectives {
   const token = WEBSITE_CRAWLER_TOKEN.toLowerCase()
-  return value.split(',').some((part) => {
-    let directive = part.trim().toLowerCase()
+  const directives = (value ?? '').split(',').flatMap((part) => {
+    const directive = part.trim().toLowerCase()
     const named = /^([\w-]+)\s*:\s*(.*)$/.exec(directive)
-    if (named && !VALUED_DIRECTIVES.has(named[1])) {
-      if (named[1] !== token) return false
-      directive = named[2]
-    }
-    return directive === 'noindex' || directive === 'none'
+    // Some pages separate directives with spaces (`noindex nofollow`) rather than commas.
+    if (!named) return directive.split(/\s+/)
+    if (VALUED_DIRECTIVES.has(named[1]) || named[1] !== token) return []
+    // After this crawler's name, a valued directive (`SimBot: max-image-preview: none`) is still
+    // never read as its value.
+    const valued = /^([\w-]+)\s*:/.exec(named[2])
+    return valued && VALUED_DIRECTIVES.has(valued[1]) ? [] : named[2].split(/\s+/)
   })
+  return {
+    noindex: directives.some((directive) => directive === 'noindex' || directive === 'none'),
+    nofollow: directives.some((directive) => directive === 'nofollow' || directive === 'none'),
+  }
 }

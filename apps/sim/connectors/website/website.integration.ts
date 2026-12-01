@@ -29,6 +29,11 @@ let robotsToWww = false
 let hung: ServerResponse[] = []
 let wwwRequests: IncomingMessage[] = []
 let undeclared: 'html' | 'text' | undefined
+let crawlDelay = ''
+let lockedLink = false
+let extraLinks = ''
+let flakyFailures = 0
+const pageRequests: { path: string; at: number }[] = []
 let faqBody = '<p>Original answer.</p>'
 
 /** More `<url>` entries than one sitemap may list, all disallowed, between two listed pages. */
@@ -55,7 +60,37 @@ const siteServer = createServer((request, response) => {
   if (request.headers.host?.startsWith('www.')) wwwRequests.push(request)
   const path = new URL(request.url ?? '/', site).pathname
   if (/^\/child-\d+\.xml$/.test(path)) return send(200, 'application/xml', '<urlset></urlset>')
+  if (!/\.(xml|gz|txt)$/.test(path)) pageRequests.push({ path, at: Date.now() })
   switch (path) {
+    case '/':
+      return send(
+        200,
+        'text/html',
+        `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
+      )
+    case '/guide':
+      response.writeHead(301, { Location: '/guide/' }).end()
+      return
+    case '/guide/':
+      return send(200, 'text/html', page('Guide', '<p>Guide home</p><a href="intro">Intro</a>'))
+    case '/guide/intro':
+      return send(200, 'text/html', page('Intro', '<p>Start here</p>'))
+    case '/based':
+      return send(
+        200,
+        'text/html',
+        page('Based', '<p>Docs index</p><a href="setup">Setup</a>', '<base href="/docs/">')
+      )
+    case '/docs/setup':
+      return send(200, 'text/html', page('Setup', '<p>Install steps</p>'))
+    case '/locked':
+      return send(403, 'text/plain', 'forbidden')
+    case '/secret':
+      return send(200, 'text/html', page('Secret', '<p>Not followed</p>'))
+    case '/deep':
+      return send(200, 'text/html', page('Deep', '<p>Two links away</p><a href="/deeper">More</a>'))
+    case '/deeper':
+      return send(200, 'text/html', page('Deeper', '<p>Too far</p>'))
     case '/robots.txt':
       if (robotsHang) {
         hung.push(response)
@@ -86,7 +121,7 @@ const siteServer = createServer((request, response) => {
         robotsOversized
           ? // Lines end in a bare CR, which robots.txt allows, so the cut must find one.
             `User-agent: *\rDisallow: /private\rSitemap: ${site}/sitemap-index.xml\r${'#'.repeat(600 * 1024)}\rDisallow: /benefits\r`
-          : `User-agent: *\nDisallow: /private\n${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}${staleDeclared ? `Sitemap: ${site}/stale.xml\n` : ''}`
+          : `User-agent: *\nDisallow: /private\n${crawlDelay ? `Crawl-delay: ${crawlDelay}\n` : ''}${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}${staleDeclared ? `Sitemap: ${site}/stale.xml\n` : ''}`
       )
     case '/sitemap.xml':
       if (undeclared === 'html') return send(200, 'text/html', page('Not found', '<p>Nothing</p>'))
@@ -154,6 +189,40 @@ const siteServer = createServer((request, response) => {
         })
         .end(page('Tagged', '<p>Internal</p>'))
       return
+    case '/header-nofollow':
+      response
+        .writeHead(200, { 'Content-Type': 'text/html', 'X-Robots-Tag': 'simbot: nofollow' })
+        .end(page('Header nofollow', '<p>Listed</p><a href="/unfollowed">Unfollowed</a>'))
+      return
+    case '/image-policy':
+      return send(
+        200,
+        'text/html',
+        page(
+          'Image policy',
+          '<p>Followed</p><a href="/followed">Followed</a>',
+          '<meta name="robots" content="max-image-preview:none">'
+        )
+      )
+    case '/chain':
+    case '/chain/next':
+      return send(
+        200,
+        'text/html',
+        page(
+          'Chain',
+          `<p>Draft</p><a href="${path}/next">Next</a>`,
+          '<meta name="robots" content="noindex">'
+        )
+      )
+    case '/chain/next/next':
+      return send(200, 'text/html', page('End', '<p>Published</p>'))
+    case '/flaky':
+      if (flakyFailures-- > 0) return send(503, 'text/plain', 'busy')
+      return send(200, 'text/html', page('Flaky', '<p>Back</p>'))
+    case '/stall':
+      hung.push(response)
+      return
     case '/other-bot':
       response
         .writeHead(200, { 'Content-Type': 'text/html', 'X-Robots-Tag': 'otherbot: noindex' })
@@ -174,7 +243,11 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'text/html',
-        page('Hidden', '<p>Draft</p>', '<meta name="robots" content="noindex">')
+        page(
+          'Hidden',
+          '<p>Draft</p><a href="/deep">Deep</a>',
+          '<meta name="robots" content="noindex">'
+        )
       )
     case '/dense':
       return send(200, 'text/html', page('Dense', `<p>${'<'.repeat(1_000_001)}</p>`))
@@ -233,6 +306,11 @@ beforeEach(() => {
   hung = []
   undeclared = undefined
   faqBody = '<p>Original answer.</p>'
+  crawlDelay = ''
+  lockedLink = false
+  extraLinks = ''
+  flakyFailures = 0
+  pageRequests.length = 0
 })
 
 /** `www.localhost` stands in for a site's www host; it resolves where `localhost` does. */
@@ -535,7 +613,7 @@ describe('website connector over real HTTP', () => {
 
   it('skips a guessed sitemap location the site answers with a page, but not one that is invalid', async () => {
     undeclared = 'html'
-    await expect(listAll(config())).rejects.toThrow('No pages found')
+    await expect(listAll({ ...config(), discovery: 'sitemap' })).rejects.toThrow('No pages found')
     undeclared = 'text'
     await expect(listAll(config())).rejects.toThrow('not a valid sitemap')
   })
@@ -548,5 +626,179 @@ describe('website connector over real HTTP', () => {
     expect(
       await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, { ...config(), maxPages: '0.5' })
     ).toMatchObject({ valid: false })
+  })
+
+  it('crawls links breadth-first within scope, robots.txt, nofollow and depth, reading each page once', async () => {
+    const context: Record<string, unknown> = {}
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2' }, context)
+    expect([...urls].sort()).toEqual([
+      `${site}/`,
+      `${site}/benefits`,
+      `${site}/deep`,
+      `${site}/faq`,
+    ])
+    expect(foreignRequests).toHaveLength(0)
+    const paths = pageRequests.map((request) => request.path)
+    expect(paths).not.toContain('/secret')
+    expect(paths).not.toContain('/deeper')
+    expect(paths.filter((path) => path === '/benefits')).toHaveLength(1)
+    expect(paths).toContain('/hidden')
+    expect(context.listingCapped).toBeUndefined()
+    expect(context.reconciliationUnsafe).toBeUndefined()
+  })
+
+  it('lists crawled pages under the hash of their text, so unchanged pages are not read again', async () => {
+    const context: Record<string, unknown> = {}
+    const listed = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links', maxDepth: '1' },
+      undefined,
+      context
+    )
+    const stub = listed.documents.find((document) => document.externalId === `${site}/faq`)
+    const document = await websiteConnector.getDocument(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links' },
+      `${site}/faq`,
+      context
+    )
+    expect(stub?.contentHash).toEqual(expect.any(String))
+    expect(stub?.contentHash).toBe(document?.contentHash)
+  })
+
+  it('falls back to following links when the site has no sitemap', async () => {
+    undeclared = 'html'
+    const urls = await listAll({ ...config(), maxDepth: '1' })
+    expect(urls).toContain(`${site}/benefits`)
+    expect(
+      await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, {
+        ...config(),
+        discovery: 'links',
+      })
+    ).toEqual({ valid: true })
+  })
+
+  it('marks a crawl cut by the page cap so absent pages are not reconciled away', async () => {
+    const context: Record<string, unknown> = {}
+    expect(await listAll({ ...config(), discovery: 'links', maxPages: '2' }, context)).toHaveLength(
+      2
+    )
+    expect(context.listingCapped).toBe(true)
+  })
+
+  it('keeps the pace robots.txt asks for between page requests', async () => {
+    crawlDelay = '0.2'
+    await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    const times = pageRequests.map((request) => request.at)
+    expect(times.length).toBeGreaterThanOrEqual(4)
+    for (let index = 1; index < times.length; index++)
+      expect((times[index] ?? 0) - (times[index - 1] ?? 0)).toBeGreaterThanOrEqual(150)
+  })
+
+  it('fails a crawl whose starting page cannot be read rather than listing an empty site', async () => {
+    await expect(listAll({ siteUrl: `${site}/gone`, discovery: 'links' })).rejects.toThrow(
+      'No pages found'
+    )
+  })
+
+  it('never lets a crawl that could not read a page reconcile pages away', async () => {
+    lockedLink = true
+    const context: Record<string, unknown> = {}
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' }, context)
+    expect(urls).toContain(`${site}/benefits`)
+    expect(urls).not.toContain(`${site}/locked`)
+    expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('resolves a page’s relative links against its <base href>', async () => {
+    extraLinks = '<a href="/based">Docs</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2' })
+    expect(urls).toContain(`${site}/docs/setup`)
+  })
+
+  it('never lets a page it could not parse hide the pages it links to', async () => {
+    extraLinks = '<a href="/dense">Dense</a>'
+    const context: Record<string, unknown> = {}
+    await listAll({ ...config(), discovery: 'links', maxDepth: '1' }, context)
+    expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('does not take a start page that links nowhere as proof the rest of the site is gone', async () => {
+    const context: Record<string, unknown> = {}
+    expect(await listAll({ siteUrl: `${site}/secret`, discovery: 'links' }, context)).toEqual([
+      `${site}/secret`,
+    ])
+    expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('resolves relative links against the URL a redirect served the page from', async () => {
+    const urls = await listAll({ siteUrl: `${site}/guide`, discovery: 'links' })
+    expect(urls).toContain(`${site}/guide/intro`)
+  })
+
+  it('follows no links from a page whose X-Robots-Tag forbids it, but still lists the page', async () => {
+    extraLinks = '<a href="/header-nofollow">Tagged</a><a href="/image-policy">Images</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2' })
+    expect(urls).toContain(`${site}/header-nofollow`)
+    const paths = pageRequests.map((request) => request.path)
+    expect(paths).not.toContain('/unfollowed')
+    expect(paths).toContain('/followed')
+  })
+
+  it('reads a start page outside the include paths for its links without listing it', async () => {
+    const urls = await listAll({ ...config(), discovery: 'links', includePaths: '/benefits' })
+    expect(urls).toEqual([`${site}/benefits`])
+  })
+
+  it('lets a start page outside the include paths redirect before its links are read', async () => {
+    const urls = await listAll({
+      siteUrl: `${site}/guide`,
+      discovery: 'links',
+      includePaths: '/guide/intro',
+    })
+    expect(urls).toEqual([`${site}/guide/intro`])
+  })
+
+  it('validates a site whose first page with text is several links from the start', async () => {
+    expect(
+      await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, {
+        siteUrl: `${site}/chain`,
+        discovery: 'links',
+      })
+    ).toEqual({ valid: true })
+  })
+
+  it('holds link validation to its deadline when a page stalls', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal)
+    const spy = vi
+      .spyOn(AbortSignal, 'timeout')
+      // 20_000 is VALIDATE_DEADLINE_MS; every other deadline stays real.
+      .mockImplementation((ms) => timeout(ms === 20_000 ? 300 : ms))
+    const started = Date.now()
+    try {
+      expect(
+        await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, {
+          siteUrl: `${site}/stall`,
+          discovery: 'links',
+        })
+      ).toEqual({ valid: false, error: expect.stringContaining('did not answer') })
+    } finally {
+      spy.mockRestore()
+    }
+    expect(Date.now() - started).toBeLessThan(5_000)
+  })
+
+  it('waits the Crawl-delay before retrying a page request', async () => {
+    crawlDelay = '1.5'
+    flakyFailures = 1
+    const document = await websiteConnector.getDocument(
+      `X-Api-Key: ${KEY}`,
+      config(),
+      `${site}/flaky`,
+      {}
+    )
+    expect(document?.content).toContain('Back')
+    const [first, second] = pageRequests.map((request) => request.at)
+    expect((second ?? 0) - (first ?? 0)).toBeGreaterThanOrEqual(1_450)
   })
 })

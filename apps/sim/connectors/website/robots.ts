@@ -11,7 +11,19 @@ interface RobotsRule {
 export interface RobotsPolicy {
   allows(path: string): boolean
   sitemaps: string[]
+  /** The pause the site asks for between requests, in milliseconds, capped; 0 when none. */
+  crawlDelayMs: number
 }
+
+/** One `User-agent` group: the crawlers it names, its rules, and its Crawl-delay in seconds. */
+interface RobotsGroup {
+  agents: string[]
+  rules: RobotsRule[]
+  delaySeconds?: number
+}
+
+/** The longest pause between requests a site's Crawl-delay may impose. */
+const MAX_CRAWL_DELAY_MS = 10_000
 
 /**
  * A URL path in one canonical form, so `/%70rivate` and `/private`, or `/café` and `/caf%C3%A9`,
@@ -70,9 +82,9 @@ const MAX_ROBOTS_RULES = 1000
  * groups when none does. The longest matching rule decides, and Allow wins a tie.
  */
 export function parseRobots(body: string): RobotsPolicy {
-  const groups: { agents: string[]; rules: RobotsRule[] }[] = []
+  const groups: RobotsGroup[] = []
   const sitemaps: string[] = []
-  let current: { agents: string[]; rules: RobotsRule[] } | undefined
+  let current: RobotsGroup | undefined
   let readingAgents = false
   for (const raw of body.split(/\r\n|\r|\n/)) {
     const line = raw.replace(/#.*$/, '').trim()
@@ -95,6 +107,11 @@ export function parseRobots(body: string): RobotsPolicy {
       continue
     }
     readingAgents = false
+    if (current && field === 'crawl-delay') {
+      const seconds = Number(value)
+      if (Number.isFinite(seconds) && seconds > 0) current.delaySeconds = seconds
+      continue
+    }
     if (!current || (field !== 'allow' && field !== 'disallow')) continue
     if (!value) continue
     current.rules.push({
@@ -106,15 +123,16 @@ export function parseRobots(body: string): RobotsPolicy {
   }
   const token = WEBSITE_CRAWLER_TOKEN.toLowerCase()
   const named = groups.filter((group) => group.agents.includes(token))
-  const rules = (
-    named.length ? named : groups.filter((group) => group.agents.includes('*'))
-  ).flatMap((group) => group.rules)
+  const applied = named.length ? named : groups.filter((group) => group.agents.includes('*'))
+  const rules = applied.flatMap((group) => group.rules)
+  const delaySeconds = Math.max(0, ...applied.map((group) => group.delaySeconds ?? 0))
   if (rules.length > MAX_ROBOTS_RULES)
     throw new Error(
       `robots.txt applies ${rules.length} rules to this crawler, more than the ${MAX_ROBOTS_RULES} it evaluates`
     )
   return {
     sitemaps,
+    crawlDelayMs: Math.min(Math.round(delaySeconds * 1000), MAX_CRAWL_DELAY_MS),
     allows(rawPath) {
       const path = normalizePath(rawPath)
       let decision: RobotsRule | undefined
@@ -133,4 +151,4 @@ export function parseRobots(body: string): RobotsPolicy {
 }
 
 /** A site without robots.txt allows everything and declares no sitemaps. */
-export const ALLOW_ALL_ROBOTS: RobotsPolicy = { sitemaps: [], allows: () => true }
+export const ALLOW_ALL_ROBOTS: RobotsPolicy = { sitemaps: [], crawlDelayMs: 0, allows: () => true }
