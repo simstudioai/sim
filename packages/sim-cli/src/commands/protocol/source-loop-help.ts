@@ -105,9 +105,10 @@ and writes the workspace; --run <key>='{…}' (one per workflow, <key> its workf
 dry-runs that input on the saved draft: code runs and GET fetches are sent (point them at test
 resources); writes are stubbed and listed under runs[].sideEffects, whose .unchecked lists
 sandboxed code that really ran, network requests included, and .omitted counts entries left
-out. Use --run when the apply changes a workflow. A workflow deploys on apply when
-deployments/<key>.ts declares it; with --run, deployments/ is applied only after every run
-completed.
+out. A workflow with several triggers takes one --run '<key>.<trigger>={…}' per trigger (its
+const, block key or id). Use --run when the apply changes a workflow. A workflow deploys on
+apply when deployments/<key>.ts declares it; with --run, deployments/ is applied only after
+every run completed, and only when every draft it publishes was test-run.
 --allow-delete lets an edit remove a resource, column, rows, document, or a workflow's block or
 variable; apply --dry only prints the plan; get --force replaces edits no apply has saved.
 Promote dev to prod: \`sim workspaces source apply --dir ./ws --to <workspaceId> --dry\`, then --yes.

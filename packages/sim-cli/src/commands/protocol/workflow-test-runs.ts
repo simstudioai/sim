@@ -21,10 +21,16 @@ export interface RunRequest {
 /** A `--run` test as a write's result shows it: the trigger it named, then the run. */
 export type NamedTestRun = TestRun & { trigger?: string }
 
+/**
+ * A run's `--run` value as a command writes it, from its `raw` and the trigger it names: a
+ * workspace apply puts the workflow's key in front.
+ */
+type RunFlag = (run: Pick<RunRequest, 'raw' | 'trigger'>) => string
+
 /** A `--run` run in turn: its result, why it did not complete, and the `--run` to repeat next. */
 export interface RunOutcome extends DraftTest {
   run: NamedTestRun
-  /** The `--run` value the next command repeats: a trigger the refusal pointed at, else `raw`. */
+  /** The `--run` the next command repeats: a trigger the refusal pointed at, else `raw` (as `flag` writes it). */
   next: string
 }
 
@@ -107,6 +113,14 @@ function triggerId(blocks: readonly LockBlock[], name: string): string {
   return match?.id ?? name
 }
 
+/**
+ * The id of the trigger block `name` (its const, block key or id) is in the saved `lock`, so two
+ * names of one block compare equal; a name the lock does not hold comes back as written.
+ */
+export function lockTriggerId(lock: unknown, name: string): string {
+  return triggerId(lockBlocks(lock), name)
+}
+
 /** The consts of the triggers a refusal lists by id, in its order, but the block `refusedId`. */
 function listedTriggers(
   message: string,
@@ -128,22 +142,29 @@ function triggerRefusal(
   request: RunRequest,
   message: string,
   blocks: readonly LockBlock[],
-  refusedId: string | undefined
+  refusedId: string | undefined,
+  flag: RunFlag
 ): { failure: string; next: string } | undefined {
   const triggers = listedTriggers(message, blocks, refusedId)
   if (triggers.length === 0) return undefined
   if (request.trigger === undefined && SEVERAL_TRIGGERS.test(message)) {
     const [first, ...others] = triggers
-    const next = `${first}=${request.raw}`
+    const next = flag({
+      trigger: first,
+      raw: request.raw === '' ? first : `${first}=${request.raw}`,
+    })
     return {
-      failure: `the workflow has more than one trigger (${triggers.join(', ')}), so name the one each --run enters through: --run ${shellWord(next)}${others.length > 0 ? ` (or ${others.map((other) => `${other}=<its input>`).join(', ')})` : ''}`,
+      failure: `the workflow has more than one trigger (${triggers.join(', ')}), so name the one each --run enters through: --run ${shellWord(next)}${others.length > 0 ? ` (or ${others.map((other) => flag({ trigger: other, raw: `${other}=<its input>` })).join(', ')})` : ''}`,
       next,
     }
   }
   if (request.trigger !== undefined && NOT_A_TRIGGER.test(message)) {
     return {
       failure: `${request.trigger} is not a trigger of this workflow; name one of ${triggers.join(', ')} before = in --run`,
-      next: `${triggers[0]}${request.raw.slice(request.trigger.length)}`,
+      next: flag({
+        trigger: triggers[0],
+        raw: `${triggers[0]}${request.raw.slice(request.trigger.length)}`,
+      }),
     }
   }
   return undefined
@@ -163,9 +184,12 @@ export async function runTests(
     workspaceId: string
     lock: unknown
     runs: readonly RunRequest[]
-    onRun: (run: NamedTestRun) => void
+    onRun?: (run: NamedTestRun) => void
+    /** How this command writes a run's `--run` value; unset: its `raw`. */
+    flag?: RunFlag
   }
 ): Promise<RunOutcome[]> {
+  const flag = args.flag ?? ((run: Pick<RunRequest, 'raw'>) => run.raw)
   const blocks = lockBlocks(args.lock)
   const outcomes: RunOutcome[] = []
   for (const request of args.runs) {
@@ -180,7 +204,7 @@ export async function runTests(
     )
     const named = request.trigger === undefined ? {} : { trigger: request.trigger }
     const refusal = test.refused
-      ? triggerRefusal(request, String(test.run.error), blocks, entryId)
+      ? triggerRefusal(request, String(test.run.error), blocks, entryId, flag)
       : undefined
     const outcome: RunOutcome = refusal
       ? {
@@ -189,9 +213,9 @@ export async function runTests(
           failure: `the server refused it before it started: ${refusal.failure}`,
           next: refusal.next,
         }
-      : { ...test, run: { ...named, ...test.run }, next: request.raw }
+      : { ...test, run: { ...named, ...test.run }, next: flag(request) }
     outcomes.push(outcome)
-    args.onRun(outcome.run)
+    args.onRun?.(outcome.run)
   }
   return outcomes
 }
