@@ -257,6 +257,61 @@ describe('canonicalize and codegen over the real block catalog', () => {
     }
   }, 120_000)
 
+  it('prints a Table tool the agent tool picker stored as table.tool.queryRows that type-checks and compiles back', () => {
+    sdkTypesOnce()
+    const tables: ResourceKeyResolver = {
+      toKey: (kind, id) => (kind === 'table' && id === 'tbl_orders' ? 'orders' : null),
+      toId: (kind, key) => (kind === 'table' && key === 'orders' ? 'tbl_orders' : null),
+    }
+    const picked = {
+      type: 'table_v2',
+      title: 'Table',
+      toolId: 'table_query_rows',
+      operation: 'query_rows',
+      usageControl: 'auto',
+      params: { tableId: 'tbl_orders' },
+    }
+    const state: WorkflowState = {
+      blocks: {
+        a1: createBlock({
+          id: 'a1',
+          type: 'agent',
+          name: 'Agent',
+          subBlocks: {
+            model: { id: 'model', type: 'combobox', value: 'claude-sonnet-4-5' },
+            tools: { id: 'tools', type: 'tool-input', value: [picked] },
+          },
+        }),
+      },
+      edges: [],
+      loops: {},
+      parallels: {},
+    }
+    const meta = { name: 'Table tool', description: null }
+    const canonical = canonicalize(state, { catalog, meta, resources: tables }).workflow
+    const [entry] = printWorkflow({
+      workflow: canonical,
+      catalog,
+      options: { functionCode: 'inline' },
+    }).files
+    expect(entry.text).toMatch(/table\.tool\.queryRows\(\s*\{ tableId: table\('orders'\) \}/)
+    const dir = path.join(workDir, 'table-tool')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, 'table-tool.ts'), entry.text)
+    expect(typeCheckAgainstSdk(workDir, 'table-tool', [path.join(dir, '*.ts')])).toBe('')
+
+    const compiled = compileWorkflow({
+      entry,
+      files: new Map(),
+      catalog,
+      sdkMajor: catalog.sdkMajor,
+      knownKeys: new Set(Object.keys(canonical.blocks)),
+      stored: canonical,
+    })
+    expect(compiled.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+    expect(compiled.workflow && canonicalEquals(compiled.workflow, canonical)).toBe(true)
+  }, 120_000)
+
   it('keeps a built-in skill entry verbatim with no unresolved-id warning, and round-trips it', () => {
     sdkTypesOnce()
     const [builtin] = BUILTIN_SKILLS

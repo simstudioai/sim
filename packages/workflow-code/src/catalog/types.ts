@@ -266,6 +266,13 @@ export interface CatalogBlock {
   triggers?: { enabled: boolean; available: string[] }
   /** Only one instance per workflow (`duplicate_single_instance_block` gate). */
   singleInstance?: boolean
+  /**
+   * A built-in block type the agent tool picker offers beside integrations, in any version: a
+   * hidden legacy version is marked too, as a hidden `tools`-category version keeps its category,
+   * so a tool stored from it prints through its builder. Its namespaced operations have an
+   * agent-tool form (`hasToolForm` in `sdk.ts`).
+   */
+  agentTool?: true
   /** Declared order (the printer's param order), duplicates kept. */
   subBlocks: CatalogSubBlock[]
   /**

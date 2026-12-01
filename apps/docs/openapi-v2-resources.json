@@ -32073,6 +32073,11 @@
                       "description": "At most one per workflow.",
                       "type": "boolean"
                     },
+                    "agentTool": {
+                      "description": "A built-in block the agent tool picker offers beside integrations, so its operations have an agent-tool form.",
+                      "type": "boolean",
+                      "const": true
+                    },
                     "subBlocks": {
                       "type": "array",
                       "items": {

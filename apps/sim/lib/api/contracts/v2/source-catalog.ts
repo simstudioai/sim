@@ -318,6 +318,12 @@ const catalogBlockSchema = z
       .optional()
       .describe('Trigger mode support.'),
     singleInstance: z.boolean().optional().describe('At most one per workflow.'),
+    agentTool: z
+      .literal(true)
+      .optional()
+      .describe(
+        'A built-in block the agent tool picker offers beside integrations, so its operations have an agent-tool form.'
+      ),
     subBlocks: z
       .array(z.union([catalogSubBlockSchema, sharedSubBlockRefSchema, triggerSubBlocksRefSchema]))
       .describe('Configuration fields in declared order, inline or by reference.'),

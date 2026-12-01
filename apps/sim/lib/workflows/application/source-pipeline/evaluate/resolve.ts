@@ -36,7 +36,7 @@ import { loadAvailableResourceKeys, loadResourceKeyResolver } from '@/lib/workfl
  * `primary`, falling back to `fallback` for a key, id or name it does not resolve. Whether an id
  * is built in is `primary`'s answer alone.
  */
-function withFallback(
+export function withFallback(
   primary: ResourceKeyResolver,
   fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf'>
 ): ResourceKeyResolver {

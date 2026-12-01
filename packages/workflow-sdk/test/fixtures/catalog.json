@@ -6818,7 +6818,8 @@
         "container": null,
         "annotationOnly": false
       },
-      "effect": "write"
+      "effect": "write",
+      "agentTool": true
     },
     "condition": {
       "type": "condition",
@@ -6988,6 +6989,7 @@
         "annotationOnly": false
       },
       "effect": "write",
+      "agentTool": true,
       "errorOutputs": [
         "errorMessage"
       ]
@@ -10909,7 +10911,8 @@
         "list_tags": "read",
         "list_connectors": "read",
         "get_connector": "read"
-      }
+      },
+      "agentTool": true
     },
     "loop": {
       "type": "loop",
@@ -32422,6 +32425,7 @@
           "table_new_row"
         ]
       },
+      "agentTool": true,
       "dynamicOutputs": {
         "source": "tableRows",
         "param": "tableId"
@@ -32538,7 +32542,8 @@
         "container": null,
         "annotationOnly": false
       },
-      "effect": "write"
+      "effect": "write",
+      "agentTool": true
     }
   },
   "triggers": {

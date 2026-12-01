@@ -336,10 +336,10 @@ function printNoop(planned: PlannedSource): NonNullable<PlannedSource['noop']> {
           workflow: { ...storedCanonical.canonical.workflow, meta: plan.meta },
         }
       : storedCanonical.canonical
-  const printed = printPlanned(planned, stored.state, plan.sourceMeta, lockless)
+  const printed = printPlanned(planned, stored.state, plan.sourceMeta, { lockless })
   const before = isEqual(plan.sourceMeta, storedSourceMeta)
     ? printed
-    : printPlanned(planned, stored.state, storedSourceMeta, lockless)
+    : printPlanned(planned, stored.state, storedSourceMeta, { lockless })
   return {
     printed,
     sourceMetaChanged: !isEqual(printed.files, before.files) || !isEqual(printed.lock, before.lock),
