@@ -180,7 +180,35 @@ describe('sim workflows source params', () => {
     await params('table.upsertRow', '--full')
     const full = stdoutJson() as { builder: { params: { common: unknown[] } } }
     expect(full.builder.params.common.length).toBeGreaterThan(brief.builder.required.length)
-    expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(brief).length * 2)
+    expect(JSON.stringify(full.builder).length).toBeGreaterThan(
+      JSON.stringify(brief.builder).length * 2
+    )
+  })
+
+  it('names the --full lookup in the JSON brief, and that lookup types the optional params', async () => {
+    cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
+    writeBase()
+
+    await params('slack.tool.sendMessage')
+    const { builder, next } = stdoutJson() as {
+      builder: { optional: string[] }
+      next?: { command: string; reason: string }
+    }
+    const prefix = 'sim workflows source params '
+    expect(next?.command.startsWith(prefix)).toBe(true)
+
+    vi.mocked(console.log).mockClear()
+    const source = new Command('source')
+    attachWorkflowSourceParams(source)
+    source.commands.forEach((command) => command.exitOverride())
+    const argv = (next?.command ?? '').slice(prefix.length).split(' ')
+    await source.parseAsync(['node', 'source', 'params', ...argv])
+    const full = stdoutJson() as {
+      builder: { key: string; params: { common: Array<{ key: string; type: string }> } }
+    }
+    expect(full.builder.key).toBe('slack.sendMessage')
+    const typed = full.builder.params.common.map((param) => param.key)
+    expect(builder.optional.every((key) => typed.includes(key))).toBe(true)
   })
 
   it('keeps the call signature of a builder whose required params core.d.ts types', async () => {

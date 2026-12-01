@@ -31,10 +31,10 @@ export const GuardrailsBlock: BlockConfig = {
   - Use regex validation for format checking (emails, phone numbers, URLs, etc.)
   - Use hallucination check to validate LLM outputs against knowledge base content
   - Use PII detection to block or mask sensitive personal information
-  - Access validation result with <guardrails.passed> (true/false)
+  - A failed check leaves through the error port, not the normal output: connect the error port to handle it (in workflow code, check.onError(handler)); the handler reads why as <guardrails.error>
+  - Do not branch on <guardrails.passed> with a Condition: on a failed check the Condition never runs, and the run ends with no output
   - For hallucination check, access <guardrails.score> (0-10 confidence) and <guardrails.reasoning>
   - For PII detection, access <guardrails.detectedEntities> and <guardrails.maskedText>
-  - Chain with Condition block to handle validation failures
   `,
   docsLink: 'https://docs.sim.ai/workflows/blocks/guardrails',
   category: 'blocks',
@@ -309,7 +309,8 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
     },
     passed: {
       type: 'boolean',
-      description: 'Whether validation passed (true/false)',
+      description:
+        'Whether validation passed. A failed check leaves through the error port, so the normal output only sees true',
     },
     score: {
       type: 'number',
@@ -326,7 +327,8 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
     },
     error: {
       type: 'string',
-      description: 'Error message if validation failed',
+      description:
+        'Why validation failed, read by the block connected to the error port (onError in workflow code)',
     },
   },
 }

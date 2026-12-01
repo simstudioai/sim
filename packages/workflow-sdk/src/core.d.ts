@@ -591,7 +591,12 @@ export interface SubflowScope<Item> extends Node {
  * container only `results` resolves: check reports `W_REF_OUT_OF_SCOPE` on `outer.index` there.
  */
 export interface SubflowOutput {
-  results: Json[]
+  /**
+   * One entry per iteration (a parallel: per branch), each the list of outputs of the body blocks
+   * that ran in it, in the order they finished. With one block in the body its output is
+   * `results[i][0]`; in code, `results.flat()` lists every output.
+   */
+  results: Json[][]
   index: number
   currentItem: Json
   items: Json[]
@@ -606,8 +611,8 @@ type Collection = AnyRef | Template | Json[] | string
  * A loop container: `forEach` over a list, `for` a count, `while` or `doWhile` a condition. The
  * body callback declares the blocks each iteration runs and wires the first from the scope
  * (`p.to(first)`), which reads the iteration as `p.currentItem` and `p.index` (a code file:
- * `$ref.loop.currentItem`). After it, `each.results` lists every iteration's output, and
- * `each.to(next)` wires what runs once all finish.
+ * `$ref.loop.currentItem`). After it, `each.results[i]` lists iteration `i`'s body-block outputs
+ * (one block: `each.results[i][0]`), and `each.to(next)` wires what runs once all finish.
  * @example const each = loop.forEach('Each Order', { collection: orders.rows }, (p) => { const line = fn('Line', { code: js`return ${p.currentItem.data.id}` }); p.to(line) })
  */
 export declare const loop: {
