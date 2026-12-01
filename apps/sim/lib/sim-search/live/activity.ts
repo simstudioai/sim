@@ -44,6 +44,7 @@ import {
   verifyCandidates,
 } from '@/lib/sim-search/live/candidates'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
+import { joinMessages } from '@/lib/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
 import { supportsActivity } from '@/lib/sim-search/live/providers'
@@ -94,6 +95,10 @@ export interface ListMyActivityInput {
 export function isMyActivityEnabled(organizationId: string): Promise<boolean> {
   return isFeatureEnabled('my-activity', { orgId: organizationId })
 }
+
+/** Why an account's page stopped early when some of its items could not be checked in time. */
+const UNVERIFIED_MESSAGE =
+  'Some items could not be checked against this source’s access rules in time; continue with nextCursor to read them.'
 
 /** What a source's status says when its listing stopped before reading all its activity. */
 const STOP_MESSAGES: Record<ActivityStopReason, string> = {
@@ -341,7 +346,14 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
           scopes: account.scopes,
           signal,
         })
-        const events = page.streams.flatMap((stream) => stream.events)
+        /** Entries an earlier page returned at the bound are skipped before any check spends budget. */
+        const boundAt = Date.parse(bound.end)
+        const seen = new Set(bound.seen)
+        const events = page.streams.flatMap((stream) =>
+          stream.events.filter(
+            (event) => Date.parse(event.at) !== boundAt || !seen.has(activityEntryKey(event))
+          )
+        )
         const candidates = events.map((event) =>
           candidateFor(event.document, account, referenceOwner)
         )
@@ -353,22 +365,39 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             return event && permitted.has(candidate) ? [[event, candidate.documentId] as const] : []
           })
         )
+        const unresolved = new Set(
+          candidates.flatMap((candidate, index) => {
+            const event = events[index]
+            return event && verification.unresolved.has(candidate) ? [event] : []
+          })
+        )
         return {
           accountId: account.id,
           bound,
           read: true,
           partial: Boolean(page.partial || verification.unverified || session.servicePartial),
-          message: page.message,
-          streams: page.streams.map((stream) => ({
-            more: stream.more,
-            scannedTo: stream.scannedTo,
-            entries: stream.events.flatMap((event): Entry[] => {
-              const documentId = documentIds.get(event)
-              return documentId
-                ? [{ at: event.at, key: activityEntryKey(event), event, documentId }]
-                : []
-            }),
-          })),
+          message: joinMessages([
+            page.message,
+            verification.unverified ? UNVERIFIED_MESSAGE : undefined,
+          ]),
+          streams: page.streams.map((stream) => {
+            /**
+             * A stream stops at its first entry whose check could not finish, as if it had read
+             * only that far: the next page reads it again from there rather than losing it.
+             */
+            const cut = stream.events.findIndex((event) => unresolved.has(event))
+            const events = cut === -1 ? stream.events : stream.events.slice(0, cut)
+            return {
+              more: cut === -1 ? stream.more : true,
+              scannedTo: cut === -1 ? stream.scannedTo : stream.events[cut]?.at,
+              entries: events.flatMap((event): Entry[] => {
+                const documentId = documentIds.get(event)
+                return documentId
+                  ? [{ at: event.at, key: activityEntryKey(event), event, documentId }]
+                  : []
+              }),
+            }
+          }),
         }
       } catch (error) {
         input.signal?.throwIfAborted()

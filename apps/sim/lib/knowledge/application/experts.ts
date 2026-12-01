@@ -68,30 +68,41 @@ function sourceStatus(account: LiveSearchAccountStatus, organizationId: string):
 }
 
 /**
- * Who a contributor is: a verified email, from the source's own account or the organization's
- * Slack identity, else only the name the source shows. Only an email resolves to a directory
- * person; a name is free text anyone can set, such as a commit's author, so it never does.
+ * Who a contributor is shown as: a verified email from the source's own account, else only the
+ * name the source shows. A name is free text anyone can set, such as a commit's author, so it
+ * never resolves to a directory person.
  */
 type ContributorIdentity =
   | { email: string; name?: string | undefined }
   | { email?: undefined; name: string }
 
 /**
- * The person a contributor names: the caller, when their own connected account names them; else
- * their email, directly or through their Slack ID; else their name.
+ * The email that resolves a contributor to a directory person: the caller's, when their own
+ * connected account names them; else the source's email, directly or through the organization's
+ * Slack identity.
  */
-function contributorIdentity(
+function contributorLookupEmail(
   contributor: LiveContributionItem['contributors'][number],
   provider: string,
   slackEmails: ReadonlyMap<string, string>,
   callerEmail: string
+): string | undefined {
+  if (contributor.self) return callerEmail
+  if (contributor.email) return contributor.email
+  return provider === 'slack' && contributor.providerUserId
+    ? slackEmails.get(contributor.providerUserId)
+    : undefined
+}
+
+/**
+ * How a contributor no directory person matched is shown. An email learned only through the
+ * Slack identity is never shown: Slack admins can hide member emails, so it is for lookup alone.
+ */
+function contributorIdentity(
+  contributor: LiveContributionItem['contributors'][number],
+  callerEmail: string
 ): ContributorIdentity | undefined {
-  const email = contributor.self
-    ? callerEmail
-    : (contributor.email ??
-      (provider === 'slack' && contributor.providerUserId
-        ? slackEmails.get(contributor.providerUserId)
-        : undefined))
+  const email = contributor.self ? callerEmail : contributor.email
   if (email) return { email, ...(contributor.name ? { name: contributor.name } : {}) }
   return contributor.name?.trim() ? { name: contributor.name } : undefined
 }
@@ -176,15 +187,15 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     const identities = new Map<string, ContributorIdentity>()
     /** One key per directory person, however each source names them, so their work adds up. */
     const ranked = rankContributors(items, (contributor, provider) => {
-      const identity = contributorIdentity(contributor, provider, slackEmails, callerEmail)
-      if (!identity) return undefined
-      const person =
-        identity.email !== undefined ? directory?.byEmail.get(identity.email) : undefined
+      const lookupEmail = contributorLookupEmail(contributor, provider, slackEmails, callerEmail)
+      const person = lookupEmail ? directory?.byEmail.get(lookupEmail) : undefined
       if (person) {
         const key = `person:${person.memberId}`
         people.set(key, person)
         return key
       }
+      const identity = contributorIdentity(contributor, callerEmail)
+      if (!identity) return undefined
       const key =
         identity.email !== undefined
           ? `email:${identity.email}`

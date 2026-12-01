@@ -45,10 +45,12 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(authored) ? { modifiedAt: new Date(authored).toISOString() } : {}),
     author: string(object(row.author).login) || string(object(commit.author).name),
-    // A commit's git author email is whatever the committer wrote, so it never names a person.
+    /**
+     * GitHub links a commit to an account by its git author email, which whoever committed wrote,
+     * so the author is named, never identified as an account (as GitLab commits are).
+     */
     contributors: liveContributor('author', {
       name: string(object(row.author).login) || string(object(commit.author).name),
-      providerUserId: string(object(row.author).login),
     }),
   }
 }
@@ -525,7 +527,9 @@ async function githubActivityStream(
   kind: 'issues' | 'commits',
   query: string,
   field: 'created' | 'updated' | 'author-date',
-  action: NativeActivityEvent['action']
+  action: NativeActivityEvent['action'],
+  /** Rows another listing reports; they still count toward how far this one scanned. */
+  reportedElsewhere?: (row: Record<string, unknown>) => boolean
 ): Promise<NativeActivityStream & { incomplete: boolean }> {
   const data = object(
     await client.json(`/search/${kind}`, {
@@ -547,7 +551,7 @@ async function githubActivityStream(
   return {
     events: rows.flatMap((row): NativeActivityEvent[] => {
       const at = Date.parse(sortedAt(row))
-      if (!Number.isFinite(at)) return []
+      if (!Number.isFinite(at) || reportedElsewhere?.(row)) return []
       return [
         {
           document: githubDocument(row, kind),
@@ -576,6 +580,20 @@ export async function githubActivity(
 ): Promise<NativeActivityPage> {
   const login = await githubPersonLogin(client, 'me')
   const { scope, partial: scopeCapped } = await githubOwnerScope(client, login)
+  const start = Date.parse(input.start)
+  const windowEnd = Date.parse(input.windowEnd)
+  /**
+   * `involves:` includes the author, so an item the member opened in the window is left to the
+   * created listing, which reports it with the stronger action, and appears once.
+   */
+  const openedInWindow = (row: Record<string, unknown>) => {
+    const created = Date.parse(string(row.created_at))
+    return (
+      string(object(row.user).login).toLowerCase() === login.toLowerCase() &&
+      created >= start &&
+      created < windowEnd
+    )
+  }
   /** Issues and pull requests are separate streams, as GitHub's issue search requires. */
   const issueStreams = (
     person: string,
@@ -583,7 +601,15 @@ export async function githubActivity(
     action: 'created' | 'involved'
   ) =>
     issueTypeQueries(`${person}:${login} ${scope}`).map((query) =>
-      githubActivityStream(client, input, 'issues', query, field, action)
+      githubActivityStream(
+        client,
+        input,
+        'issues',
+        query,
+        field,
+        action,
+        action === 'involved' ? openedInWindow : undefined
+      )
     )
   const streams = await Promise.all([
     ...issueStreams('author', 'created', 'created'),

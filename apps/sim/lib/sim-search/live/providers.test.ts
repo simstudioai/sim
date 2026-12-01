@@ -698,6 +698,27 @@ describe('who a source vouches for, for expert search', () => {
   const contributors = (documents: { contributors?: readonly unknown[] }[]) =>
     documents.map((document) => document.contributors ?? [])
 
+  it('names a GitHub commit author without identifying an account, since the git email links it', async () => {
+    const api = client()
+    api.json.mockResolvedValue({
+      total_count: 1,
+      items: [
+        {
+          sha: 'abc1234def',
+          html_url: 'https://github.com/org/repo/commit/abc1234def',
+          repository: { full_name: 'org/repo' },
+          author: { login: 'octocat' },
+          commit: { message: 'Launch', author: { name: 'Octo Cat', date: '2026-09-20T00:00:00Z' } },
+        },
+      ],
+    })
+    const { documents } = await searchGitHub(api, {
+      ...input,
+      native: { provider: 'github', query: 'repo:org/repo launch', kind: 'commits' },
+    })
+    expect(contributors(documents)).toEqual([[{ role: 'author', name: 'octocat' }]])
+  })
+
   it('names the sender of mail the account sent or whose domain passed DMARC at Gmail, and no one else', async () => {
     const api = client()
     const message = (

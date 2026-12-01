@@ -303,6 +303,32 @@ describe('GitLab merge request reads', () => {
     expect(otherRef.requests).not.toContain(`${base}/diffs`)
   })
 
+  it('leaves internal and confidential notes out of a merge request it reads', async () => {
+    const { client } = gitlab({
+      [base]: () => MR,
+      [`${base}/discussions`]: () => [
+        ...discussions,
+        {
+          id: 'd6',
+          notes: [
+            {
+              id: 7,
+              body: 'Confidential: the customer is churning',
+              confidential: true,
+              author: { username: 'pm' },
+            },
+            { id: 8, body: 'Public reply', author: { username: 'ann' } },
+          ],
+        },
+      ],
+      [`${base}/diffs`]: () => [],
+    })
+    const document = await readGitLab(client, '9', '42', 'merge_requests')
+    expect(document.content).toContain('Public reply')
+    expect(document.content).not.toContain('the token is logged')
+    expect(document.content).not.toContain('the customer is churning')
+  })
+
   it('reads a commit without its diff for a source that does not serve code', async () => {
     const commitPath = `/api/v4/projects/42/repository/commits/${SHA}`
     const { client, requests } = gitlab({

@@ -95,6 +95,22 @@ describe('Slack activity', () => {
     expect(page).toMatchObject({ partial: true, message: expect.stringContaining('rate-limited') })
   })
 
+  it('includes a message posted at the exact instant a continuation resumes at', async () => {
+    const posted = '1762200000.000000'
+    const api = client((path, options) => {
+      if (path !== '/api/assistant.search.context') return undefined
+      const before = (options as { body?: { before?: number } } | undefined)?.body?.before
+      return {
+        ok: true,
+        results: {
+          messages: before !== undefined && Number(posted) < before ? [message(posted, 'C1')] : [],
+        },
+      }
+    })
+    const page = await slackActivity(api, { ...WINDOW, end: new Date(1762200000000).toISOString() })
+    expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual([posted])
+  })
+
   it('names who a direct message was with', async () => {
     const api = client((path) => {
       if (path === '/api/assistant.search.context')
@@ -163,6 +179,28 @@ describe('Gmail activity', () => {
       ['a', 'replied', ['Ann Lee', 'Park, Bo', 'cy@example.com']],
       ['b', 'sent', ['ann@example.com']],
     ])
+  })
+})
+
+describe('Gmail activity bounds', () => {
+  it('includes mail sent at the exact instant a continuation resumes at', async () => {
+    const sent = 1762200000000
+    const api = client((path, options) => {
+      if (path === '/gmail/v1/users/me/messages') {
+        const before = Number(/before:(\d+)/.exec(String(options?.query?.q))?.[1])
+        return { messages: sent / 1000 < before ? [{ id: 'edge' }] : [] }
+      }
+      if (path === '/gmail/v1/users/me/messages/edge')
+        return {
+          id: 'edge',
+          internalDate: String(sent),
+          payload: { headers: [{ name: 'Subject', value: 'Edge' }] },
+        }
+      return undefined
+    })
+    const [stream] = (await gmailActivity(api, { ...WINDOW, end: new Date(sent).toISOString() }))
+      .streams
+    expect(stream?.events.map((event) => event.document.id)).toEqual(['edge'])
   })
 })
 
@@ -391,6 +429,88 @@ describe('Atlassian activity', () => {
     ).streams
     expect(pages?.events).toEqual([])
     expect(comments?.events).toEqual([])
+  })
+
+  it('continues comments past one read from the oldest comment it read', async () => {
+    const comment = (id: string, created: string) => ({
+      content: {
+        id,
+        type: 'comment',
+        container: { id: '42', type: 'page', title: 'Runbook' },
+        history: { createdDate: created },
+      },
+    })
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      if (!String(options?.query?.cql).startsWith('type = comment'))
+        return { results: [], _links: {} }
+      const cursor = options?.query?.cursor
+      return cursor
+        ? {
+            results: [comment('c2', '2026-11-05T10:00:00.000Z')],
+            _links: { next: '/wiki/rest/api/search?cursor=3' },
+          }
+        : {
+            results: [comment('c1', '2026-11-06T10:00:00.000Z')],
+            _links: { next: '/wiki/rest/api/search?cursor=2' },
+          }
+    })
+    const page = await atlassianActivity(api, 'confluence', WINDOW)
+    expect(page.streams[1]).toMatchObject({ more: true, scannedTo: '2026-11-05T10:00:00.000Z' })
+    expect(page.partial).toBeUndefined()
+  })
+
+  it('reads past comments newer than a continuation’s bound, which the time-zone margin returns', async () => {
+    const comment = (id: string, created: string) => ({
+      content: {
+        id,
+        type: 'comment',
+        container: { id: '42', type: 'page', title: 'Runbook' },
+        history: { createdDate: created },
+      },
+    })
+    const pages = [
+      comment('newer-1', '2026-11-05T10:00:00.000Z'),
+      comment('newer-2', '2026-11-05T08:00:00.000Z'),
+      comment('inside', '2026-11-04T10:00:00.000Z'),
+    ]
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      if (!String(options?.query?.cql).startsWith('type = comment'))
+        return { results: [], _links: {} }
+      const index = Number(options?.query?.cursor ?? 0)
+      return {
+        results: [pages[index]],
+        _links:
+          index + 1 < pages.length ? { next: `/wiki/rest/api/search?cursor=${index + 1}` } : {},
+      }
+    })
+    const page = await atlassianActivity(api, 'confluence', {
+      ...WINDOW,
+      end: '2026-11-05T00:00:00.000Z',
+    })
+    expect(page.streams[1]?.events.map((event) => event.document.dedupeKey)).toEqual([
+      'comment:inside',
+    ])
+    expect(page.streams[1]?.more).toBe(false)
+  })
+
+  it('says it could not read Confluence pages when Confluence names no account', async () => {
+    const api = client((path) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return {}
+      if (path === '/ex/confluence/cloud/wiki/rest/api/search') return { results: [], _links: {} }
+      return undefined
+    })
+    const page = await atlassianActivity(api, 'confluence', WINDOW)
+    expect(page).toMatchObject({
+      partial: true,
+      message: expect.stringContaining('Confluence did not return your account'),
+    })
   })
 
   it('reports partial coverage when a page history is longer than one read', async () => {
@@ -658,6 +778,33 @@ describe('GitHub activity', () => {
     expect(page.partial).toBeUndefined()
   })
 
+  it('reports a pull request the member opened in the window once, as created', async () => {
+    const opened = {
+      number: 7,
+      title: 'Retry uploads',
+      html_url: 'https://github.com/acme/app/pull/7',
+      repository_url: 'https://api.github.com/repos/acme/app',
+      user: { login: 'Octo' },
+      created_at: '2026-11-05T10:00:00Z',
+      updated_at: '2026-11-06T10:00:00Z',
+    }
+    const api = client((path, options) => {
+      if (path === '/user') return { login: 'octo' }
+      if (path === '/user/orgs') return [{ login: 'acme' }]
+      if (path === '/user/repos') return []
+      if (path === '/search/commits') return { total_count: 0, items: [] }
+      if (path !== '/search/issues') return undefined
+      const q = String(options?.query?.q)
+      return q.includes('is:pull-request')
+        ? { total_count: 1, items: [opened] }
+        : { total_count: 0, items: [] }
+    })
+    const page = await githubActivity(api, WINDOW)
+    expect(
+      page.streams.flatMap((stream) => stream.events.map((event) => [event.action, event.at]))
+    ).toEqual([['created', '2026-11-05T10:00:00.000Z']])
+  })
+
   it('reports a partial listing when the owners it scopes to were capped', async () => {
     const api = client((path) => {
       if (path === '/user') return { login: 'octo' }
@@ -780,6 +927,21 @@ describe('Drive activity paging', () => {
     )
     const page = await driveActivity(api, WINDOW)
     expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
+    expect(page.partial).toBeUndefined()
+  })
+  it('reads a few pages of in-window edits a call, then continues from the oldest edit it read', async () => {
+    let reads = 0
+    const api = client((path) => {
+      if (path !== '/drive/v3/files') return undefined
+      reads++
+      return {
+        files: [file(`edit-${reads}`, `2026-11-0${8 - reads}T00:00:00.000Z`)],
+        nextPageToken: String(reads),
+      }
+    })
+    const page = await driveActivity(api, WINDOW)
+    expect(reads).toBe(3)
+    expect(page.streams[0]).toMatchObject({ more: true, scannedTo: '2026-11-05T00:00:00.000Z' })
     expect(page.partial).toBeUndefined()
   })
   it('reaches the window past more than a thousand later edits', async () => {

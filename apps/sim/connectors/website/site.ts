@@ -1,4 +1,5 @@
 import { interruptibleSleep } from '@sim/utils/helpers'
+import type { EgressProfile } from '@/lib/core/security/egress/profiles'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import type { SecureFetchResponse } from '@/lib/core/security/input-validation.server'
@@ -186,6 +187,11 @@ interface SiteRequest {
   retryOptions?: SecureFetchRetryOptions
   /** Paces the request and each redirect hop; a retry waits at least the delay. */
   pace?: SitePace
+  /**
+   * The egress the request may reach: the configured site's own by default, `contentFetch` for a
+   * host the site only pointed to, which never reaches a private network or loopback.
+   */
+  profile?: Extract<EgressProfile, 'configuredEndpoint' | 'contentFetch'>
 }
 
 /** A redirect the request may not follow: off the site's host, or out of the configured scope. */
@@ -215,7 +221,7 @@ const SAME_SITE_REDIRECTS: HttpRedirectPolicy = {
  * happens to the configured header is the redirect policy's call.
  */
 async function siteGet(
-  { url, headers, accept, retryOptions, pace }: SiteRequest,
+  { url, headers, accept, retryOptions, pace, profile = 'configuredEndpoint' }: SiteRequest,
   maxBytes: number,
   redirect: { policy: HttpRedirectPolicy; assertTarget?: (target: URL) => void }
 ): Promise<SecureFetchResponse> {
@@ -224,7 +230,7 @@ async function siteGet(
   if (retryOptions?.signal) signals.push(retryOptions.signal)
   const deadline = AbortSignal.any(signals)
   const fetchOptions = {
-    profile: 'configuredEndpoint' as const,
+    profile,
     method: 'GET',
     signal: deadline,
     headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
@@ -323,7 +329,8 @@ async function readTextPrefix(
  * means there are no rules. Redirects are followed to any host, still through the SSRF guard;
  * the file is only read, and the pages it governs stay on the site. Hops within the site keep the
  * configured header, as pages and sitemaps do; from the first hop off the site the request starts
- * over without it, so it never reaches a host the site did not name. A file over
+ * over without it, so it never reaches a host the site did not name, and as a content fetch, so a
+ * site cannot point it into a private network the configured site may reach. A file over
  * {@link ROBOTS_PARSE_BYTES} is parsed up to that point.
  */
 export async function fetchRobotsText({
@@ -337,7 +344,13 @@ export async function fetchRobotsText({
 }): Promise<string | null> {
   const get = (url: string, requestHeaders: Record<string, string>, onSite: boolean) =>
     siteGet(
-      { url, headers: requestHeaders, accept: 'text/plain', retryOptions },
+      {
+        url,
+        headers: requestHeaders,
+        accept: 'text/plain',
+        retryOptions,
+        profile: onSite ? 'configuredEndpoint' : 'contentFetch',
+      },
       // Uncapped in transport, which would fail the fetch: the read stops at ROBOTS_PARSE_BYTES.
       Number.MAX_SAFE_INTEGER,
       {

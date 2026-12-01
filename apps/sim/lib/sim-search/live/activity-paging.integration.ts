@@ -10,6 +10,7 @@ import { member, organization, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
 import type { LiveAccount, NativeActivityInput, NativeDocument } from '@/lib/sim-search/live/types'
 
 vi.hoisted(() => vi.stubEnv('MY_ACTIVITY', 'true'))
@@ -21,7 +22,13 @@ interface FakeItem {
 
 const { fakes } = vi.hoisted(() => ({
   fakes: {
-    accounts: [] as { account: LiveAccount; items: FakeItem[]; readSize: number }[],
+    accounts: [] as {
+      account: LiveAccount
+      items: FakeItem[]
+      readSize: number
+      /** Items one session can check before its request budget runs out; unlimited when unset. */
+      verifyBudget?: number
+    }[],
     reads: 0,
   },
 }))
@@ -39,12 +46,23 @@ vi.mock('@/lib/sim-search/live/account-session', () => ({
   openLiveAccountSession: async ({ resolved }: { resolved: { account: LiveAccount } }) => {
     const fake = fakes.accounts.find(({ account }) => account.id === resolved.account.id)
     if (!fake) throw new Error('Unknown fake account')
+    let verified = 0
     return {
       policy: {},
       servicePartial: false,
       verifySharesPreviewBudget: false,
       close: async () => undefined,
-      verify: async () => true,
+      verify: async () => {
+        if (fake.verifyBudget !== undefined && ++verified > fake.verifyBudget)
+          throw new NativeSearchError(
+            'unavailable',
+            'Request budget reached. Narrow the query.',
+            undefined,
+            undefined,
+            'request_budget_exceeded'
+          )
+        return true
+      },
       async activity(input: NativeActivityInput) {
         fakes.reads++
         const window = fake.items.filter(
@@ -161,6 +179,59 @@ it('returns every item of every account exactly once, newest first, across pages
     expect(cursor).toBeUndefined()
     expect(seen).toEqual(expected)
   }
+})
+
+it('returns every item once when each page can check fewer items than it reads', async () => {
+  fakes.accounts = [
+    {
+      account: account('drive-account', 'google_drive'),
+      items: items('file', 8, 2, 5),
+      readSize: 5,
+      verifyBudget: 3,
+    },
+  ]
+  const expected = fakes.accounts[0]?.items.map((item) => item.id)
+  const seen: string[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 10 && (page === 0 || cursor); page++) {
+    const result = await listMyActivity.execute({
+      principal,
+      input: { organizationId, topK: 10, ...(cursor ? { cursor } : {}) },
+    })
+    seen.push(...result.items.map(({ title }) => title))
+    if (cursor === undefined)
+      expect(result.sources[0]).toMatchObject({
+        status: 'partial',
+        message: expect.stringContaining('continue with nextCursor'),
+      })
+    cursor = result.nextCursor
+  }
+  expect(cursor).toBeUndefined()
+  expect(seen).toEqual(expected)
+})
+
+it('reaches past entries it already returned at the bound before checking new ones', async () => {
+  const instant = new Date(Date.now() - 4 * 3_600_000).toISOString()
+  fakes.accounts = [
+    {
+      account: account('drive-account', 'google_drive'),
+      items: Array.from({ length: 6 }, (_, index) => ({ id: `same-${index}`, at: instant })),
+      readSize: 6,
+      verifyBudget: 3,
+    },
+  ]
+  const seen: string[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 10 && (page === 0 || cursor); page++) {
+    const result = await listMyActivity.execute({
+      principal,
+      input: { organizationId, topK: 10, ...(cursor ? { cursor } : {}) },
+    })
+    seen.push(...result.items.map(({ title }) => title))
+    cursor = result.nextCursor
+  }
+  expect(cursor).toBeUndefined()
+  expect(seen.sort()).toEqual(fakes.accounts[0]?.items.map((item) => item.id).sort())
 })
 
 it('admits every account a page reads before reading any, and reads none when refused', async () => {

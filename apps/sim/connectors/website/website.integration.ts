@@ -53,6 +53,15 @@ function listen(server: Server, host: string): Promise<string> {
   )
 }
 
+let bomb: Buffer | undefined
+/** A valid sitemap that stays small compressed but inflates past the 50 MB ceiling. */
+function gzipBomb(): Buffer {
+  bomb ??= gzipSync(
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site}/benefits</loc></url>${' '.repeat(51 * 1024 * 1024)}</urlset>`
+  )
+  return bomb
+}
+
 const page = (title: string, main: string, head = '') =>
   `<!doctype html><html><head><title>${title}</title>${head}</head><body><nav>Home Benefits FAQ</nav><main>${main}</main><footer>Copyright</footer></body></html>`
 
@@ -148,6 +157,8 @@ const siteServer = createServer((request, response) => {
       )
     case '/corrupt.xml.gz':
       return send(200, 'application/gzip', Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02]))
+    case '/bomb.xml.gz':
+      return send(200, 'application/gzip', gzipBomb())
     case '/print-only':
       return send(
         200,
@@ -640,10 +651,12 @@ describe('website connector over real HTTP', () => {
     await expect(listAll({ ...config(), discovery: 'sitemap' })).rejects.toThrow('unavailable')
   })
 
-  it('crawls the site in auto mode when the sitemap robots.txt declares is missing', async () => {
+  it('crawls the site in auto mode when the sitemap robots.txt declares is missing, without reconciling', async () => {
     missingIndex = true
-    const urls = await listAll({ ...config(), maxDepth: '1' })
+    const context: Record<string, unknown> = {}
+    const urls = await listAll({ ...config(), maxDepth: '1' }, context)
     expect(urls).toContain(`${site}/benefits`)
+    expect(context.reconciliationUnsafe).toBe(true)
   })
 
   it('treats an unavailable robots.txt as allowing everything, per RFC 9309', async () => {
@@ -653,14 +666,10 @@ describe('website connector over real HTTP', () => {
     )
   })
 
-  it('follows robots.txt to another host without the configured header, matching its product token', async () => {
+  it('never follows robots.txt off the site into a network only the configured site may reach', async () => {
     robotsElsewhere = true
-    const urls = await listAll(config())
-    expect(urls).toContain(`${site}/faq`)
-    expect(urls).not.toContain(`${site}/benefits`)
-    expect(foreignRequests).toHaveLength(1)
-    expect(foreignRequests[0]?.headers['x-api-key']).toBeUndefined()
-    expect(foreignRequests[0]?.headers['user-agent']).toBe('SimBot/1.0')
+    await expect(listAll(config())).rejects.toThrow('resolves to loopback')
+    expect(foreignRequests).toHaveLength(0)
   })
 
   it('parses an oversized robots.txt up to 500 KiB instead of failing', async () => {
@@ -910,9 +919,20 @@ describe('website connector over real HTTP', () => {
     expect(resumed.listingCapped).toBeUndefined()
   })
 
-  it('crawls the site in auto mode when its only sitemap is a corrupt gzip', async () => {
-    const urls = await listAll({ ...config(), sitemapUrl: `${site}/corrupt.xml.gz`, maxDepth: '1' })
+  it('crawls the site in auto mode when its only sitemap is a corrupt gzip, without reconciling', async () => {
+    const context: Record<string, unknown> = {}
+    const urls = await listAll(
+      { ...config(), sitemapUrl: `${site}/corrupt.xml.gz`, maxDepth: '1' },
+      context
+    )
     expect(urls).toContain(`${site}/benefits`)
+    expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('refuses a gzipped sitemap that inflates past its decompressed ceiling', async () => {
+    await expect(
+      listAll({ ...config(), sitemapUrl: `${site}/bomb.xml.gz`, discovery: 'sitemap' })
+    ).rejects.toThrow('unavailable')
   })
 
   it('bounds a crawl slice by every page it returns, withdrawn ones included', async () => {
