@@ -1,16 +1,18 @@
+import { isPlainRecord } from '@sim/utils/object'
 import { AuthType } from '@/lib/auth/hybrid'
 import type { OrganizationSearchToolCall } from '@/lib/internal/organization-search/types'
 import { finalizeKnowledgeRegistryResponse } from '@/lib/knowledge/api/secret-provenance'
 import { prepareKnowledgeModelInputProvenance } from '@/lib/knowledge/model-input-provenance'
+import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /**
- * Runs a tool whose result carries source content: the run's secrets in `modelInput` are imported
- * from the executor's private provenance so the use case projects them out of what it returns, and
- * the result's provenance travels back to the executor beside the body.
+ * Runs a tool and returns its result for the model: the run's secrets in `modelInput` are imported
+ * from the executor's private provenance and projected out of the result, and the result's
+ * provenance travels back to the executor beside the body.
  */
 export async function respondWithResultProvenance(
-  { principal, request }: OrganizationSearchToolCall,
+  { principal, operation }: OrganizationSearchToolCall,
   modelInput: unknown,
   run: (registry: ResolvedSecretTraceRegistry) => Promise<Record<string, unknown>>
 ): Promise<Response> {
@@ -19,8 +21,8 @@ export async function respondWithResultProvenance(
     workspaceId: principal.resourceScope.workspaceId,
   }
   const prepared = await prepareKnowledgeModelInputProvenance({
-    headers: request.headers,
-    payload: request.input,
+    headers: operation.headers,
+    payload: operation.input,
     isInternalRequest: true,
     ...owner,
     modelInput,
@@ -28,9 +30,12 @@ export async function respondWithResultProvenance(
   if (!prepared.success)
     return Response.json({ error: prepared.error }, { status: prepared.status })
   const registry = prepared.registry ?? new ResolvedSecretTraceRegistry([], owner)
-  const body = await run(registry)
+  const projected = projectResolvedSecretModelContent(await run(registry), registry)
+  if (!projected.safe || !isPlainRecord(projected.value))
+    throw new Error('Organization Search result could not be projected for its secrets')
+  const body = projected.value
   const { bodyFields, headers } = finalizeKnowledgeRegistryResponse({
-    headers: request.headers,
+    headers: operation.headers,
     authType: AuthType.INTERNAL_JWT,
     body,
     registry,

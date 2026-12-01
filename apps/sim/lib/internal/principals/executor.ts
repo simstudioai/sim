@@ -123,6 +123,7 @@ export async function createExecutorOrganizationPrincipal({
   audience: string
 }): Promise<ExecutorOrganizationDelegatedPrincipal> {
   const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
+  // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
   const subjectUserId = requirePrincipalSubjectUserId(bound)
   const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
   if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()

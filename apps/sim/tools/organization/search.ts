@@ -52,6 +52,14 @@ export const organizationSearchTool: InternalToolConfig<
       description:
         'Only items this person acted on: "me" (the person running the workflow) or a colleague’s email address.',
     },
+    nativeQueries: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Queries in a provider’s own language ({ provider, query, accountId?, kind?, cursor? }), written from the live.guidance a search returns. To read an account’s next page, repeat the query its live.accounts entry names by queryIndex, with that entry’s nextCursor as cursor.',
+      items: { type: 'object' },
+    },
     topK: {
       type: 'number',
       required: false,
@@ -71,6 +79,7 @@ export const organizationSearchTool: InternalToolConfig<
         endDate: params.endDate,
         sortBy: params.sortBy,
         involving: params.involving,
+        nativeQueries: params.nativeQueries,
         topK: params.topK,
       }),
   },

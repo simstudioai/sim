@@ -16,7 +16,7 @@ export const readOrganizationDocument: OrganizationSearchToolHandler = async (ca
       input,
       registry,
       signal: call.signal,
-      request: { headers: call.request.headers },
+      request: { headers: call.operation.headers },
       surface: 'workflow',
     })
   )

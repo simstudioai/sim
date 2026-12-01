@@ -1,4 +1,5 @@
 import { searchPeopleInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
+import { respondWithResultProvenance } from '@/lib/internal/organization-search/provenance'
 import type { OrganizationSearchToolHandler } from '@/lib/internal/organization-search/types'
 import { parseInternalOperationInput } from '@/lib/internal/tool-operations/parse-contract-input'
 import { findDirectoryPeople, readDirectoryPerson } from '@/lib/people/directory-lookup'
@@ -11,11 +12,11 @@ export const searchOrganizationPeople: OrganizationSearchToolHandler = async (ca
   const scope = {
     principal: call.principal,
     organizationId: call.principal.organizationId,
-    request: { headers: call.request.headers },
+    request: { headers: call.operation.headers },
   }
-  return Response.json(
+  return respondWithResultProvenance(call, query, async () =>
     personId
-      ? await readDirectoryPerson({ ...scope, personId })
-      : await findDirectoryPeople({ ...scope, query, cursor })
+      ? readDirectoryPerson({ ...scope, personId })
+      : findDirectoryPeople({ ...scope, query, cursor })
   )
 }

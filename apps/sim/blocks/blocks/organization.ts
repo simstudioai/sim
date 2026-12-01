@@ -1,6 +1,6 @@
 import { OrganizationSearchIcon } from '@/components/icons'
 import type { BlockConfig } from '@/blocks/types'
-import { mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
+import { mapperOperation, parseOptionalJsonInput, parseOptionalNumberInput } from '@/blocks/utils'
 
 /** Operations, keyed by the Search MCP tool they run; each runs the tool `organization_<id>`. */
 const OPERATIONS = [
@@ -101,6 +101,16 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'nativeQueries',
+      title: 'Native Queries',
+      type: 'code',
+      language: 'json',
+      placeholder:
+        '[{ "provider": "jira", "accountId": "…", "query": "project = ENG", "cursor": "…" }]',
+      condition: { field: 'operation', value: 'search' },
+      mode: 'advanced',
+    },
+    {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
@@ -152,6 +162,7 @@ export const OrganizationBlock: BlockConfig = {
         return {
           ...params,
           topK: parseOptionalNumberInput(params.topK, 'Max Results'),
+          nativeQueries: parseOptionalJsonInput(params.nativeQueries, 'Native Queries'),
           startOffset: parseOptionalNumberInput(params.startOffset, 'Start Offset'),
         }
       },
@@ -165,6 +176,10 @@ export const OrganizationBlock: BlockConfig = {
     endDate: { type: 'string', description: 'Exclusive upper date bound (ISO datetime)' },
     sortBy: { type: 'string', description: 'relevance, newest, or oldest' },
     involving: { type: 'string', description: '"me" or a colleague’s email' },
+    nativeQueries: {
+      type: 'json',
+      description: 'Provider-language queries and continuation cursors',
+    },
     topK: { type: 'number', description: 'Maximum results' },
     documentId: { type: 'string', description: 'Document to read' },
     startOffset: { type: 'number', description: 'Where to continue reading' },

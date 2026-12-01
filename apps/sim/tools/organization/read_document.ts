@@ -38,6 +38,8 @@ export const organizationReadDocumentTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Up to 10 document IDs or links to read together. Use instead of documentId.',
       items: { type: 'string' },
+      minItems: 1,
+      maxItems: 10,
     },
     startChunkIndex: {
       type: 'number',

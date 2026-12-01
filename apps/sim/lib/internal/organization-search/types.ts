@@ -5,8 +5,8 @@ export interface OrganizationSearchToolCall {
   principal: ExecutorOrganizationDelegatedPrincipal
   /** The tool input, without the private provenance field the executor may attach. */
   input: Record<string, unknown>
-  /** The raw executor call, for its headers, private provenance and cancellation. */
-  request: InternalToolOperationCall
+  /** The raw executor call, for its headers and private provenance. */
+  operation: InternalToolOperationCall
   signal: AbortSignal
 }
 

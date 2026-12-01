@@ -11,11 +11,21 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { executeOrganizationSearchTool } from '@/lib/internal/organization-search/execute-tool'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
 
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
+
+const { searchAvailable } = vi.hoisted(() => ({ searchAvailable: { value: true } }))
+vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/access/availability')>()),
+  requireOrganizationSearchAvailable: async () => {
+    if (!searchAvailable.value)
+      throw new OrchestrationError('forbidden', 'Search is not enabled for this organization')
+  },
+}))
 
 const organizationId = generateId()
 const memberUserId = generateId()
@@ -144,6 +154,22 @@ describe('Organization Search tools in a workflow run', () => {
       name: colleagueName,
       email: `${colleagueUserId}@organization-search.test`,
     })
+  })
+
+  it('refuses a run in an organization without Search', async () => {
+    searchAvailable.value = false
+    try {
+      const response = await call(
+        runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+        { query: colleagueName }
+      )
+      expect(response.status).toBe(403)
+      expect(await response.json()).toEqual({
+        error: 'Search is not enabled for this organization',
+      })
+    } finally {
+      searchAvailable.value = true
+    }
   })
 
   it('refuses a scheduled run, which has no person to search as', async () => {

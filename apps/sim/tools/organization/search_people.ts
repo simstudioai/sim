@@ -40,6 +40,8 @@ export const organizationSearchPeopleTool: InternalToolConfig<
   },
 
   operation: {
+    modelInput: { mode: 'private-provenance', inputPaths: () => [['query']] },
+    secretProvenance: { response: { incomplete: 'reject' } },
     input: (params) =>
       presentFields({ query: params.query, personId: params.personId, cursor: params.cursor }),
   },

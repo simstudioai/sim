@@ -7,6 +7,7 @@ export interface OrganizationSearchParams {
   endDate?: string
   sortBy?: string
   involving?: string
+  nativeQueries?: unknown[]
   topK?: number
 }
 
