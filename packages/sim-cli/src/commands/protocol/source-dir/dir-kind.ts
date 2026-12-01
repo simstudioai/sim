@@ -3,7 +3,7 @@
  * workspace directory, and which workspace a command on it acts on.
  */
 
-import { basename, dirname, resolve } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { toRecord } from '@sim/utils/object'
 import { SOURCE_BASE_FILE, SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import { KIND_DIRS } from '@sim/workspace-code'
@@ -160,15 +160,23 @@ export async function recordedWorkspace(
 /**
  * The workspace the nearest directory at or above `cwd` names ({@link namedWorkspace}), which a
  * command run in `cwd` acts on unless `--workspace` or `SIM_WORKSPACE` names one; `null` when none
- * up to the root names one.
+ * up to the root names one. Given `top`, the walk stops there, and a `cwd` outside it is read
+ * alone: an embedded run's every read is a round trip to its caller's machine, where nothing above
+ * the caller's working directory is theirs.
  */
-export async function enclosingWorkspace(cwd: string): Promise<NamedWorkspace | null> {
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+export async function enclosingWorkspace(
+  cwd: string,
+  top?: string
+): Promise<NamedWorkspace | null> {
+  const start = resolve(cwd)
+  const ceiling = top === undefined ? undefined : resolve(top)
+  const walks = ceiling === undefined || start === ceiling || start.startsWith(join(ceiling, sep))
+  for (let dir = start; ; dir = dirname(dir)) {
     // One whose records cannot be read (a symbolic link, no permission) names none: a directory
     // above the one a command runs in, such as a linked `~/.sim`, must not stop the command.
     const named = await namedWorkspace(dir).catch(() => null)
     if (named) return named
-    if (dirname(dir) === dir) return null
+    if (!walks || dir === ceiling || dirname(dir) === dir) return null
   }
 }
 

@@ -1,5 +1,7 @@
+import { posix } from 'node:path'
 import type { Command } from 'commander'
 import { profileFrom, setWorkingDirectoryWorkspace } from '../../context'
+import { embedStore } from '../../embed-context'
 import { heldAction } from '../../runtime/build'
 import { callsOperations } from '../../runtime/called-operations'
 import { absoluteDirOption, directoryWorkspace, enclosingWorkspace } from './source-dir'
@@ -29,11 +31,15 @@ function generatedLeafWithDir(
  * Makes `--dir` the directory the command acts in, as if run inside it: the workspace it (or a
  * directory above it) names is the one read, and none when it names none. A `--workspace` or
  * `SIM_WORKSPACE` naming another one than its record is refused, as the directory's other
- * commands refuse it ({@link directoryWorkspace}). Returns the directory.
+ * commands refuse it ({@link directoryWorkspace}). An embedded run resolves it against its
+ * caller's working directory, never the host's, and looks no higher. Returns the directory.
  */
 async function actInDirectory(command: Command): Promise<string> {
-  const dir = String(command.getOptionValue(DIR_FLAG))
-  const named = await enclosingWorkspace(dir)
+  const given = String(command.getOptionValue(DIR_FLAG))
+  const embedded = embedStore.getStore()
+  const top = embedded ? (embedded.workingDirectory ?? '/') : undefined
+  const dir = top === undefined ? given : posix.resolve(top, given)
+  const named = await enclosingWorkspace(dir, top)
   setWorkingDirectoryWorkspace(command, named)
   if (named && !named.starter) {
     directoryWorkspace(
