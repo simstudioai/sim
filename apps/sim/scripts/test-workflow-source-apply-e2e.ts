@@ -366,11 +366,12 @@ async function main() {
 
     await check('creating from source writes a new workflow with fresh ids', async () => {
       const source = await readSource(workflowId)
-      const { data } = await request('POST', createPath, {
-        files: source.files,
-        name: copyName,
-        provenance: { client: 'api' },
-      })
+      const { data } = await request(
+        'POST',
+        createPath,
+        { files: source.files, name: copyName, provenance: { client: 'api' } },
+        201
+      )
       const result = record(data)
       assert.equal(result.applied, true)
       const newId = String(result.workflowId)
