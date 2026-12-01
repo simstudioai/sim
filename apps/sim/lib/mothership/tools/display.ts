@@ -602,6 +602,7 @@ const TOOL_TITLES: Record<string, string> = {
   list_workspaces: 'Listing workspaces',
   read_document: 'Reading document',
   search_people: 'Looking up people',
+  list_my_activity: 'Listing your activity',
   open_resource: 'Opening resource',
 
   ffmpeg: 'Processing media',

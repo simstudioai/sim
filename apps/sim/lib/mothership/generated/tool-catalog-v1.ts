@@ -12,6 +12,7 @@ export interface ToolCatalogEntry {
     | 'List accessible Projects within this conversation, with visible environments and current capabilities. Follow nextCursor for more results; discovery does not grant file write access.'
     | 'List currently accessible workspaces with roles and explicit capability restrictions. Bulk results report copilotAllowed and deniedCapabilities; exact workspaceId returns the full capability map. Omitted restrictions never authorize an operation.'
     | 'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, oldest first, each with a link to its conversation. Covers only your own conversations that still exist.'
+    | 'List what you did across your connected sources in a date window, newest first: messages and mail you sent or replied to, meetings you attended, Jira issues you created or are assigned, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.'
     | 'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.'
     | 'Publish and edit the selected workspace’s changelog. publish takes a title, a markdown body, the changes (one line each, with the workflowId, deploymentVersionId, and chatId they came from when known), and bump: major, minor, or patch for how significant the release is, with a one-line bumpReason. The server computes the version from the workspace’s highest one; never write a version number on publish. It returns the release with its revision and changelog/<id>.md, the body file: edit the body there with the file tools, for example to add impact charts once there is data. update changes the title, bumpReason, version label, or the whole change list, and requires expectedRevision from get, list, or publish so a concurrent edit is never overwritten. A deployment ships in one release: a deploymentVersionId already in another release is rejected. list pages newest first; get returns one release with its revision and its changelog/<id>.md path.'
     | 'Read and manage account, organization, and workspace settings. list finds sections; get returns current values, updateSchema and operation names; describe returns one operation’s exact input schema; update changes narrow preferences; execute performs a listed operation; open returns the existing user setup flow. When user setup is needed, put the returned setupUrl in a clickable Markdown link at the end of the reply. Workspace resources retain their CLI commands. Account is the acting user; organization is the conversation’s organization. Every operation checks current permissions and entitlements.'
@@ -90,6 +91,7 @@ export interface ToolCatalogEntry {
     | 'knowledge'
     | 'list_deployment_versions'
     | 'list_integration_tools'
+    | 'list_my_activity'
     | 'list_my_chat_history'
     | 'list_user_projects'
     | 'list_workspace_mcp_servers'
@@ -7842,6 +7844,76 @@ export const ListMyChatHistory: ToolCatalogEntry = {
   },
 }
 
+export const ListMyActivity: ToolCatalogEntry = {
+  id: 'list_my_activity',
+  description:
+    'List what you did across your connected sources in a date window, newest first: messages and mail you sent or replied to, meetings you attended, Jira issues you created or are assigned, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
+  route: 'sim',
+  parameters: {
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    type: 'object',
+    properties: {
+      startDate: {
+        description:
+          'Inclusive start of the window, an ISO datetime with the user’s timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
+        type: 'string',
+        format: 'date-time',
+        pattern:
+          '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+      },
+      endDate: {
+        description:
+          'Exclusive end of the window, an ISO datetime with the user’s timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
+        type: 'string',
+        format: 'date-time',
+        pattern:
+          '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+      },
+      source: {
+        description:
+          'One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.',
+        type: 'string',
+        enum: [
+          'google_drive',
+          'gmail',
+          'google_meet',
+          'zoom',
+          'google_calendar',
+          'slack',
+          'jira',
+          'confluence',
+          'github',
+          'jama',
+          'flow',
+          'gitlab',
+          'linear',
+          'lucid',
+          'hex',
+          'hubspot',
+          'fireflies',
+          'granola',
+          'notion',
+          'coda',
+        ],
+      },
+      topK: {
+        description: 'Maximum entries on this page: 25 by default.',
+        type: 'integer',
+        minimum: 1,
+        maximum: 50,
+      },
+      cursor: {
+        description:
+          'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.',
+        type: 'string',
+        minLength: 1,
+        maxLength: 40000,
+      },
+    },
+    additionalProperties: false,
+  },
+}
+
 export const Dashboards: ToolCatalogEntry = {
   id: 'dashboards',
   description:
@@ -8853,6 +8925,7 @@ export const TOOL_CATALOG: Record<string, ToolCatalogEntry> = {
   [ListWorkspaces.id]: ListWorkspaces,
   [SearchPeople.id]: SearchPeople,
   [ListMyChatHistory.id]: ListMyChatHistory,
+  [ListMyActivity.id]: ListMyActivity,
   [Dashboards.id]: Dashboards,
   [Tests.id]: Tests,
   [Changelog.id]: Changelog,

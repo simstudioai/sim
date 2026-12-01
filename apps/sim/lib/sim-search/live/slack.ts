@@ -1,5 +1,6 @@
 import { slackFileDownloadUrl } from '@/lib/internal/slack/file-download'
 import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
+import { oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import {
   documentExtension,
@@ -22,6 +23,8 @@ import {
 } from '@/lib/sim-search/live/slack-format'
 import { providerText } from '@/lib/sim-search/live/text'
 import type {
+  NativeActivityInput,
+  NativeActivityPage,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -247,12 +250,75 @@ async function slackPersonModifier(
   return `from:<@${id}>`
 }
 
+/**
+ * Messages the connected member posted, newest first: one Real-time Search page of `from:me`,
+ * sorted by timestamp. A message inside a thread it did not start is a reply. File hits come from
+ * a separately ordered collection, so they are left out; a shared file also posts a message.
+ */
+export async function slackActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  if (!input.scopes.includes('search:read.public'))
+    throw new NativeSearchError(
+      'reconnect',
+      'Reconnect your Slack account to grant permission to search.'
+    )
+  const page = await searchSlackPage(
+    client,
+    {
+      query: '',
+      filters: {
+        startDate: input.start,
+        /** Inclusive end: Real-time Search's exclusive whole-second bound covers only its second. */
+        endDate: new Date(Date.parse(input.end) + 1).toISOString(),
+        sortBy: 'newest',
+      },
+      policy: input.policy,
+      limit: SLACK_PAGE_SIZE,
+      /** File hits come from a separately ordered collection, so none are requested. */
+      scopes: input.scopes.filter((scope) => scope !== 'search:read.files'),
+      signal: input.signal,
+    },
+    undefined,
+    Math.min(input.limit, SLACK_PAGE_SIZE),
+    'from:me',
+    false
+  )
+  const messages = page.documents.filter((document) => document.kind !== 'file')
+  return {
+    streams: [
+      {
+        events: messages.flatMap((document) =>
+          document.modifiedAt
+            ? [
+                {
+                  document,
+                  at: document.modifiedAt,
+                  action:
+                    document.threadId && document.threadId !== document.id
+                      ? ('replied' as const)
+                      : ('sent' as const),
+                  collaborators: [],
+                },
+              ]
+            : []
+        ),
+        more: Boolean(page.nextCursor),
+        scannedTo: oldestInstant(messages.map((document) => document.modifiedAt)),
+      },
+    ],
+  }
+}
+
 async function searchSlackPage(
   client: NativeClient,
   input: NativeSearchInput,
   cursor: string | undefined,
   limit: number,
-  person: string | undefined
+  person: string | undefined,
+  /** Surrounding messages in each result's text; activity wants only the member's own words. */
+  context = true
 ): Promise<NativePage> {
   const channels = [
     ['public_channel', 'search:read.public'],
@@ -292,7 +358,7 @@ async function searchSlackPage(
           ...(input.scopes.includes('search:read.files') ? ['files'] : []),
           ...(listChannels ? ['channels'] : []),
         ],
-        include_context_messages: true,
+        include_context_messages: context,
         limit: Math.min(limit, SLACK_PAGE_SIZE),
         ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
         ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),

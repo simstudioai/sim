@@ -1,10 +1,17 @@
 import { MAX_NATIVE_QUERIES_PER_ACCOUNT } from '@/lib/api/contracts/mothership-assistant-tools'
-import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/sim-search/live/atlassian'
+import {
+  atlassianActivity,
+  previewConfluence,
+  readAtlassian,
+  searchAtlassian,
+} from '@/lib/sim-search/live/atlassian'
 import { readCoda, searchCoda } from '@/lib/sim-search/live/coda'
 import { readFlow, searchFlow } from '@/lib/sim-search/live/flow'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { readGitLab, searchGitLab } from '@/lib/sim-search/live/gitlab'
 import {
+  calendarActivity,
+  gmailActivity,
   previewDrive,
   readCalendar,
   readDrive,
@@ -21,8 +28,10 @@ import {
   LIVE_SEARCH_PROVIDER_IDS,
   type LiveSearchProviderId,
 } from '@/lib/sim-search/live/provider-catalog'
-import { readSlack, searchSlack } from '@/lib/sim-search/live/slack'
+import { readSlack, searchSlack, slackActivity } from '@/lib/sim-search/live/slack'
 import type {
+  NativeActivityInput,
+  NativeActivityPage,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -62,6 +71,8 @@ interface NativeProvider {
    */
   previewText?(client: NativeClient, document: NativeDocument): Promise<string | undefined>
   search(client: NativeClient, input: NativeSearchInput, origin?: string): Promise<NativePage>
+  /** The connected person's own activity, newest first; providers without it report unsupported. */
+  activity?(client: NativeClient, input: NativeActivityInput): Promise<NativeActivityPage>
   read(
     client: NativeClient,
     reference: Pick<NativeDocument, 'id' | 'container' | 'kind' | 'revision' | 'threadId'>,
@@ -127,6 +138,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'listing alternatives with spaces, which requires all of them, or lowercase or; join alternatives with uppercase OR. Search matches individual messages, and a result shows only the opening of its message, not a passage around the match: read it before concluding what the rest of the message says. Reading a match includes up to eight independently authorized messages from its conversation, with per-message dates and URLs. Context can fall outside the search dates or keywords; use the message timestamps and incomplete notices, and never claim the entire thread was searched.',
     },
     search: searchGmail,
+    activity: gmailActivity,
     read: (client, reference, options) => readGmail(client, reference.id, options),
   },
   google_meet: {
@@ -166,6 +178,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'OR, quotes or field operators, which q does not support; run alternatives as separate native queries.',
     },
     search: searchCalendar,
+    activity: calendarActivity,
     read: (client, reference, options) =>
       readCalendar(
         client,
@@ -188,6 +201,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'joining alternatives with OR or spaces in one query, which keyword retrieval treats as all required; send them as separate native queries.',
     },
     search: searchSlack,
+    activity: slackActivity,
     read: (client, reference, options) =>
       readSlack(
         client,
@@ -211,6 +225,7 @@ export const LIVE_SEARCH_PROVIDERS = {
     },
     requiresEveryTerm: true,
     search: (client, input) => searchAtlassian(client, 'jira', input),
+    activity: (client, input) => atlassianActivity(client, 'jira', input),
     read: (client, reference) => readAtlassian(client, 'jira', reference.id, reference.container),
   },
   confluence: {
@@ -228,6 +243,7 @@ export const LIVE_SEARCH_PROVIDERS = {
     requiresEveryTerm: true,
     previewText: previewConfluence,
     search: (client, input) => searchAtlassian(client, 'confluence', input),
+    activity: (client, input) => atlassianActivity(client, 'confluence', input),
     read: (client, reference) =>
       readAtlassian(client, 'confluence', reference.id, reference.container, reference.kind),
   },
@@ -377,6 +393,23 @@ export function searchNativeProvider(
       `${provider} requires a connected member MCP account`
     )
   return adapter.search(client, input, origin)
+}
+
+/** True when the provider reports the connected person's own activity. */
+export function supportsActivity(provider: LiveSearchProviderId): boolean {
+  return 'activity' in LIVE_SEARCH_PROVIDERS[provider]
+}
+
+/** Lists the connected person's own activity from a native provider that supports it. */
+export function activityNativeProvider(
+  provider: LiveSearchProviderId,
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const adapter: NativeProvider | ManagedMcpProvider = LIVE_SEARCH_PROVIDERS[provider]
+  if (!('activity' in adapter) || !adapter.activity)
+    throw new NativeSearchError('unavailable', `${provider} does not report activity`)
+  return adapter.activity(client, input)
 }
 
 /**

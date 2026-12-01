@@ -7916,6 +7916,72 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
     },
     resultSchema: undefined,
   },
+  list_my_activity: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        startDate: {
+          description:
+            'Inclusive start of the window, an ISO datetime with the user’s timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description:
+            'Exclusive end of the window, an ISO datetime with the user’s timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        source: {
+          description:
+            'One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.',
+          type: 'string',
+          enum: [
+            'google_drive',
+            'gmail',
+            'google_meet',
+            'zoom',
+            'google_calendar',
+            'slack',
+            'jira',
+            'confluence',
+            'github',
+            'jama',
+            'flow',
+            'gitlab',
+            'linear',
+            'lucid',
+            'hex',
+            'hubspot',
+            'fireflies',
+            'granola',
+            'notion',
+            'coda',
+          ],
+        },
+        topK: {
+          description: 'Maximum entries on this page: 25 by default.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+        },
+        cursor: {
+          description:
+            'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 40000,
+        },
+      },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
   dashboards: {
     parameters: {
       $schema: 'http://json-schema.org/draft-07/schema#',

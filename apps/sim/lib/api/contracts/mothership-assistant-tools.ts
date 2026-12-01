@@ -335,6 +335,137 @@ export const readDocumentInputSchema = z.object({
     ),
 })
 
+/** Days one activity listing may span, about a quarter. */
+export const MAX_ACTIVITY_WINDOW_DAYS = 92
+/** Activity entries one page returns when the caller sets no topK. */
+export const DEFAULT_ACTIVITY_TOP_K = 25
+
+/** The activity filters, shared by every surface; refine with {@link refineActivityWindow}. */
+export const listMyActivityInputFieldsSchema = z
+  .object({
+    startDate: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        `Inclusive start of the window, an ISO datetime with the user’s timezone offset. Defaults to 7 days before endDate; the window spans at most ${MAX_ACTIVITY_WINDOW_DAYS} days.`
+      ),
+    endDate: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        'Exclusive end of the window, an ISO datetime with the user’s timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.'
+      ),
+    source: liveSearchProviderSchema
+      .optional()
+      .describe(
+        'One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.'
+      ),
+    topK: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe(`Maximum entries on this page: ${DEFAULT_ACTIVITY_TOP_K} by default.`),
+    cursor: z
+      .string()
+      .min(1)
+      .max(40_000)
+      .optional()
+      .describe(
+        'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.'
+      ),
+  })
+  .strict()
+
+/** Rules shared by every activity input schema built from {@link listMyActivityInputFieldsSchema}. */
+export function refineActivityWindow(
+  input: { startDate?: string; endDate?: string; cursor?: string },
+  context: z.RefinementCtx
+) {
+  /** A continuation reads the window its signed cursor fixed, however long ago that was. */
+  if (!input.startDate || !input.endDate || input.cursor) return
+  const start = Date.parse(input.startDate)
+  const end = Date.parse(input.endDate)
+  if (start >= end)
+    context.addIssue({
+      code: 'custom',
+      path: ['endDate'],
+      message: 'endDate must be after startDate.',
+    })
+  /** A later endDate reads up to now, so the span counts only up to now. */ else if (
+    Math.min(end, Date.now()) - start >
+    MAX_ACTIVITY_WINDOW_DAYS * 86_400_000
+  )
+    context.addIssue({
+      code: 'custom',
+      path: ['startDate'],
+      message: `The window spans at most ${MAX_ACTIVITY_WINDOW_DAYS} days.`,
+    })
+}
+
+export const listMyActivityInputSchema =
+  listMyActivityInputFieldsSchema.superRefine(refineActivityWindow)
+
+/**
+ * How one source served a multi-source result. `not_connected` and `reconnect` carry `connect`:
+ * the provider to connect and the page where the caller connects it.
+ */
+const liveSourceStatusSchema = z.object({
+  source: liveSearchProviderSchema,
+  accountId: z.string().optional(),
+  displayName: z.string().optional(),
+  status: z.enum(['ok', 'partial', 'not_connected', 'reconnect', 'unsupported', 'failed']),
+  reason: z.enum(['rate_limited', 'timeout', 'unavailable']).optional(),
+  retryAfterSeconds: z.number().optional(),
+  message: z.string().optional(),
+  connect: z.object({ providerId: z.string(), url: z.string() }).optional(),
+})
+export type LiveSourceStatus = z.output<typeof liveSourceStatusSchema>
+
+/** What the person did to an item, as one activity entry reports it. */
+const activityActionSchema = z.enum([
+  'created',
+  'edited',
+  'commented',
+  'sent',
+  'replied',
+  'attended',
+  'assigned',
+  'mentioned',
+])
+export type ActivityAction = z.output<typeof activityActionSchema>
+
+const activityItemSchema = z.object({
+  /** Reads the item with read_document. */
+  documentId: z.string(),
+  timestamp: z.string(),
+  source: liveSearchProviderSchema,
+  accountId: z.string(),
+  action: activityActionSchema,
+  title: z.string(),
+  url: z.string().nullable(),
+  container: z.string().optional(),
+  collaborators: z.array(z.string()),
+  snippet: z.string(),
+  /** The timestamp is the item's last update, possibly by someone else, not the person's action. */
+  approximateTime: z.literal(true).optional(),
+})
+
+const listMyActivityResultSchema = z.object({
+  window: z.object({ startDate: z.string(), endDate: z.string() }),
+  items: z.array(activityItemSchema),
+  /** More entries remain; continue with nextCursor. */
+  truncated: z.boolean(),
+  nextCursor: z.string().optional(),
+  /** `complete` when every connected source that reports activity was read in full. */
+  coverage: z.enum(['complete', 'partial']),
+  sources: z.array(liveSourceStatusSchema.extend({ itemCount: z.number().int().min(0) })),
+})
+export type ListMyActivityResult = z.output<typeof listMyActivityResultSchema>
+
 /**
  * Organization directory lookups. The bounds mirror the People page's search limits
  * (`lib/people/validation`) as literals, so the worker's generated copy stays standalone.
@@ -489,6 +620,13 @@ export const assistantToolContracts = [
     description:
       'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, oldest first, each with a link to its conversation. Covers only your own conversations that still exist.',
     inputSchema: listMyChatHistoryInputSchema,
+  },
+  {
+    id: 'list_my_activity',
+    route: 'sim',
+    description:
+      'List what you did across your connected sources in a date window, newest first: messages and mail you sent or replied to, meetings you attended, Jira issues you created or are assigned, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
+    inputSchema: listMyActivityInputSchema,
   },
   {
     id: 'oauth_get_auth_link',
