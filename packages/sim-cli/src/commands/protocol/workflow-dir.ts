@@ -107,15 +107,16 @@ export function codeFilePaths(entry: string | null, lock: unknown): string[] {
 const GET_HINT = 'Write the directory with `sim workflows source get` first.'
 
 /**
- * The base an apply sends, refused when it is not the named workflow's: a directory written for
- * one workflow and applied to another would replace that workflow's draft with a stranger's
- * source. Without a `workflowId` the apply targets the workflow the base names.
+ * The base `sim workflows source <command>` sends, refused when it is not the named workflow's: a
+ * directory written for one workflow and applied to another would replace that workflow's draft
+ * with a stranger's source. Without a `workflowId` the apply targets the workflow the base names.
  */
 export async function readBase(
   directory: string,
-  workflowId: string | undefined
+  workflowId: string | undefined,
+  command: string
 ): Promise<SourceBase> {
-  await assertSourceDirKind(directory, 'workflow')
+  await assertSourceDirKind(directory, 'workflow', command)
   const parsed = parseSourceBase(await readJson(directory, SOURCE_BASE_FILE, GET_HINT))
   if ('problem' in parsed) {
     throw new SourceDirError(

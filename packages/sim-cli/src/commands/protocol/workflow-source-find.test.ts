@@ -195,6 +195,22 @@ describe('sim workflows source find', () => {
     ])
   })
 
+  it('points a workspace directory at its workflow folders, not at a workspace command it lacks', async () => {
+    writeFileSync(
+      join(dir, '.sim/base.json'),
+      JSON.stringify({ version: 1, workspaceId: 'ws_find', resources: {} })
+    )
+
+    const error = await find('Audit').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ code: 'SOURCE_DIR_KIND_MISMATCH' })
+    const { message } = error as Error
+    expect(message).toContain('which `sim workflows source find` does not read')
+    expect(message).toContain(`--dir ${dir}/workflows/<key>`)
+    expect(message).not.toContain('replace its base')
+    expect(message).not.toContain('sim workspaces source')
+  })
+
   it('refuses an empty name rather than matching every block', async () => {
     await expect(find(' ')).rejects.toMatchObject({ code: 'BLOCK_UNKNOWN' })
     await expect(find('.')).rejects.toMatchObject({ code: 'BLOCK_UNKNOWN' })

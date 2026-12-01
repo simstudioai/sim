@@ -734,7 +734,13 @@ export const CLI_CONTRACT: CliContract = {
     command: 'workflows source catalog',
     describe: 'Show the block catalog workflow source is checked against',
     profileWorkspacePath: true,
-    flags: { 'if-none-match': { omit: true } },
+    flags: {
+      'if-none-match': { omit: true },
+      workflowId: {
+        describe:
+          'Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`',
+      },
+    },
   },
   /** `workflows source create --dir <dir>` reads and writes a source directory by hand. */
   createWorkflowFromSource: { hidden: true },

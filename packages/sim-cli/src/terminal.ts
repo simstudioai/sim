@@ -23,7 +23,7 @@ import { createCommandTelemetry } from './telemetry/index'
  * in the CLI, and hiding it behind a friendly message would make it
  * unreportable, so the caller prints it with its stack trace.
  */
-function explainFailure(error: unknown, program: Command): number | null {
+function explainFailure(error: unknown, command: Command): number | null {
   if (error instanceof CliExit) return error.code
   if (error instanceof ProfileConfigError || error instanceof CliUpdateError) {
     printError(styles().red(`Error: ${sanitize(error.message)}`))
@@ -38,9 +38,9 @@ function explainFailure(error: unknown, program: Command): number | null {
     return 1
   }
   if (error instanceof SimApiError) {
-    let output = program.opts().output
+    let output = command.optsWithGlobals().output
     try {
-      output = profileFrom(program).output
+      output = profileFrom(command).output
     } catch {
       /** Preserve the original error when configuration is invalid. */
     }
@@ -79,16 +79,18 @@ export async function runTerminalCli(suppliedProgram?: Command): Promise<void> {
   const telemetry = suppliedProgram ? undefined : createCommandTelemetry()
   const program = suppliedProgram ?? buildProgram()
   telemetry?.observe(program)
+  /** The command whose action ran, whose options (a source command's `--json`) format a failure. */
+  let acting = program
   // The working directory's workspace is read here, once, with the readers source commands use,
   // because it is a terminal's alone: an embedded run has no working directory of its own.
-  program.hook('preAction', async () => {
-    const named = await enclosingWorkspace(process.cwd())
-    if (named) setWorkingDirectoryWorkspace(program, named)
+  program.hook('preAction', async (_program, command) => {
+    acting = command
+    setWorkingDirectoryWorkspace(program, await enclosingWorkspace(process.cwd()))
   })
   try {
     await program.parseAsync(process.argv)
   } catch (error) {
-    const exitCode = explainFailure(error, program)
+    const exitCode = explainFailure(error, acting)
     telemetry?.complete(
       error instanceof CliExit ? { exitCode: error.code } : { exitCode: exitCode ?? 1, error }
     )

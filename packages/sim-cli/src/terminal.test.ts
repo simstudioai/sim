@@ -7,12 +7,17 @@ import { runTerminalCli } from './terminal'
 
 /**
  * Runs `sim <argv>` the way the installed binary does against a server that
- * answers with `response`, and returns what it wrote to stderr and its exit code.
+ * answers with `response` (or what `response` returns for the requested URL), and
+ * returns what it wrote to stderr and its exit code.
  */
 async function runAgainst(
   argv: string[],
-  response: Response,
-  { workspace = 'ws_1', profileWorkspace }: { workspace?: string; profileWorkspace?: string } = {}
+  response: Response | ((url: string) => Response),
+  {
+    workspace = 'ws_1',
+    profileWorkspace,
+    output,
+  }: { workspace?: string; profileWorkspace?: string; output?: string } = {}
 ): Promise<{ stderr: string; exitCode: number }> {
   const configDir = mkdtempSync(join(tmpdir(), 'sim-cli-terminal-'))
   if (profileWorkspace) {
@@ -23,7 +28,13 @@ async function runAgainst(
   vi.stubEnv('SIM_API_KEY', 'sk-test')
   vi.stubEnv('SIM_WORKSPACE', workspace)
   vi.stubEnv('SIM_NO_UPDATE_CHECK', '1')
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+  if (output) vi.stubEnv('SIM_OUTPUT', output)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request) =>
+      typeof response === 'function' ? response(String(input)) : response
+    )
+  )
 
   let stderr = ''
   vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
@@ -249,5 +260,112 @@ describe('a command run inside a source directory', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the workflow source reads', () => {
+  const notFound = () =>
+    new Response(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Workflow not found' } }), {
+      status: 404,
+      headers: { 'content-type': 'application/json' },
+    })
+  const requestedUrls = () => vi.mocked(fetch).mock.calls.map(([input]) => String(input))
+
+  /** A directory whose `.sim/base.json` holds `base`. */
+  function directoryWith(base: unknown): string {
+    const dir = mkdtempSync(join(tmpdir(), 'sim-cli-source-read-'))
+    mkdirSync(join(dir, '.sim'))
+    writeFileSync(join(dir, '.sim', 'base.json'), JSON.stringify(base))
+    return dir
+  }
+
+  it('reads resources and the catalog for the workspace and workflow --dir names', async () => {
+    const workflowId = '00000000-0000-4000-8000-00000000000a'
+    const dir = directoryWith({ workflowId, workspaceId: 'ws_dir' })
+    try {
+      const options = { workspace: '', profileWorkspace: 'ws_profile' }
+      await runAgainst(['workflows', 'source', 'resources', '--dir', dir], notFound(), options)
+      expect(requestedUrls()).toEqual([
+        'https://sim.example/api/v2/workspaces/ws_dir/workflows/source/resources',
+      ])
+
+      await runAgainst(['workflows', 'source', 'catalog', '--dir', dir], notFound(), options)
+      expect(requestedUrls()).toEqual([
+        `https://sim.example/api/v2/workspaces/ws_dir/workflows/source/catalog?workflowId=${workflowId}`,
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('reads the directory --dir names, not the one it runs in, and refuses a -w naming another', async () => {
+    const workflowId = '00000000-0000-4000-8000-00000000000a'
+    const recorded = directoryWith({ workflowId, workspaceId: 'ws_dir' })
+    const plain = mkdtempSync(join(tmpdir(), 'sim-cli-source-read-plain-'))
+    const previous = process.cwd()
+    process.chdir(recorded)
+    try {
+      const options = { workspace: '', profileWorkspace: 'ws_profile' }
+      await runAgainst(['workflows', 'source', 'catalog'], notFound(), options)
+      expect(requestedUrls()).toEqual([
+        `https://sim.example/api/v2/workspaces/ws_dir/workflows/source/catalog?workflowId=${workflowId}`,
+      ])
+
+      await runAgainst(['workflows', 'source', 'resources', '--dir', plain], notFound(), options)
+      expect(requestedUrls()).toEqual([
+        'https://sim.example/api/v2/workspaces/ws_profile/workflows/source/resources',
+      ])
+
+      const other = await runAgainst(['workflows', 'source', 'resources'], notFound(), {
+        workspace: 'ws_env',
+      })
+      expect(other.stderr).toContain('SOURCE_OTHER_WORKSPACE')
+      expect(requestedUrls()).toEqual([])
+    } finally {
+      process.chdir(previous)
+      rmSync(recorded, { recursive: true, force: true })
+      rmSync(plain, { recursive: true, force: true })
+    }
+  })
+
+  it('reads the catalog for a workflow named by its exact name', async () => {
+    const workflowId = '00000000-0000-4000-8000-00000000000c'
+    await runAgainst(['workflows', 'source', 'catalog', '--workflow-id', 'Triage'], (url) =>
+      url.includes('/source/catalog')
+        ? notFound()
+        : new Response(
+            JSON.stringify({
+              data: [
+                { id: workflowId, name: 'Triage' },
+                { id: 'other', name: 'Triage copy' },
+              ],
+              nextCursor: null,
+            }),
+            { headers: { 'content-type': 'application/json' } }
+          )
+    )
+    expect(requestedUrls().at(-1)).toBe(
+      `https://sim.example/api/v2/workspaces/ws_1/workflows/source/catalog?workflowId=${workflowId}`
+    )
+  })
+
+  it('names the -w flag a not-found answer can retry with, untouched by the wire-name rewording', async () => {
+    const { stderr } = await runAgainst(
+      ['workflows', 'source', 'catalog', '--workflow-id', '00000000-0000-4000-8000-00000000000a'],
+      notFound(),
+      { workspace: '', profileWorkspace: 'ws_profile' }
+    )
+    expect(stderr).toContain('pass -w <id> or set SIM_WORKSPACE to search another')
+  })
+
+  it('takes --json on every source command, and points --json elsewhere at --output json', async () => {
+    const asJson = await runAgainst(['workflows', 'source', 'resources', '--json'], notFound(), {
+      output: 'text',
+    })
+    expect(asJson.stderr).toContain('{"error"')
+
+    const elsewhere = await runAgainst(['workflows', 'list', '--json'], notFound())
+    expect(elsewhere.stderr).toContain('For JSON output, pass --output json.')
+    expect(elsewhere.stderr).not.toContain('--json is an option of')
   })
 })

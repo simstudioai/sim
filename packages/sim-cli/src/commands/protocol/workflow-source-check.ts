@@ -76,7 +76,7 @@ export function attachWorkflowSourceCheck(source: Command): void {
         command: Command
       ) => {
         const profile = actingProfileFrom(command)
-        await assertSourceDirKind(options.dir, 'workflow')
+        await assertSourceDirKind(options.dir, 'workflow', 'check')
         await requireEntry(options.dir)
         const workspace = await workspaceFolderOf(options.dir)
         const workspaceId = directoryWorkspace(

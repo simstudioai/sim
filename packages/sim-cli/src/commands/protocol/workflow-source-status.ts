@@ -69,8 +69,8 @@ interface LocalWorkflow {
   unnamed: string[]
 }
 
-async function readLocalWorkflow(dir: string): Promise<LocalWorkflow> {
-  const base = await readBase(dir, undefined)
+async function readLocalWorkflow(dir: string, command: 'status' | 'diff'): Promise<LocalWorkflow> {
+  const base = await readBase(dir, undefined, command)
   const { workflowId } = base
   const written = await readFolderWritten(dir)
   const entry = await readSourceText(dir, SOURCE_ENTRY_FILE)
@@ -142,7 +142,6 @@ function planLine(plan: WorkflowPlanSummary): string {
 interface StatusOptions {
   dir: string
   offline?: boolean
-  json?: boolean
   summaryFile?: string
 }
 
@@ -161,18 +160,17 @@ export function attachWorkflowSourceStatus(source: Command): void {
   command
     .option('--dir <dir>', 'Source directory: workflow.ts, functions/* and .sim/', '.')
     .option('--offline', 'Report local changes only, without asking the server')
-    .option('--json', 'Print the machine-readable status (same as --output json)')
     .allowExcessArguments(false)
     .description('Show what changed locally and on the server since the directory was read')
     .addHelpText('after', statusHelp('workflows source status'))
     .action(async (options: StatusOptions, invoked: Command) => {
-      const output = options.json ? 'json' : profileFrom(invoked).output
+      const output = profileFrom(invoked).output
       // A status only reads, but holds the lock so it never reports a directory an apply or get is
       // halfway through rewriting, nor refreshes its types meanwhile (exit 10 while one runs).
       await withSourceCommandLock(
         options.dir,
         async () => {
-          const local = await readLocalWorkflow(options.dir)
+          const local = await readLocalWorkflow(options.dir, 'status')
           const { workflowId } = local
           const locals: LocalResourceChange[] =
             local.changed.length > 0
@@ -264,7 +262,6 @@ export function attachWorkflowSourceStatus(source: Command): void {
 interface DiffOptions {
   dir: string
   server?: boolean
-  json?: boolean
 }
 
 /**
@@ -280,13 +277,12 @@ export function attachWorkflowSourceDiff(source: Command): void {
     .argument('[paths...]', 'Files or folders to compare (default: every file)')
     .option('--dir <dir>', 'Source directory: workflow.ts, functions/* and .sim/', '.')
     .option('--server', "Compare with the server's current source instead of the base")
-    .option('--json', 'Print the machine-readable diff (same as --output json)')
     .allowExcessArguments(false)
     .addHelpText('after', DIFF_HELP)
     .description('Show the content of the changes in a workflow source directory')
     .action(async (filters: string[], options: DiffOptions, invoked: Command) => {
-      const output = options.json ? 'json' : profileFrom(invoked).output
-      const local = await readLocalWorkflow(options.dir)
+      const output = profileFrom(invoked).output
+      const local = await readLocalWorkflow(options.dir, 'diff')
       const filter = pathFilter(filters, options.dir)
       const selects = filter.selects
       const read = async () => {

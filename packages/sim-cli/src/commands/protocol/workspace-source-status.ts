@@ -108,7 +108,8 @@ interface LocalWorkspace {
  */
 async function readLocalWorkspace(
   dir: string,
-  only: readonly WorkspaceKind[] | undefined
+  only: readonly WorkspaceKind[] | undefined,
+  command: 'status' | 'diff'
 ): Promise<LocalWorkspace> {
   await assertWrittenReadable(dir)
   const written = await readWritten(dir)
@@ -116,7 +117,7 @@ async function readLocalWorkspace(
   const readFrom = typeof base.workspaceId === 'string' ? base.workspaceId : null
   const submission = await readWorkspaceDir(dir, only, readFrom ?? '', written, { whole: true })
   if (submission.kinds.length === 0 || typeof base.workflowId === 'string') {
-    await assertWorkspaceDir(dir)
+    await assertWorkspaceDir(dir, command)
   }
   const current: Record<string, string> = {}
   for (const [path, text] of Object.entries(submission.files)) current[path] = digest(text)
@@ -340,7 +341,6 @@ interface StatusOptions {
   dir: string
   only?: string
   offline?: boolean
-  json?: boolean
   summaryFile?: string
 }
 
@@ -357,20 +357,19 @@ export function attachWorkspaceSourceStatus(source: Command): void {
     .option('--dir <dir>', 'Workspace source directory written by `workspaces source get`', '.')
     .option('--only <kinds>', `Report only these kinds (${ONLY_KINDS_HELP})`)
     .option('--offline', 'Report local changes only, without asking the server')
-    .option('--json', 'Print the machine-readable status (same as --output json)')
     .allowExcessArguments(false)
     .description('Show what changed locally and on the server since the directory was read')
     .addHelpText('after', statusHelp('workspaces source status'))
     .action(async (options: StatusOptions, invoked: Command) => {
       const nextPrefix = `${simInvocation(invoked)} workspaces source`
       const only = parseKinds(options.only)
-      const output = options.json ? 'json' : profileFrom(invoked).output
+      const output = profileFrom(invoked).output
       // A status or diff only reads, but holds the directory's lock so it never reports a
       // directory an apply or get is halfway through rewriting (exit 10 while one runs).
       await withSourceDirLock(
         options.dir,
         async () => {
-          const local = await readLocalWorkspace(options.dir, only)
+          const local = await readLocalWorkspace(options.dir, only, 'status')
           const locals = localResourceChanges(local.changed)
           let server: ServerCheck = options.offline ? 'offline' : 'checked'
           let note: string | undefined = options.offline ? 'Skipped with --offline.' : undefined
@@ -511,7 +510,6 @@ function isSidecar(path: string): boolean {
 interface DiffOptions {
   dir: string
   server?: boolean
-  json?: boolean
 }
 
 /**
@@ -606,18 +604,17 @@ export function attachWorkspaceSourceDiff(source: Command): void {
     .argument('[paths...]', 'Files, folders or kind:key resources to compare (default: every file)')
     .option('--dir <dir>', 'Workspace source directory written by `workspaces source get`', '.')
     .option('--server', "Compare with the server's current source instead of the base")
-    .option('--json', 'Print the machine-readable diff (same as --output json)')
     .allowExcessArguments(false)
     .addHelpText('after', `${DIFF_HELP}\n${SOURCE_DIR_BUSY_HELP}`)
     .description('Show the content of the changes in a workspace source directory')
     .action(async (filters: string[], options: DiffOptions, invoked: Command) => {
-      const output = options.json ? 'json' : profileFrom(invoked).output
+      const output = profileFrom(invoked).output
       // A status or diff only reads, but holds the directory's lock so it never reports a
       // directory an apply or get is halfway through rewriting (exit 10 while one runs).
       await withSourceDirLock(
         options.dir,
         async () => {
-          const local = await readLocalWorkspace(options.dir, undefined)
+          const local = await readLocalWorkspace(options.dir, undefined, 'diff')
           const filter = pathFilter(filters, options.dir, resourceOf)
           const selects = filter.selects
           const read = async (kinds: readonly WorkspaceKind[]) => {

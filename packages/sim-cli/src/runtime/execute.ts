@@ -439,11 +439,11 @@ function withSearchedWorkspace(error: unknown, profile: ResolvedProfile): unknow
   if (!(error instanceof SimApiError) || error.status !== 404 || !profile.workspaceId) return error
   const source = profile.sources.workspaceId
   const from = profile.workspaceDirectory
-    ? `, the workspace of the source directory ${safeOneLine(profile.workspaceDirectory)}; pass -w <workspaceId> or set SIM_WORKSPACE to search another`
+    ? `, the workspace of the source directory ${safeOneLine(profile.workspaceDirectory)}; pass -w <id> or set SIM_WORKSPACE to search another`
     : source === 'env'
-      ? ', from SIM_WORKSPACE; pass -w <workspaceId> to search another'
+      ? ', from SIM_WORKSPACE; pass -w <id> to search another'
       : source === 'config'
-        ? `, the workspace of profile "${safeOneLine(profile.name)}"; pass -w <workspaceId> or set SIM_WORKSPACE to search another`
+        ? `, the workspace of profile "${safeOneLine(profile.name)}"; pass -w <id> or set SIM_WORKSPACE to search another`
         : ''
   const searched = `searched workspace ${safeOneLine(profile.workspaceId)}${from}`
   return new SimApiError(

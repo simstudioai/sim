@@ -508,7 +508,7 @@ describe('sim workflows source check', () => {
 
     expect((error as SimApiError).message).toContain('is a workspace source directory')
     expect((error as SimApiError).message).toContain(
-      `\`sim workspaces source\` (check, status, apply) --dir ${dir}`
+      `--dir ${dir}/workflows/<key>), or run \`sim workspaces source check --dir ${dir}\``
     )
   })
 

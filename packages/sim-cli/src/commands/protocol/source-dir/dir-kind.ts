@@ -77,18 +77,36 @@ async function sourceDirKind(
   return null
 }
 
+/** The subcommands both `sim workflows source` and `sim workspaces source` have. */
+const SHARED_SOURCE_COMMANDS: ReadonlySet<string> = new Set([
+  'get',
+  'apply',
+  'check',
+  'status',
+  'diff',
+])
+
 /**
- * Refuses a `kind` command on a directory of the other kind, whatever `--force` says: a workflow
- * get into a workspace directory (or the reverse) would replace its base, so staleness could no
- * longer be detected and its unapplied edits would sit in a directory neither command reads.
+ * Refuses `sim <kind>s source <command>` on a directory of the other kind, whatever `--force`
+ * says: a get would replace its base, so staleness could no longer be detected and its unapplied
+ * edits would sit in a directory neither command reads, and any other command reads a directory
+ * of its own kind only. The refusal names the commands that do act on the directory.
  */
-export async function assertSourceDirKind(dir: string, kind: SourceDirKind): Promise<void> {
+export async function assertSourceDirKind(
+  dir: string,
+  kind: SourceDirKind,
+  command: string
+): Promise<void> {
   const held = await sourceDirKind(dir)
   if (held === null || held.kind === kind) return
+  const run = `sim ${kind}s source ${command}`
+  const reason =
+    command === 'get' ? `so \`${run}\` would replace its base` : `which \`${run}\` does not read`
+  const anotherDirectory = command === 'get' ? `, or get the ${kind} into another directory` : ''
   const message =
     held.kind === 'workspace'
-      ? `${dir} is a workspace source directory${held.readFrom ? ` (workspace ${held.readFrom})` : ''}, so a \`sim workflows source\` command would replace its base. Edit a workflow of it in ${dir}/${KIND_DIRS.workflow}/<key> with \`sim workspaces source\` (check, status, apply) --dir ${dir}, or get the workflow into another directory.`
-      : `${dir} is a workflow source directory${held.readFrom ? ` (workflow ${held.readFrom})` : ''}, so a \`sim workspaces source\` command would replace its base. Use \`sim workflows source\` (get, check, status, apply) --dir ${dir}, or get the workspace into another directory.`
+      ? `${dir} is a workspace source directory${held.readFrom ? ` (workspace ${held.readFrom})` : ''}, ${reason}. Run it on one of its workflow folders (--dir ${dir}/${KIND_DIRS.workflow}/<key>)${SHARED_SOURCE_COMMANDS.has(command) ? `, or run \`sim workspaces source ${command} --dir ${dir}\`` : ''}${anotherDirectory}.`
+      : `${dir} is a workflow source directory${held.readFrom ? ` (workflow ${held.readFrom})` : ''}, ${reason}. Run \`sim workflows source ${command}${command === 'get' ? ' <workflow>' : ''} --dir ${dir}\`${anotherDirectory}.`
   throw new SourceDirError(message, { code: 'SOURCE_DIR_KIND_MISMATCH' })
 }
 
