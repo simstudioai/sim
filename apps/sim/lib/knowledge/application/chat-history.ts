@@ -6,7 +6,10 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ListMyChatHistoryInput } from '@/lib/api/contracts/mothership-assistant-tools'
 import { classifyTimestampCursor, preciseTimestampText } from '@/lib/api/list-query'
-import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
+import {
+  defineAuthorizedOrganizationUseCase,
+  type OrganizationUseCaseContext,
+} from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citations'
@@ -88,7 +91,13 @@ function answerExcerpt(content: string | null): string | undefined {
  */
 export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
   operation: listMyChatHistoryOperation,
-  async execute({ principal, input, context }): Promise<ChatHistoryPage> {
+  async execute({
+    principal,
+    input,
+    context,
+  }: OrganizationUseCaseContext<
+    ListMyChatHistoryInput & { organizationId: string }
+  >): Promise<ChatHistoryPage> {
     const userId = requirePrincipalSubjectUserId(principal)
     const { organizationId } = context
     const { from, to } = resolveWindow(input)
