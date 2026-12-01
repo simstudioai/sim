@@ -462,6 +462,43 @@ describe('Atlassian activity', () => {
     expect(page.partial).toBeUndefined()
   })
 
+  it('reads past comments newer than a continuation’s bound, which the time-zone margin returns', async () => {
+    const comment = (id: string, created: string) => ({
+      content: {
+        id,
+        type: 'comment',
+        container: { id: '42', type: 'page', title: 'Runbook' },
+        history: { createdDate: created },
+      },
+    })
+    const pages = [
+      comment('newer-1', '2026-11-05T10:00:00.000Z'),
+      comment('newer-2', '2026-11-05T08:00:00.000Z'),
+      comment('inside', '2026-11-04T10:00:00.000Z'),
+    ]
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      if (!String(options?.query?.cql).startsWith('type = comment'))
+        return { results: [], _links: {} }
+      const index = Number(options?.query?.cursor ?? 0)
+      return {
+        results: [pages[index]],
+        _links:
+          index + 1 < pages.length ? { next: `/wiki/rest/api/search?cursor=${index + 1}` } : {},
+      }
+    })
+    const page = await atlassianActivity(api, 'confluence', {
+      ...WINDOW,
+      end: '2026-11-05T00:00:00.000Z',
+    })
+    expect(page.streams[1]?.events.map((event) => event.document.dedupeKey)).toEqual([
+      'comment:inside',
+    ])
+    expect(page.streams[1]?.more).toBe(false)
+  })
+
   it('says it could not read Confluence pages when Confluence names no account', async () => {
     const api = client((path) => {
       if (path === '/oauth/token/accessible-resources') return [site]

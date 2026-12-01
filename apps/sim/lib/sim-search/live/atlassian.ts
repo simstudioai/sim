@@ -463,6 +463,8 @@ function confluenceWallClock(instant: string, offsetHours: number): string {
 const LISTING_PAGE_SIZE = 50
 /** Provider pages one bounded listing reads; more is reported as partial coverage. */
 const MAX_LISTING_PAGES = 2
+/** Provider requests one bounded listing makes, including pages newer than its bound. */
+const MAX_LISTING_REQUESTS = 6
 
 /**
  * Reads a whole listing, up to {@link MAX_LISTING_PAGES} provider pages. Listings whose order
@@ -470,13 +472,20 @@ const MAX_LISTING_PAGES = 2
  * never skips an item a later edit moved.
  */
 async function readListing(
-  readPage: (cursor?: string) => Promise<{ rows: Record<string, unknown>[]; next?: string }>
+  readPage: (cursor?: string) => Promise<{ rows: Record<string, unknown>[]; next?: string }>,
+  /**
+   * Whether a page reached the bound. Pages wholly newer than it (a date filter widened for time
+   * zones) are read past without counting, up to {@link MAX_LISTING_REQUESTS} requests.
+   */
+  reachesBound: (rows: Record<string, unknown>[]) => boolean = () => true
 ) {
   const rows: Record<string, unknown>[] = []
   let next: string | undefined
-  for (let page = 0; page < MAX_LISTING_PAGES; page++) {
+  let pages = 0
+  for (let requests = 0; requests < MAX_LISTING_REQUESTS && pages < MAX_LISTING_PAGES; requests++) {
     const result = await readPage(next)
     rows.push(...result.rows)
+    if (reachesBound(result.rows)) pages++
     next = result.next
     if (!next) break
   }
@@ -676,7 +685,8 @@ async function confluenceSearch(
   site: Record<string, unknown>,
   input: NativeActivityInput,
   cql: string,
-  expand: string
+  expand: string,
+  reachesBound?: (rows: Record<string, unknown>[]) => boolean
 ) {
   return readListing(async (cursor) => {
     const data = object(
@@ -692,7 +702,7 @@ async function confluenceSearch(
         ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
         : undefined,
     }
-  })
+  }, reachesBound)
 }
 
 /** Version histories one activity call reads to find the member's own edit of a page. */
@@ -828,6 +838,10 @@ async function confluencePageStream(
   }
 }
 
+function commentCreated(row: Record<string, unknown>): string {
+  return string(object(object(row.content).history).createdDate)
+}
+
 /**
  * Comments the member wrote, newest first. A comment is not readable on its own, so its entry
  * reads the page or blog post it belongs to and links to the comment itself.
@@ -852,13 +866,14 @@ async function confluenceCommentStream(
       ],
       'created'
     ),
-    'content.container,content.history,content.space'
+    'content.container,content.history,content.space',
+    (page) => page.some((row) => Date.parse(commentCreated(row)) <= Date.parse(input.end))
   )
   const events = rows.flatMap((row): NativeActivityEvent[] => {
     const content = object(row.content)
     const container = object(content.container)
     const kind = string(container.type)
-    const at = Date.parse(string(object(content.history).createdDate))
+    const at = Date.parse(commentCreated(row))
     if ((kind !== 'page' && kind !== 'blogpost') || !string(container.id)) return []
     if (!Number.isFinite(at)) return []
     const spaceKey = string(object(content.space).key)
@@ -889,9 +904,7 @@ async function confluenceCommentStream(
       more: capped,
       ...(capped
         ? {
-            scannedTo: oldestInstant(
-              rows.map((row) => string(object(object(row.content).history).createdDate))
-            ),
+            scannedTo: oldestInstant(rows.map(commentCreated)),
           }
         : {}),
     },

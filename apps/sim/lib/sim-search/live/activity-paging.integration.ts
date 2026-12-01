@@ -210,6 +210,30 @@ it('returns every item once when each page can check fewer items than it reads',
   expect(seen).toEqual(expected)
 })
 
+it('reaches past entries it already returned at the bound before checking new ones', async () => {
+  const instant = new Date(Date.now() - 4 * 3_600_000).toISOString()
+  fakes.accounts = [
+    {
+      account: account('drive-account', 'google_drive'),
+      items: Array.from({ length: 6 }, (_, index) => ({ id: `same-${index}`, at: instant })),
+      readSize: 6,
+      verifyBudget: 3,
+    },
+  ]
+  const seen: string[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 10 && (page === 0 || cursor); page++) {
+    const result = await listMyActivity.execute({
+      principal,
+      input: { organizationId, topK: 10, ...(cursor ? { cursor } : {}) },
+    })
+    seen.push(...result.items.map(({ title }) => title))
+    cursor = result.nextCursor
+  }
+  expect(cursor).toBeUndefined()
+  expect(seen.sort()).toEqual(fakes.accounts[0]?.items.map((item) => item.id).sort())
+})
+
 it('admits every account a page reads before reading any, and reads none when refused', async () => {
   fakes.accounts = [
     { account: account('chat-account', 'slack'), items: items('chat', 2, 2, 7), readSize: 3 },

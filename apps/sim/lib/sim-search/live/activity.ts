@@ -346,7 +346,14 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
           scopes: account.scopes,
           signal,
         })
-        const events = page.streams.flatMap((stream) => stream.events)
+        /** Entries an earlier page returned at the bound are skipped before any check spends budget. */
+        const boundAt = Date.parse(bound.end)
+        const seen = new Set(bound.seen)
+        const events = page.streams.flatMap((stream) =>
+          stream.events.filter(
+            (event) => Date.parse(event.at) !== boundAt || !seen.has(activityEntryKey(event))
+          )
+        )
         const candidates = events.map((event) =>
           candidateFor(event.document, account, referenceOwner)
         )
