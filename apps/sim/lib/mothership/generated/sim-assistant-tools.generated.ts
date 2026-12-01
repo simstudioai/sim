@@ -489,6 +489,10 @@ export type ListMyActivityResult = z.output<typeof listMyActivityResultSchema>
  * Organization directory lookups. The bounds mirror the People page's search limits
  * (`lib/people/validation`) as literals, so the worker's generated copy stays standalone.
  */
+function peopleFieldFilter(description: string) {
+  return z.string().trim().min(1).max(200).optional().describe(description)
+}
+
 export const searchPeopleInputSchema = z
   .object({
     query: z
@@ -508,18 +512,39 @@ export const searchPeopleInputSchema = z
       .describe(
         'A personId from an earlier result, to show that person with their managers and direct reports. Used instead of query.'
       ),
+    name: peopleFieldFilter('Only people whose name contains this text.'),
+    email: z
+      .string()
+      .trim()
+      .min(3)
+      .max(320)
+      .optional()
+      .describe('Only the person with this exact email address.'),
+    title: peopleFieldFilter('Only people whose title contains this text.'),
+    department: peopleFieldFilter('Only people whose department contains this text.'),
+    location: peopleFieldFilter('Only people whose location contains this text.'),
+    managerPersonId: z
+      .string()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe('Only the direct reports of this personId.'),
     cursor: z
       .string()
       .min(1)
       .max(1024)
       .optional()
-      .describe('nextCursor from the previous page of the same query.'),
+      .describe('nextCursor from the previous page of the same query and filters.'),
   })
   .strict()
-  .refine((input) => !input.personId || (input.query === undefined && !input.cursor), {
-    path: ['personId'],
-    message: 'Pass either personId or a query with its cursor, not both.',
-  })
+  .refine(
+    ({ personId, ...listing }) =>
+      !personId || Object.values(listing).every((value) => value === undefined),
+    {
+      path: ['personId'],
+      message: 'Pass either personId or a query with its filters and cursor, not both.',
+    }
+  )
 
 /**
  * The caller's own questions to Sim over a window, oldest first. The 92-day window and the page
@@ -630,7 +655,7 @@ export const assistantToolContracts = [
     id: 'search_people',
     route: 'sim',
     description:
-      'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
+      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
     inputSchema: searchPeopleInputSchema,
   },
   {
