@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { collaboratorNames, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import {
@@ -376,8 +377,8 @@ export async function searchAtlassian(
 const MAX_ACTIVITY_SITES = 4
 
 /**
- * JQL and CQL compare dates in the member's profile time zone at day precision, so each bound is
- * widened by a day; returned instants are checked exactly.
+ * Search's JQL and CQL date bounds: dates compare in the member's profile time zone at day
+ * precision, so each bound is widened by a day; returned instants are checked exactly.
  */
 function atlassianDateClauses(field: string, start?: string, end?: string): string[] {
   const day = (instant: string, offsetDays: number) =>
@@ -564,6 +565,11 @@ async function jiraAssignedStream(
       })
     ).accountId
   )
+  if (!me)
+    return {
+      stream: { events: [], more: false },
+      note: 'Jira did not return your account, so issues assigned to you were not read.',
+    }
   const jql = activityQuery(
     [
       policyClause('jira', input.policy),
@@ -582,7 +588,7 @@ async function jiraAssignedStream(
     const assignedAt = array(object(row.changelog).histories)
       .filter((history) =>
         array(history.items).some(
-          (item) => string(item.field) === 'assignee' && Boolean(me) && string(item.to) === me
+          (item) => string(item.field) === 'assignee' && string(item.to) === me
         )
       )
       .map((history) => Date.parse(string(history.created)))
@@ -598,7 +604,7 @@ async function jiraAssignedStream(
         document: issue(row, cloudId, siteOrigin(site)),
         at: new Date(assignedAt).toISOString(),
         action: 'assigned',
-        collaborators: displayNames([fields.creator], me || undefined),
+        collaborators: displayNames([fields.creator], me),
       },
     ]
   })
@@ -624,7 +630,7 @@ async function confluenceSearch(
   return readListing(async (cursor) => {
     const data = object(
       await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/search`, {
-        query: { cql, limit: '50', expand, ...(cursor ? { cursor } : {}) },
+        query: { cql, limit: CONFLUENCE_PAGE_SIZE, expand, ...(cursor ? { cursor } : {}) },
         signal: input.signal,
       })
     )
@@ -640,6 +646,10 @@ async function confluenceSearch(
 
 /** Version histories one activity call reads to find the member's own edit of a page. */
 const MAX_VERSION_CHECKS = 10
+/** Version histories read at once. */
+const VERSION_CHECK_CONCURRENCY = 5
+/** Results per Confluence search request. */
+const CONFLUENCE_PAGE_SIZE = '50'
 
 /**
  * The member's latest version of a page within the window, from its version history, or
@@ -656,7 +666,7 @@ async function ownVersion(
   const data = object(
     await client.json(
       `/ex/confluence/${segment(string(site.id))}/wiki/api/v2/${collection}/${segment(page.id)}/versions`,
-      { query: { sort: '-modified-date', limit: '50' }, signal: input.signal }
+      { query: { sort: '-modified-date', limit: CONFLUENCE_PAGE_SIZE }, signal: input.signal }
     )
   )
   const start = Date.parse(input.start)
@@ -701,44 +711,50 @@ async function confluencePageStream(
   )
   const start = Date.parse(input.start)
   const end = Date.parse(input.end)
-  let checks = 0
-  let unchecked = false
-  const events: NativeActivityEvent[] = []
-  for (const row of rows) {
+  /** Pages whose last edit is the member's own, in the window, need no history read. */
+  const candidates = rows.flatMap((row) => {
     const document = page(row, cloudId, siteOrigin(site))
-    if (!document) continue
+    if (!document || !accountId) return []
     const content = object(row.content)
     const version = object(content.version)
     const last = Date.parse(string(version.when))
-    let own: { at: number; number: number } | undefined
-    if (accountId && string(object(version.by).accountId) === accountId) {
-      if (Number.isFinite(last) && last >= start && last <= end)
-        own = { at: last, number: Number(version.number) }
-      else if (last > end) {
-        if (checks >= MAX_VERSION_CHECKS) unchecked = true
-        else {
-          checks++
-          own = await ownVersion(client, site, document, accountId, input)
-        }
-      }
-    } else if (accountId) {
-      if (checks >= MAX_VERSION_CHECKS) unchecked = true
-      else {
-        checks++
-        own = await ownVersion(client, site, document, accountId, input)
-      }
+    const mine = string(object(version.by).accountId) === accountId
+    const own =
+      mine && last >= start && last <= end
+        ? { at: last, number: Number(version.number) }
+        : undefined
+    if (!own && mine && !(last > end)) return []
+    return [{ document, content, version, own }]
+  })
+  const toCheck = candidates.filter(({ own }) => !own)
+  const checked = new Set(toCheck.slice(0, MAX_VERSION_CHECKS))
+  const unchecked = toCheck.length > checked.size
+  const owned = await mapWithConcurrency(
+    candidates,
+    VERSION_CHECK_CONCURRENCY,
+    async (candidate) =>
+      candidate.own ??
+      (checked.has(candidate)
+        ? await ownVersion(client, site, candidate.document, accountId, input)
+        : undefined)
+  )
+  const events = candidates.flatMap(
+    ({ document, content, version }, index): NativeActivityEvent[] => {
+      const own = owned[index]
+      if (!own) return []
+      return [
+        {
+          document,
+          at: new Date(own.at).toISOString(),
+          action: own.number === 1 ? 'created' : 'edited',
+          collaborators: displayNames(
+            [object(content.history).createdBy, version.by],
+            accountId || undefined
+          ),
+        },
+      ]
     }
-    if (!own) continue
-    events.push({
-      document,
-      at: new Date(own.at).toISOString(),
-      action: own.number === 1 ? 'created' : 'edited',
-      collaborators: displayNames(
-        [object(content.history).createdBy, version.by],
-        accountId || undefined
-      ),
-    })
-  }
+  )
   return {
     stream: { events: newestWithin(events, input), more: false },
     ...(capped || unchecked

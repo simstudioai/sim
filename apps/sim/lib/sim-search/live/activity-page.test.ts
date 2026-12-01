@@ -51,7 +51,7 @@ function pageThrough(
     accounts.map((account) => [account.id, { end: END, seen: [] }])
   )
   const pages: string[][] = []
-  const stalled: string[] = []
+  const stopped: string[] = []
   for (let page = 0; page < 50; page++) {
     const result = mergeActivityPage(
       accounts
@@ -66,8 +66,8 @@ function pageThrough(
       topK
     )
     pages.push(result.entries.map((entry) => `${entry.accountId}:${entry.key}`))
-    stalled.push(...result.stopped.map((stop) => `${stop.accountId}:${stop.reason}`))
-    if (!result.next) return { pages, stalled }
+    stopped.push(...result.stopped.map((stop) => `${stop.accountId}:${stop.reason}`))
+    if (!result.next) return { pages, stopped }
     bounds = result.next
   }
   throw new Error('Paging did not end')
@@ -114,10 +114,10 @@ describe('mergeActivityPage', () => {
       },
     ]
     for (const topK of [2, 10]) {
-      const { pages, stalled } = pageThrough(accounts, topK)
+      const { pages, stopped } = pageThrough(accounts, topK)
       expect(pages.flat()).toEqual(newestFirst(accounts))
       expect(pages.every((page) => page.length <= topK)).toBe(true)
-      expect(stalled).toEqual([])
+      expect(stopped).toEqual([])
     }
   })
 
@@ -206,13 +206,13 @@ describe('mergeActivityPage', () => {
         ],
       },
     ]
-    const { pages, stalled } = pageThrough(
+    const { pages, stopped } = pageThrough(
       accounts,
       1,
       (accountId, page) => accountId === 'mail' && page === 0
     )
     expect(new Set(pages.flat())).toEqual(new Set(newestFirst(accounts)))
-    expect(stalled).toEqual([])
+    expect(stopped).toEqual([])
   })
 
   it('stops only the account whose listing cannot reach its bound, paging the others', () => {
@@ -237,13 +237,13 @@ describe('mergeActivityPage', () => {
         ],
       },
     ]
-    const { pages, stalled } = pageThrough(accounts, 1)
+    const { pages, stopped } = pageThrough(accounts, 1)
     expect(pages.flat().filter((key) => key.startsWith('mail:'))).toEqual([
       'mail:m1',
       'mail:m2',
       'mail:m3',
     ])
-    expect(stalled).toEqual(['busy:unreachable'])
+    expect(stopped).toEqual(['busy:unreachable'])
   })
 
   it('retries a failed account once, then reports it instead of retrying again', () => {
@@ -255,9 +255,9 @@ describe('mergeActivityPage', () => {
       },
       { id: 'mail', limit: 50, items: [{ at: at(5), key: 'm1' }] },
     ]
-    const { pages, stalled } = pageThrough(accounts, 1, (accountId) => accountId === 'mail')
+    const { pages, stopped } = pageThrough(accounts, 1, (accountId) => accountId === 'mail')
     expect(pages.flat()).toEqual(['chat:c4', 'chat:c3', 'chat:c2', 'chat:c1'])
-    expect(stalled).toEqual(['mail:failed_again'])
+    expect(stopped).toEqual(['mail:failed_again'])
   })
 
   it('ends without a continuation when only failed accounts would continue', () => {
@@ -277,9 +277,9 @@ describe('mergeActivityPage', () => {
         items: [1, 2, 3, 4, 5].map((index) => ({ at: at(100), key: `c${index}` })),
       },
     ]
-    const { pages, stalled } = pageThrough(accounts, 10)
+    const { pages, stopped } = pageThrough(accounts, 10)
     expect(new Set(pages.flat()).size).toBe(pages.flat().length)
-    expect(stalled).toEqual(['chat:no_progress'])
+    expect(stopped).toEqual(['chat:no_progress'])
   })
 
   it('leaves out entries outside the window and those an earlier page returned at its bound', () => {

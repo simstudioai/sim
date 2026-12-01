@@ -824,8 +824,8 @@ function attendedMeeting(event: Record<string, unknown>): boolean {
 /**
  * Meetings on the member's primary calendar that started in the window, newest first. Slices
  * of the window are read from its end backwards, each in full, until enough meetings are found;
- * the start of the last slice read bounds what remains. A slice too full to read in the request
- * budget yields nothing and reports partial coverage, since its newest meetings are the unread ones.
+ * the start of the last slice read bounds what remains. A slice too full to read on the whole
+ * budget reports partial coverage; one cut short by an earlier slice resumes on the next page.
  */
 export async function calendarActivity(
   client: NativeClient,

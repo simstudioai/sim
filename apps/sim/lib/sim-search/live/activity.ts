@@ -58,7 +58,7 @@ const logger = createLogger('LiveActivity')
 const DAY_MS = 86_400_000
 const DEFAULT_WINDOW_DAYS = 7
 /** Accounts one call reads, as one search does. */
-const MAX_ACTIVITY_ACCOUNTS = 20
+export const MAX_ACTIVITY_ACCOUNTS = 20
 /** Accounts resolving their credential and opening their session at once, as for search. */
 const ACCOUNT_OPEN_CONCURRENCY = 6
 /** Milliseconds a whole call may take, and one account once it gets a slot, as for search. */
@@ -66,7 +66,11 @@ const ACTIVITY_DEADLINE_MS = 20_000
 const ACCOUNT_DEADLINE_MS = 12_000
 /** Characters of each entry's text the caller sees; read_document returns the rest. */
 const SNIPPET_CHARACTERS = 300
-/** Search budgets one account's session gets: up to four sites, each with several listings. */
+/**
+ * Search request budgets one account's session gets. A Confluence account reads up to four
+ * sites, each with two listings, a profile and up to ten version histories, so the budget of a
+ * single search would cut it short.
+ */
 const ACTIVITY_SESSION_SEARCHES = 3
 /** Raw items each provider listing reads per page; at least a page's worth of entries. */
 const MIN_STREAM_ITEMS = 20
@@ -100,7 +104,7 @@ const STOP_MESSAGES: Record<ActivityStopReason, string> = {
 }
 
 const INVALID_CURSOR_MESSAGE =
-  'Invalid cursor. Continue with the same startDate, endDate, source and topK, or start again without a cursor.'
+  'Invalid cursor. Continue with the same startDate, endDate and source, or start again without a cursor.'
 
 /** The window a first page reads: the requested bounds, defaulted and clamped to now. */
 function resolveWindow(input: { startDate?: string; endDate?: string }, now: number) {
@@ -356,7 +360,6 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
               policies,
               signal,
               pool,
-              /** A page reads several listings per site, and version histories for Confluence. */
               searches: ACTIVITY_SESSION_SEARCHES,
             }),
             signal

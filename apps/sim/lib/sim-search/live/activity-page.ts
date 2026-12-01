@@ -11,6 +11,8 @@ const MAX_ACTIVITY_COLLABORATORS = 10
  * them; an account with more than this many entries at one instant stops there.
  */
 const MAX_SEEN_AT_BOUND = 50
+/** Pages that retry a failed account before it is reported as not read. */
+const MAX_ACTIVITY_RETRIES = 1
 
 /** The distinct, nonempty names on one activity entry, at most {@link MAX_ACTIVITY_COLLABORATORS}. */
 export function collaboratorNames(names: readonly string[]): string[] {
@@ -164,7 +166,7 @@ export function mergeActivityPage<E extends ActivityEntry>(
   for (const account of accounts) {
     if (!account.read) {
       /** A failed account is retried once from its bound, then reported as not read. */
-      if ((account.bound.retries ?? 0) >= 1)
+      if ((account.bound.retries ?? 0) >= MAX_ACTIVITY_RETRIES)
         stopped.push({ accountId: account.accountId, reason: 'failed_again' })
       else next[account.accountId] = { ...account.bound, retries: (account.bound.retries ?? 0) + 1 }
       continue
@@ -226,7 +228,7 @@ const boundSchema = z.object({
   end: z.string().datetime({ offset: true }),
   seen: z.array(z.string().max(32)).max(MAX_SEEN_AT_BOUND),
   source: z.string().max(64).optional(),
-  retries: z.number().int().min(0).max(1).optional(),
+  retries: z.number().int().min(0).max(MAX_ACTIVITY_RETRIES).optional(),
 })
 const cursorSchema = z
   .object({

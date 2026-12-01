@@ -8,7 +8,7 @@ import {
   type KnowledgeMcpToolRunner,
   projectResult,
 } from '@/lib/knowledge/mcp/tool-runner'
-import { listMyActivity } from '@/lib/sim-search/live/activity'
+import { listMyActivity, MAX_ACTIVITY_ACCOUNTS } from '@/lib/sim-search/live/activity'
 import { listLiveSearchAccounts } from '@/lib/sim-search/live/application'
 import { supportsActivity } from '@/lib/sim-search/live/providers'
 
@@ -18,9 +18,6 @@ interface ListMyActivityToolContext {
   organizationId: string
   request: NextRequest
 }
-
-/** Accounts one call reads at most, as the use case caps them. */
-const MAX_ACTIVITY_ACCOUNTS = 20
 
 /**
  * What one call costs against the rate limit: one operation per account it reads, since each is
