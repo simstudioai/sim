@@ -9,7 +9,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import { getPerson, listPeople } from '@/lib/people/application/use-cases'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
-import type { PersonRecord } from '@/lib/people/repository'
+import type { PeopleFieldFilters, PersonRecord } from '@/lib/people/repository'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 /** Said when a query matches no one, so a caller looks for people outside the organization in search. */
@@ -65,13 +65,15 @@ function reportFacts(report: PersonSummary & { department: string | null; report
 }
 
 function personFacts(person: PersonRecord) {
-  const { department, location, startDate } = person
+  const { department, location, startDate, timezone, slackUserId } = person
   return {
     ...summaryFacts(person),
     email: person.email,
     ...(department ? { department } : {}),
     ...(location ? { location } : {}),
     ...(startDate ? { startDate } : {}),
+    ...(timezone ? { timezone } : {}),
+    ...(slackUserId ? { slackUserId } : {}),
   }
 }
 
@@ -113,16 +115,23 @@ export async function findDirectoryPeople({
   organizationId,
   request,
   query,
+  managerPersonId,
   cursor,
-}: DirectoryLookupInput & { query?: string; cursor?: string }) {
+  ...fields
+}: DirectoryLookupInput &
+  PeopleFieldFilters & { query?: string; managerPersonId?: string; cursor?: string }) {
   const scope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
     search: query,
+    managerPersonId,
+    ...fields,
   })
   const page = await listPeople.execute({
     principal,
     input: {
       organizationId,
       search: query,
+      fields,
+      managerId: managerPersonId,
       cursorKeys: readSortedCursor(cursor, 'name', 'asc', scope),
     },
     request,
@@ -134,7 +143,14 @@ export async function findDirectoryPeople({
   return {
     people: page.data.map((person) => ({
       ...personFacts(person),
-      ...(person.manager ? { manager: person.manager.name } : {}),
+      ...(person.manager
+        ? {
+            manager: person.manager.name,
+            managerPersonId: person.manager.memberId,
+            managerEmail: person.manager.email,
+          }
+        : {}),
+      totalDirectReports: person.reportCount ?? 0,
     })),
     ...(nextCursor ? { nextCursor } : {}),
     ...(page.data.length ? {} : { note: NO_PEOPLE_MATCH_NOTE }),

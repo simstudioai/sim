@@ -31,7 +31,7 @@ export function registerSearchPeopleTool(
     {
       title: 'Search people',
       description:
-        'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search for customers, vendors, and other outside contacts.',
+        'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search for customers, vendors, and other outside contacts.',
       inputSchema: searchPeopleInputSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
@@ -45,9 +45,9 @@ export function registerSearchPeopleTool(
           )
         )
       return execute('search_people', listPeople.operation, extra.signal, async (registry) => {
-        const { query, cursor } = searchPeopleInputSchema.parse(input)
+        const { personId: _personId, ...filters } = searchPeopleInputSchema.parse(input)
         return projectResult(
-          await findDirectoryPeople({ principal, organizationId, request, query, cursor }),
+          await findDirectoryPeople({ principal, organizationId, request, ...filters }),
           registry
         )
       })

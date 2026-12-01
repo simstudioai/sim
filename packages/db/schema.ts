@@ -2425,6 +2425,10 @@ export const peopleDirectoryEntry = pgTable(
     title: text('title'),
     department: text('department'),
     location: text('location'),
+    /** The source's hire or start date, when it records one. */
+    startDate: date('start_date'),
+    /** IANA time zone the source records for the person. */
+    timezone: text('timezone'),
     managerExternalId: text('manager_external_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -2450,6 +2454,8 @@ export const peopleDirectoryStage = pgTable(
     title: text('title'),
     department: text('department'),
     location: text('location'),
+    startDate: date('start_date'),
+    timezone: text('timezone'),
     managerExternalId: text('manager_external_id'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
@@ -2465,6 +2471,41 @@ export const peopleDirectoryStage = pgTable(
       .on(table.organizationId, table.runId, table.externalId)
       .where(sql`NOT ${table.reportsComplete}`),
   ]
+)
+
+/**
+ * Each person's Slack account in the organization's Slack Search workspace, by folded email, read
+ * from Slack's member list with the installation's bot. A refresh replaces an organization's rows
+ * whole, so a member who left Slack disappears with it.
+ */
+export const peopleSlackIdentity = pgTable(
+  'people_slack_identity',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    slackUserId: text('slack_user_id').notNull(),
+    /** The IANA time zone the person set in Slack. */
+    timezone: text('timezone'),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.email] })]
+)
+
+/** When an organization's Slack identities were last refreshed, and why the last attempt failed. */
+export const peopleSlackSync = pgTable(
+  'people_slack_sync',
+  {
+    organizationId: text('organization_id')
+      .primaryKey()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    nextRefreshAt: timestamp('next_refresh_at').notNull().defaultNow(),
+    /** The sweep holding this organization; only its holder may write the result. */
+    leaseToken: text('lease_token'),
+    refreshedAt: timestamp('refreshed_at'),
+    lastError: text('last_error'),
+  },
+  (table) => [index('people_slack_sync_due_idx').on(table.nextRefreshAt)]
 )
 
 /** Stores hashes of processed user-list and direct-report cursors to detect replays. */

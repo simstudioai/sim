@@ -5,10 +5,12 @@ import {
   memberProfile,
   peopleDirectoryEntry,
   peopleDirectorySync,
+  peopleSlackIdentity,
   scimConnection,
   scimUser,
   user,
 } from '@sim/db/schema'
+import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
 import {
@@ -35,6 +37,21 @@ const SEARCHED_COLUMNS = [
   sql`p.department`,
   sql`p.location`,
 ]
+/** Fields a people search can narrow on one at a time, each matching anywhere in its column. */
+const FIELD_COLUMNS = [
+  ['name', sql`p.name`],
+  ['title', sql`p.title`],
+  ['department', sql`p.department`],
+  ['location', sql`p.location`],
+] as const
+
+export interface PeopleFieldFilters {
+  name?: string
+  email?: string
+  title?: string
+  department?: string
+  location?: string
+}
 const MAX_CHAIN_DEPTH = 25
 const PROFILE_LOCK_TIMEOUT_MS = 5_000
 /** Eight bound parameters a row keeps a chunk far below Postgres's 65,535-parameter limit. */
@@ -121,7 +138,8 @@ function profileRelations(source = sql`links`) {
         CASE WHEN d.id IS NULL THEN mp.department ELSE d.department END AS department,
         CASE WHEN d.source = 'scim' THEN coalesce(d.location, mp.location)
           WHEN d.id IS NULL THEN mp.location ELSE d.location END AS location,
-        mp.start_date, m.created_at AS joined_at
+        coalesce(d.start_date, mp.start_date) AS start_date, m.created_at AS joined_at,
+        d.timezone
       FROM ${source} l
       LEFT JOIN LATERAL (SELECT user_id, created_at FROM ${member} WHERE id = l.member_id LIMIT 1) m ON true
       LEFT JOIN LATERAL (SELECT name, email, image FROM ${user} WHERE id = m.user_id LIMIT 1) u ON true
@@ -132,10 +150,27 @@ function profileRelations(source = sql`links`) {
   `
 }
 
+/**
+ * A person's full record, read from `people p` joined to `summaries manager` and to the person's
+ * Slack identity by {@link personJoins}. SCIM stores a time zone verbatim, so a directory zone
+ * counts only when Postgres knows it; otherwise the Slack zone stands.
+ */
 const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
-  p.department, p.location, p.start_date::text AS "startDate", p.source AS "directorySource",
+  p.department, p.location, p.start_date::text AS "startDate",
+  coalesce(
+    (SELECT tz.name FROM pg_timezone_names tz WHERE tz.name = p.timezone LIMIT 1), slack.timezone
+  ) AS timezone,
+  slack.slack_user_id AS "slackUserId",
+  p.source AS "directorySource",
   p.manager_id AS "managerMemberId", to_jsonb(manager) AS manager,
   (extract(epoch from p.joined_at) * 1000)::float8 AS "joinedMs"`
+
+/** The joins {@link PERSON_FIELDS} reads, applied only to the rows a query returns. */
+function personJoins(organizationId: string) {
+  return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
+    LEFT JOIN ${peopleSlackIdentity} slack ON slack.organization_id = ${organizationId}
+      AND slack.email = ${foldedEmail(sql`p.email`)}`
+}
 
 const PEOPLE_KEYS = [
   textKey<PersonRow>(sql`lower(p.name)`, (row) => row.sortName),
@@ -154,12 +189,18 @@ export async function listPeople(
     departmentKey,
     scope,
     cursorKeys,
+    fields,
+    managerId,
   }: {
     search?: string
     department?: string
     departmentKey?: string
     scope?: 'roots' | 'members'
     cursorKeys?: CursorKey[]
+    /** Each set field narrows to people whose field holds it; `email` matches the whole address. */
+    fields?: PeopleFieldFilters
+    /** Only the direct reports of this person. */
+    managerId?: string
   }
 ): Promise<KeysetPage<PersonRecord> & { selectedDepartment: string | null }> {
   if (departmentKey && department)
@@ -184,6 +225,9 @@ export async function listPeople(
   const where = and(
     ...terms.map((term) => or(...SEARCHED_COLUMNS.map((column) => searchFilter(column, term)))),
     departmentFilter,
+    ...FIELD_COLUMNS.map(([field, column]) => searchFilter(column, fields?.[field])),
+    fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
+    managerId ? eq(sql`p.manager_id`, managerId) : undefined,
     scope === 'members' ? sql`p.user_id IS NOT NULL` : undefined,
     resumeKeyset(PEOPLE_KEYS, cursorKeys, 'asc')
   )
@@ -194,9 +238,14 @@ export async function listPeople(
     page AS MATERIALIZED (
       SELECT p.* FROM people p ${where ? sql`WHERE ${where}` : sql``}
       ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)} LIMIT ${PAGE_SIZE + 1}
+    ),
+    report_counts AS (
+      SELECT l.manager_id AS id, count(*)::int AS total FROM links l
+      WHERE l.manager_id IN (SELECT id FROM page) GROUP BY l.manager_id
     )
-    SELECT ${PERSON_FIELDS}
-    FROM page p LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
+    SELECT ${PERSON_FIELDS}, coalesce(rc.total, 0) AS "reportCount"
+    FROM page p ${personJoins(organizationId)}
+    LEFT JOIN report_counts rc ON rc.id = p.id
     ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)}
   `)
   const page = keysetPage(PEOPLE_KEYS, rows, PAGE_SIZE)
@@ -247,7 +296,7 @@ export async function getPerson(
   const [row] = await executor.execute<PersonRow>(sql`
     WITH ${identityRelations(organizationId)}, ${profileRelations()}
     SELECT ${PERSON_FIELDS}
-    FROM people p LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
+    FROM people p ${personJoins(organizationId)}
     WHERE p.id = ${memberId} OR p.directory_id = ${memberId} LIMIT 1
   `)
   return row ? toPerson(row) : null
@@ -317,7 +366,7 @@ export async function getChartBranch(
     ${profileRelations(sql`selected_links`)},
     person AS (
       SELECT ${PERSON_FIELDS} FROM people p JOIN focus f ON f.id = p.id
-      LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
+      ${personJoins(organizationId)}
     ),
     counts AS (
       SELECT r.id, count(l.id)::int AS total FROM report_page r LEFT JOIN links l ON l.manager_id = r.id GROUP BY r.id

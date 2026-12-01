@@ -22,6 +22,8 @@ const person = (id: string, managerExternalId: string | null = null): DirectoryP
   title: null,
   location: null,
   department: null,
+  startDate: null,
+  timezone: null,
 })
 const published = () =>
   db
@@ -158,4 +160,23 @@ it('publishes a 12,000-person reporting chain', async () => {
     sql`SELECT count(*)::int AS n FROM people_directory_entry WHERE organization_id=${run.organizationId}`
   )
   expect(count.n).toBe(12_000)
+})
+it('publishes start dates and time zones, and republishes a time zone change', async () => {
+  await writeUsers(null, [
+    { ...person('dated'), startDate: '2021-03-04', timezone: 'America/Chicago' },
+  ])
+  await db.transaction(publish)
+  expect(await published()).toMatchObject([
+    { externalId: 'dated', startDate: '2021-03-04', timezone: 'America/Chicago' },
+  ])
+  run = { ...run, runId: generateId() }
+  await db
+    .update(peopleDirectorySync)
+    .set({ runId: run.runId })
+    .where(eq(peopleDirectorySync.organizationId, run.organizationId))
+  await writeUsers(null, [
+    { ...person('dated'), startDate: '2021-03-04', timezone: 'Europe/Berlin' },
+  ])
+  await db.transaction(publish)
+  expect(await published()).toMatchObject([{ externalId: 'dated', timezone: 'Europe/Berlin' }])
 })

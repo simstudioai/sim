@@ -1,7 +1,9 @@
+import { isRecordLike } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
 import {
   requestSlackApi,
   type SlackApiResult,
+  slackArray,
   slackObject,
   slackString,
 } from '@/lib/internal/slack/client'
@@ -103,4 +105,59 @@ export async function getSlackSearchSender(
     return null
   }
   return { email: normalizeEmail(email) }
+}
+
+/** One human member of the bot's workspace, as Slack's member list reports them. */
+export interface SlackSearchMember {
+  userId: string
+  email: string
+  timezone: string | null
+}
+
+/**
+ * One page of the active human members of the bot's own workspace, by email; bots, apps,
+ * deactivated accounts, guests from other workspaces and members without an email are skipped.
+ * `rateLimited` is a page Slack refused for its rate limit, to be retried after a pause.
+ */
+export async function listSlackSearchMembers(
+  accessToken: string,
+  teamId: string,
+  cursor: string | null,
+  signal?: AbortSignal
+): Promise<
+  { rateLimited: true } | { rateLimited: false; members: SlackSearchMember[]; next: string | null }
+> {
+  const result = await requestSlackApi({
+    accessToken,
+    method: 'users.list',
+    httpMethod: 'GET',
+    query: { limit: 200, ...(cursor ? { cursor } : {}) },
+    signal,
+    tolerateInvalidErrorJson: true,
+  })
+  if (result.status === 429 || result.data.error === 'ratelimited') return { rateLimited: true }
+  const data = requireSuccess(result)
+  const members: SlackSearchMember[] = []
+  for (const entry of slackArray(data, 'members') ?? []) {
+    if (!isRecordLike(entry)) continue
+    const profile = slackObject(entry, 'profile')
+    const email = profile && slackString(profile, 'email')
+    const userId = slackString(entry, 'id')
+    if (
+      !userId ||
+      !email?.trim() ||
+      entry.team_id !== teamId ||
+      entry.deleted !== false ||
+      entry.is_bot !== false ||
+      entry.is_app_user === true
+    )
+      continue
+    members.push({
+      userId,
+      email: normalizeEmail(email),
+      timezone: slackString(entry, 'tz') ?? null,
+    })
+  }
+  const next = slackString(slackObject(data, 'response_metadata') ?? {}, 'next_cursor')
+  return { rateLimited: false, members, next: next?.trim() ? next : null }
 }

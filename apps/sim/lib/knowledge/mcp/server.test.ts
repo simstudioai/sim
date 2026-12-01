@@ -579,6 +579,8 @@ describe('people lookup', () => {
     department: null,
     location: null,
     startDate: null,
+    timezone: null,
+    slackUserId: null,
     manager: null,
     managerMemberId: null,
     directorySource: null,
