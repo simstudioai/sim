@@ -1096,7 +1096,9 @@ describe('a condition branch value written as raw(...)', () => {
       catalog
     )
     const stored = applied.materialized?.state.blocks[decide.id]?.subBlocks.conditions?.value
-    expect(Array.isArray(stored)).toBe(true)
-    expect((stored as Array<{ label: string }>)[0]?.label).toBe('is huge')
+    expect(stored).toEqual([
+      expect.objectContaining({ label: 'is huge', expression: '<start.input> > 5' }),
+      expect.objectContaining({ label: 'else', expression: 'true' }),
+    ])
   })
 })
