@@ -65,7 +65,9 @@ function decodeCursor(cursor: string): [string, string] {
 
 function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } {
   const from = new Date(input.startDate)
-  const to = input.endDate ? new Date(input.endDate) : new Date()
+  const now = new Date()
+  /** Nothing was asked after now, so a later end only widens the read. */
+  const to = input.endDate && new Date(input.endDate) < now ? new Date(input.endDate) : now
   if (to <= from) throw new OrchestrationError('validation', 'endDate must be after startDate')
   if (to.getTime() - from.getTime() > MAX_WINDOW_DAYS * DAY_MS)
     throw new OrchestrationError(
@@ -140,7 +142,8 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
     /**
-     * The first reply to this question, never one that answers a later question in the chat, in
+     * The first reply to this question, never one that answers a later question in the chat (a
+     * deleted question still ends its turn), in
      * transcript order (`seq`, then time and id): a turn's question and reply can share a
      * timestamp. The outer row is named in full: a single-table select leaves its own columns
      * unqualified, which inside these subqueries would resolve to the inner rows.
@@ -155,7 +158,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
               > (coalesce(copilot_messages.seq, ${LAST_SEQ}), copilot_messages.created_at, copilot_messages.id)
             AND NOT EXISTS (
               SELECT 1 FROM ${copilotMessages} u
-              WHERE u.chat_id = a.chat_id AND u.role = 'user' AND u.deleted_at IS NULL
+              WHERE u.chat_id = a.chat_id AND u.role = 'user'
                 AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
                   > (coalesce(copilot_messages.seq, ${LAST_SEQ}), copilot_messages.created_at, copilot_messages.id)
                 AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)

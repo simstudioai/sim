@@ -276,6 +276,14 @@ describe('list_my_chat_history', () => {
   it("gives an unanswered question no answer, rather than the next question's", async () => {
     const id = await chat()
     await ask(id, 'stopped question', '2026-11-02T10:00:00Z')
+    await ask(id, 'deleted question', '2026-11-02T10:00:20Z', { deletedAt: new Date() })
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      content: { content: 'The answer to the deleted question' },
+      createdAt: new Date('2026-11-02T10:00:30Z'),
+    })
     await ask(id, 'answered question', '2026-11-02T10:01:00Z')
     await db.insert(copilotMessages).values({
       chatId: id,
@@ -337,6 +345,11 @@ describe('list_my_chat_history', () => {
       endDate: undefined,
     })
     expect(sinceYesterday.questions.map((q) => q.question)).toEqual(['recent'])
+    const futureEnd = await list({
+      startDate: new Date(Date.now() - 91 * 86_400_000).toISOString(),
+      endDate: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    })
+    expect(futureEnd.questions.map((q) => q.question)).toEqual(['recent'])
   })
 
   it('refuses a caller outside the organization and a principal that is not a person', async () => {
