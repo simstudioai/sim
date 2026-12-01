@@ -16,11 +16,13 @@ import {
 } from '@/lib/sim-search/live/http'
 import { collectNativePages } from '@/lib/sim-search/live/pages'
 import { significantTerms, termCoverage } from '@/lib/sim-search/live/text-match'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  type LiveContributionRole,
+  liveContributor,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
 
@@ -124,6 +126,13 @@ function document(row: Record<string, unknown>, kind: string): NativeDocument {
     content: string(row.description) || string(row.data) || string(row.title),
     modifiedAt: string(row.updated_at),
     author: string(object(row.author).name),
+    contributors: [
+      ...gitlabPerson('author', row.author),
+      ...(Array.isArray(row.assignees)
+        ? array(row.assignees).flatMap((person) => gitlabPerson('assignee', person))
+        : gitlabPerson('assignee', row.assignee)),
+      ...array(row.reviewers).flatMap((person) => gitlabPerson('reviewer', person)),
+    ],
   }
 }
 
@@ -151,7 +160,18 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(committed) ? { modifiedAt: new Date(committed).toISOString() } : {}),
     author: string(row.author_name),
+    // A commit's author email is whatever the committer wrote, so it never names a person.
+    contributors: liveContributor('author', { name: string(row.author_name) }),
   }
+}
+
+/** A GitLab account: its name and username. Its public email is self-declared, so it is not used. */
+function gitlabPerson(role: LiveContributionRole, value: unknown) {
+  const person = object(value)
+  return liveContributor(role, {
+    name: string(person.name),
+    providerUserId: string(person.username),
+  })
 }
 
 /**

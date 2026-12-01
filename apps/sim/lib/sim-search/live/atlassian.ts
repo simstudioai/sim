@@ -17,15 +17,17 @@ import {
   holdsHalfTheTerms,
   jiraTextClause,
 } from '@/lib/sim-search/live/text-match'
-import type {
-  NativeActivityEvent,
-  NativeActivityInput,
-  NativeActivityPage,
-  NativeActivityStream,
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  type LiveContributionRole,
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeActivityStream,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 /** Place trusted scope before ORDER BY while respecting quoted JQL/CQL values. */
@@ -72,7 +74,22 @@ function issue(row: Record<string, unknown>, cloudId: string, site: string): Nat
       .join('\n'),
     modifiedAt: string(fields.updated),
     author: string(object(fields.creator).displayName),
+    contributors: [
+      ...atlassianPerson('author', fields.creator),
+      ...atlassianPerson('reporter', fields.reporter),
+      ...atlassianPerson('assignee', fields.assignee),
+    ],
   }
+}
+
+/** An Atlassian user object; its email is present only where the user's profile allows it. */
+function atlassianPerson(role: LiveContributionRole, value: unknown) {
+  const person = object(value)
+  return liveContributor(role, {
+    name: string(person.displayName),
+    email: string(person.emailAddress),
+    providerUserId: string(person.accountId),
+  })
 }
 /**
  * Maps a CQL search hit to a readable document, or `undefined` for kinds the v2 page and blog
@@ -116,6 +133,10 @@ function page(
       string(content.title),
     modifiedAt: string(version.when) || string(row.lastModified),
     author: string(object(version.by).displayName),
+    contributors: [
+      ...atlassianPerson('author', object(content.history).createdBy),
+      ...atlassianPerson('editor', version.by),
+    ],
   }
 }
 /** The sites a grant can reach, requested once per client and shared with its verifier. */
@@ -282,7 +303,14 @@ export async function searchAtlassian(
                 order
               ),
               maxResults: input.limit,
-              fields: ['summary', 'description', 'updated', 'creator', 'status'],
+              fields: [
+                'summary',
+                'description',
+                'updated',
+                'creator',
+                ...(input.contributors ? ['reporter', 'assignee'] : []),
+                'status',
+              ],
               ...(input.native?.cursor && single ? { nextPageToken: input.native.cursor } : {}),
             },
             signal: input.signal,
@@ -312,7 +340,7 @@ export async function searchAtlassian(
                 order
               ),
               limit: String(input.limit),
-              expand: 'content.version,content.space',
+              expand: `content.version,content.space${input.contributors ? ',content.history' : ''}`,
               ...(cursor ? { cursor } : {}),
             },
             signal: input.signal,

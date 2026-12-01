@@ -14,11 +14,13 @@ import {
   string,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  type LiveContributionRole,
+  liveContributor,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 /** A commit as a document: its message is the content and its author date the timeline. */
@@ -38,7 +40,18 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(authored) ? { modifiedAt: new Date(authored).toISOString() } : {}),
     author: string(object(row.author).login) || string(object(commit.author).name),
+    // A commit's git author email is whatever the committer wrote, so it never names a person.
+    contributors: liveContributor('author', {
+      name: string(object(row.author).login) || string(object(commit.author).name),
+      providerUserId: string(object(row.author).login),
+    }),
   }
+}
+
+/** A GitHub account, named by its login: GitHub shares no verified email in search results. */
+function githubPerson(role: LiveContributionRole, value: unknown) {
+  const login = string(object(value).login)
+  return liveContributor(role, { name: login, providerUserId: login })
 }
 
 function githubDocument(row: Record<string, unknown>, kind: string): NativeDocument {
@@ -78,6 +91,10 @@ function githubDocument(row: Record<string, unknown>, kind: string): NativeDocum
       string(row.path),
     modifiedAt: string(row.updated_at),
     author: string(object(row.user).login) || string(object(row.owner).login),
+    contributors: [
+      ...githubPerson('author', row.user),
+      ...array(row.assignees).flatMap((person) => githubPerson('assignee', person)),
+    ],
   }
 }
 

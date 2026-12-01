@@ -8022,6 +8022,64 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
     },
     resultSchema: undefined,
   },
+  search_experts: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 500,
+          description: 'The topic, system, customer or project to find people for.',
+        },
+        source: {
+          description:
+            'Only this source, such as jira, confluence, google_drive, slack, gitlab or github.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 100,
+        },
+        startDate: {
+          description:
+            'Inclusive start of the activity window, an ISO datetime with offset. With endDate, at most 92 days; without either, all time, with recent work weighted higher.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description: 'Exclusive end of the activity window, an ISO datetime with offset.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        department: {
+          description: 'Only experts whose directory department contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        location: {
+          description: 'Only experts whose directory location contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        topK: {
+          default: 10,
+          description: 'Maximum experts to return.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 25,
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
   dashboards: {
     parameters: {
       $schema: 'http://json-schema.org/draft-07/schema#',

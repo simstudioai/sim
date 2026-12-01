@@ -14,6 +14,7 @@ import {
   copilotMessages,
   environment,
   member,
+  memberProfile,
   organization,
   organizationSearchIntegration,
   permissions,
@@ -35,6 +36,7 @@ import { executeOrganizationSearchTool } from '@/lib/internal/organization-searc
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
 import {
+  type LiveContributionItem,
   listLiveSearchAccounts,
   readLiveDocument,
   searchLiveKnowledge,
@@ -46,7 +48,31 @@ vi.hoisted(() => {
   vi.stubEnv('MY_ACTIVITY', 'true')
 })
 
-const { searchAvailable } = vi.hoisted(() => ({ searchAvailable: { value: true } }))
+const { searchAvailable, liveItems } = vi.hoisted(() => ({
+  searchAvailable: { value: true },
+  /** Items a stubbed live search hands expert search; null searches the connected sources. */
+  liveItems: { value: null as LiveContributionItem[] | null },
+}))
+vi.mock('@/lib/sim-search/live/application', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/sim-search/live/application')>()
+  return {
+    ...actual,
+    searchLiveKnowledge: {
+      ...actual.searchLiveKnowledge,
+      operation: actual.searchLiveKnowledge.operation,
+      execute: async (args: Parameters<typeof actual.searchLiveKnowledge.execute>[0]) => {
+        if (!liveItems.value) return actual.searchLiveKnowledge.execute(args)
+        args.input.onContributions?.(liveItems.value)
+        return {
+          query: args.input.query,
+          results: [],
+          retrieval: { status: 'complete', timedOutLegs: [] },
+          live: { backend: 'live', accounts: [], guidance: '' },
+        }
+      },
+    },
+  }
+})
 vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/knowledge/access/availability')>()),
   requireOrganizationSearchAvailable: async () => {
@@ -58,6 +84,7 @@ vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
 const organizationId = generateId()
 const memberUserId = generateId()
 const colleagueUserId = generateId()
+const colleagueMemberId = generateId()
 const outsiderUserId = generateId()
 const organizationWorkspaceId = generateId()
 const personalWorkspaceId = generateId()
@@ -125,7 +152,7 @@ beforeAll(async () => {
     .values({ id: organizationId, slug: organizationId, name: 'Search fixture', createdAt: now })
   await db.insert(member).values([
     { id: generateId(), organizationId, userId: memberUserId, role: 'member' },
-    { id: generateId(), organizationId, userId: colleagueUserId, role: 'member' },
+    { id: colleagueMemberId, organizationId, userId: colleagueUserId, role: 'member' },
   ])
   await insertWorkspaceFixture(db, [
     {
@@ -242,6 +269,22 @@ describe('Organization Search tools in a workflow run', () => {
     )
     expect(response.status).toBe(200)
     expect((await response.json()).person).toMatchObject({ name: colleagueName })
+  })
+
+  it('searches experts in a workflow run, pointing to integrations when no source is connected', async () => {
+    const response = await executeOrganizationSearchTool({
+      toolId: 'organization_search_experts',
+      input: { query: 'billing migration' },
+      headers: new Headers(),
+      context: runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      requestId: generateId(),
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      experts: [],
+      sources: [],
+      note: expect.stringMatching(/no connected sources.*\/integrations/),
+    })
   })
 
   it('refuses a run in an organization without Search', async () => {
@@ -399,6 +442,64 @@ describe('Organization Search tools in a workflow run', () => {
       expect(text).not.toContain(colleagueName)
     } finally {
       await db.delete(environment).where(eq(environment.userId, memberUserId))
+    }
+  })
+
+  it('projects a run secret in an expert filter out of the profiles expert search returns', async () => {
+    const team = `Team ${generateId().slice(0, 8)}`
+    const { encrypted } = await encryptSecret(team)
+    await db.insert(memberProfile).values({ memberId: colleagueMemberId, department: team })
+    await db
+      .insert(environment)
+      .values({ id: memberUserId, userId: memberUserId, variables: { TEAM: encrypted } })
+    liveItems.value = [
+      {
+        provider: 'jira',
+        rank: 1,
+        contributors: [{ role: 'assignee', email: `${colleagueUserId}@organization-search.test` }],
+        result: {
+          documentId: 'ENG-1',
+          knowledgeBaseId: '',
+          knowledgeBaseName: 'jira',
+          documentName: 'Billing migration',
+          sourceUrl: 'https://example.test/ENG-1',
+          connectorType: 'jira',
+          sourceModifiedAt: null,
+          sourceDate: null,
+          author: null,
+          content: '',
+          chunkIndex: 0,
+          similarity: 1,
+        },
+      },
+    ]
+    try {
+      const registry = new ResolvedSecretTraceRegistry(
+        [{ name: 'TEAM', plaintext: team, encryptedValue: encrypted }],
+        { userId: memberUserId, workspaceId: organizationWorkspaceId }
+      )
+      registry.recordResolvedAtInputPath('TEAM', team, ['department'])
+      const headers = new Headers()
+      const input = addModelInputProvenanceToRequest(
+        { query: 'billing migration', department: team },
+        headers,
+        createModelInputProvenanceRequestMetadata(registry, [['department']])
+      )
+      const response = await executeOrganizationSearchTool({
+        toolId: 'organization_search_experts',
+        input,
+        headers,
+        context: runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+        requestId: generateId(),
+      })
+      expect(response.status).toBe(200)
+      const text = await response.text()
+      expect(text).toContain(colleagueName)
+      expect(text).not.toContain(team)
+    } finally {
+      liveItems.value = null
+      await db.delete(environment).where(eq(environment.userId, memberUserId))
+      await db.delete(memberProfile).where(eq(memberProfile.memberId, colleagueMemberId))
     }
   })
 

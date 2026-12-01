@@ -22,13 +22,14 @@ import {
   slackPlainText,
 } from '@/lib/sim-search/live/slack-format'
 import { providerText } from '@/lib/sim-search/live/text'
-import type {
-  NativeActivityInput,
-  NativeActivityPage,
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
@@ -427,6 +428,10 @@ async function searchSlackPage(
         .filter(Boolean)
         .join('\n'),
       author: string(message.author_name),
+      contributors: liveContributor('author', {
+        name: string(message.author_name),
+        providerUserId: string(message.author_user_id),
+      }),
       ...(Number.isFinite(timestamp) && timestamp > 0
         ? { modifiedAt: new Date(timestamp).toISOString() }
         : {}),
@@ -441,6 +446,10 @@ async function searchSlackPage(
       url: string(file.permalink),
       content: slackFileHitContent(file, users),
       author: string(file.author_name),
+      contributors: liveContributor('author', {
+        name: string(file.author_name),
+        providerUserId: string(file.author_user_id),
+      }),
       ...(Number.isFinite(updated) && updated > 0
         ? { modifiedAt: new Date(updated).toISOString() }
         : {}),

@@ -26,6 +26,7 @@ import { workspaceFileServerTool } from '@/lib/mothership/tools/server/files/wor
 import { validateGeneratedToolPayload } from '@/lib/mothership/tools/server/generated-schema'
 import { generateImageServerTool } from '@/lib/mothership/tools/server/image/generate-image'
 import { listMyChatHistoryServerTool } from '@/lib/mothership/tools/server/knowledge/chat-history'
+import { searchExpertsServerTool } from '@/lib/mothership/tools/server/knowledge/experts'
 import { listMyActivityServerTool } from '@/lib/mothership/tools/server/knowledge/my-activity'
 import { searchPeopleServerTool } from '@/lib/mothership/tools/server/knowledge/people'
 import {
@@ -85,6 +86,7 @@ const baseServerToolRegistry: Record<string, BaseServerTool> = {
   [searchPeopleServerTool.name]: searchPeopleServerTool,
   [listMyChatHistoryServerTool.name]: listMyChatHistoryServerTool,
   [listMyActivityServerTool.name]: listMyActivityServerTool,
+  [searchExpertsServerTool.name]: searchExpertsServerTool,
   // The streamed file-writing pair: prepare opens the write (live preview),
   // apply continues it. The preview machinery keys off these exact names.
   [workspaceFileServerTool.name]: withFileTabFlag(workspaceFileServerTool),

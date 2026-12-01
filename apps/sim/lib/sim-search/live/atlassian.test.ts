@@ -362,3 +362,90 @@ describe('Jira person filter', () => {
     expect(options?.body?.jql).toBe('(assignee = "jan-id" OR reporter = "jan-id")')
   })
 })
+
+describe('Atlassian contributors', () => {
+  it('names who created, reported and is assigned a Jira issue, and who wrote and last edited a page', async () => {
+    const person = (name: string, emailAddress?: string) => ({
+      displayName: name,
+      accountId: `id-${name}`,
+      ...(emailAddress ? { emailAddress } : {}),
+    })
+    const jiraApi = client({
+      '/ex/jira/cloud/rest/api/3/search/jql': {
+        issues: [
+          {
+            key: 'ENG-9',
+            fields: {
+              summary: 'Billing',
+              creator: person('Casey'),
+              reporter: person('Riley', 'Riley@Example.test'),
+              assignee: person('Morgan', 'morgan@example.test'),
+            },
+          },
+        ],
+      },
+    })
+    const jira = await searchAtlassian(jiraApi, 'jira', {
+      query: 'billing',
+      limit: 25,
+      scopes: [],
+      contributors: true,
+    })
+    expect(jira.documents[0]?.contributors).toEqual([
+      { role: 'author', name: 'Casey', providerUserId: 'id-Casey' },
+      { role: 'reporter', name: 'Riley', email: 'riley@example.test', providerUserId: 'id-Riley' },
+      {
+        role: 'assignee',
+        name: 'Morgan',
+        email: 'morgan@example.test',
+        providerUserId: 'id-Morgan',
+      },
+    ])
+    const confluenceApi = client({
+      '/ex/confluence/cloud/wiki/rest/api/search': {
+        results: [
+          {
+            content: {
+              id: '7',
+              type: 'page',
+              title: 'Billing runbook',
+              history: { createdBy: person('Casey') },
+              version: { by: person('Morgan') },
+            },
+          },
+        ],
+      },
+    })
+    const confluence = await searchAtlassian(confluenceApi, 'confluence', {
+      query: 'billing',
+      limit: 25,
+      scopes: [],
+      contributors: true,
+    })
+    expect(
+      confluence.documents[0]?.contributors?.map(({ role, name }) => ({ role, name }))
+    ).toEqual([
+      { role: 'author', name: 'Casey' },
+      { role: 'editor', name: 'Morgan' },
+    ])
+    const options = (api: typeof jiraApi, suffix: string) =>
+      api.json.mock.calls.find(([path]) => String(path).endsWith(suffix))?.[1]
+    expect(options(jiraApi, '/search/jql')?.body?.fields).toEqual(
+      expect.arrayContaining(['creator', 'reporter', 'assignee'])
+    )
+    expect(options(confluenceApi, '/rest/api/search')?.query?.expand).toContain('content.history')
+  })
+
+  it('leaves the contributor fields out of a search that does not ask for them', async () => {
+    const jiraApi = client({ '/ex/jira/cloud/rest/api/3/search/jql': { issues: [] } })
+    await searchAtlassian(jiraApi, 'jira', { query: 'billing', limit: 25, scopes: [] })
+    const confluenceApi = client({ '/ex/confluence/cloud/wiki/rest/api/search': { results: [] } })
+    await searchAtlassian(confluenceApi, 'confluence', { query: 'billing', limit: 25, scopes: [] })
+    const options = (api: typeof jiraApi, suffix: string) =>
+      api.json.mock.calls.find(([path]) => String(path).endsWith(suffix))?.[1]
+    expect(options(jiraApi, '/search/jql')?.body?.fields).not.toContain('reporter')
+    expect(options(confluenceApi, '/rest/api/search')?.query?.expand).not.toContain(
+      'content.history'
+    )
+  })
+})

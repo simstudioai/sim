@@ -47,6 +47,7 @@ export const OrganizationBlock: BlockConfig = {
           { text: 'since', field: 'historyStartDate' },
         ],
         list_my_activity: ['List my activity', { text: 'in', field: 'source' }],
+        search_experts: ['Find experts', { text: 'on', field: 'query' }],
       },
     },
   },
@@ -65,14 +66,14 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Query',
       type: 'long-input',
       placeholder: 'What to look for',
-      condition: { field: 'operation', value: ['search', 'search_people'] },
+      condition: { field: 'operation', value: ['search', 'search_people', 'search_experts'] },
     },
     {
       id: 'source',
       title: 'Source',
       type: 'short-input',
       placeholder: 'slack, jira, confluence, google_drive, gitlab…',
-      condition: { field: 'operation', value: ['search', 'list_my_activity'] },
+      condition: { field: 'operation', value: ['search', 'list_my_activity', 'search_experts'] },
       mode: 'advanced',
     },
     {
@@ -80,7 +81,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Start Date',
       type: 'short-input',
       placeholder: '2026-01-01T00:00:00-08:00 (inclusive)',
-      condition: { field: 'operation', value: ['search', 'list_my_activity'] },
+      condition: { field: 'operation', value: ['search', 'list_my_activity', 'search_experts'] },
       mode: 'advanced',
     },
     {
@@ -88,7 +89,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'End Date',
       type: 'short-input',
       placeholder: '2026-02-01T00:00:00-08:00 (exclusive)',
-      condition: { field: 'operation', value: ['search', 'list_my_activity'] },
+      condition: { field: 'operation', value: ['search', 'list_my_activity', 'search_experts'] },
       mode: 'advanced',
     },
     {
@@ -190,10 +191,10 @@ export const OrganizationBlock: BlockConfig = {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: '20 for Search, 25 for activity, 50 for chat history',
+      placeholder: '20 for Search, 10 for experts, 25 for activity, 50 for chat history',
       condition: {
         field: 'operation',
-        value: ['search', 'list_my_chat_history', 'list_my_activity'],
+        value: ['search', 'list_my_chat_history', 'list_my_activity', 'search_experts'],
       },
       mode: 'advanced',
     },
@@ -257,7 +258,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Department',
       type: 'short-input',
       placeholder: 'Part of a department',
-      condition: { field: 'operation', value: 'search_people' },
+      condition: { field: 'operation', value: ['search_people', 'search_experts'] },
       mode: 'advanced',
     },
     {
@@ -265,7 +266,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Location',
       type: 'short-input',
       placeholder: 'Part of a location',
-      condition: { field: 'operation', value: 'search_people' },
+      condition: { field: 'operation', value: ['search_people', 'search_experts'] },
       mode: 'advanced',
     },
     {
@@ -399,14 +400,20 @@ export const OrganizationBlock: BlockConfig = {
       type: 'number',
       description: 'List My Chat History: questions in the window, on the first page only',
     },
-    note: { type: 'string', description: 'Search People: guidance when no one matches' },
+    note: { type: 'string', description: 'Search People and Search Experts: guidance' },
     window: { type: 'json', description: 'List My Activity: the window read' },
     items: { type: 'array', description: 'List My Activity: activity entries, newest first' },
     truncated: { type: 'boolean', description: 'List My Activity: whether more entries remain' },
     coverage: { type: 'string', description: 'List My Activity: complete or partial' },
     sources: {
       type: 'array',
-      description: 'List My Activity: each source’s status and where to connect it',
+      description:
+        'List My Activity and Search Experts: each source’s status and where to connect it',
+    },
+    experts: { type: 'array', description: 'Search Experts: ranked experts with evidence' },
+    otherContributors: {
+      type: 'array',
+      description: 'Search Experts: strong contributors outside the directory',
     },
   },
 }

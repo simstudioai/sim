@@ -6,6 +6,7 @@ import { listOrganizationActivity } from '@/lib/internal/organization-search/lis
 import { listOrganizationChatHistory } from '@/lib/internal/organization-search/list-my-chat-history'
 import { readOrganizationDocument } from '@/lib/internal/organization-search/read-document'
 import { searchOrganization } from '@/lib/internal/organization-search/search'
+import { searchOrganizationExperts } from '@/lib/internal/organization-search/search-experts'
 import { searchOrganizationPeople } from '@/lib/internal/organization-search/search-people'
 import type { OrganizationSearchToolId } from '@/lib/internal/organization-search/tool-ids'
 import type { OrganizationSearchToolHandler } from '@/lib/internal/organization-search/types'
@@ -28,6 +29,7 @@ const HANDLERS: Record<OrganizationSearchToolId, OrganizationSearchToolHandler> 
   organization_search_people: searchOrganizationPeople,
   organization_list_my_chat_history: listOrganizationChatHistory,
   organization_list_my_activity: listOrganizationActivity,
+  organization_search_experts: searchOrganizationExperts,
 }
 
 function failureResponse(toolId: string, error: unknown): Response {

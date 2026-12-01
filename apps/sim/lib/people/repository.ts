@@ -171,7 +171,12 @@ const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
  */
 function personJoins(organizationId: string) {
   return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
-    LEFT JOIN LATERAL (
+    ${slackJoin(organizationId)}`
+}
+
+/** The person's Slack identity, the same one each time when they are in several workspaces. */
+function slackJoin(organizationId: string) {
+  return sql`LEFT JOIN LATERAL (
       SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
       WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
       ORDER BY s.slack_team_id LIMIT 1
@@ -292,6 +297,96 @@ export async function listDepartments(
     data: rows.slice(0, PAGE_SIZE),
     nextOffset: rows.length > PAGE_SIZE ? offset + PAGE_SIZE : null,
   }
+}
+
+/** A directory person as an expert search names them. */
+export type DirectoryIdentity = Pick<
+  PersonRecord,
+  | 'memberId'
+  | 'name'
+  | 'email'
+  | 'title'
+  | 'department'
+  | 'location'
+  | 'slackUserId'
+  | 'slackTeamId'
+>
+
+/** A name as the directory matches it: trimmed and lowercased, as `lower(btrim(name))` in SQL. */
+export function foldDirectoryName(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+/** Each key held by exactly one person, mapped to that person. */
+function onlyHolders(
+  entries: [string, DirectoryIdentity & { foldedEmail: string; foldedName: string }][]
+): Map<string, DirectoryIdentity> {
+  const holders = new Map<string, DirectoryIdentity | null>()
+  for (const [key, { foldedEmail: _email, foldedName: _name, ...person }] of entries)
+    holders.set(
+      key,
+      !holders.has(key) || holders.get(key)?.memberId === person.memberId ? person : null
+    )
+  return new Map([...holders].flatMap(([key, person]) => (person ? [[key, person] as const] : [])))
+}
+
+/**
+ * The directory people behind contributor identities: by folded email, by a folded name only one
+ * person holds, and the email behind each Slack user ID. Each list is matched in one query.
+ */
+export async function resolveDirectoryIdentities(
+  organizationId: string,
+  {
+    emails = [],
+    names = [],
+    slackUserIds = [],
+  }: {
+    emails?: readonly string[] | undefined
+    names?: readonly string[] | undefined
+    slackUserIds?: readonly string[] | undefined
+  }
+) {
+  const slackRows = slackUserIds.length
+    ? await db
+        .select({ slackUserId: peopleSlackIdentity.slackUserId, email: peopleSlackIdentity.email })
+        .from(peopleSlackIdentity)
+        .where(
+          and(
+            eq(peopleSlackIdentity.organizationId, organizationId),
+            inArray(peopleSlackIdentity.slackUserId, [...slackUserIds])
+          )
+        )
+    : []
+  /** A Slack ID two workspaces give different people resolves to no one; names stay the fallback. */
+  const slackEmails = new Map<string, string>()
+  const conflicting = new Set<string>()
+  for (const row of slackRows) {
+    const email = normalizeEmail(row.email)
+    const held = slackEmails.get(row.slackUserId)
+    if (held !== undefined && held !== email) conflicting.add(row.slackUserId)
+    else slackEmails.set(row.slackUserId, email)
+  }
+  for (const slackUserId of conflicting) slackEmails.delete(slackUserId)
+  const wantedEmails = [...new Set([...emails, ...slackEmails.values()].map(normalizeEmail))]
+  const wantedNames = [...new Set(names.map(foldDirectoryName))]
+  const rows =
+    wantedEmails.length || wantedNames.length
+      ? await db.execute<DirectoryIdentity & { foldedEmail: string; foldedName: string }>(sql`
+          WITH ${identityRelations(organizationId)}, ${profileRelations()}
+          SELECT p.id AS "memberId", p.name, p.email, p.title, p.department, p.location,
+            slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
+            ${foldedEmail(sql`p.email`)} AS "foldedEmail", lower(btrim(p.name)) AS "foldedName"
+          FROM people p ${slackJoin(organizationId)}
+          WHERE ${or(
+            wantedEmails.length ? inArray(foldedEmail(sql`p.email`), wantedEmails) : undefined,
+            wantedNames.length ? inArray(sql`lower(btrim(p.name))`, wantedNames) : undefined
+          )}
+        `)
+      : []
+  // An email or name two people share names neither of them.
+  const byEmail = onlyHolders(rows.map((row) => [row.foldedEmail, row]))
+  const byName = onlyHolders(rows.map((row) => [row.foldedName, row]))
+  return { byEmail, byName, slackEmails }
 }
 
 export async function getPerson(

@@ -510,6 +510,7 @@ describe('organization chat', () => {
       'read_document',
       'chat',
       'list_my_chat_history',
+      'search_experts',
     ])
   })
   it('offers no chat history to a workspace API key, which acts for no person', () => {

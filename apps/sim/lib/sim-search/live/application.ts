@@ -100,7 +100,7 @@ import {
   readLiveReference,
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
-import type { LiveAccount, NativeDocument } from '@/lib/sim-search/live/types'
+import type { LiveAccount, LiveContributor, NativeDocument } from '@/lib/sim-search/live/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const boundContinuationSchema = z
@@ -172,6 +172,20 @@ interface LiveSearchOptions {
   involving?: string
   signal?: AbortSignal
   resultSecretRegistry?: ResolvedSecretTraceRegistry
+  /**
+   * Server-only: receives each account's verified, filter-matching items with the people they
+   * name, before the cross-account merge cuts them to `topK`. Expert ranking reads these.
+   */
+  onContributions?: ((items: LiveContributionItem[]) => void) | undefined
+}
+
+/** One verified item of a live search, with the people its source names on it. */
+export interface LiveContributionItem {
+  provider: string
+  /** 1-based position within its account's results. */
+  rank: number
+  result: WorkspaceKnowledgeSearchResult
+  contributors: LiveContributor[]
 }
 export type LiveSearchInput = ResourceOwner & LiveSearchOptions
 
@@ -571,6 +585,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           involving: input.involving,
           limit: input.topK,
           scopes: resolved.account.scopes,
+          ...(input.onContributions ? { contributors: true } : {}),
         })
       )
       const candidates = page.documents
@@ -591,9 +606,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           matchesLiveFilters(document, documentId, account.provider, queryFilters) ||
           lacksFilterDate(document, account.provider, queryFilters)
       )
-      /** A native query's operators would anchor the passage, so only plain queries preview. */
+      /**
+       * A native query's operators would anchor the passage, so only plain queries preview; an
+       * expert search reads no passage, so it skips the previews' document reads.
+       */
       const previews =
-        !native && input.query.trim()
+        !native && !input.onContributions && input.query.trim()
           ? streamPreviewReads(session, eligible, matchingOf, input.query)
           : undefined
       let verification: Awaited<ReturnType<typeof verifyCandidates>>
@@ -634,6 +652,32 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         moreUnsorted ||
         moreUnreachable ||
         emptyContinuable
+      const scored = previewed.map((candidate, index) => ({
+        candidate,
+        result: resultFor(
+          candidate,
+          account,
+          index + 1,
+          native?.query || input.query,
+          input.resultSecretRegistry
+        ),
+      }))
+      input.onContributions?.(
+        scored.map(({ candidate, result }, index) => ({
+          provider: account.provider,
+          rank: index + 1,
+          result,
+          contributors: (candidate.document.contributors ?? []).map((contributor) => ({
+            ...contributor,
+            ...(contributor.name
+              ? { name: safeContent(contributor.name, input.resultSecretRegistry) }
+              : {}),
+            ...(contributor.email
+              ? { email: safeContent(contributor.email, input.resultSecretRegistry) }
+              : {}),
+          })),
+        }))
+      )
       const searched: SearchedQuery = {
         status: {
           ...status,
@@ -677,14 +721,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
                 })
               : page.nextCursor,
         },
-        results: previewed.map((candidate, index) => {
-          const result = resultFor(
-            candidate,
-            account,
-            index + 1,
-            native?.query || input.query,
-            input.resultSecretRegistry
-          )
+        results: scored.map(({ candidate, result }) => {
           /** A provider's dedupe key names one item across its collections, within its account. */
           const { dedupeKey } = candidate.document
           return {

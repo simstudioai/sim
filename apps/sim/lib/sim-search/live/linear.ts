@@ -1,20 +1,25 @@
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
 import { array, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const COMMENT_PAGE_SIZE = 50
-const ISSUE_FIELDS = `
+/** An issue's fields; an expert search also asks for the creator's and assignee's emails. */
+function issueFields(contributors = false) {
+  const person = contributors ? '{ name email }' : '{ name }'
+  return `
   id identifier title description url updatedAt archivedAt
-  creator { name } assignee { name } state { name }
+  creator ${person} assignee ${person} state { name }
   team { id name } project { id name }
 `
+}
 
 /** Linear returns GraphQL failures with HTTP 200, including quota and revoked access. */
 async function linearQuery(
@@ -82,6 +87,16 @@ function issueDocument(issue: Record<string, unknown>): NativeDocument | undefin
     containerName: string(team.name) || undefined,
     modifiedAt: string(issue.updatedAt) || undefined,
     author: string(object(issue.creator).name) || undefined,
+    contributors: [
+      ...liveContributor('author', {
+        name: string(object(issue.creator).name),
+        email: string(object(issue.creator).email),
+      }),
+      ...liveContributor('assignee', {
+        name: string(object(issue.assignee).name),
+        email: string(object(issue.assignee).email),
+      }),
+    ],
   }
 }
 
@@ -136,7 +151,7 @@ export async function searchLinear(
         filter: $filter, includeArchived: $includeArchived, orderBy: $orderBy
         ${term ? ', term: $term, includeComments: $includeComments' : ''}
       ) {
-        nodes { ${ISSUE_FIELDS} }
+        nodes { ${issueFields(input.contributors)} }
         pageInfo { hasNextPage endCursor hasPreviousPage startCursor }
       }
     }
@@ -208,7 +223,7 @@ export async function readLinear(client: NativeClient, id: string): Promise<Nati
     client,
     `
     query ReadLinearIssue($id: String!) {
-      issue(id: $id) { ${ISSUE_FIELDS} }
+      issue(id: $id) { ${issueFields()} }
     }
   `,
     { id }
