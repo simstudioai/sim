@@ -1982,6 +1982,41 @@ describe('workspaces source apply', () => {
       })
     })
 
+    it('still reads the deployment of a workflow whose folder was renamed, a new key in the base', async () => {
+      const changes = [
+        { kind: 'workflow', key: 'ingest', action: 'update', fields: ['key'] },
+        { kind: 'workflow', key: 'fresh', action: 'create', id: 'wf_2' },
+      ]
+      request.mockImplementation(async (path: string) =>
+        path === '/api/v2/workflows/wf_1/deployment'
+          ? deploymentStatus(3)
+          : answer({
+              plan: changes,
+              applied: changes,
+              base: {
+                ...BASE,
+                resources: { 'workflow:ingest': { id: 'wf_1' }, 'workflow:fresh': { id: 'wf_2' } },
+              },
+            })
+      )
+
+      await apply('--yes')
+
+      expect(
+        request.mock.calls
+          .map(([path]) => String(path))
+          .filter((path) => path.endsWith('/deployment'))
+      ).toEqual(['/api/v2/workflows/wf_1/deployment'])
+      expect(printedJson().workflows).toEqual([
+        expect.objectContaining({
+          key: 'ingest',
+          deployedVersion: 3,
+          live: 'version 3, matches the draft',
+        }),
+        expect.objectContaining({ key: 'fresh', deployedVersion: null, live: 'not deployed' }),
+      ])
+    })
+
     it('reports a workflow whose deployment it deleted as not deployed', async () => {
       request.mockImplementation(async (path: string) =>
         path === '/api/v2/workflows/wf_1/deployment'
