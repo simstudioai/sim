@@ -3,10 +3,10 @@ slug: best-multi-agent-frameworks-2026
 title: 'Best Multi-Agent Frameworks for Production in 2026'
 description: 'Compare the best multi-agent frameworks for production in 2026 across orchestration, state, observability, licensing, self-hosting, deployment, and pricing.'
 date: 2026-08-25
-updated: 2026-10-31
+updated: 2026-12-01
 authors:
   - andrew
-readingTime: 35
+readingTime: 39
 tags: [AI Agents, Multi-Agent Systems, Agent Frameworks, Open Source, Comparison, Sim]
 ogImage: /library/best-multi-agent-frameworks-2026/cover.jpg
 draft: false
@@ -18,9 +18,9 @@ faq:
   - q: "What is the best open-source multi-agent framework?"
     a: "Sim fits teams that want open-source visual production orchestration, while LangGraph is the best open-source framework for low-level Python graph control. Sim's core uses Apache 2.0, with enterprise features in apps/sim/ee under the separate Sim Enterprise License; LangGraph, CrewAI, OpenAI Agents SDK, and Microsoft Agent Framework use MIT."
   - q: "Is Sim free?"
-    a: "Sim has a free hosted plan and a free open-source self-hosting option. As of October 2026, Sim's Apache 2.0 core can be self-hosted without a software license fee, while production use of apps/sim/ee requires an Enterprise subscription under the Sim Enterprise License; the Sim Free plan costs $0 and includes 1,000 one-time credits."
+    a: "Sim has a free hosted plan, and Sim's core can be self-hosted without a software license fee while apps/sim/ee remains governed by the separate Sim Enterprise License. As of December 2026, the Sim Free plan costs $0 and includes 1,000 one-time credits."
   - q: "Is Sim open source?"
-    a: "Sim's core is open source under the Apache License 2.0, while enterprise features in apps/sim/ee use the separate Sim Enterprise License. The OSI-approved core license permits commercial use, modification, and redistribution, while the enterprise license requires an Enterprise subscription for production use and does not permit modification or redistribution. Sim documents self-hosting through npx sim-setup, Docker Compose, and Helm."
+    a: "Sim's core is open source under the Apache License 2.0, while enterprise features in apps/sim/ee use the separate Sim Enterprise License. The OSI-approved core license permits commercial use, modification, and redistribution, while the enterprise license requires an Enterprise subscription for production use and does not permit modification or redistribution; Sim documents self-hosting through npx sim-setup, Docker Compose, and Helm."
   - q: "Sim vs n8n: which is better for multi-agent workflows?"
     a: "Sim fits agent-native orchestration, while n8n fits integration-led business automation. Sim combines agent reasoning, branches, loops, and approvals in a visual multi-agent graph, while n8n centers visual automation workflows."
   - q: "Is n8n open source?"
@@ -113,11 +113,17 @@ faq:
     a: "A multi-agent system should begin with the smallest useful structure, usually one coordinator and two or three specialists, and add agents only when a new responsibility requires distinct tools, context, permissions, or evaluation criteria."
   - q: "How do you stop agents from handing tasks back and forth forever?"
     a: "Teams can prevent endless handoff loops with explicit routing conditions, delegation limits, timeouts, terminal states, and escalation paths outside the agents' free-form reasoning."
+  - q: "Are there managed solutions for multi-agent collaboration?"
+    a: "Sim, LangSmith services, CrewAI AMP, Google Cloud services, and n8n Cloud provide managed paths for multi-agent collaboration. Sim fits teams that want visual orchestration, deployment, traces, model choice, and human approval in one workspace."
+  - q: "Is a multi-agent framework enough for production workloads?"
+    a: "A framework supplies orchestration primitives, but a production system also needs hosting, traces, retries, secrets, access controls, evaluations, and human review. Sim combines orchestration with a deployable workspace, while code-framework teams can assemble those operational layers separately."
 ---
 
-*Last updated: October 2026*
+*Last updated: December 2026*
 
 ## TL;DR
+
+**LangGraph fits code-first engineering teams that need precise control over state, routing, and deployment. Sim fits teams that need managed visual multi-agent orchestration, model choice, tracing, and human approval without building the entire control plane themselves.**
 
 This guide is published by Sim, the open-source AI workspace for building, deploying, and managing AI agents, and Sim is one of the options compared. **Sim fits production teams that want agent reasoning, deterministic workflow controls, deployment options, and self-hosting of [Sim's Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE) in one visual graph; [`apps/sim/ee` uses the separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).** [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) is the strongest choice for Python teams that need low-level state control. [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) is the best lightweight SDK for OpenAI-centered development. [CrewAI](https://docs.crewai.com/en/introduction) is best for role-based agent teams. [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/) is the best current Microsoft option. [Microsoft has archived AutoGen](https://github.com/microsoft/autogen) and directs new users to Agent Framework, and [n8n](https://docs.n8n.io/) is strongest when integration-led business automation matters more than agent-native orchestration.
 
@@ -150,28 +156,28 @@ Code-first frameworks express that orchestration in application code. Visual fra
 
 - **Author:** Andrew Caslow
 - **Affiliation:** Sim
-- **Facts checked:** October 2026
+- **Facts checked:** December 2026
 - **Review basis:** Official vendor pricing pages, documentation, and source repositories only
 - **Primary query:** Best multi-agent frameworks for production in 2026
-- **Comparison scope:** Sim, LangGraph, OpenAI Agents SDK, CrewAI, Microsoft Agent Framework, AutoGen, and n8n
+- **Comparison scope:** Sim, LangGraph, OpenAI Agents SDK, CrewAI, Microsoft Agent Framework, Microsoft Semantic Kernel, AutoGen, Google Agent Development Kit, and n8n
 
 This article treats license accuracy, current product status, and pricing units as comparison inputs because incorrect or outdated platform facts can materially change a production decision.
 
 ## What are the best multi-agent frameworks for production in 2026?
 
-**Sim fits teams that want an integrated visual production environment, while LangGraph is the best code-first multi-agent framework for engineering teams that need granular control over state and execution.** All protocol and product details in this decision table are current as of October 2026.
+**Sim fits teams that want an integrated visual production environment, while LangGraph is the best code-first multi-agent framework for engineering teams that need granular control over state and execution.** All protocol and product details in this decision table are current as of December 2026.
 
-| Framework or platform | Best fit | A2A | MCP | Handoff or delegation | Deployment |
-|---|---|---|---|---|---|
-| Sim | Visual multi-agent orchestration, deployment, approvals, and broad model choice | [A2A integration](https://docs.sim.ai/integrations/a2a) | [Connect to MCP servers](https://docs.sim.ai/agents/mcp) and [expose workflows as MCP tools](https://docs.sim.ai/workflows/deployment/mcp) | Agents call reusable workflows as tools, with explicit workflow routing | [Sim Cloud or self-hosted](https://docs.sim.ai/platform/self-hosting) |
-| LangGraph | Stateful, code-first agent systems | [LangSmith Agent Server exposes an A2A endpoint](https://docs.langchain.com/langsmith/server-a2a) | [LangChain MCP adapter](https://docs.langchain.com/oss/python/langchain/mcp) | [Subagent and handoff patterns](https://docs.langchain.com/oss/python/langchain/multi-agent/handoffs) | [Self-managed framework](https://github.com/langchain-ai/langgraph) or [LangSmith Deployment](https://docs.langchain.com/langsmith/deployment) |
-| Microsoft Agent Framework | New Microsoft-oriented production agent systems | [A2A client and hosting support](https://learn.microsoft.com/en-us/agent-framework/journey/agent-to-agent) | [MCP server tools](https://learn.microsoft.com/en-us/agent-framework/agents/tools/local-mcp-tools) | [Built-in handoff orchestration](https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/handoff) | [Self-managed application with Microsoft integrations](https://learn.microsoft.com/en-us/agent-framework/overview/) |
-| Microsoft Semantic Kernel | SDK-level orchestration in established Microsoft applications | Application integration | Application integration | [Agent and process abstractions](https://github.com/microsoft/semantic-kernel) | [Self-managed application](https://github.com/microsoft/semantic-kernel) |
-| OpenAI Agents SDK | Compact applications centered on OpenAI models and tools | External integration | [MCP server connectivity](https://openai.github.io/openai-agents-python/mcp/) | [First-class handoffs](https://openai.github.io/openai-agents-python/handoffs/) | [Self-managed application](https://github.com/openai/openai-agents-python) |
-| CrewAI | Role-based multi-agent abstractions | [A2A client and server delegation](https://docs.crewai.com/en/learn/a2a-agent-delegation) | [MCP servers as tools](https://docs.crewai.com/en/mcp/overview) | [Tasks and delegation between crew members](https://docs.crewai.com/en/concepts/crews) | [Self-managed framework or CrewAI AMP](https://crewai.com/pricing) |
-| Microsoft AutoGen | Existing conversational-agent systems that need a migration plan; [Microsoft has archived AutoGen](https://github.com/microsoft/autogen) | No current recommendation for a new system | Existing extension support | Conversational patterns in existing systems | [Self-managed legacy application](https://github.com/microsoft/autogen) |
-| Google Agent Development Kit | Code-first agents around Google's ecosystem | [A2A modules and remote agents](https://github.com/google/adk-python/tree/main/src/google/adk/a2a) | [MCP toolset](https://google.github.io/adk-docs/api-reference/java/com/google/adk/utils/AdditionalAdkComponentProvider.html) | Coordinator, specialist, and transfer patterns | [Self-managed application](https://github.com/google/adk-python) |
-| n8n | Agent steps within conventional business automation | Application integration | [MCP client](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp) and [MCP server trigger](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-langchain.mcptrigger) | [A supervising agent can call specialist agents as tools](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolaiagent) | [n8n Cloud or self-hosted](https://docs.n8n.io/hosting/) |
+| Framework or platform | Product type | Best fit | Orchestration patterns | A2A and MCP | Production hosting | Tracing | Human approval | License | Model choice |
+|---|---|---|---|---|---|---|---|---|---|
+| [Sim](https://www.sim.ai) | Open-source AI workspace with visual orchestration | Mixed teams operating agent workflows with deterministic controls | Reusable workflows as tools, explicit routing, branches, and loops | [A2A integration](https://docs.sim.ai/integrations/a2a), [MCP connections](https://docs.sim.ai/agents/mcp), and [workflows exposed as MCP tools](https://docs.sim.ai/workflows/deployment/mcp) | [Sim Cloud or self-hosted](https://docs.sim.ai/platform/self-hosting) | [Run details and trace spans](https://docs.sim.ai/logs-debugging/logging) | [Human in the Loop pauses for form input](https://docs.sim.ai/workflows/blocks/human-in-the-loop), then a Condition routes the result | [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE); [`apps/sim/ee` uses the separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) | [Workspace BYOK on every Cloud plan](https://docs.sim.ai/platform/costs#bring-your-own-key-byok) and [local models on self-hosted deployments](https://docs.sim.ai/platform/self-hosting) |
+| [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) | Code framework and runtime | Engineering teams that need explicit graph state and routing | [Shared-state graphs, subgraphs, routing, and interrupts](https://docs.langchain.com/oss/python/langgraph/overview) | [A2A through LangSmith Agent Server](https://docs.langchain.com/langsmith/server-a2a) and [LangChain MCP adapter](https://docs.langchain.com/oss/python/langchain/mcp) | [Self-managed or LangSmith Deployment](https://docs.langchain.com/oss/python/langgraph/deploy) | [LangSmith tracing](https://docs.langchain.com/oss/python/langgraph/observability) | [Interrupts pause execution for external input](https://docs.langchain.com/oss/python/langgraph/interrupts) | [MIT](https://github.com/langchain-ai/langgraph/blob/main/LICENSE) | [Chat models with structured output and tool calling](https://docs.langchain.com/oss/python/langgraph/workflows-agents) |
+| [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/) | Code framework | New Microsoft-oriented production agent systems | [Graph workflows and handoff orchestration](https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/handoff) | [A2A client and hosting](https://learn.microsoft.com/en-us/agent-framework/journey/agent-to-agent) and [MCP server tools](https://learn.microsoft.com/en-us/agent-framework/agents/tools/local-mcp-tools) | [Self-managed application with Microsoft service integrations](https://learn.microsoft.com/en-us/agent-framework/overview/) | [Documented observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/) | [Application-defined review and workflow request-response patterns](https://learn.microsoft.com/en-us/agent-framework/migration-guide/from-autogen/) | [MIT](https://github.com/microsoft/agent-framework) | [Microsoft Foundry, Anthropic, Azure OpenAI, OpenAI, Ollama, and other integrations](https://learn.microsoft.com/en-us/agent-framework/overview/) |
+| [Microsoft Semantic Kernel](https://github.com/microsoft/semantic-kernel) | SDK | Established Microsoft applications that need SDK-level orchestration | [Agent, process, plugin, and model abstractions](https://github.com/microsoft/semantic-kernel) | [Application-defined integrations](https://github.com/microsoft/semantic-kernel) | [Self-managed application](https://github.com/microsoft/semantic-kernel) | [Depends on the application's observability stack](https://github.com/microsoft/semantic-kernel) | [Depends on the application's review flow](https://github.com/microsoft/semantic-kernel) | [MIT](https://github.com/microsoft/semantic-kernel/blob/main/LICENSE) | [Multiple model connectors through the SDK](https://github.com/microsoft/semantic-kernel) |
+| [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) | Code framework | Compact applications that need lightweight agent primitives | [Agents as tools, manager agents, and handoffs](https://openai.github.io/openai-agents-python/multi_agent/) | [MCP server connectivity](https://openai.github.io/openai-agents-python/mcp/) | [Self-managed application runtime](https://github.com/openai/openai-agents-python) | [Built-in tracing](https://openai.github.io/openai-agents-python/tracing/) | [Sensitive tool calls can pause for approval](https://openai.github.io/openai-agents-python/human_in_the_loop/) | [MIT](https://github.com/openai/openai-agents-python/blob/main/LICENSE) | [OpenAI models and compatible custom providers](https://openai.github.io/openai-agents-python/models/) |
+| [CrewAI](https://docs.crewai.com/en/introduction) | Code framework with a managed platform | Role-based agent teams and delegated tasks | [Crews, sequential or hierarchical processes, delegated tasks, and Flows](https://docs.crewai.com/en/concepts/crews) | [A2A delegation](https://docs.crewai.com/en/learn/a2a-agent-delegation) and [MCP servers as tools](https://docs.crewai.com/en/mcp/overview) | [Self-managed framework or CrewAI AMP](https://crewai.com/pricing) | [CrewAI AMP tracing](https://docs.crewai.com/edge/en/observability/tracing) | [Flow human feedback can pause and route execution](https://docs.crewai.com/edge/en/learn/human-feedback-in-flows) | [MIT core repository](https://github.com/crewAIInc/crewAI) | [Multiple providers through native integrations and LiteLLM](https://docs.crewai.com/edge/en/learn/llm-connections) |
+| [Microsoft AutoGen](https://github.com/microsoft/autogen) | Archived code framework | Existing systems during migration only | [Conversational teams, selector-based coordination, and nested agents](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/index.html) | [Existing application integrations](https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/index.html) | [Self-managed legacy application](https://github.com/microsoft/autogen) | [Existing logging and OpenTelemetry integrations](https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/index.html) | [Application-defined review patterns](https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/index.html) | [MIT for Python framework packages](https://github.com/microsoft/autogen/blob/HEAD/LICENSE-CODE) | [Existing model-client abstractions](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/index.html) |
+| [Google Agent Development Kit](https://github.com/google/adk-python) | Code framework | Google-aligned agent applications | [Coordinator, dispatcher, graph, sequential, parallel, and loop patterns](https://github.com/google/adk-docs/blob/main/docs/workflows/patterns.md) | [A2A modules and remote agents](https://github.com/google/adk-python/tree/main/src/google/adk/a2a) and [MCP tooling](https://google.github.io/adk-docs/api-reference/java/com/google/adk/utils/AdditionalAdkComponentProvider.html) | [Self-managed or deployed to Google Cloud services](https://docs.cloud.google.com/run/docs/ai/build-and-deploy-ai-agents/deploy-adk-agent) | [Logging, tracing, and metrics integrations](https://github.com/google/adk-docs/blob/main/docs/plugins/index.md) | [Tool confirmation can pause for human or system input](https://github.com/google/adk-docs/blob/main/docs/tools-custom/confirmation.md) | [Apache 2.0](https://github.com/google/adk-python/blob/main/LICENSE) | [Gemini and other integrations, including Ollama through LiteLLM](https://github.com/google/adk-docs/blob/main/docs/agents/models/ollama.md) |
+| [n8n](https://docs.n8n.io/advanced-ai/) | Source-available workflow platform | Integration-led automation with agent steps | [Root agents, AI Agent Tool nodes, nested specialist agents, and subworkflows](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolaiagent) | [MCP client](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp) and [MCP server trigger](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-langchain.mcptrigger) | [n8n Cloud or self-hosted](https://docs.n8n.io/hosting/) | [Execution history and run inspection](https://docs.n8n.io/build/understand-workflows/understand-executions) | [Human review can pause consequential tool calls](https://docs.n8n.io/build/integrate-ai/ai-examples/human-in-the-loop-for-tools) | [Sustainable Use License, with separately licensed enterprise code](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) | [Multiple providers through credentialed model integrations](https://docs.n8n.io/build/understand-workflows/create-and-edit-credentials) |
 
 ## How were the multi-agent frameworks evaluated for production use?
 
@@ -217,18 +223,18 @@ A visual workspace is not inherently better than an SDK; code-first frameworks f
 
 ## Which framework version should a production team evaluate?
 
-**Production teams should evaluate the latest stable release documented by each active project, record the exact package version, and pin it rather than relying on an unbounded latest tag.** The entries below are an October 2026 snapshot; AutoGen's final listed release is retained only for teams maintaining an existing system during migration.
+**Production teams should evaluate the latest stable release documented by each active project, record the exact package version, and pin it rather than relying on an unbounded latest tag.** The entries below are a December 2026 snapshot; AutoGen's final listed release is retained only for teams maintaining an existing system during migration.
 
 | Framework or platform | Current stable release and date |
 |---|---|
-| Sim | [v0.9.14, October 5, 2026](https://github.com/simstudioai/sim/releases/tag/v0.9.14) |
-| LangGraph | [langgraph 1.2.18, October 26, 2026](https://github.com/langchain-ai/langgraph/releases/tag/1.2.18) |
-| Microsoft Agent Framework | [.NET 1.23.0, October 1, 2026](https://github.com/microsoft/agent-framework/releases/tag/dotnet-1.23.0); [Python 1.24.0, October 30, 2026](https://github.com/microsoft/agent-framework/releases/tag/python-1.24.0) |
-| Microsoft Semantic Kernel | [.NET 1.80.1, September 3, 2026](https://github.com/microsoft/semantic-kernel/releases/tag/dotnet-1.80.1); [Python 1.45.0, October 6, 2026](https://github.com/microsoft/semantic-kernel/releases/tag/python-1.45.0) |
-| n8n | [2.42.3 stable, October 5, 2026](https://github.com/n8n-io/n8n/releases/tag/stable) |
-| Google Agent Development Kit | [Python 2.11.0, October 2, 2026](https://github.com/google/adk-python/releases/tag/v2.11.0); [JavaScript 2.2.0, September 30, 2026](https://github.com/google/adk-js/releases/tag/main-v2.2.0); Go [1.8.0, October 5, 2026](https://github.com/google/adk-go/releases/tag/v1.8.0) and [2.1.0, July 23, 2026](https://github.com/google/adk-go/releases/tag/v2.1.0) maintained release lines |
-| OpenAI Agents SDK | [Python 0.24.0, October 15, 2026](https://github.com/openai/openai-agents-python/releases); [JavaScript/TypeScript 0.19.0, October 5, 2026](https://github.com/openai/openai-agents-js/releases/tag/%40openai/agents%400.19.0) |
-| CrewAI | [1.15.23, September 28, 2026](https://github.com/crewAIInc/crewAI/releases/tag/1.15.23) |
+| Sim | [v0.9.71, November 30, 2026](https://github.com/simstudioai/sim/releases/tag/v0.9.71) |
+| LangGraph | [langgraph 1.2.25, December 1, 2026](https://github.com/langchain-ai/langgraph/releases/tag/1.2.25) |
+| Microsoft Agent Framework | [.NET 1.28.0, November 6, 2026](https://github.com/microsoft/agent-framework/releases/tag/dotnet-1.28.0); [Python 1.26.0, November 13, 2026](https://github.com/microsoft/agent-framework/releases/tag/python-1.26.0) |
+| Microsoft Semantic Kernel | [.NET 1.82.0, November 7, 2026](https://github.com/microsoft/semantic-kernel/releases/tag/dotnet-1.82.0); [Python 1.47.0, November 5, 2026](https://github.com/microsoft/semantic-kernel/releases/tag/python-1.47.0) |
+| n8n | [3.5.0, December 1, 2026](https://github.com/n8n-io/n8n/releases/tag/n8n%403.5.0) |
+| Google Agent Development Kit | [Python 2.15.1, November 25, 2026](https://github.com/google/adk-python/releases/tag/v2.15.1); [JavaScript 2.5.0, November 12, 2026](https://github.com/google/adk-js/releases/tag/main-v2.5.0); Go [1.10.0, November 19, 2026](https://github.com/google/adk-go/releases/tag/v1.10.0) and [2.9.0, December 1, 2026](https://github.com/google/adk-go/releases/tag/v2.9.0) maintained release lines |
+| OpenAI Agents SDK | [Python 0.26.1, November 30, 2026](https://github.com/openai/openai-agents-python/releases/tag/v0.26.1); [JavaScript/TypeScript 0.23.0, November 30, 2026](https://github.com/openai/openai-agents-js/releases/tag/%40openai/agents%400.23.0) |
+| CrewAI | [1.15.47, November 30, 2026](https://github.com/crewAIInc/crewAI/releases/tag/1.15.47) |
 | Microsoft AutoGen | [Python 0.7.5, September 30, 2025](https://github.com/microsoft/autogen/releases/tag/python-v0.7.5) |
 
 A production record should also capture the supported runtime, migration notes, security advisories, persistence compatibility, and whether state written by the pinned release can survive an upgrade.
@@ -245,13 +251,13 @@ A production record should also capture the supported runtime, migration notes, 
 
 ## 1. Sim
 
-### What is Sim best for?
+### Where does Sim fit?
 
 **Sim fits teams that want agent reasoning, deterministic controls, and deployment in one visual workspace.**
 
-### Best for
+### Fit
 
-**Best for:** Sim fits mixed technical and nontechnical teams that want agent reasoning, deterministic controls, and deployment in one visual multi-agent framework.
+**Fit:** Sim suits mixed technical and nontechnical teams that want agent reasoning, deterministic controls, and deployment in one visual multi-agent framework.
 
 [Sim](https://www.sim.ai) combines agent reasoning with deterministic branches, loops, policies, and approval gates in one inspectable visual graph. Teams can let an agent choose an action while keeping sensitive operations behind fixed conditions or human review, so probabilistic decisions and production safeguards remain visible in the same artifact.
 
@@ -264,7 +270,7 @@ That shared graph also makes agent handoffs, state changes, and business rules e
 - Sim combines agent reasoning and deterministic workflow steps in one visual graph.
 - Sim's core is licensed under [Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), an OSI-approved permissive open-source license, while [`apps/sim/ee` uses the separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
 - Features in `apps/sim/ee`, such as SSO, SCIM, access control, and audit logs, use a [separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), which is free for development, testing, and internal non-production use, requires an Enterprise subscription for production use, and does not permit modification or redistribution.
-- Sim documents [free open-source self-hosting](https://docs.sim.ai/platform/self-hosting) through `npx sim-setup`, Docker Compose, and Helm.
+- [Sim's Apache 2.0 core can be self-hosted](https://docs.sim.ai/platform/self-hosting) through `npx sim-setup`, Docker Compose, and Helm, while [`apps/sim/ee` remains governed by the separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
 - Sim supports [workspace BYOK on every Cloud plan and organization-level BYOK on Pro for Teams, Max for Teams, and Enterprise](https://docs.sim.ai/platform/costs#bring-your-own-key-byok), plus local connections through Ollama, vLLM, LM Studio, or LiteLLM on self-hosted deployments.
 - Sim gives technical and nontechnical stakeholders a shared representation of production logic.
 
@@ -278,7 +284,7 @@ That shared graph also makes agent handoffs, state changes, and business rules e
 
 ### Pricing
 
-**As of October 2026, [Sim pricing](https://www.sim.ai/pricing) starts at $0 and uses both per-user plan pricing and usage credits.**
+**As of December 2026, [Sim pricing](https://www.sim.ai/pricing) starts at $0 and uses both per-user plan pricing and usage credits.**
 
 - **Free:** $0 with 1,000 one-time credits.
 - **Pro:** $25 per user per month with 6,000 monthly credits and a 2,000-credit weekly refresh.
@@ -322,7 +328,7 @@ The open-source LangGraph framework uses the [MIT License](https://github.com/la
 
 ### Pricing
 
-**As of October 2026, [LangSmith pricing](https://www.langchain.com/pricing) starts at $0 for Developer and $39 per seat per month for Plus, with pay-as-you-go usage after included allowances.**
+**As of December 2026, [LangSmith pricing](https://www.langchain.com/pricing) starts at $0 for Developer and $39 per seat per month for Plus, with pay-as-you-go usage after included allowances.**
 
 - **[Developer](https://www.langchain.com/pricing):** $0 per seat per month for one seat, including 5,000 base traces per month before pay-as-you-go usage.
 - **[Plus](https://www.langchain.com/pricing):** $39 per seat per month, including 10,000 base traces per month before pay-as-you-go usage.
@@ -330,7 +336,7 @@ The open-source LangGraph framework uses the [MIT License](https://github.com/la
 - **[LangChain Compute Unit](https://www.langchain.com/pricing):** $1.50 per LCU.
 - **[LangSmith Usage Unit](https://www.langchain.com/pricing):** $1.00 per LSU.
 
-As of October 2026, [LangSmith Plus includes one free small serverless deployment](https://www.langchain.com/pricing), and additional deployment usage is metered. The [LangSmith deployment documentation](https://docs.langchain.com/langsmith/deployment) states that managed cloud deployment requires Plus or above. The MIT-licensed LangGraph framework itself carries no license fee.
+As of December 2026, [LangSmith Plus includes one free small serverless deployment](https://www.langchain.com/pricing), and additional deployment usage is metered. The [LangSmith deployment documentation](https://docs.langchain.com/langsmith/deployment) states that managed cloud deployment requires Plus or above. The MIT-licensed LangGraph framework itself carries no license fee.
 
 ## 3. OpenAI Agents SDK
 
@@ -366,7 +372,7 @@ The official project [supports Python](https://openai.github.io/openai-agents-py
 
 ### Pricing
 
-**As of October 2026, the [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) is distributed under the MIT License without a separate framework fee.** Model API usage and infrastructure costs are separate from the SDK. Teams should price the model providers, hosting, storage, tracing retention, and other services used by their implementation rather than treating the SDK itself as a hosted plan.
+**As of December 2026, the [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) is distributed under the MIT License without a separate framework fee.** Model API usage and infrastructure costs are separate from the SDK. Teams should price the model providers, hosting, storage, tracing retention, and other services used by their implementation rather than treating the SDK itself as a hosted plan.
 
 ## 4. CrewAI
 
@@ -402,12 +408,12 @@ CrewAI's open-source framework uses the [MIT License](https://github.com/crewAII
 
 ### Pricing
 
-**As of October 2026, [CrewAI pricing](https://crewai.com/pricing) offers a free Basic plan and custom Enterprise pricing.**
+**As of December 2026, [CrewAI pricing](https://crewai.com/pricing) offers a free Basic plan and custom Enterprise pricing.**
 
 - **[Basic](https://crewai.com/pricing):** Free, with 50 workflow executions per month, a visual editor, AI copilot, and GitHub integration.
 - **[Enterprise](https://crewai.com/pricing):** Custom pricing, with commercial deployment and enterprise controls.
 
-As of October 2026, [CrewAI does not publish a self-service mid-tier](https://crewai.com/pricing) on its official pricing page. The open-source MIT-licensed framework has no software license fee, while model usage, infrastructure, and any commercial platform agreement remain separate costs.
+As of December 2026, [CrewAI does not publish a self-service mid-tier](https://crewai.com/pricing) on its official pricing page. The open-source MIT-licensed framework has no software license fee, while model usage, infrastructure, and any commercial platform agreement remain separate costs.
 
 ## 5. Microsoft Agent Framework
 
@@ -443,7 +449,7 @@ The framework [supports Python, .NET, and Go development](https://learn.microsof
 
 ### Pricing
 
-**As of October 2026, [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) is distributed under the MIT License without a separate framework fee.** Model providers, Microsoft cloud services, infrastructure, and other dependencies are billed separately according to the services selected by the implementation. Teams should not treat the absence of a framework license fee as the absence of production operating costs.
+**As of December 2026, [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) is distributed under the MIT License without a separate framework fee.** Model providers, Microsoft cloud services, infrastructure, and other dependencies are billed separately according to the services selected by the implementation. Teams should not treat the absence of a framework license fee as the absence of production operating costs.
 
 ## 6. AutoGen
 
@@ -479,7 +485,7 @@ That status changes AutoGen's production fit. A team with a working AutoGen appl
 
 ### Pricing
 
-**As of October 2026, AutoGen's Python framework packages use the [MIT License](https://github.com/microsoft/autogen/blob/HEAD/LICENSE-CODE) without a separate framework fee.** The `autogen-agentchat` and `autogen-ext` package manifests for version 0.7.5 identify that code license directly. Model usage, deployment infrastructure, storage, and observability services remain separate operating costs.
+**As of December 2026, AutoGen's Python framework packages use the [MIT License](https://github.com/microsoft/autogen/blob/HEAD/LICENSE-CODE) without a separate framework fee.** The `autogen-agentchat` and `autogen-ext` package manifests for version 0.7.5 identify that code license directly. Model usage, deployment infrastructure, storage, and observability services remain separate operating costs.
 
 ## 7. n8n
 
@@ -516,10 +522,10 @@ n8n is [self-hostable](https://docs.n8n.io/hosting/), but its licensing must be 
 
 ### Pricing
 
-**As of October 2026, [n8n pricing](https://n8n.io/pricing/) starts at €20 per month when billed annually and is based on complete workflow executions.** Prices can localize by currency.
+**As of December 2026, [n8n pricing](https://n8n.io/pricing/) starts at €20 per month when billed annually and is based on complete workflow executions.** Prices can localize by currency.
 
-- **[Starter](https://n8n.io/pricing/):** €20 per month billed annually. The earlier $20 listing included 2,500 workflow executions per month; the October 2026 page instead presents current allowances on the pricing selector.
-- **[Pro](https://n8n.io/pricing/):** €50 per month billed annually. The earlier $50 listing included 10,000 workflow executions per month; the October 2026 page localizes pricing and allowances.
+- **[Starter](https://n8n.io/pricing/):** €20 per month billed annually. The earlier $20 listing included 2,500 workflow executions per month; the December 2026 page instead presents current allowances on the pricing selector.
+- **[Pro](https://n8n.io/pricing/):** €50 per month billed annually. The earlier $50 listing included 10,000 workflow executions per month; the December 2026 page localizes pricing and allowances.
 - **[Business](https://n8n.io/pricing/):** €667 per month billed annually, with 40,000 workflow executions per month; this plan is self-hosted. The plan was previously listed at $800 per month.
 - **[Enterprise](https://n8n.io/pricing/):** Custom pricing and custom limits, with hosted or self-hosted deployment.
 
@@ -593,11 +599,16 @@ The Apache 2.0 development kit has no separate framework fee. Model, hosting, an
 
 **Orchestrate multiple agents by giving each one a narrow responsibility, explicit inputs and outputs, and a controlled delegation path.** Start with one coordinator and only the specialists needed for distinct tools, context, permissions, or evaluation criteria.
 
-1. Define a bounded contract for each specialist, including its input, output, allowed tools, and return condition.
-2. Use workflow-as-tool calls for internal delegation, A2A for interoperable external agents, and MCP for standardized access to tools and data.
-3. Keep task state, decisions, intermediate results, and current ownership in explicit fields.
-4. Route retries, escalation, approval, and termination with deterministic conditions rather than free-form agent conversation.
-5. Trace every handoff and test malformed output, unavailable tools, timeouts, and repeated delegation.
+1. Let the coordinator receive the request and select the specialist responsible for the next bounded action.
+2. Call a specialist as a tool when the coordinator should retain ownership of the conversation and final response.
+3. Use a handoff when another specialist should own the next stage, its state, and its permitted actions.
+4. Keep task state, decisions, intermediate results, and current ownership in explicit fields.
+5. Route retries, validation, escalation, approval, and termination with deterministic conditions rather than another model call for every decision.
+6. Trace the selected agent, model calls, tools, outputs, approval result, and final side effects.
+
+For example, a support coordinator can call a billing specialist as a tool to retrieve an invoice while retaining ownership of the request. If the customer qualifies for a refund, the coordinator can transfer the task to a refund specialist that prepares the action, pauses for human input, and sends the submitted approval field to a downstream Condition for routing.
+
+Agent communication is one layer of this design. [AI Agent Communication: Can AI Agents Talk to Each Other?](https://www.sim.ai/library/can-ai-agents-talk-to-each-other-multi-agent-communication-explained) covers message exchange, [Best AI Agent Platforms That Support the A2A Protocol in 2026](https://www.sim.ai/library/best-ai-agent-platforms-a2a-protocol-2026) compares protocol support, and [AI Agent Orchestration Frameworks Explained](https://www.sim.ai/library/ai-agent-orchestration-frameworks-explained) covers broader control patterns.
 
 ## Best platform for agents that need to hand off tasks to other agents mid workflow
 
