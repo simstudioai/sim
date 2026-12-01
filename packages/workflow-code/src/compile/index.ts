@@ -36,10 +36,18 @@ import type {
 import { getOwn, setOwn } from '../records'
 import { childResultScope } from '../responds'
 import { SDK_MODULE } from '../sdk'
+import { holdsDetectedSecret, variableSecretFinding } from '../secrets'
 import { compileBlock } from './blocks'
 import { checkStorableLiterals, checkStorableText } from './characters'
 import { CommentCollector } from './comments'
-import { type CompileContext, rangeOf, recordSpan, type Scope, unsupported } from './context'
+import {
+  type CompileContext,
+  isStoredCall,
+  rangeOf,
+  recordSpan,
+  type Scope,
+  unsupported,
+} from './context'
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
 import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
@@ -239,7 +247,33 @@ function namesVariableKey(name: string, key: VarKey): boolean {
   return normalized === key || collisionSuffix(key, normalized)
 }
 
-function compileVariables(ctx: CompileContext, node: Node): void {
+/**
+ * A variable's `value: stored()`, which get prints for a value holding a credential: the value the
+ * stored workflow's variable `key` holds. With only the lock of the stored workflow
+ * (`storedUnread`) a variable the lock records cannot be read, so it is `null` unread, as an
+ * offline check needs nothing more. `undefined` after `E_STORED_VALUE_MISSING`.
+ */
+function storedVariableValue(
+  ctx: CompileContext,
+  key: VarKey,
+  node: Node
+): CanonicalVariable['value'] | undefined {
+  const unread = ctx.stored ? undefined : ctx.storedUnread
+  if (unread && Object.hasOwn(unread.variables, key)) return null
+  const stored = ctx.stored && getOwn(ctx.stored.variables, key)
+  if (stored) return stored.value
+  ctx.reporter.report(
+    'E_STORED_VALUE_MISSING',
+    ctx.stored || unread
+      ? `stored() keeps the value of variable ${key}, but the stored workflow has no such variable.`
+      : `stored() keeps the value of variable ${key}, but there is no stored workflow to keep it from.`,
+    rangeOf(ctx, node),
+    { hint: `Write the value of ${key}.` }
+  )
+  return undefined
+}
+
+function compileVariables(ctx: CompileContext, node: Node, scope: Scope): void {
   if (node.type !== 'ObjectExpression') {
     unsupported(
       ctx,
@@ -339,7 +373,16 @@ function compileVariables(ctx: CompileContext, node: Node): void {
         }
       } else if (field === 'value') {
         valueWritten = true
-        value = compileJsonLiteral(ctx, fieldProperty.value)
+        value = isStoredCall(scope, fieldProperty.value)
+          ? storedVariableValue(ctx, key, fieldProperty.value)
+          : compileJsonLiteral(ctx, fieldProperty.value)
+        // Written or kept stored, as for a param: a credential in a variable travels with every copy.
+        if (value !== undefined && holdsDetectedSecret(value)) {
+          const { message, hint } = variableSecretFinding(key)
+          ctx.reporter.report('W_LITERAL_SECRET', message, rangeOf(ctx, fieldProperty.value), {
+            hint,
+          })
+        }
       } else {
         unsupported(
           ctx,
@@ -410,7 +453,7 @@ function compileWorkflowCall(
               "Write description: '...'."
             )
         } else if (key === 'variables') {
-          compileVariables(ctx, property.value)
+          compileVariables(ctx, property.value, moduleScope)
         } else {
           ctx.reporter.report(
             'E_UNKNOWN_PARAM',

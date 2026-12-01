@@ -14,8 +14,10 @@ workflow.
 
 **Defaults.** An omitted param is the editor default canvas creation writes, so a block written
 with no params is stored as a canvas-created one. `null` as a whole param means stored-absent (no
-default fills it). The printer omits a value equal to the default and writes `null` for an active
-field that has a default but no stored value.
+default fills it). A value Sim mints when the block is created (`mintsFreshValue`: a webhook
+token) is kept when source leaves it out; `null` clears it, and on a new block creates it without
+one. The printer omits a value equal to the default and writes `null` for an active field that has
+a default but no stored value.
 
 ## File
 
@@ -39,7 +41,8 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - Variables: `variables: { <key>: { name?, type, value } }`. The property key is the variable key;
   `name` is written only when it differs, and must normalize to the key
   (`E_VARIABLE_NAME_MISMATCH`). `type` is `string | number | boolean | object | array | plain`;
-  `value` is plain JSON. Both are required. The stored key is the property key normalized
+  `value` is plain JSON, or `stored()` for a value holding a detected credential (see `stored()`).
+  Both are required. The stored key is the property key normalized
   (lowercased, spaces and dots removed), and `vars.<key as written>` resolves through it.
 - The body holds block declarations and wiring statements. No other statements, no helpers, no
   loops, no conditionals, no imports of your own.
@@ -84,9 +87,10 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 - A pinned param (`operation`, or a builder's `fixed` entry) is `E_FIXED_PARAM`; the compiler adds
   pinned values.
 - A param not visible under the block's values is `W_FIELD_NOT_APPLICABLE`, naming the value that
-  hides it: it never runs, so apply keeps the stored value (preserved state) and the written-back
-  source drops the line. A required field left
-  empty (or `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the field's is
+  hides it, as is a basic-only field (`mode: 'basic'`, no canonical pair) on a block with
+  `advancedMode`, which the serializer never sends: it never runs, so apply keeps the stored value
+  (preserved state) and the written-back source drops the line. A required field left empty (or
+  `todo()`) is `W_REQUIRED_MISSING`. A value whose JSON type differs from the field's is
   `W_VALUE_KIND`; it is never coerced.
 
 ### Pair mode
@@ -176,11 +180,15 @@ no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.
 
 ### `stored()`
 
-The printer writes `stored()` for literal text in a `password` field (a secret is never printed;
-`{{ENV}}` and references print as themselves), in params and tool params alike. It compiles to the
+The printer writes `stored()` for literal text in a `password` field and for a value holding a
+detected credential (`secrets.ts`; `{{ENV}}` and references print as themselves), in params, tool
+params and workflow variable values alike. A secret the detector does not recognize outside a
+password field prints as written. It compiles to the
 value `CompileInput.stored` (the stored workflow the file continues) holds for the same block key,
 type and param, a pair's members and mode included. A new block, another type or an empty field is
-`E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`.
+`E_STORED_VALUE_MISSING`; inside a value it is `E_UNSUPPORTED_SYNTAX`. A variable's
+`value: stored()` compiles to the stored workflow's variable of the same key, and is
+`E_STORED_VALUE_MISSING` when there is none.
 
 A tool's `stored()` takes the value of the stored tool it continues, matched by identity: the one
 stored tool of the same type and operation whose params agree with every param the source writes.
@@ -441,7 +449,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_UNKNOWN_BUILDER` | A builder path the catalog does not have, a bare builder-shaped call (`apii('Name', …)`) nothing binds, or a namespace the SDK lacks or the file did not import; `hint` names the builder a common other name stands for (`http.request` → `api`), then prefers a synonymous verb (`postMessage` → `sendMessage`), then the closest path, then the namespace's builders. |
 | `E_UNKNOWN_PARAM` | A param the block does not have; the hint has a did-you-mean, or for block meta written there (`retry`, `disabled`, `locked`, `errorPort`) the third argument that takes it. |
 | `E_FIXED_PARAM` | A param the builder already pins. |
-| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values; apply keeps the stored value and the written-back source drops it. |
+| `W_FIELD_NOT_APPLICABLE` | A param not visible under the block's values, or a basic-only field on a block with `advancedMode`; apply keeps the stored value and the written-back source drops it. |
 | `W_REQUIRED_MISSING` | A required field left empty, including `todo()`; not repeated for a field an `E_UNKNOWN_PARAM` did-you-mean names, or one written with a value that failed to compile. |
 | `W_UNKNOWN_OPTION` | A dropdown value none of its options names; `hint` lists them. |
 | `E_UNKNOWN_OPERATION` | An `operation` the block does not offer; `hint` lists them. A retired one the stored block holds is `W_UNKNOWN_OPTION`. |
@@ -452,7 +460,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `W_VALUE_KIND` | A value whose JSON type differs from the field's. |
 | `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and the executor forwards it unclamped. |
 | `W_TABLE_FILTER_SHAPE` | A literal table filter the runtime refuses: the legacy `$` operator grammar, or predicate and builder rows mixed. |
-| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. For a literal token in a credential field, the hint says `credential('<key>')`. |
+| `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. |
 | `W_SUBFLOW_COUNT` | A loop or parallel count, or a parallel batch size, the runtime replaces or clamps. |
 | `W_UNKNOWN_OUTPUT_PATH` | A ref path the block's outputs do not have; the hint has a did-you-mean or lists the outputs. |
 | `W_OUTPUT_PATH_UNDECLARED` | A path the block does not declare that the run still accepts: an undeclared `inputFormat` input, or `x.error` with no error edge. Never refused. |

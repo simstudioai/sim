@@ -26,7 +26,12 @@ import {
   SUBFLOW_DATA_KEYS,
 } from '../canonicalize/subflows'
 import { REFERENCE_CANDIDATE } from '../canonicalize/values'
-import { canonicalActivityInputs, isInactive, withStoredValue } from '../catalog/activity'
+import {
+  basicOnlyHidden,
+  canonicalActivityInputs,
+  isInactive,
+  withStoredValue,
+} from '../catalog/activity'
 import { editorDefaults, mintsFreshValue } from '../catalog/defaults'
 import {
   builderPins,
@@ -432,9 +437,10 @@ function parseCodeFile(
   if (ctx.codeFiles.bytes > limits.maxTotalBytes) {
     // Reported once, on the file that crosses the cap; each file after it is skipped silently.
     if (before > limits.maxTotalBytes) return null
+    const total = before + utf8ByteLength(text)
     ctx.reporter.report(
       'E_LIMIT_EXCEEDED',
-      `The workflow and its code files total more than ${limits.maxTotalBytes} bytes.`,
+      `The workflow and its code files total ${total} bytes with ${path}; the limit is ${limits.maxTotalBytes}.`,
       at,
       { hint: 'Share one code file between blocks, or shorten the code.', blockKey: decl.key }
     )
@@ -797,18 +803,26 @@ function pairMode(field: Extract<CatalogField, { kind: 'pair' }>, value: Compile
   return derivedMember?.type === 'code' && otherMember.type !== 'code' ? other : derived
 }
 
+/** What `keepStored` reads of a member: its id, and the traits that decide `W_LITERAL_SECRET`. */
+type StoredMember = Pick<
+  CatalogSubBlock,
+  'id' | 'password' | 'hidden' | 'readOnly' | 'valueDefault'
+>
+
 /**
  * `stored()`: the param keeps what the stored block holds (`CompileInput.stored`), a pair its
  * members and mode, without the value ever appearing in source. Only a block the stored workflow
  * already has under this key and type, holding a value for the param, can keep one. Under
  * `CompileInput.storedUnread` a block the lock binds may be such a block, which only the server
- * can tell, so its param is left out unread (neither refused nor defaulted, nor required).
+ * can tell, so its param is left out unread (neither refused nor defaulted, nor required). A kept
+ * value creation minted (`mintsFreshValue`: a webhook token) is no `W_LITERAL_SECRET`: Sim wrote
+ * it, not the source.
  */
 function keepStored(
   ctx: CompileContext,
   state: Pick<BlockState, 'decl' | 'params' | 'modes' | 'unset'> &
     Partial<Pick<BlockState, 'explained'>>,
-  members: ReadonlyArray<{ id: SubBlockId; password?: boolean }>,
+  members: ReadonlyArray<StoredMember>,
   property: ObjectProperty,
   field: CatalogField | null
 ): void {
@@ -841,7 +855,7 @@ function keepStored(
     const param = getOwn(stored.params, member.id)
     if (param) setOwn(params, member.id, param)
     else state.unset.add(member.id)
-    if (param?.kind === 'value' && holdsSecret(member, param.value)) {
+    if (param?.kind === 'value' && !mintsFreshValue(member) && holdsSecret(member, param.value)) {
       reportLiteralSecret(ctx, decl.key, { property, param: name }, member)
     }
   }
@@ -1717,7 +1731,18 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
   for (const entry of state.written) {
     const sub = declarationFor(index, entry.target, lookup)
     if (!sub) continue
-    if (!isVisible(sub, values)) {
+    if (basicOnlyHidden(sub, state.meta.advancedMode)) {
+      ctx.reporter.report(
+        'W_FIELD_NOT_APPLICABLE',
+        notApplicableMessage(entry.param, 'basic mode only, and the block sets advancedMode'),
+        rangeOf(ctx, entry.property),
+        {
+          hint: `Remove ${entry.param}, or drop advancedMode so it runs.`,
+          blockKey: decl.key,
+          param: entry.param,
+        }
+      )
+    } else if (!isVisible(sub, values)) {
       ctx.reporter.report(
         'W_FIELD_NOT_APPLICABLE',
         notApplicableMessage(entry.param, hiddenReason(sub, values)),
@@ -1764,7 +1789,8 @@ function checkFields(ctx: CompileContext, index: FieldIndex, state: BlockState):
       )
     }
   }
-  for (const field of missingRequiredFields(index, values, (id) => Object.hasOwn(params, id))) {
+  const isWritten = (id: SubBlockId) => Object.hasOwn(params, id)
+  for (const field of missingRequiredFields(index, values, isWritten, state.meta.advancedMode)) {
     if (state.explained.has(field.name)) continue
     const todo = state.todos.get(field.name)
     ctx.reporter.report(

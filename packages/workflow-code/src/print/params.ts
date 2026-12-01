@@ -6,13 +6,14 @@
 import { compareStrings } from '@sim/utils/string'
 import {
   type ActivityInputs,
+  basicOnlyHidden,
   canonicalActivityInputs,
   executableInactiveParams,
   isInactive,
   withStoredValue,
 } from '../catalog/activity'
 import { recordLookup } from '../catalog/conditions'
-import { type EditorDefault, editorDefaults } from '../catalog/defaults'
+import { type EditorDefault, editorDefaults, mintsFreshValue } from '../catalog/defaults'
 import {
   buildFieldIndex,
   declarationFor,
@@ -138,6 +139,8 @@ function printParamValue(
   if (!param) return null
   if (param.kind === 'tools') return printTools(ctx, block, param.tools)
   if (holdsSecret(sb, param.value)) {
+    // A value creation minted (a webhook token) stays out of the file, but source never wrote it.
+    if (sb && mintsFreshValue(sb)) return ctx.values.call('stored', [])
     return storedSecret(ctx, block, sb?.id ?? id, sb?.password === true)
   }
   if (
@@ -456,6 +459,7 @@ export function responseFormParams(
  * A field that prints `todo()` when it holds no stored value: one the builder's type requires
  * (`requiredForBuilder`) or requires in the variant the block's values select
  * (`requiredForValues`), or a required, always-shown field with no condition, default or not.
+ * Never a basic-only field of a block in advanced mode (`basicOnlyHidden`), which no value runs.
  */
 function needsTodo(
   block: CanonicalBlock,
@@ -465,6 +469,7 @@ function needsTodo(
   pinned: Readonly<Record<string, unknown>>,
   values: Readonly<Record<string, unknown>>
 ): boolean {
+  if (basicOnlyHidden(sb, block.advancedMode)) return false
   if (requiredForBuilder(declarations, pinned)) return true
   if (requiredForValues(declared, declarations, values)) return true
   if (sb.required !== true || sb.condition !== undefined || sb.hidden || sb.readOnly) return false
