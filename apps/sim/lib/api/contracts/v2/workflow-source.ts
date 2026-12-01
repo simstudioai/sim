@@ -369,6 +369,8 @@ const createWorkflowFromSourceBodySchema = z
   })
   .strict()
 
+const createWorkflowFromSourceResponseSchema = v2DataResponse(applyWorkflowSourceDataSchema)
+
 /**
  * `POST /api/v2/workspaces/{workspaceId}/workflows/source`: create a workflow from TypeScript
  * source, through the same checks as an apply.
@@ -382,6 +384,11 @@ export const v2CreateWorkflowFromSourceContract = defineRouteContract({
   response: {
     mode: 'json',
     status: [200, 201],
-    schema: v2DataResponse(applyWorkflowSourceDataSchema),
+    schema: createWorkflowFromSourceResponseSchema,
+    // One shape for both: a dry run (200) and a create (201) are documented with their own examples.
+    statusSchemas: {
+      200: createWorkflowFromSourceResponseSchema,
+      201: createWorkflowFromSourceResponseSchema,
+    },
   },
 })

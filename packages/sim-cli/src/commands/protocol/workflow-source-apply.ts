@@ -621,10 +621,14 @@ async function deployStep(
   }
 }
 
+/** The server's refusal of a deploy whose draft changed since the write it is pinned to. */
+const DRAFT_CHANGED = /draft changed since it was applied/
+
 /**
- * A failed deploy after a saved write, saying the write itself stands and how to deploy it. A 409
- * means the draft changed after the write, so the deploy pinned to it can never succeed: the next
- * step reads the change instead.
+ * A failed deploy after a saved write, saying the write itself stands and how to deploy it. A
+ * deploy refused because the draft changed after the write ({@link DRAFT_CHANGED}) can never
+ * succeed pinned to it, so the next step reads the change instead; any other failure, another
+ * 409 included, names the pinned deploy.
  */
 function deployFailure(
   error: unknown,
@@ -633,7 +637,7 @@ function deployFailure(
 ): unknown {
   if (!(error instanceof SimApiError)) return error
   const next =
-    error.status === 409
+    error.status === 409 && DRAFT_CHANGED.test(error.message)
       ? `Run \`sim workflows source status --dir ${shellWord(options.dir)}\` to see what changed, or \`sim workflows source get ${options.workflowId} --dir <fresh dir>\` to read the draft as it is now, then apply and deploy again.`
       : `Fix that, then run \`${deployCommand}\`.`
   return new SimApiError(

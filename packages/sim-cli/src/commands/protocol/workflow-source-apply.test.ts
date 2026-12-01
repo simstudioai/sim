@@ -1821,6 +1821,24 @@ describe('sim workflows source apply', () => {
       expect(message).not.toContain('--expected-draft-fingerprint')
     })
 
+    it('keeps the pinned deploy for a conflict other than a changed draft', async () => {
+      setTerminal(false)
+      request.mockImplementation(async (path: string) => {
+        if (path === DEPLOY_PATH) {
+          throw new SimApiError('Webhook path /hooks/orders is already in use.', 409, 'CONFLICT')
+        }
+        return outcome()
+      })
+
+      const error = await apply(WORKFLOW_ID, '--dir', dir, '--yes', '--deploy').catch(
+        (caught: unknown) => caught
+      )
+
+      expect((error as Error).message).toContain(
+        `Fix that, then run \`sim workflows deploy ${WORKFLOW_ID} --expected-draft-fingerprint sf1:b\``
+      )
+    })
+
     it('says the apply was saved when the deploy after it fails', async () => {
       setTerminal(false)
       request.mockImplementation(async (path: string) => {

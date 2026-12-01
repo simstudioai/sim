@@ -2479,6 +2479,22 @@ describe('workspaces source apply', () => {
       })
     })
 
+    it('reports a run still rate limited as one to retry after a wait, not a --run input to fix', async () => {
+      serveApplies()
+      contextMockFns.mockRequestRaw.mockRejectedValue(
+        new SimApiError('API rate limit exceeded.', 429, 'RATE_LIMITED', undefined, 9)
+      )
+
+      await expect(apply('--yes', '--run', 'ingest={}')).rejects.toThrow(
+        /but the test run of ingest failed: the server rate limited it before it started \(HTTP 429\)\. deployments\/ was not applied\. Wait a minute, then run `sim workspaces source apply --dir .* --run 'ingest=\{\}' --yes`\.$/
+      )
+      const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+      expect(printed).toMatchObject({
+        runs: [{ workflow: 'ingest', status: 'failed', rateLimited: true }],
+        next: { reason: 'runs the tests again once the rate limit allows' },
+      })
+    })
+
     it("prints no workflow finding of the deployments write, which the apply's result drops too", async () => {
       contextMockState.output = 'table'
       const finding = (message: string) => ({

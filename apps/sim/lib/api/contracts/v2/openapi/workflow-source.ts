@@ -44,6 +44,82 @@ const WORKFLOW_SOURCE_EXAMPLE = {
   diagnostics: [],
 }
 
+const createdFromSourceResponse = documentedSchema(
+  v2CreateWorkflowFromSourceContract.response.schema,
+  'CreateWorkflowFromSourceResponse',
+  'Create workflow from source response',
+  'The created workflow, with the source re-printed from what was saved.',
+  [
+    {
+      data: {
+        workflowId: WORKFLOW_SOURCE_EXAMPLE.workflowId,
+        workspaceId: WORKFLOW_SOURCE_EXAMPLE.workspaceId,
+        dry: false,
+        dryRun: false,
+        applied: true,
+        wroteSourceMeta: true,
+        diff: {
+          noop: false,
+          blocks: {
+            added: [{ id: BLOCK_ID, key: 'start', type: 'start_trigger' }],
+            removed: [],
+            renamed: [],
+            modified: [],
+          },
+          edges: { added: 0, removed: 0 },
+          variables: { added: [], removed: [], renamed: [], modified: [] },
+        },
+        diagnostics: [],
+        files: WORKFLOW_SOURCE_EXAMPLE.files,
+        lock: WORKFLOW_SOURCE_EXAMPLE.lock,
+        base: WORKFLOW_SOURCE_EXAMPLE.base,
+        mintedIds: { start: BLOCK_ID },
+        notes: [],
+        deployedVersion: null,
+        needsRedeployment: false,
+      },
+    },
+  ]
+)
+
+const createFromSourceDryRunResponse = documentedSchema(
+  v2CreateWorkflowFromSourceContract.response.schema,
+  'CreateWorkflowFromSourceDryRunResponse',
+  'Create workflow from source dry run response',
+  'What a create would store, and every finding; nothing was created.',
+  [
+    {
+      data: {
+        workflowId: WORKFLOW_SOURCE_EXAMPLE.workflowId,
+        workspaceId: WORKFLOW_SOURCE_EXAMPLE.workspaceId,
+        dry: true,
+        dryRun: true,
+        applied: false,
+        wroteSourceMeta: false,
+        diff: {
+          noop: false,
+          blocks: {
+            added: [{ id: BLOCK_ID, key: 'start', type: 'start_trigger' }],
+            removed: [],
+            renamed: [],
+            modified: [],
+          },
+          edges: { added: 0, removed: 0 },
+          variables: { added: [], removed: [], renamed: [], modified: [] },
+        },
+        diagnostics: [],
+        files: WORKFLOW_SOURCE_EXAMPLE.files,
+        lock: WORKFLOW_SOURCE_EXAMPLE.lock,
+        base: WORKFLOW_SOURCE_EXAMPLE.base,
+        mintedIds: {},
+        notes: [],
+        deployedVersion: null,
+        needsRedeployment: false,
+      },
+    },
+  ]
+)
+
 export const workflowSourceOpenApiRoutes = [
   defineOpenApiRoute(
     v2GetWorkflowSourceContract,
@@ -244,43 +320,8 @@ export const workflowSourceOpenApiRoutes = [
         'Source files and where to create the workflow.',
         [{ files: WORKFLOW_SOURCE_EXAMPLE.files, folderPath: '/Operations' }]
       ),
-      response: documentedSchema(
-        v2CreateWorkflowFromSourceContract.response.schema,
-        'CreateWorkflowFromSourceResponse',
-        'Create workflow from source response',
-        'The outcome, with the source re-printed from the saved workflow.',
-        [
-          {
-            data: {
-              workflowId: WORKFLOW_SOURCE_EXAMPLE.workflowId,
-              workspaceId: WORKFLOW_SOURCE_EXAMPLE.workspaceId,
-              dry: false,
-              dryRun: false,
-              applied: true,
-              wroteSourceMeta: true,
-              diff: {
-                noop: false,
-                blocks: {
-                  added: [{ id: BLOCK_ID, key: 'start', type: 'start_trigger' }],
-                  removed: [],
-                  renamed: [],
-                  modified: [],
-                },
-                edges: { added: 0, removed: 0 },
-                variables: { added: [], removed: [], renamed: [], modified: [] },
-              },
-              diagnostics: [],
-              files: WORKFLOW_SOURCE_EXAMPLE.files,
-              lock: WORKFLOW_SOURCE_EXAMPLE.lock,
-              base: WORKFLOW_SOURCE_EXAMPLE.base,
-              mintedIds: { start: BLOCK_ID },
-              notes: [],
-              deployedVersion: null,
-              needsRedeployment: false,
-            },
-          },
-        ]
-      ),
+      response: createdFromSourceResponse,
+      responses: { 200: createFromSourceDryRunResponse, 201: createdFromSourceResponse },
     }
   ),
 ]

@@ -1068,20 +1068,24 @@ export function attachWorkspaceSourceApply(source: Command): void {
           await afterWrite(() => testRuns(client, options.dir, workspaceId, data, runs, tested))
           const failedRuns = tested.filter((run) => run.status !== 'completed')
           if (failedRuns.length > 0) {
-            // A run the server refused before it started has no id: its fix is the --run input.
-            const refused = failedRuns.some((run) => run.runId === null)
+            // A run the server refused before it started has no id: its fix is the --run input,
+            // unless it was only rate limited, which waiting fixes.
+            const rateLimited = failedRuns.every((run) => run.rateLimited)
+            const refused = failedRuns.some((run) => run.runId === null && !run.rateLimited)
             const next = {
               command: `${applyCommand(options, sim)} --yes`,
-              reason: refused
-                ? 'applies again and tests it with your fixed --run input'
-                : 'applies your fix and tests it again',
+              reason: rateLimited
+                ? 'runs the tests again once the rate limit allows'
+                : refused
+                  ? 'applies again and tests it with your fixed --run input'
+                  : 'applies your fix and tests it again',
             }
             await finish(data, next)
             const why = failedRuns
               .map((run) => `the test run of ${run.workflow} ${String(run.status)}: ${run.error}`)
               .join('; ')
             throw new SimApiError(
-              `The apply was written into ${options.dir}, but ${why}.${gated ? ' deployments/ was not applied.' : ''} Fix the ${refused ? 'source or the refused --run input' : 'source'}, then run \`${next.command}\`.`,
+              `The apply was written into ${options.dir}, but ${why}.${gated ? ' deployments/ was not applied.' : ''} ${rateLimited ? 'Wait a minute' : `Fix the ${refused ? 'source or the refused --run input' : 'source'}`}, then run \`${next.command}\`.`,
               0
             )
           }
@@ -1300,6 +1304,8 @@ function mergedApply(first: ApplyData, deployed: ApplyData): ApplyData {
 interface WorkflowTestRun extends TestRun {
   workflow: string
   workflowId: string
+  /** Still rate limited after the client's resends, so it never started. */
+  rateLimited?: true
 }
 
 /** The test runs as one display line: `ingest completed; score failed: …`. */
@@ -1353,6 +1359,7 @@ async function testRuns(
       workflowId,
       ...test.run,
       ...(test.failure !== undefined ? { error: test.failure } : {}),
+      ...(test.rateLimited ? { rateLimited: true as const } : {}),
     })
   }
 }
