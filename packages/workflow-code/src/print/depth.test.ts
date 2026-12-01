@@ -18,12 +18,12 @@ const IMPORTS =
   "import { agent, api, condition, customTool, fn, js, loop, mcp, parallel, raw, t, trigger, workflow } from '@sim/workflow-sdk'"
 
 function compiled(body: string): CanonicalWorkflow {
-  const text = `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Depth', { variables: { n: { type: 'number', value: 1 } } }, ({ vars }) => {\n${body}\n})\n`
+  const text = `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Depth', { variables: { n: { type: 'number', value: 1 } } }, ({ vars }) => {\n${body}\n})\n`
   const result = compileWorkflow({
     entry: { path: 'workflow.ts', text },
     files: new Map(),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
   })
   expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
   if (!result.workflow) throw new Error('expected a workflow')

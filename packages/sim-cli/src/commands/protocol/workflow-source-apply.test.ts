@@ -61,7 +61,7 @@ const BASE = {
   catalogHash: 'h',
 }
 const LOCK = { version: 1, blocks: {}, variables: {} }
-const ENTRY = "// @sim-sdk 1\nexport default workflow('W', () => {})\n"
+const ENTRY = "// @sim-sdk 2\nexport default workflow('W', () => {})\n"
 
 function outcome(overrides: { dry?: boolean; diagnostics?: unknown[]; notes?: string[] } = {}) {
   const dry = overrides.dry ?? false
@@ -2090,7 +2090,7 @@ describe('the code files an apply sends', () => {
   /** An entry file that imports `codeFile` (as `alias` when given) and declares `body`. */
   function entryWith(body: string, alias?: string): string {
     const specifier = alias ? `codeFile as ${alias}` : 'codeFile'
-    return `// @sim-sdk 1\nimport { ${specifier}, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('W', () => {})\n${body}`
+    return `// @sim-sdk 2\nimport { ${specifier}, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('W', () => {})\n${body}`
   }
 
   async function applyEntry(entry: string): Promise<void> {

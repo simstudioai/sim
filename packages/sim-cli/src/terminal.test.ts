@@ -142,7 +142,7 @@ describe('a refused source write in JSON output', () => {
     mkdirSync(join(dir, '.sim'))
     writeFileSync(
       join(dir, 'workflow.ts'),
-      "// @sim-sdk 1\nexport default workflow('W', () => {})\n"
+      "// @sim-sdk 2\nexport default workflow('W', () => {})\n"
     )
     writeFileSync(
       join(dir, '.sim/lock.json'),

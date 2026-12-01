@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 // credentials.ts: the saved credentials workflows use as credential('<key>'), by provider only.

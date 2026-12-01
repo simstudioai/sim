@@ -22,7 +22,7 @@ import {
 const DECLARATION_CODES = [
   /** A Babel parse error, re-coded. */
   'E_DECL_SYNTAX',
-  /** The first line is not `// @sim-sdk 1`. */
+  /** The first line is not `// @sim-sdk 2`. */
   'E_DECL_HEADER',
   /** An import from anything but `@sim/workflow-sdk/workspace`, or a non-named import. */
   'E_DECL_IMPORT',

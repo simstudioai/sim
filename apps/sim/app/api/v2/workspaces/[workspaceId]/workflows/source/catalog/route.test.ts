@@ -39,7 +39,7 @@ const auth = {
 const catalog = {
   catalogVersion: 1 as const,
   hash: HASH,
-  sdkMajor: 1,
+  sdkMajor: 2,
   blocks: {
     slack_v2: {
       type: 'slack_v2',

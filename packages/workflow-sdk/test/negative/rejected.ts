@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 // Each `@ts-expect-error` must see an error, or the type-check fails with "unused directive".
 
 import type { Ref } from '@sim/workflow-sdk'

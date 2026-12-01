@@ -42,6 +42,7 @@ import { generateId } from '@sim/utils/id'
 import { isRecordLike, omit } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { SOURCE_LIMITS } from '@sim/workflow-code/limits'
+import { SDK_MAJOR } from '@sim/workflow-code/sdk'
 import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import { CONTAINER_DIMENSIONS } from '@sim/workflow-renderer/dimensions'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
@@ -329,7 +330,7 @@ check('create → apply the files it wrote is a no-op for a forEach loop', async
         workspaceId,
         name: `Source create ${generateId()}`,
         files: {
-          'workflow.ts': `// @sim-sdk 1
+          'workflow.ts': `// @sim-sdk 2
 import { fn, loop, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Each item', {}, () => {
@@ -389,7 +390,7 @@ check(
           workspaceId,
           name: `Source create ${generateId()}`,
           files: {
-            'workflow.ts': `// @sim-sdk 1
+            'workflow.ts': `// @sim-sdk 2
 import { agent, raw, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Table tools ${generateId().slice(0, 8)}', {}, () => {
@@ -429,7 +430,7 @@ check('create keeps the function file name the source wrote', async () => {
         workspaceId,
         name: `Source create ${generateId()}`,
         files: {
-          'workflow.ts': `// @sim-sdk 1
+          'workflow.ts': `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Normalize', {}, () => {
@@ -464,7 +465,7 @@ check('a create warns on an env name the workspace and the caller do not hold', 
         name: `Source create ${generateId()}`,
         dryRun: true,
         files: {
-          'workflow.ts': `// @sim-sdk 1
+          'workflow.ts': `// @sim-sdk 2
 import { env, response, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Env', {}, () => {
@@ -486,7 +487,7 @@ export default workflow('Env', {}, () => {
 check(
   'a literal secret in a password field warns on create, get and a dry run, never printed',
   async () => {
-    const agentSource = (apiKey: string) => `// @sim-sdk 1
+    const agentSource = (apiKey: string) => `// @sim-sdk 2
 import { agent, env, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Secret', {}, () => {
@@ -626,6 +627,31 @@ check('a refusal on a legacy ~n key block points at that block, not its namesake
   expect(framed).toContain("'score1~2'")
   expect(framed).not.toContain("'Score 1'")
 })
+
+check(
+  'refuses a file printed for SDK 1 instead of storing its js template code with doubled backslashes',
+  async () => {
+    const seeded = await seedWorkflow()
+    const source = await getSource(seeded.workflowId)
+    const before = await snapshot(seeded.workflowId)
+    const current = `// @sim-sdk ${SDK_MAJOR}\n`
+    expect(source.files['workflow.ts'].startsWith(current)).toBe(true)
+    const edited = edit(source.files, SCORE_CODE, String.raw`return s.split('\\n')`)
+    const printedBefore = {
+      ...edited,
+      'workflow.ts': `// @sim-sdk 1\n${edited['workflow.ts'].slice(current.length)}`,
+    }
+
+    const error = await expectRejected(apply(source, printedBefore), 'E_SDK_MAJOR')
+
+    expect(error.diagnostics.find((d) => d.code === 'E_SDK_MAJOR')?.hint).toContain(
+      'sim workflows source get'
+    )
+    const after = await snapshot(seeded.workflowId)
+    expect(after.state?.blocks[seeded.scoreId]?.subBlocks.code?.value).toBe(SCORE_CODE)
+    expect(after.updatedAt).toBe(before.updatedAt)
+  }
+)
 
 check('a one-field edit changes exactly that stored field and keeps every id', async () => {
   const seeded = await seedWorkflow()
@@ -1945,7 +1971,7 @@ describe('source apply edge cases', () => {
           input: {
             workspaceId,
             files: {
-              'workflow.ts': `// @sim-sdk 1
+              'workflow.ts': `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('', {}, () => {
@@ -2121,7 +2147,7 @@ export default workflow('', {}, () => {
           name: taken,
           dryRun: true,
           files: {
-            'workflow.ts': `// @sim-sdk 1
+            'workflow.ts': `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Fresh', {}, () => {
@@ -2797,7 +2823,7 @@ describe('renames in source', () => {
       source,
       {
         'workflow.ts': [
-          '// @sim-sdk 1',
+          '// @sim-sdk 2',
           "import { codeFile, fn, response, trigger, workflow } from '@sim/workflow-sdk'",
           '',
           `export default workflow('Untyped reply ${seeded.workflowId}', {}, () => {`,
@@ -2827,7 +2853,7 @@ describe('renames in source', () => {
         source,
         {
           'workflow.ts': [
-            '// @sim-sdk 1',
+            '// @sim-sdk 2',
             "import { api, response, trigger, workflow } from '@sim/workflow-sdk'",
             '',
             `export default workflow('Output typo ${seeded.workflowId}', {}, () => {`,
@@ -3312,7 +3338,7 @@ describe('renames in source', () => {
 })
 
 describe('iteration references outside their container', () => {
-  const LOOP_SOURCE = `// @sim-sdk 1
+  const LOOP_SOURCE = `// @sim-sdk 2
 import { fn, js, loop, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Each item', {}, () => {

@@ -52,7 +52,7 @@ function parse(text: Record<string, string>) {
   return toolCodec.parse('lookup', text, [])
 }
 
-const DECLARATION = `// @sim-sdk 1
+const DECLARATION = `// @sim-sdk 2
 import { codeFile, defineTool } from '@sim/workflow-sdk/workspace'
 
 export default defineTool({

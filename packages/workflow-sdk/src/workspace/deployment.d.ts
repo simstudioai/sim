@@ -3,7 +3,7 @@
  * `workflows/<workflow key>/`, so its schedule, webhook, API and chat triggers run.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { defineDeployment, env } from '@sim/workflow-sdk/workspace'
  *
  * export default defineDeployment({

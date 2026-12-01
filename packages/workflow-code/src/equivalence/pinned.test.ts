@@ -30,7 +30,7 @@ function block(
 const CATALOG: BlockCatalog = {
   catalogVersion: 1,
   hash: 'pinned',
-  sdkMajor: 1,
+  sdkMajor: 2,
   builders: {},
   triggers: {},
   blocks: {

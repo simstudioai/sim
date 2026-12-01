@@ -100,7 +100,7 @@ function mcpFixture(): Server {
 }
 
 function serverFile(body: string): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { defineMcpServer } from '@sim/workflow-sdk/workspace'
 
 export default defineMcpServer(${body})
@@ -115,7 +115,7 @@ const github = () =>
 }`)
 
 function triage(tool: string, server = 'github'): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { agent, mcp, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Triage', {}, () => {

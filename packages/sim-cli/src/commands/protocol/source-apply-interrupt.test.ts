@@ -16,7 +16,7 @@ const BASE = {
   catalogHash: 'h',
 }
 const LOCK = { version: 1, blocks: {}, variables: {} }
-const ENTRY = "// @sim-sdk 1\nexport default workflow('W', () => {})\n"
+const ENTRY = "// @sim-sdk 2\nexport default workflow('W', () => {})\n"
 /** How long the server holds the committing request before it answers. */
 const COMMIT_DELAY_MS = 1_500
 

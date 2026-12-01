@@ -64,7 +64,7 @@ const runner = sourceRunner(['workflow', 'deployment'], owner)
 const WORKFLOW = 'workflows/nightly/workflow.ts'
 const DEPLOYMENT = 'deployments/nightly.ts'
 
-const NIGHTLY = `// @sim-sdk 1
+const NIGHTLY = `// @sim-sdk 2
 import { agent, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Nightly', {}, () => {
@@ -94,7 +94,7 @@ const RETYPED = NIGHTLY.replace(
 )
 
 function deployment(body: string, imports = 'defineDeployment'): string {
-  return `// @sim-sdk 1\nimport { ${imports} } from '@sim/workflow-sdk/workspace'\n\nexport default defineDeployment(${body})\n`
+  return `// @sim-sdk 2\nimport { ${imports} } from '@sim/workflow-sdk/workspace'\n\nexport default defineDeployment(${body})\n`
 }
 
 const DRAFT = deployment("{ live: 'draft' }")
@@ -128,7 +128,7 @@ function renamedAnswer(files: Files): Files {
   }
 }
 
-const LEADS_TABLE = `// @sim-sdk 1
+const LEADS_TABLE = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -139,7 +139,7 @@ export default defineTable({
 })
 `
 
-const INGEST_LEADS = `// @sim-sdk 1
+const INGEST_LEADS = `// @sim-sdk 2
 import { table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -153,7 +153,7 @@ export default workflow('Ingest', {}, () => {
 })
 `
 
-const INGEST_NOTHING = `// @sim-sdk 1
+const INGEST_NOTHING = `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -1418,7 +1418,7 @@ describe('workspace source: deployments', () => {
 
   describe('a renamed workflow folder', () => {
     const CALLER = 'workflows/caller/workflow.ts'
-    const RUNS_NIGHTLY = `// @sim-sdk 1
+    const RUNS_NIGHTLY = `// @sim-sdk 2
 import { childWorkflow, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Caller', {}, () => {
@@ -1616,7 +1616,7 @@ export default workflow('Caller', {}, () => {
 
     /** Declares a secret the workspace has no value for, so a workflow reading it is held back. */
     const MISSING_SECRET = {
-      'secrets.ts': `// @sim-sdk 1
+      'secrets.ts': `// @sim-sdk 2
 import { defineSecrets } from '@sim/workflow-sdk/workspace'
 
 export default defineSecrets({

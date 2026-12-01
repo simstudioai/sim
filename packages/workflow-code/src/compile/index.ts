@@ -659,7 +659,7 @@ function compileEntry(
         hint:
           parsed.sdkMajor > input.sdkMajor
             ? `Write // @sim-sdk ${input.sdkMajor}, or update Sim.`
-            : `Write // @sim-sdk ${input.sdkMajor}: run sim workflows source get to print the file again.`,
+            : `Print it again with sim workflows source get (sim workspaces source get for a workspace directory) into a new directory, or with --force here, and redo your edits there. Do not change the header by hand: code written for SDK ${parsed.sdkMajor} can read differently under SDK ${input.sdkMajor}.`,
       }
     )
   }

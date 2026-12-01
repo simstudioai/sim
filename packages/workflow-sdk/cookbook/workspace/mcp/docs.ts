@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { defineMcpServer, env } from '@sim/workflow-sdk/workspace'
 
 // mcp/<key>.ts: an MCP server the workspace's agents call tools on. A workflow names it by key

@@ -7,16 +7,17 @@ import { compileWorkflow } from '../compile'
 import { TEST_CATALOG } from '../compile/catalog.test-helpers'
 import type { CanonicalWorkflow } from '../model'
 import { mulberry32 } from '../random.test-helpers'
+import { SDK_MAJOR } from '../sdk'
 import { printWorkflow } from './printer'
 
-const HEADER = "// @sim-sdk 1\nimport { fn, js, workflow } from '@sim/workflow-sdk'\n\n"
+const HEADER = "// @sim-sdk 2\nimport { fn, js, workflow } from '@sim/workflow-sdk'\n\n"
 
 function compile(text: string) {
   return compileWorkflow({
     entry: { path: 'workflow.ts', text },
     files: new Map(),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
   })
 }
 
@@ -77,7 +78,7 @@ describe('a js template', () => {
 
   it('still refuses a NUL escape in a cooked tag imported under a verbatim name', () => {
     const result = compile(
-      "// @sim-sdk 1\nimport { fn, t as js, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\n  const f = fn('F', { code: js`return '\\u0000'` })\n})\n"
+      "// @sim-sdk 2\nimport { fn, t as js, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\n  const f = fn('F', { code: js`return '\\u0000'` })\n})\n"
     )
     expect(result.diagnostics.map((d) => d.code)).toContain('E_INVALID_CHARACTER')
   })
@@ -85,6 +86,23 @@ describe('a js template', () => {
   it('keeps a NUL escape as text rather than refusing an unstorable character', () => {
     const workflow = compiled("  const f = fn('F', { code: js`return '\\u0000'` })")
     expect(codeOf(workflow)).toEqual({ kind: 'value', value: "return '\\u0000'" })
+  })
+})
+
+describe('a file printed before js templates kept their backslashes', () => {
+  it('is refused, not read with every backslash doubled', () => {
+    const printedBefore =
+      "// @sim-sdk 1\nimport { fn, js, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\n  const f = fn('F', { code: js`return s.split('\\\\n')` })\n})\n"
+    const result = compileWorkflow({
+      entry: { path: 'workflow.ts', text: printedBefore },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: SDK_MAJOR,
+    })
+    const errors = result.diagnostics.filter((d) => d.severity === 'error')
+    expect(errors.map((d) => d.code)).toEqual(['E_SDK_MAJOR'])
+    expect(errors[0]?.hint).toContain('sim workflows source get')
+    expect(errors[0]?.hint).not.toContain('Write // @sim-sdk')
   })
 })
 

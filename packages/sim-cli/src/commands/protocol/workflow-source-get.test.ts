@@ -47,7 +47,7 @@ const CATALOG = JSON.parse(
 )
 
 function source(
-  files: Record<string, string> = { 'workflow.ts': '// @sim-sdk 1\n' },
+  files: Record<string, string> = { 'workflow.ts': '// @sim-sdk 2\n' },
   blockTypes: string[] = ['agent']
 ) {
   return {
@@ -64,7 +64,7 @@ function source(
         catalogHash: CATALOG.hash,
       },
       canonicalHash: 'h',
-      sdkMajor: 1,
+      sdkMajor: 2,
       blockTypes,
       diagnostics: [],
     },
@@ -301,7 +301,7 @@ describe('sim workflows source get --dir', () => {
   it('writes the source, lock, base, an agent guide and the declarations of the blocks it uses', async () => {
     serve({
       [SOURCE_PATH]: () =>
-        source({ 'workflow.ts': '// @sim-sdk 1\n', 'functions/score.js': 'return 1\n' }),
+        source({ 'workflow.ts': '// @sim-sdk 2\n', 'functions/score.js': 'return 1\n' }),
     })
 
     await get('--dir', outDir)
@@ -325,7 +325,7 @@ describe('sim workflows source get --dir', () => {
   it('writes the primer atop the guide with a snippet for each builder the source calls and no other, without printing it', async () => {
     serve({
       [SOURCE_PATH]: () =>
-        source({ 'workflow.ts': "// @sim-sdk 1\nconst mail = gmail.sendEmail('Mail', {})\n" }),
+        source({ 'workflow.ts': "// @sim-sdk 2\nconst mail = gmail.sendEmail('Mail', {})\n" }),
     })
 
     await get('--dir', outDir)
@@ -340,14 +340,14 @@ describe('sim workflows source get --dir', () => {
 
   it('tells the guide of a long source to read the blocks a change names with one find, and a short one nothing', async () => {
     const block = (at: number) => `const step${at} = fn('Step ${at}', {})\n`
-    const long = `// @sim-sdk 1\n${Array.from({ length: 400 }, (_, at) => block(at)).join('')}`
+    const long = `// @sim-sdk 2\n${Array.from({ length: 400 }, (_, at) => block(at)).join('')}`
     serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': long }) })
     await get('--dir', outDir)
     expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).toMatch(
       /`sim workflows source find '<Block>' '<Block>' --dir \.`/
     )
 
-    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': `// @sim-sdk 1\n${block(1)}` }) })
+    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': `// @sim-sdk 2\n${block(1)}` }) })
     await get('--dir', outDir, '--force')
     expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).not.toContain('source find')
   })
@@ -370,7 +370,7 @@ describe('sim workflows source get --dir', () => {
 
   it('names the tables the workflow uses and the output paths its runs fail on, which the read does not', async () => {
     const workflow = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { codeFile, fn, table, trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('Invoices', {}, () => {",
@@ -419,7 +419,7 @@ describe('sim workflows source get --dir', () => {
 
   it('says how many output paths no block produces the warning cap left out', async () => {
     const workflow = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { codeFile, fn, table, trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('Invoices', {}, () => {",
@@ -624,7 +624,7 @@ describe('sim workflows source get --dir', () => {
 
   it('type-checks a builder of a block the directory does not hold: through the cache at once, and locally after a check', async () => {
     const workflow = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('W', {}, () => {",
@@ -665,7 +665,7 @@ describe('sim workflows source get --dir', () => {
 
   it('type-checks the directory in the check, with the blocks the edit added', async () => {
     const workflow = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('W', {}, () => {",
@@ -711,7 +711,7 @@ describe('sim workflows source get --dir', () => {
 
   it('names the refresh when a row write names a column the table types the last get wrote lack', async () => {
     const workflow = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { table, trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('W', {}, () => {",
@@ -767,7 +767,7 @@ describe('sim workflows source get --dir', () => {
 
   it('passes an env name set since the get, which the types it wrote lack, with a warning naming the refresh', async () => {
     const workflow = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('W', {}, () => {",
@@ -840,7 +840,7 @@ describe('sim workflows source get --dir', () => {
         source(
           {
             'workflow.ts': [
-              '// @sim-sdk 1',
+              '// @sim-sdk 2',
               "const mail = gmail.sendEmail('Mail', {})",
               "const bot = agent('Bot', { tools: [slack.tool.sendMessage({})] })",
             ].join('\n'),
@@ -993,7 +993,7 @@ describe('sim workflows source get --dir', () => {
     const folder = join(rootDir, 'workflows/w')
     mkdirSync(join(folder, '.sim'), { recursive: true })
     mkdirSync(join(rootDir, '.sim'))
-    const before = '// @sim-sdk 1\n// before\n'
+    const before = '// @sim-sdk 2\n// before\n'
     writeFileSync(join(folder, 'workflow.ts'), before)
     writeFileSync(join(folder, '.sim/base.json'), JSON.stringify(source().data.base))
     writeFileSync(
@@ -1008,9 +1008,9 @@ describe('sim workflows source get --dir', () => {
 
     await get('--dir', folder)
 
-    expect(readFileSync(join(folder, 'workflow.ts'), 'utf8')).toBe('// @sim-sdk 1\n')
+    expect(readFileSync(join(folder, 'workflow.ts'), 'utf8')).toBe('// @sim-sdk 2\n')
     expect(existsSync(join(folder, '.sim/written.json'))).toBe(false)
     const record = JSON.parse(readFileSync(join(rootDir, '.sim/written.json'), 'utf8'))
-    expect(record.files['workflows/w/workflow.ts']).toBe(digest('// @sim-sdk 1\n'))
+    expect(record.files['workflows/w/workflow.ts']).toBe(digest('// @sim-sdk 2\n'))
   })
 })

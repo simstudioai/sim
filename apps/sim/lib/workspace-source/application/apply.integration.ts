@@ -57,7 +57,7 @@ const { check, writeReport } = sourceChecks(
 )
 const workspaces = sourceWorkspaces()
 
-const LEADS = `// @sim-sdk 1
+const LEADS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -69,7 +69,7 @@ export default defineTable({
 })
 `
 
-const INGEST = `// @sim-sdk 1
+const INGEST = `// @sim-sdk 2
 import { table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -174,7 +174,7 @@ async function optionId(workspaceId: string, columnName: string, optionName: str
   return column?.options?.find((option) => option.name === optionName)?.id ?? ''
 }
 
-const TAGGED_LEADS = `// @sim-sdk 1
+const TAGGED_LEADS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -187,7 +187,7 @@ export default defineTable({
 })
 `
 
-const PAIRS = `// @sim-sdk 1
+const PAIRS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -847,7 +847,7 @@ describe('workspace source apply', () => {
         workspaceId,
         {
           'tables/leads.ts': LEADS,
-          'workflows/notes/workflow.ts': `// @sim-sdk 1
+          'workflows/notes/workflow.ts': `// @sim-sdk 2
 import { agent, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Notes', {}, () => {
@@ -1810,7 +1810,7 @@ export default workflow('Notes', {}, () => {
       const ours = await apply(workspaceId, STARTER)
       expect(ours.failed).toBeUndefined()
       const probe = (tableId: string, workflowId: string) => ({
-        'workflows/probe/workflow.ts': `// @sim-sdk 1
+        'workflows/probe/workflow.ts': `// @sim-sdk 2
 import { runWorkflow, table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Probe', {}, () => {
@@ -2323,7 +2323,7 @@ export default workflow('Probe', {}, () => {
     const entry = 'workflows/ingest/workflow.ts'
     const files = {
       ...read.files,
-      [entry]: `// @sim-sdk 1
+      [entry]: `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -2478,7 +2478,7 @@ export default workflow('Ingest', {}, () => {
     async () => {
       const workspaceId = await newWorkspace()
       const files = {
-        'workflows/claim-crash/workflow.ts': `// @sim-sdk 1
+        'workflows/claim-crash/workflow.ts': `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Claim Crash', {}, () => {
@@ -2516,7 +2516,7 @@ export default workflow('Claim Crash', {}, () => {
       const workspaceId = await newWorkspace()
       const created = await apply(workspaceId, {
         ...STARTER,
-        'workflows/other/workflow.ts': `// @sim-sdk 1
+        'workflows/other/workflow.ts': `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Other', {}, () => {

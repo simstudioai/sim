@@ -66,7 +66,7 @@ const { check, writeReport } = sourceChecks(
 const workspaces = sourceWorkspaces()
 const runner = sourceRunner(['table'], owner)
 
-const PLANS = (rows: string) => `// @sim-sdk 1
+const PLANS = (rows: string) => `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -377,7 +377,7 @@ describe('table rows as workspace source', () => {
     "a column's key survives a fresh get and a rename in Sim, and a table written before keys were recorded records them",
     async () => {
       const workspaceId = await newWorkspace()
-      const keyed = `// @sim-sdk 1
+      const keyed = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -440,7 +440,7 @@ export default defineTable({
     'managed rows resent against a fresh read plan as no change, a column keyed apart from its name included, as a promotion resends them',
     async () => {
       const workspaceId = await newWorkspace()
-      const typed = `// @sim-sdk 1
+      const typed = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -483,7 +483,7 @@ export default defineTable({
     'managed rows that spell a timestamp as JavaScript prints it plan as no change once stored',
     async () => {
       const workspaceId = await newWorkspace()
-      const timed = `// @sim-sdk 1
+      const timed = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -543,7 +543,7 @@ export default defineTable({
 
   check('a number key written as text matches its stored row, removing nothing', async () => {
     const workspaceId = await newWorkspace()
-    const numbered = `// @sim-sdk 1
+    const numbered = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({

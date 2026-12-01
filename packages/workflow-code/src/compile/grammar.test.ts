@@ -16,12 +16,12 @@ function source(body: string, options = DEFAULT_OPTIONS): string {
     .split('\n')
     .map((line) => (line ? `  ${line}` : line))
     .join('\n')
-  return `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', ${options}, ({ vars }) => {\n${indented}\n})\n`
+  return `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Test', ${options}, ({ vars }) => {\n${indented}\n})\n`
 }
 
 const ENTRY = 'workflows/test.ts'
 
-function run(text: string, files: Record<string, string> = {}, sdkMajor = 1): CompileResult {
+function run(text: string, files: Record<string, string> = {}, sdkMajor = 2): CompileResult {
   return compileWorkflow({
     entry: { path: ENTRY, text },
     files: new Map(Object.entries(files)),
@@ -462,7 +462,7 @@ describe('accepted grammar', () => {
       )
     )
     expect(errorsOf(result)).toEqual([])
-    expect(result.sdkMajor).toBe(1)
+    expect(result.sdkMajor).toBe(2)
     expect(result.workflow?.meta).toEqual({ name: 'Test', description: 'Does things' })
     expect(result.workflow?.variables).toEqual({
       mycount: { key: 'mycount', name: 'My Count', type: 'number', value: 0 },
@@ -483,7 +483,7 @@ describe('accepted grammar', () => {
 
   it('collects comments at anchors and reports spans by anchor', () => {
     const text = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       '// Header note',
       IMPORTS,
       '',
@@ -1112,7 +1112,7 @@ describe('errors, each with its code, location and hint', () => {
         entry: { path: ENTRY, text },
         files: new Map(Object.entries(files)),
         catalog: TEST_CATALOG,
-        sdkMajor: 1,
+        sdkMajor: 2,
         ...input,
       })
     const codes = (result: CompileResult) =>
@@ -1152,7 +1152,7 @@ describe('errors, each with its code, location and hint', () => {
       entry: { path: ENTRY, text },
       files: new Map([['workflows/functions/f.js', 'return $ref.lookup.data']]),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       knownKeys: new Set(Object.keys(storedUnread.blocks)),
       storedUnread,
     })
@@ -1185,7 +1185,7 @@ describe('errors, each with its code, location and hint', () => {
       entry: { path: ENTRY, text },
       files: new Map([['workflows/functions/f.js', "return '<lookup.data>'"]]),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       knownKeys: new Set(Object.keys(storedUnread.blocks)),
       storedUnread,
     })
@@ -1207,7 +1207,7 @@ describe('errors, each with its code, location and hint', () => {
   it('reads the header behind a leading byte order mark', () => {
     const result = run(`\uFEFF${source("const a = api('A', { url: 'x' })")}`)
     expect(errorsOf(result)).toEqual([])
-    expect(result.sdkMajor).toBe(1)
+    expect(result.sdkMajor).toBe(2)
   })
 
   it('reports a missing header, a newer major and a missing or repeated default export', () => {
@@ -1216,15 +1216,15 @@ describe('errors, each with its code, location and hint', () => {
       run(noHeader),
       'E_SDK_HEADER',
       { line: 1, column: 1 },
-      'Start the file with // @sim-sdk 1.'
+      'Start the file with // @sim-sdk 2.'
     )
-    const newer = `// @sim-sdk 2\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
+    const newer = `// @sim-sdk 3\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
     const newerResult = run(newer)
-    expect(newerResult.sdkMajor).toBe(2)
+    expect(newerResult.sdkMajor).toBe(3)
     expectDiagnostic(newerResult, 'E_SDK_MAJOR', { line: 1, column: 1 })
-    const none = `// @sim-sdk 1\n${IMPORTS}\n`
+    const none = `// @sim-sdk 2\n${IMPORTS}\n`
     expectDiagnostic(run(none), 'E_WORKFLOW_EXPORT', { line: 1, column: 1 })
-    const notWorkflow = `// @sim-sdk 1\n${IMPORTS}\nexport default api('X', {})\n`
+    const notWorkflow = `// @sim-sdk 2\n${IMPORTS}\nexport default api('X', {})\n`
     expectDiagnostic(run(notWorkflow), 'E_WORKFLOW_EXPORT', locate(notWorkflow, "api('X'"))
   })
 })
@@ -1317,11 +1317,11 @@ describe('rejected constructs', () => {
   })
 
   it('rejects another import, a named export and an extra top-level statement', () => {
-    const otherImport = `// @sim-sdk 1\nimport fs from 'node:fs'\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
+    const otherImport = `// @sim-sdk 2\nimport fs from 'node:fs'\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(otherImport), 'E_UNSUPPORTED_SYNTAX', { line: 2, column: 1 }, IMPORT)
-    const named = `// @sim-sdk 1\n${IMPORTS}\nexport const x = 1\nexport default workflow('X', {}, () => {})\n`
+    const named = `// @sim-sdk 2\n${IMPORTS}\nexport const x = 1\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(named), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, NAMED_EXPORT)
-    const extra = `// @sim-sdk 1\n${IMPORTS}\nconst x = 1\nexport default workflow('X', {}, () => {})\n`
+    const extra = `// @sim-sdk 2\n${IMPORTS}\nconst x = 1\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(extra), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, EXTRA)
   })
 
@@ -1337,7 +1337,7 @@ describe('rejected constructs', () => {
   })
 
   it('rejects a string statement at the top level, in the workflow body and in a loop body', () => {
-    const topLevel = `// @sim-sdk 1\n'use strict'\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
+    const topLevel = `// @sim-sdk 2\n'use strict'\n${IMPORTS}\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(topLevel), 'E_UNSUPPORTED_SYNTAX', { line: 2, column: 1 }, EXTRA)
     const BODY = 'Delete it; a body holds block declarations and wiring.'
     const body = source(`'hello'\n${START}`)
@@ -1353,7 +1353,7 @@ describe('meta.key: legacy keys the display name cannot carry', () => {
       entry: { path: ENTRY, text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       knownKeys: new Set(knownKeys),
     })
   }
@@ -1445,7 +1445,7 @@ describe('defaults rule: an omitted param is the editor default', () => {
         entry: { path: ENTRY, text: source(`table.insertRow('T', { filterInput: ${written} })`) },
         files: new Map(),
         catalog,
-        sdkMajor: 1,
+        sdkMajor: 2,
       })
       expect(errorsOf(result)).toEqual([])
       expect(result.workflow?.blocks.t?.params).not.toHaveProperty('filter')
@@ -1510,7 +1510,7 @@ describe('env names the workspace does not hold', () => {
       entry: { path: ENTRY, text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       ...(envNames ? { envNames } : {}),
     })
 
@@ -1536,7 +1536,7 @@ describe('env names the workspace does not hold', () => {
       },
       files: new Map([['workflows/functions/f.js', 'return $env.API_URL + $env.MISSING_KEY']]),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       envNames: new Set(['API_URL']),
     })
     const unknown = result.diagnostics.filter((d) => d.code === 'W_ENV_UNKNOWN')
@@ -1557,7 +1557,7 @@ describe('env names the workspace does not hold', () => {
       },
       files: new Map([['workflows/functions/f.py', 'url = "{{API_URL}}" + "{{MISSING_KEY}}"']]),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       envNames: new Set(['API_URL']),
     })
     const unknown = result.diagnostics.filter((d) => d.code === 'W_ENV_UNKNOWN')
@@ -2015,7 +2015,7 @@ describe('$ref and $env in a Python or shell code file', () => {
         ['workflows/functions/s.sh', 'ref=out; env=dev\necho $ref.txt $ref.start $env.lower'],
       ]),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       envNames: new Set(['API_KEY']),
     })
     expect(syntax(result)).toEqual([])

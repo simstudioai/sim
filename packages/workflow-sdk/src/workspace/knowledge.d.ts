@@ -3,7 +3,7 @@
  * beside `knowledge/<key>/docs/`, which holds one file per document.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
  *
  * export default defineKnowledgeBase({

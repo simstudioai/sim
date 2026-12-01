@@ -157,7 +157,7 @@ const { check, writeReport } = sourceChecks(
 const workspaces = sourceWorkspaces()
 
 function declaration(name: string, extra = ''): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
 
 export default defineKnowledgeBase({

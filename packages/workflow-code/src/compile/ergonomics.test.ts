@@ -12,7 +12,7 @@ const fake = (...parts: string[]) => parts.join('')
 const IMPORTS =
   "import { agent, api, block, childWorkflow, condition, customTool, credential, fn, human, js, mail, mcp, parallel, raw, slack, stored, t, table, trigger, workflow } from '@sim/workflow-sdk'"
 
-function source(body: string, header = '// @sim-sdk 1'): string {
+function source(body: string, header = '// @sim-sdk 2'): string {
   return `${header}\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
 }
 
@@ -21,7 +21,7 @@ function run(text: string, stored?: CanonicalWorkflow): CompileResult {
     entry: { path: 'workflow.ts', text },
     files: new Map(),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
     ...(stored && { stored }),
   })
 }
@@ -164,7 +164,7 @@ describe('stored()', () => {
         entry: { path: 'workflow.ts', text: source(body) },
         files: new Map(),
         catalog: TEST_CATALOG,
-        sdkMajor: 1,
+        sdkMajor: 2,
         knownKeys: new Set(Object.keys(lock.blocks)),
         storedUnread: lock,
       })
@@ -443,7 +443,7 @@ describe('a raw edge into a container child', () => {
 
 describe('header, names and hand-written references', () => {
   it('refuses a header major other than the one the server reads', () => {
-    for (const header of ['// @sim-sdk 0', '// @sim-sdk 2']) {
+    for (const header of ['// @sim-sdk 1', '// @sim-sdk 3']) {
       expect(codes(run(source("  api('A', { url: 'x' })", header)))).toEqual(['E_SDK_MAJOR'])
     }
   })
@@ -476,7 +476,7 @@ describe('header, names and hand-written references', () => {
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       knownKeys: new Set(['caf\u00E9', 'cafe\u0301']),
     })
     expect(codes(result)).toEqual(['W_LOOKALIKE_NAME'])
@@ -503,7 +503,7 @@ describe('header, names and hand-written references', () => {
       entry: { path: 'workflow.ts', text: source("  api('\\u0421laude', { url: 'y' })") },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       knownKeys: new Set(['\u0421laude'.toLowerCase()]),
     })
     expect(codes(stored)).toEqual(['W_LOOKALIKE_NAME'])

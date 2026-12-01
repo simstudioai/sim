@@ -6,7 +6,7 @@ import { generateWorkspaceTypes } from './workspace'
 /** The modules a workspace directory declares, as the CLI lays it out. */
 const declarationModules = { tables: 'tables', credentials: 'credentials', secrets: 'secrets' }
 
-const LEADS = `// @sim-sdk 1
+const LEADS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -59,7 +59,7 @@ export const badColumn: Row = { email: 'a', status: 'new', tags: [], score: 1 }
   }, 120_000)
 
   it('type a knowledge base declaration and reject an unknown chunking strategy', () => {
-    const knowledgeBase = (chunking: string) => `// @sim-sdk 1
+    const knowledgeBase = (chunking: string) => `// @sim-sdk 2
 import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
 
 export default defineKnowledgeBase({
@@ -112,7 +112,7 @@ export const unknown = file('moved/b.txt')
           mcpServers: { github: { tools: ['create_issue', 'list_issues'] }, docs: {} },
           mcpServerDeclarations: ['linear'],
         }).text,
-        'mcp/linear.ts': `// @sim-sdk 1
+        'mcp/linear.ts': `// @sim-sdk 2
 import { defineMcpServer, env, stored } from '@sim/workflow-sdk/workspace'
 
 export default defineMcpServer({
@@ -137,12 +137,12 @@ export const unknown = mcp('gitlab')
 
   it('type credential keys and env names a directory declares before they are applied', () => {
     const files = {
-      'credentials.ts': `// @sim-sdk 1
+      'credentials.ts': `// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({ slack: { provider: 'slack' }, mail: { provider: 'google-email' } })
 `,
-      'secrets.ts': `// @sim-sdk 1
+      'secrets.ts': `// @sim-sdk 2
 import { defineSecrets } from '@sim/workflow-sdk/workspace'
 
 export default defineSecrets({ OPENAI_API_KEY: { description: 'Model access' } })

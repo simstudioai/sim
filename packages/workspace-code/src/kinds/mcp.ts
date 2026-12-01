@@ -4,7 +4,7 @@
  * `mcp('<key>').tool('<name>')`.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { defineMcpServer, env, stored } from '@sim/workflow-sdk/workspace'
  *
  * export default defineMcpServer({

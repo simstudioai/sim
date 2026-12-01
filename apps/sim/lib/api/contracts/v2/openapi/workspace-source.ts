@@ -24,7 +24,7 @@ const TABLE_ID = 'tbl_5c0e2a7b9d1f4e3a8b6c2d0f7e9a1b3c'
 const SHA256_EXAMPLE = '9f2c4e6a8b0d1f3e5a7c9b2d4f6e8a0c1b3d5f7e9a2c4b6d8f0e1a3c5b7d9f2e'
 const FINGERPRINT = 'rf1:4b8d2f6a0c3e7b1d5f9a2c6e0b4d8f3a7c1e5b9d2f6a0c4e8b3d7f1a5c9e2b6d'
 
-const LEADS_TS = `// @sim-sdk 1
+const LEADS_TS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({

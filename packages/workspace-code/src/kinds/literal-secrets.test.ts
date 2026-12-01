@@ -6,7 +6,7 @@ import { toolCodec } from './tools'
 
 /** A token shape the secret detector flags, built from parts so no scanner trips on the test. */
 const SECRET = ['gh', 'p_', 'Zx9'.repeat(12)].join('')
-const HEADER = '// @sim-sdk 1\n'
+const HEADER = '// @sim-sdk 2\n'
 
 /** Every text a finding carries that reaches the API, an agent, or a log. */
 function echoed(findings: readonly WorkspaceDiagnostic[]): string {

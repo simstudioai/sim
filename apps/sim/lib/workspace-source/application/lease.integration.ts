@@ -45,7 +45,7 @@ const keyRunner = sourceRunner(
 )
 
 function tool(title: string, name: string): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { defineTool } from '@sim/workflow-sdk/workspace'
 
 export default defineTool({

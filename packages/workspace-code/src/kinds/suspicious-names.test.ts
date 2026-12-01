@@ -14,7 +14,7 @@ const RLO = '‮'
 const ZWSP = '​'
 const SHA = 'a'.repeat(64)
 const HEADER = (callee: string) =>
-  `// @sim-sdk 1\nimport { ${callee} } from '@sim/workflow-sdk/workspace'\n\n`
+  `// @sim-sdk 2\nimport { ${callee} } from '@sim/workflow-sdk/workspace'\n\n`
 
 function codes(result: { diagnostics: ReadonlyArray<{ code: string }> }): string[] {
   return result.diagnostics.map((finding) => finding.code)

@@ -29,7 +29,7 @@ function sourceServer() {
           catalogHash: 'c',
         },
         canonicalHash: 'h',
-        sdkMajor: 1,
+        sdkMajor: 2,
         blockTypes: [],
         diagnostics: [],
       },

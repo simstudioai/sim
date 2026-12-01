@@ -146,7 +146,7 @@ function syntheticSource(blocks: number): string {
     wireFrom = next.wireFrom
   }
   return [
-    '// @sim-sdk 1',
+    '// @sim-sdk 2',
     "import { agent, api, condition, fn, js, loop, t, trigger, workflow } from '@sim/workflow-sdk'",
     '',
     "export default workflow('Scale', {}, () => {",

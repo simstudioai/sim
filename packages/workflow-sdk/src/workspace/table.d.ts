@@ -2,7 +2,7 @@
  * Table declarations: `tables/<key>.ts` in a workspace source directory.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { column, defineTable } from '@sim/workflow-sdk/workspace'
  *
  * export default defineTable({

@@ -59,7 +59,7 @@ const CATALOG = JSON.parse(
 )
 
 const WORKFLOW_TS =
-  "// @sim-sdk 1\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('W', {}, () => {\n  const score = fn('Score', { code: codeFile('./functions/score.js') })\n})\n"
+  "// @sim-sdk 2\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('W', {}, () => {\n  const score = fn('Score', { code: codeFile('./functions/score.js') })\n})\n"
 
 function lockFor(...codeFiles: string[]) {
   return {
@@ -97,7 +97,7 @@ function sourceResponse(files: Record<string, string> = FILES, lock: unknown = L
       lock,
       base: baseFor(WORKFLOW_ID, FIRST),
       canonicalHash: 'h',
-      sdkMajor: 1,
+      sdkMajor: 2,
       blockTypes: ['function'],
       diagnostics: [],
     },
@@ -536,7 +536,7 @@ describe('catalog and declarations', () => {
   })
 
   it('refuses a catalog for another SDK major, telling the person to upgrade, writing nothing', async () => {
-    server.catalog = () => json({ data: { ...CATALOG, sdkMajor: 2 } })
+    server.catalog = () => json({ data: { ...CATALOG, sdkMajor: 3 } })
 
     const error = await refusedWith(get)
 
@@ -822,7 +822,7 @@ describe('creating a workflow from a bare directory', () => {
       entry: { path: 'workflow.ts', text: skeleton ?? '' },
       files: new Map(),
       catalog: CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
 
     expect(result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([])
@@ -963,7 +963,7 @@ const WITHHELD_BUILDERS = Object.entries(CATALOG.builders as Record<string, { ty
   .map(([path]) => path)
 
 /** A ticket router as a get prints it: a condition whose else branch writes a table row. */
-const TICKET_ROUTER = `// @sim-sdk 1
+const TICKET_ROUTER = `// @sim-sdk 2
 import {
   condition,
   js,
@@ -1005,7 +1005,7 @@ export default workflow('Ticket Router', {}, () => {
 
 /** One block of every withheld builder, each with no params, as an edit could add them. */
 const EVERY_WITHHELD_BUILDER = [
-  '// @sim-sdk 1',
+  '// @sim-sdk 2',
   "import { knowledge, table, trigger, workflow } from '@sim/workflow-sdk'",
   '',
   "export default workflow('Every Builder', {}, () => {",
@@ -1113,7 +1113,7 @@ describe('checking a workflow holding a type the workspace catalog withholds', (
 })
 
 /** A get's source holding a stored cycle between A and B, every block bound by the lock. */
-const STORED_CYCLE = `// @sim-sdk 1
+const STORED_CYCLE = `// @sim-sdk 2
 import { api, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {

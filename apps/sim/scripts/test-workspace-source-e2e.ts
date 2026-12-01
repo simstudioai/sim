@@ -54,7 +54,7 @@ const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; e
   []
 const runs: { argv: string[]; status: number | null; durationMs: number }[] = []
 
-const LEADS = `// @sim-sdk 1
+const LEADS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -66,7 +66,7 @@ export default defineTable({
 })
 `
 
-const INGEST = `// @sim-sdk 1
+const INGEST = `// @sim-sdk 2
 import { table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -80,7 +80,7 @@ export default workflow('Ingest', {}, () => {
 })
 `
 
-const HANDBOOK = `// @sim-sdk 1
+const HANDBOOK = `// @sim-sdk 2
 import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
 
 export default defineKnowledgeBase({

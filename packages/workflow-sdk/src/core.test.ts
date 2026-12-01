@@ -45,7 +45,7 @@ function compileSample(text: string, stored?: ReturnType<typeof compileWorkflow>
     entry: { path: 'workflow.ts', text },
     files: new Map([['functions/score.js', 'return { score: 1 }\n']]),
     catalog: loadFixtureCatalog(),
-    sdkMajor: 1,
+    sdkMajor: 2,
     ...(stored && { stored }),
   })
 }

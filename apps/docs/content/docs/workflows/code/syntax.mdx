@@ -10,7 +10,7 @@ A workflow file is a declaration of blocks and connections, not a program. Sim r
 A webhook receives a ticket, an agent classifies it, billing tickets are logged to a table, and the team hears about every ticket in Slack. This is the file `sim workflows source get` prints for it:
 
 ```ts title="workflow.ts"
-// @sim-sdk 1
+// @sim-sdk 2
 import {
   agent,
   condition,
@@ -97,7 +97,7 @@ How to read it:
 ## The file
 
 ```ts
-// @sim-sdk 1
+// @sim-sdk 2
 import { agent, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Name', { description: '…', variables: { /* … */ } }, ({ vars }) => {
@@ -107,7 +107,7 @@ export default workflow('Name', { description: '…', variables: { /* … */ } }
 })
 ```
 
-- Line 1 is `// @sim-sdk N`. Without it the file is refused with `E_SDK_HEADER`; a number other than the one the server reads is `E_SDK_MAJOR`.
+- Line 1 is `// @sim-sdk N`. Without it the file is refused with `E_SDK_HEADER`; a number other than the one the server reads is `E_SDK_MAJOR`. Print a file written for an earlier SDK again with `sim workflows source get` rather than changing its header: SDK 2 reads code templates (`js`, `py`, `sh`, `json`, `md`) exactly as written, so an SDK 1 file's escaped backslashes would read doubled.
 - Imports are named imports from `'@sim/workflow-sdk'` only. Aliases are allowed.
 - The file has exactly one `export default workflow(name, options?, body)` (`E_WORKFLOW_EXPORT`). `options` is `{ description?, variables? }`. `body` is `() => { … }` or `({ vars }) => { … }`.
 - Variables are `variables: { <key>: { name?, type, value } }`. `type` is `string`, `number`, `boolean`, `object`, `array` or `plain`, and both `type` and `value` are required; `value` is plain JSON, or `stored()` for a value that looks like a credential. The key is the variable's key: lowercased, with spaces and dots removed. `name` is written only when it differs, and must normalize to the key (`E_VARIABLE_NAME_MISMATCH`). Read one as `vars.<key>`.

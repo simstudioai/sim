@@ -49,7 +49,7 @@ function declaration(
   imports = 'defineMcpServer, env, stored'
 ): Record<string, string> {
   return {
-    'mcp/github.ts': `// @sim-sdk 1\nimport { ${imports} } from '@sim/workflow-sdk/workspace'\n\nexport default defineMcpServer(${body})\n`,
+    'mcp/github.ts': `// @sim-sdk 2\nimport { ${imports} } from '@sim/workflow-sdk/workspace'\n\nexport default defineMcpServer(${body})\n`,
   }
 }
 

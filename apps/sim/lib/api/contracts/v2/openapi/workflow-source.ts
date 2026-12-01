@@ -24,7 +24,7 @@ const WORKFLOW_SOURCE_EXAMPLE = {
   workspaceId: 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64',
   files: {
     'workflow.ts':
-      "// @sim-sdk 1\nimport { trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Support triage', () => {\n  const start = trigger.start('Start')\n})\n",
+      "// @sim-sdk 2\nimport { trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Support triage', () => {\n  const start = trigger.start('Start')\n})\n",
   },
   lock: {
     version: 1,
@@ -39,7 +39,7 @@ const WORKFLOW_SOURCE_EXAMPLE = {
     catalogHash: CATALOG_HASH,
   },
   canonicalHash: '0d6e2b8a4c1f7e3d9b5a2c8f4e1d7b3a9c6f2e8d4b1a7c3e9f5d2b8a4c1e7f3d',
-  sdkMajor: 1,
+  sdkMajor: 2,
   blockTypes: ['start_trigger'],
   diagnostics: [],
 }

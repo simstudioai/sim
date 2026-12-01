@@ -44,7 +44,7 @@ const auth = {
 function apply(
   query = '',
   files: Record<string, string> = {
-    'workflows/a/workflow.ts': "// @sim-sdk 1\nexport default workflow('A', () => {})\n",
+    'workflows/a/workflow.ts': "// @sim-sdk 2\nexport default workflow('A', () => {})\n",
   }
 ) {
   return POST(
@@ -90,7 +90,7 @@ describe('POST /api/v2/workspaces/{workspaceId}/source', () => {
     const folders = Object.fromEntries(
       Array.from({ length: 61 }, (_, index) => [
         `workflows/w${index}/workflow.ts`,
-        "// @sim-sdk 1\nexport default workflow('W', () => {})\n",
+        "// @sim-sdk 2\nexport default workflow('W', () => {})\n",
       ])
     )
     const charges = () =>

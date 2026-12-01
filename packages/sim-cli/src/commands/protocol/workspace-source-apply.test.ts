@@ -67,8 +67,8 @@ async function stagingAnswer(path: string, options: { body?: unknown; form?: For
 const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')
 
 const BASE = { version: 1, workspaceId: 'ws_local', resources: {} }
-const LEADS = "// @sim-sdk 1\nexport default defineTable({ name: 'leads', columns: {} })\n"
-const INGEST = "// @sim-sdk 1\nexport default workflow('Ingest', {}, () => {})\n"
+const LEADS = "// @sim-sdk 2\nexport default defineTable({ name: 'leads', columns: {} })\n"
+const INGEST = "// @sim-sdk 2\nexport default workflow('Ingest', {}, () => {})\n"
 /** A workflow folder's base, as a get in `workspaceId` writes it. */
 const folderBase = (workspaceId: string) =>
   JSON.stringify({
@@ -892,7 +892,7 @@ describe('workspaces source apply', () => {
   it('keeps the code file of a tool the apply reprinted as stored(), warns, and never sends it again', async () => {
     const schema = "{ type: 'function', function: { name: 'lookup', parameters: {} } }"
     const declaration = (call: 'codeFile' | 'stored', code: string) =>
-      `// @sim-sdk 1\nimport { ${call}, defineTool } from '@sim/workflow-sdk/workspace'\n\nexport default defineTool({ title: 'Lookup', schema: ${schema}, code: ${code} })\n`
+      `// @sim-sdk 2\nimport { ${call}, defineTool } from '@sim/workflow-sdk/workspace'\n\nexport default defineTool({ title: 'Lookup', schema: ${schema}, code: ${code} })\n`
     write('tools/lookup.ts', declaration('codeFile', "codeFile('./lookup.js')"))
     write('tools/lookup.js', 'return 1\n')
     write('tools/other.js', 'return 2\n')
@@ -1510,7 +1510,7 @@ describe('workspaces source apply', () => {
     const other = createHash('sha256').update('stale').digest('hex')
     write('files/a.txt', 'hello')
     write('files/b.txt', 'hello')
-    write('knowledge/docs/knowledge.ts', '// @sim-sdk 1\n')
+    write('knowledge/docs/knowledge.ts', '// @sim-sdk 2\n')
     write('knowledge/docs/docs/guide.md', 'hello')
     const after = {
       ...BASE,
@@ -1706,9 +1706,9 @@ describe('workspaces source apply', () => {
 
   it('sends secrets.ts and credentials.ts as their kinds, and no other root file', async () => {
     const secrets =
-      "// @sim-sdk 1\nexport default defineSecrets({ OPENAI_API_KEY: { description: 'Models' } })\n"
+      "// @sim-sdk 2\nexport default defineSecrets({ OPENAI_API_KEY: { description: 'Models' } })\n"
     write('secrets.ts', secrets)
-    write('credentials.ts', '// @sim-sdk 1\nexport default defineCredentials({})\n')
+    write('credentials.ts', '// @sim-sdk 2\nexport default defineCredentials({})\n')
     write('notes.ts', 'export {}\n')
     request.mockResolvedValue(answer())
 
@@ -2294,7 +2294,7 @@ describe('workspaces source apply', () => {
 
   describe('--run', () => {
     const APPLY_PATH = '/api/v2/workspaces/ws_local/source'
-    const DEPLOYMENT = "// @sim-sdk 1\nexport default defineDeployment({ live: 'draft' })\n"
+    const DEPLOYMENT = "// @sim-sdk 2\nexport default defineDeployment({ live: 'draft' })\n"
     const runAnswer = (record: Record<string, unknown>) =>
       new Response(JSON.stringify({ data: { workflowId: 'wf_1', runId: 'run-1', ...record } }), {
         headers: { 'content-type': 'application/json' },

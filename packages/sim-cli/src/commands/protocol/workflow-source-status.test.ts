@@ -31,7 +31,7 @@ const LOCK = {
   variables: {},
 }
 const ENTRY =
-  "// @sim-sdk 1\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('W', {}, () => {\n  fn('Score', { code: codeFile('./functions/score.js') })\n})\n"
+  "// @sim-sdk 2\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('W', {}, () => {\n  fn('Score', { code: codeFile('./functions/score.js') })\n})\n"
 const SCORE = 'return 1\n'
 const GOT: Record<string, string> = { 'workflow.ts': ENTRY, 'functions/score.js': SCORE }
 

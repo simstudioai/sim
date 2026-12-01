@@ -56,7 +56,7 @@ const governance = { workspaceId: null, subjectUserId: null }
 const EMPTY_CATALOG: BlockCatalog = {
   catalogVersion: 1,
   hash: 'integration',
-  sdkMajor: 1,
+  sdkMajor: 2,
   blocks: {},
   triggers: {},
   builders: {},

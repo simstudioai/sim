@@ -30,7 +30,7 @@ describe('secrets.ts', () => {
 
   it('refuses a value without echoing it in any finding', () => {
     const value = 'sk-live-0123456789abcdef'
-    const read = parse(`// @sim-sdk 1
+    const read = parse(`// @sim-sdk 2
 import { defineSecrets } from '@sim/workflow-sdk/workspace'
 
 export default defineSecrets({ OPENAI_API_KEY: { value: '${value}' } })
@@ -42,7 +42,7 @@ export default defineSecrets({ OPENAI_API_KEY: { value: '${value}' } })
   })
 
   it('refuses a name a secret cannot have', () => {
-    const read = parse(`// @sim-sdk 1
+    const read = parse(`// @sim-sdk 2
 import { defineSecrets } from '@sim/workflow-sdk/workspace'
 
 export default defineSecrets({ 'OPENAI-KEY': {} })

@@ -66,7 +66,7 @@ function roundTrip(decl: KnowledgeBaseDecl) {
 function declaration(body: string): Record<string, string> {
   return {
     'knowledge/policies/knowledge.ts': [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'",
       '',
       `export default defineKnowledgeBase(${body})`,

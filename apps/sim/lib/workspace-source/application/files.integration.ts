@@ -218,7 +218,7 @@ async function storedFileInput(workflowId: string): Promise<unknown> {
 
 /** A workflow named `name` whose file block reads `reference` (source text, e.g. `file('a.txt')`). */
 function fileReader(reference: string, name = 'Path reader'): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { file, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('${name}', {}, () => {
@@ -953,7 +953,7 @@ describe('workspace source files', () => {
     async () => {
       const workspaceId = await newWorkspace()
       const pdf = Buffer.from('%PDF-1.4 a contract')
-      const reader = (extra = '') => `// @sim-sdk 1
+      const reader = (extra = '') => `// @sim-sdk 2
 import { file, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Reader', {}, () => {

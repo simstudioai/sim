@@ -24,7 +24,7 @@ function compileReading(
 ) {
   const blocks = Array.from({ length: n }, (_, i) => `  const a${i} = api('A${i}', { url: 'x' })`)
   const text = [
-    '// @sim-sdk 1',
+    '// @sim-sdk 2',
     "import { api, codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'",
     "export default workflow('Test', {}, () => {",
     "  const start = trigger.start('Start', {})",
@@ -39,7 +39,7 @@ function compileReading(
       entry: { path: ENTRY, text },
       files: new Map([['workflows/functions/f.js', code]]),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       ...context,
     })
 }

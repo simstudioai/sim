@@ -53,7 +53,7 @@ const RESOURCES: ResourceKeyResolver = {
   nameOf: () => null,
 }
 
-const HEADER = '// @sim-sdk 1\n'
+const HEADER = '// @sim-sdk 2\n'
 
 function compile(text: string, stored?: CanonicalWorkflow) {
   return compileWorkflow({

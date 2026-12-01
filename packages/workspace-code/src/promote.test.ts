@@ -11,13 +11,13 @@ const folderBase = (workflowId: string, fingerprint: string) =>
   JSON.stringify({ version: 1, workflowId, workspaceId: 'ws_prod', fingerprint, catalogHash: 'c' })
 
 const DIR = {
-  'workflows/ingest/workflow.ts': '// @sim-sdk 1\n',
+  'workflows/ingest/workflow.ts': '// @sim-sdk 2\n',
   'workflows/ingest/.sim/base.json': folderBase('wf_dev', 'sf1:dev'),
 }
 
 const TARGET = {
   files: {
-    'workflows/ingest/workflow.ts': '// @sim-sdk 1\n// prod hotfix\n',
+    'workflows/ingest/workflow.ts': '// @sim-sdk 2\n// prod hotfix\n',
     'workflows/ingest/.sim/base.json': folderBase('wf_prod', 'sf1:hotfix'),
   },
   base: {
@@ -81,7 +81,7 @@ describe('promotion records', () => {
       })
 
     expect(Object.keys(promote(DIR).files)).toEqual(['workflows/ingest/.sim/base.json'])
-    const edited = promote({ ...DIR, 'workflows/ingest/workflow.ts': '// @sim-sdk 1\n// v2\n' })
+    const edited = promote({ ...DIR, 'workflows/ingest/workflow.ts': '// @sim-sdk 2\n// v2\n' })
     expect(JSON.parse(edited.files['workflows/ingest/.sim/base.json']).fingerprint).toBe(
       'sf1:hotfix'
     )

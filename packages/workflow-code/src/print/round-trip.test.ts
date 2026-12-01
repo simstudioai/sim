@@ -15,12 +15,12 @@ function compile(text: string) {
     entry: { path: 'workflow.ts', text },
     files: new Map(),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
   })
 }
 
 function compiled(body: string): CanonicalWorkflow {
-  const text = `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
+  const text = `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
   const result = compile(text)
   expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
   if (!result.workflow) throw new Error('expected a workflow')
@@ -66,7 +66,7 @@ describe('printWorkflow round trip', () => {
 
   it('prints a literal credential id as raw() and compiles it back into the advanced member', () => {
     const text =
-      "// @sim-sdk 1\nimport { mail, raw, workflow } from '@sim/workflow-sdk'\n\n" +
+      "// @sim-sdk 2\nimport { mail, raw, workflow } from '@sim/workflow-sdk'\n\n" +
       "export default workflow('Test', {}, () => {\n  const m = mail.send('M', { credential: raw('cred-123'), to: 'a@b.co' })\n})\n"
     const first = compile(text)
     expect(first.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
@@ -105,7 +105,7 @@ describe('a container param holding a detected credential', () => {
   it('prints as stored() under meta.extra and compiles back to the stored value', () => {
     const token = ['Bearer', 'abcdef0123456789abcdef'].join(' ')
     const text =
-      "// @sim-sdk 1\nimport { api, loop, workflow } from '@sim/workflow-sdk'\n\n" +
+      "// @sim-sdk 2\nimport { api, loop, workflow } from '@sim/workflow-sdk'\n\n" +
       `export default workflow('Test', {}, () => {\n  const l = loop.for('L', { count: 2 }, (p) => {\n    const a = api('A', { url: 'x' })\n    p.to(a)\n  }, { extra: { legacyAuth: '${token}' } })\n})\n`
     const first = compile(text)
     const workflow = first.workflow
@@ -118,7 +118,7 @@ describe('a container param holding a detected credential', () => {
       entry: { path: 'workflow.ts', text: entry },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       stored: workflow,
     })
     expect(again.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
@@ -130,7 +130,7 @@ describe('a container param holding a detected credential', () => {
     expect(compile(alone).diagnostics.filter((d) => d.severity === 'error')).toEqual([])
 
     const text =
-      "// @sim-sdk 1\nimport { api, mail, workflow } from '@sim/workflow-sdk'\n\n" +
+      "// @sim-sdk 2\nimport { api, mail, workflow } from '@sim/workflow-sdk'\n\n" +
       "export default workflow('Test', {}, () => {\n  const mail2 = api('Mail', { url: 'x' })\n  const m = mail.send('M', { to: 'a@b.co' })\n})\n"
     const both = compile(text).workflow
     if (!both) throw new Error('expected a workflow')

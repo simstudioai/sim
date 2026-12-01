@@ -64,7 +64,7 @@ function block(
 export const TEST_CATALOG: BlockCatalog = {
   catalogVersion: 1,
   hash: 'test',
-  sdkMajor: 1,
+  sdkMajor: 2,
   builders: {
     'trigger.start': { type: 'start_trigger' },
     'trigger.gmail.poller': {

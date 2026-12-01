@@ -43,7 +43,7 @@ const { check, writeReport } = sourceChecks(
 )
 const workspaces = sourceWorkspaces()
 
-const LOOKUP = `// @sim-sdk 1
+const LOOKUP = `// @sim-sdk 2
 import { codeFile, defineTool } from '@sim/workflow-sdk/workspace'
 
 export default defineTool({
@@ -70,7 +70,7 @@ return res.json()
 
 const TONE = '---\nname: tone\ndescription: "Voice: short and warm"\n---\nWrite like a person.\n'
 
-const SUPPORT = `// @sim-sdk 1
+const SUPPORT = `// @sim-sdk 2
 import { agent, customTool, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Support', {}, () => {

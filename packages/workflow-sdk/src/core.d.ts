@@ -13,7 +13,7 @@
  * Every workflow file starts with the SDK header line, before any import:
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { agent, trigger, workflow } from '@sim/workflow-sdk'
  * ```
  *

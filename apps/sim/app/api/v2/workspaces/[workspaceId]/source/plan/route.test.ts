@@ -31,7 +31,7 @@ const auth = {
   keyType: 'workspace' as const,
 }
 
-const WORKFLOW = "// @sim-sdk 1\nexport default workflow('W', () => {})\n"
+const WORKFLOW = "// @sim-sdk 2\nexport default workflow('W', () => {})\n"
 
 /** Units each limiter key was charged. */
 const charged = new Map<string, number>()

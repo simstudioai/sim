@@ -70,7 +70,7 @@ const auth = {
 const source = {
   workflowId: WORKFLOW_ID,
   workspaceId: WORKSPACE_ID,
-  files: { 'workflow.ts': "// @sim-sdk 1\nexport default workflow('W', () => {})\n" },
+  files: { 'workflow.ts': "// @sim-sdk 2\nexport default workflow('W', () => {})\n" },
   lock: {
     version: 1 as const,
     blocks: { start: { id: 'b-1', parent: null, ident: 'start', order: 0 } },
@@ -84,7 +84,7 @@ const source = {
     catalogHash: 'h',
   },
   canonicalHash: 'd'.repeat(64),
-  sdkMajor: 1,
+  sdkMajor: 2,
   blockTypes: ['start_trigger'],
   diagnostics: [],
 }
@@ -208,7 +208,7 @@ const applied = {
   notes: [],
   deployedVersion: 3,
   needsRedeployment: true,
-  sdkMajor: 1,
+  sdkMajor: 2,
 }
 
 describe('POST /api/v2/workflows/{workflowId}/source', () => {

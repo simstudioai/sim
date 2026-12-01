@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { env, fn, js, py, raw, sh, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Fixture', {}, () => {

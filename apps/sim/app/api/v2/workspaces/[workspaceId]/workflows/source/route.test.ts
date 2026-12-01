@@ -38,7 +38,7 @@ const auth = {
 
 const files = {
   'workflow.ts':
-    "// @sim-sdk 1\nimport { trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Triage', () => {\n  trigger.start('Start')\n})\n",
+    "// @sim-sdk 2\nimport { trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Triage', () => {\n  trigger.start('Start')\n})\n",
 }
 
 const created = {
@@ -77,7 +77,7 @@ const created = {
   notes: [],
   deployedVersion: null,
   needsRedeployment: false,
-  sdkMajor: 1,
+  sdkMajor: 2,
 }
 
 function createRequest(body: unknown, query = '') {

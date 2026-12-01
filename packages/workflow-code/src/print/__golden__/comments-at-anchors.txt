@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 // Owned by the support team.
 import { agent, response, trigger, workflow } from '@sim/workflow-sdk'
 

@@ -6,7 +6,7 @@ function typecheckTool(declaration: string): string {
   return typecheckSdkDirectory({ 'tools/lookup.ts': declaration }, ['tools/*.ts'])
 }
 
-const TOOL = `// @sim-sdk 1
+const TOOL = `// @sim-sdk 2
 import { codeFile, defineTool } from '@sim/workflow-sdk/workspace'
 
 export default defineTool({

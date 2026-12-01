@@ -12,7 +12,7 @@ vi.unmock('@/tools/metadata-outputs')
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
 
 /** The trial's clean probe: agent → API → table insert → Slack, which compiles with no finding. */
-const BASE = `// @sim-sdk 1
+const BASE = `// @sim-sdk 2
 import { agent, api, credential, env, js, condition, slack, t, table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Mistake', { description: 'Mistake probe.' }, () => {
@@ -108,7 +108,7 @@ describe('mistakes from the blind DX trial, against the real catalog', () => {
 
   it('asks for a timezone only on a schedule type that uses one', () => {
     const schedule = (params: string) =>
-      compile(`// @sim-sdk 1
+      compile(`// @sim-sdk 2
 import { api, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Sync', {}, () => {

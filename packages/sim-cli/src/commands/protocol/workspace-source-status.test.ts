@@ -23,9 +23,9 @@ const { mockRequest, mockProfileFrom } = contextMockFns
 
 const WORKSPACE_ID = 'ws_local'
 const BASE = { version: 1, workspaceId: WORKSPACE_ID, resources: {} }
-const LEADS = "// @sim-sdk 1\nexport default defineTable({ name: 'leads', columns: {} })\n"
-const DEALS = "// @sim-sdk 1\nexport default defineTable({ name: 'deals', columns: {} })\n"
-const INGEST = "// @sim-sdk 1\nexport default workflow('Ingest', {}, () => {})\n"
+const LEADS = "// @sim-sdk 2\nexport default defineTable({ name: 'leads', columns: {} })\n"
+const DEALS = "// @sim-sdk 2\nexport default defineTable({ name: 'deals', columns: {} })\n"
+const INGEST = "// @sim-sdk 2\nexport default workflow('Ingest', {}, () => {})\n"
 const INGEST_BASE = `${JSON.stringify({ version: 1, workflowId: 'wf_1', workspaceId: WORKSPACE_ID, fingerprint: 'sf1:a', catalogHash: 'c' })}\n`
 const NOTES = Buffer.from('binary notes, version one')
 
@@ -849,7 +849,7 @@ describe('workspaces source diff', () => {
     })
     const [file] = report.files as Array<{ patch: string }>
     expect(file.patch).toContain(
-      " // @sim-sdk 1\n-export default defineTable({ name: 'leads', columns: {} })"
+      " // @sim-sdk 2\n-export default defineTable({ name: 'leads', columns: {} })"
     )
     expect(file.patch).toContain("+export default defineTable({ name: 'leads2', columns: {} })")
     expect(file.patch.startsWith('--- base/tables/leads.ts\n+++ local/tables/leads.ts\n')).toBe(

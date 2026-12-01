@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { defineDeployment } from '@sim/workflow-sdk/workspace'
 
 // deployments/<workflow key>.ts deploys workflows/<workflow key>/ after the apply writes it.

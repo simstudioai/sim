@@ -19,7 +19,7 @@ import { ExecutionState } from '@/executor/execution/state'
 import { VariableResolver } from '@/executor/variables/resolver'
 import { Serializer } from '@/serializer'
 
-const SOURCE = `// @sim-sdk 1
+const SOURCE = `// @sim-sdk 2
 import { response, t, table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Typed refs', {}, () => {
@@ -116,7 +116,7 @@ describe('JSON field references to an output that may be text', () => {
     const compiled = compileWorkflow({
       entry: {
         path: 'workflow.ts',
-        text: `// @sim-sdk 1
+        text: `// @sim-sdk 2
 import { api, table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Text outputs', {}, () => {

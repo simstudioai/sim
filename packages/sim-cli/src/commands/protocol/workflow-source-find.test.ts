@@ -15,7 +15,7 @@ const FIXTURE_TEXT = readFileSync(
   'utf8'
 )
 
-const WORKFLOW_TS = `// @sim-sdk 1
+const WORKFLOW_TS = `// @sim-sdk 2
 import { api, codeFile, condition, fn, js, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {

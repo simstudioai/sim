@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { codeFile, defineTool } from '@sim/workflow-sdk/workspace'
 
 // tools/<key>.ts, with its code in tools/<key>.js.

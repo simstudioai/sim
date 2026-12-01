@@ -1,6 +1,6 @@
 {
   "catalogVersion": 1,
-  "sdkMajor": 1,
+  "sdkMajor": 2,
   "blocks": {
     "agent": {
       "type": "agent",

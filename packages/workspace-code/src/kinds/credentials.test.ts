@@ -30,7 +30,7 @@ describe('credentials.ts', () => {
 
   it('refuses a token without echoing it in any finding', () => {
     const token = ['xoxb', '0123456789', 'abcdef'].join('-')
-    const read = parse(`// @sim-sdk 1
+    const read = parse(`// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({ slack: { provider: 'slack', token: '${token}' } })
@@ -42,7 +42,7 @@ export default defineCredentials({ slack: { provider: 'slack', token: '${token}'
   })
 
   it('refuses a key without a provider, and a key a workflow cannot name', () => {
-    const read = parse(`// @sim-sdk 1
+    const read = parse(`// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({ slack: {}, Gmail: { provider: 'google-email' } })

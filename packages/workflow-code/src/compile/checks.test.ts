@@ -14,7 +14,7 @@ const IMPORTS =
   "import { agent, api, block, condition, fn, guardrails, loop, parallel, slack, t, trigger, workflow } from '@sim/workflow-sdk'"
 
 function source(body: string): string {
-  return `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
+  return `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
 }
 
 function run(
@@ -26,7 +26,7 @@ function run(
     entry: { path: 'workflow.ts', text: source(body) },
     files: new Map(),
     catalog,
-    sdkMajor: 1,
+    sdkMajor: 2,
     ...(stored && { stored }),
   })
 }
@@ -253,11 +253,11 @@ describe("an output its builder's operation never produces", () => {
     compileWorkflow({
       entry: {
         path: 'workflow.ts',
-        text: `// @sim-sdk 1\n${IMPORT}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
+        text: `// @sim-sdk 2\n${IMPORT}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
       },
       files: new Map(Object.entries(files)),
       catalog: against,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
   const LOOKUP = [
     START,
@@ -468,7 +468,7 @@ describe('legacy block types', () => {
         entry: { path: 'workflow.ts', text: source("const s = block('slack_legacy', 'S', {})") },
         files: new Map(),
         catalog: withLegacy,
-        sdkMajor: 1,
+        sdkMajor: 2,
         storedUnread: {
           version: 1,
           blocks: { [lockKey]: { id: 'b-1', parent: null, ident, order: 0 } },
@@ -606,7 +606,7 @@ describe('unhandled guardrails', () => {
         entry: { path: 'workflow.ts', text: source(CHECK.join('\n')) },
         files: new Map(),
         catalog: TEST_CATALOG,
-        sdkMajor: 1,
+        sdkMajor: 2,
         storedUnread: {
           version: 1,
           blocks: {
@@ -685,11 +685,11 @@ describe('unknown builders', () => {
     const result = compileWorkflow({
       entry: {
         path: 'workflow.ts',
-        text: "// @sim-sdk 1\nimport { workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\nconst s = slack.sendMessage('S', {})\n})\n",
+        text: "// @sim-sdk 2\nimport { workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\nconst s = slack.sendMessage('S', {})\n})\n",
       },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
     expect(findings(result, 'E_UNKNOWN_BUILDER')[0]?.hint).toBe(
       "Add slack to the import from '@sim/workflow-sdk'."
@@ -702,11 +702,11 @@ describe('an SDK export the file did not import', () => {
     return compileWorkflow({
       entry: {
         path: 'workflow.ts',
-        text: `// @sim-sdk 1\nimport { ${imports} } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
+        text: `// @sim-sdk 2\nimport { ${imports} } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
       },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
   }
 
@@ -1090,7 +1090,7 @@ describe('hints that name the fix', () => {
       },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       envNames: new Set(['OPENAI_KEY']),
     })
     expect(findings(result, 'W_ENV_UNKNOWN')[0]?.hint).toBe('Did you mean OPENAI_KEY?')
@@ -1142,7 +1142,7 @@ describe('hints that name the fix', () => {
       },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
     expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
   })

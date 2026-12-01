@@ -3,7 +3,7 @@
  * beside it in `tools/<key>.js`.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { codeFile, defineTool } from '@sim/workflow-sdk/workspace'
  *
  * export default defineTool({

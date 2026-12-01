@@ -25,7 +25,7 @@ describe('gitProvenance', () => {
     git('config', 'user.email', 'source@example.invalid')
     git('config', 'user.name', 'Source')
     mkdirSync(join(root, 'workspace'))
-    writeFileSync(join(root, 'workspace', 'secrets.ts'), '// @sim-sdk 1\n')
+    writeFileSync(join(root, 'workspace', 'secrets.ts'), '// @sim-sdk 2\n')
     git('add', '.')
     git('commit', '-q', '-m', 'workspace')
     git(

@@ -17,12 +17,12 @@ import { childResultFields } from './responds'
 const IMPORTS = "import { agent, api, raw, table, trigger, workflow } from '@sim/workflow-sdk'"
 
 function storedData(body: string): unknown {
-  const text = `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n  ${body}\n})\n`
+  const text = `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n  ${body}\n})\n`
   const result = compileWorkflow({
     entry: { path: 'workflow.ts', text },
     files: new Map(),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
   })
   const param = result.workflow?.blocks.row?.params.data
   return param?.kind === 'value' ? param.value : undefined
@@ -52,7 +52,7 @@ describe('valueTree', () => {
 
 describe('a reference into an agent responseFormat, in a JSON field', () => {
   function body(format: string) {
-    const text = `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {
+    const text = `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {
   const start = trigger.start('Start')
   const classify = agent('Classify', { model: 'm', responseFormat: ${format} })
   const next = api('Next', { url: 'https://x', body: { text: classify.summary } })
@@ -63,7 +63,7 @@ describe('a reference into an agent responseFormat, in a JSON field', () => {
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
     const param = result.workflow?.blocks.next?.params.body
     return {
@@ -157,7 +157,7 @@ describe('W_JSON_REF_UNTYPED on a Function block output', () => {
 
   /** Compiles a Function block with `code` whose result `field` a JSON body uses bare. */
   function compile(code: string, field: string, stored?: CanonicalWorkflow) {
-    const text = `// @sim-sdk 1\n${FN_IMPORTS}\n\nexport default workflow('Test', {}, () => {
+    const text = `// @sim-sdk 2\n${FN_IMPORTS}\n\nexport default workflow('Test', {}, () => {
   const start = trigger.start('Start')
   const score = fn('Score', { code: ${JSON.stringify(code)} })
   const next = api('Next', { url: 'https://x', body: { v: score.result.${field} } })
@@ -168,7 +168,7 @@ describe('W_JSON_REF_UNTYPED on a Function block output', () => {
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       ...(stored ? { stored } : {}),
     })
   }
@@ -279,7 +279,7 @@ describe('W_JSON_REF_UNTYPED on a Function block output', () => {
     const printed = compile(code, 'v').workflow
     if (!printed) throw new Error('the source did not compile')
     const renamed = (stored: CanonicalWorkflow, renamedKeys: ReadonlyMap<string, string>) => {
-      const text = `// @sim-sdk 1\n${FN_IMPORTS}\n\nexport default workflow('Test', {}, () => {
+      const text = `// @sim-sdk 2\n${FN_IMPORTS}\n\nexport default workflow('Test', {}, () => {
   const start = trigger.start('Start')
   const score = fn('Lead Score', { code: ${JSON.stringify(code)} })
   const next = api('Next', { url: 'https://x', body: { v: score.result.v } })
@@ -290,7 +290,7 @@ describe('W_JSON_REF_UNTYPED on a Function block output', () => {
         entry: { path: 'workflow.ts', text },
         files: new Map(),
         catalog: TEST_CATALOG,
-        sdkMajor: 1,
+        sdkMajor: 2,
         stored,
         renamedKeys,
       }).diagnostics.filter((d) => d.code === 'W_JSON_REF_UNTYPED')
@@ -337,7 +337,7 @@ describe('a stored quoted reference to text a Function returns', () => {
   const FN_IMPORTS = "import { api, fn, trigger, workflow } from '@sim/workflow-sdk'"
   const source = (
     code: string
-  ) => `// @sim-sdk 1\n${FN_IMPORTS}\n\nexport default workflow('Test', {}, () => {
+  ) => `// @sim-sdk 2\n${FN_IMPORTS}\n\nexport default workflow('Test', {}, () => {
   const start = trigger.start('Start')
   const quote = fn('Quote', { code: ${JSON.stringify(code)} })
   const next = api('Next', { url: 'https://x', body: { status: quote.result.status } })
@@ -349,7 +349,7 @@ describe('a stored quoted reference to text a Function returns', () => {
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       ...(stored ? { stored } : {}),
     })
 
@@ -379,7 +379,7 @@ describe('W_JSON_REF_UNTYPED on the whole of an output that can hold text', () =
 
   /** Compiles a Function block with `code` whose whole `result` a JSON body uses bare. */
   function compile(code: string, ref = 'score.result', stored?: CanonicalWorkflow) {
-    const text = `// @sim-sdk 1\n${WHOLE_IMPORTS}\n\nexport default workflow('Test', {}, () => {
+    const text = `// @sim-sdk 2\n${WHOLE_IMPORTS}\n\nexport default workflow('Test', {}, () => {
   const start = trigger.start('Start')
   const score = fn('Score', { code: ${JSON.stringify(code)} })
   const next = api('Next', { url: 'https://x', body: { v: ${ref} } })
@@ -390,7 +390,7 @@ describe('W_JSON_REF_UNTYPED on the whole of an output that can hold text', () =
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
       ...(stored ? { stored } : {}),
     })
   }
@@ -431,7 +431,7 @@ describe('W_JSON_REF_UNTYPED on the whole of an output that can hold text', () =
   })
 
   it('warns on an HTTP response body, which is text unless the response says it is JSON', () => {
-    const text = `// @sim-sdk 1\nimport { api, trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {
+    const text = `// @sim-sdk 2\nimport { api, trigger, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {
   const start = trigger.start('Start')
   const get = api('Get', { url: 'https://x' })
   const next = api('Next', { url: 'https://x', body: { v: get.data, s: get.status } })
@@ -442,7 +442,7 @@ describe('W_JSON_REF_UNTYPED on the whole of an output that can hold text', () =
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog: TEST_CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
     expect(
       result.diagnostics.filter((d) => d.code === 'W_JSON_REF_UNTYPED').map((d) => d.message)
@@ -535,12 +535,12 @@ describe("a reference into a child workflow's Response data, in a JSON field", (
     "import { api, childWorkflow, condition, js, response, runWorkflow, stored, table, trigger, workflow } from '@sim/workflow-sdk'"
 
   function compileText(body: string, childResults?: CompileInput['childResults']) {
-    const text = `// @sim-sdk 1\n${imports}\n\nexport default workflow('Test', {}, () => {\n  ${body}\n})\n`
+    const text = `// @sim-sdk 2\n${imports}\n\nexport default workflow('Test', {}, () => {\n  ${body}\n})\n`
     return compileWorkflow({
       entry: { path: 'workflow.ts', text },
       files: new Map(),
       catalog,
-      sdkMajor: 1,
+      sdkMajor: 2,
       ...(childResults ? { childResults } : {}),
     })
   }
@@ -677,7 +677,7 @@ describe("a reference into a child workflow's Response data, in a JSON field", (
       entry: { path: 'workflow.ts', text: typedText },
       files: new Map(),
       catalog,
-      sdkMajor: 1,
+      sdkMajor: 2,
       childResults,
     })
     expect(again.workflow?.blocks.row?.params.data).toEqual(stored)
@@ -687,7 +687,7 @@ describe("a reference into a child workflow's Response data, in a JSON field", (
   })
 
   function source(body: string) {
-    return `// @sim-sdk 1\n${imports}\n\nexport default workflow('Test', {}, () => {\n  ${body}\n})\n`
+    return `// @sim-sdk 2\n${imports}\n\nexport default workflow('Test', {}, () => {\n  ${body}\n})\n`
   }
 
   /** A lock binding `keys` in order, as a get writes one. */

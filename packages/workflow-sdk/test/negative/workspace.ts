@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 // Workspace declarations the server refuses. Each `@ts-expect-error` must see an error.
 
 import { column, defineTable, defineTool, type RowOf } from '@sim/workflow-sdk/workspace'

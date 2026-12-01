@@ -430,7 +430,7 @@ async function main() {
       const body = await request(
         'POST',
         createPath,
-        { files: { 'workflow.ts': '// @sim-sdk 1\nconst = \n' }, name: `${copyName} broken` },
+        { files: { 'workflow.ts': '// @sim-sdk 2\nconst = \n' }, name: `${copyName} broken` },
         400
       )
       assert.equal(record(record(body.error).details).code, 'SOURCE_REJECTED')

@@ -17,7 +17,7 @@ import { Reporter } from './report'
  * payload that would run if the compiler evaluated code.
  */
 
-const HEADER = "// @sim-sdk 1\nimport { api, raw, workflow } from '@sim/workflow-sdk'\n\n"
+const HEADER = "// @sim-sdk 2\nimport { api, raw, workflow } from '@sim/workflow-sdk'\n\n"
 const SENTINEL = '__simWorkflowCodePwned'
 
 function wrap(body: string, options = '{}'): string {
@@ -33,7 +33,7 @@ function run(
     entry: { path: 'workflows/hostile.ts', text },
     files: new Map(Object.entries(files)),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
     ...(limits && { limits }),
   })
 }
@@ -366,7 +366,7 @@ describe('hostile sources produce diagnostics only', () => {
   })
 
   it('never reads a code file outside the repository or past the size cap', () => {
-    const text = `// @sim-sdk 1\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('X', {}, () => {\n  const a = fn('A', { code: codeFile('../../etc/passwd.js') })\n  const b = fn('B', { code: codeFile('./functions/big.js') })\n})\n`
+    const text = `// @sim-sdk 2\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('X', {}, () => {\n  const a = fn('A', { code: codeFile('../../etc/passwd.js') })\n  const b = fn('B', { code: codeFile('./functions/big.js') })\n})\n`
     const result = run(
       text,
       { maxTotalBytes: 1_000 },
@@ -377,7 +377,7 @@ describe('hostile sources produce diagnostics only', () => {
 
   describe('code file budget', () => {
     const FILE_HEADER =
-      "// @sim-sdk 1\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\n"
+      "// @sim-sdk 2\nimport { codeFile, fn, workflow } from '@sim/workflow-sdk'\n\n"
     const fnFile = (count: number, path: (i: number) => string) =>
       `${FILE_HEADER}export default workflow('X', {}, () => {\n${Array.from(
         { length: count },

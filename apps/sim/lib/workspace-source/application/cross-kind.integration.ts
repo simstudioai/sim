@@ -123,7 +123,7 @@ const KINDS: WorkspaceKind[] = [
 ]
 
 const TEXT: Record<string, string> = {
-  'tables/leads.ts': `// @sim-sdk 1
+  'tables/leads.ts': `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -131,7 +131,7 @@ export default defineTable({
   columns: { email: column.string({ required: true }) },
 })
 `,
-  'workflows/ingest/workflow.ts': `// @sim-sdk 1
+  'workflows/ingest/workflow.ts': `// @sim-sdk 2
 import { table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -144,14 +144,14 @@ export default workflow('Ingest', {}, () => {
   start.to(save)
 })
 `,
-  'workflows/keep/workflow.ts': `// @sim-sdk 1
+  'workflows/keep/workflow.ts': `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Keep', {}, () => {
   trigger.start('Start', { inputFormat: {} })
 })
 `,
-  'tools/lookup.ts': `// @sim-sdk 1
+  'tools/lookup.ts': `// @sim-sdk 2
 import { codeFile, defineTool } from '@sim/workflow-sdk/workspace'
 
 export default defineTool({
@@ -168,7 +168,7 @@ export default defineTool({
 `,
   'tools/lookup.js': 'return { orderId }\n',
   'skills/tone.md': '---\nname: tone\ndescription: Short and warm\n---\nWrite like a person.\n',
-  'knowledge/policies/knowledge.ts': `// @sim-sdk 1
+  'knowledge/policies/knowledge.ts': `// @sim-sdk 2
 import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
 
 export default defineKnowledgeBase({
@@ -520,7 +520,7 @@ describe('workspace source across kinds', () => {
       const dir: Directory = {
         files: {
           'knowledge/policies/knowledge.ts': TEXT['knowledge/policies/knowledge.ts'],
-          'workflows/answer/workflow.ts': `// @sim-sdk 1
+          'workflows/answer/workflow.ts': `// @sim-sdk 2
 import { knowledge, knowledgeBase, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Answer', {}, () => {
@@ -585,7 +585,7 @@ export default workflow('Answer', {}, () => {
       const dir: Directory = {
         files: {
           'knowledge/policies/knowledge.ts': TEXT['knowledge/policies/knowledge.ts'],
-          'workflows/answer/workflow.ts': `// @sim-sdk 1
+          'workflows/answer/workflow.ts': `// @sim-sdk 2
 import { knowledge, knowledgeBase, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Answer', {}, () => {
@@ -966,7 +966,7 @@ export default workflow('Answer', {}, () => {
         workspaceId,
         {
           files: {
-            'workflows/big/workflow.ts': `// @sim-sdk 1
+            'workflows/big/workflow.ts': `// @sim-sdk 2
 import { agent, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Big', {}, () => {
@@ -1219,7 +1219,7 @@ export default workflow('Big', {}, () => {
       ).join('\n')
       const files: Record<string, string> = {}
       for (let index = 0; index < 5; index++) {
-        files[`workflows/bulk-${index}/workflow.ts`] = `// @sim-sdk 1
+        files[`workflows/bulk-${index}/workflow.ts`] = `// @sim-sdk 2
 import { note, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Bulk ${index}', {}, () => {
@@ -1228,7 +1228,7 @@ ${notes}
 })
 `
       }
-      files['workflows/secret/workflow.ts'] = `// @sim-sdk 1
+      files['workflows/secret/workflow.ts'] = `// @sim-sdk 2
 import { agent, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Secret', {}, () => {
@@ -1665,7 +1665,7 @@ export default workflow('Secret', {}, () => {
 
 /** A workflow that runs the workflow under `child`. */
 function caller(name: string, child: string): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { childWorkflow, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('${name}', {}, () => {
@@ -1679,7 +1679,7 @@ export default workflow('${name}', {}, () => {
 /** A parent that runs a child, beside the workflow every workspace keeps. */
 const CHILD_AND_PARENT: Record<string, string> = {
   'workflows/parent/workflow.ts': caller('Parent', 'child'),
-  'workflows/child/workflow.ts': `// @sim-sdk 1
+  'workflows/child/workflow.ts': `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Child', {}, () => {
@@ -1690,7 +1690,7 @@ export default workflow('Child', {}, () => {
 }
 
 /** A child that always responds with a text `mobile` and a number `digits`. */
-const PHONE_CHILD = `// @sim-sdk 1
+const PHONE_CHILD = `// @sim-sdk 2
 import { response, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Normalize', {}, () => {
@@ -1701,7 +1701,7 @@ export default workflow('Normalize', {}, () => {
 `
 
 /** A parent that responds with the fields of what `normalize` responds with. */
-const PHONE_PARENT = `// @sim-sdk 1
+const PHONE_PARENT = `// @sim-sdk 2
 import { childWorkflow, response, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Parent', {}, () => {
@@ -1719,7 +1719,7 @@ export default workflow('Parent', {}, () => {
 `
 
 /** A child that always responds with a text `text` and a number `n`. */
-const TEXT_CHILD = `// @sim-sdk 1
+const TEXT_CHILD = `// @sim-sdk 2
 import { response, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('C', {}, () => {
@@ -1731,7 +1731,7 @@ export default workflow('C', {}, () => {
 
 /** A workflow that responds with the `text` and `n` the workflow under `child` responds with. */
 function forwarder(name: string, child: string): string {
-  return `// @sim-sdk 1
+  return `// @sim-sdk 2
 import { childWorkflow, response, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('${name}', {}, () => {
@@ -1750,7 +1750,7 @@ export default workflow('${name}', {}, () => {
 }
 
 /** {@link PHONE_CHILD} with an Agent on the way to its Response, holding a literal secret. */
-const SECRET_PHONE_CHILD = `// @sim-sdk 1
+const SECRET_PHONE_CHILD = `// @sim-sdk 2
 import { agent, response, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Normalize', {}, () => {

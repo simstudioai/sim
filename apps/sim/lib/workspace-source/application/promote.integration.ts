@@ -39,7 +39,7 @@ const { check, writeReport } = sourceChecks(
 const workspaces = sourceWorkspaces()
 const runner = sourceRunner(['skill', 'table', 'workflow'], owner)
 
-const LEADS = `// @sim-sdk 1
+const LEADS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -50,7 +50,7 @@ export default defineTable({
 })
 `
 
-const ingest = (system: string) => `// @sim-sdk 1
+const ingest = (system: string) => `// @sim-sdk 2
 import { agent, table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {
@@ -76,7 +76,7 @@ description: House tone
 Be brief.
 `
 
-const NOTIFY = `// @sim-sdk 1
+const NOTIFY = `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Notify', {}, () => {
@@ -377,7 +377,7 @@ describe('workspace source promotion', () => {
     const dev = await workspaces.create({ name: 'Dev', ownerId })
     const prod = await workspaces.create({ name: 'Prod', ownerId })
     const directory = {
-      'tables/stock.ts': `// @sim-sdk 1
+      'tables/stock.ts': `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({

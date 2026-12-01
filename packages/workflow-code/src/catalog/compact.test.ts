@@ -59,7 +59,7 @@ function sharingCatalog(): ExpandedBlockCatalog {
   return {
     catalogVersion: 1,
     hash: 'unused',
-    sdkMajor: 1,
+    sdkMajor: 2,
     blocks: { chat: block('chat'), chat_v2: block('chat_v2') },
     triggers: {
       chat_webhook: {

@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import {
   api,
   childWorkflow,

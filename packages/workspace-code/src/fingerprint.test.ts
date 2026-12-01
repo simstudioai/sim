@@ -46,7 +46,7 @@ describe('kind formats', () => {
     ).toEqual({
       text: {
         'knowledge/policies/knowledge.ts':
-          "// @sim-sdk 1\nimport { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'\n\nexport default defineKnowledgeBase({\n  name: 'Policies',\n  description: 'Support policies',\n  folder: '/support',\n  chunking: {\n    maxSize: 512,\n    minSize: 50,\n    overlap: 20,\n    strategy: 'recursive',\n    strategyOptions: {\n      pattern: '\\\\n\\\\n',\n      separators: ['\\n\\n', '\\n'],\n      recipe: 'markdown',\n      strictBoundaries: true,\n    },\n  },\n  embeddingModel: 'text-embedding-3-small',\n})\n",
+          "// @sim-sdk 2\nimport { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'\n\nexport default defineKnowledgeBase({\n  name: 'Policies',\n  description: 'Support policies',\n  folder: '/support',\n  chunking: {\n    maxSize: 512,\n    minSize: 50,\n    overlap: 20,\n    strategy: 'recursive',\n    strategyOptions: {\n      pattern: '\\\\n\\\\n',\n      separators: ['\\n\\n', '\\n'],\n      recipe: 'markdown',\n      strictBoundaries: true,\n    },\n  },\n  embeddingModel: 'text-embedding-3-small',\n})\n",
       },
       blobs: [{ path: 'knowledge/policies/docs/refunds.md', sha256: SHA, size: 12 }],
       fingerprint: 'rf1:6208a06e2c573e109a1920fe667a139ba22b9a34e9981bb461328598b7843561',
@@ -69,7 +69,7 @@ describe('kind formats', () => {
     ).toEqual({
       text: {
         'tables/leads.ts':
-          "// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({\n  name: 'leads',\n  description: 'Inbound leads',\n  folder: '/sales',\n  columns: {\n    email: column.string({ required: true, unique: true }),\n    stage: column.select({\n      name: 'status',\n      options: ['new', 'won'],\n      multiple: true,\n    }),\n    value: column.currency({ currencyCode: 'EUR' }),\n    notes: column.json(),\n  },\n})\n",
+          "// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({\n  name: 'leads',\n  description: 'Inbound leads',\n  folder: '/sales',\n  columns: {\n    email: column.string({ required: true, unique: true }),\n    stage: column.select({\n      name: 'status',\n      options: ['new', 'won'],\n      multiple: true,\n    }),\n    value: column.currency({ currencyCode: 'EUR' }),\n    notes: column.json(),\n  },\n})\n",
       },
       blobs: [],
       fingerprint: 'rf1:e161ccbbf909814dd45a67e07a0f2adb6140438d41a0a04b330af8fcddf2b2e4',
@@ -89,7 +89,7 @@ describe('kind formats', () => {
     ).toEqual({
       text: {
         'tools/lookup-order.ts':
-          "// @sim-sdk 1\nimport { codeFile, defineTool } from '@sim/workflow-sdk/workspace'\n\nexport default defineTool({\n  title: 'Lookup order',\n  schema: {\n    type: 'function',\n    function: {\n      name: 'lookup_order',\n      parameters: {\n        type: 'object',\n        properties: {},\n      },\n    },\n  },\n  code: codeFile('./lookup-order.js'),\n})\n",
+          "// @sim-sdk 2\nimport { codeFile, defineTool } from '@sim/workflow-sdk/workspace'\n\nexport default defineTool({\n  title: 'Lookup order',\n  schema: {\n    type: 'function',\n    function: {\n      name: 'lookup_order',\n      parameters: {\n        type: 'object',\n        properties: {},\n      },\n    },\n  },\n  code: codeFile('./lookup-order.js'),\n})\n",
         'tools/lookup-order.js': 'return fetch($env.API_URL)',
       },
       blobs: [],

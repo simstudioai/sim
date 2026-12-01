@@ -105,7 +105,7 @@ describe('createTableCodec', () => {
 
   it('pins a bad column to its line and names the supported fields', () => {
     const file = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       '',
       'export default defineTable({',
@@ -132,7 +132,7 @@ describe('createTableCodec', () => {
 
   it('refuses a unique select column and a second ttl column, pinned to their lines', () => {
     const file = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       '',
       'export default defineTable({',
@@ -156,7 +156,7 @@ describe('createTableCodec', () => {
   it('refuses what the server refuses: options repeated in another case, more than 100 options, an unknown currency', () => {
     const many = Array.from({ length: 101 }, (_, index) => `'o${index}'`).join(', ')
     const file = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       '',
       'export default defineTable({',
@@ -182,7 +182,7 @@ describe('createTableCodec', () => {
   it('refuses a select over the option cap by the cap alone, in linear time', () => {
     const parse = (count: number) => {
       const options = Array.from({ length: count }, (_, index) => `'o${index}'`).join(',')
-      const file = `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: 'leads', columns: { tier: column.select({ options: [${options}] }) } })\n`
+      const file = `// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: 'leads', columns: { tier: column.select({ options: [${options}] }) } })\n`
       return () => testTableCodec.parse('leads', { 'tables/leads.ts': file }, [])
     }
     expect(parse(20_000)().diagnostics).toMatchObject([
@@ -193,7 +193,7 @@ describe('createTableCodec', () => {
 
   it('pins a duplicate column name to the second column, not the whole table', () => {
     const file = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       '',
       'export default defineTable({',
@@ -215,7 +215,7 @@ describe('createTableCodec', () => {
     const parsed = testTableCodec.parse(
       'leads',
       {
-        'tables/leads.ts': `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable(column.string())\n`,
+        'tables/leads.ts': `// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable(column.string())\n`,
       },
       []
     )
@@ -233,7 +233,7 @@ describe('createTableCodec', () => {
       testTableCodec.parse(
         'leads',
         {
-          'tables/leads.ts': `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: 'leads', columns: { ${columns} } })\n`,
+          'tables/leads.ts': `// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: 'leads', columns: { ${columns} } })\n`,
         },
         []
       )
@@ -254,7 +254,7 @@ describe('createTableCodec', () => {
 
   it('reads a currency code in any letter case as the upper-case code the server stores', () => {
     const file = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       '',
       'export default defineTable({',
@@ -286,7 +286,7 @@ describe('table rows as source', () => {
   }
   const declaration = (rows: string) =>
     [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       '',
       'export default defineTable({',

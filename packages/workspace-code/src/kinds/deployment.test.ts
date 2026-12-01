@@ -49,7 +49,7 @@ function parse(source: string) {
 }
 
 function declaration(body: string, imports = 'defineDeployment, env, stored'): string {
-  return `// @sim-sdk 1\nimport { ${imports} } from '@sim/workflow-sdk/workspace'\n\nexport default defineDeployment(${body})\n`
+  return `// @sim-sdk 2\nimport { ${imports} } from '@sim/workflow-sdk/workspace'\n\nexport default defineDeployment(${body})\n`
 }
 
 function chatWith(authSource: string): string {

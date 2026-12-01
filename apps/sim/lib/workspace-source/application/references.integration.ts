@@ -69,7 +69,7 @@ const runner = sourceRunner(['secret', 'credential', 'workflow'], owner)
 /** The secret value every check sets: no response or printed file may ever hold it. */
 const SECRET_VALUE = `sk-live-${generateId()}`
 
-const SECRETS = (description = 'Model access') => `// @sim-sdk 1
+const SECRETS = (description = 'Model access') => `// @sim-sdk 2
 import { defineSecrets } from '@sim/workflow-sdk/workspace'
 
 export default defineSecrets({
@@ -77,7 +77,7 @@ export default defineSecrets({
 })
 `
 
-const CREDENTIALS = (entry = "{ provider: 'slack' }") => `// @sim-sdk 1
+const CREDENTIALS = (entry = "{ provider: 'slack' }") => `// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({
@@ -85,7 +85,7 @@ export default defineCredentials({
 })
 `
 
-const ASK = `// @sim-sdk 1
+const ASK = `// @sim-sdk 2
 import { agent, env, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ask', {}, () => {
@@ -100,7 +100,7 @@ export default workflow('Ask', {}, () => {
 })
 `
 
-const NOTIFY = `// @sim-sdk 1
+const NOTIFY = `// @sim-sdk 2
 import { credential, slack, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Notify', {}, () => {
@@ -117,7 +117,7 @@ export default workflow('Notify', {}, () => {
 })
 `
 
-const PLAIN = `// @sim-sdk 1
+const PLAIN = `// @sim-sdk 2
 import { agent, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Plain', {}, () => {
@@ -131,7 +131,7 @@ export default workflow('Plain', {}, () => {
 })
 `
 
-const CHILD = `// @sim-sdk 1
+const CHILD = `// @sim-sdk 2
 import { trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Child', {}, () => {
@@ -139,7 +139,7 @@ export default workflow('Child', {}, () => {
 })
 `
 
-const RUNS_CHILD = `// @sim-sdk 1
+const RUNS_CHILD = `// @sim-sdk 2
 import { childWorkflow, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Parent', {}, () => {
@@ -578,7 +578,7 @@ describe('workspace source: secrets and credentials', () => {
     const workspaceId = await newWorkspace()
     const slackId = await addSlackCredential(workspaceId, 'Acme Slack')
     const created = await apply(workspaceId, { 'credentials.ts': CREDENTIALS() })
-    const emptied = `// @sim-sdk 1
+    const emptied = `// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({})
@@ -654,7 +654,7 @@ export default defineCredentials({})
       const released = await apply(
         workspaceId,
         {
-          'credentials.ts': `// @sim-sdk 1
+          'credentials.ts': `// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({})
@@ -709,7 +709,7 @@ export default defineCredentials({})
     async () => {
       const workspaceId = await newWorkspace()
       const opsId = await addSlackCredential(workspaceId, 'Ops Slack')
-      const credentials = `// @sim-sdk 1
+      const credentials = `// @sim-sdk 2
 import { defineCredentials } from '@sim/workflow-sdk/workspace'
 
 export default defineCredentials({

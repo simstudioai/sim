@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
 
 // knowledge/<key>/knowledge.ts, with one file per document in knowledge/<key>/docs/ (flat, each

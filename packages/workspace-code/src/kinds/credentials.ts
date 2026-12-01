@@ -8,7 +8,7 @@
  * to that workspace's own credential.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { defineCredentials } from '@sim/workflow-sdk/workspace'
  *
  * export default defineCredentials({

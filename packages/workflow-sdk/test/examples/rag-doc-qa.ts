@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { agent, knowledge, knowledgeBase, response, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Doc QA', () => {

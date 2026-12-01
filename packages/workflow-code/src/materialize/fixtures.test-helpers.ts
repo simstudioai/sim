@@ -41,7 +41,7 @@ const BRANCH_GRAPH = { canBeTarget: true, errorPort: false, container: null, ann
 export const CATALOG: BlockCatalog = {
   catalogVersion: 1,
   hash: 'fixture',
-  sdkMajor: 1,
+  sdkMajor: 2,
   builders: {},
   triggers: {},
   blocks: {

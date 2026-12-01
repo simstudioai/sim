@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { defineSecrets } from '@sim/workflow-sdk/workspace'
 
 // secrets.ts: the workspace secrets workflows read as env.NAME, by name and description only.

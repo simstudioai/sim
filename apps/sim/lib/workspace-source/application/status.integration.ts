@@ -45,7 +45,7 @@ const { check, writeReport } = sourceChecks(
 const workspaces = sourceWorkspaces()
 const runner = sourceRunner(['table', 'workflow'], owner)
 
-const LEADS = `// @sim-sdk 1
+const LEADS = `// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 export default defineTable({
@@ -58,7 +58,7 @@ export default defineTable({
 
 const DEALS = LEADS.replace("name: 'leads'", "name: 'deals'")
 
-const INGEST = `// @sim-sdk 1
+const INGEST = `// @sim-sdk 2
 import { table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Ingest', {}, () => {

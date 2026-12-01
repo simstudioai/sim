@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 // Managed rows: tables/plans.rows.jsonl is the table's whole content, one row per line keyed by

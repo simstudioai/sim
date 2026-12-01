@@ -18,7 +18,7 @@ vi.mock('@sim/workflow-code', async (importOriginal) => {
   }
 })
 
-const HEADER = "// @sim-sdk 1\nimport { defineTable } from '@sim/workflow-sdk/workspace'\n"
+const HEADER = "// @sim-sdk 2\nimport { defineTable } from '@sim/workflow-sdk/workspace'\n"
 
 /** Full scans of a file's text: line splits, plus frames built from the raw text. */
 function fullTextScans(): number {
@@ -80,7 +80,7 @@ describe('readDeclaration on large files', () => {
   it('caps field findings across a large file, with one scan of it', () => {
     const count = 2_000
     const columns = Array.from({ length: count }, (_, i) => `c${i}: column.select({})`).join(',\n')
-    const text = `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\nexport default defineTable({ name: 't', columns: {\n${columns}\n} })\n`
+    const text = `// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\nexport default defineTable({ name: 't', columns: {\n${columns}\n} })\n`
 
     const parsed = testTableCodec.parse('big', { 'tables/big.ts': text }, [])
 

@@ -93,7 +93,7 @@ describe('canonicalize: prototype-named keys', () => {
       options: { functionCode: 'inline' },
     })
     const entry = printed.files[0]
-    const compiled = compileWorkflow({ entry, files: new Map(), catalog, sdkMajor: 1 })
+    const compiled = compileWorkflow({ entry, files: new Map(), catalog, sdkMajor: 2 })
     expect(compiled.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
     expect(compiled.workflow).not.toBeNull()
     if (!compiled.workflow) return

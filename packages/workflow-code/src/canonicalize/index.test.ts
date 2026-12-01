@@ -51,7 +51,7 @@ const SEND_OPERATIONS = ['send', 'ephemeral']
 const CATALOG: BlockCatalog = {
   catalogVersion: 1,
   hash: 'fixture',
-  sdkMajor: 1,
+  sdkMajor: 2,
   builders: {},
   triggers: {},
   blocks: {

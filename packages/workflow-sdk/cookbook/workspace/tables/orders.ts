@@ -1,4 +1,4 @@
-// @sim-sdk 1
+// @sim-sdk 2
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
 // tables/<key>.ts: the key (`orders`) is how a workflow names it: table('orders'). Its rows stay

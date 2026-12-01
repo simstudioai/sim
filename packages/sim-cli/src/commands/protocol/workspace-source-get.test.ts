@@ -39,7 +39,7 @@ const CATALOG = JSON.parse(
 )
 /** A table declaration as a get prints it. */
 const table = (name: string) =>
-  `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\nexport default defineTable({ name: '${name}', columns: { email: column.string() } })\n`
+  `// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\nexport default defineTable({ name: '${name}', columns: { email: column.string() } })\n`
 const LEADS = table('leads')
 const ACCOUNTS = table('accounts')
 
@@ -148,7 +148,7 @@ describe('workspaces source get', () => {
     })
     mkdirSync(join(dir, '.sim'), { recursive: true })
     writeFileSync(join(dir, '.sim/base.json'), base)
-    writeFileSync(join(dir, 'workflow.ts'), '// @sim-sdk 1\n// my unapplied edit\n')
+    writeFileSync(join(dir, 'workflow.ts'), '// @sim-sdk 2\n// my unapplied edit\n')
     serve({ 'tables/leads.ts': LEADS })
 
     for (const flags of [[], ['--force']]) {
@@ -164,7 +164,7 @@ describe('workspaces source get', () => {
 
   it('keeps the seed rows file of a table the answer declares seed rows for, which no read prints', async () => {
     const seeded = (name: string) =>
-      `// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: '${name}', columns: { code: column.string() }, rows: { mode: 'seed' } })\n`
+      `// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\nexport default defineTable({ name: '${name}', columns: { code: column.string() }, rows: { mode: 'seed' } })\n`
     const rows = '{"code":"a"}\n'
     serve({
       'tables/leads.ts': seeded('leads'),
@@ -329,7 +329,7 @@ describe('workspaces source get', () => {
       const doc = Buffer.from('# Refunds\n')
       const docSha = createHash('sha256').update(doc).digest('hex')
       const knowledge =
-        "// @sim-sdk 1\nimport { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'\n\nexport default defineKnowledgeBase({ name: 'Policies' })\n"
+        "// @sim-sdk 2\nimport { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'\n\nexport default defineKnowledgeBase({ name: 'Policies' })\n"
       serve(
         { 'knowledge/policies/knowledge.ts': knowledge },
         {
@@ -697,7 +697,7 @@ describe('workspaces source get', () => {
 
   it('writes a tsconfig whose type-check covers tool and knowledge base declarations', async () => {
     const declaration = (helper: string, body: string) =>
-      `// @sim-sdk 1\nimport { ${helper} } from '@sim/workflow-sdk/workspace'\n\nexport default ${helper}(${body})\n`
+      `// @sim-sdk 2\nimport { ${helper} } from '@sim/workflow-sdk/workspace'\n\nexport default ${helper}(${body})\n`
     serve(
       {
         'tools/lookup.ts': declaration('defineTool', '{ title: 42 }'),
@@ -714,12 +714,12 @@ describe('workspaces source get', () => {
 
   it('types the skill and custom tool keys the directory declares beside the stored ones', async () => {
     const uses = (skillKey: string) =>
-      `// @sim-sdk 1\nimport { agent, customTool, skill, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Support', {}, () => {\n  agent('Answer', { model: 'claude-sonnet-5-5', tools: [customTool('lookup')], skills: [skill('${skillKey}'), skill('stored')] })\n})\n`
+      `// @sim-sdk 2\nimport { agent, customTool, skill, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Support', {}, () => {\n  agent('Answer', { model: 'claude-sonnet-5-5', tools: [customTool('lookup')], skills: [skill('${skillKey}'), skill('stored')] })\n})\n`
     serve(
       {
         'skills/tone.md': '---\nname: tone\ndescription: Warm\n---\nBe warm.\n',
         'tools/lookup.ts':
-          "// @sim-sdk 1\nimport { defineTool } from '@sim/workflow-sdk/workspace'\n\nexport default defineTool({ title: 'Lookup', schema: { type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }, code: '' })\n",
+          "// @sim-sdk 2\nimport { defineTool } from '@sim/workflow-sdk/workspace'\n\nexport default defineTool({ title: 'Lookup', schema: { type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }, code: '' })\n",
       },
       {
         kinds: ['custom-tool', 'skill'],
@@ -762,7 +762,7 @@ describe('workspaces source get', () => {
 
   it("keeps typing a downloaded child workflow's stored inputs in a parent's inputMapping", async () => {
     const child = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { trigger, workflow } from '@sim/workflow-sdk'",
       "export default workflow('Enrich', {}, () => {",
       "  trigger.start('Start', {})",
@@ -790,7 +790,7 @@ describe('workspaces source get', () => {
     await get()
     const parent = (field: string) =>
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { childWorkflow, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'",
         "export default workflow('Parent', {}, () => {",
         "  const start = trigger.start('Start', {})",
@@ -816,7 +816,7 @@ describe('workspaces source get', () => {
     async (_command, check) => {
       const child = (inputs: string) =>
         [
-          '// @sim-sdk 1',
+          '// @sim-sdk 2',
           "import { trigger, workflow } from '@sim/workflow-sdk'",
           "export default workflow('Enrich', {}, () => {",
           `  trigger.start('Start', { inputFormat: { ${inputs} } })`,
@@ -844,7 +844,7 @@ describe('workspaces source get', () => {
       await get()
       const parent = (field: string) =>
         [
-          '// @sim-sdk 1',
+          '// @sim-sdk 2',
           "import { childWorkflow, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'",
           "export default workflow('Parent', {}, () => {",
           "  const start = trigger.start('Start', {})",
@@ -868,7 +868,7 @@ describe('workspaces source get', () => {
 
   it('keeps the block types workflows on disk use when a get refreshes only tables', async () => {
     const notifying = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { slack, trigger, workflow } from '@sim/workflow-sdk'",
       "export default workflow('Notify', {}, () => {",
       "  const start = trigger.start('Start', {})",
@@ -1020,7 +1020,7 @@ const WORKSPACE_CATALOG = {
   ),
 }
 
-const ROUTER = `// @sim-sdk 1
+const ROUTER = `// @sim-sdk 2
 import { condition, js, knowledge, knowledgeBase, table, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Router', {}, () => {
@@ -1042,7 +1042,7 @@ export default workflow('Router', {}, () => {
 `
 
 /** A stored cycle between A and B, every block bound by the lock. */
-const CYCLE = `// @sim-sdk 1
+const CYCLE = `// @sim-sdk 2
 import { api, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Cycle', {}, () => {
@@ -1125,7 +1125,7 @@ describe('workspaces source check after a get', () => {
 
   it("reports a workflow folder's output path no block produces, which the server's read does not", async () => {
     const source = [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { fn, t, table, trigger, workflow } from '@sim/workflow-sdk'",
       '',
       "export default workflow('Lookup', {}, () => {",
@@ -1180,7 +1180,7 @@ describe('the type check of workspaces source check', () => {
     writeFileSync(
       join(dir, 'workflows/save/workflow.ts'),
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { response, table, trigger, workflow } from '@sim/workflow-sdk'",
         "export default workflow('Save', {}, () => {",
         "  const start = trigger.start('Start', { inputFormat: { email: 'string' } })",
@@ -1316,7 +1316,7 @@ describe('the type check of workspaces source check', () => {
     writeFileSync(
       join(dir, 'workflows/other/workflow.ts'),
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { response, trigger, workflow } from '@sim/workflow-sdk'",
         "export default workflow('Other', {}, () => {",
         "  const start = trigger.start('Start', {})",
@@ -1496,7 +1496,7 @@ describe('the type check of workspaces source check', () => {
   describe('a type error in a file still as the get wrote it', () => {
     const workflowSource = (...lines: string[]) =>
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { childWorkflow, runWorkflow, trigger, workflow } from '@sim/workflow-sdk'",
         "export default workflow('W', {}, () => {",
         ...lines.map((line) => `  ${line}`),
@@ -1576,7 +1576,7 @@ describe('the type check of workspaces source check', () => {
     ])("reports one a table declaration's edit caused, with %s", async (_listing, listed) => {
       const table = (type: string) =>
         [
-          '// @sim-sdk 1',
+          '// @sim-sdk 2',
           "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
           `export default defineTable({ name: 'leads', columns: { score: column.${type}() } })`,
           '',
@@ -1585,7 +1585,7 @@ describe('the type check of workspaces source check', () => {
         {
           'tables/leads.ts': table('number'),
           'workflows/save/workflow.ts': [
-            '// @sim-sdk 1',
+            '// @sim-sdk 2',
             "import { table, trigger, workflow } from '@sim/workflow-sdk'",
             "export default workflow('Save', {}, () => {",
             "  const start = trigger.start('Start', {})",

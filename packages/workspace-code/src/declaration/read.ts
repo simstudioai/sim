@@ -3,7 +3,7 @@
  * a TypeScript module the server parses and never runs:
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { column, defineTable } from '@sim/workflow-sdk/workspace'
  *
  * export default defineTable({ name: 'Leads', columns: { email: column.string() } })
@@ -201,6 +201,9 @@ export function readDeclaration(
     diagnostics.push(
       diagnostic('E_DECL_HEADER', `The first line must be \`// @sim-sdk ${SDK_MAJOR}\`.`, {
         ...at(0, Math.max(1, header.headerEnd)),
+        ...(header.sdkMajor !== null && {
+          hint: `This file targets SDK ${header.sdkMajor}. Print the directory again with sim workspaces source get into a new directory, or with --force here, and redo your edits there; do not change headers by hand.`,
+        }),
       })
     )
     return fail()

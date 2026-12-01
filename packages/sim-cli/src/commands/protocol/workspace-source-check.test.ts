@@ -20,7 +20,7 @@ const FIXTURE_CATALOG = join(__dirname, '../../../../workflow-sdk/test/fixtures/
 /** A workflow inserting a row into `contacts`; `table` and `column` vary what it names. */
 function insertWorkflow(table = 'contacts', column = 'email'): string {
   return [
-    '// @sim-sdk 1',
+    '// @sim-sdk 2',
     "import { table, trigger, workflow } from '@sim/workflow-sdk'",
     "export default workflow('W', {}, () => {",
     "  const start = trigger.start('Start', { inputFormat: { email: 'string' } })",
@@ -80,7 +80,7 @@ beforeEach(() => {
   writeFile(
     'tables/contacts.ts',
     [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       "export default defineTable({ name: 'contacts', columns: { email: column.string() } })",
       '',
@@ -242,7 +242,7 @@ describe('sim workspaces source check', () => {
     writeFile(
       'tables/plans.ts',
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
         'export default defineTable({',
         "  name: 'plans',",
@@ -309,7 +309,7 @@ describe('sim workspaces source check', () => {
     writeFile(
       'tables/plans.ts',
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
         'export default defineTable({',
         "  name: 'plans',",
@@ -349,7 +349,7 @@ describe('sim workspaces source check', () => {
     writeFile(
       'tables/plans.ts',
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
         'export default defineTable({',
         "  name: 'plans',",
@@ -375,7 +375,7 @@ describe('sim workspaces source check', () => {
       writeFile(
         `tables/plans${index}.ts`,
         [
-          '// @sim-sdk 1',
+          '// @sim-sdk 2',
           "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
           'export default defineTable({',
           `  name: 'plans${index}',`,
@@ -406,7 +406,7 @@ describe('sim workspaces source check', () => {
     writeFile(
       'tables/seeds.ts',
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
         "export default defineTable({ name: 'seeds', columns: { n: column.number({ required: true }) }, rows: { mode: 'seed' } })",
         '',
@@ -422,7 +422,7 @@ describe('sim workspaces source check', () => {
   /** A workflow file whose body is `lines`, importing every builder the tests use. */
   function workflowFile(...lines: string[]): string {
     return [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { agent, api, childWorkflow, condition, env, fn, js, loop, response, runWorkflow, skill, stored, t, trigger, workflow } from '@sim/workflow-sdk'",
       "export default workflow('W', {}, () => {",
       ...lines.map((line) => `  ${line}`),
@@ -831,7 +831,7 @@ describe('sim workspaces source check', () => {
   it('points an unknown env name at secrets.ts', async () => {
     writeFile(
       'secrets.ts',
-      "// @sim-sdk 1\nimport { defineSecrets } from '@sim/workflow-sdk/workspace'\nexport default defineSecrets({ OPENAI_API_KEY: {} })\n"
+      "// @sim-sdk 2\nimport { defineSecrets } from '@sim/workflow-sdk/workspace'\nexport default defineSecrets({ OPENAI_API_KEY: {} })\n"
     )
     writeFile(
       'workflows/first/workflow.ts',
@@ -856,7 +856,7 @@ describe('sim workspaces source check', () => {
     writeFile(
       'tables/contacts.ts',
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
         "export default defineTable({ name: 'contacts', columns: { email: column.string(), plan: column.select({ options: ['free'] }) } })",
         '',
@@ -865,7 +865,7 @@ describe('sim workspaces source check', () => {
     writeFile(
       'workflows/first/workflow.ts',
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { table, trigger, workflow } from '@sim/workflow-sdk'",
         "export default workflow('W', {}, () => {",
         "  const start = trigger.start('Start', { inputFormat: { email: 'string' } })",

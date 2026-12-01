@@ -214,7 +214,7 @@ describe('code with carriage returns', () => {
       entry,
       files: new Map(codeFiles.map((file) => [file.path, file.text.replace(/\r\n/g, '\n')])),
       catalog: CATALOG,
-      sdkMajor: 1,
+      sdkMajor: 2,
     })
     expect(compiled.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
     if (!compiled.workflow) throw new Error('expected a workflow')

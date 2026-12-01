@@ -13,12 +13,12 @@ function compile(
   files: Record<string, string> = {},
   options: Partial<Parameters<typeof compileWorkflow>[0]> = {}
 ) {
-  const text = `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', () => {\n${body.map((line) => `  ${line}`).join('\n')}\n})\n`
+  const text = `// @sim-sdk 2\n${IMPORTS}\n\nexport default workflow('Test', () => {\n${body.map((line) => `  ${line}`).join('\n')}\n})\n`
   return compileWorkflow({
     entry: { path: 'workflow.ts', text },
     files: new Map(Object.entries(files)),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
     ...options,
   })
 }

@@ -4,7 +4,7 @@
  * `sim secrets set <NAME> --scope workspace`, or in the workspace's secrets settings.
  *
  * ```ts
- * // @sim-sdk 1
+ * // @sim-sdk 2
  * import { defineSecrets } from '@sim/workflow-sdk/workspace'
  *
  * export default defineSecrets({

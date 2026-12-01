@@ -3,11 +3,12 @@
  * reads as a plain JSON value or is refused with a located finding. Nothing throws, nothing runs,
  * and no input reaches an object's prototype.
  */
+import { SDK_MAJOR } from '@sim/workflow-code/sdk'
 import { describe, expect, it } from 'vitest'
 import { readDeclaration } from './read'
 
 const HEADER =
-  "// @sim-sdk 1\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\n"
+  "// @sim-sdk 2\nimport { column, defineTable } from '@sim/workflow-sdk/workspace'\n\n"
 const OPTIONS = { callee: 'defineTable', calls: new Set(['column.string']) }
 
 function read(body: string) {
@@ -77,7 +78,7 @@ describe('readDeclaration on hostile input', () => {
   })
 
   it('refuses imports from anywhere else, and renamed imports', () => {
-    const text = `// @sim-sdk 1\nimport { readFileSync } from 'node:fs'\nimport { defineTable as d } from '@sim/workflow-sdk/workspace'\nexport default defineTable({})\n`
+    const text = `// @sim-sdk 2\nimport { readFileSync } from 'node:fs'\nimport { defineTable as d } from '@sim/workflow-sdk/workspace'\nexport default defineTable({})\n`
     expect(
       readDeclaration('tables/leads.ts', text, OPTIONS).diagnostics.map((f) => f.code)
     ).toEqual(['E_DECL_IMPORT', 'E_DECL_IMPORT', 'E_DECL_IMPORT'])
@@ -93,6 +94,13 @@ describe('readDeclaration on hostile input', () => {
       code: 'E_DECL_SYNTAX',
       span: { file: 'tables/leads.ts', line: 4 },
     })
+  })
+
+  it('refuses an older header with a re-fetch hint, since re-heading could change how code reads', () => {
+    const text = `// @sim-sdk ${SDK_MAJOR - 1}\nexport default defineTable({})\n`
+    const [finding] = readDeclaration('tables/leads.ts', text, OPTIONS).diagnostics
+    expect(finding?.code).toBe('E_DECL_HEADER')
+    expect(finding?.hint).toContain('sim workspaces source get')
   })
 
   it('refuses a key declared twice, at the second one', () => {

@@ -22,7 +22,7 @@ a default but no stored value.
 ## File
 
 ```ts
-// @sim-sdk 1
+// @sim-sdk 2
 import { agent, t, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('Name', { description: '…', variables: { … } }, ({ vars }) => {
@@ -32,7 +32,8 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
 })
 ```
 
-- Line 1 is `// @sim-sdk N`. Missing: `E_SDK_HEADER`. `N` other than the server's major: `E_SDK_MAJOR`.
+- Line 1 is `// @sim-sdk N`. Missing: `E_SDK_HEADER`. `N` other than the server's major: `E_SDK_MAJOR`;
+  print an older file again with `source get`, never re-head it (SDK 2 reads code templates raw).
 - Imports: named imports from `'@sim/workflow-sdk'` only (aliases allowed). Anything else is
   `E_UNSUPPORTED_SYNTAX`.
 - Exactly one `export default workflow(name, options?, body)` (`E_WORKFLOW_EXPORT`). `options` is

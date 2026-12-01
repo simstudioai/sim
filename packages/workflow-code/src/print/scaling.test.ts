@@ -24,14 +24,14 @@ function numberArray(count: number): Doc {
 /** One API block and one loop holding one API block, compiled once to copy from. */
 function templateBlocks(): { api: CanonicalBlock; loop: CanonicalBlock; base: CanonicalWorkflow } {
   const text =
-    "// @sim-sdk 1\nimport { api, loop, workflow } from '@sim/workflow-sdk'\n\n" +
+    "// @sim-sdk 2\nimport { api, loop, workflow } from '@sim/workflow-sdk'\n\n" +
     "export default workflow('Scale', {}, () => {\n  const a = api('A', { url: 'x' })\n" +
     "  const l = loop.for('L', { count: 1 }, (p) => {\n    const c = api('C', { url: 'x' })\n    p.to(c)\n  })\n})\n"
   const base = compileWorkflow({
     entry: { path: 'workflow.ts', text },
     files: new Map(),
     catalog: TEST_CATALOG,
-    sdkMajor: 1,
+    sdkMajor: 2,
   }).workflow
   const api = base?.blocks.a
   const loop = base?.blocks.l

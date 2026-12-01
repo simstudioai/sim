@@ -17,7 +17,7 @@ const WORKSPACE_ID = 'ws_check'
 /** A real catalog projected from registry blocks, shared with the SDK's own type checks. */
 const FIXTURE_CATALOG = join(__dirname, '../../../../workflow-sdk/test/fixtures/catalog.json')
 
-const CLEAN = `// @sim-sdk 1
+const CLEAN = `// @sim-sdk 2
 import { response, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -89,7 +89,7 @@ function writeWorkspace(): void {
   writeFileSync(
     join(dir, 'secrets.ts'),
     [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { defineSecrets } from '@sim/workflow-sdk/workspace'",
       "export default defineSecrets({ ANTHROPIC_API_KEY: { description: 'Model access' } })",
       '',
@@ -98,7 +98,7 @@ function writeWorkspace(): void {
   writeFileSync(
     join(dir, 'credentials.ts'),
     [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { defineCredentials } from '@sim/workflow-sdk/workspace'",
       "export default defineCredentials({ 'ops-slack': { provider: 'slack' } })",
       '',
@@ -108,7 +108,7 @@ function writeWorkspace(): void {
   writeFileSync(
     join(dir, 'tables/contacts.ts'),
     [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
       'export default defineTable({',
       "  name: 'contacts',",
@@ -126,7 +126,7 @@ function writeWorkspace(): void {
 function workspaceWorkflow(edit: (source: string) => string = (source) => source): string {
   return edit(
     [
-      '// @sim-sdk 1',
+      '// @sim-sdk 2',
       "import { credential, env, slack, table, trigger, workflow } from '@sim/workflow-sdk'",
       "export default workflow('W', {}, () => {",
       "  const start = trigger.start('Start', { inputFormat: { email: 'string' } })",
@@ -174,7 +174,7 @@ const UNKNOWN_METHOD = CLEAN.replace(
  * error edge out of a loop, a block wired to itself, and a condition branch left unwired.
  */
 const STORED_SHAPES = [
-  '// @sim-sdk 1',
+  '// @sim-sdk 2',
   "import { api, condition, loop, trigger, workflow } from '@sim/workflow-sdk'",
   "export default workflow('W', {}, () => {",
   "  const start = trigger.start('Start', {})",
@@ -451,7 +451,7 @@ describe('sim workflows source check', () => {
     writeFileSync(
       join(dir, 'workflow.ts'),
       [
-        '// @sim-sdk 1',
+        '// @sim-sdk 2',
         "import { api, stored, trigger, workflow } from '@sim/workflow-sdk'",
         "export default workflow('W', {}, () => {",
         "  const start = trigger.start('Start', {})",
@@ -764,7 +764,7 @@ describe('sim workflows source check', () => {
   })
 
   describe('an untyped JSON reference the printed source already stored', () => {
-    const PRINTED = `// @sim-sdk 1
+    const PRINTED = `// @sim-sdk 2
 import { api, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -868,7 +868,7 @@ export default workflow('W', {}, () => {
 
   it('fails on an iteration reference a new block reads outside its loop, and on one a move left behind', async () => {
     cacheCatalog()
-    const source = (echo: string) => `// @sim-sdk 1
+    const source = (echo: string) => `// @sim-sdk 2
 import { fn, loop, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -912,7 +912,7 @@ export default workflow('W', {}, () => {
 
   it('fails on an iteration reference an edit types into a block the lock binds outside its loop', async () => {
     cacheCatalog()
-    const source = (code: string) => `// @sim-sdk 1
+    const source = (code: string) => `// @sim-sdk 2
 import { fn, loop, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -963,7 +963,7 @@ export default workflow('W', {}, () => {
     writeFileSync(join(dir, 'functions/total.py'), 'q = $ref.start.q\nreturn q\n')
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -992,7 +992,7 @@ export default workflow('W', {}, () => {
     writeFileSync(join(dir, 'functions/total.js'), 'return $ref.ordertotals.sum\n')
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -1032,7 +1032,7 @@ export default workflow('W', {}, () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -1065,7 +1065,7 @@ export default workflow('W', {}, () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -1108,7 +1108,7 @@ export default workflow('W', {}, () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -1163,7 +1163,7 @@ export default workflow('W', {}, () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -1196,7 +1196,7 @@ export default workflow('W', {}, () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
@@ -1228,7 +1228,7 @@ export default workflow('W', {}, () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(
       join(dir, 'workflow.ts'),
-      `// @sim-sdk 1
+      `// @sim-sdk 2
 import { codeFile, fn, trigger, workflow } from '@sim/workflow-sdk'
 
 export default workflow('W', {}, () => {
