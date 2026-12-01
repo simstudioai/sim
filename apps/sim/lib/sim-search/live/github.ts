@@ -166,6 +166,29 @@ async function githubPersonLogin(client: NativeClient, involving: string): Promi
 
 const GITHUB_LOGIN = /^[A-Za-z\d](?:[A-Za-z\d-]{0,38})$/
 
+/**
+ * GitHub's issue search refuses a query that names neither issues nor pull requests, so a query
+ * without an `is:`/`type:` qualifier runs once for each.
+ */
+function issueTypeQueries(query: string): string[] {
+  return /(?:^|\s)(?:is|type):(?:issue|pr|pull-request)(?:\s|$)/i.test(query)
+    ? [query]
+    : ['issue', 'pull-request'].map((type) => `${query} is:${type}`)
+}
+
+/**
+ * The member's own account and organizations as `user:`/`org:` qualifiers. GitHub refuses some
+ * connections' unscoped searches, and owners cover the member's work without a repository cap.
+ */
+async function githubOwnerScope(client: NativeClient, login: string): Promise<string> {
+  const organizations = array(
+    await client.json('/user/orgs', { query: { per_page: '100' }, memo: true })
+  )
+    .map((row) => string(row.login))
+    .filter((name) => GITHUB_LOGIN.test(name))
+  return [`user:${login}`, ...organizations.map((name) => `org:${name}`)].join(' ')
+}
+
 /** Whether a query already names a qualifier; GitHub ORs a repeated one rather than ANDing it. */
 const hasGitHubQualifier = (query: string, name: string) =>
   githubTokens(query).some((token) => token.toLowerCase().startsWith(`${name}:`))
@@ -355,15 +378,13 @@ export async function searchGitHub(
         : 'Searched GitHub issues, pull requests, and code.'
     )
   }
-  if (
-    input.native.kind === 'issues' &&
-    !/(?:^|\s)(?:is|type):(?:issue|pr|pull-request)(?:\s|$)/i.test(query)
-  )
+  const typed = input.native.kind === 'issues' ? issueTypeQueries(query) : [query]
+  if (typed.length > 1)
     return collectNativePages(
-      ['issue', 'pull-request'].map((kind) =>
+      typed.map((typedQuery) =>
         searchGitHub(client, {
           ...input,
-          native: { ...input.native!, query: `${query} is:${kind}` },
+          native: { ...input.native!, query: typedQuery },
         })
       ),
       'Searched issues and pull requests separately.'
@@ -518,10 +539,27 @@ export async function githubActivity(
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
   const login = await githubPersonLogin(client, 'me')
+  const scope = await githubOwnerScope(client, login)
+  /** Issues and pull requests are separate streams, as GitHub's issue search requires. */
+  const issueStreams = (
+    person: string,
+    field: 'created' | 'updated',
+    action: 'created' | 'involved'
+  ) =>
+    issueTypeQueries(`${person}:${login} ${scope}`).map((query) =>
+      githubActivityStream(client, input, 'issues', query, field, action)
+    )
   const streams = await Promise.all([
-    githubActivityStream(client, input, 'issues', `author:${login}`, 'created', 'created'),
-    githubActivityStream(client, input, 'commits', `author:${login}`, 'author-date', 'committed'),
-    githubActivityStream(client, input, 'issues', `involves:${login}`, 'updated', 'involved'),
+    ...issueStreams('author', 'created', 'created'),
+    githubActivityStream(
+      client,
+      input,
+      'commits',
+      `author:${login} ${scope}`,
+      'author-date',
+      'committed'
+    ),
+    ...issueStreams('involves', 'updated', 'involved'),
   ])
   return {
     streams: streams.map(({ incomplete: _, ...stream }) => stream),
