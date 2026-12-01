@@ -9,7 +9,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray, sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
-import { and, eq, notInArray, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, or, type SQL, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { listSlackSearchMembers, type SlackSearchMember } from '@/lib/internal/slack/search-client'
 import { loadSlackSearchCredential } from '@/lib/knowledge/application/slack-search/repository'
@@ -27,8 +27,8 @@ const MAX_RATE_LIMIT_WAITS = 6
 /** The longest pause a rate limit may ask for before this refresh gives up until its retry. */
 const MAX_RATE_LIMIT_WAIT_MS = 60_000
 const UPSERT_CHUNK = 1000
-/** Slack Search bots, one per workspace, one refresh reads. */
-const MAX_WORKSPACES = 10
+/** Slack Search bots one refresh reads: every one an organization may have, one per workspace. */
+const MAX_WORKSPACES = 100
 /** Each leased organization gets its own budget, so a slow one cannot starve the next. */
 const ORGANIZATION_DEADLINE_MS = 100_000
 
@@ -205,17 +205,17 @@ async function refreshOrganization(
           set: { slackUserId: sql`excluded.slack_user_id`, timezone: sql`excluded.timezone` },
           setWhere: sql`(${identity.slackUserId}, ${identity.timezone}) IS DISTINCT FROM (excluded.slack_user_id, excluded.timezone)`,
         })
-    const kept = rows.map((row) => `${row.slackTeamId} ${row.email}`)
-    await tx
-      .delete(identity)
-      .where(
-        and(
-          eq(identity.organizationId, organizationId),
-          kept.length
-            ? notInArray(sql`${identity.slackTeamId} || ' ' || ${identity.email}`, kept)
-            : undefined
-        )
+    // One JSON parameter carries the kept identities, however many workspaces and members.
+    const kept = JSON.stringify(rows.map((row) => ({ team: row.slackTeamId, email: row.email })))
+    await tx.delete(identity).where(
+      and(
+        eq(identity.organizationId, organizationId),
+        sql`NOT EXISTS (
+          SELECT 1 FROM jsonb_to_recordset(${kept}::jsonb) AS k(team text, email text)
+          WHERE k.team = ${identity.slackTeamId} AND k.email = ${identity.email}
+        )`
       )
+    )
     return true
   })
 }
