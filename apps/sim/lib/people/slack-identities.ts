@@ -9,7 +9,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray, sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
-import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, notInArray, type SQL, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { listSlackSearchMembers, type SlackSearchMember } from '@/lib/internal/slack/search-client'
 import { loadSlackSearchCredential } from '@/lib/knowledge/application/slack-search/repository'
@@ -38,10 +38,16 @@ type Lease = {
 }
 
 /**
- * Leases due organizations: those with an enabled Slack Search bot, and those still holding
- * identities from a bot since disabled. Each lease is fenced by its token, so a sweep that
+ * Leases due organizations: those with an enabled Slack Search bot, and, at once, those whose
+ * last bot was disabled or removed, so their identities go on the next sweep. Each lease is fenced by its token, so a sweep that
  * outlives its lease cannot overwrite the next one's work.
  */
+/** Whether the refresh row's organization has no enabled Slack Search bot left. */
+function botless(organizationId: SQL) {
+  return sql`NOT EXISTS (SELECT 1 FROM ${installation} i
+    WHERE i.organization_id = ${organizationId} AND i.enabled)`
+}
+
 async function leaseDue(limit: number): Promise<Lease[]> {
   const leaseToken = generateId()
   return db.execute<Lease>(sql`
@@ -50,7 +56,8 @@ async function leaseDue(limit: number): Promise<Lease[]> {
       LEFT JOIN ${refresh} r ON r.organization_id = i.organization_id
       WHERE i.enabled AND (r.organization_id IS NULL OR r.next_refresh_at <= now())
       UNION
-      SELECT r.organization_id FROM ${refresh} r WHERE r.next_refresh_at <= now()
+      SELECT r.organization_id FROM ${refresh} r
+      WHERE r.next_refresh_at <= now() OR (r.lease_token IS NULL AND ${botless(sql`r.organization_id`)})
       LIMIT ${limit}
     )
     INSERT INTO ${refresh} (organization_id, next_refresh_at, lease_token)
@@ -58,6 +65,7 @@ async function leaseDue(limit: number): Promise<Lease[]> {
     ON CONFLICT (organization_id) DO UPDATE
       SET next_refresh_at = excluded.next_refresh_at, lease_token = excluded.lease_token
       WHERE ${refresh.nextRefreshAt} <= now()
+        OR (${refresh.leaseToken} IS NULL AND ${botless(sql`${refresh.organizationId}`)})
     RETURNING organization_id AS "organizationId", lease_token AS "leaseToken"
   `)
 }

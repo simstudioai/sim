@@ -184,7 +184,7 @@ it('clears the list once the Slack Search bot is disabled', async () => {
     .update(slackSearchInstallation)
     .set({ enabled: false })
     .where(eq(slackSearchInstallation.id, installationId))
-  expect(await sweepNow()).toEqual({ refreshed: 1 })
+  expect(await refreshDueSlackIdentities()).toEqual({ refreshed: 1 })
   expect(listMembers).not.toHaveBeenCalled()
   expect(await stored()).toEqual([])
   expect(
