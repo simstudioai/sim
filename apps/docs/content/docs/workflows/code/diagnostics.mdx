@@ -350,6 +350,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `W_TABLE_COLUMN_RENAMED_IN_USE` | A table column this apply renames is still written, filtered or sorted by its old name in a stored workflow's Table block, which the run then drops. |
 | `E_WORKFLOW_FILES_MISSING` | A workflow folder sent without its files whose base names no workflow of this workspace. |
 | `E_WORKFLOW_FOLDER_COPIED` | A workflow folder holding the base of another declared folder's workflow: a copy. |
+| `E_WORKFLOW_RENAMED_IN_USE` | A workflow folder this apply renames is still named by its old key in a deployment file or another declared workflow, which would then name no workflow. |
 | `W_UNDECLARED` | A resource the server holds that the directory does not declare (kept without `--allow-delete`). |
 | `W_BASE_OTHER_WORKSPACE` | The directory's base was read from another workspace: every resource is created anew. |
 | `W_PROMOTE_TARGET_DELETED` | A promotion (`apply --to`) keeps deleted a resource the directory declares that the target deleted since the last promotion: the target no longer holds it. |

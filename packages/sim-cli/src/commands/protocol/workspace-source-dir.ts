@@ -191,7 +191,7 @@ Keep \`${WORKSPACE_BASE_FILE}\` and each workflow's \`.sim/\` files as written.
 - A resource the server holds that this directory never managed is kept, and named in a warning.
 - Nothing deleted on the server comes back: an unchanged directory leaves it deleted, and an edit of it is refused as stale.
 - To fork a workflow, copy its folder to a new key and delete the copy's \`.sim/\`: without it the copy is created as a new workflow, while with it the copy still names the original.
-- Renaming a workflow folder renames the key, not a delete. A resource a workflow still uses cannot be deleted.
+- Renaming a workflow folder renames the key, not a delete; rename its \`deployments/<key>.ts\` and every \`childWorkflow('<key>')\` naming it in the same apply, which is refused while one still names the old key. A resource a workflow still uses cannot be deleted.
 - A delete cannot be undone by applying an older copy of this directory (a reverted commit): the resource stays deleted, and table rows, knowledge base documents, a workflow's run history and its webhook URLs and schedules are gone. The plan marks each such change and the summary counts them (\`destructive\`); deleting a deployed workflow lists the live webhooks and schedules that stop.
 
 ## Git and CI

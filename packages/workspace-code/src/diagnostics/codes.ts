@@ -274,6 +274,11 @@ const PLAN_CODES = [
   /** A workflow folder holding the base of another declared folder's workflow: a copy. */
   'E_WORKFLOW_FOLDER_COPIED',
   /**
+   * A workflow folder this apply renames is still named by its old key in a deployment file or
+   * another declared workflow, which would then name no workflow.
+   */
+  'E_WORKFLOW_RENAMED_IN_USE',
+  /**
    * A resource the server holds that the directory does not declare (kept without
    * `--allow-delete`).
    */

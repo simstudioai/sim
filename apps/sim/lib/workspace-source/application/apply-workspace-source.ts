@@ -344,9 +344,9 @@ export const applyWorkspaceSource = defineAuthorizedWorkspaceUseCase({
       Object.assign(result.files, plan.reprint)
       const base: WorkspaceBaseV1 = { ...plan.base, resources: { ...plan.base.resources } }
       for (const change of plan.changes) {
-        if (change.action === 'noop' && change.base) {
-          base.resources[resourceAddress(change.kind, change.key)] = change.base
-        }
+        if (change.action !== 'noop') continue
+        if (change.base) base.resources[resourceAddress(change.kind, change.key)] = change.base
+        dropRenamedEntry(base, change)
       }
       const applyId = generateId()
       result.applyId = applyId
@@ -402,6 +402,12 @@ async function consumeStagedBlobs(target: StagingScope, consumed: StagedBlob[]):
       error: getErrorMessage(error),
     })
   }
+}
+
+/** Drops the base entry under the key `change` moves its resource from (a renamed folder). */
+function dropRenamedEntry(base: WorkspaceBaseV1, change: PlannedChange): void {
+  if (change.renamedFrom === undefined) return
+  delete base.resources[resourceAddress(change.kind, change.renamedFrom)]
 }
 
 /**
@@ -464,6 +470,7 @@ async function writeAll(
       const address = resourceAddress(change.kind, change.key)
       if (written.base) base.resources[address] = written.base
       else delete base.resources[address]
+      dropRenamedEntry(base, change)
     } catch (error) {
       const failure = failureOf(error, change, result.applyId)
       result.failed = failure.failed
