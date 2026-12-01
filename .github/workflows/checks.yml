@@ -915,6 +915,7 @@ jobs:
           TEST_APP: ${{ needs.changes.outputs.test_app }}
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
+          RECORD_TEST_SELECTION: 'true'
         run: |
           if [ "$SHARD" = 1 ]; then
             bun run test:scripts
