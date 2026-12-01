@@ -89,7 +89,8 @@ export function parseRobots(body: string): RobotsPolicy {
         current = { agents: [], rules: [] }
         groups.push(current)
       }
-      current.agents.push(value.toLowerCase())
+      // A group names a crawler by its product token; `SimBot/1.0` names SimBot.
+      current.agents.push(value.split('/')[0].trim().toLowerCase())
       readingAgents = true
       continue
     }

@@ -3,6 +3,7 @@ import {
   assertHtmlStringWithinLimits,
   loadedHtmlToStructuredText,
 } from '@/lib/file-parsers/html-parser'
+import { decodeTextBuffer, decodeWindows1252 } from '@/lib/file-parsers/utils'
 import { WEBSITE_CRAWLER_TOKEN } from '@/connectors/website/robots'
 
 /** Page-level chrome repeated on every page, which would make every page's text look alike. */
@@ -39,4 +40,88 @@ export function extractPageText(html: string): WebsitePageText {
   // A client-rendered page leaves <main>/<article> empty; fall back to the body.
   const text = regionText || region === 'body' ? regionText : loadedHtmlToStructuredText($)
   return { title, text, noindex: /\b(noindex|none)\b/i.test(directives) }
+}
+
+const META_TAG = /<meta\s[^>]*>/gi
+const TAG_ATTRIBUTE = /([^\s"'=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g
+
+/**
+ * The charset a page's `<meta>` tags declare in its first 1024 bytes, as the HTML spec's prescan
+ * reads them: a `charset` attribute, or the `content` of an `http-equiv="Content-Type"` tag.
+ * Comments are skipped, and so is `charset=` text inside any other attribute.
+ */
+function metaCharset(body: Buffer): string | undefined {
+  const head = body
+    .subarray(0, 1024)
+    .toString('latin1')
+    .replace(/<!--[\s\S]*?(-->|$)/g, '')
+  for (const [tag] of head.matchAll(META_TAG)) {
+    const attributes = new Map(
+      [...tag.slice(5).matchAll(TAG_ATTRIBUTE)].map(([, name, ...values]) => [
+        name.toLowerCase(),
+        values.find((value) => value !== undefined) ?? '',
+      ])
+    )
+    const label =
+      attributes.get('charset')?.trim() ||
+      (attributes.get('http-equiv')?.toLowerCase() === 'content-type'
+        ? /charset\s*=\s*["']?([\w.:-]+)/i.exec(attributes.get('content') ?? '')?.[1]
+        : undefined)
+    // Bytes a parser can read a <meta> tag from are not UTF-16, so the spec reads that as UTF-8.
+    if (label) return /^utf-?16/i.test(label) ? 'utf-8' : label
+  }
+  return undefined
+}
+
+/**
+ * A page's bytes as text. A byte order mark decides first, then the charset its Content-Type or
+ * `<meta>` tag declares. Without either the shared text decoder applies: UTF-8 when the bytes are
+ * valid UTF-8, else Windows-1252, so a page is never read with replacement characters for every
+ * non-ASCII byte.
+ */
+export function decodePage(body: Buffer, contentType: string): string {
+  const bom =
+    (body[0] === 0xef && body[1] === 0xbb && body[2] === 0xbf) ||
+    (body[0] === 0xff && body[1] === 0xfe) ||
+    (body[0] === 0xfe && body[1] === 0xff)
+  const label = bom
+    ? undefined
+    : (/;\s*charset\s*=\s*"?([^";\s]+)/i.exec(contentType)?.[1] ?? metaCharset(body))
+  let encoding: string | undefined
+  try {
+    encoding = label ? new TextDecoder(label).encoding : undefined
+  } catch {}
+  if (encoding === 'windows-1252') return decodeWindows1252(body)
+  if (!encoding || encoding === 'utf-8' || encoding === 'replacement')
+    return decodeTextBuffer(body).text
+  return new TextDecoder(encoding).decode(body)
+}
+
+/** X-Robots-Tag directives that take a value, which are not a crawler name before a colon. */
+const VALUED_DIRECTIVES = new Set([
+  'unavailable_after',
+  'max-snippet',
+  'max-image-preview',
+  'max-video-preview',
+])
+
+/**
+ * Whether an `X-Robots-Tag` header asks this crawler not to index the page: `noindex` or `none`,
+ * either unqualified or after this crawler's name (`SimBot: noindex`). Only a directive right
+ * after another crawler's name is left to that crawler. Repeated headers arrive joined by commas,
+ * which hides where one ends, so a crawler name never carries over to the directives after it:
+ * an unqualified `noindex` is never mistaken for another crawler's.
+ */
+export function robotsHeaderNoindex(value: string | null): boolean {
+  if (!value) return false
+  const token = WEBSITE_CRAWLER_TOKEN.toLowerCase()
+  return value.split(',').some((part) => {
+    let directive = part.trim().toLowerCase()
+    const named = /^([\w-]+)\s*:\s*(.*)$/.exec(directive)
+    if (named && !VALUED_DIRECTIVES.has(named[1])) {
+      if (named[1] !== token) return false
+      directive = named[2]
+    }
+    return directive === 'noindex' || directive === 'none'
+  })
 }
