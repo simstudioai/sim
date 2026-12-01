@@ -2,35 +2,26 @@ import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
-import { listOrganizationActivity } from '@/lib/internal/organization-search/list-my-activity'
-import { listOrganizationChatHistory } from '@/lib/internal/organization-search/list-my-chat-history'
-import { readOrganizationDocument } from '@/lib/internal/organization-search/read-document'
-import { searchOrganization } from '@/lib/internal/organization-search/search'
-import { searchOrganizationExperts } from '@/lib/internal/organization-search/search-experts'
-import { searchOrganizationPeople } from '@/lib/internal/organization-search/search-people'
-import type { OrganizationSearchToolId } from '@/lib/internal/organization-search/tool-ids'
-import type { OrganizationSearchToolHandler } from '@/lib/internal/organization-search/types'
+import {
+  ORGANIZATION_TOOL_CATALOG,
+  organizationToolNameForId,
+} from '@/lib/internal/organization-search/catalog'
+import { respondWithResultProvenance } from '@/lib/internal/organization-search/provenance'
 import { createExecutorOrganizationPrincipal } from '@/lib/internal/principals/executor'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
   internalToolIdentityFaultStatus,
 } from '@/lib/internal/tool-operations/identity-faults'
+import { parseInternalOperationInput } from '@/lib/internal/tool-operations/parse-contract-input'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
+import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
+import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logger = createLogger('OrganizationSearchToolExecution')
 const FAILURE_MESSAGE = 'Unable to complete this Organization Search operation'
-
-const HANDLERS: Record<OrganizationSearchToolId, OrganizationSearchToolHandler> = {
-  organization_search: searchOrganization,
-  organization_read_document: readOrganizationDocument,
-  organization_search_people: searchOrganizationPeople,
-  organization_list_my_chat_history: listOrganizationChatHistory,
-  organization_list_my_activity: listOrganizationActivity,
-  organization_search_experts: searchOrganizationExperts,
-}
 
 function failureResponse(toolId: string, error: unknown): Response {
   const identityFault = classifyInternalToolIdentityFault(error)
@@ -48,17 +39,15 @@ function failureResponse(toolId: string, error: unknown): Response {
 }
 
 /**
- * Runs an Organization Search block tool as the workflow run's person, through the same use cases
- * as the Search MCP tool of the same name. A run without a person fails before any read.
+ * Runs an Organization Search block tool as the workflow run's person, through the same
+ * `ORGANIZATION_TOOLS` execution as the Search MCP tool of the same name. A run without a person,
+ * or in an organization without Search, fails before any read.
  */
 export const executeOrganizationSearchTool: InternalToolOperationHandler = async (request) => {
   const { toolId, signal } = request
   signal?.throwIfAborted()
-  // Own keys only, so a tool id such as `constructor` never reaches an inherited function.
-  const handler = Object.hasOwn(HANDLERS, toolId)
-    ? HANDLERS[toolId as OrganizationSearchToolId]
-    : undefined
-  if (!handler)
+  const name = organizationToolNameForId(toolId)
+  if (!name)
     return Response.json(
       { error: `Unsupported Organization Search tool: ${toolId}` },
       { status: 500 }
@@ -69,14 +58,30 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
       audience: KNOWLEDGE_DELEGATION_AUDIENCE,
     })
     signal?.throwIfAborted()
+    await requireOrganizationSearchAvailable(principal.organizationId)
     const raw = isPlainRecord(request.input) ? request.input : {}
-    const { [RESOLVED_SECRET_PROVENANCE_FIELD]: _provenance, ...input } = raw
-    return await handler({
-      principal,
-      input,
-      operation: request,
-      signal: signal ?? new AbortController().signal,
-    })
+    const { [RESOLVED_SECRET_PROVENANCE_FIELD]: _provenance, ...fields } = raw
+    const { inputSchema, modelInputPaths } = ORGANIZATION_TOOL_CATALOG[name]
+    const parsed = parseInternalOperationInput({ body: inputSchema }, fields)
+    if (!parsed.success) return parsed.response
+    const input: unknown = parsed.data.body
+    // Every argument a run's secret could fill is projected out of what the tool returns.
+    const modelInput = isPlainRecord(input)
+      ? modelInputPaths.map((path) => input[path]).filter(Boolean)
+      : []
+    return await respondWithResultProvenance(
+      { principal, operation: request },
+      modelInput.length ? modelInput : undefined,
+      (registry) =>
+        ORGANIZATION_TOOLS[name].execute(input, {
+          principal,
+          organizationId: principal.organizationId,
+          registry,
+          signal: signal ?? new AbortController().signal,
+          request: { headers: request.headers },
+          surface: 'workflow',
+        })
+    )
   } catch (error) {
     signal?.throwIfAborted()
     return failureResponse(toolId, error)

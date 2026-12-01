@@ -4040,14 +4040,7 @@ import {
   oracleQueryTool,
   oracleUpdateTool,
 } from '@/tools/oracledb'
-import {
-  organizationListMyActivityTool,
-  organizationListMyChatHistoryTool,
-  organizationReadDocumentTool,
-  organizationSearchExpertsTool,
-  organizationSearchPeopleTool,
-  organizationSearchTool,
-} from '@/tools/organization'
+import { ORGANIZATION_BLOCK_TOOLS } from '@/tools/organization'
 import {
   otterCreateConversationTool,
   otterGetConversationAudioTool,
@@ -11264,12 +11257,7 @@ export const tools: Record<string, ExecutableToolConfig> = {
   memory_get_all: memoryGetAllTool,
   memory_delete: memoryDeleteTool,
   knowledge_search: knowledgeSearchTool,
-  organization_search: organizationSearchTool,
-  organization_read_document: organizationReadDocumentTool,
-  organization_search_people: organizationSearchPeopleTool,
-  organization_list_my_chat_history: organizationListMyChatHistoryTool,
-  organization_list_my_activity: organizationListMyActivityTool,
-  organization_search_experts: organizationSearchExpertsTool,
+  ...ORGANIZATION_BLOCK_TOOLS,
   knowledge_upload_chunk: knowledgeUploadChunkTool,
   knowledge_create_document: knowledgeCreateDocumentTool,
   knowledge_list_tags: knowledgeListTagsTool,

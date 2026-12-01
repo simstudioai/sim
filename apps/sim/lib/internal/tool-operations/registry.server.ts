@@ -2,7 +2,7 @@ import {
   DATABASE_CONNECTION_DESCRIPTORS,
   type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
-import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/tool-ids'
+import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/catalog'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
