@@ -277,6 +277,13 @@ describe('website connector over real HTTP', () => {
     expect(complete.listingCapped).toBeUndefined()
   })
 
+  it('never lets a listing rebuilt for a resumed sync prove a page was removed', async () => {
+    const fresh = await websiteConnector.listDocuments(`X-Api-Key: ${KEY}`, config(), undefined, {})
+    expect(fresh.reconciliationSafe).toBeUndefined()
+    const resumed = await websiteConnector.listDocuments(`X-Api-Key: ${KEY}`, config(), '2', {})
+    expect(resumed.reconciliationSafe).toBe(false)
+  })
+
   it('fails the sync rather than guess when robots.txt or a listed sitemap cannot be read', async () => {
     robotsStatus = 403
     await expect(listAll(config())).rejects.toThrow('status 403')

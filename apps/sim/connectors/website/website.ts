@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { compareStrings } from '@sim/utils/string'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { isHtmlComplexityError } from '@/lib/file-parsers/html-parser'
 import type { SecureFetchRetryOptions } from '@/lib/knowledge/documents/secure-fetch.server'
@@ -50,6 +51,11 @@ interface WebsiteSession {
 interface WebsiteListing {
   pages: WebsitePage[]
   byUrl: Map<string, WebsitePage>
+  /**
+   * Rebuilt for a sync resuming from a cursor. Its offsets may not line up with the listing the
+   * cursor came from, so this sync's listing cannot prove a page was removed.
+   */
+  resumed: boolean
 }
 
 const SESSION_KEY = 'websiteSession'
@@ -168,7 +174,13 @@ export const websiteConnector: ConnectorConfig = {
         syncContext.listingCapped = true
         logger.info('Website page listing capped', { listed: pages.length, maxPages })
       }
-      listing = { pages, byUrl: new Map(pages.map((page) => [page.url, page])) }
+      /** URL order keeps offsets stable across listings of an unchanged site. */
+      pages.sort((left, right) => compareStrings(left.url, right.url))
+      listing = {
+        pages,
+        byUrl: new Map(pages.map((page) => [page.url, page])),
+        resumed: Boolean(cursor),
+      }
       if (syncContext) syncContext[LISTING_KEY] = listing
     }
     const offset = cursor ? Number(cursor) : 0
@@ -178,6 +190,7 @@ export const websiteConnector: ConnectorConfig = {
       documents: slice.map(pageToStub),
       nextCursor: next < listing.pages.length ? String(next) : undefined,
       hasMore: next < listing.pages.length,
+      ...(listing.resumed ? { reconciliationSafe: false } : {}),
     }
   },
 
