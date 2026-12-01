@@ -9,6 +9,8 @@ import {
   projectResult,
 } from '@/lib/knowledge/mcp/tool-runner'
 import { listMyActivity } from '@/lib/sim-search/live/activity'
+import { listLiveSearchAccounts } from '@/lib/sim-search/live/application'
+import { supportsActivity } from '@/lib/sim-search/live/providers'
 
 interface ListMyActivityToolContext {
   execute: KnowledgeMcpToolRunner
@@ -17,11 +19,31 @@ interface ListMyActivityToolContext {
   request: NextRequest
 }
 
+/** Accounts one call reads at most, as the use case caps them. */
+const MAX_ACTIVITY_ACCOUNTS = 20
+
 /**
- * Provider reads one call makes, for the rate limit: about one listing per connected source,
- * which is more than a single search's share.
+ * What one call costs against the rate limit: one operation per account it reads, since each is
+ * a separate provider listing. A lookup that fails charges one, as a call reading nothing would.
  */
-const LIST_MY_ACTIVITY_COST = 2
+async function activityCost(
+  principal: Principal,
+  organizationId: string,
+  source: string | undefined
+): Promise<number> {
+  try {
+    const { accounts } = await listLiveSearchAccounts.execute({
+      principal,
+      input: { organizationId },
+    })
+    const read = accounts.filter(
+      (account) => supportsActivity(account.provider) && (!source || account.provider === source)
+    ).length
+    return Math.min(MAX_ACTIVITY_ACCOUNTS, Math.max(1, read))
+  } catch {
+    return 1
+  }
+}
 
 /**
  * Registers `list_my_activity`: what the caller did across their connected sources in a window,
@@ -36,12 +58,14 @@ export function registerListMyActivityTool(
     {
       title: 'List my activity',
       description:
-        'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent or replied to, Google Calendar meetings you attended, Jira issues you created or are assigned, and Confluence pages you created or edited and comments you wrote. Use it for standups, weekly reports and open action items. Defaults to the last 7 days; the window spans at most 92 days. Each item has a documentId for read_document and its url to cite. approximateTime marks a time that is the item’s last update rather than your own action. When truncated is true, call again with nextCursor and the same arguments: pages continue without gaps. sources reports every source: not_connected and reconnect carry connect.url, where you connect that account.',
+        'List what you did across your connected sources in a date window, newest first, each at the time of your own action: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted (attended), Jira issues you created or that were assigned to you, and Confluence pages you created or edited and comments you wrote. Use it for standups, weekly reports and open action items. Defaults to the last 7 days; the window spans at most 92 days. Each item has a documentId for read_document and its url to cite. When truncated is true, call again with nextCursor and the same startDate, endDate and source (topK may change): pages continue without gaps, though a source that failed and recovers on a later page can return entries older than that page. sources reports every source: not_connected and reconnect carry connect.url, where you connect that account.',
       inputSchema: listMyActivityMcpSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
-    async (input: unknown, extra: { signal: AbortSignal }) =>
-      execute(
+    async (input: unknown, extra: { signal: AbortSignal }) => {
+      const requested = listMyActivityMcpSchema.safeParse(input)
+      const cost = await activityCost(principal, organizationId, requested.data?.source)
+      return execute(
         'list_my_activity',
         knowledgeOperations.listActivity,
         extra.signal,
@@ -54,7 +78,8 @@ export function registerListMyActivityTool(
           })
           return projectResult(result, registry)
         },
-        LIST_MY_ACTIVITY_COST
+        cost
       )
+    }
   )
 }

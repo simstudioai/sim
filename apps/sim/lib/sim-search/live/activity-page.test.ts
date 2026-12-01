@@ -22,12 +22,15 @@ interface FakeAccount {
   /** Items the provider holds, newest first, read `limit` at a time like a provider listing. */
   items: ActivityEntry[]
   limit: number
+  /** Reads newest first without honoring the bound, as a listing whose bound is too coarse. */
+  ignoresBound?: true
 }
 
 /** One provider read under a bound: items up to `end` (inclusive), newest first. */
 function read(account: FakeAccount, bound: ActivityBound): AccountActivity<ActivityEntry> {
   const inWindow = account.items.filter(
-    (item) => Date.parse(item.at) <= Date.parse(bound.end) && item.at >= START
+    (item) =>
+      (account.ignoresBound || Date.parse(item.at) <= Date.parse(bound.end)) && item.at >= START
   )
   const page = inWindow.slice(0, account.limit)
   return {
@@ -63,7 +66,7 @@ function pageThrough(
       topK
     )
     pages.push(result.entries.map((entry) => `${entry.accountId}:${entry.key}`))
-    stalled.push(...result.stalled)
+    stalled.push(...result.stopped.map((stop) => `${stop.accountId}:${stop.reason}`))
     if (!result.next) return { pages, stalled }
     bounds = result.next
   }
@@ -212,6 +215,51 @@ describe('mergeActivityPage', () => {
     expect(stalled).toEqual([])
   })
 
+  it('stops only the account whose listing cannot reach its bound, paging the others', () => {
+    const accounts: FakeAccount[] = [
+      {
+        id: 'busy',
+        limit: 2,
+        ignoresBound: true,
+        items: [
+          { at: at(170), key: 'b1' },
+          { at: at(169), key: 'b2' },
+          { at: at(10), key: 'b3' },
+        ],
+      },
+      {
+        id: 'mail',
+        limit: 50,
+        items: [
+          { at: at(120), key: 'm1' },
+          { at: at(100), key: 'm2' },
+          { at: at(80), key: 'm3' },
+        ],
+      },
+    ]
+    const { pages, stalled } = pageThrough(accounts, 1)
+    expect(pages.flat().filter((key) => key.startsWith('mail:'))).toEqual([
+      'mail:m1',
+      'mail:m2',
+      'mail:m3',
+    ])
+    expect(stalled).toEqual(['busy:unreachable'])
+  })
+
+  it('retries a failed account once, then reports it instead of retrying again', () => {
+    const accounts: FakeAccount[] = [
+      {
+        id: 'chat',
+        limit: 2,
+        items: [4, 3, 2, 1].map((hour) => ({ at: at(hour * 10), key: `c${hour}` })),
+      },
+      { id: 'mail', limit: 50, items: [{ at: at(5), key: 'm1' }] },
+    ]
+    const { pages, stalled } = pageThrough(accounts, 1, (accountId) => accountId === 'mail')
+    expect(pages.flat()).toEqual(['chat:c4', 'chat:c3', 'chat:c2', 'chat:c1'])
+    expect(stalled).toEqual(['mail:failed_again'])
+  })
+
   it('ends without a continuation when only failed accounts would continue', () => {
     const result = mergeActivityPage(
       [{ accountId: 'mail', bound: { end: END, seen: [] }, read: false }],
@@ -231,7 +279,7 @@ describe('mergeActivityPage', () => {
     ]
     const { pages, stalled } = pageThrough(accounts, 10)
     expect(new Set(pages.flat()).size).toBe(pages.flat().length)
-    expect(stalled).toEqual(['chat'])
+    expect(stalled).toEqual(['chat:no_progress'])
   })
 
   it('leaves out entries outside the window and those an earlier page returned at its bound', () => {

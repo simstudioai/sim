@@ -8012,7 +8012,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         cursor: {
           description:
-            'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.',
+            'nextCursor from the previous page, with the same startDate, endDate and source; topK may change. Pages continue newest first without gaps.',
           type: 'string',
           minLength: 1,
           maxLength: 40000,

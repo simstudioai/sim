@@ -30,6 +30,7 @@ import {
   type AccountActivity,
   type ActivityBound,
   type ActivityEntry,
+  type ActivityStopReason,
   mergeActivityPage,
   readActivityCursor,
   writeActivityCursor,
@@ -65,6 +66,8 @@ const ACTIVITY_DEADLINE_MS = 20_000
 const ACCOUNT_DEADLINE_MS = 12_000
 /** Characters of each entry's text the caller sees; read_document returns the rest. */
 const SNIPPET_CHARACTERS = 300
+/** Search budgets one account's session gets: up to four sites, each with several listings. */
+const ACTIVITY_SESSION_SEARCHES = 3
 /** Raw items each provider listing reads per page; at least a page's worth of entries. */
 const MIN_STREAM_ITEMS = 20
 
@@ -83,6 +86,17 @@ export interface ListMyActivityInput {
 /** Whether `list_my_activity` is rolled out to this organization (the `my-activity` flag). */
 export function isMyActivityEnabled(organizationId: string): Promise<boolean> {
   return isFeatureEnabled('my-activity', { orgId: organizationId })
+}
+
+/** What a source's status says when its listing stopped before reading all its activity. */
+const STOP_MESSAGES: Record<ActivityStopReason, string> = {
+  unreachable:
+    'This source returned more recent items than one page can move past, so its older activity in the window was not read. Narrow the dates to read it.',
+  crowded:
+    'This source has more activity at one instant than a page can return, so its older activity in the window was not read.',
+  no_progress:
+    'Paging made no progress, so older activity in the window was not read. Narrow the dates to read it.',
+  failed_again: 'It failed again on retry, so its remaining activity was not read.',
 }
 
 const INVALID_CURSOR_MESSAGE =
@@ -216,7 +230,6 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
         startDate: instantScopePart(parsed.startDate),
         endDate: instantScopePart(parsed.endDate),
         source: parsed.source,
-        topK,
       })
     )
     const cursor = parsed.cursor
@@ -336,7 +349,16 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             signal
           )
           return waitWithAbort(
-            openLiveAccountSession({ owner, userId, resolved, policies, signal, pool }),
+            openLiveAccountSession({
+              owner,
+              userId,
+              resolved,
+              policies,
+              signal,
+              pool,
+              /** A page reads several listings per site, and version histories for Confluence. */
+              searches: ACTIVITY_SESSION_SEARCHES,
+            }),
             signal
           )
         })
@@ -423,7 +445,6 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
           documentId,
           timestamp: new Date(event.at).toISOString(),
           source: account.provider,
-          accountId,
           action: event.action,
           title: safeContent(document.title, registry),
           url: isKnowledgeSourceUrl(document.url) ? document.url : null,
@@ -435,27 +456,28 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             safeContent(document.content, registry).trim(),
             SNIPPET_CHARACTERS
           ),
-          ...(event.approximateTime ? { approximateTime: true as const } : {}),
         },
       ]
     })
-    const stalled = new Set(merged.stalled)
+    const stopped = new Map(merged.stopped.map(({ accountId, reason }) => [accountId, reason]))
     for (const read of reads) {
       const account = byId.get(read.accountId)
       if (!account) continue
       if (!read.read) {
-        statuses.push(failureStatus(account, read.error, organizationId))
+        const failure = failureStatus(account, read.error, organizationId)
+        statuses.push(
+          stopped.has(account.id)
+            ? { ...failure, message: `${read.error.message} ${STOP_MESSAGES.failed_again}` }
+            : failure
+        )
         continue
       }
-      const stopped = stalled.has(account.id)
+      const reason = stopped.get(account.id)
       statuses.push(
         accountStatus(account, {
-          status: read.partial || stopped ? 'partial' : 'ok',
-          ...(stopped
-            ? {
-                message:
-                  'More activity at one instant than a page can return; later pages skip it.',
-              }
+          status: read.partial || reason ? 'partial' : 'ok',
+          ...(reason
+            ? { message: STOP_MESSAGES[reason] }
             : read.partial && read.message
               ? { message: read.message }
               : {}),

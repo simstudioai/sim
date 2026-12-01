@@ -46,7 +46,7 @@ export const listMyActivityServerTool: BaseServerTool = {
           unconnected.length
             ? `Not read: ${unconnected.map((source) => source.source).join(', ')}. Offer to connect each with oauth_get_auth_link using its connect.providerId.`
             : '',
-          'Cite entries with a non-null citationUrl as <source>{"id":"<citationId>"}</source>.',
+          'Cite entries with a non-null url as <source>{"id":"<citationId>"}</source>.',
         ]
           .filter(Boolean)
           .join(' '),
@@ -55,7 +55,6 @@ export const listMyActivityServerTool: BaseServerTool = {
           items: data.items.map((item) => ({
             ...item,
             citationId: activityCitationId(item.documentId, item.url),
-            citationUrl: item.url,
           })),
         },
       }

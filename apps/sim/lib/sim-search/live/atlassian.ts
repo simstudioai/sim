@@ -402,192 +402,350 @@ function displayNames(people: unknown[], except?: string): string[] {
   )
 }
 
-/** Provider pages one listing may read to get past items newer than its end. */
-const MAX_ACTIVITY_PAGES = 3
-
-/**
- * Reads a newest-first listing until a page reaches items at or before `end`. The widened date
- * range returns items newer than `end` first, which a continuation has already returned, so
- * stopping at the first page would leave a busy day's older items unreachable.
- */
-async function readPastEnd(
-  readPage: (cursor?: string) => Promise<{ rows: Record<string, unknown>[]; next?: string }>,
-  sortKey: (row: Record<string, unknown>) => string,
-  end: string
-) {
-  const rows: Record<string, unknown>[] = []
-  let next: string | undefined
-  for (let page = 0; page < MAX_ACTIVITY_PAGES; page++) {
-    const result = await readPage(next)
-    rows.push(...result.rows)
-    next = result.next
-    if (!next || result.rows.some((row) => Date.parse(sortKey(row)) <= Date.parse(end))) break
-  }
-  return { rows, more: Boolean(next) }
-}
-
 /** The base URL of a site's pages, without a trailing slash. */
 function siteOrigin(site: Record<string, unknown>): string {
   return string(site.url).replace(/\/$/, '')
 }
 
-/**
- * The two Jira listings: issues the member created, by creation, and issues assigned to them, by
- * last update. Jira's `updatedBy()` cannot be bounded reliably by date, so an assigned issue's
- * time is its last update, by anyone.
- */
-const JIRA_ACTIVITY = {
-  created: { field: 'created', self: 'creator', other: 'assignee' },
-  assigned: { field: 'updated', self: 'assignee', other: 'reporter' },
-} as const
+const MINUTE_MS = 60_000
 
-async function jiraActivityStream(
+/**
+ * A JQL date as minutes before now, which Jira resolves without the member's time zone. Each
+ * bound widens by a minute for clock drift; every returned instant is checked exactly.
+ */
+function jiraMinutesAgo(instant: string, widen: 1 | -1): string {
+  const minutes = Math.floor((Date.now() - Date.parse(instant)) / MINUTE_MS) + widen
+  return `"-${Math.max(0, minutes)}m"`
+}
+
+/**
+ * Confluence reads a CQL date in the member's configured time zone, which its API does not
+ * return. A wall-clock bound shifted by the widest offsets (UTC-12 to UTC+14) plus a minute holds
+ * the instant in any zone; every returned instant is checked exactly.
+ */
+function confluenceWallClock(instant: string, offsetHours: number): string {
+  const shifted = new Date(
+    Date.parse(instant) + offsetHours * 3_600_000 + Math.sign(offsetHours) * MINUTE_MS
+  )
+  return `"${shifted.toISOString().slice(0, 16).replace('T', ' ').replaceAll('-', '/')}"`
+}
+
+/** Provider pages one bounded listing reads; more is reported as partial coverage. */
+const MAX_LISTING_PAGES = 2
+
+/**
+ * Reads a whole listing, up to {@link MAX_LISTING_PAGES} provider pages. Listings whose order
+ * is not the person's own action time are read whole and ordered here, so paging by the action
+ * never skips an item a later edit moved.
+ */
+async function readListing(
+  readPage: (cursor?: string) => Promise<{ rows: Record<string, unknown>[]; next?: string }>
+) {
+  const rows: Record<string, unknown>[] = []
+  let next: string | undefined
+  for (let page = 0; page < MAX_LISTING_PAGES; page++) {
+    const result = await readPage(next)
+    rows.push(...result.rows)
+    next = result.next
+    if (!next) break
+  }
+  return { rows, capped: Boolean(next) }
+}
+
+/** Newest first, with the events at or before the bound. */
+function newestWithin(events: NativeActivityEvent[], input: NativeActivityInput) {
+  const end = Date.parse(input.end)
+  return events
+    .filter((event) => Date.parse(event.at) <= end)
+    .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+}
+
+/** One activity listing and, when it could not be read whole, why its coverage is short. */
+interface ActivityListing {
+  stream: NativeActivityStream
+  note?: string
+}
+
+const JIRA_FIELDS = [
+  'summary',
+  'description',
+  'status',
+  'created',
+  'updated',
+  'creator',
+  'assignee',
+]
+
+async function jiraSearch(
+  client: NativeClient,
+  cloudId: string,
+  input: NativeActivityInput,
+  jql: string,
+  extra: Record<string, unknown> = {},
+  cursor?: string
+) {
+  return object(
+    await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
+      body: {
+        jql,
+        maxResults: input.limit,
+        fields: JIRA_FIELDS,
+        ...extra,
+        ...(cursor ? { nextPageToken: cursor } : {}),
+      },
+      signal: input.signal,
+    })
+  )
+}
+
+/** Issues the member created, newest first by creation, read up to the bound. */
+async function jiraCreatedStream(
   client: NativeClient,
   site: Record<string, unknown>,
-  input: NativeActivityInput,
-  kind: keyof typeof JIRA_ACTIVITY
-): Promise<NativeActivityStream> {
+  input: NativeActivityInput
+): Promise<ActivityListing> {
   const cloudId = string(site.id)
-  const { field, self, other } = JIRA_ACTIVITY[kind]
-  const sortKey = (row: Record<string, unknown>) => string(object(row.fields)[field])
-  const { rows, more } = await readPastEnd(
-    async (cursor) => {
-      const data = object(
-        await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
-          body: {
-            jql: activityQuery(
-              [
-                policyClause('jira', input.policy),
-                `${self} = currentUser()`,
-                ...atlassianDateClauses(field, input.start, input.end),
-              ],
-              field
-            ),
-            maxResults: input.limit,
-            fields: [
-              'summary',
-              'description',
-              'status',
-              'created',
-              'updated',
-              'creator',
-              'reporter',
-              'assignee',
-            ],
-            ...(cursor ? { nextPageToken: cursor } : {}),
-          },
-          signal: input.signal,
-        })
-      )
-      return { rows: array(data.issues), next: string(data.nextPageToken) || undefined }
-    },
-    sortKey,
-    input.end
+  const data = await jiraSearch(
+    client,
+    cloudId,
+    input,
+    activityQuery(
+      [
+        policyClause('jira', input.policy),
+        'creator = currentUser()',
+        `created >= ${jiraMinutesAgo(input.start, 1)}`,
+        `created <= ${jiraMinutesAgo(input.end, -1)}`,
+      ],
+      'created'
+    )
   )
+  const rows = array(data.issues)
+  const createdAt = (row: Record<string, unknown>) => string(object(row.fields).created)
   return {
-    events: rows.flatMap((row): NativeActivityEvent[] => {
-      const fields = object(row.fields)
-      const at = string(fields[field])
-      if (!Number.isFinite(Date.parse(at))) return []
-      return [
-        {
-          document: issue(row, cloudId, siteOrigin(site)),
-          at: new Date(at).toISOString(),
-          action: kind,
-          collaborators: displayNames([fields[other]], string(object(fields[self]).accountId)),
-          ...(kind === 'assigned' ? { approximateTime: true as const } : {}),
-        },
-      ]
-    }),
-    more,
-    scannedTo: oldestInstant(rows.map(sortKey)),
+    stream: {
+      events: rows.flatMap((row): NativeActivityEvent[] => {
+        const fields = object(row.fields)
+        const at = Date.parse(createdAt(row))
+        if (!Number.isFinite(at)) return []
+        return [
+          {
+            document: issue(row, cloudId, siteOrigin(site)),
+            at: new Date(at).toISOString(),
+            action: 'created',
+            collaborators: displayNames(
+              [fields.assignee],
+              string(object(fields.creator).accountId)
+            ),
+          },
+        ]
+      }),
+      more: Boolean(string(data.nextPageToken)),
+      scannedTo: oldestInstant(rows.map(createdAt)),
+    },
   }
 }
 
-/** One Confluence CQL listing for activity: its rows and whether more follow. */
-async function confluenceActivitySearch(
+/**
+ * Issues assigned to the member in the window, at the moment of that assignment from each
+ * issue's history. Jira orders them by last update, which a later edit moves, so the listing is
+ * read whole and ordered by the assignment here.
+ */
+async function jiraAssignedStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput
+): Promise<ActivityListing> {
+  const cloudId = string(site.id)
+  const me = string(
+    object(
+      await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/myself`, {
+        memo: true,
+        signal: input.signal,
+      })
+    ).accountId
+  )
+  const jql = activityQuery(
+    [
+      policyClause('jira', input.policy),
+      `assignee CHANGED TO currentUser() DURING (${jiraMinutesAgo(input.start, 1)}, ${jiraMinutesAgo(input.end, -1)})`,
+    ],
+    'updated'
+  )
+  const { rows, capped } = await readListing(async (cursor) => {
+    const data = await jiraSearch(client, cloudId, input, jql, { expand: 'changelog' }, cursor)
+    return { rows: array(data.issues), next: string(data.nextPageToken) || undefined }
+  })
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  let unmatched = false
+  const events = rows.flatMap((row): NativeActivityEvent[] => {
+    const assignedAt = array(object(row.changelog).histories)
+      .filter((history) =>
+        array(history.items).some(
+          (item) => string(item.field) === 'assignee' && Boolean(me) && string(item.to) === me
+        )
+      )
+      .map((history) => Date.parse(string(history.created)))
+      .filter((time) => Number.isFinite(time) && time >= start && time <= end)
+      .sort((left, right) => right - left)[0]
+    if (assignedAt === undefined) {
+      unmatched = true
+      return []
+    }
+    const fields = object(row.fields)
+    return [
+      {
+        document: issue(row, cloudId, siteOrigin(site)),
+        at: new Date(assignedAt).toISOString(),
+        action: 'assigned',
+        collaborators: displayNames([fields.creator], me || undefined),
+      },
+    ]
+  })
+  return {
+    stream: { events: newestWithin(events, input), more: false },
+    ...(capped || unmatched
+      ? {
+          note: capped
+            ? 'More Jira issues were assigned in this window than one call reads. Narrow the dates.'
+            : 'Some assigned Jira issues have a history too long to show when they were assigned, and were left out.',
+        }
+      : {}),
+  }
+}
+
+async function confluenceSearch(
   client: NativeClient,
   site: Record<string, unknown>,
   input: NativeActivityInput,
-  clauses: string[],
-  field: string,
-  expand: string,
-  sortKey: (row: Record<string, unknown>) => string
+  cql: string,
+  expand: string
 ) {
-  const cql = activityQuery(
-    [
-      clauses[0],
-      policyClause('confluence', input.policy),
-      ...clauses.slice(1),
-      ...atlassianDateClauses(field, input.start, input.end),
-    ],
-    field
+  return readListing(async (cursor) => {
+    const data = object(
+      await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/search`, {
+        query: { cql, limit: '50', expand, ...(cursor ? { cursor } : {}) },
+        signal: input.signal,
+      })
+    )
+    const next = string(object(data._links).next)
+    return {
+      rows: array(data.results),
+      next: next
+        ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
+        : undefined,
+    }
+  })
+}
+
+/** Version histories one activity call reads to find the member's own edit of a page. */
+const MAX_VERSION_CHECKS = 10
+
+/**
+ * The member's latest version of a page within the window, from its version history, or
+ * undefined when they made none there.
+ */
+async function ownVersion(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  page: NativeDocument,
+  accountId: string,
+  input: NativeActivityInput
+): Promise<{ at: number; number: number } | undefined> {
+  const collection = page.kind === 'blogpost' ? 'blogposts' : 'pages'
+  const data = object(
+    await client.json(
+      `/ex/confluence/${segment(string(site.id))}/wiki/api/v2/${collection}/${segment(page.id)}/versions`,
+      { query: { sort: '-modified-date', limit: '50' }, signal: input.signal }
+    )
   )
-  return readPastEnd(
-    async (cursor) => {
-      const data = object(
-        await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/search`, {
-          query: { cql, limit: String(input.limit), expand, ...(cursor ? { cursor } : {}) },
-          signal: input.signal,
-        })
-      )
-      const next = string(object(data._links).next)
-      return {
-        rows: array(data.results),
-        next: next
-          ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
-          : undefined,
-      }
-    },
-    sortKey,
-    input.end
-  )
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  return array(data.results)
+    .filter((version) => string(version.authorId) === accountId)
+    .map((version) => ({
+      at: Date.parse(string(version.createdAt)),
+      number: Number(version.number),
+    }))
+    .filter(({ at }) => Number.isFinite(at) && at >= start && at <= end)
+    .sort((left, right) => right.at - left.at)[0]
 }
 
 /**
- * Pages and blog posts the member contributed to, newest first by last modification. When the
- * last version is the member's, its time is their edit; otherwise the time is someone else's
- * later edit and is marked approximate.
+ * Pages and blog posts the member created or edited in the window, at their own latest edit.
+ * Confluence orders contributed pages by anyone's last edit, so the listing is read whole: a page
+ * whose last edit is the member's needs nothing more, and up to {@link MAX_VERSION_CHECKS} others
+ * have their history read. A page the member did not edit in the window is left out.
  */
 async function confluencePageStream(
   client: NativeClient,
   site: Record<string, unknown>,
   input: NativeActivityInput,
   accountId: string
-): Promise<NativeActivityStream> {
-  const modifiedAt = (row: Record<string, unknown>) =>
-    string(object(object(row.content).version).when) || string(row.lastModified)
-  const { rows, more } = await confluenceActivitySearch(
+): Promise<ActivityListing> {
+  const cloudId = string(site.id)
+  const { rows, capped } = await confluenceSearch(
     client,
     site,
     input,
-    ['type IN (page, blogpost)', 'contributor = currentUser()'],
-    'lastmodified',
-    'content.version,content.space,content.history',
-    modifiedAt
+    activityQuery(
+      [
+        'type IN (page, blogpost)',
+        policyClause('confluence', input.policy),
+        'contributor = currentUser()',
+        `lastmodified >= ${confluenceWallClock(input.start, -12)}`,
+      ],
+      'lastmodified'
+    ),
+    'content.version,content.space,content.history'
   )
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  let checks = 0
+  let unchecked = false
+  const events: NativeActivityEvent[] = []
+  for (const row of rows) {
+    const document = page(row, cloudId, siteOrigin(site))
+    if (!document) continue
+    const content = object(row.content)
+    const version = object(content.version)
+    const last = Date.parse(string(version.when))
+    let own: { at: number; number: number } | undefined
+    if (accountId && string(object(version.by).accountId) === accountId) {
+      if (Number.isFinite(last) && last >= start && last <= end)
+        own = { at: last, number: Number(version.number) }
+      else if (last > end) {
+        if (checks >= MAX_VERSION_CHECKS) unchecked = true
+        else {
+          checks++
+          own = await ownVersion(client, site, document, accountId, input)
+        }
+      }
+    } else if (accountId) {
+      if (checks >= MAX_VERSION_CHECKS) unchecked = true
+      else {
+        checks++
+        own = await ownVersion(client, site, document, accountId, input)
+      }
+    }
+    if (!own) continue
+    events.push({
+      document,
+      at: new Date(own.at).toISOString(),
+      action: own.number === 1 ? 'created' : 'edited',
+      collaborators: displayNames(
+        [object(content.history).createdBy, version.by],
+        accountId || undefined
+      ),
+    })
+  }
   return {
-    events: rows.flatMap((row): NativeActivityEvent[] => {
-      const document = page(row, string(site.id), siteOrigin(site))
-      const content = object(row.content)
-      const version = object(content.version)
-      if (!document?.modifiedAt || !Number.isFinite(Date.parse(document.modifiedAt))) return []
-      const mine = Boolean(accountId) && string(object(version.by).accountId) === accountId
-      return [
-        {
-          document,
-          at: new Date(document.modifiedAt).toISOString(),
-          action: mine && version.number === 1 ? 'created' : 'edited',
-          collaborators: displayNames(
-            [object(content.history).createdBy, version.by],
-            accountId || undefined
-          ),
-          ...(mine ? {} : { approximateTime: true as const }),
-        },
-      ]
-    }),
-    more,
-    scannedTo: oldestInstant(rows.map(modifiedAt)),
+    stream: { events: newestWithin(events, input), more: false },
+    ...(capped || unchecked
+      ? {
+          note: 'Confluence holds more pages you contributed to than one call checks. Narrow the dates.',
+        }
+      : {}),
   }
 }
 
@@ -599,50 +757,59 @@ async function confluenceCommentStream(
   client: NativeClient,
   site: Record<string, unknown>,
   input: NativeActivityInput
-): Promise<NativeActivityStream> {
+): Promise<ActivityListing> {
   const cloudId = string(site.id)
-  const createdAt = (row: Record<string, unknown>) =>
-    string(object(object(row.content).history).createdDate)
-  const { rows, more } = await confluenceActivitySearch(
+  const { rows, capped } = await confluenceSearch(
     client,
     site,
     input,
-    ['type = comment', 'creator = currentUser()'],
-    'created',
-    'content.container,content.history,content.space',
-    createdAt
+    activityQuery(
+      [
+        'type = comment',
+        policyClause('confluence', input.policy),
+        'creator = currentUser()',
+        `created >= ${confluenceWallClock(input.start, -12)}`,
+        `created <= ${confluenceWallClock(input.end, 14)}`,
+      ],
+      'created'
+    ),
+    'content.container,content.history,content.space'
   )
-  return {
-    events: rows.flatMap((row): NativeActivityEvent[] => {
-      const content = object(row.content)
-      const container = object(content.container)
-      const kind = string(container.type)
-      const at = createdAt(row)
-      if ((kind !== 'page' && kind !== 'blogpost') || !string(container.id)) return []
-      if (!Number.isFinite(Date.parse(at))) return []
-      const spaceKey = string(object(content.space).key)
-      return [
-        {
-          document: {
-            id: string(container.id),
-            /** Each comment is its own entry, though several read the same page. */
-            dedupeKey: `comment:${string(content.id)}`,
-            kind,
-            ...(spaceKey ? { accessMetadata: { spaceKey } } : {}),
-            container: cloudId,
-            title: string(container.title) || string(row.title),
-            url: `${siteOrigin(site)}/wiki${string(object(content._links).webui) || string(row.url)}`,
-            content: providerText(string(row.excerpt).replace(/@@@(?:end)?hl@@@/g, ''), 'html'),
-            modifiedAt: at,
-          },
-          at: new Date(at).toISOString(),
-          action: 'commented',
-          collaborators: [],
+  const events = rows.flatMap((row): NativeActivityEvent[] => {
+    const content = object(row.content)
+    const container = object(content.container)
+    const kind = string(container.type)
+    const at = Date.parse(string(object(content.history).createdDate))
+    if ((kind !== 'page' && kind !== 'blogpost') || !string(container.id)) return []
+    if (!Number.isFinite(at)) return []
+    const spaceKey = string(object(content.space).key)
+    return [
+      {
+        document: {
+          id: string(container.id),
+          /** Each comment is its own entry, though several read the same page. */
+          dedupeKey: `comment:${string(content.id)}`,
+          kind,
+          ...(spaceKey ? { accessMetadata: { spaceKey } } : {}),
+          container: cloudId,
+          title: string(container.title) || string(row.title),
+          url: `${siteOrigin(site)}/wiki${string(object(content._links).webui) || string(row.url)}`,
+          content: providerText(string(row.excerpt).replace(/@@@(?:end)?hl@@@/g, ''), 'html'),
+          modifiedAt: new Date(at).toISOString(),
         },
-      ]
-    }),
-    more,
-    scannedTo: oldestInstant(rows.map(createdAt)),
+        at: new Date(at).toISOString(),
+        action: 'commented',
+        collaborators: [],
+      },
+    ]
+  })
+  return {
+    stream: { events: newestWithin(events, input), more: false },
+    ...(capped
+      ? {
+          note: 'You wrote more Confluence comments in this window than one call reads. Narrow the dates.',
+        }
+      : {}),
   }
 }
 
@@ -659,34 +826,36 @@ export async function atlassianActivity(
   if (!allSites.length)
     throw new NativeSearchError('reconnect', 'No accessible Atlassian site matches this account.')
   const selected = allSites.slice(0, MAX_ACTIVITY_SITES)
-  const streams = await Promise.all(
-    selected.map(async (site) => {
-      if (provider === 'jira')
+  const listings = (
+    await Promise.all(
+      selected.map(async (site) => {
+        if (provider === 'jira')
+          return Promise.all([
+            jiraCreatedStream(client, site, input),
+            jiraAssignedStream(client, site, input),
+          ])
+        const current = object(
+          await client.json(
+            `/ex/confluence/${segment(string(site.id))}/wiki/rest/api/user/current`,
+            { memo: true, signal: input.signal }
+          )
+        )
         return Promise.all([
-          jiraActivityStream(client, site, input, 'created'),
-          jiraActivityStream(client, site, input, 'assigned'),
+          confluencePageStream(client, site, input, string(current.accountId)),
+          confluenceCommentStream(client, site, input),
         ])
-      const current = object(
-        await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/user/current`, {
-          memo: true,
-          signal: input.signal,
-        })
-      )
-      return Promise.all([
-        confluencePageStream(client, site, input, string(current.accountId)),
-        confluenceCommentStream(client, site, input),
-      ])
-    })
-  )
-  const skipped = allSites.length > selected.length
+      })
+    )
+  ).flat()
+  const notes = [
+    ...new Set(listings.flatMap((listing) => (listing.note ? [listing.note] : []))),
+    ...(allSites.length > selected.length
+      ? [`Activity covers the first ${MAX_ACTIVITY_SITES} accessible Atlassian sites.`]
+      : []),
+  ]
   return {
-    streams: streams.flat(),
-    ...(skipped
-      ? {
-          partial: true,
-          message: `Activity covers the first ${MAX_ACTIVITY_SITES} accessible Atlassian sites.`,
-        }
-      : {}),
+    streams: listings.map((listing) => listing.stream),
+    ...(notes.length ? { partial: true, message: notes.join(' ') } : {}),
   }
 }
 

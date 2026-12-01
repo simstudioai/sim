@@ -151,8 +151,6 @@ export interface NativeActivityEvent {
   at: string
   action: ActivityAction
   collaborators: string[]
-  /** `at` is the item's last update, which may be someone else's, not the person's own action. */
-  approximateTime?: true
 }
 
 /**

@@ -398,7 +398,7 @@ export const listMyActivityInputFieldsSchema = z
       .max(40_000)
       .optional()
       .describe(
-        'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.'
+        'nextCursor from the previous page, with the same startDate, endDate and source; topK may change. Pages continue newest first without gaps.'
       ),
   })
   .strict()
@@ -457,7 +457,6 @@ const activityActionSchema = z.enum([
   'replied',
   'attended',
   'assigned',
-  'mentioned',
 ])
 export type ActivityAction = z.output<typeof activityActionSchema>
 
@@ -466,15 +465,12 @@ const activityItemSchema = z.object({
   documentId: z.string(),
   timestamp: z.string(),
   source: liveSearchProviderSchema,
-  accountId: z.string(),
   action: activityActionSchema,
   title: z.string(),
   url: z.string().nullable(),
   container: z.string().optional(),
   collaborators: z.array(z.string()),
   snippet: z.string(),
-  /** The timestamp is the item's last update, possibly by someone else, not the person's action. */
-  approximateTime: z.literal(true).optional(),
 })
 
 const listMyActivityResultSchema = z.object({
@@ -648,7 +644,7 @@ export const assistantToolContracts = [
     id: 'list_my_activity',
     route: 'sim',
     description:
-      'List what you did across your connected sources in a date window, newest first: messages and mail you sent or replied to, meetings you attended, Jira issues you created or are assigned, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
+      'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
     inputSchema: listMyActivityInputSchema,
   },
   {

@@ -840,6 +840,8 @@ export async function calendarActivity(
   let overfull = false
   while (sliceEnd > start && requests < CALENDAR_ACTIVITY_REQUESTS && events.length < input.limit) {
     const sliceStart = Math.max(start, sliceEnd - CALENDAR_ACTIVITY_SLICE_MS)
+    /** A slice begun with the whole budget that still cannot be read is too full to page. */
+    const firstSlice = requests === 0
     const slice: Record<string, unknown>[] = []
     let timeZone = ''
     let pageToken: string | undefined
@@ -864,7 +866,7 @@ export async function calendarActivity(
       pageToken = string(data.nextPageToken) || undefined
     } while (pageToken && requests < CALENDAR_ACTIVITY_REQUESTS)
     if (pageToken) {
-      overfull = true
+      overfull = firstSlice
       break
     }
     for (const event of slice.filter(attendedMeeting)) {
