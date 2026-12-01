@@ -1079,7 +1079,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
           }
           // Read before the runs, so the deploys publish only what they tested.
           const before = gated ? await afterWrite(readDeploymentWrite) : null
-          const nextRuns = await afterWrite(() =>
+          const retry = await afterWrite(() =>
             testRuns(client, options.dir, workspaceId, data, runs, tested)
           )
           const failedRuns = tested.filter((run) => run.status !== 'completed')
@@ -1089,12 +1089,11 @@ export function attachWorkspaceSourceApply(source: Command): void {
             // only rate limited needs waiting instead.
             const rateLimited = failedRuns.every((run) => run.rateLimited)
             const refused = failedRuns.some((run) => run.runId === null && !run.rateLimited)
-            const named = nextRuns.some((run) => run.rewritten)
             const next = {
-              command: `${applyCommand({ ...options, run: nextRuns.map((run) => run.value) }, sim)} --yes`,
+              command: `${applyCommand({ ...options, run: retry.runs }, sim)} --yes`,
               reason: rateLimited
                 ? 'runs the tests again once the rate limit allows'
-                : named
+                : retry.rewritten
                   ? 'applies again and tests each workflow through the trigger its --run names'
                   : refused
                     ? 'applies again and tests it with your fixed --run input'
@@ -1388,7 +1387,8 @@ function testRunsText(tested: readonly WorkflowTestRun[]): string {
  * `workflows/<key>/` folder, and its `error` says why. A key the written base binds to no workflow
  * is refused before any run. Returns each `--run` value a next command repeats, in order: a refused
  * run's names the trigger its refusal listed, and is dropped when another `--run` already names
- * that trigger (by its const, block key or id), so the next command keeps the input typed for it.
+ * that trigger (by its const, block key or id), so the next command keeps the input typed for it;
+ * and whether a refusal rewrote any run.
  */
 async function testRuns(
   client: OperationClient<'executeWorkflow'>,
@@ -1397,7 +1397,7 @@ async function testRuns(
   data: ApplyData,
   runs: readonly WorkspaceRun[],
   tested: WorkflowTestRun[]
-): Promise<NextRun[]> {
+): Promise<{ runs: string[]; rewritten: boolean }> {
   const base = parseWorkspaceBase(data.base).base
   const targets = runs.map((run) => ({
     ...run,
@@ -1428,7 +1428,8 @@ async function testRuns(
     }
     entered.set(entry, target)
   }
-  const next = new Map<string, NextRun>()
+  const next = new Map<string, { value: string; rewritten: boolean }>()
+  let anyRewritten = false
   for (const { key, request, workflowId } of targets) {
     if (!workflowId) continue
     const [outcome] = await runTests(client, {
@@ -1446,18 +1447,16 @@ async function testRuns(
       ...(outcome.failure !== undefined ? { error: outcome.failure } : {}),
     })
     const rewritten = outcome.next !== workspaceRunFlag(key, request)
+    anyRewritten ||= rewritten
     const { trigger } = parseRunValue(outcome.next).request
     const entry = `${key}\0${trigger === undefined ? '' : lockTriggerId(locks.get(key), trigger)}`
     const kept = next.get(entry)
     if (!kept || (kept.rewritten && !rewritten)) next.set(entry, { value: outcome.next, rewritten })
   }
-  return [...next.values()]
-}
-
-/** A `--run` value a next command repeats, and whether a refusal rewrote the one typed. */
-interface NextRun {
-  value: string
-  rewritten: boolean
+  return {
+    runs: [...next.values()].map((run) => run.value),
+    rewritten: anyRewritten,
+  }
 }
 
 /**

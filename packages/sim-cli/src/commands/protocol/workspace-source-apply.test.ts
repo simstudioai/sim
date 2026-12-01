@@ -2732,9 +2732,10 @@ describe('workspaces source apply', () => {
         ).rejects.toThrow(/more than one trigger/)
 
         const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
-        expect(printed.next.command).toBe(
-          `sim workspaces source apply --dir ${dir} --run 'ingest.apiIn={"b":2}' --yes`
-        )
+        expect(printed.next).toEqual({
+          command: `sim workspaces source apply --dir ${dir} --run 'ingest.apiIn={"b":2}' --yes`,
+          reason: 'applies again and tests each workflow through the trigger its --run names',
+        })
       })
 
       it('retries a bare run once beside a --run naming its trigger by block key, so the next command is not refused', async () => {
