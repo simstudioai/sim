@@ -187,6 +187,17 @@ const COMPILE_EDGE_CODES = [
    * stored workflow already leaves unwired is not reported.
    */
   'W_BRANCH_UNWIRED',
+  /**
+   * A loop or parallel with blocks inside but no edge from its start (`p.to(...)`): the executor
+   * runs only the body blocks its start reaches, so a run that reaches the container fails.
+   */
+  'W_BODY_UNWIRED',
+  /**
+   * A guardrails block no error edge leaves: a failed check leaves only through the error port, so
+   * the run ends there with no output. A block the stored workflow already holds without one is
+   * not reported.
+   */
+  'W_GUARDRAILS_UNHANDLED',
 ] as const
 
 /** Checks against the block catalog. */

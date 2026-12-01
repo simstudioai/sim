@@ -7,11 +7,11 @@ import type { BlockCatalog, CatalogBlock } from '../catalog/types'
 import { FINDING_LIMITS } from '../diagnostics/bound'
 import type { CanonicalWorkflow } from '../model'
 import { TEST_CATALOG } from './catalog.test-helpers'
-import type { CompileResult } from './index'
+import type { CompileResult, StoredEdgeRef } from './index'
 import { compileWorkflow } from './index'
 
 const IMPORTS =
-  "import { agent, api, block, condition, fn, loop, slack, t, trigger, workflow } from '@sim/workflow-sdk'"
+  "import { agent, api, block, condition, fn, guardrails, loop, parallel, slack, t, trigger, workflow } from '@sim/workflow-sdk'"
 
 function source(body: string): string {
   return `// @sim-sdk 1\n${IMPORTS}\n\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
@@ -516,6 +516,143 @@ describe('unwired branches', () => {
     const stored = run([...ROUTE, 'route.else.to(a)'].join('\n')).workflow
     if (!stored) throw new Error('expected a workflow')
     expect(findings(run(ROUTE.join('\n'), stored), 'W_BRANCH_UNWIRED')).toHaveLength(1)
+  })
+})
+
+describe('unwired container bodies', () => {
+  const ORPHAN = [
+    START,
+    "const fan = parallel.collection('Fan', { collection: [1, 2] }, (p) => {",
+    "  const orphan = api('Orphan', { url: 'https://x' })",
+    '})',
+    'start.to(fan)',
+  ]
+
+  it('warns on a body no edge starts, naming the block to start it with', () => {
+    const [unwired, ...rest] = findings(run(ORPHAN.join('\n')), 'W_BODY_UNWIRED')
+    expect(rest).toEqual([])
+    expect(unwired?.message).toBe(
+      'Fan has no block wired from its start, so a run fails when it reaches the parallel.'
+    )
+    expect(unwired?.hint).toBe('Start the body with p.to(orphan).')
+  })
+
+  it('stays quiet when the start is wired, the body is an arrow expression, or it is empty', () => {
+    const wired = [...ORPHAN.slice(0, 3), '  p.to(orphan)', ...ORPHAN.slice(3)]
+    const implied = [
+      START,
+      "loop.forEach('L', { collection: [1] }, (p) => api('In', { url: 'x' }))",
+    ]
+    const empty = [START, "const each = loop.forEach('L', { collection: [1] }, (p) => {})"]
+    for (const body of [wired, implied, empty]) {
+      expect(findings(run(body.join('\n')), 'W_BODY_UNWIRED')).toEqual([])
+    }
+  })
+
+  it('warns when the start reaches only a disabled block', () => {
+    const body = [
+      ...ORPHAN.slice(0, 3),
+      "  const off = api('Off', { url: 'https://x' }, { disabled: true })",
+      '  p.to(off)',
+      ...ORPHAN.slice(3),
+    ]
+    expect(findings(run(body.join('\n')), 'W_BODY_UNWIRED')).toHaveLength(1)
+  })
+})
+
+describe('unhandled guardrails', () => {
+  const CHECK = [
+    START,
+    "const check = guardrails('Check', { input: 'x' })",
+    "const ok = api('Ok', { url: 'https://x' })",
+    'start.to(check)',
+    'check.to(ok)',
+  ]
+
+  it('warns on a guardrails block with no error edge, naming onError', () => {
+    const [unhandled, ...rest] = findings(run(CHECK.join('\n')), 'W_GUARDRAILS_UNHANDLED')
+    expect(rest).toEqual([])
+    expect(unhandled?.message).toBe(
+      'Check has no error edge, so a failed check ends the run there with no output.'
+    )
+    expect(unhandled?.hint).toBe(
+      'Handle a failed check with check.onError(<block>); the handler reads why as check.error.'
+    )
+  })
+
+  it('stays quiet when an error edge leaves it', () => {
+    const body = [...CHECK, "const fail = api('Fail', { url: 'https://x' })", 'check.onError(fail)']
+    expect(findings(run(body.join('\n')), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+  })
+
+  it('warns when the only error edge reaches a disabled block', () => {
+    const body = [
+      ...CHECK,
+      "const off = api('Off', { url: 'https://x' }, { disabled: true })",
+      'check.onError(off)',
+    ]
+    expect(findings(run(body.join('\n')), 'W_GUARDRAILS_UNHANDLED')).toHaveLength(1)
+  })
+
+  it('stays quiet for a block the stored workflow already holds without one', () => {
+    const stored = run(CHECK.join('\n')).workflow
+    if (!stored) throw new Error('expected a workflow')
+    expect(findings(run(CHECK.join('\n'), stored), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+  })
+
+  it('offline, stays quiet for a bound block the get printed without one', () => {
+    const offline = (storedUnreadEdges: StoredEdgeRef[]) =>
+      compileWorkflow({
+        entry: { path: 'workflow.ts', text: source(CHECK.join('\n')) },
+        files: new Map(),
+        catalog: TEST_CATALOG,
+        sdkMajor: 1,
+        storedUnread: {
+          version: 1,
+          blocks: {
+            start: { id: 'b-1', parent: null, ident: 'start', order: 0 },
+            check: { id: 'b-2', parent: null, ident: 'check', order: 1 },
+            ok: { id: 'b-3', parent: null, ident: 'ok', order: 2 },
+          },
+          variables: {},
+        },
+        storedUnreadEdges,
+      })
+    expect(findings(offline([]), 'W_GUARDRAILS_UNHANDLED')).toEqual([])
+    const removed = offline([{ from: 'check', port: 'error', to: 'ok' }])
+    expect(findings(removed, 'W_GUARDRAILS_UNHANDLED')).toHaveLength(1)
+  })
+})
+
+describe('nested member wiring sources', () => {
+  it('points a branch read through a member at the branch on the block', () => {
+    const result = run(
+      [
+        START,
+        "const known = condition('Known', { yes: 'x > 1', else: true })",
+        "const a = api('A', { url: 'https://x' })",
+        'start.to(known)',
+        'known.route.yes.to(a)',
+      ].join('\n')
+    )
+    const [unsupported] = findings(result, 'E_UNSUPPORTED_SYNTAX')
+    expect(unsupported?.hint).toBe(
+      'Wire a branch as known.<branch>.to(...), e.g. known.yes.to(...).'
+    )
+  })
+
+  it('points a member of a block without branches at the block itself', () => {
+    const result = run(
+      [
+        START,
+        "const a = api('A', { url: 'https://x' })",
+        "const b = api('B', { url: 'https://x' })",
+        'start.to(a)',
+        'a.data.id.to(b)',
+      ].join('\n')
+    )
+    const [unsupported] = findings(result, 'E_UNSUPPORTED_SYNTAX')
+    expect(unsupported?.hint).toBe('Wire the block itself: a.to(...).')
   })
 })
 

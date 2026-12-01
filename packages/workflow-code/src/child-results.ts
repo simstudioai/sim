@@ -6,6 +6,7 @@
 
 import type { BlockCatalog } from './catalog/types'
 import { type CompileInput, type CompileResult, compileWorkflow } from './compile'
+import { stronglyConnected } from './compile/edges'
 import type { ChildResultFields } from './json-fields'
 import { SOURCE_ENTRY_FILE } from './limits'
 import type { WorkflowLockV1 } from './lock'
@@ -88,7 +89,8 @@ export function resolveChildResults(
   nodes: ReadonlyMap<string, ChildResultNode>
 ): Map<string, ChildResultFields> {
   const resolved = new Map<string, ChildResultFields>()
-  for (const component of stronglyConnected(nodes)) {
+  const calls = (key: string) => (nodes.get(key)?.calls ?? []).filter((call) => nodes.has(call))
+  for (const component of stronglyConnected([...nodes.keys()], calls)) {
     const members = new Set(component)
     for (const key of component) {
       const node = nodes.get(key)
@@ -103,43 +105,4 @@ export function resolveChildResults(
     }
   }
   return resolved
-}
-
-/**
- * The strongly connected components of the call graph `nodes` holds (Tarjan's algorithm), each
- * listed after every component it calls into.
- */
-function stronglyConnected(nodes: ReadonlyMap<string, ChildResultNode>): string[][] {
-  const index = new Map<string, number>()
-  const low = new Map<string, number>()
-  const stack: string[] = []
-  const onStack = new Set<string>()
-  const components: string[][] = []
-  const visit = (key: string) => {
-    index.set(key, index.size)
-    low.set(key, index.size - 1)
-    stack.push(key)
-    onStack.add(key)
-    for (const call of nodes.get(key)?.calls ?? []) {
-      if (!nodes.has(call)) continue
-      if (!index.has(call)) {
-        visit(call)
-        low.set(key, Math.min(low.get(key) ?? 0, low.get(call) ?? 0))
-      } else if (onStack.has(call)) {
-        low.set(key, Math.min(low.get(key) ?? 0, index.get(call) ?? 0))
-      }
-    }
-    if (low.get(key) !== index.get(key)) return
-    const component: string[] = []
-    let member: string | undefined
-    do {
-      member = stack.pop()
-      if (member === undefined) break
-      onStack.delete(member)
-      component.push(member)
-    } while (member !== key)
-    components.push(component)
-  }
-  for (const key of nodes.keys()) if (!index.has(key)) visit(key)
-  return components
 }
