@@ -18,6 +18,7 @@ import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
+import { registerListMyChatHistoryTool } from '@/lib/knowledge/mcp/chat-history'
 import {
   callerErrorMessage,
   readOrganizationDocuments,
@@ -202,6 +203,9 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
 
   if (context.searchPeople)
     registerSearchPeopleTool(server, { execute, principal, organizationId, request })
+  // Only a person has a chat history; a workspace API key acts for no one.
+  if (resolvePrincipalSubjectUserId(principal))
+    registerListMyChatHistoryTool(server, { execute, principal, organizationId })
 
   return server
 }

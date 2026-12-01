@@ -6,6 +6,7 @@ export const ASSISTANT_TOOLS = new Set([
   'search_workspace',
   'read_document',
   'search_people',
+  'list_my_chat_history',
   'oauth_get_auth_link',
   'run_function',
 ])
