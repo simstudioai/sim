@@ -293,10 +293,9 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     /** Named once, not as a status each, since every one would repeat the same sentence. */
     const unsupportedSources = approvals
       ? [
-          ...new Set([
-            ...accounts.filter((account) => !readable(account)).map(({ provider }) => provider),
-            ...(parsed.source && !supportsActivity(parsed.source) ? [parsed.source] : []),
-          ]),
+          ...new Set(
+            accounts.filter((account) => !readable(account)).map(({ provider }) => provider)
+          ),
         ]
       : []
     /** An account a cursor continues that is no longer connected leaves its activity unread. */
