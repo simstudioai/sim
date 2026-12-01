@@ -28,15 +28,18 @@ export interface RunOutcome extends DraftTest {
   next: string
 }
 
-/**
- * A trigger named before `=`: a const, block key or block id (a UUID), never a JSON literal or
- * `@file`.
- */
-const NAMED_RUN =
-  /^([A-Za-z_$][\w$-]*|[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})(?:=([\s\S]*))?$/i
+/** How an input starts: a JSON object, array or string, or `@file`. */
+const INPUT_START = /^\s*[{["@]/
 
-/** The JSON literals a bare word can be, which name no trigger. */
-const JSON_WORDS: ReadonlySet<string> = new Set(['true', 'false', 'null'])
+/** Whether `raw` parses as JSON: a number or `true`, `false`, `null` is input too. */
+function isJson(raw: string): boolean {
+  try {
+    JSON.parse(raw)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** The server's refusal of a run that names no trigger where the workflow has several. */
 const SEVERAL_TRIGGERS = /multiple runnable triggers/
@@ -44,13 +47,18 @@ const SEVERAL_TRIGGERS = /multiple runnable triggers/
 /** The server's refusal of a run through a block that is no runnable trigger. */
 const NOT_A_TRIGGER = /is not a runnable trigger/
 
-/** `--run [<trigger>=]<input>`: `<trigger>` alone runs it without input, a bare `--run` too. */
+/**
+ * `--run [<trigger>=]<input>`: `<trigger>` alone runs it without input, a bare `--run` too. JSON or
+ * `@file` is the input; anything else names a trigger (its const, block key or id) before the
+ * first `=`, so a block key of any characters (`shopwebhook~2`) or a UUID id is named as written.
+ */
 function parseRun(raw: string): RunRequest {
   if (raw === '') return { raw }
-  const named = NAMED_RUN.exec(raw)
-  if (!named || JSON_WORDS.has(named[1])) return { raw, input: raw }
-  const [, trigger, input] = named
-  return input === undefined || input === '' ? { raw, trigger } : { raw, trigger, input }
+  if (INPUT_START.test(raw) || isJson(raw)) return { raw, input: raw }
+  const at = raw.indexOf('=')
+  const trigger = at === -1 ? raw : raw.slice(0, at)
+  const input = at === -1 ? '' : raw.slice(at + 1)
+  return input === '' ? { raw, trigger } : { raw, trigger, input }
 }
 
 /**

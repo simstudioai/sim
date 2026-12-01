@@ -1368,6 +1368,33 @@ describe('sim workflows source apply', () => {
           })
         })
 
+        it('enters a --run through a trigger named by a block key a plain name cannot be, like a collision suffix', async () => {
+          setTerminal(false)
+          request.mockImplementation(async (path: string) => {
+            if (path === DEPLOY_PATH) return deployed
+            if (path === STATUS_PATH) return liveStatus
+            const answer = twoTriggers()
+            answer.data.lock = {
+              ...LOCK,
+              blocks: {
+                api: { id: 'b-api', parent: null, ident: 'api', order: 0 },
+                'shopwebhook~2': { id: 'b-hook', parent: null, ident: 'shopWebhook2', order: 1 },
+              },
+            } as typeof LOCK
+            return answer
+          })
+          contextMockFns.mockRequestRaw.mockResolvedValueOnce(
+            runAnswer({ status: 'completed', output: {} })
+          )
+
+          await apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', 'shopwebhook~2={"event":"ping"}')
+
+          expect(contextMockFns.mockRequestRaw.mock.calls[0][1].body).toMatchObject({
+            input: { event: 'ping' },
+            run: { entry: { type: 'trigger', blockId: 'b-hook' } },
+          })
+        })
+
         it('names a runnable trigger, not the refused block, when a --run names a block that is no trigger', async () => {
           setTerminal(false)
           serveTwoTriggers()
