@@ -131,7 +131,7 @@ it('stores every member of the bot workspace by email, across pages, dropping an
 
 it('replaces the list whole on the next refresh, after waiting out a rate limit', async () => {
   listMembers
-    .mockResolvedValueOnce({ rateLimited: true })
+    .mockResolvedValueOnce({ rateLimited: true, retryAfterMs: 1_000 })
     .mockResolvedValueOnce(page([{ userId: 'U3', email: 'three@example.test', timezone: null }]))
   expect(await sweepNow()).toEqual({ refreshed: 1 })
   expect(await stored()).toEqual([
@@ -148,6 +148,20 @@ it('discards a refresh whose lease another sweep took over', async () => {
     return page([{ userId: 'U4', email: 'four@example.test', timezone: null }])
   })
   await sweepNow()
+  expect(await stored()).toEqual([
+    { email: 'three@example.test', slackUserId: 'U3', timezone: null },
+  ])
+})
+
+it('discards a list read from a bot that was reconnected meanwhile', async () => {
+  listMembers.mockImplementationOnce(async () => {
+    await db
+      .update(slackSearchInstallation)
+      .set({ credentialVersion: 'reconnected' })
+      .where(eq(slackSearchInstallation.id, installationId))
+    return page([{ userId: 'U5', email: 'five@example.test', timezone: null }])
+  })
+  expect(await sweepNow()).toEqual({ refreshed: 0 })
   expect(await stored()).toEqual([
     { email: 'three@example.test', slackUserId: 'U3', timezone: null },
   ])

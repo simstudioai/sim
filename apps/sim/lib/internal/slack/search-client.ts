@@ -117,7 +117,7 @@ export interface SlackSearchMember {
 /**
  * One page of the active human members of the bot's own workspace, by email; bots, apps,
  * deactivated accounts, guests from other workspaces and members without an email are skipped.
- * `rateLimited` is a page Slack refused for its rate limit, to be retried after a pause.
+ * `rateLimited` is a page Slack refused for its rate limit, to be retried after the pause it asked for.
  */
 export async function listSlackSearchMembers(
   accessToken: string,
@@ -125,7 +125,8 @@ export async function listSlackSearchMembers(
   cursor: string | null,
   signal?: AbortSignal
 ): Promise<
-  { rateLimited: true } | { rateLimited: false; members: SlackSearchMember[]; next: string | null }
+  | { rateLimited: true; retryAfterMs: number | null }
+  | { rateLimited: false; members: SlackSearchMember[]; next: string | null }
 > {
   const result = await requestSlackApi({
     accessToken,
@@ -135,10 +136,14 @@ export async function listSlackSearchMembers(
     signal,
     tolerateInvalidErrorJson: true,
   })
-  if (result.status === 429 || result.data.error === 'ratelimited') return { rateLimited: true }
+  if (result.status === 429 || result.data.error === 'ratelimited')
+    return { rateLimited: true, retryAfterMs: result.retryAfterMs ?? null }
   const data = requireSuccess(result)
+  const page = slackArray(data, 'members')
+  /** A page without a member list is not an empty workspace; refusing it keeps the last list. */
+  if (!page) throw new SlackSearchProviderError()
   const members: SlackSearchMember[] = []
-  for (const entry of slackArray(data, 'members') ?? []) {
+  for (const entry of page) {
     if (!isRecordLike(entry)) continue
     const profile = slackObject(entry, 'profile')
     const email = profile && slackString(profile, 'email')

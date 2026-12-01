@@ -23,13 +23,15 @@ const LEASE_MS = 15 * 60_000
 /** Members one refresh reads: Slack's 200-member pages, at most this many of them. */
 const MAX_PAGES = 100
 const MAX_RATE_LIMIT_WAITS = 6
+/** The longest pause a rate limit may ask for before this refresh gives up until its retry. */
+const MAX_RATE_LIMIT_WAIT_MS = 60_000
 const UPSERT_CHUNK = 1000
 const SWEEP_DEADLINE_MS = 120_000
 
 /** A failure whose message tells an administrator what to change. */
 class SlackIdentityRefreshError extends Error {}
 
-interface Lease {
+type Lease = {
   organizationId: string
   leaseToken: string
 }
@@ -65,6 +67,7 @@ const holds = (lease: Lease) =>
 async function readMembers(
   accessToken: string,
   teamId: string,
+  deadline: number,
   signal: AbortSignal
 ): Promise<SlackSearchMember[]> {
   const members: SlackSearchMember[] = []
@@ -74,9 +77,13 @@ async function readMembers(
   while (true) {
     const result = await listSlackSearchMembers(accessToken, teamId, cursor, signal)
     if (result.rateLimited) {
-      if (++waits > MAX_RATE_LIMIT_WAITS)
+      const wait = backoffWithJitter(++waits, result.retryAfterMs, {
+        baseMs: 2_000,
+        maxMs: MAX_RATE_LIMIT_WAIT_MS,
+      })
+      if (waits > MAX_RATE_LIMIT_WAITS || Date.now() + wait >= deadline)
         throw new SlackIdentityRefreshError('Slack kept rate limiting the member list')
-      await sleep(backoffWithJitter(waits, null, { baseMs: 2_000, maxMs: 15_000 }))
+      await sleep(wait)
       signal.throwIfAborted()
       continue
     }
@@ -90,28 +97,43 @@ async function readMembers(
 
 /**
  * Brings one organization's Slack identities to its bot's current member list, writing only the
- * rows that changed. An organization without People or an enabled bot loses its identities and
- * its refresh state, so it is not visited again until a bot is enabled.
+ * rows that changed. Without an enabled bot the identities go, and so does the refresh state, so
+ * the organization is not visited again until a bot is enabled; without People they go too, and
+ * the bot is checked again a day later. A list is written only while its bot is still the
+ * organization's enabled one.
  */
-async function refreshOrganization(lease: Lease, signal: AbortSignal) {
+async function refreshOrganization(lease: Lease, deadline: number, signal: AbortSignal) {
   const { organizationId } = lease
-  const [bot] = (await isPeopleEnabled(organizationId))
-    ? await db
-        .select({ credentialId: installation.credentialId, teamId: installation.teamId })
-        .from(installation)
-        .where(and(eq(installation.organizationId, organizationId), eq(installation.enabled, true)))
-        .orderBy(desc(installation.updatedAt))
-        .limit(1)
-    : []
-  if (!bot) {
+  const [bot] = await db
+    .select({
+      id: installation.id,
+      credentialId: installation.credentialId,
+      credentialVersion: installation.credentialVersion,
+      teamId: installation.teamId,
+    })
+    .from(installation)
+    .where(and(eq(installation.organizationId, organizationId), eq(installation.enabled, true)))
+    .orderBy(desc(installation.updatedAt))
+    .limit(1)
+  if (!bot || !(await isPeopleEnabled(organizationId))) {
     await db.transaction(async (tx) => {
-      const [held] = await tx.delete(refresh).where(holds(lease)).returning()
+      const [held] = bot
+        ? await tx
+            .update(refresh)
+            .set({
+              nextRefreshAt: new Date(Date.now() + REFRESH_INTERVAL_MS),
+              lastError: null,
+              leaseToken: null,
+            })
+            .where(holds(lease))
+            .returning()
+        : await tx.delete(refresh).where(holds(lease)).returning()
       if (held) await tx.delete(identity).where(eq(identity.organizationId, organizationId))
     })
     return
   }
   const { botToken } = await loadSlackSearchCredential(bot.credentialId, organizationId)
-  const members = await readMembers(botToken, bot.teamId, signal)
+  const members = await readMembers(botToken, bot.teamId, deadline, signal)
   const rows = [...new Map(members.map((member) => [member.email, member])).values()].map(
     (member) => ({
       organizationId,
@@ -121,6 +143,18 @@ async function refreshOrganization(lease: Lease, signal: AbortSignal) {
     })
   )
   await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ id: installation.id })
+      .from(installation)
+      .where(
+        and(
+          eq(installation.id, bot.id),
+          eq(installation.enabled, true),
+          eq(installation.credentialVersion, bot.credentialVersion)
+        )
+      )
+      .for('share')
+    if (!current) throw new SlackIdentityRefreshError('The Slack bot changed during the refresh')
     const [held] = await tx
       .update(refresh)
       .set({
@@ -160,11 +194,12 @@ async function refreshOrganization(lease: Lease, signal: AbortSignal) {
  * the organization's Slack Search workspace, so People can show them.
  */
 export async function refreshDueSlackIdentities() {
+  const deadline = Date.now() + SWEEP_DEADLINE_MS
   const signal = AbortSignal.timeout(SWEEP_DEADLINE_MS)
   let refreshed = 0
   for (const lease of await leaseDue(2)) {
     try {
-      await refreshOrganization(lease, signal)
+      await refreshOrganization(lease, deadline, signal)
       refreshed++
     } catch (error) {
       logger.warn('Could not refresh Slack identities', {
