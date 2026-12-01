@@ -150,3 +150,28 @@ export function liftResourceValue(
   }
   return undefined
 }
+
+/**
+ * The `file` node for a stored file-upload object that names a live workspace file: by its `id`,
+ * or by its storage `key` when it was stored without one. `undefined` for any other file (one
+ * uploaded in place), which stays a verbatim object.
+ */
+function liftUploadedFile(file: unknown, context: CanonContext): ResourceNode | undefined {
+  if (!isRecordLike(file)) return undefined
+  const stored = typeof file.id === 'string' ? file.id : file.key
+  if (typeof stored !== 'string' || stored === '') return undefined
+  const key = context.resources?.toKey('file', stored) ?? null
+  return key === null ? undefined : { $sim: 'resource', kind: 'file', key }
+}
+
+/**
+ * The resource-site form of a file-upload value (`ResourceNode`'s `files` encoding): each stored
+ * file naming a live workspace file becomes a `file` node, and the others stay verbatim objects.
+ * `undefined` when no file lifts, so the value stays as stored.
+ */
+export function liftUploadValue(value: unknown, context: CanonContext): Value | undefined {
+  if (!Array.isArray(value)) return liftUploadedFile(value, context)
+  const lifted = value.map((file) => liftUploadedFile(file, context))
+  if (lifted.every((node) => node === undefined)) return undefined
+  return value.map((file, index) => lifted[index] ?? toValue(file, context))
+}

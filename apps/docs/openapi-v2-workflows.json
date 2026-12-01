@@ -6887,6 +6887,7 @@
                             "tools": ["create_issue", "list_issues"]
                           }
                         ],
+                        "files": ["contracts/acme.pdf"],
                         "env": ["CRM_KEY"],
                         "truncated": false
                       }
@@ -23925,6 +23926,13 @@
                 },
                 "description": "MCP servers, oldest first."
               },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Workspace files by folder path and name (`docs/report.pdf`), each named in source as `file('docs/report.pdf')`, oldest upload first."
+              },
               "env": {
                 "type": "array",
                 "items": {
@@ -23946,6 +23954,7 @@
               "skills",
               "customTools",
               "mcpServers",
+              "files",
               "env",
               "truncated"
             ],
@@ -24029,6 +24038,7 @@
                   "tools": ["create_issue", "list_issues"]
                 }
               ],
+              "files": ["contracts/acme.pdf"],
               "env": ["CRM_KEY"],
               "truncated": false
             }

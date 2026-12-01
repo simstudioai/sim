@@ -42,6 +42,7 @@ interface WorkspaceKindSpec {
     | 'skills'
     | 'mcpServerDeclarations'
     | 'workflows'
+    | 'files'
     | null
   /** The kind's entry in the directory's agent guide: its files, and how a workflow names one. */
   guide: string
@@ -110,8 +111,8 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     keyShape: 'path',
     resourceKind: null,
     typeChecked: [],
-    manifestKey: null,
-    guide: `\`${KIND_DIRS.file}/<path>\`: every file is one workspace file at that folder path; no declaration.`,
+    manifestKey: 'files',
+    guide: `\`${KIND_DIRS.file}/<path>\`: every file is one workspace file at that folder path; no declaration. A workflow: \`file('<path>')\` (the path under \`${KIND_DIRS.file}/\`), as a file-upload field's value.`,
   },
   workflow: {
     noun: 'workflow',

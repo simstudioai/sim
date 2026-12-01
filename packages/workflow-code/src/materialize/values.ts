@@ -130,8 +130,11 @@ function unliftNode(node: SimNode, context: MaterializeContext, location: ValueL
       return node.key
     }
     case 'resource': {
-      const id = context.resources?.toId(node.kind, node.key) ?? null
-      if (id !== null) return id
+      const resolved =
+        node.kind === 'file'
+          ? (context.resources?.uploadOf?.(node.key) ?? null)
+          : (context.resources?.toId(node.kind, node.key) ?? null)
+      if (resolved !== null) return resolved
       const hint = availableKeysHint(node.kind, context.resources?.keysOf?.(node.kind), node.key)
       context.diagnostics.push(
         diagnostic('E_MAT_UNKNOWN_RESOURCE', `No ${node.kind} "${node.key}" in this workspace`, {

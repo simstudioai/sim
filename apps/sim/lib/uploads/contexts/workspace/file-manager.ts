@@ -767,9 +767,6 @@ export async function commitFileCreateInTx(
   return inserted
 }
 
-/** Writes that commit with a new workspace file: run in its create transaction, given its id. */
-export type WorkspaceFileCreateHook = (tx: DbTransaction, fileId: string) => Promise<void>
-
 /**
  * Upload a file to workspace-scoped storage
  */
@@ -785,11 +782,6 @@ export async function uploadWorkspaceFile(
     exactName?: boolean
     secretProvenance?: WorkspaceFileSecretProvenance
     notifyWorkspaceChange?: boolean
-    /**
-     * Runs inside the create's transaction once the file row is inserted, so what it writes
-     * commits or rolls back with the file.
-     */
-    withinCreate?: WorkspaceFileCreateHook
   }
 ): Promise<UploadedWorkspaceFileRecord> {
   logger.info(`Uploading workspace file: ${fileName} for workspace ${workspaceId}`)
@@ -867,7 +859,6 @@ export async function uploadWorkspaceFile(
           secretProvenance: options?.secretProvenance,
         })
         const usage = await accounting.mutation.applyDelta(effectiveBuffer.length)
-        await options?.withinCreate?.(tx, inserted.id)
         return { inserted, updatedUsage: usage, billing: accounting.billing }
       })
 
@@ -2495,23 +2486,30 @@ async function listWorkspaceFileCandidates(
 }
 
 /**
- * Live workspace files by id, by storage key, and by reference (resolved as
+ * Live workspace files by id, by storage key, by exact name in any folder (`names`, taken as
+ * written rather than as a VFS path), and by reference (resolved as
  * {@link findListedWorkspaceFiles} resolves it), from one read and one folder-path hydration.
  * `files` holds each match once, oldest upload first. Another workspace's ids and keys, deleted
  * files, chat uploads, and owned files never match.
  */
 export async function lookupActiveWorkspaceFiles(
   workspaceId: string,
-  lookup: { ids: readonly string[]; keys: readonly string[]; references: readonly string[] }
+  lookup: {
+    ids: readonly string[]
+    keys: readonly string[]
+    names?: readonly string[]
+    references: readonly string[]
+  }
 ): Promise<{ files: WorkspaceFileRecord[]; references: Map<string, WorkspaceFileRecord | null> }> {
-  if (lookup.ids.length + lookup.keys.length + lookup.references.length === 0) {
+  const names = new Set(lookup.names)
+  if (lookup.ids.length + lookup.keys.length + names.size + lookup.references.length === 0) {
     return { files: [], references: new Map() }
   }
   const byReference = referenceCandidates(lookup.references)
   const candidates = await listWorkspaceFileCandidates(workspaceId, {
     ids: [...lookup.ids, ...byReference.ids],
     keys: lookup.keys,
-    leafNames: byReference.leafNames,
+    leafNames: [...byReference.leafNames, ...[...names].map(normalizeDisplaySegment)],
   })
   const references = resolveListedReferences(candidates, lookup.references)
   const ids = new Set(lookup.ids)
@@ -2519,7 +2517,8 @@ export async function lookupActiveWorkspaceFiles(
   const resolved = new Set([...references.values()].map((file) => file?.id))
   return {
     files: candidates.filter(
-      (file) => ids.has(file.id) || keys.has(file.key) || resolved.has(file.id)
+      (file) =>
+        ids.has(file.id) || keys.has(file.key) || names.has(file.name) || resolved.has(file.id)
     ),
     references,
   }

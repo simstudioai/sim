@@ -108,6 +108,11 @@ const sourceResourcesSchema = z
           .describe('An MCP server the workspace consumes: `mcp(key)`.')
       )
       .describe('MCP servers, oldest first.'),
+    files: z
+      .array(z.string())
+      .describe(
+        "Workspace files by folder path and name (`docs/report.pdf`), each named in source as `file('docs/report.pdf')`, oldest upload first."
+      ),
     env: z
       .array(z.string())
       .describe(

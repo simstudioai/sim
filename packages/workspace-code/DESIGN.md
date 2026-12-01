@@ -77,9 +77,10 @@ deleted. A workflow folder is the exception: its `.sim/base.json` names the work
 folder moves the workflow's key (`renamedFrom`, an update with `fields: ['key']` even when nothing
 else changed), and its deployment's with it. The plan refuses the rename while a deployment file or
 a declared workflow still names the old key (`E_WORKFLOW_RENAMED_IN_USE`), and the workflows it
-writes print the new key. A workflow still names a workspace file by its resource key (`file('report-pdf')`), not
-its path: a file an apply creates claims the key a get would first allocate it, so a workflow of
-the same apply resolves it.
+writes print the new key. A workspace file has no key row: a workflow names it by its path under
+`files/` (`file('docs/report.pdf')`), the key the directory gives it, so a workflow of the same
+apply resolves a file that apply creates, and a promotion resolves the target's file at the same
+path.
 
 A table's column keys persist with the table too: every table write records each declared column
 whose key is not its name in `metadata.sourceColumnKeys` (column id → key), and a read prints a

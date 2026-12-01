@@ -9812,6 +9812,7 @@ export type GetSourceResourcesResponse = {
       name: string
       tools?: Array<string>
     }>
+    files: Array<string>
     env: Array<string>
     truncated: boolean
   }

@@ -62,6 +62,7 @@ const manifest = {
   skills: [{ key: 'triage', id: 'skl_1', name: 'Triage' }],
   customTools: [{ key: 'lookup-order', id: 'ctl_1', name: 'Lookup order' }],
   mcpServers: [{ key: 'github', id: 'mcp-1', name: 'GitHub', tools: ['create_issue'] }],
+  files: ['contracts/acme.pdf'],
   env: ['CRM_KEY'],
   truncated: false,
 }

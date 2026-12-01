@@ -8,7 +8,6 @@ import {
   skill,
   userTableDefinitions,
   workflow,
-  workspaceFiles,
   workspaceResourceKey,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -18,7 +17,6 @@ import type { ResourceKind } from '@sim/workflow-code'
 import { and, asc, eq, inArray, isNull, like, or } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
 /**
  * Persisted resource keys (`workspace_resource_key`): the only mapping between a workflow
@@ -71,7 +69,8 @@ type LiveResourceLoader = (
 /**
  * Reads the live resources among `ids` in one workspace: archived, deleted and foreign rows are
  * left out. Every kind is listed, so a new one fails to compile until it has a loader; `null`
- * marks a kind with no workspace table to check, whose keys never resolve.
+ * marks a kind with no workspace table to check, or one source names by something else (a file,
+ * by its path), whose keys never resolve.
  */
 const LIVE_RESOURCE_LOADERS: Record<ResourceKind, LiveResourceLoader | null> = {
   'knowledge-document': null,
@@ -144,21 +143,7 @@ const LIVE_RESOURCE_LOADERS: Record<ResourceKind, LiveResourceLoader | null> = {
       .select({ id: credential.id, name: credential.displayName, createdAt: credential.createdAt })
       .from(credential)
       .where(and(eq(credential.workspaceId, workspaceId), inArray(credential.id, ids))),
-  file: (executor, workspaceId, ids) =>
-    executor
-      .select({
-        id: workspaceFiles.id,
-        name: workspaceFiles.originalName,
-        createdAt: workspaceFiles.uploadedAt,
-      })
-      .from(workspaceFiles)
-      .where(
-        and(
-          fileOwnerCondition({ entityType: 'workspace', entityId: workspaceId }),
-          inArray(workspaceFiles.id, ids),
-          isNull(workspaceFiles.deletedAt)
-        )
-      ),
+  file: null,
   'file-folder': (executor, workspaceId, ids) =>
     executor
       .select({ id: folder.id, name: folder.name, createdAt: folder.createdAt })

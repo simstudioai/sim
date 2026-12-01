@@ -18,6 +18,7 @@ import {
 } from '@sim/workflow-code'
 import { diagnostic } from '@sim/workflow-code/diagnostics'
 import { and, inArray, ne } from 'drizzle-orm'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
 import { createLocator, hasErrors } from '@/lib/workflows/application/source-locate'
@@ -38,19 +39,22 @@ import { loadAvailableResourceKeys, loadResourceKeyResolver } from '@/lib/workfl
  */
 export function withFallback(
   primary: ResourceKeyResolver,
-  fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf'>
+  fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf' | 'uploadOf'>
 ): ResourceKeyResolver {
   return {
     toKey: (kind, id) => primary.toKey(kind, id) ?? fallback.toKey(kind, id),
     toId: (kind, key) => primary.toId(kind, key) ?? fallback.toId(kind, key),
     nameOf: (kind, id) => primary.nameOf?.(kind, id) ?? fallback.nameOf?.(kind, id) ?? null,
     isBuiltin: primary.isBuiltin,
+    uploadOf: (path) => primary.uploadOf?.(path) ?? fallback.uploadOf?.(path) ?? null,
   }
 }
 
 /**
  * `resources`, falling back to `pending` for a key, id or name it does not resolve; a resource the
- * apply moves to a new key (`moved`) is named by that key first.
+ * apply moves to a new key (`moved`) is named by that key first. A file the apply has yet to create
+ * uploads as its stand-in id, name and path: a plan resolving it is planned again once the file is
+ * written (`planForCommit`), so the stand-in is never stored.
  */
 function withPendingResources(
   resources: ResourceKeyResolver,
@@ -59,11 +63,16 @@ function withPendingResources(
   if (pending.length === 0) return resources
   const byId = (kind: ResourceKind, id: string) =>
     pending.find((entry) => entry.kind === kind && entry.id === id)
+  const byKey = (kind: ResourceKind, key: string) =>
+    pending.find((entry) => entry.kind === kind && entry.key === key)
   const resolver = withFallback(resources, {
     toKey: (kind, id) => byId(kind, id)?.key ?? null,
-    toId: (kind, key) =>
-      pending.find((entry) => entry.kind === kind && entry.key === key)?.id ?? null,
+    toId: (kind, key) => byKey(kind, key)?.id ?? null,
     nameOf: (kind, id) => byId(kind, id)?.name ?? null,
+    uploadOf: (path) => {
+      const file = byKey('file', path)
+      return file ? { name: file.name ?? path, path, id: file.id } : null
+    },
   })
   const moved = pending.filter((entry) => entry.moved)
   if (moved.length === 0) return resolver
@@ -180,7 +189,19 @@ export async function resolveSubmission(
     collectResourceKeys(block, compiledKeys, span)
   }
   const storedResources = resources
-  const newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
+  let filesWithheld: Promise<boolean> | undefined
+  // permission-group-enforced: files.use — a path the stored workflow does not hold names a file only for a caller the file list serves; for any other it names no file
+  const isFilesWithheld = () =>
+    (filesWithheld ??= isWorkspaceCapabilityWithheld(
+      scope.subjectUserId,
+      scope.workspaceId,
+      'files.use',
+      scope.workspaceOrganizationId
+    ))
+  let newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
+  if (newKeys.some(({ kind }) => kind === 'file') && (await isFilesWithheld())) {
+    newKeys = newKeys.filter(({ kind }) => kind !== 'file')
+  }
   if (newKeys.length > 0) {
     const extra = await loadResourceKeyResolver(
       scope.workspaceId,
@@ -258,9 +279,14 @@ export async function resolveSubmission(
   let materialized = materializeWith(lock)
   if (materialized.diagnostics.some((d) => d.code === 'E_MAT_UNKNOWN_RESOURCE')) {
     // Only on a miss: list the keys the source could have named, for the finding's did-you-mean.
-    const missingKinds = compiledKeys
+    let missingKinds = compiledKeys
       .filter(({ kind, key }) => resources.toId(kind, key) === null)
       .map(({ kind }) => kind)
+    // As in the source resources manifest, file paths stay unlisted when the caller's group
+    // withholds Files.
+    if (missingKinds.includes('file') && (await isFilesWithheld())) {
+      missingKinds = missingKinds.filter((kind) => kind !== 'file')
+    }
     if (missingKinds.length > 0) {
       const available = await loadAvailableResourceKeys(
         scope.workspaceId,

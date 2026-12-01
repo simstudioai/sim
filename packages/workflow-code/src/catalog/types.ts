@@ -52,7 +52,8 @@ export type CatalogCondition = SubBlockConditionClause | OpaqueMarker
  * - `resource`: a workspace resource by key (`resourceKind` says which). Selector-kind, so a pair
  *   member of this kind is the basic member.
  * - `picked`: an opaque provider id from a remote selector (`picked('C0123')`); basic.
- * - `upload`: a workspace file (`file('path')`); basic.
+ * - `upload`: a file-upload value: a workspace file by folder path and name (`file('docs/a.pdf')`),
+ *   or a file uploaded in place, kept as its stored object; basic.
  * - `none`: display-only or server-managed (text, schedule-info, webhook-config, modal); never
  *   written in source.
  */

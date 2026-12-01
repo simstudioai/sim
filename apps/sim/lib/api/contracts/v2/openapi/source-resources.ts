@@ -40,6 +40,7 @@ const SOURCE_RESOURCES_EXAMPLE = {
   mcpServers: [
     { key: 'github', id: 'mcp-1a2b3c4d', name: 'GitHub', tools: ['create_issue', 'list_issues'] },
   ],
+  files: ['contracts/acme.pdf'],
   env: ['CRM_KEY'],
   truncated: false,
 }
