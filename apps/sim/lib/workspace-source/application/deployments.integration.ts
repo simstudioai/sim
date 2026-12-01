@@ -1490,6 +1490,9 @@ export default workflow('Caller', {}, () => {
           .map(({ kind, key, action, fields }) => [`${action} ${kind}:${key}`, fields])
       ).toEqual([['update workflow:evening', ['key']]])
       expect(result.base.resources['workflow:evening']?.id).toBe(id)
+      expect(result.base.resources['workflow:evening']?.fingerprint).toBe(
+        created.base.resources['workflow:nightly']?.fingerprint
+      )
       expect(result.base.resources['workflow:nightly']).toBeUndefined()
       expect(Object.keys((await getAll(workspaceId, ['workflow'])).files)).toContain(
         'workflows/evening/workflow.ts'
