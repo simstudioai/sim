@@ -231,7 +231,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
           )}
           {adoptionPage >= ADOPTION_MAX_PAGE && members.data?.hasMore && (
             <span className='text-[var(--text-muted)] text-caption'>
-              The list ends here. Export the CSV for every member.
+              The list and the CSV export both stop at 10,000 members.
             </span>
           )}
         </div>

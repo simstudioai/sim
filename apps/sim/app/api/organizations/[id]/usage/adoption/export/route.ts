@@ -8,6 +8,7 @@ import {
   type OrganizationAdoptionMember,
 } from '@/lib/api/contracts/organization-adoption'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
+import { projectInternalError } from '@/lib/api/server/routes'
 import { getSession } from '@/lib/auth'
 import { exportOrganizationAdoption } from '@/lib/billing/application/organization-usage/get-organization-adoption'
 import { enforceUserRateLimit } from '@/lib/core/rate-limiter/route-helpers'
@@ -84,7 +85,7 @@ export const GET = withRouteHandler(async (request: NextRequest, context) => {
       },
     })
   } catch (error) {
-    const refusal = organizationUsageErrorPolicy.project(error)
+    const refusal = projectInternalError(organizationUsageErrorPolicy, error)
     if (refusal) {
       return NextResponse.json(refusal.body, { status: refusal.status, headers: refusal.headers })
     }
