@@ -36,6 +36,7 @@ let bareHome = false
 let signInWall: 'off-host' | 'on-host' | false = false
 let homeVisits = 0
 let homeStallsAfterFirst = false
+let homeForbiddenOnce = false
 let flakyFailures = 0
 const pageRequests: { path: string; at: number }[] = []
 const sitemapRequests: number[] = []
@@ -75,6 +76,22 @@ const siteServer = createServer((request, response) => {
       .end()
     return
   }
+  if (path === '/' && homeForbiddenOnce) {
+    homeForbiddenOnce = false
+    return send(403, 'text/plain', 'forbidden')
+  }
+  if (/^\/link-[abc]$/.test(path))
+    return send(
+      200,
+      'text/html',
+      page(
+        'Link',
+        `<p>Link ${path}</p>`,
+        path === '/link-c'
+          ? ''
+          : `<link rel="canonical" href="${site}/link-${path.endsWith('a') ? 'b' : 'c'}">`
+      )
+    )
   if (path === '/' && homeStallsAfterFirst && homeVisits++ > 0) {
     hung.push(response)
     return
@@ -376,6 +393,7 @@ beforeEach(() => {
   signInWall = false
   homeVisits = 0
   homeStallsAfterFirst = false
+  homeForbiddenOnce = false
   flakyFailures = 0
   pageRequests.length = 0
   sitemapRequests.length = 0
@@ -942,6 +960,22 @@ describe('website connector over real HTTP', () => {
       .join('')
     const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
     expect(urls).toContain(`${site}/canon-target`)
+  })
+
+  it('resolves a chain of canonical pages to its last page, whatever order it is read in', async () => {
+    bareHome = true
+    extraLinks = '<a href="/link-b">B</a><a href="/link-a">A</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls.filter((url) => /link-/.test(url))).toEqual([`${site}/link-c`])
+  })
+
+  it('asks again whether the site redirects away after that check failed', async () => {
+    const context: Record<string, unknown> = {}
+    const read = () =>
+      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}/moved`, context)
+    homeForbiddenOnce = true
+    await expect(read()).rejects.toThrow('status 403')
+    expect(await read()).toMatchObject({ skippedReason: 'The page redirects outside this source' })
   })
 
   it('lists one page of a pair that name each other as canonical', async () => {

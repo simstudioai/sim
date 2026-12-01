@@ -115,6 +115,8 @@ function siteRedirectsAway(
     (error) => {
       if (error instanceof RedirectOutOfScopeError) return true
       if (isPayloadSizeLimitError(error)) return false
+      // A probe that failed says nothing yet; the next redirect asks again.
+      session.siteRedirectsAway = undefined
       throw error
     }
   )
@@ -398,7 +400,7 @@ const crawlCursorSchema = z.object({
   level: z.array(z.string()),
   next: z.array(z.string()),
   seen: z.array(z.string()),
-  handedOff: z.array(z.string()).default([]),
+  handedOff: z.record(z.string(), z.string()).default({}),
   admitted: z.number().int().min(0),
   listed: z.number().int().min(0),
   capped: z.boolean(),

@@ -45,8 +45,11 @@ export interface CrawlFrontier {
   level: string[]
   next: string[]
   seen: string[]
-  /** Pages that handed their place to a canonical page, so a canonical cycle lists one of them. */
-  handedOff: string[]
+  /**
+   * Each page that handed its place to a canonical page, to that page: a chain of canonicals
+   * resolves to its last page, and a cycle lists one of its pages.
+   */
+  handedOff: Record<string, string>
   admitted: number
   listed: number
   capped: boolean
@@ -117,7 +120,7 @@ export async function crawlSitePages<T>(
   let level = resume ? rescope(resume.level, within()) : [start]
   let next = resume ? rescope(resume.next, scope) : []
   const seen = new Set(resume?.seen ?? [identityHash(start.url)])
-  const handedOff = new Set(resume?.handedOff ?? [])
+  const handedOff = new Map(Object.entries(resume?.handedOff ?? {}))
   let admitted = resume?.admitted ?? 1
   const listed: CrawlSlice<T>['listed'] = []
   /** Admits a page the crawl has not met while `maxPages` allows; a full crawl is truncated. */
@@ -173,7 +176,7 @@ export async function crawlSitePages<T>(
           level: level.slice(offset).map(shortUrl),
           next: next.map(shortUrl),
           seen: [...seen],
-          handedOff: [...handedOff],
+          handedOff: Object.fromEntries(handedOff),
           admitted,
           listed: listedTotal(),
           capped: truncated,
@@ -196,12 +199,23 @@ export async function crawlSitePages<T>(
         const { canonical } = result.value
         let handOff = false
         if (canonical && inScope) {
+          const self = identityHash(page.url)
           const admission = admit(canonical)
-          if (admission === 'admitted') level.push(canonical)
-          handOff =
-            admission === 'admitted' ||
-            (admission === 'seen' && !handedOff.has(identityHash(canonical.url)))
-          if (handOff) handedOff.add(identityHash(page.url))
+          if (admission === 'admitted') {
+            level.push(canonical)
+            handOff = true
+          } else if (admission === 'seen') {
+            // Follow the chain of hand-offs from the canonical page; one leading back here is a cycle.
+            const visited = new Set([self])
+            let target = identityHash(canonical.url)
+            for (let next = handedOff.get(target); next && !visited.has(target); ) {
+              visited.add(target)
+              target = next
+              next = handedOff.get(target)
+            }
+            handOff = target !== self
+          }
+          if (handOff) handedOff.set(self, identityHash(canonical.url))
         }
         if (listedAs && inScope && !handOff) {
           // A page served from a URL the crawl has already met is that page.
