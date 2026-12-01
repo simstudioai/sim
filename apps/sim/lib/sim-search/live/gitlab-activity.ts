@@ -1,4 +1,4 @@
-import { oldestInstant } from '@/lib/sim-search/live/activity-page'
+import { activityEntryKey } from '@/lib/sim-search/live/activity-page'
 import { gitLabDocumentUrl } from '@/lib/sim-search/live/gitlab'
 import { array, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
 import type {
@@ -8,10 +8,13 @@ import type {
   NativeClient,
 } from '@/lib/sim-search/live/types'
 
-/** Event pages one call reads to reach the window, bounding a person with heavy recent activity. */
-const GITLAB_EVENT_PAGES = 3
-/** Events per page; each surviving event costs its verification a request, within the budget. */
-const GITLAB_EVENT_PAGE_SIZE = 15
+/**
+ * Event pages one call reads at most, including pages of events newer than the bound: GitLab's
+ * `before` is a whole day, so a continuation re-lists the newer events of its bound's day.
+ */
+const GITLAB_EVENT_MAX_REQUESTS = 8
+/** GitLab's largest page, so a busy day's newer events are passed in few requests. */
+const GITLAB_EVENT_PAGE_SIZE = 100
 /** Projects a member account looks up per call to link its events; later events wait a page. */
 const GITLAB_ACTIVITY_PROJECT_LOOKUPS = 5
 
@@ -27,7 +30,7 @@ const GITLAB_ACTIONS: Record<string, NativeActivityEvent['action']> = {
   updated: 'edited',
   merged: 'edited',
   accepted: 'edited',
-  approved: 'involved',
+  approved: 'edited',
   'commented on': 'commented',
 }
 
@@ -105,10 +108,12 @@ function activityEvent(row: Record<string, unknown>): NativeActivityEvent | null
 
 /**
  * The person's own GitLab contributions, newest first by when they acted: one stream read from
- * GitLab's events, at most a few pages a call. Events newer than the bound are read past; a call
- * that reads only those reports where it stopped, past the bound, so the listing stops this
- * account instead of reading the same events again. A call that stops at an event whose project
- * it cannot look up yet reports that event's instant, so the next page reads it again.
+ * GitLab's events. A call returns at most `limit` events and stops at the first event it does not
+ * return, reporting that event's instant, so the next page reads it again; events at that instant
+ * an earlier page returned (`seen`) are passed over before any lookup. Events newer than the bound
+ * are read past without counting, up to {@link GITLAB_EVENT_MAX_REQUESTS} pages; a call that reads
+ * only those reports where it stopped, past the bound, so the listing stops this account instead
+ * of reading the same events again.
  */
 export async function gitLabActivity(
   client: NativeClient,
@@ -117,55 +122,44 @@ export async function gitLabActivity(
 ): Promise<NativeActivityPage> {
   const start = Date.parse(input.start)
   const end = Date.parse(input.end)
-  const pageSize = Math.min(GITLAB_EVENT_PAGE_SIZE, Math.max(1, input.limit))
+  const limit = Math.max(1, input.limit)
+  const seen = new Set(input.seen)
   const events: NativeActivityEvent[] = []
-  const read: string[] = []
-  let more = false
-  let reachedBound = false
-  let stoppedAt: string | undefined
-  for (let page = 1; page <= GITLAB_EVENT_PAGES && !reachedBound; page++) {
+  let oldest: string | undefined
+  for (let page = 1; page <= GITLAB_EVENT_MAX_REQUESTS; page++) {
     const response = await client.json(source.path, {
       query: {
         after: day(start - DAY_MS),
         before: day(end + DAY_MS),
         sort: 'desc',
-        per_page: String(pageSize),
+        per_page: String(GITLAB_EVENT_PAGE_SIZE),
         page: String(page),
       },
       signal: input.signal,
     })
-    if (!Array.isArray(response) || response.length > pageSize)
+    if (!Array.isArray(response) || response.length > GITLAB_EVENT_PAGE_SIZE)
       throw new NativeSearchError('unavailable', 'GitLab returned an invalid event listing.')
     const rows = array(response)
-    more = rows.length === pageSize
     for (const row of rows) {
       const at = Date.parse(string(row.created_at))
       if (!Number.isFinite(at)) continue
-      read.push(string(row.created_at))
+      oldest = new Date(at).toISOString()
       if (at > end) continue
-      reachedBound = true
-      if (at < start) {
-        more = false
-        break
-      }
+      if (at < start) return { streams: [{ events, more: false }] }
       const event = activityEvent(row)
       if (!event || (source.kinds && !source.kinds.has(event.document.kind ?? ''))) continue
+      if (at === end && seen.has(activityEntryKey(event))) continue
+      if (events.length >= limit) return { streams: [{ events, more: true, scannedTo: event.at }] }
       const projectUrl = await source.projectUrl(event.document.container ?? '')
-      if (projectUrl === null) {
-        stoppedAt = event.at
-        break
-      }
+      if (projectUrl === null) return { streams: [{ events, more: true, scannedTo: event.at }] }
       if (!projectUrl) continue
       event.document.url = gitLabDocumentUrl(projectUrl, event.document.kind, event.document.id)
       events.push(event)
     }
-    if (stoppedAt) return { streams: [{ events, more: true, scannedTo: stoppedAt }] }
-    if (!more) break
+    if (rows.length < GITLAB_EVENT_PAGE_SIZE) return { streams: [{ events, more: false }] }
   }
-  const scannedTo = oldestInstant(read)
-  return {
-    streams: [{ events, more: more && Boolean(scannedTo), ...(scannedTo ? { scannedTo } : {}) }],
-  }
+  /** The request ceiling ended the read: what remains sorts at or before the oldest event read. */
+  return { streams: [{ events, more: Boolean(oldest), ...(oldest ? { scannedTo: oldest } : {}) }] }
 }
 
 /**

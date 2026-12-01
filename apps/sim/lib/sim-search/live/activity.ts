@@ -31,6 +31,7 @@ import {
   type ActivityBound,
   type ActivityEntry,
   type ActivityStopReason,
+  activityEntryKey,
   mergeActivityPage,
   readActivityCursor,
   writeActivityCursor,
@@ -140,17 +141,6 @@ function resolveWindow(input: { startDate?: string; endDate?: string }, now: num
 interface Entry extends ActivityEntry {
   event: NativeActivityEvent
   documentId: string
-}
-
-/** The seen-key of an entry: short and opaque, since a cursor carries it. */
-function entryKey(event: NativeActivityEvent): string {
-  return fingerprint(
-    JSON.stringify([
-      event.action,
-      event.document.container,
-      event.document.dedupeKey ?? event.document.id,
-    ])
-  ).slice(0, 16)
 }
 
 /** One account's page: what it read for the merge, or why it could not be read. */
@@ -345,6 +335,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
         const page = await session.activity({
           start: window.start,
           end: bound.end,
+          seen: bound.seen,
           windowEnd: window.end,
           limit: streamItems,
           scopes: account.scopes,
@@ -373,7 +364,9 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             scannedTo: stream.scannedTo,
             entries: stream.events.flatMap((event): Entry[] => {
               const documentId = documentIds.get(event)
-              return documentId ? [{ at: event.at, key: entryKey(event), event, documentId }] : []
+              return documentId
+                ? [{ at: event.at, key: activityEntryKey(event), event, documentId }]
+                : []
             }),
           })),
         }
