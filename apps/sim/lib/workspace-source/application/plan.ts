@@ -484,7 +484,7 @@ function holdUnavailable(changes: PlannedChange[]): void {
     for (const ref of change.refs ?? []) {
       const reference = unavailable.get(resourceAddress(ref.kind, ref.key))
       if (!reference) continue
-      change.diagnostics.push(refUnavailableFinding(change, reference))
+      change.diagnostics.push(refUnavailableFinding(change, reference, ref.span))
       change.held = true
       const placeholder = ref.kind === 'credential' ? placeholders.get(ref.key) : undefined
       if (placeholder !== undefined) {

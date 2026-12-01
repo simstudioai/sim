@@ -26,15 +26,14 @@ import {
   resourceAddress,
 } from '@sim/workspace-code'
 import {
+  coercedTableRows,
   columnName,
-  declaredRowKeyText,
   refusedTableRows,
   type TableDecl,
 } from '@sim/workspace-code/kinds/table'
 import {
-  hasRowKey,
-  rowKeyText,
   type TableRowsDecl,
+  tableRowChanges,
   tableRowsFingerprint,
   tableRowsPath,
 } from '@sim/workspace-code/kinds/table-rows'
@@ -281,7 +280,10 @@ function unkeyedFinding(
     key,
     'I_TABLE_ROWS_UNKEYED',
     `${count} row(s) of "${name}" have no "${rowKey}" value, so ${tableRowsPath(key)} leaves them out and an apply keeps them as they are.`,
-    { hint: `Fill their "${rowKey}" cells in the table to manage them as source.` }
+    {
+      hint: `Fill their "${rowKey}" cells in the table to manage them as source.`,
+      file: tableRowsPath(key),
+    }
   )
 }
 
@@ -389,14 +391,18 @@ async function planRows(
             'table',
             key,
             'I_TABLE_SEED_SKIPPED',
-            `Table "${state.table.name}" holds ${state.table.rowCount} row(s), so its seed rows are not written.`
+            `Table "${state.table.name}" holds ${state.table.rowCount} row(s), so its seed rows are not written.`,
+            { file: tableRowsPath(key) }
           )
         )
       }
     }
     return outcome
   }
-  const local = tableRowsFingerprint(rows)
+  // Compared as the write stores them, so a cell spelled otherwise than its column stores it (a
+  // timestamp as JavaScript prints it) is no change.
+  const declared: TableRowsDecl = { ...rows, data: coercedTableRows(decl, rows.data) }
+  const local = tableRowsFingerprint(declared)
   const based = entry?.id === state.table.id ? entry.rows : undefined
   const marked = storedKey === rows.key
   if (based && based.fingerprint === local && marked) {
@@ -409,7 +415,7 @@ async function planRows(
           key,
           'W_SERVER_CHANGED',
           `The rows of table "${state.table.name}" were written on the server since this directory was read; the apply keeps the server's rows (not reverted to ${tableRowsPath(key)}).`,
-          { hint: DRIFT_HINT }
+          { hint: DRIFT_HINT, file: tableRowsPath(key) }
         )
       )
     }
@@ -424,7 +430,7 @@ async function planRows(
   const server = tableRowsFingerprint({ ...rows, data: stored.data })
   if (server === local) {
     if (!marked) outcome.plan = { mark: markOf(decl), version: stored.version }
-    else outcome.base = baseRows(rows, stored.version)
+    else outcome.base = baseRows(declared, stored.version)
     return outcome
   }
   // The base recorded the rows under the key the server still marks, which this apply may change.
@@ -439,15 +445,16 @@ async function planRows(
         key,
         'E_APPLY_STALE',
         `The rows of table "${state.table.name}" changed on the server since this directory was read.`,
-        { hint: 'Run `sim workspaces source get` to read them, then apply your edits again.' }
+        {
+          hint: 'Run `sim workspaces source get` to read them, then apply your edits again.',
+          file: tableRowsPath(key),
+        }
       )
     )
     return outcome
   }
-  const declared = new Set(rows.data.map((row) => declaredRowKeyText(decl, row)))
-  outcome.removed = stored.data.filter(
-    (row) => hasRowKey(row, rowKey) && !declared.has(rowKeyText(row[rowKey]))
-  ).length
+  const { added, patched, removed } = tableRowChanges(stored.data, declared.data, rowKey)
+  outcome.removed = removed
   if (outcome.removed > 0 && !ctx.allowDelete) {
     outcome.diagnostics.push(
       kindFinding(
@@ -455,7 +462,10 @@ async function planRows(
         key,
         'E_APPLY_DELETE_NOT_ALLOWED',
         `This removes ${outcome.removed} row(s) of "${state.table.name}" that ${tableRowsPath(key)} no longer lists.`,
-        { hint: 'Pass --allow-delete to apply it, or keep the rows listed.' }
+        {
+          hint: 'Pass --allow-delete to apply it, or keep the rows listed.',
+          file: tableRowsPath(key),
+        }
       )
     )
   }
@@ -466,7 +476,7 @@ async function planRows(
     version: stored.version,
   }
   outcome.kept = kept
-  outcome.fields.push(`rows (${rows.data.length})`)
+  outcome.fields.push(`rows (+${added} ~${patched} -${removed})`)
   outcome.diagnostics.push(...writeFindings(key, decl, write))
   return outcome
 }

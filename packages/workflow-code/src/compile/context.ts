@@ -172,8 +172,11 @@ export interface CompileContext {
   envNames: ReadonlySet<string> | undefined
   /** `CompileInput.envDeclaredIn`: the file the env names are declared in, when there is one. */
   envDeclaredIn: string | undefined
-  /** Every env name the source reads, whether or not `envNames` holds it. */
-  envReferences: Set<string>
+  /**
+   * Every env name the source reads, whether or not `envNames` holds it, with where it is first
+   * read.
+   */
+  envReferences: Map<string, SourceSpan>
   /**
    * JSON code fields written as literals. Their text depends on the output types of the blocks
    * they reference (`json-fields.ts`), so it is written once every block is compiled.

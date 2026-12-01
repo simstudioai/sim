@@ -776,7 +776,7 @@ function segmentsOf(
  * only what that file lists, not what the workspace holds, so the finding says that instead.
  */
 function checkEnvName(ctx: CompileContext, name: string, at: Range, blockKey: BlockKey): void {
-  ctx.envReferences.add(name)
+  if (!ctx.envReferences.has(name)) ctx.envReferences.set(name, ctx.reporter.span(at))
   const envNames = ctx.envNames
   if (!envNames || envNames.has(name)) return
   ctx.reporter.report(

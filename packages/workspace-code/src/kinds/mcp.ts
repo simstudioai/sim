@@ -124,7 +124,7 @@ function wholeEnvName(value: string): string | null {
 }
 
 /** `mcp/<key>.ts`. */
-export function mcpDeclarationPath(key: string): string {
+function mcpDeclarationPath(key: string): string {
   return `${KIND_DIRS['mcp-server']}/${key}${DECLARATION_EXTENSION}`
 }
 
@@ -364,6 +364,7 @@ function parseMcpServer(
 /** Reads and prints `mcp/<key>.ts`. */
 export const mcpCodec: KindCodec<McpServerDecl> = {
   group: (paths) => groupByFile(KIND_DIRS['mcp-server'], DECLARATION_EXTENSION, paths),
+  declarationPath: mcpDeclarationPath,
   parse: (key, text) => parseMcpServer(key, text),
   print: (key, decl) => ({
     text: { [mcpDeclarationPath(key)]: printDeclaration(CALLEE, printFields(MCP_FIELDS, decl)) },

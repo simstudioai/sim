@@ -2,7 +2,7 @@
  * The findings every kind reports the same way, so the plan reads alike across kinds.
  */
 
-import { stableStringify } from '@sim/workflow-code'
+import { type SourceSpan, stableStringify } from '@sim/workflow-code'
 import { diagnostic } from '@sim/workflow-code/diagnostics'
 import {
   type BaseResource,
@@ -14,6 +14,8 @@ import {
   type WorkspaceDiagnosticCode,
   type WorkspaceKind,
 } from '@sim/workspace-code'
+import { KIND_LAYOUTS } from '@sim/workspace-code/kinds/registry'
+import { workflowFolder } from '@sim/workspace-code/kinds/workflow'
 import { WORKSPACE_SOURCE_LIMITS } from '@sim/workspace-code/limits'
 import type {
   KindChange,
@@ -63,23 +65,42 @@ export function where(kind: WorkspaceKind, key: string): string {
   return isFileKind(kind) ? `${KIND_DIRS[kind]} ${key}` : `${KIND_DIRS[kind]}/${key}`
 }
 
+/** Where in the directory a finding points. */
+type FindingLocation = Pick<FlatDiagnostic, 'file' | 'line' | 'column' | 'endLine' | 'endColumn'>
+
 /**
- * A finding about one resource, its severity fixed by the code's prefix; `file` pins it to the
- * file that declares the resource.
+ * A finding about one resource, its severity fixed by the code's prefix. It points at the file
+ * that declares the resource unless `extras` points it elsewhere (a table's rows file, the line of
+ * a workflow that uses the resource).
  */
 export function kindFinding(
   kind: WorkspaceKind,
   key: string,
   code: WorkspaceDiagnosticCode,
   message: string,
-  extras: { hint?: string; file?: string } = {}
+  extras: { hint?: string } & FindingLocation = {}
 ): WorkspaceSourceDiagnostic {
+  const { hint, file = KIND_LAYOUTS[kind].declarationPath(key), ...at } = extras
   return finding(code, message, {
-    ...(extras.hint !== undefined ? { hint: extras.hint } : {}),
-    ...(extras.file !== undefined ? { file: extras.file } : {}),
+    ...(hint !== undefined ? { hint } : {}),
+    file,
+    ...at,
     kind,
     key,
   })
+}
+
+/**
+ * Where `user`'s source writes a reference its compile located (`span`, relative to the workflow's
+ * folder); empty when it was not located, so the finding points at the file that declares `user`.
+ */
+export function referenceSite(
+  user: { kind: WorkspaceKind; key: string },
+  span: SourceSpan | undefined
+): FindingLocation {
+  if (user.kind !== 'workflow' || !span) return {}
+  const { line, column, endLine, endColumn } = span
+  return { file: `${workflowFolder(user.key)}/${span.file}`, line, column, endLine, endColumn }
 }
 
 /** `E_APPLY_STALE`: the resource changed on the server since the directory was read. */
@@ -156,48 +177,58 @@ export function missingFolderFinding(
   folders: ReadonlySet<string>
 ): WorkspaceSourceDiagnostic | undefined {
   if (!folder || folder === '/' || folders.has(folder)) return undefined
+  // A folder is created inside an existing parent, so each missing level is created in turn.
+  const segments = folder.slice(1).split('/')
+  const creates = segments
+    .map((_, depth) => segments.slice(0, depth + 1).join('/'))
+    .filter((path) => !folders.has(`/${path}`))
+    .map((path) => `\`sim ${kind === 'table' ? 'tables' : 'knowledge'} folders create "${path}"\``)
   return kindFinding(
     kind,
     key,
     kind === 'table' ? 'E_TABLE_FOLDER' : 'E_KB_FOLDER',
     `The folder ${folder} does not exist in this workspace.`,
     {
-      hint: `Create it first (\`sim ${kind === 'table' ? 'tables' : 'knowledge'} folders create "${folder.replace(/^\//, '')}"\`), or drop \`folder\` to keep the ${WORKSPACE_KIND_SPECS[kind].noun} at the root.`,
+      hint: `Create it first (${creates.join(', then ')}), or drop \`folder\` to keep the ${WORKSPACE_KIND_SPECS[kind].noun} at the root.`,
     }
   )
 }
 
 /**
  * `E_PLAN_REF_DELETED` on `user` (a declared workflow, say) for using `ref`, which the apply
- * deletes.
+ * deletes, at the line that uses it when `ref.span` locates it.
  */
 export function refDeletedFinding(
   user: { kind: WorkspaceKind; key: string },
-  ref: { kind: WorkspaceKind; key: string }
+  ref: { kind: WorkspaceKind; key: string; span?: SourceSpan }
 ): WorkspaceSourceDiagnostic {
   return kindFinding(
     user.kind,
     user.key,
     'E_PLAN_REF_DELETED',
     `${where(user.kind, user.key)} uses ${ref.kind} "${ref.key}", which this apply deletes.`,
-    { hint: `Keep ${where(ref.kind, ref.key)}, or stop using it first.` }
+    {
+      hint: `Keep ${where(ref.kind, ref.key)}, or stop using it first.`,
+      ...referenceSite(user, ref.span),
+    }
   )
 }
 
 /**
  * The finding that holds back `user` (a declared workflow, say) for using `reference`, which this
- * workspace cannot satisfy.
+ * workspace cannot satisfy, at the line that uses it when `span` locates it.
  */
 export function refUnavailableFinding(
   user: { kind: WorkspaceKind; key: string },
-  reference: UnavailableReference
+  reference: UnavailableReference,
+  span: SourceSpan | undefined
 ): WorkspaceSourceDiagnostic {
   return kindFinding(
     user.kind,
     user.key,
     reference.code,
     `${where(user.kind, user.key)} is held back: ${reference.message}`,
-    { hint: reference.hint }
+    { hint: reference.hint, ...referenceSite(user, span) }
   )
 }
 
@@ -283,8 +314,7 @@ export function nameTakenFinding(
   kind: WorkspaceKind,
   key: string,
   name: string,
-  holder: NameHolder,
-  file?: string
+  holder: NameHolder
 ): WorkspaceSourceDiagnostic {
   const noun = WORKSPACE_KIND_SPECS[kind].noun
   const held =
@@ -293,10 +323,13 @@ export function nameTakenFinding(
       : holder.key
         ? `the ${noun} under key "${holder.key}"`
         : `another ${noun} this directory does not manage`
-  return kindFinding(kind, key, 'E_NAME_TAKEN', `The ${noun} name "${name}" belongs to ${held}.`, {
-    hint: 'Rename one of them, or declare that resource under its own key.',
-    ...(file ? { file } : {}),
-  })
+  return kindFinding(
+    kind,
+    key,
+    'E_NAME_TAKEN',
+    `${where(kind, key)} declares the ${noun} name "${name}", which belongs to ${held}.`,
+    { hint: 'Rename one of them, or declare that resource under its own key.' }
+  )
 }
 
 /**
@@ -310,8 +343,7 @@ export function keyRenamedChange<K extends WorkspaceKind>(
   change: KindChange<K>,
   holder: StoredResource<unknown>,
   desired: ReadonlyMap<string, unknown>,
-  ctx: PlanContext,
-  file?: string
+  ctx: PlanContext
 ): KindChange<K> | undefined {
   const { kind, key } = change
   if (!holder.key || desired.has(holder.key)) return undefined
@@ -330,7 +362,6 @@ export function keyRenamedChange<K extends WorkspaceKind>(
         `${where(kind, key)} declares the ${noun} "${holder.name}", which this directory read as ${where(kind, holder.key)}; a ${noun}'s key never changes, since workflows name it by its key.`,
         {
           hint: `Rename it back to ${where(kind, holder.key)}; to rename the ${noun}, change its name there. A new key with a new name creates a new ${noun}.`,
-          ...(file ? { file } : {}),
         }
       ),
     ],
@@ -362,8 +393,7 @@ export function refuseDeclaredTwice(
   claimed: Map<string, string>,
   change: Pick<PlannedChange, 'kind' | 'key' | 'diagnostics'>,
   name: string,
-  displayName: string = name,
-  file?: string
+  displayName: string = name
 ): void {
   if (change.diagnostics.some((finding) => finding.code === 'E_NAME_TAKEN')) return
   const first = claimed.get(name)
@@ -372,7 +402,7 @@ export function refuseDeclaredTwice(
     return
   }
   change.diagnostics.push(
-    nameTakenFinding(change.kind, change.key, displayName, { declaredBy: first }, file)
+    nameTakenFinding(change.kind, change.key, displayName, { declaredBy: first })
   )
 }
 

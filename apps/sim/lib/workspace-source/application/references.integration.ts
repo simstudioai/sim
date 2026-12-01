@@ -323,6 +323,8 @@ describe('workspace source: secrets and credentials', () => {
       )
       const missing = dryRun.diagnostics.find((finding) => finding.code === 'E_SECRET_MISSING')
       expect(missing?.hint).toContain('sim secrets set OPENAI_API_KEY --scope workspace')
+      expect(missing).toMatchObject({ file: 'workflows/ask/workflow.ts', line: 8 })
+      expect(codes(dryRun.diagnostics, 'warning')).not.toContain('W_ENV_UNKNOWN')
       expect(held(dryRun.plan)).toEqual(['workflow:ask'])
       expect(dryRun.refuses).toBe(false)
 

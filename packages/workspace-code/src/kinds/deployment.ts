@@ -330,6 +330,7 @@ function parseDeployment(
 /** Reads and prints `deployments/<key>.ts`. */
 export const deploymentCodec: KindCodec<DeploymentDecl> = {
   group: (paths) => groupByFile(KIND_DIRS.deployment, DECLARATION_EXTENSION, paths),
+  declarationPath: deploymentDeclarationPath,
   parse: (key, text) => parseDeployment(key, text),
   print: (key, decl) => ({
     text: {

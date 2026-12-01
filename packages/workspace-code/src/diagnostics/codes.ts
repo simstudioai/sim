@@ -77,7 +77,10 @@ const BASE_CODES = [
 const SECRET_CODES = [
   /** A declared name outside the secret name format. */
   'E_SECRET_NAME',
-  /** A workflow uses a declared secret the workspace holds no value for: it is held back. */
+  /**
+   * A workflow reads a declared secret the workspace holds no value for: it is held back. The
+   * finding points at the first line that reads it, and replaces `W_ENV_UNKNOWN` for that name.
+   */
   'E_SECRET_MISSING',
   /** A declared secret the workspace holds no value for. */
   'W_SECRET_MISSING',
@@ -107,7 +110,7 @@ const TABLE_CODES = [
   'E_TABLE_OPTIONS',
   /** A type change the stored cells cannot convert to. */
   'E_TABLE_TYPE_CONVERSION',
-  /** A table folder that does not exist in the workspace. */
+  /** A table folder that does not exist in the workspace. The hint creates each missing folder, parent first. */
   'E_TABLE_FOLDER',
   /**
    * The declaration's `rows` or its `tables/<key>.rows.jsonl`: a bad mode or key column, a line
@@ -191,7 +194,10 @@ const KNOWLEDGE_CODES = [
   'E_KB_DOC_EMPTY',
   /** Chunking settings outside what a knowledge base accepts. */
   'E_KB_CHUNKING',
-  /** A knowledge base folder that does not exist in the workspace. */
+  /**
+   * A knowledge base folder that does not exist in the workspace. The hint creates each missing
+   * folder, parent first.
+   */
   'E_KB_FOLDER',
   /** A stored document whose bytes this request had no budget left to download and compare. */
   'W_KB_DOC_UNCHECKED',
@@ -258,7 +264,10 @@ const PLAN_CODES = [
   'E_APPLY_FAILED',
   /** The apply would make more changes or touch more workflows than one request may. */
   'E_PLAN_TOO_LARGE',
-  /** A declared resource references one this apply deletes. */
+  /**
+   * A declared resource references one this apply deletes. For an edited workflow, the finding
+   * points at the line that uses it.
+   */
   'E_PLAN_REF_DELETED',
   /** A declared resource references one this apply holds back, so it is held back too. */
   'E_PLAN_REF_HELD',

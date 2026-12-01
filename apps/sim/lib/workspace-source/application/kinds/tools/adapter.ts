@@ -20,7 +20,6 @@ import {
   isStoredToolCode,
   type ToolCode,
   toolCodec,
-  toolDeclarationPath,
   toolLiteralSecret,
 } from '@sim/workspace-code/kinds/tools'
 import type { CursorKey } from '@/lib/api/list-query'
@@ -155,24 +154,13 @@ export const toolAdapter: KindAdapter<'custom-tool', StoredTool> = {
         })
         continue
       }
-      const change = planNamed(
-        tools,
-        key,
-        decl,
-        stored,
-        desired,
-        ctx,
-        toolDeclarationPath(key),
-        claimed
-      )
+      const change = planNamed(tools, key, decl, stored, desired, ctx, claimed)
       try {
         if (writtenFields(change).includes('schema')) assertValidCustomToolDeclaration(decl.schema)
       } catch (error) {
         if (!(error instanceof OrchestrationError)) throw error
         change.diagnostics.push(
-          kindFinding('custom-tool', key, 'E_TOOL_SCHEMA', getErrorMessage(error), {
-            file: toolDeclarationPath(key),
-          })
+          kindFinding('custom-tool', key, 'E_TOOL_SCHEMA', getErrorMessage(error))
         )
       }
       // A renamed key or a taken title already says which tool the declaration meant.
@@ -187,7 +175,6 @@ export const toolAdapter: KindAdapter<'custom-tool', StoredTool> = {
             'E_TOOL_STORED_MISSING',
             'The code is stored(), which keeps the code of the stored tool, but no tool is stored under this key or title.',
             {
-              file: toolDeclarationPath(key),
               hint: `Write the code in tools/${key}.js, or get the directory from the workspace that holds the tool.`,
             }
           )
@@ -274,10 +261,7 @@ export const toolAdapter: KindAdapter<'custom-tool', StoredTool> = {
     return {
       ...read,
       diagnostics: [
-        kindFinding('custom-tool', stored.key, 'W_TOOL_LITERAL_SECRET', message, {
-          file: toolDeclarationPath(stored.key),
-          hint,
-        }),
+        kindFinding('custom-tool', stored.key, 'W_TOOL_LITERAL_SECRET', message, { hint }),
       ],
     }
   },

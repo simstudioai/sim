@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import type {
   BlockCatalog,
+  EnvReference,
   ResourceKind,
   SourceBase,
   SourceFingerprint,
@@ -113,7 +114,7 @@ export interface SourcePlanSummary {
   diff: SourceDiffSummary
   /** What the source references, as the compiler read it; empty when it did not compile. */
   references: readonly SourceReference[]
-  envReferences: readonly string[]
+  envReferences: readonly EnvReference[]
   /** Whether a graph no-op still changes source meta (idents, order or comments). */
   sourceMetaChanged: boolean
   /** The workflow's name after the write; absent for a refusal. */
