@@ -414,6 +414,13 @@ function lacksFilterDate(
 }
 
 /** One native query paired with its index in the request, or neither for a plain-query search. */
+/** HTTP statuses with which providers refuse a page cursor they did not issue or no longer honor. */
+const CURSOR_REFUSAL_STATUSES = new Set([400, 404, 410, 422])
+
+/** What a refused continuation tells the caller to do. */
+const LIVE_CURSOR_REFUSED_MESSAGE =
+  'The provider rejected this cursor; it is invalid or has expired. Run the query again without the cursor to start from the first page.'
+
 interface NativeTarget {
   native?: NativeSearchQuery
   queryIndex?: number
@@ -864,11 +871,16 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           { queryIndex: target.queryIndex, status: failure.status, resultCount: 0 },
           error
         )
+        /** A provider that refuses a continued query is refusing its cursor, not its syntax. */
+        const cursorRefused =
+          Boolean(target.native?.cursor) &&
+          failure.httpStatus !== undefined &&
+          CURSOR_REFUSAL_STATUSES.has(failure.httpStatus)
         return {
           status: {
             ...statusFor(target),
             status: failure.status,
-            message: failure.message,
+            message: cursorRefused ? LIVE_CURSOR_REFUSED_MESSAGE : failure.message,
             retryAfterSeconds: failure.retryAfterSeconds,
           },
           results: [],

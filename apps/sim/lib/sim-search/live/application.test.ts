@@ -663,6 +663,35 @@ describe('authorized live retrieval', () => {
     expect(admitted).toEqual([2])
     expect(mocks.search).not.toHaveBeenCalled()
   })
+  it('says a refused continuation cursor is invalid or expired, not that the query syntax is wrong', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([gmail])
+    const refusal = new NativeSearchError(
+      'unavailable',
+      'The provider rejected this query (400). Check its native query syntax and supported search scope.',
+      undefined,
+      400
+    )
+    mocks.search.mockRejectedValue(refusal)
+    const continued = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [
+          { provider: 'gmail', accountId: 'mail', query: 'launch', cursor: 'garbage' },
+        ],
+      },
+    })
+    expect(continued.live?.accounts[0]?.message).toContain('cursor; it is invalid or has expired')
+    const fresh = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [{ provider: 'gmail', accountId: 'mail', query: 'launch' }],
+      },
+    })
+    expect(fresh.live?.accounts[0]?.message).toContain('native query syntax')
+  })
   it('ranks results across accounts by the query terms they hold, not by account order', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
     mocks.accounts.mockResolvedValue([account, gmail])

@@ -208,17 +208,18 @@ export async function driveActivity(
     streams: [
       {
         events,
-        more: false,
+        /** A read that stopped before the window's start continues from the oldest edit it saw. */
+        more: !reachedStart,
+        scannedTo: oldestInstant(files.map((row) => string(row.modifiedByMeTime))),
       },
     ],
-    ...(reachedStart && !incomplete
-      ? {}
-      : {
+    ...(incomplete
+      ? {
           partial: true,
-          message: incomplete
-            ? 'Drive could not search every drive you can reach, so some files may be missing.'
-            : 'You edited more Drive files in this window than one call reads. Narrow the dates.',
-        }),
+          message:
+            'Drive could not search every drive you can reach, so some files may be missing.',
+        }
+      : {}),
   }
 }
 

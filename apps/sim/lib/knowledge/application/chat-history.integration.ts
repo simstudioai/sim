@@ -36,9 +36,14 @@ vi.mock('@/lib/mothership/feature-flags', async (importOriginal) => ({
   isPlanModeEnabled: async () => access.planEnabled,
 }))
 
+import { UNREADABLE_CURSOR_MESSAGE } from '@/lib/api/cursor-binding'
+import { INVALID_CURSOR_MESSAGE } from '@/lib/api/list-query'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
-import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
+import {
+  listMyChatHistory,
+  SEARCH_MCP_CHAT_SURFACE,
+} from '@/lib/knowledge/application/chat-history'
 
 const organizationId = generateId()
 const otherOrganizationId = generateId()
@@ -190,6 +195,8 @@ describe('list_my_chat_history', () => {
     const assistant = await chat()
     const slack = await chat({ externalConversationKey: 'slack:["i","D1","t"]' })
     const agent = await chat({ config: { conversationMode: 'agent' } })
+    const searchMcp = await chat({ config: { surface: SEARCH_MCP_CHAT_SURFACE } })
+    await ask(searchMcp, 'fourth', '2026-11-04T08:00:00Z')
     await ask(assistant, 'second', '2026-11-02T10:00:00Z')
     await ask(slack, 'first', '2026-11-01T09:00:00Z')
     await ask(agent, 'third', '2026-11-03T08:00:00Z')
@@ -203,9 +210,13 @@ describe('list_my_chat_history', () => {
       ['first', 'slack', '2026-11-01T09:00:00.000Z'],
       ['second', 'assistant', '2026-11-02T10:00:00.000Z'],
       ['third', 'agent', '2026-11-03T08:00:00.000Z'],
+      ['fourth', 'search_mcp', '2026-11-04T08:00:00.000Z'],
     ])
     expect(questions[1]?.conversationUrl).toMatch(
       new RegExp(`/o/${organizationId}/search/chat/${assistant}$`)
+    )
+    expect(questions[3]?.conversationUrl).toMatch(
+      new RegExp(`/o/${organizationId}/search/chat/${searchMcp}$`)
     )
     expect(nextCursor).toBeUndefined()
   })
@@ -355,7 +366,7 @@ describe('list_my_chat_history', () => {
     } while (cursor)
 
     expect(seen.sort()).toEqual(['q0', 'q1', 'q2', 'q3', 'q4'])
-    await expect(list({ cursor: 'not-a-cursor' })).rejects.toThrow(/nextCursor/)
+    await expect(list({ cursor: 'not-a-cursor' })).rejects.toThrow(UNREADABLE_CURSOR_MESSAGE)
   })
 
   it('adds the start of the next answer, without citation tags, only when asked', async () => {
@@ -488,7 +499,7 @@ describe('list_my_chat_history', () => {
       )
     ).toEqual(['earlier'])
     await expect(list({ sortBy: 'oldest', cursor: newest.nextCursor })).rejects.toThrow(
-      /same sortBy/
+      INVALID_CURSOR_MESSAGE
     )
   })
 
@@ -516,7 +527,7 @@ describe('list_my_chat_history', () => {
         generateId(),
       ])
     ).toString('base64url')
-    await expect(list({ cursor: forged })).rejects.toThrow(/nextCursor/)
+    await expect(list({ cursor: forged })).rejects.toThrow(UNREADABLE_CURSOR_MESSAGE)
   })
 
   it('finds the answer to a question saved without a transcript seq', async () => {
