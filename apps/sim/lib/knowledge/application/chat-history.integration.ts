@@ -17,7 +17,24 @@ import {
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** What the caller may open now: chat reads decide it from Build and Plan mode, stood in here. */
+const access = vi.hoisted(() => ({ canBuild: true, planEnabled: false }))
+vi.mock('@/lib/mothership/chat/organization-chats', async (importOriginal) => {
+  const { OrchestrationError } = await import('@/lib/core/orchestration/types')
+  return {
+    ...(await importOriginal<typeof import('@/lib/mothership/chat/organization-chats')>()),
+    requireOrganizationBuildPermission: async () => {
+      if (!access.canBuild) throw new OrchestrationError('forbidden', 'Build requires permission')
+    },
+  }
+})
+vi.mock('@/lib/mothership/feature-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mothership/feature-flags')>()),
+  isPlanModeEnabled: async () => access.planEnabled,
+}))
+
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
@@ -224,6 +241,37 @@ describe('list_my_chat_history', () => {
     const { questions } = await list()
     expect(questions.map((q) => [q.question, q.surface])).toEqual([['open workspace', 'agent']])
     expect(questions[0]?.conversationUrl).toMatch(new RegExp(`/workspace/${openWorkspaceId}/chat/`))
+  })
+
+  it('leaves out conversations the caller can no longer open', async () => {
+    await ask(await chat(), 'assistant', '2026-11-02T10:00:00Z')
+    await ask(
+      await chat({ config: { conversationMode: 'agent' } }),
+      'org agent',
+      '2026-11-02T10:01:00Z'
+    )
+    await ask(
+      await chat({ config: { conversationMode: 'plan' } }),
+      'org plan',
+      '2026-11-02T10:02:00Z'
+    )
+    await ask(
+      await chat({ organizationId: null, workspaceId: openWorkspaceId }),
+      'workspace agent',
+      '2026-11-02T10:03:00Z'
+    )
+    const questions = async () => (await list()).questions.map((q) => q.question)
+
+    try {
+      expect(await questions()).toEqual(['assistant', 'org agent', 'workspace agent'])
+      access.planEnabled = true
+      expect(await questions()).toEqual(['assistant', 'org agent', 'org plan', 'workspace agent'])
+      access.canBuild = false
+      expect(await questions()).toEqual(['assistant', 'workspace agent'])
+    } finally {
+      access.canBuild = true
+      access.planEnabled = false
+    }
   })
 
   it('includes startDate and excludes endDate, and refuses a window over 92 days', async () => {

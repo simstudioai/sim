@@ -15,7 +15,9 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citations'
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
-import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 
@@ -115,6 +117,29 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     )
       .filter(({ workspace }) => workspace.organizationId === organizationId)
       .map(({ workspace }) => workspace.id)
+    /**
+     * Only conversations the caller may open now, as chat reads decide it: agent and plan chats
+     * in the organization need Build, plan chats need Plan mode, and Assistant chats need neither.
+     */
+    const [canBuild, planEnabled] = await Promise.all([
+      requireOrganizationBuildPermission(context).then(
+        () => true,
+        (error: unknown) => {
+          if (error instanceof OrchestrationError && error.code === 'forbidden') return false
+          throw error
+        }
+      ),
+      isPlanModeEnabled(userId),
+    ])
+    const organizationModes: ConversationMode[] = [
+      'assistant',
+      ...(canBuild ? (['agent'] as const) : []),
+      ...(canBuild && planEnabled ? (['plan'] as const) : []),
+    ]
+    const workspaceModes: ConversationMode[] = [
+      'agent',
+      ...(planEnabled ? (['plan'] as const) : []),
+    ]
     /** The caller's chats first: few per person, so the message read probes each chat's index. */
     const chats = await db
       .select({
@@ -128,12 +153,18 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
         and(
           eq(copilotChats.userId, userId),
           eq(copilotChats.type, 'mothership'),
-          workspaceIds.length
-            ? or(
-                eq(copilotChats.organizationId, organizationId),
-                inArray(copilotChats.workspaceId, workspaceIds)
-              )
-            : eq(copilotChats.organizationId, organizationId),
+          or(
+            and(
+              eq(copilotChats.organizationId, organizationId),
+              inArray(conversationModeSelection, organizationModes)
+            ),
+            workspaceIds.length
+              ? and(
+                  inArray(copilotChats.workspaceId, workspaceIds),
+                  inArray(conversationModeSelection, workspaceModes)
+                )
+              : undefined
+          ),
           isNull(copilotChats.deletedAt),
           sql`${copilotChats.config}->'benchmark' IS NULL`
         )
