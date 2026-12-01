@@ -16,6 +16,8 @@ import {
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const COMMENT_PAGE_SIZE = 50
+/** Issues one activity listing reads per call. */
+const LINEAR_ACTIVITY_PAGE_SIZE = 100
 /** An issue's fields; an expert search also asks for the creator's and assignee's emails. */
 function issueFields(contributors = false) {
   const person = contributors ? '{ name email }' : '{ name }'
@@ -218,7 +220,11 @@ async function linearActivityStream(
     }
   `,
     {
-      first: Math.min(input.limit, 50),
+      /**
+       * A fixed, large page: a bulk edit can give many issues one timestamp, and a continuation
+       * resumes at that instant, so a small page could hold only issues already returned.
+       */
+      first: LINEAR_ACTIVITY_PAGE_SIZE,
       orderBy: field,
       filter: {
         [person]: { isMe: { eq: true } },
