@@ -15,7 +15,7 @@ import {
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveContributionItem } from '@/lib/sim-search/live/application'
 
@@ -272,4 +272,40 @@ it('still names contributors when the directory is closed and a department is as
   expect(result.experts).toEqual([])
   expect(result.otherContributors?.length).toBeGreaterThan(0)
   expect(result.note).toMatch(/department and location filters were not applied/)
+})
+
+it('matches no one by an email two directory people share, or a Slack ID two workspaces give different people', async () => {
+  const [first, second] = [generateId(), generateId()]
+  await db.insert(peopleDirectoryEntry).values(
+    [
+      [first, 'Shared Inbox One'],
+      [second, 'Shared Inbox Two'],
+    ].map(([id, name]) => ({
+      id,
+      organizationId,
+      source: 'okta' as const,
+      externalId: id,
+      email: email('shared'),
+      name,
+    }))
+  )
+  await db.insert(peopleSlackIdentity).values([
+    { organizationId, slackTeamId: 'T2', email: email(billingDev), slackUserId: 'U-DUP' },
+    { organizationId, slackTeamId: 'T3', email: email(namesake), slackUserId: 'U-DUP' },
+  ])
+  liveItems.value = [
+    item('jira', 'ENG-10', [{ role: 'assignee', email: email('shared') }]),
+    item('slack', 'msg-10', [{ role: 'author', providerUserId: 'U-DUP', name: 'dup' }]),
+  ]
+  try {
+    const result = await search()
+    expect(result.experts).toEqual([])
+    expect(result.otherContributors?.map((other) => other.email ?? other.name)).toEqual([
+      email('shared'),
+      'dup',
+    ])
+  } finally {
+    await db.delete(peopleDirectoryEntry).where(inArray(peopleDirectoryEntry.id, [first, second]))
+    await db.delete(peopleSlackIdentity).where(eq(peopleSlackIdentity.slackUserId, 'U-DUP'))
+  }
 })

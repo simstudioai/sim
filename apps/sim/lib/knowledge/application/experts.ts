@@ -4,6 +4,7 @@ import type {
   LiveSourceStatus,
   searchExpertsInputSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
+import { admitContent } from '@/lib/core/application'
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
@@ -92,6 +93,11 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: SearchExpertsInput }) =>
     resolveKnowledgeOrganizationContext(input),
   async execute({ principal, input, request }) {
+    /**
+     * Accounted up front, as live search is: the evidence carries no stored provenance and is
+     * projected through the result registry, and directory profiles are read under People's rules.
+     */
+    await admitContent(principal, [])
     const items: LiveContributionItem[] = []
     const canBrowseDirectory = canLookUpPeople(principal, input.organizationId)
     const search = await searchLiveKnowledge.execute({
