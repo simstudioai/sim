@@ -170,6 +170,20 @@ describe('organization adoption', () => {
     ).toBe(true)
   })
 
+  it('runs a window ending now through today', () => {
+    const now = new Date('2026-11-28T15:00:00Z')
+    const trailing = adoptionDays(
+      organizationId,
+      { start: new Date('2026-11-21T15:00:00Z'), end: now },
+      new Date(now.getTime() + 1000)
+    )
+    expect([trailing.from, trailing.to, trailing.asOf]).toEqual([
+      '2026-11-21',
+      '2026-11-29',
+      '2026-11-29',
+    ])
+  })
+
   it('reads a period in another time zone as the same UTC days, for counts and Search MCP alike', async () => {
     const pacific = adoptionDays(
       organizationId,

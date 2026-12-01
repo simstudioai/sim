@@ -49,12 +49,9 @@ async function drain(statement: SQL): Promise<{ deleted: number; finished: boole
  * backlog drains over several runs without one long transaction.
  */
 export async function sweepActivityHistory(now = new Date()) {
-  const dayCutoff = new Date(now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS)
-    .toISOString()
-    .slice(0, 10)
-  const invocationCutoff = new Date(
-    now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS
-  ).toISOString()
+  const cutoff = new Date(now.getTime() - ADOPTION_HISTORY_RETENTION_DAYS * DAY_MS)
+  const dayCutoff = cutoff.toISOString().slice(0, 10)
+  const invocationCutoff = cutoff.toISOString()
 
   const memberActivityDays = await drain(
     sql`

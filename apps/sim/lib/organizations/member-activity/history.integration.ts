@@ -173,8 +173,12 @@ describe('organization member activity history', () => {
     expect(await counts()).toEqual({ agent: 3 })
   })
 
-  it('loses no count when uses arrive at once', async () => {
-    for (let index = 0; index < 20; index++) use('search')
+  it('waits for a flush already writing, and loses no count when flushes overlap', async () => {
+    for (let index = 0; index < 10; index++) use('search')
+    const timerFlush = flushMemberActivity()
+    expect(await counts()).toEqual({ search: 10 })
+    for (let index = 0; index < 10; index++) use('search')
+    await Promise.all([timerFlush, flushMemberActivity(), flushMemberActivity()])
     expect(await counts()).toEqual({ search: 20 })
   })
 

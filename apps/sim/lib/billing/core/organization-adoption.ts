@@ -50,10 +50,14 @@ export function adoptionDays(
   window: { start: Date; end: Date },
   now = new Date()
 ): AdoptionDays {
-  const runsPastNow = window.end > now
-  const to = runsPastNow ? utcDay(new Date(now.getTime() + DAY_MS)) : utcDay(window.end)
+  const today = utcDay(now)
+  // A window ending anywhere in today, as a trailing preset ending now does, runs through today.
+  const to =
+    window.end > new Date(`${today}T00:00:00.000Z`)
+      ? utcDay(new Date(now.getTime() + DAY_MS))
+      : utcDay(window.end)
   const from = utcDay(window.start)
-  /** A window that starts after it ends, as one entirely in the future does, is empty. */
+  // A window that starts after it ends, as one entirely in the future does, is empty.
   if (from >= to) return { organizationId, from: to, to, asOf: to }
   return { organizationId, from, to, asOf: to }
 }

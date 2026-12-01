@@ -41,8 +41,7 @@ function chatActivity(from: string, to: string): SQL {
       AND m.created_at >= ${from}::timestamp AND m.created_at < ${to}::timestamp
       AND m.content->>'origin' IS NULL
       AND c.config->'benchmark' IS NULL
-      AND c.id NOT IN (
-        SELECT chat_id FROM ${mothershipInboxTask} WHERE chat_id IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM ${mothershipInboxTask} t WHERE t.chat_id = c.id)
     GROUP BY 1, 2, 3, 4`
 }
 

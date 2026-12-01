@@ -48,6 +48,8 @@ const FLUSH_THRESHOLD = 500
 let pending = new Map<string, PendingActivity>()
 let timer: ReturnType<typeof setInterval> | undefined
 let handlersRegistered = false
+/** The flush being written; flushes run one after another, never overlapping. */
+let inFlight: Promise<void> = Promise.resolve()
 
 function scopeId(scope: ResourceScope): string {
   return scope.kind === 'organization' ? scope.organizationId : scope.workspaceId
@@ -100,11 +102,18 @@ export function recordMemberActivity(input: {
 }
 
 /**
- * Writes every pending use in one statement. Uses that resolve to the same organization row (an
- * organization and one of its workspaces) are summed before the upsert. A failed write is logged
- * and its uses dropped, as analytics, rather than carried into the next flush.
+ * Writes every pending use in one statement, after any flush already writing, so flushes never
+ * overlap and awaiting one also awaits the write before it. Uses that resolve to the same
+ * organization row (an organization and one of its workspaces) are summed before the upsert. A
+ * failed write is logged and its uses dropped, as analytics, rather than carried into the next
+ * flush.
  */
-export async function flushMemberActivity(): Promise<void> {
+export function flushMemberActivity(): Promise<void> {
+  inFlight = inFlight.then(writePending)
+  return inFlight
+}
+
+async function writePending(): Promise<void> {
   if (!pending.size) return
   const batch = [...pending.values()]
   pending = new Map()
@@ -127,6 +136,7 @@ export async function flushMemberActivity(): Promise<void> {
         JOIN ${member} m ON m.user_id = v.user_id AND m.organization_id =
           CASE WHEN v.scope_kind = 'organization' THEN v.scope_id ELSE w.organization_id END
         GROUP BY m.organization_id, m.user_id, v.day, v.surface
+        ORDER BY m.organization_id, v.day, v.surface, m.user_id
         ON CONFLICT (organization_id, day, surface, user_id) DO UPDATE SET
           event_count = ${organizationMemberActivityDaily}.event_count + EXCLUDED.event_count,
           first_at = LEAST(${organizationMemberActivityDaily}.first_at, EXCLUDED.first_at),
@@ -151,8 +161,7 @@ const recentSearches = new LRUCache<string, true>({ max: 10_000, ttl: SEARCH_REP
  */
 export function recordSearchPageActivity(input: {
   surface: string | undefined
-  /** Null for a principal with no person, which never reaches the Search page. */
-  userId: string | null
+  userId: string | undefined
   scope: ResourceScope
   search: unknown
 }): void {

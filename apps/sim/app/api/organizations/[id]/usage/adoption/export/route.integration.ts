@@ -1,6 +1,7 @@
 /**
  * The adoption CSV export's authorization against real PostgreSQL and Redis: every member's
- * activity is for organization admins and owners only, so a member is refused before any read.
+ * activity is for organization admins and owners only, so a member is refused before any read
+ * while an admin gets one row per member.
  */
 import { db } from '@sim/db'
 import { member, organization, user } from '@sim/db/schema'
@@ -9,6 +10,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+vi.hoisted(() => vi.stubEnv('USAGE_MONITORING_ENABLED', 'true'))
 const sessionUser = vi.hoisted(() => ({ id: '' }))
 vi.mock('@/lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth')>()),
@@ -19,7 +21,8 @@ import { GET } from '@/app/api/organizations/[id]/usage/adoption/export/route'
 
 const organizationId = generateId()
 const memberUserId = generateId()
-const users = [memberUserId]
+const adminUserId = generateId()
+const users = [memberUserId, adminUserId]
 
 function exportAs(userId: string) {
   sessionUser.id = userId
@@ -47,9 +50,10 @@ describe('adoption export', () => {
     await db
       .insert(organization)
       .values({ id: organizationId, name: 'Export fixture', slug: `export-${organizationId}` })
-    await db
-      .insert(member)
-      .values({ id: generateId(), userId: memberUserId, organizationId, role: 'member' })
+    await db.insert(member).values([
+      { id: generateId(), userId: memberUserId, organizationId, role: 'member' },
+      { id: generateId(), userId: adminUserId, organizationId, role: 'admin' },
+    ])
   })
 
   afterAll(async () => {
@@ -61,5 +65,12 @@ describe('adoption export', () => {
     const response = await exportAs(memberUserId)
     expect(response.status).toBe(403)
     expect(response.headers.get('Content-Type')).not.toContain('text/csv')
+  })
+
+  it('exports every member for an admin', async () => {
+    const response = await exportAs(adminUserId)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toContain('text/csv')
+    expect((await response.text()).split('\n')).toHaveLength(3)
   })
 })

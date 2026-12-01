@@ -965,7 +965,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
   afterSuccess({ principal, input }) {
     recordSearchPageActivity({
       surface: input.surface,
-      userId: resolvePrincipalSubjectUserId(principal) ?? null,
+      userId: resolvePrincipalSubjectUserId(principal),
       scope: resourceScopeFromOwner(input),
       search: [input.query, input.filters, input.nativeQueries, input.involving],
     })
