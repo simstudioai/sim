@@ -25,6 +25,7 @@ let robotsElsewhere = false
 let robotsOversized = false
 let robotsHang = false
 let robotsHeldOpen = false
+let robotsToWww = false
 let hung: ServerResponse[] = []
 let wwwRequests: IncomingMessage[] = []
 let undeclared: 'html' | 'text' | undefined
@@ -58,6 +59,12 @@ const siteServer = createServer((request, response) => {
     case '/robots.txt':
       if (robotsHang) {
         hung.push(response)
+        return
+      }
+      if (robotsToWww && !request.headers.host?.startsWith('www.')) {
+        response
+          .writeHead(301, { Location: `http://www.localhost:${new URL(site).port}/robots.txt` })
+          .end()
         return
       }
       if (robotsHeldOpen) {
@@ -221,11 +228,21 @@ beforeEach(() => {
   robotsOversized = false
   robotsHang = false
   robotsHeldOpen = false
+  robotsToWww = false
   for (const response of hung) response.destroy()
   hung = []
   undeclared = undefined
   faqBody = '<p>Original answer.</p>'
 })
+
+/** `www.localhost` stands in for a site's www host; it resolves where `localhost` does. */
+function resolveWwwLocalhost() {
+  const resolve: (hostname: string, options: LookupAllOptions) => Promise<LookupAddress[]> =
+    dns.lookup.bind(dns)
+  const stub = (hostname: string, options: LookupAllOptions) =>
+    resolve(hostname === 'www.localhost' ? 'localhost' : hostname, options)
+  return vi.spyOn(dns, 'lookup').mockImplementation(stub as typeof dns.lookup)
+}
 
 async function listAll(sourceConfig: Record<string, unknown>, syncContext = {}) {
   const urls: string[] = []
@@ -448,12 +465,7 @@ describe('website connector over real HTTP', () => {
   })
 
   it('keeps the crawler headers and configured header across a www hop on the same site', async () => {
-    // `www.localhost` stands in for a site's www host; it resolves where `localhost` does.
-    const resolve: (hostname: string, options: LookupAllOptions) => Promise<LookupAddress[]> =
-      dns.lookup.bind(dns)
-    const stub = (hostname: string, options: LookupAllOptions) =>
-      resolve(hostname === 'www.localhost' ? 'localhost' : hostname, options)
-    const spy = vi.spyOn(dns, 'lookup').mockImplementation(stub as typeof dns.lookup)
+    const spy = resolveWwwLocalhost()
     try {
       const apex = `http://localhost:${new URL(site).port}`
       const document = await websiteConnector.getDocument(
@@ -465,6 +477,25 @@ describe('website connector over real HTTP', () => {
       expect(document?.content).toContain('Medical plans')
       expect(wwwRequests[0]?.headers['user-agent']).toBe('SimBot/1.0')
       expect(wwwRequests[0]?.headers['x-api-key']).toBe(KEY)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('keeps the configured header when robots.txt redirects within the site', async () => {
+    robotsToWww = true
+    const spy = resolveWwwLocalhost()
+    try {
+      const apex = `http://localhost:${new URL(site).port}`
+      expect(
+        await websiteConnector.getDocument(
+          `X-Api-Key: ${KEY}`,
+          { siteUrl: apex },
+          `${apex}/private/salaries`,
+          {}
+        )
+      ).toBeNull()
+      expect(wwwRequests.map((request) => request.headers['x-api-key'])).toEqual([KEY])
     } finally {
       spy.mockRestore()
     }

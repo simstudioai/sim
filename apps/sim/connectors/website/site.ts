@@ -254,11 +254,19 @@ async function readTextPrefix(
   return text.slice(0, Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1)
 }
 
+/** A robots.txt redirect that leaves the site, to be followed without the configured header. */
+class OffSiteRedirect extends Error {
+  constructor(readonly target: URL) {
+    super(`robots.txt redirected off the site to ${target.origin}`)
+  }
+}
+
 /**
  * The site's robots.txt as text, or `null` when it is unavailable, per RFC 9309: any 4xx but 429
  * means there are no rules. Redirects are followed to any host, still through the SSRF guard;
- * the file is only read, and the pages it governs stay on the site. The configured header is not
- * sent past a hop to another origin, so it never reaches a host the site did not name. A file over
+ * the file is only read, and the pages it governs stay on the site. Hops within the site keep the
+ * configured header, as pages and sitemaps do; from the first hop off the site the request starts
+ * over without it, so it never reaches a host the site did not name. A file over
  * {@link ROBOTS_PARSE_BYTES} is parsed up to that point.
  */
 export async function fetchRobotsText({
@@ -270,18 +278,25 @@ export async function fetchRobotsText({
   headers: Record<string, string>
   retryOptions?: SecureFetchRetryOptions
 }): Promise<string | null> {
-  const response = await siteGet(
-    { url: `${site.origin}/robots.txt`, headers, accept: 'text/plain', retryOptions },
-    // Uncapped in transport, which would fail the fetch: the read stops at ROBOTS_PARSE_BYTES.
-    Number.MAX_SAFE_INTEGER,
-    {
-      policy: {
-        mode: 'standard',
-        sendCredentialsOnCrossOriginRedirect: false,
-        sensitiveHeaders: Object.keys(headers),
-      },
-    }
-  )
+  const get = (url: string, requestHeaders: Record<string, string>, onSite: boolean) =>
+    siteGet(
+      { url, headers: requestHeaders, accept: 'text/plain', retryOptions },
+      // Uncapped in transport, which would fail the fetch: the read stops at ROBOTS_PARSE_BYTES.
+      Number.MAX_SAFE_INTEGER,
+      {
+        policy: SAME_SITE_REDIRECTS,
+        assertTarget: (target) => {
+          if (onSite && !onSiteHost(target, site)) throw new OffSiteRedirect(target)
+        },
+      }
+    )
+  let response: SecureFetchResponse
+  try {
+    response = await get(`${site.origin}/robots.txt`, headers, true)
+  } catch (error) {
+    if (!(error instanceof OffSiteRedirect)) throw error
+    response = await get(error.target.toString(), {}, false)
+  }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {})
     if (response.status >= 400 && response.status < 500 && response.status !== 429) return null
