@@ -3368,6 +3368,13 @@
       "when": 1796115749040,
       "tag": "0481_copilot_messages_chat_user_created_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1796146234563,
+      "tag": "0482_copilot_messages_chat_user_seq_idx",
+      "breakpoints": true
     }
   ]
 }

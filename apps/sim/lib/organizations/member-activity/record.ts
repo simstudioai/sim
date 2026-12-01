@@ -55,6 +55,8 @@ let inFlight: Promise<void> = Promise.resolve()
 /** Whether a flush is already waiting behind {@link inFlight}, so no second one queues. */
 let flushQueued: Promise<void> | undefined
 let droppedKeys = 0
+/** Set once the process starts shutting down: every later use is written at once. */
+let draining = false
 
 function scopeId(scope: ResourceScope): string {
   return scope.kind === 'organization' ? scope.organizationId : scope.workspaceId
@@ -67,6 +69,7 @@ function ensureBackground(): void {
   if (handlersRegistered) return
   handlersRegistered = true
   const onExit = async () => {
+    draining = true
     await flushMemberActivity()
   }
   process.once('SIGTERM', onExit)
@@ -104,7 +107,8 @@ export function recordMemberActivity(input: {
   } else {
     pending.set(key, { ...input, day, count: 1, firstAt: now, lastAt: now })
   }
-  if (pending.size >= FLUSH_THRESHOLD) void flushMemberActivity()
+  /** Requests still draining after a shutdown signal write their uses before the process exits. */
+  if (draining || pending.size >= FLUSH_THRESHOLD) void flushMemberActivity()
   else ensureBackground()
 }
 
@@ -117,10 +121,16 @@ export function recordMemberActivity(input: {
  */
 export function flushMemberActivity(): Promise<void> {
   if (flushQueued) return flushQueued
-  const queued = inFlight.then(() => {
-    flushQueued = undefined
-    return writePending()
-  })
+  const queued = inFlight
+    .then(() => {
+      flushQueued = undefined
+      return writePending()
+    })
+    // A flush that fails unexpectedly must not leave every later one waiting behind it.
+    .catch((error: unknown) => {
+      flushQueued = undefined
+      logger.warn('Organization member activity flush failed', { error: getErrorMessage(error) })
+    })
   flushQueued = queued
   inFlight = queued
   return queued

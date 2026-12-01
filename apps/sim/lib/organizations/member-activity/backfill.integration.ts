@@ -122,7 +122,10 @@ describe('member activity backfill', () => {
       fromEmail: 'sender@example.test',
       subject: 'Request',
       chatId: inboxChat,
+      processingStartedAt: new Date(`${DAY}T09:59:00Z`),
+      completedAt: new Date(`${DAY}T10:01:00Z`),
     })
+    await question(inboxChat, { content: 'typed into the inbox chat later' }, `${DAY}T15:00:00Z`)
     await question(await chat({ externalConversationKey: 'slack:["i","D1","t"]' }), {
       content: 'from Slack',
     })
@@ -150,7 +153,7 @@ describe('member activity backfill', () => {
   it('counts the day as the live recorder would, and the same again when rerun', async () => {
     const expected = {
       [`assistant@${DAY}`]: 1,
-      [`agent@${DAY}`]: 1,
+      [`agent@${DAY}`]: 2,
       [`slack@${DAY}`]: 1,
       [`search_mcp@${DAY}`]: 1,
     }

@@ -60,6 +60,8 @@ const organizationAdoptionSummarySchema = z.object({
   }),
   /** Members active at least once in the window, and the share of members that is. */
   windowActiveMembers: z.number().int().nonnegative(),
+  /** The first UTC day with any recorded activity, or null before the first. */
+  historyStartsOn: z.string().nullable(),
   coverage: z.number().min(0).max(1).nullable(),
   /** Average daily active members over the window's active members. */
   stickiness: z.number().min(0).max(1).nullable(),

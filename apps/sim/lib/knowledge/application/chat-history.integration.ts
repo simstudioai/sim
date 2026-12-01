@@ -548,7 +548,7 @@ describe('list_my_chat_history', () => {
     ).rejects.toThrow(/startDate is in the future/)
   })
 
-  it('never lists an inbox email turn run as the caller, nor a forked copy of it', async () => {
+  it('never lists an inbox email turn run as the caller, nor a forked copy, but lists what they type after', async () => {
     const inboxChat = await chat({ organizationId: null, workspaceId: openWorkspaceId })
     const emailed = generateId()
     await ask(inboxChat, 'an email from someone else', '2026-11-02T10:00:00Z', {
@@ -560,12 +560,18 @@ describe('list_my_chat_history', () => {
       fromEmail: 'stranger@example.test',
       subject: 'Request',
       chatId: inboxChat,
+      processingStartedAt: new Date('2026-11-02T09:59:00Z'),
+      completedAt: new Date('2026-11-02T10:01:00Z'),
     })
+    await ask(inboxChat, 'my reply in the inbox chat', '2026-11-02T12:00:00Z')
     const fork = await chat()
     await ask(fork, 'an email from someone else', '2026-11-02T10:00:00Z', { messageId: emailed })
     await ask(fork, 'my own follow-up', '2026-11-02T11:00:00Z')
 
-    expect((await list()).questions.map((q) => q.question)).toEqual(['my own follow-up'])
+    expect((await list()).questions.map((q) => q.question)).toEqual([
+      'my own follow-up',
+      'my reply in the inbox chat',
+    ])
   })
 
   it('refuses a caller outside the organization and a principal that is not a person', async () => {

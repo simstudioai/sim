@@ -115,6 +115,13 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
       description: 'Average daily active members, as a share of members active in this period.',
     },
   ]
+  /** Earlier days read as zero until history was recorded, so the chart says where it starts. */
+  const historyStartsOn = data?.historyStartsOn
+  const periodStartsOn = data?.series[0]?.timestamp.slice(0, 10)
+  const chartDescription =
+    historyStartsOn && periodStartsOn && periodStartsOn < historyStartsOn
+      ? `Days are UTC. Activity history starts on ${formatDateShort(historyStartsOn)}.`
+      : 'Days are UTC.'
   const series = data?.series.map((point) => ({
     timestamp: point.timestamp,
     value: point.activeMembers,
@@ -136,7 +143,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
           </div>
           <ChartFrame
             title='Daily active members'
-            description='Days are UTC.'
+            description={chartDescription}
             height={CHART_HEIGHT}
             loading={summary.isPending}
             error={summary.isError ? "Couldn't load adoption." : undefined}
