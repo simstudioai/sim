@@ -60,6 +60,12 @@ function patternMatcher(pattern: string): (path: string) => boolean {
 }
 
 /**
+ * Rules evaluated for every listed page. A larger policy fails the sync rather than being cut
+ * short, which could crawl what a dropped rule forbids.
+ */
+const MAX_ROBOTS_RULES = 1000
+
+/**
  * Parses robots.txt per RFC 9309: the rules of the groups naming this crawler, or of the `*`
  * groups when none does. The longest matching rule decides, and Allow wins a tie.
  */
@@ -68,7 +74,7 @@ export function parseRobots(body: string): RobotsPolicy {
   const sitemaps: string[] = []
   let current: { agents: string[]; rules: RobotsRule[] } | undefined
   let readingAgents = false
-  for (const raw of body.split(/\r?\n/)) {
+  for (const raw of body.split(/\r\n|\r|\n/)) {
     const line = raw.replace(/#.*$/, '').trim()
     const separator = line.indexOf(':')
     if (separator < 1) continue
@@ -102,6 +108,10 @@ export function parseRobots(body: string): RobotsPolicy {
   const rules = (
     named.length ? named : groups.filter((group) => group.agents.includes('*'))
   ).flatMap((group) => group.rules)
+  if (rules.length > MAX_ROBOTS_RULES)
+    throw new Error(
+      `robots.txt applies ${rules.length} rules to this crawler, more than the ${MAX_ROBOTS_RULES} it evaluates`
+    )
   return {
     sitemaps,
     allows(rawPath) {

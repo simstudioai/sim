@@ -68,4 +68,13 @@ describe('robots.txt rules for the website connector', () => {
     expect(robots.allows(`/${'a'.repeat(20_000)}`)).toBe(true)
     expect(performance.now() - started).toBeLessThan(1000)
   })
+
+  it('reads records separated by carriage returns alone', () => {
+    expect(parseRobots('User-agent: *\rDisallow: /\r').allows('/anything')).toBe(false)
+  })
+
+  it('refuses a policy with more rules than it evaluates rather than dropping some', () => {
+    const rules = Array.from({ length: 1001 }, (_, index) => `Disallow: /p${index}`)
+    expect(() => parseRobots(['User-agent: *', ...rules].join('\n'))).toThrow('more than')
+  })
 })
