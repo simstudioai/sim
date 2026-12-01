@@ -451,6 +451,58 @@ describe('endProTrial', () => {
     )
   })
 
+  it.each([
+    {
+      label: 'a charge past the card currency limit',
+      refusal: new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        code: 'amount_too_large',
+        message: 'Amount must be no more than the currency maximum.',
+      }),
+    },
+    {
+      label: "a subscription past Stripe's daily invoice limit",
+      refusal: new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        code: 'rate_limit',
+        message: 'You have exceeded the daily invoice limit for this subscription.',
+      }),
+    },
+    {
+      label: 'a Stripe rate limit',
+      refusal: new Stripe.errors.StripeRateLimitError({
+        type: 'rate_limit_error',
+        message: 'Too many requests hit the API too quickly.',
+      }),
+    },
+  ])('reports $label as a payer error and keeps the trial', async ({ refusal }) => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    stripeStub.subscriptions.update.mockRejectedValueOnce(refusal)
+
+    await expect(
+      endProTrial.execute({ principal: asSession(userId), input: {} })
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('trial keeps running'),
+    })
+  })
+
+  it('still fails on a Stripe request fault that is not a refusal', async () => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    const fault = new Stripe.errors.StripeInvalidRequestError({
+      type: 'invalid_request_error',
+      code: 'resource_missing',
+      message: 'No such subscription.',
+    })
+    stripeStub.subscriptions.update.mockRejectedValueOnce(fault)
+
+    await expect(endProTrial.execute({ principal: asSession(userId), input: {} })).rejects.toBe(
+      fault
+    )
+  })
+
   it('refuses an account whose plan is already paid', async () => {
     const userId = await createUser()
     await addSubscription(userId, 'active')

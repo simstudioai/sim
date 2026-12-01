@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import Stripe from 'stripe'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
@@ -6,6 +7,25 @@ import { assertOperationCapability, type OperationUseCase } from '@/lib/core/app
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { UserAccountOperation } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
+
+const logger = createLogger('ProTrial')
+
+/**
+ * Stripe invalid-request codes that refuse the first charge itself rather than reporting a fault
+ * in the request: an amount past the card currency's maximum, or a subscription past Stripe's
+ * per-subscription invoice limit.
+ */
+const STRIPE_CHARGE_REFUSAL_CODES: ReadonlySet<string> = new Set(['amount_too_large', 'rate_limit'])
+
+/** Whether Stripe refused to charge now, which leaves the trial running and is worth a retry later. */
+function isStripeChargeRefusal(error: unknown): error is Stripe.errors.StripeError {
+  if (error instanceof Stripe.errors.StripeRateLimitError) return true
+  return (
+    error instanceof Stripe.errors.StripeInvalidRequestError &&
+    error.code !== undefined &&
+    STRIPE_CHARGE_REFUSAL_CODES.has(error.code)
+  )
+}
 
 /** Session-only: ending a trial charges the account's own card, so no delegation may do it. */
 function defineProTrialOperation<const Id extends string>(id: Id) {
@@ -62,6 +82,19 @@ export const endProTrial: OperationUseCase<
         throw new OrchestrationError(
           'conflict',
           'Your card could not be charged. Update your payment method, then try again.'
+        )
+      }
+      if (isStripeChargeRefusal(error)) {
+        logger.warn('Stripe refused to end a trial early', {
+          stripeSubscriptionId: subscription.stripeSubscriptionId,
+          type: error.type,
+          code: error.code,
+          error: error.message,
+        })
+        throw new OrchestrationError(
+          'conflict',
+          "We couldn't end your trial early right now. Your trial keeps running, so you can try again later or let it end on its own.",
+          { cause: error }
         )
       }
       throw error
