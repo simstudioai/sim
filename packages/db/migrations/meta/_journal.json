@@ -3347,6 +3347,13 @@
       "when": 1796099868313,
       "tag": "0478_search_mcp_invocation_created_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1796102980255,
+      "tag": "0479_search_mcp_parity_tools",
+      "breakpoints": true
     }
   ]
 }
