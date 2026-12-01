@@ -1,4 +1,5 @@
 import path from 'path'
+import blacksmith from '@useblacksmith/vitest'
 import react from '@vitejs/plugin-react'
 import { defineConfig, mergeConfig } from 'vitest/config'
 import sharedConfig, { integrationTestConfig } from '../../vitest.shared'
@@ -19,11 +20,18 @@ export default defineConfig(({ mode }) => {
   const integration = mode === 'integration'
   const live = mode === 'live'
   if (!integration) loadEnvConfig(process.cwd())
+  /**
+   * Test selection on trial: in CI the unit run records what each test file loads and logs how
+   * many files a selecting run would have skipped, while still running every test. Shadow mode
+   * changes nothing about what runs; selection is a separate decision once the logs show it
+   * never skips a test a change could break.
+   */
+  const recordTestSelection = mode === 'test' && process.env.GITHUB_ACTIONS === 'true'
 
   return mergeConfig(
     integration ? mergeConfig(sharedConfig, integrationTestConfig) : sharedConfig,
     {
-      plugins: [react()],
+      plugins: [react(), ...(recordTestSelection ? [blacksmith({ shadow: true })] : [])],
       /**
        * Skip PostCSS entirely. Loading the Tailwind config for a `.module.css`
        * import costs ~150ms per test file that reaches an emcn component, and no
