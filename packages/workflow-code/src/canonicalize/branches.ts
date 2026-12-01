@@ -96,6 +96,21 @@ function derivedRowId(kind: CanonicalBranches['kind'], blockId: string, index: n
   return kind === 'router' ? `${blockId}-route${index + 1}` : `${blockId}-cond-${index}`
 }
 
+/**
+ * Whether a stored branch value lifts into rows: a list of `{ id?, title?, value }` rows whose
+ * stored or derived ids are distinct. That is the shape the canvas parses from branch text.
+ */
+export function liftsIntoRows(
+  kind: CanonicalBranches['kind'],
+  blockId: string,
+  stored: unknown
+): boolean {
+  const rows = parseStoredList(stored)
+  if (!rows?.every(isStoredRow)) return false
+  const rowIds = rows.map((row, index) => row.id ?? derivedRowId(kind, blockId, index))
+  return new Set(rowIds).size === rowIds.length
+}
+
 function uniqueKey(base: BranchKey, taken: ReadonlySet<BranchKey>): BranchKey {
   if (!taken.has(base)) return base
   let n = 2
