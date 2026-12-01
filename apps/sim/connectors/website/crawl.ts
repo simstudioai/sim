@@ -32,6 +32,8 @@ interface CrawlLimits {
    * by then is a truncated listing.
    */
   signal: AbortSignal
+  /** Stops the crawl once this many pages are listed, when only some are needed. */
+  maxListed?: number
 }
 
 /**
@@ -39,18 +41,20 @@ interface CrawlLimits {
  * in-scope page is read once, never deeper than `maxDepth` links from the start, and no more pages
  * are queued than `maxPages`. A crawl cut by the page cap or its signal is truncated, and one
  * where a page could not be read is incomplete, so neither lets an unlisted page read as removed.
- * A configured URL outside the include paths is still read for its links, but not listed.
+ * A configured URL outside the include paths is still read for its links, but not listed: `read`
+ * receives the scope a page and its redirects must stay within.
  */
 export async function crawlSitePages(
   scope: WebsiteScope,
-  read: (page: WebsitePage, signal: AbortSignal) => Promise<CrawledPage>,
+  read: (page: WebsitePage, signal: AbortSignal, within: WebsiteScope) => Promise<CrawledPage>,
   limits: CrawlLimits
 ): Promise<WebsiteDiscovery> {
   // Relative links resolve against the URL a page is finally served at, as a browser's would.
   const seed = (within: WebsiteScope) =>
     scopedPage(scope.site.baseUrl, within) ?? scopedPage(`${scope.site.baseUrl}/`, within)
   const listedStart = seed(scope)
-  const start = listedStart ?? seed({ ...scope, include: [] })
+  const startScope = listedStart ? scope : { ...scope, include: [] }
+  const start = listedStart ?? seed(startScope)
   if (!start)
     throw new Error(
       'The website URL is excluded by the configured paths or disallowed by robots.txt'
@@ -66,7 +70,7 @@ export async function crawlSitePages(
       if (limits.signal.aborted) return { pages, truncated: true, incomplete }
       const batch = level.slice(offset, offset + CRAWL_CONCURRENCY)
       const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, (page) =>
-        read(page, limits.signal)
+        read(page, limits.signal, depth === 0 ? startScope : scope)
       )
       for (const [index, result] of results.entries()) {
         const page = batch[index]
@@ -77,6 +81,8 @@ export async function crawlSitePages(
         }
         if (result.value.listed && (depth > 0 || listedStart))
           pages.push({ ...page, contentHash: result.value.contentHash })
+        if (limits.maxListed && pages.length >= limits.maxListed)
+          return { pages, truncated: true, incomplete }
         if (depth >= limits.maxDepth) continue
         const before = seen.size
         for (const link of result.value.links) {

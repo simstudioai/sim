@@ -47,7 +47,10 @@ export function extractPageText(html: string): WebsitePageText {
   const links = directives.nofollow
     ? []
     : $('a[href], area[href]')
-        .filter((_, element) => !/\bnofollow\b/i.test($(element).attr('rel') ?? ''))
+        .filter(
+          (_, element) =>
+            !($(element).attr('rel') ?? '').toLowerCase().split(/\s+/).includes('nofollow')
+        )
         .map((_, element) => $(element).attr('href') ?? '')
         .get()
         .filter(Boolean)
@@ -154,7 +157,7 @@ export function robotsDirectives(value: string | null | undefined): RobotsDirect
     // Some pages separate directives with spaces (`noindex nofollow`) rather than commas.
     if (!named) return directive.split(/\s+/)
     if (VALUED_DIRECTIVES.has(named[1])) return []
-    return named[1] === token ? [named[2]] : []
+    return named[1] === token ? named[2].split(/\s+/) : []
   })
   return {
     noindex: directives.some((directive) => directive === 'noindex' || directive === 'none'),

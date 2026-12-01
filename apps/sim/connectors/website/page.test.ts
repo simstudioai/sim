@@ -52,6 +52,7 @@ describe('X-Robots-Tag', () => {
     expect(robotsDirectives('simbot: nofollow')).toEqual({ noindex: false, nofollow: true })
     expect(robotsDirectives('none')).toEqual({ noindex: true, nofollow: true })
     expect(robotsDirectives('otherbot: none').nofollow).toBe(false)
+    expect(robotsDirectives('simbot: noindex nofollow')).toEqual({ noindex: true, nofollow: true })
   })
 })
 
@@ -60,6 +61,16 @@ describe('robots meta tag', () => {
     extractPageText(html(`<meta name="robots" content="${content}">`, '<a href="/next">Next</a>'))
   it('never reads a valued directive’s value as a directive', () => {
     expect(links('max-image-preview:none')).toMatchObject({ noindex: false, links: ['/next'] })
+  })
+
+  it('skips only links whose rel holds the nofollow token', () => {
+    const page = extractPageText(
+      html(
+        '',
+        '<a rel="external-nofollow" href="/kept">Kept</a><a rel="external nofollow" href="/dropped">Dropped</a>'
+      )
+    )
+    expect(page.links).toEqual(['/kept'])
   })
 
   it('reads directives separated by spaces as well as commas', () => {

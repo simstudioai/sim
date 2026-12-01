@@ -203,6 +203,19 @@ const siteServer = createServer((request, response) => {
           '<meta name="robots" content="max-image-preview:none">'
         )
       )
+    case '/chain':
+    case '/chain/next':
+      return send(
+        200,
+        'text/html',
+        page(
+          'Chain',
+          `<p>Draft</p><a href="${path}/next">Next</a>`,
+          '<meta name="robots" content="noindex">'
+        )
+      )
+    case '/chain/next/next':
+      return send(200, 'text/html', page('End', '<p>Published</p>'))
     case '/stall':
       hung.push(response)
       return
@@ -644,6 +657,7 @@ describe('website connector over real HTTP', () => {
       `${site}/faq`,
       context
     )
+    expect(stub?.contentHash).toEqual(expect.any(String))
     expect(stub?.contentHash).toBe(document?.contentHash)
   })
 
@@ -729,6 +743,24 @@ describe('website connector over real HTTP', () => {
   it('reads a start page outside the include paths for its links without listing it', async () => {
     const urls = await listAll({ ...config(), discovery: 'links', includePaths: '/benefits' })
     expect(urls).toEqual([`${site}/benefits`])
+  })
+
+  it('lets a start page outside the include paths redirect before its links are read', async () => {
+    const urls = await listAll({
+      siteUrl: `${site}/guide`,
+      discovery: 'links',
+      includePaths: '/guide/intro',
+    })
+    expect(urls).toEqual([`${site}/guide/intro`])
+  })
+
+  it('validates a site whose first page with text is several links from the start', async () => {
+    expect(
+      await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, {
+        siteUrl: `${site}/chain`,
+        discovery: 'links',
+      })
+    ).toEqual({ valid: true })
   })
 
   it('holds link validation to its deadline when a page stalls', async () => {

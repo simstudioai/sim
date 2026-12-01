@@ -251,9 +251,10 @@ interface PageRead extends CrawledPage {
 async function readPage(
   session: WebsiteSession,
   page: WebsitePage,
-  retryOptions?: SecureFetchRetryOptions
+  retryOptions?: SecureFetchRetryOptions,
+  scope = session.scope
 ): Promise<PageRead> {
-  const { scope, headers } = session
+  const { headers } = session
   const unlisted = (document: ExternalDocument): PageRead => ({
     document,
     listed: false,
@@ -334,11 +335,15 @@ async function readPage(
 
 /** Discovers a site's pages by following its links, each page read once and in scope. */
 function crawlDiscovery(session: WebsiteSession, sourceConfig: Record<string, unknown>) {
-  return crawlSitePages(session.scope, (page, signal) => readPage(session, page, { signal }), {
-    maxPages: resolveMaxPages(sourceConfig.maxPages),
-    maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
-    signal: AbortSignal.timeout(CRAWL_DEADLINE_MS),
-  })
+  return crawlSitePages(
+    session.scope,
+    (page, signal, within) => readPage(session, page, { signal }, within),
+    {
+      maxPages: resolveMaxPages(sourceConfig.maxPages),
+      maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
+      signal: AbortSignal.timeout(CRAWL_DEADLINE_MS),
+    }
+  )
 }
 
 /** Discovers website pages and reads their text within the configured scope. */
@@ -416,19 +421,25 @@ export const websiteConnector: ConnectorConfig = {
               retryOptions,
             })
       if (pages.length === 0 && mode !== 'sitemap') {
-        // The crawl reads its first page the way a sync does, and needs text or links to go on.
-        const crawl = await crawlSitePages(scope, (page) => readPage(session, page, retryOptions), {
-          maxPages: 2,
-          maxDepth: 1,
-          signal: retryOptions.signal,
-        })
+        // The crawl reads pages the way a sync does, within the configured limits, and stops at
+        // the first page it would list.
+        const crawl = await crawlSitePages(
+          scope,
+          (page, _signal, within) => readPage(session, page, retryOptions, within),
+          {
+            maxPages: resolveMaxPages(sourceConfig.maxPages),
+            maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
+            signal: retryOptions.signal,
+            maxListed: 1,
+          }
+        )
         // A crawl the deadline stopped before it found a page says nothing about the site.
         if (!crawl.pages.length) retryOptions.signal.throwIfAborted()
         return crawl.pages.length
           ? { valid: true }
           : {
               valid: false,
-              error: `${scope.site.baseUrl} has no sitemap, and its page offers no text or links to follow within the configured paths`,
+              error: `${scope.site.baseUrl} has no sitemap, and following its links found no page with text within the configured paths`,
             }
       }
       if (pages.length === 0)
