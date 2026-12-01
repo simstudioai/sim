@@ -19,7 +19,8 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveContributionItem } from '@/lib/sim-search/live/application'
 
-const { liveItems, peopleOpen } = vi.hoisted(() => ({
+const { liveItems, peopleOpen, directoryWithheld } = vi.hoisted(() => ({
+  directoryWithheld: { value: false },
   liveItems: { value: [] as unknown[] },
   peopleOpen: { value: true },
 }))
@@ -55,6 +56,18 @@ vi.mock('@/lib/sim-search/live/application', () => ({
     },
   },
 }))
+vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/permission-groups/capability-assertions')>()
+  return {
+    ...actual,
+    isOrganizationCapabilityWithheld: async (
+      ...args: Parameters<typeof actual.isOrganizationCapabilityWithheld>
+    ) =>
+      (directoryWithheld.value && args[1] === 'organization.member_directory') ||
+      actual.isOrganizationCapabilityWithheld(...args),
+  }
+})
 vi.mock('@/lib/people/feature-flag', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/people/feature-flag')>()),
   requirePeopleEnabled: async () => {
@@ -66,7 +79,10 @@ import { searchExperts } from '@/lib/knowledge/application/experts'
 
 const organizationId = generateId()
 const adminId = generateId()
+const readerId = generateId()
 const principal = createSessionPrincipal({ userId: adminId })
+/** A plain member, whom a withheld member directory keeps out of People. */
+const reader = createSessionPrincipal({ userId: readerId })
 const email = (name: string) => `${name}-${organizationId}@example.test`
 const [billingLead, billingDev, namesake] = [generateId(), generateId(), generateId()]
 const now = new Date().toISOString()
@@ -98,28 +114,34 @@ function item(
   }
 }
 
-function search(extra: { department?: string } = {}) {
+function search(extra: { department?: string } = {}, as = principal) {
   return searchExperts.execute({
-    principal,
+    principal: as,
     input: { query: 'billing', topK: 10, organizationId, surface: 'mcp', ...extra },
   })
 }
 
 beforeAll(async () => {
-  await db.insert(user).values({
-    id: adminId,
-    name: 'Administrator',
-    email: email('admin'),
-    emailVerified: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
+  await db.insert(user).values(
+    [
+      [adminId, 'Administrator'],
+      [readerId, 'Reader'],
+    ].map(([id, name]) => ({
+      id,
+      name,
+      email: email(id),
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }))
+  )
   await db
     .insert(organization)
     .values({ id: organizationId, slug: organizationId, name: 'Experts', createdAt: new Date() })
-  await db
-    .insert(member)
-    .values({ id: generateId(), organizationId, userId: adminId, role: 'owner' })
+  await db.insert(member).values([
+    { id: generateId(), organizationId, userId: adminId, role: 'owner' },
+    { id: generateId(), organizationId, userId: readerId, role: 'member' },
+  ])
   await db
     .insert(peopleDirectorySync)
     .values({ organizationId, source: 'okta', sourceTarget: 'example.okta.com' })
@@ -151,6 +173,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   peopleOpen.value = true
+  directoryWithheld.value = false
   liveItems.value = [
     item('jira', 'ENG-1', [
       { role: 'assignee', email: email(billingLead), name: 'Billing Lead' },
@@ -164,7 +187,7 @@ beforeEach(() => {
 
 afterAll(async () => {
   await db.delete(organization).where(eq(organization.id, organizationId))
-  await db.delete(user).where(eq(user.id, adminId))
+  await db.delete(user).where(inArray(user.id, [adminId, readerId]))
   vi.unstubAllEnvs()
 })
 
@@ -215,9 +238,24 @@ it('narrows to a department', async () => {
   expect(result.otherContributors).toBeUndefined()
 })
 
-it('names experts without profiles when the directory is closed to the caller', async () => {
-  peopleOpen.value = false
-  const result = await search()
+it.each([
+  [
+    'People is off for the organization',
+    (): void => {
+      peopleOpen.value = false
+    },
+    principal,
+  ],
+  [
+    'the member directory is withheld from members',
+    (): void => {
+      directoryWithheld.value = true
+    },
+    reader,
+  ],
+] as const)('names experts without profiles when %s', async (_closed, close, as) => {
+  close()
+  const result = await search({}, as)
   expect(result.experts).toEqual([])
   expect(result.otherContributors?.[0]).toMatchObject({ email: email(billingLead) })
   expect(result.otherContributors?.[0]).not.toHaveProperty('personId')
@@ -269,8 +307,8 @@ it('counts an item two connected accounts both return once', async () => {
 })
 
 it('still names contributors when the directory is closed and a department is asked for', async () => {
-  peopleOpen.value = false
-  const result = await search({ department: 'platform' })
+  directoryWithheld.value = true
+  const result = await search({ department: 'platform' }, reader)
   expect(result.experts).toEqual([])
   expect(result.otherContributors?.length).toBeGreaterThan(0)
   expect(result.note).toMatch(/department and location filters were not applied/)
@@ -310,4 +348,10 @@ it('matches no one by an email two directory people share, or a Slack ID two wor
     await db.delete(peopleDirectoryEntry).where(inArray(peopleDirectoryEntry.id, [first, second]))
     await db.delete(peopleSlackIdentity).where(eq(peopleSlackIdentity.slackUserId, 'U-DUP'))
   }
+})
+
+it('says the filter, not the topic, left no one when a department matches no contributor', async () => {
+  const result = await search({ department: 'no such department' })
+  expect(result.experts).toEqual([])
+  expect(result.note).toMatch(/no one in the directory matches the department or location filter/)
 })

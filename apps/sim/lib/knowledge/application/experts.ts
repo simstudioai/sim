@@ -204,9 +204,11 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
       )
     if (!experts.length && !others.length)
       notes.push(
-        search.live?.accounts.length
-          ? 'No one in the items you can read worked on this topic. Try a broader topic, another source, or a wider window.'
-          : (search.live?.guidance ?? 'No connected source could be searched.')
+        ranked.length
+          ? 'People worked on this topic, but no one in the directory matches the department or location filter.'
+          : search.live?.accounts.length
+            ? 'No one in the items you can read worked on this topic. Try a broader topic, another source, or a wider window.'
+            : (search.live?.guidance ?? 'No connected source could be searched.')
       )
     return {
       experts,
