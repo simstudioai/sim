@@ -1480,10 +1480,11 @@ describe('sim workflows source apply', () => {
           expect(result).toMatchObject({
             runs: [
               { trigger: 'api', status: 'completed' },
-              { trigger: 'shopWebhook', status: 'failed' },
+              { trigger: 'shopWebhook', status: 'failed', rateLimited: true },
             ],
             next: { reason: 'runs the tests again once the rate limit allows' },
           })
+          expect(result).not.toHaveProperty('runs.0.rateLimited')
           expect(String(result.summary)).toContain('shopWebhook failed')
         })
 

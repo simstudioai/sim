@@ -866,7 +866,8 @@ export function attachWorkspaceSourceApply(source: Command): void {
           // With --run, a managed deployments/ (its deploys, and the undeploys of files removed
           // from it) waits for the test runs: the first write leaves it out, and a second applies
           // it once every run completed (the drafts the runs tested, vouched for by the workflow
-          // folders' bases the first write saved).
+          // folders' bases the first write saved). The first write is previewed whole, --yes too,
+          // so what deployments/ refuses (a folder rename its file still names) writes nothing.
           const gated = runs.length > 0 && submission.kinds.includes('deployment')
           const deferred = new Set(
             gated ? (declaredKeys('deployment', submission.files) ?? []) : []
@@ -952,6 +953,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
             const commitKinds = commit === submission ? only : commit.kinds
             return {
               mode,
+              previewWrite: gated && commit === firstWrite,
               preview: async () => reported(await send(submission, true)),
               show: (preview) => {
                 // A machine result carries the plan, so `2>&1` stays one document; a person asked
@@ -1366,12 +1368,7 @@ function mergedApply(first: ApplyData, deployed: ApplyData): ApplyData {
 }
 
 /** A `--run` test run in an apply's result: the workflow's key and id, then the run. */
-type WorkflowTestRun = NamedTestRun & {
-  workflow: string
-  workflowId: string
-  /** Still rate limited after the client's resends, so it never started. */
-  rateLimited?: true
-}
+type WorkflowTestRun = NamedTestRun & { workflow: string; workflowId: string }
 
 /** A test run as `--run` named it: `ingest`, or `ingest.hook` through a trigger. */
 function testRunName(run: WorkflowTestRun): string {
@@ -1451,7 +1448,6 @@ async function testRuns(
       workflowId,
       ...outcome.run,
       ...(outcome.failure !== undefined ? { error: outcome.failure } : {}),
-      ...(outcome.rateLimited ? { rateLimited: true as const } : {}),
     })
     next.push(outcome.next)
   }

@@ -9,12 +9,16 @@ import { db } from '@sim/db'
 import { workflow, workflowBlocks, workflowDeploymentVersion } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
-import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
+import type { SourceSpan } from '@sim/workflow-code'
 import type { WorkspaceKind } from '@sim/workspace-code'
 import { deploymentDeclarationPath } from '@sim/workspace-code/kinds/deployment'
-import { workflowFolder } from '@sim/workspace-code/kinds/workflow'
 import { sql } from 'drizzle-orm'
-import { kindFinding, refDeletedFinding, where } from '@/lib/workspace-source/application/findings'
+import {
+  kindFinding,
+  refDeletedFinding,
+  referenceSite,
+  where,
+} from '@/lib/workspace-source/application/findings'
 import type {
   PlannedChange,
   WorkspaceSourceDiagnostic,
@@ -254,27 +258,24 @@ export async function checkDeletesInUse(
 
 /**
  * `E_WORKFLOW_RENAMED_IN_USE` on `user` (a deployment file, or a workflow folder) for still naming
- * workflow `renamed.renamedFrom`, whose folder this apply renames to `renamed.key`.
+ * workflow `renamed.renamedFrom`, whose folder this apply renames to `renamed.key`: at the
+ * reference when its compile located it (`span`).
  */
 function renamedInUseFinding(
   user: Pick<PlannedChange, 'kind' | 'key'>,
-  renamed: { key: string; renamedFrom: string }
+  renamed: { key: string; renamedFrom: string },
+  span?: SourceSpan
 ): WorkspaceSourceDiagnostic {
-  const deployment = user.kind === 'deployment'
+  const hint =
+    user.kind === 'deployment'
+      ? `Rename ${deploymentDeclarationPath(renamed.renamedFrom)} to ${deploymentDeclarationPath(renamed.key)}.`
+      : `Rename childWorkflow('${renamed.renamedFrom}') to childWorkflow('${renamed.key}') there.`
   return kindFinding(
     user.kind,
     user.key,
     'E_WORKFLOW_RENAMED_IN_USE',
     `${where(user.kind, user.key)} names workflow "${renamed.renamedFrom}", whose folder this apply renames to ${where('workflow', renamed.key)}.`,
-    deployment
-      ? {
-          hint: `Rename ${deploymentDeclarationPath(renamed.renamedFrom)} to ${deploymentDeclarationPath(renamed.key)}.`,
-          file: deploymentDeclarationPath(user.key),
-        }
-      : {
-          hint: `Rename childWorkflow('${renamed.renamedFrom}') to childWorkflow('${renamed.key}') there.`,
-          file: `${workflowFolder(user.key)}/${SOURCE_ENTRY_FILE}`,
-        }
+    { hint, ...referenceSite(user, span) }
   )
 }
 
@@ -302,19 +303,19 @@ export async function checkRenamesInUse(
   // A held user is not written and its errors refuse nothing, so its rename carries the refusal.
   // A held folder names the old key both in its refs and as stored: it is reported once.
   const reported = new Set<string>()
-  const refuse = (user: PlannedChange, renamed: RenamedWorkflow) => {
+  const refuse = (user: PlannedChange, renamed: RenamedWorkflow, span?: SourceSpan) => {
     const pair = `${user.kind}:${user.key}>${renamed.key}`
     if (reported.has(pair)) return
     reported.add(pair)
     const carrier = user.held ? renamed : user
-    carrier.diagnostics.push(renamedInUseFinding(user, renamed))
+    carrier.diagnostics.push(renamedInUseFinding(user, renamed, span))
   }
   // Declared folders judged by their stored workflow, whose text names the old key.
   const stored = new Map<string, PlannedChange>()
   for (const change of changes) {
     for (const ref of change.refs ?? []) {
       const renamed = ref.kind === 'workflow' ? byOldKey.get(ref.key) : undefined
-      if (renamed) refuse(change, renamed)
+      if (renamed) refuse(change, renamed, ref.span)
     }
     if (change.kind === 'workflow' && change.storedId && change.decl) {
       if (!writesRefs(change, unchanged)) stored.set(change.storedId, change)
