@@ -1482,11 +1482,8 @@ export const auth = betterAuth({
           })
 
           if (!result.success && result.message.includes('no email service configured')) {
-            logger.info('🔑 VERIFICATION CODE FOR LOGIN/SIGNUP', {
-              email: data.email,
-              otp: data.otp,
+            logger.warn('Verification email skipped: no email service configured', {
               type: data.type,
-              validation: validation.checks,
             })
             return
           }
