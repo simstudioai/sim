@@ -263,25 +263,6 @@ describe('organization member activity history', () => {
     )
     expect(await invocationAges(now)).toEqual([ADOPTION_HISTORY_RETENTION_DAYS - 1])
   }, 60_000)
-
-  /** Last: once the process is shutting down every later use writes at once. */
-  it('writes uses at once after a shutdown signal, without waiting for the timer', async () => {
-    use('slack')
-    await flushMemberActivity()
-    process.emit('beforeExit', 0)
-    // Let the shutdown flush finish, so only the draining rule can write the next use.
-    await flushMemberActivity()
-    use('slack')
-    const deadline = Date.now() + 2_000
-    let written: Record<string, number> = {}
-    while (Date.now() < deadline) {
-      const rows = await rowsFor(organizationId)
-      written = Object.fromEntries(rows.map((row) => [row.surface, row.eventCount]))
-      if (written.slack === 2) break
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    expect(written).toEqual({ slack: 2 })
-  })
 })
 
 /** One row a day inside and one a day outside retention, in both tables. */

@@ -564,6 +564,26 @@ describe('list_my_chat_history', () => {
       completedAt: new Date('2026-11-02T10:01:00Z'),
     })
     await ask(inboxChat, 'my reply in the inbox chat', '2026-11-02T12:00:00Z')
+    const longRunChat = await chat({ organizationId: null, workspaceId: openWorkspaceId })
+    await ask(longRunChat, 'an email that took a long run', '2026-11-02T15:30:00Z')
+    await db.insert(mothershipInboxTask).values({
+      id: generateId(),
+      workspaceId: openWorkspaceId,
+      fromEmail: 'stranger@example.test',
+      subject: 'Long run',
+      chatId: longRunChat,
+      processingStartedAt: new Date('2026-11-02T14:00:00Z'),
+    })
+    const queuedChat = await chat({ organizationId: null, workspaceId: openWorkspaceId })
+    await ask(queuedChat, 'typed while an email waits', '2026-11-02T13:00:00Z')
+    await db.insert(mothershipInboxTask).values({
+      id: generateId(),
+      workspaceId: openWorkspaceId,
+      fromEmail: 'stranger@example.test',
+      subject: 'Queued',
+      chatId: queuedChat,
+      createdAt: new Date('2026-11-02T12:30:00Z'),
+    })
     const fork = await chat()
     await ask(fork, 'an email from someone else', '2026-11-02T10:00:00Z', { messageId: emailed })
     await ask(fork, 'my own follow-up', '2026-11-02T11:00:00Z')
@@ -571,6 +591,7 @@ describe('list_my_chat_history', () => {
     expect((await list()).questions.map((q) => q.question)).toEqual([
       'my own follow-up',
       'my reply in the inbox chat',
+      'typed while an email waits',
     ])
   })
 

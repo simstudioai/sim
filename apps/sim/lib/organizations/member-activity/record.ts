@@ -66,6 +66,13 @@ function ensureBackground(): void {
   if (timer) return
   timer = setInterval(() => void flushMemberActivity(), FLUSH_INTERVAL_MS)
   timer.unref?.()
+}
+
+/**
+ * Registered when the module loads, not at the first use, so a process that recorded nothing yet
+ * still knows it is shutting down when a draining request records its use.
+ */
+function registerShutdownHandlers(): void {
   if (handlersRegistered) return
   handlersRegistered = true
   const onExit = async () => {
@@ -76,6 +83,8 @@ function ensureBackground(): void {
   process.once('SIGINT', onExit)
   process.once('beforeExit', onExit)
 }
+
+registerShutdownHandlers()
 
 /**
  * Counts one use of a surface by a person, on the current UTC day, for the organization that owns
