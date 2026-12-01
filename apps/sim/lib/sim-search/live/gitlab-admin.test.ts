@@ -198,6 +198,49 @@ describe('administrator-managed live GitLab authorization', () => {
       expect.any(Object)
     )
   })
+  it('trusts a ref-scoped search for a commit’s ref and checks any other commit once', async () => {
+    const sha = '4109c2d872d5fdb1ed057400d103766aaea97f98'
+    const current = await session({ ...source.config, ref: 'main' })
+    client.json.mockResolvedValue({ id: sha })
+    expect(
+      await current.verify({ id: sha, container: '42', kind: 'commits' }, { ref: 'main' })
+    ).toBe(true)
+    expect(client.json).toHaveBeenCalledTimes(1)
+    expect(await current.verify({ id: sha.slice(0, 8), container: '42', kind: 'commits' })).toBe(
+      true
+    )
+    expect(await current.verify({ id: sha, container: '42', kind: 'commits' })).toBe(true)
+    expect(
+      client.json.mock.calls.filter(([path]) => String(path).endsWith('/merge_base'))
+    ).toHaveLength(1)
+  })
+  it('reads with no repository content from a source that does not serve code', async () => {
+    const actual = await vi.importActual<typeof import('@/lib/sim-search/live/gitlab')>(
+      '@/lib/sim-search/live/gitlab'
+    )
+    mocks.read.mockImplementation(actual.readGitLab)
+    const current = await session({ ...source.config, contentTypes: 'merge_requests' })
+    const mergeRequest = {
+      project_id: 42,
+      iid: 9,
+      title: 'Add cache',
+      description: 'Adds the cache layer',
+      target_branch: 'main',
+      author: { id: 8 },
+      assignees: [],
+    }
+    client.json.mockImplementation(async (path: string) => {
+      if (path.endsWith('/merge_requests/9')) return mergeRequest
+      if (path.endsWith('/merge_requests/9/discussions')) return []
+      if (path.endsWith('/merge_requests/9/diffs'))
+        return [{ new_path: 'src/secret.ts', old_path: 'src/secret.ts', diff: '+const key = 1' }]
+      return project
+    })
+    const document = await current.read({ id: '9', container: '42', kind: 'merge_requests' })
+    expect(document.content).toContain('Adds the cache layer')
+    expect(document.content).not.toContain('const key')
+    expect(document.content).toContain('Changes are not shown')
+  })
   it('leaves commits out of a source that limits code to a path, whose commits span other files', async () => {
     const current = await session({ ...source.config, pathPrefix: 'docs' })
     expect(await current.verify({ id: '4109c2d8', container: '42', kind: 'commits' })).toBe(false)

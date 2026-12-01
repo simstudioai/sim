@@ -294,10 +294,10 @@ export const LIVE_SEARCH_PROVIDERS = {
       syntax:
         'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches issues, merge requests and code. Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
       scope:
-        'accountId targets one configured source and project narrows it to one project. kind commits searches commit messages; dates filter commits by author date, newest first, within a project.',
+        'accountId targets one configured source and project narrows it to one project. kind commits searches commit messages; dates filter commits by commit date, newest first, within a project.',
       example: 'connection timeout',
       avoid:
-        'expecting date filters or sorting on code or wiki results, oldest-first commits, and relying on advanced-search operators (quotes, |, -) on instances that may only have basic search. Commit search needs advanced search; without it a project-scoped commit search lists recent commits and matches their messages. Read a merge request for its discussion and diff, and a commit for its diff.',
+        'expecting date filters or sorting on code or wiki results, oldest-first commits, and relying on advanced-search operators (quotes, |, -) on instances that may only have basic search. Commit search across a group needs advanced search; set project to search the commits of one project. Read a merge request for its discussion and diff, and a commit for its diff.',
     },
     search: (client, input) => searchGitLab(client, input),
     read: (client, reference) =>

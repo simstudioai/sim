@@ -20,6 +20,7 @@ import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integra
 import { dateSortDirection, hasDateBounds } from '@/lib/sim-search/live/dates'
 import {
   GITLAB_OPT_IN_KINDS,
+  type GitLabCodeScope,
   gitLabDocumentUrl,
   gitLabProjectPath,
   readGitLab,
@@ -291,7 +292,7 @@ async function createProjectSession(
         if (grant) tokens.add(grant)
       }
     }
-    const current = object(await client.json(`/api/v4/projects/${segment(string(config.project))}`))
+    const current = object(await client.json(gitLabProjectPath(string(config.project))))
     project = string(current.id)
     projectPath = string(current.path_with_namespace)
   }
@@ -308,15 +309,9 @@ async function createProjectSession(
     throw new NativeSearchError('unavailable', 'GitLab project identity could not be verified.')
   signal.throwIfAborted()
   const kinds = gitLabSourceKinds(config)
-  const permittedReference = (reference: Reference) => {
-    if (
-      ![project, projectPath].includes(reference.container ?? '') ||
-      !kinds.some((kind) => kind === reference.kind)
-    )
-      return false
-    if (reference.kind === 'commits') return isCommitSha(reference.id)
-    if (reference.kind !== 'code') return true
-    const path = reference.id
+  const ref = string(config.ref)
+  /** The repository paths the source's code scope covers: its path prefix and file types. */
+  const permittedPath = (path: string) => {
     if (
       path.startsWith('/') ||
       path.includes('\\') ||
@@ -329,22 +324,33 @@ async function createProjectSession(
       .split(',')
       .map((part) => part.trim().toLowerCase())
       .filter(Boolean)
-    if (
-      extensions.length &&
-      !extensions.some((extension) =>
+    return (
+      !extensions.length ||
+      extensions.some((extension) =>
         path.toLowerCase().endsWith(extension.startsWith('.') ? extension : `.${extension}`)
       )
     )
-      return false
-    const branch = string(config.ref)
-    return !branch || reference.revision === branch
+  }
+  /** What of the repository a read may show: none unless the source serves code. */
+  const codeScope: GitLabCodeScope | null = kinds.includes('code')
+    ? { allows: permittedPath, ...(ref ? { ref } : {}) }
+    : null
+  /** Commits a ref-scoped search returned, or a merge-base check placed, in the source's ref. */
+  const onRef = new Set<string>()
+  const permittedReference = (reference: Reference) => {
+    if (![project, projectPath].includes(reference.container ?? '')) return false
+    if (reference.kind === 'commits') return isCommitSha(reference.id)
+    if (reference.kind !== 'code') return true
+    if (!permittedPath(reference.id)) return false
+    return !ref || reference.revision === ref
   }
   const verify = async (
     reference: Reference,
     evidence?: Record<string, unknown>
   ): Promise<boolean> => {
     signal.throwIfAborted()
-    if (!permittedReference(reference)) return false
+    const kind = kinds.find((candidate) => candidate === reference.kind)
+    if (!kind || !permittedReference(reference)) return false
     let metadata: Record<string, unknown> = {}
     if (reference.kind === 'issues' || reference.kind === 'merge_requests') {
       if (!/^[1-9]\d*$/.test(reference.id)) return false
@@ -371,12 +377,14 @@ async function createProjectSession(
           return false
       }
     }
-    if (reference.kind === 'commits' && string(config.ref)) {
+    const sha = reference.id.toLowerCase()
+    if (reference.kind === 'commits' && ref && evidence?.ref !== ref && !onRef.has(sha)) {
       // A source limited to one ref (branch, tag or commit) serves only the commits in its history:
-      // a commit's merge base with that ref is the commit itself.
+      // a commit's merge base with that ref is the commit itself. Commits a ref-scoped search
+      // returned are on the ref already.
       const base = await client
         .json(`${gitLabProjectPath(project)}/repository/merge_base`, {
-          query: { 'refs[]': [reference.id, string(config.ref)] },
+          query: { 'refs[]': [reference.id, ref] },
           memo: true,
         })
         .catch((error: unknown) => {
@@ -385,11 +393,10 @@ async function createProjectSession(
             return undefined
           throw error
         })
-      if (!string(object(base).id).toLowerCase().startsWith(reference.id.toLowerCase()))
-        return false
+      const full = string(object(base).id).toLowerCase()
+      if (!full.startsWith(sha)) return false
+      onRef.add(sha).add(full)
     }
-    const kind = kinds.find((candidate) => candidate === reference.kind)
-    if (!kind) return false
     const externalId = `${GITLAB_DOCUMENT_PREFIXES[kind]}:${reference.id}`
     const acl = await getGitLabDocumentAcls(
       token,
@@ -441,7 +448,8 @@ async function createProjectSession(
         reference.id,
         project,
         reference.kind,
-        string(config.ref) || reference.revision
+        ref || reference.revision,
+        codeScope
       )
       if (!(await verify(document, document.accessMetadata)))
         throw new NativeSearchError(
