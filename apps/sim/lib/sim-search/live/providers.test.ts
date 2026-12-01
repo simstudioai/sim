@@ -750,7 +750,7 @@ describe('who a source vouches for, for expert search', () => {
     expect(api.json.mock.calls[1][1]?.query?.metadataHeaders).toContain('Authentication-Results')
   })
 
-  it('names an event organizer only when it is the member or its own account created the event', async () => {
+  it('names an event organizer only when its own account created the event, whatever calendar the copy is on', async () => {
     const api = client()
     const event = (id: string, organizer: Record<string, unknown>, creator: string) => ({
       id,
@@ -764,6 +764,7 @@ describe('who a source vouches for, for expert search', () => {
       .mockResolvedValueOnce({
         items: [
           event('own', { email: 'member@example.com', self: true }, 'member@example.com'),
+          event('shared', { email: 'boss@example.com', self: true }, 'member@example.com'),
           event(
             'created',
             { email: 'Grace@example.com', displayName: 'Grace' },
@@ -775,6 +776,7 @@ describe('who a source vouches for, for expert search', () => {
     const { documents } = await searchCalendar(api, input)
     expect(contributors(documents)).toEqual([
       [{ role: 'organizer', email: 'member@example.com' }],
+      [],
       [{ role: 'organizer', name: 'Grace', email: 'grace@example.com' }],
       [],
     ])

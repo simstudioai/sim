@@ -815,15 +815,15 @@ function eventDocument(
 }
 
 /**
- * The organizer of an event, when Google vouches for them: the member themselves, or an
- * organizer whose own account created the event. An invitation imported from mail names any
- * organizer its sender wrote, so it names no one.
+ * The organizer of an event, when Google vouches for them: an organizer whose own account
+ * created it. An invitation imported from mail names any organizer its sender wrote, and
+ * `organizer.self` speaks for the calendar the copy sits on, not the member, so neither does.
  */
 function verifiedOrganizer(row: Record<string, unknown>): LiveContributor[] {
   const organizer = object(row.organizer)
   const email = string(organizer.email).toLowerCase()
   const created = string(object(row.creator).email).toLowerCase()
-  if (!email || (organizer.self !== true && created !== email)) return []
+  if (!email || created !== email) return []
   return liveContributor('organizer', { name: string(organizer.displayName), email })
 }
 

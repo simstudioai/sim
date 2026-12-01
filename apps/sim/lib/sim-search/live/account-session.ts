@@ -285,7 +285,7 @@ export async function openLiveAccountSession(
       // Only the member's own connection, not a service account or an administrator's, is them.
       const selfUserId =
         search.contributors && client && !admin && MEMBER_ACCOUNT_TYPES.has(account.type)
-          ? await connectedUserId(provider, client)
+          ? await connectedUserId(provider, client, request.signal ?? signal)
           : undefined
       const page = selfUserId ? { ...found, selfUserId } : found
       return connectionBinding ? { ...page, documents: page.documents.map(bind) } : page
