@@ -145,13 +145,41 @@ function optionList(command: Command): string {
     : `${commandPath(command)} takes no options.`
 }
 
+/** What each guided command's own option parse left unknown, recorded by {@link addParseErrorGuidance}. */
+const UNKNOWN_ARGUMENTS = new WeakMap<Command, readonly string[]>()
+
+function isDashLed(arg: string): boolean {
+  return arg.length > 1 && arg.startsWith('-')
+}
+
 /**
- * The first unknown option commander saw. Commander files it, and every
- * operand after it, at the end of `args`; an operand never opens with a dash
- * unless it follows `--`, and then no option is unknown.
+ * The first unknown option commander saw. Its parse files that option and everything after it as
+ * unknown, while an operand escaped with `--` (`files rename f_1 -- --name`) stays an operand:
+ * `args` holds both, so only the parse's own unknown list tells them apart.
  */
 function unknownOptionToken(command: Command): string | undefined {
-  return command.args.find((arg) => arg.length > 1 && arg.startsWith('-'))
+  const first = UNKNOWN_ARGUMENTS.get(command)?.[0]
+  return first !== undefined && isDashLed(first) ? first : undefined
+}
+
+function missingMandatory(command: Command): Option[] {
+  return command.options.filter(
+    (option) => option.mandatory && command.getOptionValue(option.attributeName()) === undefined
+  )
+}
+
+/**
+ * An unknown flag typed while a required one is missing, in commander's unknown-option words.
+ * Commander checks required flags before unknown ones, so its own near-spelling suggestion never
+ * reaches `runs get <id> --workflow-id`. With one required flag missing, that is the one suggested.
+ */
+function unknownBesideMissing(command: Command): string | undefined {
+  const token = unknownOptionToken(command)
+  if (!token) return undefined
+  const missing = missingMandatory(command)
+  const suggestion =
+    missing.length === 1 && missing[0].long ? ` (Did you mean ${missing[0].long}?)` : ''
+  return `${token.split('=', 1)[0]} is not an option of ${commandPath(command)}.${suggestion}`
 }
 
 /**
@@ -159,14 +187,12 @@ function unknownOptionToken(command: Command): string | undefined {
  * was wanted (`files rename <id> new.pdf`, `knowledge search <kbId>`), when
  * that reading is the only one. An unknown option puts its own value among the
  * operands, and with two flags missing the value could belong to either, so
- * both cases name nothing (as does a dash-led operand escaped with `--`, which
- * reads the same as an unknown option here).
+ * both cases name nothing, as does a dash-led operand escaped with `--`, which
+ * may be the flag itself (`files rename <id> -- --name`).
  */
 function misplacedFlagValue(command: Command): { option: Option; value: string } | undefined {
-  const missing = command.options.filter(
-    (option) => option.mandatory && command.getOptionValue(option.attributeName()) === undefined
-  )
-  if (missing.length !== 1 || unknownOptionToken(command) !== undefined) return undefined
+  const missing = missingMandatory(command)
+  if (missing.length !== 1 || command.args.some(isDashLed)) return undefined
   if (command.registeredArguments.some((argument) => argument.variadic)) return undefined
   const extra = command.args.slice(command.registeredArguments.length)
   return extra.length === 1 ? { option: missing[0], value: extra[0] } : undefined
@@ -289,7 +315,8 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
  *
  * - A missing positional or required flag gets the full command line, and a
  *   value typed as a positional where the flag was wanted is named against
- *   that flag when nothing else could have put it there.
+ *   that flag when nothing else could have put it there. An unknown flag
+ *   typed beside it is named, with the missing flag suggested.
  * - Too many positionals get the same command line and the flag list; an option that took
  *   another flag as its value is named, and a JSON operand is moved to the JSON flag it belongs to.
  * - An unknown option gets the command's own flags, and the sibling commands
@@ -305,11 +332,14 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
       return [`Example: ${usageExample(command)}`]
     case 'commander.missingMandatoryOptionValue': {
       const misplaced = misplacedFlagValue(command)
+      const unknown = unknownBesideMissing(command)
       const moved = misplaced
         ? [
             `"${misplaced.value}" was passed as a positional; pass it as ${misplaced.option.long ?? misplaced.option.short} "${misplaced.value}".`,
           ]
-        : []
+        : unknown
+          ? [unknown]
+          : []
       return [...moved, `Example: ${usageExample(command)}`]
     }
     case 'commander.excessArguments': {
@@ -348,6 +378,12 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
  * one would answer for all of them.
  */
 function addParseErrorGuidance(command: Command): void {
+  const parseOptions = command.parseOptions.bind(command)
+  command.parseOptions = (argv) => {
+    const parsed = parseOptions(argv)
+    UNKNOWN_ARGUMENTS.set(command, parsed.unknown)
+    return parsed
+  }
   const error = command.error.bind(command)
   command.error = (message, options) => {
     const guidance = parseErrorGuidance(command, options?.code)

@@ -131,6 +131,151 @@ describe('id lists answer to the request field name behind a shortened flag', ()
   })
 })
 
+/**
+ * A workflow is `--workflow` on every command. Four commands derived `--workflow-id` from the
+ * request field instead; that spelling still works on them, with the rename warning.
+ */
+describe('one --workflow flag across commands', () => {
+  const WORKFLOW_ID = '3a9e21d8-5f47-4c0b-b2ea-91d7c6034ef8'
+  const RENAMED = /--workflow-id\\?" has been renamed to \\?"--workflow\\?"/
+
+  /** Runs one invocation, answering every request with an empty page, and records each request. */
+  async function invoke(argv: string[]) {
+    const requests: { url: URL; body: unknown }[] = []
+    const result = await runEmbeddedCli(argv, {
+      ...identity,
+      transport: async (url, init) => {
+        const sent = new URL(String(url))
+        requests.push({ url: sent, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        return sent.pathname === '/api/v2/workflows'
+          ? Response.json({ data: [{ id: WORKFLOW_ID, name: 'Nightly sync' }], nextCursor: null })
+          : Response.json({ data: [], nextCursor: null })
+      },
+    })
+    return { ...result, requests }
+  }
+
+  const commands: { argv: string[]; sent: (request: { url: URL; body: unknown }) => unknown }[] = [
+    {
+      argv: ['chat-deployments', 'list'],
+      sent: ({ url }) => url.searchParams.get('workflowId'),
+    },
+    {
+      argv: ['workflows', 'source', 'catalog'],
+      sent: ({ url }) => url.searchParams.get('workflowId'),
+    },
+    {
+      argv: ['workflow-mcp-servers', 'tools', 'create', 'srv_a'],
+      sent: ({ body }) => (body as { workflowId?: string }).workflowId,
+    },
+    {
+      argv: ['tables', 'groups', 'update', 'tbl_a', '--group-id', 'grp_a'],
+      sent: ({ body }) => (body as { workflowId?: string }).workflowId,
+    },
+  ]
+
+  it.each(commands)('$argv takes --workflow silently', async ({ argv, sent }) => {
+    const result = await invoke([...argv, '--workflow', WORKFLOW_ID])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(`${result.stdout}${result.stderr}`).not.toContain('renamed')
+    expect(sent(result.requests.at(-1) as { url: URL; body: unknown })).toBe(WORKFLOW_ID)
+  })
+
+  it.each(commands)(
+    '$argv still takes --workflow-id, warning it was renamed',
+    async ({ argv, sent }) => {
+      const result = await invoke([...argv, '--workflow-id', WORKFLOW_ID])
+      expect(result.exitCode).toBe(0)
+      expect(`${result.stdout}${result.stderr}`).toMatch(RENAMED)
+      expect(sent(result.requests.at(-1) as { url: URL; body: unknown })).toBe(WORKFLOW_ID)
+    }
+  )
+
+  it('resolves a workflow name under the former spelling on workflows source catalog', async () => {
+    const result = await invoke(['workflows', 'source', 'catalog', '--workflow-id', 'Nightly sync'])
+    expect(result.exitCode).toBe(0)
+    expect(result.requests.at(-1)?.url.searchParams.get('workflowId')).toBe(WORKFLOW_ID)
+  })
+
+  it('refuses both spellings at once, before any request', async () => {
+    const result = await invoke([
+      'chat-deployments',
+      'list',
+      '--workflow-id',
+      WORKFLOW_ID,
+      '--workflow',
+      WORKFLOW_ID,
+    ])
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(
+      '--workflow-id is the former name of --workflow; pass one, not both'
+    )
+    expect(result.requests).toEqual([])
+  })
+
+  it.each([
+    [['--workflow-id', 'Nightly sync', '--workflow', 'Nightly sync']],
+    [['--workflow', 'Nightly sync', '--workflow-id', 'Nightly sync']],
+  ])(
+    'refuses both spellings on workflows source catalog before resolving a name (%j)',
+    async (flags) => {
+      const result = await invoke(['workflows', 'source', 'catalog', ...flags])
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain(
+        '--workflow-id is the former name of --workflow; pass one, not both'
+      )
+      expect(result.requests).toEqual([])
+    }
+  )
+
+  it('still requires a workflow on workflow-mcp-servers tools create, by either spelling', async () => {
+    const result = await invoke(['workflow-mcp-servers', 'tools', 'create', 'srv_a'])
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain("required option '--workflow <value>' not specified")
+    expect(result.requests).toEqual([])
+  })
+
+  it('names only --workflow in help', async () => {
+    for (const argv of commands.map(({ argv }) => argv)) {
+      const help = await runEmbeddedCli([...argv, '--help'], identity)
+      expect(help.stdout).toMatch(/--workflow </)
+      expect(help.stdout).not.toContain('--workflow-id')
+    }
+  })
+
+  it.each([
+    [
+      ['files', 'rename', 'file_1', '--', '--name'],
+      'Example: sim files rename <fileId> --name <value>',
+    ],
+    [
+      ['workflows', 'runs', 'get', '--', '-Ab3x'],
+      'Example: sim workflows runs get <runId> --workflow',
+    ],
+  ])('names no unknown option for an operand escaped with -- (%j)', async (argv, example) => {
+    const result = await runEmbeddedCli(argv, identity)
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).not.toContain('is not an option of')
+    expect(result.stderr).not.toContain('Did you mean')
+    expect(result.stderr).toContain(example)
+  })
+
+  it('suggests the required flag an unknown one was typed for, which commander never reaches', async () => {
+    const result = await runEmbeddedCli(
+      ['workflows', 'runs', 'get', 'run_a', '--workflow-id', WORKFLOW_ID],
+      identity
+    )
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(
+      '--workflow-id is not an option of sim workflows runs get. (Did you mean --workflow?)'
+    )
+    expect(result.stderr).toContain(
+      'Example: sim workflows runs get <runId> --workflow <workflowId>'
+    )
+  })
+})
+
 describe('every id list reads repeated, comma-joined and JSON-array values alike', () => {
   async function sentRowIds(listArgs: string[]) {
     const result = await run(['tables', 'rows', 'batch-delete', 'tbl_a', ...listArgs, '--yes'])
