@@ -111,7 +111,11 @@ export async function readProvisionedProfiles(
   }
 }
 
-/** Holds provisioning status through publication; null means an administrator paused the source. */
+/**
+ * Holds provisioning status through publication; null means an administrator paused the source.
+ * SCIM records a time zone as free text, so only one Postgres knows is staged, as every other
+ * source validates its zones before writing them.
+ */
 export async function stageScimDirectory(
   tx: DbTransaction,
   organizationId: string,
@@ -149,7 +153,8 @@ export async function stageScimDirectory(
     staged AS (
       INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,name,title,department,location,timezone,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,email,
-             coalesce(nullif(btrim(name),''),email),nullif(title,''),nullif(department,''),nullif(location,''),timezone,nullif(manager_external_id,''),true
+             coalesce(nullif(btrim(name),''),email),nullif(title,''),nullif(department,''),nullif(location,''),
+             CASE WHEN btrim(timezone) IN (SELECT name FROM pg_timezone_names) THEN btrim(timezone) END,nullif(manager_external_id,''),true
       FROM source WHERE char_length(external_id) BETWEEN 1 AND 512 AND char_length(email) <= 320 AND email ~ ${z.regexes.email.source}
       ON CONFLICT DO NOTHING RETURNING 1
     ), counts AS (SELECT (SELECT count(*) FROM source) AS expected,(SELECT count(*) FROM staged) AS actual)

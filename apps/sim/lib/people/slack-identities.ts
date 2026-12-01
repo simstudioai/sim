@@ -54,14 +54,18 @@ function botless(organizationId: SQL) {
 async function leaseDue(limit: number): Promise<Lease[]> {
   const leaseToken = generateId()
   return db.execute<Lease>(sql`
-    WITH due AS (
-      SELECT DISTINCT i.organization_id FROM ${installation} i
+    WITH candidates AS (
+      SELECT i.organization_id, r.next_refresh_at FROM ${installation} i
       LEFT JOIN ${refresh} r ON r.organization_id = i.organization_id
       WHERE i.enabled AND (r.organization_id IS NULL OR r.next_refresh_at <= now())
       UNION
-      SELECT r.organization_id FROM ${refresh} r
+      SELECT r.organization_id, r.next_refresh_at FROM ${refresh} r
       WHERE r.next_refresh_at <= now() OR (r.lease_token IS NULL AND ${botless(sql`r.organization_id`)})
-      LIMIT ${limit}
+    ),
+    -- Never refreshed first, then the longest overdue, so no organization waits behind others.
+    due AS (
+      SELECT organization_id FROM candidates GROUP BY organization_id
+      ORDER BY min(next_refresh_at) NULLS FIRST, organization_id LIMIT ${limit}
     )
     INSERT INTO ${refresh} (organization_id, next_refresh_at, lease_token)
     SELECT organization_id, now() + make_interval(secs => ${LEASE_MS / 1000}), ${leaseToken} FROM due
@@ -114,11 +118,17 @@ async function readMembers(
  * bot is enabled; without People they go too, and the bots are checked again a day later. The
  * lists are written only while every bot read is still enabled with the same credential.
  */
+/**
+ * How a leased organization ended: its identities cleared or refreshed, or its lease lost to
+ * another sweep before it could clear (`released`) or after it read Slack (`superseded`).
+ */
+type RefreshOutcome = 'cleared' | 'released' | 'refreshed' | 'superseded'
+
 async function refreshOrganization(
   lease: Lease,
   deadline: number,
   signal: AbortSignal
-): Promise<boolean> {
+): Promise<RefreshOutcome> {
   const { organizationId } = lease
   const bots = await db
     .select({
@@ -144,8 +154,9 @@ async function refreshOrganization(
             .where(holds(lease))
             .returning()
         : await tx.delete(refresh).where(holds(lease)).returning()
-      if (held) await tx.delete(identity).where(eq(identity.organizationId, organizationId))
-      return Boolean(held)
+      if (!held) return 'released'
+      await tx.delete(identity).where(eq(identity.organizationId, organizationId))
+      return 'cleared'
     })
   }
   const rows: (typeof identity.$inferInsert)[] = []
@@ -195,7 +206,7 @@ async function refreshOrganization(
       })
       .where(holds(lease))
       .returning()
-    if (!held) return false
+    if (!held) return 'superseded'
     for (const chunk of chunkArray(rows, UPSERT_CHUNK))
       await tx
         .insert(identity)
@@ -216,22 +227,35 @@ async function refreshOrganization(
         )`
       )
     )
-    return true
+    return 'refreshed'
   })
 }
 
+/** Organizations one sweep reads from Slack. */
+const REFRESHES_PER_SWEEP = 2
+/** Leases one sweep takes in all: one that only clears, as without People, takes no refresh. */
+const LEASES_PER_SWEEP = 20
+
 /**
  * Refreshes, a few organizations per sweep, the Slack user ID and time zone of each person in
- * the organization's Slack Search workspace, so People can show them.
+ * the organization's Slack Search workspace, so People can show them. Leases are taken one at a
+ * time, so an organization without People, which only has its identities cleared, does not take
+ * a refresh from one that has it.
  */
 export async function refreshDueSlackIdentities() {
   let refreshed = 0
-  for (const lease of await leaseDue(2)) {
+  let slots = REFRESHES_PER_SWEEP
+  for (let leases = 0; slots > 0 && leases < LEASES_PER_SWEEP; leases++) {
+    const [lease] = await leaseDue(1)
+    if (!lease) break
     const deadline = Date.now() + ORGANIZATION_DEADLINE_MS
     const signal = AbortSignal.timeout(ORGANIZATION_DEADLINE_MS)
     try {
-      if (await refreshOrganization(lease, deadline, signal)) refreshed++
+      const outcome = await refreshOrganization(lease, deadline, signal)
+      if (outcome === 'refreshed' || outcome === 'superseded') slots--
+      if (outcome === 'refreshed' || outcome === 'cleared') refreshed++
     } catch (error) {
+      slots--
       logger.warn('Could not refresh Slack identities', {
         organizationId: lease.organizationId,
         error: getErrorMessage(error),

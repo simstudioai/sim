@@ -13,10 +13,16 @@ import {
   user,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { and, eq, gte, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
+
+const { peopleOff } = vi.hoisted(() => ({ peopleOff: new Set<string>() }))
+vi.mock('@/lib/people/feature-flag', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/people/feature-flag')>()),
+  isPeopleEnabled: async (id: string) => !peopleOff.has(id),
+}))
 
 const { listMembers } = vi.hoisted(() => ({ listMembers: vi.fn() }))
 vi.mock('@/lib/internal/slack/search-client', () => ({ listSlackSearchMembers: listMembers }))
@@ -51,6 +57,35 @@ async function stored() {
     .from(peopleSlackIdentity)
     .where(eq(peopleSlackIdentity.organizationId, organizationId))
     .orderBy(peopleSlackIdentity.email)
+}
+
+/** Another organization with an enabled Slack Search bot of its own. */
+async function insertBotOrganization(id: string) {
+  await db
+    .insert(organization)
+    .values({ id, slug: id, name: 'Slack fixture', createdAt: new Date() })
+  const credentialId = generateId()
+  await db.insert(credential).values({
+    id: credentialId,
+    organizationId: id,
+    type: 'service_account',
+    providerId: 'slack',
+    displayName: 'Slack fixture',
+    createdBy: userId,
+    encryptedServiceAccountKey: 'fixture-only',
+  })
+  await db.insert(slackSearchInstallation).values({
+    id: generateId(),
+    organizationId: id,
+    credentialId,
+    appId: generateId(),
+    teamId: `T${generateId().slice(0, 8)}`,
+    teamName: 'Fixture',
+    botUserId: 'UBOT',
+    enabled: true,
+    revision: 'revision',
+    credentialVersion: 'version',
+  })
 }
 
 async function sweepNow() {
@@ -99,7 +134,10 @@ beforeAll(async () => {
   })
 })
 
-beforeEach(() => listMembers.mockReset())
+beforeEach(() => {
+  listMembers.mockReset()
+  peopleOff.clear()
+})
 
 afterAll(async () => {
   await db.delete(organization).where(eq(organization.id, organizationId))
@@ -241,6 +279,78 @@ it('keeps the last list and retries later when Slack fails', async () => {
     .where(eq(peopleSlackSync.organizationId, organizationId))
   expect(state.lastError).toBe('Slack identities could not be refreshed')
   expect(state.nextRefreshAt.getTime()).toBeGreaterThan(Date.now() + 60 * 60_000)
+})
+
+it('clears the list while People is off, keeping the bot to check again a day later', async () => {
+  expect(await stored()).not.toEqual([])
+  peopleOff.add(organizationId)
+  await sweepNow()
+  expect(listMembers).not.toHaveBeenCalled()
+  expect(await stored()).toEqual([])
+  const [state] = await db
+    .select()
+    .from(peopleSlackSync)
+    .where(eq(peopleSlackSync.organizationId, organizationId))
+  expect(state).toMatchObject({ leaseToken: null, lastError: null })
+  expect(state.nextRefreshAt.getTime()).toBeGreaterThan(Date.now() + 20 * 60 * 60_000)
+})
+
+it('still refreshes an organization with People when ones without it are due first', async () => {
+  const withoutPeople = [generateId(), generateId(), generateId()]
+  for (const id of withoutPeople) {
+    peopleOff.add(id)
+    await insertBotOrganization(id)
+  }
+  try {
+    listMembers.mockResolvedValueOnce(
+      page([{ userId: 'U9', email: 'nine@example.test', timezone: null }])
+    )
+    await sweepNow()
+    expect(await stored()).toEqual([
+      { email: 'nine@example.test', slackUserId: 'U9', timezone: null },
+    ])
+    // Never visited, they came first, and each was cleared without taking a refresh.
+    const cleared = await db
+      .select({ nextRefreshAt: peopleSlackSync.nextRefreshAt })
+      .from(peopleSlackSync)
+      .where(inArray(peopleSlackSync.organizationId, withoutPeople))
+    expect(cleared).toHaveLength(withoutPeople.length)
+    for (const { nextRefreshAt } of cleared)
+      expect(nextRefreshAt.getTime()).toBeGreaterThan(Date.now() + 20 * 60 * 60_000)
+  } finally {
+    await db.delete(organization).where(inArray(organization.id, withoutPeople))
+  }
+})
+
+it('refreshes the never-visited and longest-overdue organizations first', async () => {
+  const recentlyDue = Array.from({ length: 4 }, () => generateId())
+  const neverVisited = generateId()
+  for (const id of [...recentlyDue, neverVisited]) await insertBotOrganization(id)
+  await db.insert(peopleSlackSync).values(
+    recentlyDue.map((id) => ({
+      organizationId: id,
+      nextRefreshAt: new Date(Date.now() - 60_000),
+    }))
+  )
+  try {
+    listMembers.mockResolvedValue(page([]))
+    const started = Date.now()
+    await sweepNow()
+    const refreshed = await db
+      .select({ organizationId: peopleSlackSync.organizationId })
+      .from(peopleSlackSync)
+      .where(
+        and(
+          inArray(peopleSlackSync.organizationId, [organizationId, neverVisited, ...recentlyDue]),
+          gte(peopleSlackSync.refreshedAt, new Date(started))
+        )
+      )
+    expect(refreshed.map((state) => state.organizationId).sort()).toEqual(
+      [organizationId, neverVisited].sort()
+    )
+  } finally {
+    await db.delete(organization).where(inArray(organization.id, [...recentlyDue, neverVisited]))
+  }
 })
 
 it('clears the list once the Slack Search bot is disabled', async () => {

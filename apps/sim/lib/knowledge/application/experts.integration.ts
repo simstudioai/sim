@@ -309,17 +309,30 @@ it('counts an item once per person at their strongest role, and caps chat messag
 
 it("adds up one person's work however each source names them", async () => {
   liveItems.value = [
-    item('jira', 'ENG-8', [{ role: 'assignee', email: email(billingDev) }]),
-    item('confluence', 'page-8', [{ role: 'author', name: 'Pat Developer' }]),
+    item('jira', 'ENG-8', [{ role: 'assignee', email: email(billingLead) }]),
+    item('slack', 'msg-8', [{ role: 'author', providerUserId: 'U-LEAD', name: 'lead' }]),
   ]
   const result = await search()
-  expect(result.experts.map((expert) => expert.personId)).toEqual([billingDev])
+  expect(result.experts.map((expert) => expert.personId)).toEqual([billingLead])
   expect(result.experts[0]?.contributions).toEqual(
     expect.arrayContaining([
       { source: 'jira', role: 'assignee', count: 1 },
-      { source: 'confluence', role: 'author', count: 1 },
+      { source: 'slack', role: 'author', count: 1 },
     ])
   )
+})
+
+it('never credits a directory person by a name anyone can write, such as a commit author', async () => {
+  liveItems.value = [
+    item('gitlab', 'commit-1', [{ role: 'author', name: 'Pat Developer' }]),
+    item('slack', 'msg-ext', [
+      { role: 'author', providerUserId: 'U-EXTERNAL', name: 'Pat Developer' },
+    ]),
+  ]
+  const result = await search()
+  expect(result.experts).toEqual([])
+  expect(result.otherContributors).toEqual([expect.objectContaining({ name: 'Pat Developer' })])
+  expect(result.otherContributors?.[0]).not.toHaveProperty('personId')
 })
 
 it('counts an item two connected accounts both return once', async () => {

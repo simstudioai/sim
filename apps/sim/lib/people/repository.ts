@@ -152,14 +152,12 @@ function profileRelations(source = sql`links`) {
 
 /**
  * A person's full record, read from `people p` joined to `summaries manager` and to the person's
- * Slack identity by {@link personJoins}. SCIM stores a time zone verbatim, so a directory zone
- * counts only when Postgres knows it; otherwise the Slack zone stands.
+ * Slack identity by {@link personJoins}. Every source validates a time zone as it writes it, so
+ * a directory zone is read as stored; without one the Slack zone stands.
  */
 const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
   p.department, p.location, p.start_date::text AS "startDate",
-  coalesce(
-    (SELECT tz.name FROM pg_timezone_names tz WHERE tz.name = p.timezone LIMIT 1), slack.timezone
-  ) AS timezone,
+  coalesce(p.timezone, slack.timezone) AS timezone,
   slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
   p.source AS "directorySource",
   p.manager_id AS "managerMemberId", to_jsonb(manager) AS manager,
@@ -312,37 +310,18 @@ export type DirectoryIdentity = Pick<
   | 'slackTeamId'
 >
 
-/** A name as the directory matches it: trimmed and lowercased, as `lower(btrim(name))` in SQL. */
-export function foldDirectoryName(name: string): string {
-  return name.trim().toLowerCase()
-}
-
-/** Each key held by exactly one person, mapped to that person. */
-function onlyHolders(
-  entries: [string, DirectoryIdentity & { foldedEmail: string; foldedName: string }][]
-): Map<string, DirectoryIdentity> {
-  const holders = new Map<string, DirectoryIdentity | null>()
-  for (const [key, { foldedEmail: _email, foldedName: _name, ...person }] of entries)
-    holders.set(
-      key,
-      !holders.has(key) || holders.get(key)?.memberId === person.memberId ? person : null
-    )
-  return new Map([...holders].flatMap(([key, person]) => (person ? [[key, person] as const] : [])))
-}
-
 /**
- * The directory people behind contributor identities: by folded email, by a folded name only one
- * person holds, and the email behind each Slack user ID. Each list is matched in one query.
+ * The directory people behind verified contributor identities: by folded email, held by exactly
+ * one person, and the email behind each Slack user ID of the organization's own workspaces.
+ * Names never resolve: they are free text anyone can set.
  */
 export async function resolveDirectoryIdentities(
   organizationId: string,
   {
     emails = [],
-    names = [],
     slackUserIds = [],
   }: {
     emails?: readonly string[] | undefined
-    names?: readonly string[] | undefined
     slackUserIds?: readonly string[] | undefined
   }
 ) {
@@ -357,7 +336,7 @@ export async function resolveDirectoryIdentities(
           )
         )
     : []
-  /** A Slack ID two workspaces give different people resolves to no one; names stay the fallback. */
+  /** A Slack ID two workspaces give different people resolves to no one. */
   const slackEmails = new Map<string, string>()
   const conflicting = new Set<string>()
   for (const row of slackRows) {
@@ -368,25 +347,26 @@ export async function resolveDirectoryIdentities(
   }
   for (const slackUserId of conflicting) slackEmails.delete(slackUserId)
   const wantedEmails = [...new Set([...emails, ...slackEmails.values()].map(normalizeEmail))]
-  const wantedNames = [...new Set(names.map(foldDirectoryName))]
-  const rows =
-    wantedEmails.length || wantedNames.length
-      ? await db.execute<DirectoryIdentity & { foldedEmail: string; foldedName: string }>(sql`
-          WITH ${identityRelations(organizationId)}, ${profileRelations()}
-          SELECT p.id AS "memberId", p.name, p.email, p.title, p.department, p.location,
-            slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
-            ${foldedEmail(sql`p.email`)} AS "foldedEmail", lower(btrim(p.name)) AS "foldedName"
-          FROM people p ${slackJoin(organizationId)}
-          WHERE ${or(
-            wantedEmails.length ? inArray(foldedEmail(sql`p.email`), wantedEmails) : undefined,
-            wantedNames.length ? inArray(sql`lower(btrim(p.name))`, wantedNames) : undefined
-          )}
-        `)
-      : []
-  // An email or name two people share names neither of them.
-  const byEmail = onlyHolders(rows.map((row) => [row.foldedEmail, row]))
-  const byName = onlyHolders(rows.map((row) => [row.foldedName, row]))
-  return { byEmail, byName, slackEmails }
+  const rows = wantedEmails.length
+    ? await db.execute<DirectoryIdentity & { foldedEmail: string }>(sql`
+        WITH ${identityRelations(organizationId)}, ${profileRelations()}
+        SELECT p.id AS "memberId", p.name, p.email, p.title, p.department, p.location,
+          slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
+          ${foldedEmail(sql`p.email`)} AS "foldedEmail"
+        FROM people p ${slackJoin(organizationId)}
+        WHERE ${inArray(foldedEmail(sql`p.email`), wantedEmails)}
+      `)
+    : []
+  /** An email two people share names neither of them. */
+  const holders = new Map<string, DirectoryIdentity | null>()
+  for (const { foldedEmail: email, ...person } of rows)
+    holders.set(
+      email,
+      !holders.has(email) || holders.get(email)?.memberId === person.memberId ? person : null
+    )
+  const byEmail = new Map<string, DirectoryIdentity>()
+  for (const [email, person] of holders) if (person) byEmail.set(email, person)
+  return { byEmail, slackEmails }
 }
 
 export async function getPerson(
