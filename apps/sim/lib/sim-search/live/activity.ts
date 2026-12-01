@@ -68,6 +68,7 @@ const SNIPPET_CHARACTERS = 300
 /** Raw items each provider listing reads per page; at least a page's worth of entries. */
 const MIN_STREAM_ITEMS = 20
 
+/** One activity page request: the caller's organization, the window and the page to read. */
 export interface ListMyActivityInput {
   organizationId: string
   startDate?: string
@@ -79,6 +80,7 @@ export interface ListMyActivityInput {
   resultSecretRegistry?: ResolvedSecretTraceRegistry
 }
 
+/** Whether `list_my_activity` is rolled out to this organization (the `my-activity` flag). */
 export function isMyActivityEnabled(organizationId: string): Promise<boolean> {
   return isFeatureEnabled('my-activity', { orgId: organizationId })
 }
