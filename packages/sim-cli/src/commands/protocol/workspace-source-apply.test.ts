@@ -2365,6 +2365,42 @@ describe('workspaces source apply', () => {
       })
     })
 
+    it('writes nothing and runs nothing with --yes when deployments/ refuses the apply (a renamed folder its file still names)', async () => {
+      const renamedInUse = {
+        code: 'E_WORKFLOW_RENAMED_IN_USE',
+        severity: 'error',
+        message:
+          'deployments/ingest names workflow "ingest", whose folder this apply renames to workflows/evening.',
+        kind: 'deployment',
+        key: 'ingest',
+        file: 'deployments/ingest.ts',
+      }
+      request.mockImplementation(
+        async (path: string, options: { query?: { dry?: string }; body?: { files?: object } }) => {
+          if (path === '/api/v2/workflows/wf_1/deployment') return deploymentStatus(1)
+          const withDeployments = Object.keys(options.body?.files ?? {}).some((file) =>
+            file.startsWith('deployments/')
+          )
+          if (options.query?.dry && withDeployments) {
+            return answer({ dry: true, refuses: true, diagnostics: [renamedInUse] })
+          }
+          return answer({
+            plan: [{ kind: 'workflow', key: 'ingest', action: 'update' }],
+            applied: [{ kind: 'workflow', key: 'ingest', action: 'update' }],
+            base: { ...BASE, resources: { 'workflow:ingest': { id: 'wf_1' } } },
+          })
+        }
+      )
+
+      await apply('--yes', '--run', 'ingest={}')
+
+      expect(applies()).toHaveLength(0)
+      expect(contextMockFns.mockRequestRaw).not.toHaveBeenCalled()
+      expect(process.exitCode).toBe(1)
+      const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+      expect(printed.diagnostics).toMatchObject([{ code: 'E_WORKFLOW_RENAMED_IN_USE' }])
+    })
+
     it('applies nothing of deployments/ when a run fails, exits 1 at its block, and keeps the applied draft', async () => {
       write(
         'workflows/ingest/.sim/lock.json',

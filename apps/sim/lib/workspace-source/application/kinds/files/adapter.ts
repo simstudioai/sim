@@ -290,7 +290,7 @@ function planFile(
         key,
         existing.state.unmanaged.code,
         `${fileBlobPath(key)} on the server is never written by source: ${existing.state.unmanaged.reason}.`,
-        { hint: 'Remove it from files/ and change it in the Files tab.', file: fileBlobPath(key) }
+        { hint: 'Remove it from files/ and change it in the Files tab.' }
       )
     )
     return { ...change, storedId: existing.id }
@@ -321,7 +321,6 @@ function planFile(
     change.diagnostics.push(
       kindFinding('file', key, 'E_FILE_PATH', `${fileBlobPath(key)} ${WORKFLOW_TEST_REASON}.`, {
         hint: 'Workflow tests are managed apart from files/; move this file to another folder.',
-        file: fileBlobPath(key),
       })
     )
     return change
@@ -334,10 +333,7 @@ function planFile(
         key,
         'E_FILE_NAME',
         `${fileBlobPath(key)} cannot be created under this name: ${renamed}.`,
-        {
-          hint: 'Rename it locally to the name the server would store.',
-          file: fileBlobPath(key),
-        }
+        { hint: 'Rename it locally to the name the server would store.' }
       )
     )
   }
@@ -396,7 +392,6 @@ function refuseCollisions(
     creates.get(key)?.diagnostics.push(
       kindFinding('file', key, 'E_FILE_PATH_COLLISION', `${conflict} on the server.`, {
         hint: 'Use the server’s spelling, or delete the server’s file in this apply (--allow-delete).',
-        file: fileBlobPath(key),
       })
     )
   }

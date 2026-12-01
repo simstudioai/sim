@@ -1581,6 +1581,39 @@ export default workflow('Caller', {}, () => {
       }
     )
 
+    check(
+      'renames a folder and its deployment file in the two writes --run sends, keeping the deployment',
+      async () => {
+        const { workspaceId, id, files, base } = await deployedWorkspace()
+        const before = await deployState(id)
+        const renamed = moved(files, 'nightly', 'evening')
+        delete renamed[DEPLOYMENT]
+
+        const first = await apply(workspaceId, asUnchanged(renamed, workspaceId), {
+          base,
+          kinds: ['workflow'],
+        })
+        expect(first.failed).toBeUndefined()
+        const sent: Files = {
+          ...asUnchanged({ ...renamed, ...first.files }, workspaceId),
+          'deployments/evening.ts': files[DEPLOYMENT],
+        }
+        const second = await apply(workspaceId, sent, { base: first.base })
+
+        expect(second.failed).toBeUndefined()
+        expect(codes(second.diagnostics)).toEqual([])
+        expect(actions(second.plan.filter((change) => change.action !== 'noop'))).toEqual([])
+        const after = await deployState(id)
+        expect([after.isDeployed, after.versions, after.schedules]).toEqual([
+          true,
+          before.versions,
+          before.schedules,
+        ])
+        expect(second.base.resources['deployment:evening']?.id).toBe(id)
+        expect(second.base.resources['deployment:nightly']).toBeUndefined()
+      }
+    )
+
     /** Declares a secret the workspace has no value for, so a workflow reading it is held back. */
     const MISSING_SECRET = {
       'secrets.ts': `// @sim-sdk 1
@@ -1640,10 +1673,41 @@ export default defineSecrets({
       expect(
         refused.diagnostics
           .filter((finding) => finding.code === 'E_WORKFLOW_RENAMED_IN_USE')
-          .map((finding) => finding.file)
-      ).toEqual([CALLER])
+          .map((finding) => [finding.file, finding.line])
+      ).toEqual([
+        [
+          CALLER,
+          caller.split('\n').findIndex((line) => line.includes("childWorkflow('nightly')")) + 1,
+        ],
+      ])
       expect(Object.keys((await getAll(workspaceId, ['workflow'])).files)).toContain(WORKFLOW)
     })
+
+    check(
+      'moves the deployment base entry with a written folder rename when its deployment write fails',
+      async () => {
+        const { workspaceId, id, files, base } = await deployedWorkspace()
+        const renamed = moved(files, 'nightly', 'evening')
+        delete renamed[DEPLOYMENT]
+        const sent: Files = {
+          ...asUnchanged(renamed, workspaceId),
+          'deployments/evening.ts': answerChat('moved-folder-chat'),
+        }
+        const stopped = vi
+          .spyOn(replaceWorkflowChatDeployment, 'execute')
+          .mockRejectedValueOnce(new Error('process stopped'))
+        try {
+          const result = await apply(workspaceId, sent, { base })
+
+          expect(result.failed?.key).toBe('evening')
+          expect(result.base.resources['workflow:evening']?.id).toBe(id)
+          expect(result.base.resources['deployment:evening']?.id).toBe(id)
+          expect(result.base.resources['deployment:nightly']).toBeUndefined()
+        } finally {
+          stopped.mockRestore()
+        }
+      }
+    )
 
     check(
       'keeps the deployment under the old key when the renamed folder is held back',

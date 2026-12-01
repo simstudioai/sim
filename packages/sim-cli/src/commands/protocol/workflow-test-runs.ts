@@ -18,8 +18,11 @@ export interface RunRequest {
   input?: string
 }
 
-/** A `--run` test as a write's result shows it: the trigger it named, then the run. */
-export type NamedTestRun = TestRun & { trigger?: string }
+/**
+ * A `--run` test as a write's result shows it: the trigger it named, then the run, and
+ * `rateLimited` when it was still rate limited after the client's resends, so it never started.
+ */
+export type NamedTestRun = TestRun & { trigger?: string; rateLimited?: true }
 
 /**
  * A run's `--run` value as a command writes it, from its `raw` and the trigger it names: a
@@ -202,18 +205,22 @@ export async function runTests(
       args.workspaceId,
       entryId
     )
-    const named = request.trigger === undefined ? {} : { trigger: request.trigger }
+    const run: NamedTestRun = {
+      ...(request.trigger === undefined ? {} : { trigger: request.trigger }),
+      ...test.run,
+      ...(test.rateLimited ? { rateLimited: true as const } : {}),
+    }
     const refusal = test.refused
       ? triggerRefusal(request, String(test.run.error), blocks, entryId, flag)
       : undefined
     const outcome: RunOutcome = refusal
       ? {
           ...test,
-          run: { ...named, ...test.run, error: refusal.failure },
+          run: { ...run, error: refusal.failure },
           failure: `the server refused it before it started: ${refusal.failure}`,
           next: refusal.next,
         }
-      : { ...test, run: { ...named, ...test.run }, next: flag(request) }
+      : { ...test, run, next: flag(request) }
     outcomes.push(outcome)
     args.onRun?.(outcome.run)
   }

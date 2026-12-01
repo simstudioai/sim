@@ -26,6 +26,12 @@ interface WriteAnswer {
 /** One source write as {@link runSourceWrite} drives it. */
 export interface SourceWriteFlow<D extends WriteAnswer> {
   mode: WriteMode
+  /**
+   * Whether a `write` previews too and stops when the preview refuses: a write that sends part of
+   * what it previews (the first write of `--run`, without deployments/), so the checks of the
+   * rest still refuse it. A preview that refuses nothing is not shown.
+   */
+  previewWrite?: boolean
   /** The dry run that previews the write, and is the whole of a `--dry`. */
   preview(): Promise<D>
   /** Prints a preview: its findings (and a workspace's plan). */
@@ -62,27 +68,32 @@ export interface SourceWriteFlow<D extends WriteAnswer> {
 }
 
 /**
- * Runs `flow`: in every mode but `write`, previews it and prints the preview, exiting with the
- * refusal's status on errors; a `dry` or a refused preview is reported there, a `plan` stops
- * with {@link stopAtPlan}, and `ask` asks. Then sends the write and saves its answer with Ctrl-C
- * held ({@link deferInterrupts}), so an interrupt never strands a stored write the directory did
- * not record. Returns the committed answer for the caller to finish and report, or `null` when
- * the flow ended at the preview, already reported.
+ * Runs `flow`: in every mode but `write` (and in a `write` that {@link SourceWriteFlow.previewWrite}),
+ * previews it and prints the preview, exiting with the refusal's status on errors; a `dry` or a
+ * refused preview is reported there, a `plan` stops with {@link stopAtPlan}, and `ask` asks. Then
+ * sends the write and saves its answer with Ctrl-C held ({@link deferInterrupts}), so an interrupt
+ * never strands a stored write the directory did not record. Returns the committed answer for the
+ * caller to finish and report, or `null` when the flow ended at the preview, already reported.
  */
 export async function runSourceWrite<D extends WriteAnswer>(
   flow: SourceWriteFlow<D>
 ): Promise<D | null> {
   let preview: D | null = null
-  if (flow.mode !== 'write') {
+  if (flow.mode !== 'write' || flow.previewWrite) {
     preview = await flow.preview()
-    flow.show(preview)
-    if (preview.diagnostics.some((finding) => finding.severity === 'error')) {
-      setSoftExitCode(flow.previewExitCode?.(preview) ?? refusedExitCode(preview.diagnostics))
+    const refused = flow.refuses(preview)
+    if (flow.mode !== 'write' || refused) {
+      flow.show(preview)
+      if (preview.diagnostics.some((finding) => finding.severity === 'error')) {
+        setSoftExitCode(flow.previewExitCode?.(preview) ?? refusedExitCode(preview.diagnostics))
+      }
     }
-    if (flow.mode === 'dry' || flow.refuses(preview)) {
+    if (flow.mode === 'dry' || refused) {
       flow.report(preview)
       return null
     }
+  }
+  if (preview && flow.mode !== 'write') {
     flow.explain?.(preview)
     if (flow.mode === 'plan') {
       stopAtPlan()

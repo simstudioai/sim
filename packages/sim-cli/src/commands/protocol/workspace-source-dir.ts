@@ -431,7 +431,7 @@ function declarationFinding(
     severity,
     message,
     ...(hint ? { hint } : {}),
-    file: span?.file ?? `${KIND_DIRS.table}/${key}${DECLARATION_EXTENSION}`,
+    file: span?.file ?? KIND_LAYOUTS.table.declarationPath(key),
     line: span?.line ?? 1,
     column: span?.column ?? 1,
   }
@@ -463,7 +463,7 @@ function tableRowFindings(key: string, decl: TableDecl, text: string | undefined
       code: 'E_TABLE_ROWS',
       severity: 'error',
       message: `Line ${parsed.lines[row] ?? 1} does not fit the declared columns: ${errors.join('; ')}.`,
-      hint: `Write a value each column of ${KIND_DIRS.table}/${key}${DECLARATION_EXTENSION} holds (a select cell names one of its options), fill every required column, and keep unique values unique.`,
+      hint: `Write a value each column of ${KIND_LAYOUTS.table.declarationPath(key)} holds (a select cell names one of its options), fill every required column, and keep unique values unique.`,
       file,
       line: parsed.lines[row] ?? 1,
       column: 1,
