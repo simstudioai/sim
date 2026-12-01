@@ -287,18 +287,3 @@ export function readActivityCursor(
     return undefined
   }
 }
-
-/**
- * How many accounts a cursor continues, for charging a page before it is read. The cursor is not
- * verified here; a forged one is refused when the page reads it.
- */
-export function activityCursorAccountCount(value: string): number | undefined {
-  try {
-    const parsed = cursorSchema
-      .pick({ accounts: true })
-      .safeParse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')))
-    return parsed.success ? Object.keys(parsed.data.accounts).length : undefined
-  } catch {
-    return undefined
-  }
-}

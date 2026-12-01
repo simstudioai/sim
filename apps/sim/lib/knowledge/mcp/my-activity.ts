@@ -8,43 +8,13 @@ import {
   type KnowledgeMcpToolRunner,
   projectResult,
 } from '@/lib/knowledge/mcp/tool-runner'
-import { listMyActivity, MAX_ACTIVITY_ACCOUNTS } from '@/lib/sim-search/live/activity'
-import { activityCursorAccountCount } from '@/lib/sim-search/live/activity-page'
-import { listLiveSearchAccounts } from '@/lib/sim-search/live/application'
-import { supportsActivity } from '@/lib/sim-search/live/providers'
+import { listMyActivity } from '@/lib/sim-search/live/activity'
 
 interface ListMyActivityToolContext {
   execute: KnowledgeMcpToolRunner
   principal: Principal
   organizationId: string
   request: NextRequest
-}
-
-/**
- * What one call costs against the rate limit: one operation per account it reads, since each is
- * a separate provider listing. A lookup that fails charges one, as a call reading nothing would.
- */
-async function activityCost(
-  principal: Principal,
-  organizationId: string,
-  source: string | undefined,
-  cursor: string | undefined
-): Promise<number> {
-  /** A continuation reads only the accounts its cursor still names. */
-  const continued = cursor ? activityCursorAccountCount(cursor) : undefined
-  if (continued !== undefined) return Math.min(MAX_ACTIVITY_ACCOUNTS, Math.max(1, continued))
-  try {
-    const { accounts } = await listLiveSearchAccounts.execute({
-      principal,
-      input: { organizationId },
-    })
-    const read = accounts.filter(
-      (account) => supportsActivity(account.provider) && (!source || account.provider === source)
-    ).length
-    return Math.min(MAX_ACTIVITY_ACCOUNTS, Math.max(1, read))
-  } catch {
-    return 1
-  }
 }
 
 /**
@@ -64,29 +34,31 @@ export function registerListMyActivityTool(
       inputSchema: listMyActivityMcpSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
-    async (input: unknown, extra: { signal: AbortSignal }) => {
-      const requested = listMyActivityMcpSchema.safeParse(input)
-      const cost = await activityCost(
-        principal,
-        organizationId,
-        requested.data?.source,
-        requested.data?.cursor
-      )
-      return execute(
+    async (input: unknown, extra: { signal: AbortSignal }) =>
+      execute(
         'list_my_activity',
         knowledgeOperations.listActivity,
         extra.signal,
-        async (registry, signal) => {
+        async (registry, signal, charge) => {
           const parsed = listMyActivityMcpSchema.parse(input)
           const result = await listMyActivity.execute({
             principal,
             input: { ...parsed, organizationId, resultSecretRegistry: registry, signal },
             request,
           })
+          /**
+           * Each account read is a separate provider listing, so beyond the one operation the call
+           * was admitted with, it is charged one per further account this page read.
+           */
+          const accountsRead = result.sources.filter(
+            ({ accountId, status, reason }) =>
+              accountId &&
+              status !== 'unsupported' &&
+              !(status === 'failed' && reason === 'unavailable')
+          ).length
+          await charge(accountsRead - 1)
           return projectResult(result, registry)
-        },
-        cost
+        }
       )
-    }
   )
 }

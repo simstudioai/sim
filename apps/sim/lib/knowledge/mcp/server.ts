@@ -81,7 +81,9 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
             : `API rate limit exceeded. Retry in ${Math.ceil(retryAfter / 1000)} seconds.`
         )
       }
-      const result = await run(new ResolvedSecretTraceRegistry(), signal)
+      const result = await run(new ResolvedSecretTraceRegistry(), signal, async (more) => {
+        if (more > 0) await v2RateLimits.publicApi.enforce(request, auth, operation, more)
+      })
       outcome = signal.aborted ? 'cancelled' : result.isError ? 'error' : 'success'
       resultChars = resultCharacters(result)
       return result

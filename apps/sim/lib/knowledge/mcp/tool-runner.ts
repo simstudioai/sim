@@ -22,7 +22,15 @@ export type KnowledgeMcpToolRunner = (
   toolName: SearchMcpActivityInput['toolName'],
   operation: ApplicationOperation,
   toolSignal: AbortSignal,
-  run: (registry: ResolvedSecretTraceRegistry, signal: AbortSignal) => Promise<CallToolResult>,
+  run: (
+    registry: ResolvedSecretTraceRegistry,
+    signal: AbortSignal,
+    /**
+     * Charges further operations once the call knows what it read, for a call whose size is not
+     * known before it runs. The call was already admitted, so this only spends the budget.
+     */
+    charge: (cost: number) => Promise<void>
+  ) => Promise<CallToolResult>,
   /** Operations the call performs for the rate limit, such as each document a batched read reads. */
   cost?: number
 ) => Promise<CallToolResult>

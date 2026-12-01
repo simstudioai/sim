@@ -58,7 +58,7 @@ const logger = createLogger('LiveActivity')
 const DAY_MS = 86_400_000
 const DEFAULT_WINDOW_DAYS = 7
 /** Accounts one call reads, as one search does. */
-export const MAX_ACTIVITY_ACCOUNTS = 20
+const MAX_ACTIVITY_ACCOUNTS = 20
 /** Accounts resolving their credential and opening their session at once, as for search. */
 const ACCOUNT_OPEN_CONCURRENCY = 6
 /** Milliseconds a whole call may take, and one account once it gets a slot, as for search. */
