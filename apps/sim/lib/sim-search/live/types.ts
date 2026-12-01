@@ -195,6 +195,11 @@ export interface NativeActivityInput {
    * is earlier never picks an older moment of the same item.
    */
   windowEnd: string
+  /**
+   * Keys (`activityEntryKey`) of the entries at exactly `end` that an earlier page returned;
+   * the merge drops them, so a provider may pass over them before doing work for them.
+   */
+  seen?: readonly string[]
   /** Raw provider items one stream reads per call. */
   limit: number
   scopes: readonly string[]

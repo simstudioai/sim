@@ -3,6 +3,8 @@ import { hmacSha256Hex } from '@sim/security/hmac'
 import { canonicalJson } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
+import { fingerprint } from '@/lib/api/cursor-binding'
+import type { NativeActivityEvent } from '@/lib/sim-search/live/types'
 
 /** People named on one activity entry, besides the person whose activity it is. */
 const MAX_ACTIVITY_COLLABORATORS = 10
@@ -20,6 +22,20 @@ export function collaboratorNames(names: readonly string[]): string[] {
     0,
     MAX_ACTIVITY_COLLABORATORS
   )
+}
+
+/**
+ * The seen-key of an entry: short and opaque, since a cursor carries it. Providers compute it too,
+ * to pass over the entries at a bound an earlier page returned before spending work on them.
+ */
+export function activityEntryKey(event: NativeActivityEvent): string {
+  return fingerprint(
+    JSON.stringify([
+      event.action,
+      event.document.container,
+      event.document.dedupeKey ?? event.document.id,
+    ])
+  ).slice(0, 16)
 }
 
 /** The earliest of the valid instants, as ISO, or undefined when none parses. */

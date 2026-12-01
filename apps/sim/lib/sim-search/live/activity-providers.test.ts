@@ -2,6 +2,11 @@
  * @vitest-environment node
  */
 import { describe, expect, it, vi } from 'vitest'
+import {
+  type ActivityBound,
+  activityEntryKey,
+  mergeActivityPage,
+} from '@/lib/sim-search/live/activity-page'
 import { atlassianActivity } from '@/lib/sim-search/live/atlassian'
 import { githubActivity } from '@/lib/sim-search/live/github'
 import { gitLabActivity, gitLabMemberActivity } from '@/lib/sim-search/live/gitlab-activity'
@@ -689,7 +694,7 @@ describe('GitLab activity', () => {
     ).toEqual([
       ['merge_requests', '3', 'created', 'https://git.example.com/team/p42/-/merge_requests/3'],
       ['merge_requests', '3', 'commented', 'https://git.example.com/team/p42/-/merge_requests/3'],
-      ['merge_requests', '3', 'involved', 'https://git.example.com/team/p42/-/merge_requests/3'],
+      ['merge_requests', '3', 'edited', 'https://git.example.com/team/p42/-/merge_requests/3'],
       [
         'commits',
         'a'.repeat(40),
@@ -701,11 +706,115 @@ describe('GitLab activity', () => {
     expect(stream?.more).toBe(false)
   })
 
-  it('reads past events newer than the bound and reports where it stopped when it reaches none', async () => {
-    const newer = Array.from({ length: 20 }, (_, index) =>
+  /**
+   * A GitLab events listing as the API serves it: newest first, `after` and `before` whole days
+   * (exclusive), `per_page` rows of page `page`.
+   */
+  const eventsApi = (rows: Record<string, unknown>[]) => {
+    const requests: string[] = []
+    const api = client((path, options) => {
+      requests.push(path)
+      if (path === '/api/v4/user') return { id: 7 }
+      const project = /^\/api\/v4\/projects\/(\d+)$/.exec(path)?.[1]
+      if (project) return { web_url: `https://git.example.com/team/p${project}` }
+      if (path !== '/api/v4/users/7/events') return undefined
+      const query = options?.query ?? {}
+      const after = Date.parse(`${query.after}T00:00:00Z`) + 86_400_000
+      const before = Date.parse(`${query.before}T00:00:00Z`)
+      const size = Number(query.per_page)
+      return rows
+        .filter((row) => {
+          const time = Date.parse(String(row.created_at))
+          return time >= after && time < before
+        })
+        .slice((Number(query.page) - 1) * size, Number(query.page) * size)
+    })
+    return { api, requests }
+  }
+
+  /** Follows the listing's continuation for one GitLab account, as `list_my_activity` does. */
+  const pageAll = async (api: NativeClient, limit: number, topK: number, maxPages = 30) => {
+    let bound: ActivityBound | undefined = { end: WINDOW.end, seen: [] }
+    const returned: string[] = []
+    const stopped: string[] = []
+    for (let page = 0; bound && page < maxPages; page++) {
+      const current: ActivityBound = bound
+      const read = await gitLabMemberActivity(api, {
+        ...WINDOW,
+        end: current.end,
+        seen: current.seen,
+        limit,
+      })
+      const result = mergeActivityPage(
+        [
+          {
+            accountId: 'gitlab',
+            bound: current,
+            read: true,
+            streams: read.streams.map((stream) => ({
+              more: stream.more,
+              scannedTo: stream.scannedTo,
+              entries: stream.events.map((entry) => ({
+                at: entry.at,
+                key: activityEntryKey(entry),
+                id: `${entry.document.container}:${entry.document.id}`,
+              })),
+            })),
+          },
+        ],
+        { start: WINDOW.start },
+        topK
+      )
+      returned.push(...result.entries.map((entry) => entry.id))
+      stopped.push(...result.stopped.map(({ reason }) => reason))
+      bound = result.next?.gitlab
+    }
+    return { returned, stopped }
+  }
+
+  it('pages through a busy day to the end, returning every event exactly once', async () => {
+    /** More events on one day than a GitLab page holds, two to a second so pages split an instant. */
+    const rows = Array.from({ length: 150 }, (_, index) =>
       event(
-        100 - index,
-        `2026-11-08T0${Math.floor(index / 10)}:00:${String(index % 10).padStart(2, '0')}Z`,
+        1000 - index,
+        new Date(Date.parse('2026-11-05T20:00:00Z') - Math.floor(index / 2) * 1000).toISOString(),
+        42,
+        {
+          action_name: 'opened',
+          target_type: 'Issue',
+          target_iid: index + 1,
+        }
+      )
+    )
+    const { api, requests } = eventsApi(rows)
+    const { returned, stopped } = await pageAll(api, 15, 10, 40)
+    expect(stopped).toEqual([])
+    expect(returned).toHaveLength(150)
+    expect(new Set(returned)).toEqual(new Set(rows.map((_, index) => `42:${index + 1}`)))
+    expect(requests.filter((path) => path === '/api/v4/projects/42').length).toBeLessThanOrEqual(
+      requests.filter((path) => path === '/api/v4/user').length
+    )
+  })
+
+  it('passes over events at the bound an earlier page returned before looking up their projects', async () => {
+    /** Six events at one instant in six projects: one more project than a call looks up. */
+    const rows = [42, 43, 44, 45, 46, 47].map((project, index) =>
+      event(100 - index, '2026-11-05T20:00:00Z', project, {
+        action_name: 'opened',
+        target_type: 'Issue',
+        target_iid: index + 1,
+      })
+    )
+    const { returned, stopped } = await pageAll(eventsApi(rows).api, 5, 5)
+    expect(stopped).toEqual([])
+    expect(returned).toHaveLength(6)
+  })
+
+  it('reports where it stopped past the bound when every page it may read is newer', async () => {
+    const rows = Array.from({ length: 900 }, (_, index) =>
+      event(
+        5000 - index,
+        new Date(Date.parse('2026-11-07T23:00:00Z') - index * 1000).toISOString(),
         42,
         {
           action_name: 'updated',
@@ -714,18 +823,12 @@ describe('GitLab activity', () => {
         }
       )
     )
-    const api = gitlab([newer.slice(0, 15), newer.slice(15, 20)])
-    const [stream] = (
-      await gitLabMemberActivity(api, { ...WINDOW, end: '2026-11-07T23:59:59.000Z', limit: 15 })
-    ).streams
+    const { api } = eventsApi(rows)
+    const end = '2026-11-07T00:00:00.000Z'
+    const [stream] = (await gitLabMemberActivity(api, { ...WINDOW, end, limit: 15 })).streams
     expect(stream?.events).toEqual([])
-    expect(stream?.more).toBe(false)
-    const full = gitlab([newer.slice(0, 15), newer.slice(0, 15), newer.slice(0, 15)])
-    const [capped] = (
-      await gitLabMemberActivity(full, { ...WINDOW, end: '2026-11-07T23:59:59.000Z', limit: 15 })
-    ).streams
-    expect(capped?.more).toBe(true)
-    expect(Date.parse(capped?.scannedTo ?? '')).toBeGreaterThan(Date.parse('2026-11-07T23:59:59Z'))
+    expect(stream?.more).toBe(true)
+    expect(Date.parse(stream?.scannedTo ?? '')).toBeGreaterThan(Date.parse(end))
   })
 
   it('stops at an event whose project it cannot look up yet, so the next page resumes there', async () => {
