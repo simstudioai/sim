@@ -295,10 +295,10 @@ export const LIVE_SEARCH_PROVIDERS = {
   },
   gitlab: {
     involving:
-      'issues and merge requests they authored or are assigned to, merge requests they review, and commits they authored within a project; code and wiki are skipped',
+      'issues and merge requests they authored or are assigned to and merge requests they review, plus, with kind commits, commits they authored within a project; code and wiki are skipped',
     guide: {
       syntax:
-        'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches issues, merge requests and code. Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
+        'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches every type the source serves except commits (issues, merge requests, code, and wiki where configured). Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
       scope:
         'accountId targets one configured source and project narrows it to one project. kind commits searches commit messages; dates filter commits by commit date, newest first, within a project.',
       example: 'connection timeout',

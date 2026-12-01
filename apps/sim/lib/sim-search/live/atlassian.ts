@@ -748,6 +748,11 @@ async function confluencePageStream(
   input: NativeActivityInput,
   accountId: string
 ): Promise<ActivityListing> {
+  if (!accountId)
+    return {
+      stream: { events: [], more: false },
+      note: 'Confluence did not return your account, so pages you created or edited were not read.',
+    }
   const cloudId = string(site.id)
   const { rows, capped } = await confluenceSearch(
     client,
@@ -770,7 +775,7 @@ async function confluencePageStream(
   /** Pages whose last edit is the member's own, in the window, need no history read. */
   const candidates = rows.flatMap((row) => {
     const document = page(row, cloudId, siteOrigin(site))
-    if (!document || !accountId) return []
+    if (!document) return []
     const content = object(row.content)
     const version = object(content.version)
     const last = Date.parse(string(version.when))
@@ -877,13 +882,19 @@ async function confluenceCommentStream(
       },
     ]
   })
+  /** The search runs newest comment first, so a capped read continues from its oldest comment. */
   return {
-    stream: { events: newestWithin(events, input), more: false },
-    ...(capped
-      ? {
-          note: 'You wrote more Confluence comments in this window than one call reads. Narrow the dates.',
-        }
-      : {}),
+    stream: {
+      events: newestWithin(events, input),
+      more: capped,
+      ...(capped
+        ? {
+            scannedTo: oldestInstant(
+              rows.map((row) => string(object(object(row.content).history).createdDate))
+            ),
+          }
+        : {}),
+    },
   }
 }
 

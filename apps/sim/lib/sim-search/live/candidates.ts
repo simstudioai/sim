@@ -75,6 +75,12 @@ export async function verifyCandidates(
   return {
     permitted: candidates.filter((_, index) => outcomes[index] === 'permitted'),
     unverified: outcomes.some((outcome) => outcome === 'unverified' || outcome === 'rate_limited'),
+    /** Candidates whose check could not finish, neither permitted nor denied. */
+    unresolved: new Set(
+      candidates.filter(
+        (_, index) => outcomes[index] === 'unverified' || outcomes[index] === 'rate_limited'
+      )
+    ),
     rateLimited: outcomes.includes('rate_limited'),
   }
 }

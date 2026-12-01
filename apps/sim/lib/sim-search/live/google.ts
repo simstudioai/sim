@@ -205,23 +205,26 @@ export async function driveActivity(
       },
     ]
   })
+  /** The listing runs newest edit first, so a read that stopped in the window continues from its oldest edit. */
+  const capped = !reachedStart && pagesInWindow > 0
   return {
     streams: [
       {
         events,
-        more: false,
+        more: capped,
+        ...(capped
+          ? { scannedTo: oldestInstant(files.map((row) => string(row.modifiedByMeTime))) }
+          : {}),
       },
     ],
-    ...(reachedStart && !incomplete
-      ? {}
-      : {
+    ...(incomplete || (!reachedStart && !pagesInWindow)
+      ? {
           partial: true,
           message: incomplete
             ? 'Drive could not search every drive you can reach, so some files may be missing.'
-            : pagesInWindow
-              ? 'You edited more Drive files in this window than one call reads. Narrow the dates.'
-              : 'You edited too many Drive files after this window for one call to reach it. Move the window’s end later or narrow the dates.',
-        }),
+            : 'You edited too many Drive files after this window for one call to reach it. Move the window’s end later or narrow the dates.',
+        }
+      : {}),
   }
 }
 

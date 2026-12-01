@@ -382,7 +382,6 @@ function streamPreviewReads(
   }
 }
 
-/** Keeps the first of candidates a provider marked as the same item, such as a shared meeting. */
 /** Whether a contributor is the provider user the member's own connection signs in as; logins ignore case. */
 function isConnectedUser(providerUserId: string | undefined, selfUserId: string | undefined) {
   return Boolean(
@@ -390,6 +389,7 @@ function isConnectedUser(providerUserId: string | undefined, selfUserId: string 
   )
 }
 
+/** Keeps the first of candidates a provider marked as the same item, such as a shared meeting. */
 function firstOfEachDocument(candidates: LiveCandidate[]): LiveCandidate[] {
   const seen = new Set<string>()
   return candidates.filter(({ document }) => {
@@ -413,7 +413,6 @@ function lacksFilterDate(
   )
 }
 
-/** One native query paired with its index in the request, or neither for a plain-query search. */
 /** HTTP statuses with which providers refuse a page cursor they did not issue or no longer honor. */
 const CURSOR_REFUSAL_STATUSES = new Set([400, 404, 410, 422])
 
@@ -421,6 +420,7 @@ const CURSOR_REFUSAL_STATUSES = new Set([400, 404, 410, 422])
 const LIVE_CURSOR_REFUSED_MESSAGE =
   'The provider rejected this cursor; it is invalid or has expired. Run the query again without the cursor to start from the first page.'
 
+/** One native query paired with its index in the request, or neither for a plain-query search. */
 interface NativeTarget {
   native?: NativeSearchQuery
   queryIndex?: number

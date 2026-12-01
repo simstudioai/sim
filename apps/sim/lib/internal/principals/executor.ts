@@ -50,7 +50,10 @@ export async function createExecutorPrincipalFromDelegationOrigin(
   expiresAt?: Date,
   compatibilityActorUserId?: string
 ) {
-  if (!origin.workflowId.trim()) throw new Error('Authentication required')
+  // A workspace chat outside any workflow reaches here with no workflowId despite the type.
+  if (typeof origin.workflowId !== 'string' || !origin.workflowId.trim()) {
+    throw new ExecutorDelegationOriginRequiredError()
+  }
   const subjectUserId = resolveExecutorOriginSubject(origin)
   const issuedAt = new Date()
   return bindInternalExecutorDelegation(

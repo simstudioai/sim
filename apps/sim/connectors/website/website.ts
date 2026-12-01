@@ -491,6 +491,12 @@ export const websiteConnector: ConnectorConfig = {
       } catch (error) {
         // A site whose sitemaps are all missing or invalid is crawled instead, as one without any.
         if (mode === 'sitemap' || !(error instanceof SitemapUnavailableError)) throw error
+        /**
+         * The sitemap the site declares may list pages no link reaches, so a page missing from
+         * the crawl is no evidence it was deleted.
+         */
+        if (syncContext) syncContext.reconciliationUnsafe = true
+        logger.warn('Website sitemap unavailable, crawling instead', { error: error.message })
         return crawlListing(session, sourceConfig, undefined, syncContext)
       }
       if (discovery.pages.length === 0) {

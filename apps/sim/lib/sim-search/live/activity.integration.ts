@@ -17,7 +17,18 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { listMyActivityServerTool } from '@/lib/mothership/tools/server/knowledge/my-activity'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
-vi.hoisted(() => vi.stubEnv('MY_ACTIVITY', 'true'))
+/** The `my-activity` flag as a test sets it; every other flag resolves as configured. */
+const myActivity = vi.hoisted(() => ({ enabled: true }))
+vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
+  return {
+    ...actual,
+    isFeatureEnabled: (...args: Parameters<typeof actual.isFeatureEnabled>) =>
+      args[0] === 'my-activity'
+        ? Promise.resolve(myActivity.enabled)
+        : actual.isFeatureEnabled(...args),
+  }
+})
 
 const org = generateId()
 const readerId = generateId()
@@ -73,7 +84,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.delete(organization).where(eq(organization.id, org))
   await db.delete(user).where(inArray(user.id, [readerId, otherId]))
-  vi.unstubAllEnvs()
 })
 
 it('asks the member to connect each approved source that reports activity, and only those', async () => {
@@ -108,4 +118,16 @@ it('refuses a window longer than a quarter and a cursor it did not mint', async 
   expect(
     await listMyActivityServerTool.execute({ cursor: 'not-a-cursor' }, turn(readerId, readerChat))
   ).toMatchObject({ success: false, message: expect.stringContaining('Invalid cursor') })
+})
+
+it('refuses to list activity for an organization where the feature is off', async () => {
+  myActivity.enabled = false
+  try {
+    expect(await listMyActivityServerTool.execute({}, turn(readerId, readerChat))).toMatchObject({
+      success: false,
+      message: expect.stringContaining('Activity listing is not enabled'),
+    })
+  } finally {
+    myActivity.enabled = true
+  }
 })

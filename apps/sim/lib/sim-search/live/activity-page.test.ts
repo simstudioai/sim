@@ -315,6 +315,25 @@ describe('mergeActivityPage', () => {
     expect(stopped).toEqual(['chat:no_progress'])
   })
 
+  it('stops an account with more entries at its bound than a cursor can name, rather than minting one', () => {
+    const crowd = Array.from({ length: 60 }, (_, index) => ({ at: at(100), key: `c${index}` }))
+    const result = mergeActivityPage(
+      [
+        {
+          accountId: 'chat',
+          bound: { end: END, seen: [] },
+          read: true,
+          streams: [{ entries: crowd, more: true, scannedTo: at(100) }],
+        },
+      ],
+      { start: START },
+      100
+    )
+    expect(result.entries).toHaveLength(60)
+    expect(result.stopped).toEqual([{ accountId: 'chat', reason: 'crowded' }])
+    expect(result.next).toBeUndefined()
+  })
+
   it('leaves out entries outside the window and those an earlier page returned at its bound', () => {
     const result = mergeActivityPage(
       [

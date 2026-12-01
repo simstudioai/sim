@@ -24,14 +24,17 @@ const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   read: vi.fn(),
   grant: vi.fn(),
+  grants: vi.fn(),
   metadata: vi.fn(),
 }))
 vi.mock('@/lib/knowledge/access/scope', () => knowledgeAccessScopeMock)
-vi.mock('@/connectors/gitlab/permission-config/repository', () => ({
+vi.mock('@/connectors/gitlab/permission-config/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/connectors/gitlab/permission-config/repository')>()),
   seedGitLabPermissionContext: mocks.seed,
 }))
 vi.mock('@/lib/knowledge/connectors/permission-store', () => ({
   hasConnectorPermissionGrant: mocks.grant,
+  readConnectorPermissionGrants: mocks.grants,
   readConnectorPermissionMetadata: mocks.metadata,
 }))
 vi.mock('@/connectors/gitlab/permissions', async (importOriginal) => ({
@@ -359,6 +362,76 @@ describe('non-admin token and CSV permissions', () => {
     mocks.access.mockResolvedValue({ kind: 'user', userId: 'reader', tokens: [own] })
     mocks.grant.mockResolvedValue(false)
     await expect(session()).rejects.toThrow('not available')
+  })
+})
+
+describe('administrator-managed GitLab group search with CSV permissions', () => {
+  const groupConfig = {
+    host: 'gitlab.example.com:8443',
+    scope: 'group',
+    group: 'team',
+    contentTypes: 'all',
+  }
+  const summary = { filename: 'grants.csv', uploadedAt: '2026-11-01T00:00:00.000Z', rowCount: 1 }
+  const groupScope = (scope: unknown) => (scope as { groupId?: number } | undefined)?.groupId
+  beforeEach(() => {
+    mocks.metadata.mockResolvedValue([
+      {
+        revision: 3,
+        metadata: {
+          mode: 'csv',
+          userMapping: summary,
+          projectPermissions: summary,
+          host: 'gitlab.example.com:8443',
+          group: { id: 7, path: 'team', includeSubgroups: false },
+          projects: [{ id: 42, path: 'team/repo' }],
+        },
+      },
+    ])
+    mocks.grants.mockResolvedValue(new Set(['project:42']))
+    mocks.grant.mockResolvedValue(true)
+    mocks.csv.mockResolvedValue({
+      host: 'gitlab.example.com:8443',
+      projectId: 42,
+      projectPath: 'team/repo',
+    })
+    client.json.mockImplementation(async (path: string) =>
+      path === '/api/v4/groups/7' ? { id: 7, full_path: 'team' } : project
+    )
+  })
+  it('searches the commits of a source limited to a branch project by project, never across the group', async () => {
+    await (await session({ ...groupConfig, ref: 'main' })).search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
+    })
+    expect(mocks.search).toHaveBeenCalled()
+    expect(mocks.search.mock.calls.map(([, , scope]) => groupScope(scope))).not.toContain(7)
+  })
+  it('continues a group page from a cursor issued before collection cursors, at its page', async () => {
+    const legacy = {
+      revision: 3,
+      pageSize: 10,
+      kinds: ['issues'],
+      nextKind: 0,
+      capped: false,
+      positions: [{ mode: 'group', projectIndex: 0, page: 3 }],
+    }
+    await (await session(groupConfig)).search({
+      query: 'fix',
+      limit: 10,
+      scopes: [],
+      native: {
+        provider: 'gitlab',
+        query: 'fix',
+        kind: 'issues',
+        cursor: `g1.${Buffer.from(JSON.stringify(legacy)).toString('base64url')}`,
+      },
+    })
+    expect(
+      mocks.search.mock.calls.map(([, input, scope]) => [input.native.cursor, groupScope(scope)])
+    ).toEqual([['3', 7]])
   })
 })
 

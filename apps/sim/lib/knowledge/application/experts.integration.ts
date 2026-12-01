@@ -399,6 +399,23 @@ it('matches no one by an email two directory people share, or a Slack ID two wor
   }
 })
 
+it('names a Slack author no directory person matches by name only, never by the email Slack mapped', async () => {
+  const hiddenEmail = email('slack-hidden')
+  await db
+    .insert(peopleSlackIdentity)
+    .values({ organizationId, slackTeamId: 'T1', email: hiddenEmail, slackUserId: 'U-HIDDEN' })
+  liveItems.value = [
+    item('slack', 'msg-hidden', [{ role: 'author', providerUserId: 'U-HIDDEN', name: 'quiet' }]),
+  ]
+  try {
+    const result = await search()
+    expect(result.otherContributors).toEqual([expect.objectContaining({ name: 'quiet' })])
+    expect(JSON.stringify(result)).not.toContain(hiddenEmail)
+  } finally {
+    await db.delete(peopleSlackIdentity).where(eq(peopleSlackIdentity.slackUserId, 'U-HIDDEN'))
+  }
+})
+
 it('says the filter, not the topic, left no one when a department matches no contributor', async () => {
   const result = await search({ department: 'no such department' })
   expect(result.experts).toEqual([])
