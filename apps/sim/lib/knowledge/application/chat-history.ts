@@ -82,7 +82,7 @@ function answerExcerpt(content: string | null): string | undefined {
     .replace(/<source>[\s\S]*?<\/source>/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-  return text ? truncate(text, ANSWER_EXCERPT_MAX_CHARS) : undefined
+  return text ? truncateAtCodePoint(text, ANSWER_EXCERPT_MAX_CHARS) : undefined
 }
 
 /**
@@ -210,7 +210,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
         return [
           {
             timestamp: new Date(row.createdAt).toISOString(),
-            question: truncate(row.question ?? '', QUESTION_MAX_CHARS),
+            question: truncateAtCodePoint(row.question ?? '', QUESTION_MAX_CHARS),
             chatId: chat.id,
             conversationUrl: new URL(path, getBaseUrl()).href,
             surface,
