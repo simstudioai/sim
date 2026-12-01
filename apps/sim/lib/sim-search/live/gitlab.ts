@@ -443,8 +443,13 @@ function gitLabDiscussionEntry(
   const notes = array(discussion.notes)
   // A thread opened on a diff line discusses that code, so it follows the code's scope.
   const anchor = object(notes[0]?.position)
-  const anchorPath = string(anchor.new_path) || string(anchor.old_path)
-  if (anchorPath && codeScope !== undefined && !codeScope?.allows(anchorPath)) return ''
+  const anchorPaths = [string(anchor.new_path), string(anchor.old_path)].filter(Boolean)
+  if (
+    anchorPaths.length &&
+    codeScope !== undefined &&
+    !anchorPaths.every((path) => codeScope?.allows(path))
+  )
+    return ''
   return notes
     .filter((note) => note.system !== true && note.internal !== true && note.confidential !== true)
     .map((note, index) => {
@@ -531,17 +536,23 @@ function gitLabDiffEntry(row: Record<string, unknown>): string {
  * Instances without the paginated merge request diffs endpoint answer it with 404 and serve
  * `legacyPath`'s `changes` instead.
  */
-function readGitLabDiffs(
+async function readGitLabDiffs(
   client: NativeClient,
   path: string,
   legacyPath?: string,
   codeScope?: GitLabCodeScope
-) {
+): Promise<{ content: string; warning?: string }> {
   /** A diff shows a file only when every path it names is in scope. */
   const shown = (row: Record<string, unknown>) =>
     !codeScope ||
     [string(row.new_path), string(row.old_path)].filter(Boolean).every(codeScope.allows)
   const seen = new Set<string>()
+  let hidden = 0
+  const inScope = (rows: Record<string, unknown>[]) => {
+    const kept = rows.filter(shown)
+    hidden += rows.length - kept.length
+    return kept
+  }
   /** Files not listed before; an instance that ignores paging repeats them, ending the read. */
   const fresh = (rows: Record<string, unknown>[]) =>
     rows.filter((row) => {
@@ -550,7 +561,7 @@ function readGitLabDiffs(
       seen.add(key)
       return true
     })
-  return readDiscussionSection('Changes', async (cursor) => {
+  const section = await readDiscussionSection('Changes', async (cursor) => {
     const page = cursor ?? '1'
     let rows: Record<string, unknown>[]
     try {
@@ -569,19 +580,25 @@ function readGitLabDiffs(
       )
         throw error
       return {
-        entries: fresh(array(object(await client.json(legacyPath)).changes))
-          .filter(shown)
-          .map(gitLabDiffEntry),
+        entries: inScope(fresh(array(object(await client.json(legacyPath)).changes))).map(
+          gitLabDiffEntry
+        ),
       }
     }
     const added = fresh(rows)
     return {
-      entries: added.filter(shown).map(gitLabDiffEntry),
+      entries: inScope(added).map(gitLabDiffEntry),
       ...(rows.length >= GITLAB_DIFF_PAGE_SIZE && added.length
         ? { nextCursor: String(Number(page) + 1) }
         : {}),
     }
   })
+  return hidden
+    ? {
+        ...section,
+        content: `${section.content}\n\n${hidden} changed ${hidden === 1 ? 'file falls' : 'files fall'} outside this source and ${hidden === 1 ? 'is' : 'are'} not shown.`,
+      }
+    : section
 }
 
 export async function readGitLab(
@@ -659,23 +676,24 @@ export async function readGitLab(
   const mergeRequest = kind === 'merge_requests'
   const collection = mergeRequest ? 'merge_requests' : 'issues'
   const itemPath = `${path}/${collection}/${id}`
-  const [row, discussion] = await Promise.all([
-    client.json(itemPath).then(object),
+  const row = object(await client.json(itemPath))
+  /**
+   * A source limited to a ref shows the code of merge requests into that ref only: their diffs
+   * and diff-line threads. Ordinary comments are kept either way.
+   */
+  const itemScope =
+    mergeRequest && codeScope?.ref && string(row.target_branch) !== codeScope.ref ? null : codeScope
+  const [discussion, changes] = await Promise.all([
     readGitLabDiscussion(
       client,
       `${itemPath}/discussions`,
       mergeRequest ? 'Merge request discussion' : 'Issue discussion',
-      codeScope
+      itemScope
     ),
+    mergeRequest && itemScope !== null
+      ? readGitLabDiffs(client, `${itemPath}/diffs`, `${itemPath}/changes`, itemScope)
+      : undefined,
   ])
-  /** A source limited to a ref shows only the diffs of merge requests into that ref. */
-  const showsChanges =
-    mergeRequest &&
-    codeScope !== null &&
-    (!codeScope?.ref || string(row.target_branch) === codeScope.ref)
-  const changes = showsChanges
-    ? await readGitLabDiffs(client, `${itemPath}/diffs`, `${itemPath}/changes`, codeScope)
-    : undefined
   return {
     ...document(row, collection),
     content: [

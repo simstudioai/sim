@@ -249,6 +249,19 @@ describe('GitLab merge request reads', () => {
             },
           ],
         },
+        {
+          id: 'd4',
+          notes: [
+            {
+              id: 5,
+              type: 'DiffNote',
+              body: 'Old secret moved here',
+              author: { username: 'eve' },
+              position: { new_path: 'src/moved.ts', old_path: 'secrets/old.ts', new_line: 1 },
+            },
+          ],
+        },
+        { id: 'd5', notes: [{ id: 6, body: 'Looks good to me', author: { username: 'ann' } }] },
       ],
       [`${base}/diffs`]: () => [
         { new_path: 'src/cache.ts', old_path: 'src/cache.ts', diff: '+cached' },
@@ -262,7 +275,8 @@ describe('GitLab merge request reads', () => {
     })
     expect(inSrc.content).toContain('+cached')
     expect(inSrc.content).toContain('Use an LRU here')
-    for (const hidden of ['+key', '+moved', 'Rotate this key', 'secrets/'])
+    expect(inSrc.content).toContain('2 changed files fall outside this source')
+    for (const hidden of ['+key', '+moved', 'Rotate this key', 'Old secret', 'secrets/'])
       expect(inSrc.content).not.toContain(hidden)
 
     const noCode = gitlab(routes)
@@ -284,6 +298,8 @@ describe('GitLab merge request reads', () => {
       ref: 'release',
     })
     expect(release.content).not.toContain('+cached')
+    expect(release.content).not.toContain('Use an LRU here')
+    expect(release.content).toContain('Looks good to me')
     expect(otherRef.requests).not.toContain(`${base}/diffs`)
   })
 
