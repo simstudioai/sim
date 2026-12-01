@@ -65,6 +65,12 @@ const siteServer = createServer((request, response) => {
   if (/\.(xml|gz)$/.test(path)) sitemapRequests.push(Date.now())
   else if (!path.endsWith('.txt')) pageRequests.push({ path, at: Date.now() })
   if (/^\/many-\d+$/.test(path)) return send(200, 'text/html', page('Many', `<p>Page ${path}</p>`))
+  if (/^\/quiet-\d+$/.test(path))
+    return send(
+      200,
+      'text/html',
+      page('Quiet', '<p>Draft</p>', '<meta name="robots" content="noindex">')
+    )
   switch (path) {
     case '/':
       return send(
@@ -734,9 +740,16 @@ describe('website connector over real HTTP', () => {
     expect(context.listingCapped).toBe(true)
   })
 
-  it('keeps the pace robots.txt asks for between page requests and redirect hops', async () => {
+  it('keeps the pace robots.txt asks for between page requests, redirect hops and retries', async () => {
     crawlDelay = '0.2'
-    extraLinks = '<a href="/old-faq">Old FAQ</a>'
+    flakyFailures = 1
+    extraLinks = [
+      '/old-faq',
+      '/flaky',
+      ...Array.from({ length: 10 }, (_, index) => `/many-${index}`),
+    ]
+      .map((href) => `<a href="${href}">Link</a>`)
+      .join('')
     await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
     const times = pageRequests.map((request) => request.at)
     expect(times.length).toBeGreaterThanOrEqual(4)
@@ -817,6 +830,22 @@ describe('website connector over real HTTP', () => {
   it('crawls the site in auto mode when its only sitemap is a corrupt gzip', async () => {
     const urls = await listAll({ ...config(), sitemapUrl: `${site}/corrupt.xml.gz`, maxDepth: '1' })
     expect(urls).toContain(`${site}/benefits`)
+  })
+
+  it('bounds a crawl slice by every page it returns, withdrawn ones included', async () => {
+    extraLinks = Array.from(
+      { length: 70 },
+      (_, index) => `<a href="/quiet-${index}">Quiet</a>`
+    ).join('')
+    const first = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links', maxDepth: '1' },
+      undefined,
+      {}
+    )
+    expect(first.hasMore).toBe(true)
+    // Slices end between batches of four reads, so one may run up to three pages past 50.
+    expect(first.documents.length).toBeLessThanOrEqual(53)
   })
 
   it('hands the sync a crawled page that opts out, so a copy indexed before is withdrawn', async () => {

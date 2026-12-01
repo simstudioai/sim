@@ -379,7 +379,7 @@ async function crawlListing(
     {
       ...crawlLimits(sourceConfig),
       endsAt: Date.now() + CRAWL_SLICE_MS,
-      maxListed: DOCS_PER_PAGE,
+      maxDocuments: DOCS_PER_PAGE,
     },
     cursor ? parseCrawlCursor(cursor) : undefined
   )

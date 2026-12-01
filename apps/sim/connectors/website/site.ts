@@ -6,6 +6,7 @@ import {
   type SecureFetchRetryOptions,
   secureFetchWithRetry,
 } from '@/lib/knowledge/documents/secure-fetch.server'
+import { retryWithExponentialBackoff } from '@/lib/knowledge/documents/utils'
 import { matchWildcard, normalizePath, WEBSITE_CRAWLER_TOKEN } from '@/connectors/website/robots'
 
 /** The configured site: its origin, the path pages must sit under, and the host it may reach. */
@@ -222,27 +223,39 @@ async function siteGet(
   const signals = [AbortSignal.timeout(REQUEST_DEADLINE_MS)]
   if (retryOptions?.signal) signals.push(retryOptions.signal)
   const deadline = AbortSignal.any(signals)
-  return secureFetchWithRetry(
-    url,
-    {
-      profile: 'configuredEndpoint',
-      method: 'GET',
-      signal: deadline,
-      headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
-      redirectPolicy: redirect.policy,
-      assertRedirectTarget: (target) => redirect.assertTarget?.(new URL(target)),
-      ...(pace ? { beforeRedirect: () => pace.wait(deadline) } : {}),
-    },
-    {
-      timeout: ATTEMPT_TIMEOUT_MS,
-      retryBudgetMs: REQUEST_DEADLINE_MS,
-      ...retryOptions,
-      ...(pace?.delayMs
-        ? { initialDelayMs: Math.max(retryOptions?.initialDelayMs ?? 1000, pace.delayMs) }
-        : {}),
-      signal: deadline,
+  const fetchOptions = {
+    profile: 'configuredEndpoint' as const,
+    method: 'GET',
+    signal: deadline,
+    headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
+    redirectPolicy: redirect.policy,
+    assertRedirectTarget: (target: string) => redirect.assertTarget?.(new URL(target)),
+    ...(pace ? { beforeRedirect: () => pace.wait(deadline) } : {}),
+  }
+  const { timeout = ATTEMPT_TIMEOUT_MS, ...backoff } = {
+    retryBudgetMs: REQUEST_DEADLINE_MS,
+    ...retryOptions,
+    signal: deadline,
+  }
+  if (!pace?.delayMs)
+    return secureFetchWithRetry(url, fetchOptions, {
+      ...backoff,
+      timeout,
       maxResponseBytes: maxBytes,
-    }
+    })
+  // A retry waits its turn among every request of the sync, after a backoff of at least the delay.
+  let attempts = 0
+  return retryWithExponentialBackoff(
+    async () => {
+      if (attempts++ > 0) await pace.wait(deadline)
+      return secureFetchWithRetry(url, fetchOptions, {
+        timeout,
+        maxResponseBytes: maxBytes,
+        maxRetries: 0,
+        signal: deadline,
+      })
+    },
+    { ...backoff, initialDelayMs: Math.max(backoff.initialDelayMs ?? 1000, pace.delayMs) }
   )
 }
 

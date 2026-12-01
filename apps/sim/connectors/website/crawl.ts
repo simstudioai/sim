@@ -53,6 +53,8 @@ interface CrawlLimits {
   endsAt?: number
   /** Ends the slice once this many pages are listed. */
   maxListed?: number
+  /** Ends the slice once this many pages are listed or withdrawn, bounding what it returns. */
+  maxDocuments?: number
 }
 
 /** One slice of a crawl: what it listed, and the frontier to resume from unless it finished. */
@@ -133,7 +135,9 @@ export async function crawlSitePages<T>(
       if (
         limits.signal?.aborted ||
         (limits.endsAt !== undefined && Date.now() >= limits.endsAt) ||
-        (limits.maxListed !== undefined && listed.length >= limits.maxListed)
+        (limits.maxListed !== undefined && listed.length >= limits.maxListed) ||
+        (limits.maxDocuments !== undefined &&
+          listed.length + withdrawn.length >= limits.maxDocuments)
       )
         return slice({
           depth,
