@@ -215,7 +215,6 @@ export class PiBlockHandler implements BlockHandler {
     }
     const task = taskProjection.value.task
     const model = asOptString(inputs.model) ?? DEFAULT_MODEL
-    noticeDeprecatedModel(ctx, model)
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
@@ -227,6 +226,7 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
+    noticeDeprecatedModel(ctx, model)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,

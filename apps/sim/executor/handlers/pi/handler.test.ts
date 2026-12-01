@@ -243,6 +243,16 @@ describe('PiBlockHandler', () => {
     })
   })
 
+  it('sends no notice for a deprecated model Pi refuses to run', async () => {
+    mockNotifyDeprecatedModelUsed.mockResolvedValue(undefined)
+    mockResolvePiModelId.mockReturnValue(undefined)
+
+    await expect(
+      handler.execute(ctx(), block, localInputs({ model: 'claude-sonnet-4-0' }))
+    ).rejects.toThrow('is not available')
+    expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
+  })
+
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {
     mockBuildSimToolSpecs.mockImplementation(
       async (
