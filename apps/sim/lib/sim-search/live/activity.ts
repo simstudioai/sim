@@ -34,14 +34,13 @@ import {
   readActivityCursor,
   writeActivityCursor,
 } from '@/lib/sim-search/live/activity-page'
+import { liveIntegrationsUrl } from '@/lib/sim-search/live/application'
 import {
   candidateFor,
   compareAccounts,
-  type LiveCandidate,
-  liveIntegrationsUrl,
   safeContent,
   verifyCandidates,
-} from '@/lib/sim-search/live/application'
+} from '@/lib/sim-search/live/candidates'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import {
@@ -130,37 +129,42 @@ function entryKey(event: NativeActivityEvent): string {
   ).slice(0, 16)
 }
 
-type AccountRead =
-  | {
-      account: LiveAccount
-      ok: true
-      streams: { entries: Entry[]; more: boolean; scannedTo?: string }[]
-      partial: boolean
-      message?: string
-    }
-  | { account: LiveAccount; ok: false; error: NativeSearchError }
+/** One account's page: what it read for the merge, or why it could not be read. */
+type AccountRead = AccountActivity<Entry> &
+  ({ read: true; partial: boolean; message?: string } | { read: false; error: NativeSearchError })
+
+type SourceStatus = LiveSourceStatus & { itemCount: number }
+
+function accountStatus(account: LiveAccount, status: Omit<SourceStatus, 'source'>): SourceStatus {
+  return {
+    source: account.provider,
+    accountId: account.id,
+    displayName: account.displayName,
+    ...status,
+  }
+}
 
 function failureStatus(
   account: LiveAccount,
   error: NativeSearchError,
   organizationId: string
-): LiveSourceStatus {
-  const base = {
-    source: account.provider,
-    accountId: account.id,
-    displayName: account.displayName,
-    message: error.message,
-  }
+): SourceStatus {
   if (error.status === 'reconnect')
-    return { ...base, status: 'reconnect', connect: connectHint(account.provider, organizationId) }
-  return {
-    ...base,
+    return accountStatus(account, {
+      status: 'reconnect',
+      message: error.message,
+      connect: connectHint(account.provider, organizationId),
+      itemCount: 0,
+    })
+  return accountStatus(account, {
     status: 'failed',
     reason: error.status,
+    message: error.message,
     ...(error.retryAfterSeconds === undefined
       ? {}
       : { retryAfterSeconds: error.retryAfterSeconds }),
-  }
+    itemCount: 0,
+  })
 }
 
 /**
@@ -174,11 +178,14 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     resolveKnowledgeOrganizationContext({ organizationId: input.organizationId }),
   async execute({ principal, input }): Promise<ListMyActivityResult> {
     const userId = requirePrincipalSubjectUserId(principal)
-    /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
-    await admitContent(principal, [])
     const { organizationId } = input
-    await requireOrganizationSearchAvailable(organizationId)
-    if (!(await isMyActivityEnabled(organizationId)))
+    const [, , enabled] = await Promise.all([
+      /** Live provider results carry no stored provenance; they are projected through `safeContent`. */
+      admitContent(principal, []),
+      requireOrganizationSearchAvailable(organizationId),
+      isMyActivityEnabled(organizationId),
+    ])
+    if (!enabled)
       throw new OrchestrationError(
         'forbidden',
         'Activity listing is not enabled for this organization'
@@ -216,54 +223,56 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     const [policies, connected, approvals] = await Promise.all([
       loadLiveSearchPolicies(owner),
       listLiveAccounts(owner, userId),
-      listOrganizationSearchApprovals(organizationId),
+      /** Later pages continue the accounts their cursor names, so only the first reports the rest. */
+      cursor ? undefined : listOrganizationSearchApprovals(organizationId),
     ])
     const accounts = connected
       .filter((account) => !parsed.source || account.provider === parsed.source)
       .sort(compareAccounts)
-    const statuses: (LiveSourceStatus & { itemCount: number })[] = []
-    if (!cursor)
-      for (const provider of LIVE_SEARCH_PROVIDER_IDS) {
-        if (parsed.source && provider !== parsed.source) continue
-        if (!supportsActivity(provider) || approvals.get(provider) !== true) continue
-        if (accounts.some((account) => account.provider === provider)) continue
-        statuses.push({
-          source: provider,
-          status: 'not_connected',
-          message: `Connect your ${provider} account to include it.`,
-          connect: connectHint(provider, organizationId),
-          itemCount: 0,
-        })
-      }
     const readable = (account: LiveAccount) =>
       supportsActivity(account.provider) &&
       account.type !== 'managed_mcp' &&
       account.type !== 'admin_source'
-    if (!cursor)
-      for (const account of accounts.filter((candidate) => !readable(candidate)))
-        statuses.push({
-          source: account.provider,
-          accountId: account.id,
-          displayName: account.displayName,
-          status: 'unsupported',
-          message: 'This source does not report activity yet.',
-          itemCount: 0,
-        })
     const eligible = accounts.filter(readable)
     const selected = cursor
       ? eligible.filter((account) => cursor.accounts[account.id])
       : eligible.slice(0, MAX_ACTIVITY_ACCOUNTS)
-    if (!cursor)
-      for (const account of eligible.slice(MAX_ACTIVITY_ACCOUNTS))
-        statuses.push({
-          source: account.provider,
-          accountId: account.id,
-          displayName: account.displayName,
-          status: 'failed',
-          reason: 'unavailable',
-          message: `One call reads at most ${MAX_ACTIVITY_ACCOUNTS} accounts. Pass source to read this one.`,
-          itemCount: 0,
-        })
+    const statuses: SourceStatus[] = approvals
+      ? [
+          ...LIVE_SEARCH_PROVIDER_IDS.filter(
+            (provider) =>
+              (!parsed.source || provider === parsed.source) &&
+              supportsActivity(provider) &&
+              approvals.get(provider) === true &&
+              !accounts.some((account) => account.provider === provider)
+          ).map(
+            (provider): SourceStatus => ({
+              source: provider,
+              status: 'not_connected',
+              message: `Connect your ${provider} account to include it.`,
+              connect: connectHint(provider, organizationId),
+              itemCount: 0,
+            })
+          ),
+          ...accounts
+            .filter((account) => !readable(account))
+            .map((account) =>
+              accountStatus(account, {
+                status: 'unsupported',
+                message: 'This source does not report activity yet.',
+                itemCount: 0,
+              })
+            ),
+          ...eligible.slice(MAX_ACTIVITY_ACCOUNTS).map((account) =>
+            accountStatus(account, {
+              status: 'failed',
+              reason: 'unavailable',
+              message: `One call reads at most ${MAX_ACTIVITY_ACCOUNTS} accounts. Pass source to read this one.`,
+              itemCount: 0,
+            })
+          ),
+        ]
+      : []
     const boundOf = (account: LiveAccount): ActivityBound =>
       cursor?.accounts[account.id] ?? { end: window.end, seen: [] }
 
@@ -304,22 +313,24 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
           candidateFor(event.document, account, referenceOwner)
         )
         const verification = await verifyCandidates(session, candidates)
-        const permitted = new Set<LiveCandidate>(verification.permitted)
-        const allowed = new Map<NativeActivityEvent, string>()
-        events.forEach((event, index) => {
-          const candidate = candidates[index]
-          if (candidate && permitted.has(candidate)) allowed.set(event, candidate.documentId)
-        })
+        const permitted = new Set(verification.permitted)
+        const documentIds = new Map(
+          candidates.flatMap((candidate, index) => {
+            const event = events[index]
+            return event && permitted.has(candidate) ? [[event, candidate.documentId] as const] : []
+          })
+        )
         return {
-          account,
-          ok: true,
+          accountId: account.id,
+          bound,
+          read: true,
           partial: Boolean(page.partial || verification.unverified || session.servicePartial),
           message: page.message,
           streams: page.streams.map((stream) => ({
             more: stream.more,
             scannedTo: stream.scannedTo,
             entries: stream.events.flatMap((event): Entry[] => {
-              const documentId = allowed.get(event)
+              const documentId = documentIds.get(event)
               return documentId ? [{ at: event.at, key: entryKey(event), event, documentId }] : []
             }),
           })),
@@ -332,8 +343,9 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             error: error instanceof Error ? error.message : String(error),
           })
         return {
-          account,
-          ok: false,
+          accountId: account.id,
+          bound: boundOf(account),
+          read: false,
           error:
             error instanceof NativeSearchError
               ? error
@@ -357,26 +369,14 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     }
     input.signal?.throwIfAborted()
 
-    const merged = mergeActivityPage<Entry>(
-      reads.map(
-        (read): AccountActivity<Entry> =>
-          read.ok
-            ? {
-                accountId: read.account.id,
-                bound: boundOf(read.account),
-                read: true,
-                streams: read.streams,
-              }
-            : { accountId: read.account.id, bound: boundOf(read.account), read: false }
-      ),
-      window,
-      topK
-    )
+    const merged = mergeActivityPage<Entry>(reads, window, topK)
     const registry = input.resultSecretRegistry
     const byId = new Map(selected.map((account) => [account.id, account]))
+    const itemCounts = new Map<string, number>()
     const items = merged.entries.flatMap(({ event, documentId, accountId }) => {
       const account = byId.get(accountId)
       if (!account) return []
+      itemCounts.set(accountId, (itemCounts.get(accountId) ?? 0) + 1)
       const { document } = event
       return [
         {
@@ -401,26 +401,27 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     })
     const stalled = new Set(merged.stalled)
     for (const read of reads) {
-      if (!read.ok) {
-        statuses.push({
-          ...failureStatus(read.account, read.error, organizationId),
-          itemCount: 0,
-        })
+      const account = byId.get(read.accountId)
+      if (!account) continue
+      if (!read.read) {
+        statuses.push(failureStatus(account, read.error, organizationId))
         continue
       }
-      const partial = read.partial || stalled.has(read.account.id)
-      statuses.push({
-        source: read.account.provider,
-        accountId: read.account.id,
-        displayName: read.account.displayName,
-        status: partial ? 'partial' : 'ok',
-        ...(stalled.has(read.account.id)
-          ? { message: 'More activity at one instant than a page can return; later pages skip it.' }
-          : read.partial && read.message
-            ? { message: read.message }
-            : {}),
-        itemCount: items.filter((item) => item.accountId === read.account.id).length,
-      })
+      const stopped = stalled.has(account.id)
+      statuses.push(
+        accountStatus(account, {
+          status: read.partial || stopped ? 'partial' : 'ok',
+          ...(stopped
+            ? {
+                message:
+                  'More activity at one instant than a page can return; later pages skip it.',
+              }
+            : read.partial && read.message
+              ? { message: read.message }
+              : {}),
+          itemCount: itemCounts.get(account.id) ?? 0,
+        })
+      )
     }
     const nextCursor = merged.next
       ? writeActivityCursor(

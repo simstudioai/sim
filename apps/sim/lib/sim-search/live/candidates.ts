@@ -1,0 +1,89 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { compareStrings } from '@sim/utils/string'
+import type { LiveAccountSession } from '@/lib/sim-search/live/account-session'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
+import { encodeLiveReference } from '@/lib/sim-search/live/reference'
+import type { LiveAccount, NativeDocument } from '@/lib/sim-search/live/types'
+import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
+import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+
+/** Candidates verified at once; each verification is one or more provider requests. */
+const VERIFY_CONCURRENCY = 5
+
+/** Provider text as the caller may see it: resolved secrets the run supplied are projected out. */
+export function safeContent(content: string, registry?: ResolvedSecretTraceRegistry): string {
+  if (!registry) return content
+  const projected = projectResolvedSecretModelContent(content, registry)
+  if (!projected.safe || typeof projected.value !== 'string')
+    throw new Error('Search content projection is unavailable')
+  return projected.value
+}
+
+/** A provider result with the ID that locates it within its account. */
+export interface LiveCandidate {
+  document: NativeDocument
+  documentId: string
+}
+
+export function candidateFor(
+  document: NativeDocument,
+  account: LiveAccount,
+  owner: string
+): LiveCandidate {
+  return {
+    document,
+    documentId: encodeLiveReference(
+      {
+        account: account.id,
+        provider: account.provider,
+        id: document.id,
+        ...(document.container ? { container: document.container } : {}),
+        ...(document.kind ? { kind: document.kind } : {}),
+        ...(document.revision ? { revision: document.revision } : {}),
+        ...(document.connectionBinding ? { connectionBinding: document.connectionBinding } : {}),
+        ...(document.threadId ? { threadId: document.threadId } : {}),
+      },
+      owner
+    ),
+  }
+}
+
+/**
+ * Verifies candidates in rank order. A revoked grant fails the whole account; any other
+ * verification failure only omits that candidate, and is reported as incomplete coverage.
+ */
+export async function verifyCandidates(
+  session: LiveAccountSession,
+  candidates: LiveCandidate[],
+  onVerified?: (candidate: LiveCandidate, permitted: boolean) => void
+) {
+  const outcomes = await mapWithConcurrency(candidates, VERIFY_CONCURRENCY, async (candidate) => {
+    const outcome = await session.verify(candidate.document).then(
+      (permitted) => (permitted ? ('permitted' as const) : ('denied' as const)),
+      (error: unknown) => {
+        if (error instanceof NativeSearchError && error.status === 'reconnect') throw error
+        return error instanceof NativeSearchError && error.status === 'rate_limited'
+          ? ('rate_limited' as const)
+          : ('unverified' as const)
+      }
+    )
+    onVerified?.(candidate, outcome === 'permitted')
+    return outcome
+  })
+  return {
+    permitted: candidates.filter((_, index) => outcomes[index] === 'permitted'),
+    unverified: outcomes.some((outcome) => outcome === 'unverified' || outcome === 'rate_limited'),
+    rateLimited: outcomes.includes('rate_limited'),
+  }
+}
+
+/** Stable account order so equal-rank results from different accounts always merge the same way. */
+export function compareAccounts(left: LiveAccount, right: LiveAccount): number {
+  return (
+    LIVE_SEARCH_PROVIDER_IDS.indexOf(left.provider) -
+      LIVE_SEARCH_PROVIDER_IDS.indexOf(right.provider) ||
+    compareStrings(left.displayName, right.displayName) ||
+    compareStrings(left.id, right.id)
+  )
+}

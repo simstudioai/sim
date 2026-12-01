@@ -36,12 +36,21 @@ export function isWebResearchTool(toolName: string): boolean {
 /**
  * A result in retrieval's citation fields. A web page names its address `url` and its heading
  * `title`, and leaves its site name and summary to the link preview; a compacted page already
- * carries the citation fields.
+ * carries the citation fields. An activity entry names its title, source, time and snippet.
  */
 export function toCitationResult(
   toolName: string,
   result: Record<string, unknown>
 ): Record<string, unknown> {
+  if (toolName === 'list_my_activity')
+    return {
+      citationId: result.citationId,
+      citationUrl: result.citationUrl,
+      documentName: result.title,
+      connectorType: result.source,
+      sourceDate: result.timestamp,
+      content: result.snippet,
+    }
   if (!isWebResearchTool(toolName) || typeof result.citationUrl === 'string') return result
   return {
     citationId: result.citationId,
@@ -73,12 +82,9 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
     const output = parseCitationRecord(call.result.output)
     if (!output || output.success === false) continue
     const data = parseCitationRecord(output.data) ?? output
-    /** Activity lists its entries as `items`, each a source like a search result. */
-    const results = Array.isArray(data.results)
-      ? data.results
-      : Array.isArray(data.items)
-        ? data.items
-        : [data]
+    /** Activity lists its entries, each a source, under `items`. */
+    const list = call.name === 'list_my_activity' ? data.items : data.results
+    const results = Array.isArray(list) ? list : [data]
     for (const raw of results) {
       const record = parseCitationRecord(raw)
       const result = record && toCitationResult(call.name, record)
@@ -99,18 +105,17 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
       if (evidence.has(result.citationId)) continue
       const siteName =
         typeof result.siteName === 'string' ? result.siteName : result.knowledgeBaseName
-      const updatedAt = result.sourceDate ?? result.sourceModifiedAt ?? result.timestamp
-      const title = result.documentName ?? result.title
-      const connectorType = result.connectorType ?? result.source
-      const snippet = result.content ?? result.snippet
+      const updatedAt = result.sourceDate ?? result.sourceModifiedAt
       evidence.set(result.citationId, {
         url: result.citationUrl,
-        ...(typeof title === 'string' ? { title } : {}),
+        ...(typeof result.documentName === 'string' ? { title: result.documentName } : {}),
         ...(typeof siteName === 'string' ? { siteName } : {}),
-        ...(typeof connectorType === 'string' ? { connectorType } : {}),
+        ...(typeof result.connectorType === 'string'
+          ? { connectorType: result.connectorType }
+          : {}),
         ...(typeof result.author === 'string' ? { author: result.author } : {}),
         ...(typeof updatedAt === 'string' ? { updatedAt } : {}),
-        ...(typeof snippet === 'string' ? { snippet: snippet.slice(0, 500) } : {}),
+        ...(typeof result.content === 'string' ? { snippet: result.content.slice(0, 500) } : {}),
       })
     }
   }

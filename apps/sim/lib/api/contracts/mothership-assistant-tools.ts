@@ -421,22 +421,26 @@ export const liveSourceStatusSchema = z.object({
 })
 export type LiveSourceStatus = z.output<typeof liveSourceStatusSchema>
 
+/** What the person did to an item, as one activity entry reports it. */
+const activityActionSchema = z.enum([
+  'created',
+  'edited',
+  'commented',
+  'sent',
+  'replied',
+  'attended',
+  'assigned',
+  'mentioned',
+])
+export type ActivityAction = z.output<typeof activityActionSchema>
+
 const activityItemSchema = z.object({
   /** Reads the item with read_document. */
   documentId: z.string(),
   timestamp: z.string(),
   source: liveSearchProviderSchema,
   accountId: z.string(),
-  action: z.enum([
-    'created',
-    'edited',
-    'commented',
-    'sent',
-    'replied',
-    'attended',
-    'assigned',
-    'mentioned',
-  ]),
+  action: activityActionSchema,
   title: z.string(),
   url: z.string().nullable(),
   container: z.string().optional(),

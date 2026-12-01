@@ -1,5 +1,6 @@
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
+  ActivityAction,
   LiveSearchProvider,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -128,17 +129,6 @@ export interface NativeSearchInput {
    */
   signal?: AbortSignal
 }
-
-/** What the connected person did to an item, as one activity entry reports it. */
-export type ActivityAction =
-  | 'created'
-  | 'edited'
-  | 'commented'
-  | 'sent'
-  | 'replied'
-  | 'attended'
-  | 'assigned'
-  | 'mentioned'
 
 /**
  * One account's activity request. `end` is inclusive so a continuation can resume at the instant

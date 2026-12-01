@@ -2,7 +2,6 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { canonicalJson } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
@@ -67,6 +66,13 @@ import {
   resolveLiveAccount,
 } from '@/lib/sim-search/live/accounts'
 import {
+  candidateFor,
+  compareAccounts,
+  type LiveCandidate,
+  safeContent,
+  verifyCandidates,
+} from '@/lib/sim-search/live/candidates'
+import {
   dateSortDirection,
   hasDateBounds,
   matchesSourceDates,
@@ -83,7 +89,6 @@ import {
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
 import { joinMessages } from '@/lib/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
-import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
 import { filtersByPerson, liveSearchGuidance } from '@/lib/sim-search/live/providers'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/sim-search/live/read-window'
@@ -96,7 +101,6 @@ import {
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
 import type { LiveAccount, NativeDocument } from '@/lib/sim-search/live/types'
-import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const boundContinuationSchema = z
@@ -171,13 +175,6 @@ interface LiveSearchOptions {
 }
 export type LiveSearchInput = ResourceOwner & LiveSearchOptions
 
-export function safeContent(content: string, registry?: ResolvedSecretTraceRegistry): string {
-  if (!registry) return content
-  const projected = projectResolvedSecretModelContent(content, registry)
-  if (!projected.safe || typeof projected.value !== 'string')
-    throw new Error('Search content projection is unavailable')
-  return projected.value
-}
 export function matchesLiveFilters(
   document: NativeDocument,
   documentId: string,
@@ -205,35 +202,6 @@ export function matchesLiveFilters(
   }
   return true
 }
-/** A provider result with the ID that locates it within its account. */
-export interface LiveCandidate {
-  document: NativeDocument
-  documentId: string
-}
-
-export function candidateFor(
-  document: NativeDocument,
-  account: LiveAccount,
-  owner: string
-): LiveCandidate {
-  return {
-    document,
-    documentId: encodeLiveReference(
-      {
-        account: account.id,
-        provider: account.provider,
-        id: document.id,
-        ...(document.container ? { container: document.container } : {}),
-        ...(document.kind ? { kind: document.kind } : {}),
-        ...(document.revision ? { revision: document.revision } : {}),
-        ...(document.connectionBinding ? { connectionBinding: document.connectionBinding } : {}),
-        ...(document.threadId ? { threadId: document.threadId } : {}),
-      },
-      owner
-    ),
-  }
-}
-
 function resultFor(
   { document, documentId }: LiveCandidate,
   account: LiveAccount,
@@ -284,8 +252,6 @@ const SEARCH_DEADLINE_MS = 20_000
 const ACCOUNT_DEADLINE_MS = 12_000
 /** An account reaching its turn with less than this left before its deadline is not searched. */
 const ACCOUNT_START_FLOOR_MS = 1500
-/** Candidates verified at once; each verification is one or more provider requests. */
-const VERIFY_CONCURRENCY = 5
 const MAX_ACCOUNTS = 20
 
 /** Account status when a merge cut results that its cursor would skip. */
@@ -323,35 +289,6 @@ function readWindowEnd(content: string, start: number, scaledWindow: boolean | u
   return scaledWindow
     ? encodedWindowEnd(content, start, SCALED_READ_DOCUMENT_CHARACTERS, standardEnd)
     : standardEnd
-}
-
-/**
- * Verifies candidates in rank order. A revoked grant fails the whole account; any other
- * verification failure only omits that candidate, and is reported as incomplete coverage.
- */
-export async function verifyCandidates(
-  session: LiveAccountSession,
-  candidates: LiveCandidate[],
-  onVerified?: (candidate: LiveCandidate, permitted: boolean) => void
-) {
-  const outcomes = await mapWithConcurrency(candidates, VERIFY_CONCURRENCY, async (candidate) => {
-    const outcome = await session.verify(candidate.document).then(
-      (permitted) => (permitted ? ('permitted' as const) : ('denied' as const)),
-      (error: unknown) => {
-        if (error instanceof NativeSearchError && error.status === 'reconnect') throw error
-        return error instanceof NativeSearchError && error.status === 'rate_limited'
-          ? ('rate_limited' as const)
-          : ('unverified' as const)
-      }
-    )
-    onVerified?.(candidate, outcome === 'permitted')
-    return outcome
-  })
-  return {
-    permitted: candidates.filter((_, index) => outcomes[index] === 'permitted'),
-    unverified: outcomes.some((outcome) => outcome === 'unverified' || outcome === 'rate_limited'),
-    rateLimited: outcomes.includes('rate_limited'),
-  }
 }
 
 /** Top results per account read for a passage when their provider returns only an excerpt. */
@@ -447,16 +384,6 @@ interface NativeTarget {
 
 function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean {
   return query.provider === account.provider && (!query.accountId || query.accountId === account.id)
-}
-
-/** Stable account order so equal-rank results from different accounts always merge the same way. */
-export function compareAccounts(left: LiveAccount, right: LiveAccount): number {
-  return (
-    LIVE_SEARCH_PROVIDER_IDS.indexOf(left.provider) -
-      LIVE_SEARCH_PROVIDER_IDS.indexOf(right.provider) ||
-    compareStrings(left.displayName, right.displayName) ||
-    compareStrings(left.id, right.id)
-  )
 }
 
 /** The page where the caller connects their own accounts in this scope. */

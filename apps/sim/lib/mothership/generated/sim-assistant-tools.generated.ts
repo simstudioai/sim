@@ -379,7 +379,9 @@ export const listMyActivityInputFieldsSchema = z
       ),
     source: liveSearchProviderSchema
       .optional()
-      .describe('One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.'),
+      .describe(
+        'One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.'
+      ),
     topK: z
       .number()
       .int()
@@ -407,7 +409,11 @@ export function refineActivityWindow(
   const start = Date.parse(input.startDate)
   const end = Date.parse(input.endDate)
   if (start >= end)
-    context.addIssue({ code: 'custom', path: ['endDate'], message: 'endDate must be after startDate.' })
+    context.addIssue({
+      code: 'custom',
+      path: ['endDate'],
+      message: 'endDate must be after startDate.',
+    })
   else if (end - start > MAX_ACTIVITY_WINDOW_DAYS * 86_400_000)
     context.addIssue({
       code: 'custom',
@@ -435,22 +441,26 @@ export const liveSourceStatusSchema = z.object({
 })
 export type LiveSourceStatus = z.output<typeof liveSourceStatusSchema>
 
+/** What the person did to an item, as one activity entry reports it. */
+const activityActionSchema = z.enum([
+  'created',
+  'edited',
+  'commented',
+  'sent',
+  'replied',
+  'attended',
+  'assigned',
+  'mentioned',
+])
+export type ActivityAction = z.output<typeof activityActionSchema>
+
 const activityItemSchema = z.object({
   /** Reads the item with read_document. */
   documentId: z.string(),
   timestamp: z.string(),
   source: liveSearchProviderSchema,
   accountId: z.string(),
-  action: z.enum([
-    'created',
-    'edited',
-    'commented',
-    'sent',
-    'replied',
-    'attended',
-    'assigned',
-    'mentioned',
-  ]),
+  action: activityActionSchema,
   title: z.string(),
   url: z.string().nullable(),
   container: z.string().optional(),

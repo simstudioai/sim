@@ -5,12 +5,20 @@ import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
 
 /** People named on one activity entry, besides the person whose activity it is. */
-export const MAX_ACTIVITY_COLLABORATORS = 10
+const MAX_ACTIVITY_COLLABORATORS = 10
 /**
  * Entries one account may have returned at the instant a page stopped. A continuation skips
  * them; an account with more than this many entries at one instant stops there.
  */
 const MAX_SEEN_AT_BOUND = 50
+
+/** The distinct, nonempty names on one activity entry, at most {@link MAX_ACTIVITY_COLLABORATORS}. */
+export function collaboratorNames(names: readonly string[]): string[] {
+  return [...new Set(names.map((name) => name.trim()).filter(Boolean))].slice(
+    0,
+    MAX_ACTIVITY_COLLABORATORS
+  )
+}
 
 /** The earliest of the valid instants, as ISO, or undefined when none parses. */
 export function oldestInstant(values: readonly (string | undefined)[]): string | undefined {
@@ -49,7 +57,7 @@ export type AccountActivity<E extends ActivityEntry> = {
   bound: ActivityBound
 } & ({ read: true; streams: ActivityStreamRead<E>[] } | { read: false })
 
-export interface ActivityPageResult<E extends ActivityEntry> {
+interface ActivityPageResult<E extends ActivityEntry> {
   /** Newest first. */
   entries: (E & { accountId: string })[]
   /** Each continuing account's bound, or undefined when no page follows. */
@@ -58,13 +66,9 @@ export interface ActivityPageResult<E extends ActivityEntry> {
   stalled: string[]
 }
 
-function instant(value: string): number {
-  return Date.parse(value)
-}
-
 function sameBound(left: ActivityBound, right: ActivityBound): boolean {
   return (
-    instant(left.end) === instant(right.end) &&
+    Date.parse(left.end) === Date.parse(right.end) &&
     left.seen.length === right.seen.length &&
     left.seen.every((key) => right.seen.includes(key))
   )
@@ -84,44 +88,47 @@ export function mergeActivityPage<E extends ActivityEntry>(
   window: { start: string },
   topK: number
 ): ActivityPageResult<E> {
-  const start = instant(window.start)
+  const start = Date.parse(window.start)
   let horizon: number | undefined
-  const pending: (E & { accountId: string })[] = []
+  const pending: { entry: E & { accountId: string }; time: number }[] = []
   const unfinished = new Set<string>()
   for (const account of accounts) {
     if (!account.read) continue
-    const end = instant(account.bound.end)
+    const end = Date.parse(account.bound.end)
     const seen = new Set(account.bound.seen)
     const keys = new Set<string>()
     for (const stream of account.streams) {
       if (stream.more) {
-        const scanned = stream.scannedTo ? instant(stream.scannedTo) : end
+        const scanned = stream.scannedTo ? Date.parse(stream.scannedTo) : end
         const floor = Number.isFinite(scanned) ? Math.min(scanned, end) : end
         horizon = horizon === undefined ? floor : Math.max(horizon, floor)
         unfinished.add(account.accountId)
       }
       for (const entry of stream.entries) {
-        const at = instant(entry.at)
-        if (!Number.isFinite(at) || at < start || at > end) continue
-        if (at === end && seen.has(entry.key)) continue
-        if (keys.has(entry.key)) continue
+        const time = Date.parse(entry.at)
+        if (!Number.isFinite(time) || time < start || time > end) continue
+        if ((time === end && seen.has(entry.key)) || keys.has(entry.key)) continue
         keys.add(entry.key)
-        pending.push({ ...entry, accountId: account.accountId })
+        pending.push({ entry: { ...entry, accountId: account.accountId }, time })
       }
     }
   }
   pending.sort(
     (left, right) =>
-      instant(right.at) - instant(left.at) ||
-      compareStrings(left.accountId, right.accountId) ||
-      compareStrings(left.key, right.key)
+      right.time - left.time ||
+      compareStrings(left.entry.accountId, right.entry.accountId) ||
+      compareStrings(left.entry.key, right.entry.key)
   )
-  const ready =
-    horizon === undefined ? pending : pending.filter((entry) => instant(entry.at) >= horizon)
-  const entries = ready.slice(0, topK)
+  const ready = horizon === undefined ? pending : pending.filter(({ time }) => time >= horizon)
+  const returned = ready.slice(0, topK)
   const cut = ready.length > topK
-  const last = entries.at(-1)
-  const resume = cut && last ? instant(last.at) : horizon
+  const last = returned.at(-1)
+  const resume = cut && last ? last.time : horizon
+  /** Accounts with an entry this page read but did not return, which the next page must reach. */
+  const returnedItems = new Set(returned)
+  const remaining = new Set(
+    pending.filter((item) => !returnedItems.has(item)).map(({ entry }) => entry.accountId)
+  )
   const next: Record<string, ActivityBound> = {}
   const stalled: string[] = []
   const continuing: string[] = []
@@ -131,19 +138,19 @@ export function mergeActivityPage<E extends ActivityEntry>(
       next[account.accountId] = account.bound
       continue
     }
-    const remaining = pending.some(
-      (entry) => entry.accountId === account.accountId && !entries.includes(entry)
+    if (
+      resume === undefined ||
+      (!unfinished.has(account.accountId) && !remaining.has(account.accountId))
     )
-    if (resume === undefined || (!unfinished.has(account.accountId) && !remaining)) continue
-    const resumeAt = new Date(resume).toISOString()
-    const returnedAtResume = entries
-      .filter((entry) => entry.accountId === account.accountId && instant(entry.at) === resume)
-      .map((entry) => entry.key)
+      continue
+    const returnedAtResume = returned
+      .filter(({ entry, time }) => entry.accountId === account.accountId && time === resume)
+      .map(({ entry }) => entry.key)
     const bound: ActivityBound = {
-      end: resumeAt,
+      end: new Date(resume).toISOString(),
       seen: [
         ...new Set([
-          ...(instant(account.bound.end) === resume ? account.bound.seen : []),
+          ...(Date.parse(account.bound.end) === resume ? account.bound.seen : []),
           ...returnedAtResume,
         ]),
       ],
@@ -156,6 +163,7 @@ export function mergeActivityPage<E extends ActivityEntry>(
     next[account.accountId] = bound
     continuing.push(account.accountId)
   }
+  const entries = returned.map(({ entry }) => entry)
   /** A page that moves no account's bound would be read again unchanged, so it ends here. */
   if (continuing.length && !progressed) return { entries, stalled: [...stalled, ...continuing] }
   return { entries, ...(continuing.length ? { next } : {}), stalled }
@@ -175,7 +183,7 @@ const cursorSchema = z
     accounts: z.record(z.string().max(200), boundSchema),
   })
   .strict()
-export type ActivityCursor = z.output<typeof cursorSchema>
+type ActivityCursor = z.output<typeof cursorSchema>
 const signedCursorSchema = cursorSchema.extend({ signature: z.string().regex(/^[a-f0-9]{64}$/) })
 
 function cursorSignature(cursor: ActivityCursor, secret: string): string {

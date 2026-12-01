@@ -2,7 +2,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
-import { MAX_ACTIVITY_COLLABORATORS, oldestInstant } from '@/lib/sim-search/live/activity-page'
+import { collaboratorNames, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -234,11 +234,26 @@ const GMAIL_METADATA_CONCURRENCY = 10
 /** Only the fields a result uses; labels double as member-policy evidence. */
 const GMAIL_METADATA_FIELDS = 'id,labelIds,snippet,internalDate,payload/headers'
 
+/** A message header's value by its lowercase name, or empty when the message has none. */
+function gmailHeader(row: Record<string, unknown>, name: string): string {
+  return string(
+    array(object(row.payload).headers).find((h) => string(h.name).toLowerCase() === name)?.value
+  )
+}
+
+/**
+ * Gmail `after:`/`before:` take whole seconds and compare exclusively, so each bound widens by a
+ * second; results are checked against the exact instants.
+ */
+function gmailDateClauses(start?: string, end?: string): string[] {
+  return [
+    start ? `after:${Math.floor(Date.parse(start) / 1000) - 1}` : '',
+    end ? `before:${Math.ceil(Date.parse(end) / 1000) + 1}` : '',
+  ].filter(Boolean)
+}
+
 function gmailDocument(row: Record<string, unknown>): NativeDocument {
-  const payload = object(row.payload)
-  const headers = array(payload.headers)
-  const header = (name: string) =>
-    string(headers.find((h) => string(h.name).toLowerCase() === name)?.value)
+  const header = (name: string) => gmailHeader(row, name)
   const timestamp = Number(row.internalDate)
   return {
     ...(Array.isArray(row.labelIds)
@@ -276,8 +291,7 @@ export async function searchGmail(
   const query = [
     text ? (dates.start || dates.end || person ? `(${text})` : text) : '',
     person,
-    dates.start ? `after:${Math.floor(Date.parse(dates.start) / 1000) - 1}` : '',
-    dates.end ? `before:${Math.ceil(Date.parse(dates.end) / 1000) + 1}` : '',
+    ...gmailDateClauses(dates.start, dates.end),
   ]
     .filter(Boolean)
     .join(' ')
@@ -337,7 +351,7 @@ export async function gmailActivity(
   const data = object(
     await client.json('/gmail/v1/users/me/messages', {
       query: {
-        q: `in:sent after:${Math.floor(Date.parse(input.start) / 1000) - 1} before:${Math.ceil(Date.parse(input.end) / 1000) + 1}`,
+        q: ['in:sent', ...gmailDateClauses(input.start, input.end)].join(' '),
         maxResults: String(Math.min(input.limit, GMAIL_ACTIVITY_PAGE_SIZE)),
       },
     })
@@ -356,16 +370,14 @@ export async function gmailActivity(
         })
       )
   )
-  const documents = rows.map((row) => {
-    const headers = array(object(row.payload).headers)
-    const header = (name: string) =>
-      string(headers.find((h) => string(h.name).toLowerCase() === name)?.value)
-    return {
-      document: gmailDocument(row),
-      replied: Boolean(header('in-reply-to')),
-      recipients: [...mailParticipants(header('to')), ...mailParticipants(header('cc'))],
-    }
-  })
+  const documents = rows.map((row) => ({
+    document: gmailDocument(row),
+    replied: Boolean(gmailHeader(row, 'in-reply-to')),
+    recipients: [
+      ...mailParticipants(gmailHeader(row, 'to')),
+      ...mailParticipants(gmailHeader(row, 'cc')),
+    ],
+  }))
   return {
     streams: [
       {
@@ -376,7 +388,7 @@ export async function gmailActivity(
                   document,
                   at: document.modifiedAt,
                   action: replied ? ('replied' as const) : ('sent' as const),
-                  collaborators: [...new Set(recipients)].slice(0, MAX_ACTIVITY_COLLABORATORS),
+                  collaborators: collaboratorNames(recipients),
                 },
               ]
             : []
@@ -795,7 +807,7 @@ function attendedMeeting(event: Record<string, unknown>): boolean {
 }
 
 /**
- * Meetings on the member's primary calendar that started in the window, up to now. Calendar
+ * Meetings on the member's primary calendar that started in the window. Calendar
  * lists a window oldest first, so the whole window is read (up to a bounded number of pages)
  * and ordered newest first here; a window with more meetings than that reports partial coverage.
  */
@@ -803,8 +815,6 @@ export async function calendarActivity(
   client: NativeClient,
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
-  const end = Math.min(Date.parse(input.end), Date.now())
-  if (end < Date.parse(input.start)) return { streams: [{ events: [], more: false }] }
   const events: Record<string, unknown>[] = []
   let timeZone = ''
   let pageToken: string | undefined
@@ -813,7 +823,7 @@ export async function calendarActivity(
       await client.json('/calendar/v3/calendars/primary/events', {
         query: {
           timeMin: input.start,
-          timeMax: new Date(end + 1).toISOString(),
+          timeMax: new Date(Date.parse(input.end) + 1).toISOString(),
           singleEvents: 'true',
           orderBy: 'startTime',
           maxResults: '250',
@@ -845,11 +855,11 @@ export async function calendarActivity(
                 at: document.eventStartAt,
                 action: 'attended' as const,
                 collaborators: includeAttendees
-                  ? array(event.attendees)
-                      .filter((attendee) => attendee.self !== true && attendee.resource !== true)
-                      .map((attendee) => string(attendee.displayName) || string(attendee.email))
-                      .filter(Boolean)
-                      .slice(0, MAX_ACTIVITY_COLLABORATORS)
+                  ? collaboratorNames(
+                      array(event.attendees)
+                        .filter((attendee) => attendee.self !== true && attendee.resource !== true)
+                        .map((attendee) => string(attendee.displayName) || string(attendee.email))
+                    )
                   : [],
               },
             ]
