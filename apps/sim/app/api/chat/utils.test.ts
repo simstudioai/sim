@@ -12,7 +12,7 @@ import {
   workflowsUtilsMock,
 } from '@sim/testing'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockMergeSubblockStateWithValues,
@@ -68,10 +68,6 @@ mockCheckRateLimitDirect.mockResolvedValue({ allowed: true })
 describe('Chat API Utils', () => {
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'development')
-  })
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
   })
 
   describe('Auth token utils', () => {
