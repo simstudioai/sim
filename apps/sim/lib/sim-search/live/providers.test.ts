@@ -731,7 +731,8 @@ describe('who a source vouches for, for expert search', () => {
           { name: 'From', value: 'Grace <grace@example.com>' },
           {
             name: 'Authentication-Results',
-            value: 'mx.google.com; dmarc=fail header.from=example.com',
+            value:
+              'mx.google.com; spf=pass smtp.mailfrom=dmarc=pass@evil.test; dmarc=fail header.from=example.com',
           },
           {
             name: 'Authentication-Results',

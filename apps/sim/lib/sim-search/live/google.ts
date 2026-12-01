@@ -388,6 +388,18 @@ function mailAddress(from: string): string {
 }
 
 /**
+ * Whether the `dmarc` result in an Authentication-Results header passed for this From domain: the
+ * clause that begins with the `dmarc` method's own verdict, not text a sender put elsewhere.
+ */
+function dmarcPassedFor(authentication: string, domain: string | undefined): boolean {
+  const clause = authentication
+    .split(';')
+    .map((part) => part.trim().split(/\s+/))
+    .find(([verdict]) => verdict?.startsWith('dmarc='))
+  return Boolean(clause && clause[0] === 'dmarc=pass' && clause.includes(`header.from=${domain}`))
+}
+
+/**
  * The sender of a message, when the mailbox vouches for them: mail the account holder sent, which
  * Gmail sends only from the account or a verified alias, or mail whose From domain passed DMARC at
  * Gmail's own server. Any other From is free text the sender chose, so it names no one.
@@ -402,8 +414,7 @@ function verifiedSender(row: Record<string, unknown>): LiveContributor[] {
   const aligned =
     Boolean(domain) &&
     authentication.startsWith('mx.google.com') &&
-    /\bdmarc=pass\b/.test(authentication) &&
-    authentication.split(/[\s;]+/).includes(`header.from=${domain}`)
+    dmarcPassedFor(authentication, domain)
   if (!sent && !aligned) return []
   const name = from.includes('<') ? from.slice(0, from.indexOf('<')).replace(/"/g, '').trim() : ''
   return liveContributor('author', { name, email: address })
