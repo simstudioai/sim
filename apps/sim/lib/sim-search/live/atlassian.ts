@@ -455,9 +455,10 @@ async function readListing(
 
 /** Newest first, with the events at or before the bound. */
 function newestWithin(events: NativeActivityEvent[], input: NativeActivityInput) {
+  const start = Date.parse(input.start)
   const end = Date.parse(input.end)
   return events
-    .filter((event) => Date.parse(event.at) <= end)
+    .filter((event) => Date.parse(event.at) >= start && Date.parse(event.at) <= end)
     .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
 }
 
@@ -573,7 +574,7 @@ async function jiraAssignedStream(
   const jql = activityQuery(
     [
       policyClause('jira', input.policy),
-      `assignee CHANGED TO currentUser() DURING (${jiraMinutesAgo(input.start, 1)}, ${jiraMinutesAgo(input.end, -1)})`,
+      `assignee CHANGED TO currentUser() DURING (${jiraMinutesAgo(input.start, 1)}, ${jiraMinutesAgo(input.windowEnd, -1)})`,
     ],
     'updated'
   )
@@ -582,7 +583,8 @@ async function jiraAssignedStream(
     return { rows: array(data.issues), next: string(data.nextPageToken) || undefined }
   })
   const start = Date.parse(input.start)
-  const end = Date.parse(input.end)
+  /** The latest assignment in the whole window, so every page picks the same moment. */
+  const windowEnd = Date.parse(input.windowEnd)
   let unmatched = false
   const events = rows.flatMap((row): NativeActivityEvent[] => {
     const assignedAt = array(object(row.changelog).histories)
@@ -592,7 +594,7 @@ async function jiraAssignedStream(
         )
       )
       .map((history) => Date.parse(string(history.created)))
-      .filter((time) => Number.isFinite(time) && time >= start && time <= end)
+      .filter((time) => Number.isFinite(time) && time >= start && time < windowEnd)
       .sort((left, right) => right - left)[0]
     if (assignedAt === undefined) {
       unmatched = true
@@ -661,7 +663,7 @@ async function ownVersion(
   page: NativeDocument,
   accountId: string,
   input: NativeActivityInput
-): Promise<{ at: number; number: number } | undefined> {
+): Promise<{ own?: { at: number; number: number }; incomplete: boolean }> {
   const collection = page.kind === 'blogpost' ? 'blogposts' : 'pages'
   const data = object(
     await client.json(
@@ -670,15 +672,19 @@ async function ownVersion(
     )
   )
   const start = Date.parse(input.start)
-  const end = Date.parse(input.end)
-  return array(data.results)
-    .filter((version) => string(version.authorId) === accountId)
-    .map((version) => ({
-      at: Date.parse(string(version.createdAt)),
-      number: Number(version.number),
-    }))
-    .filter(({ at }) => Number.isFinite(at) && at >= start && at <= end)
+  const windowEnd = Date.parse(input.windowEnd)
+  const versions = array(data.results).map((version) => ({
+    at: Date.parse(string(version.createdAt)),
+    number: Number(version.number),
+    mine: string(version.authorId) === accountId,
+  }))
+  const own = versions
+    .filter(({ at, mine }) => mine && Number.isFinite(at) && at >= start && at < windowEnd)
     .sort((left, right) => right.at - left.at)[0]
+  /** Older history the window still reaches is unread, so a missing edit proves nothing. */
+  const oldestRead = Math.min(...versions.map(({ at }) => at).filter(Number.isFinite))
+  const incomplete = !own && Boolean(string(object(data._links).next)) && !(oldestRead < start)
+  return { ...(own ? { own } : {}), incomplete }
 }
 
 /**
@@ -710,7 +716,8 @@ async function confluencePageStream(
     'content.version,content.space,content.history'
   )
   const start = Date.parse(input.start)
-  const end = Date.parse(input.end)
+  /** Each page is placed at its latest edit in the whole window, so every page picks the same moment. */
+  const windowEnd = Date.parse(input.windowEnd)
   /** Pages whose last edit is the member's own, in the window, need no history read. */
   const candidates = rows.flatMap((row) => {
     const document = page(row, cloudId, siteOrigin(site))
@@ -720,10 +727,10 @@ async function confluencePageStream(
     const last = Date.parse(string(version.when))
     const mine = string(object(version.by).accountId) === accountId
     const own =
-      mine && last >= start && last <= end
+      mine && last >= start && last < windowEnd
         ? { at: last, number: Number(version.number) }
         : undefined
-    if (!own && mine && !(last > end)) return []
+    if (!own && mine && !(last >= windowEnd)) return []
     return [{ document, content, version, own }]
   })
   const toCheck = candidates.filter(({ own }) => !own)
@@ -733,14 +740,16 @@ async function confluencePageStream(
     candidates,
     VERSION_CHECK_CONCURRENCY,
     async (candidate) =>
-      candidate.own ??
-      (checked.has(candidate)
-        ? await ownVersion(client, site, candidate.document, accountId, input)
-        : undefined)
+      candidate.own
+        ? { own: candidate.own, incomplete: false }
+        : checked.has(candidate)
+          ? await ownVersion(client, site, candidate.document, accountId, input)
+          : { incomplete: false }
   )
+  const historyCut = owned.some(({ incomplete }) => incomplete)
   const events = candidates.flatMap(
     ({ document, content, version }, index): NativeActivityEvent[] => {
-      const own = owned[index]
+      const own = owned[index]?.own
       if (!own) return []
       return [
         {
@@ -757,9 +766,9 @@ async function confluencePageStream(
   )
   return {
     stream: { events: newestWithin(events, input), more: false },
-    ...(capped || unchecked
+    ...(capped || unchecked || historyCut
       ? {
-          note: 'Confluence holds more pages you contributed to than one call checks. Narrow the dates.',
+          note: 'Confluence holds more pages or page history you contributed to than one call checks. Narrow the dates.',
         }
       : {}),
   }

@@ -9,6 +9,7 @@ import {
   projectResult,
 } from '@/lib/knowledge/mcp/tool-runner'
 import { listMyActivity, MAX_ACTIVITY_ACCOUNTS } from '@/lib/sim-search/live/activity'
+import { activityCursorAccountCount } from '@/lib/sim-search/live/activity-page'
 import { listLiveSearchAccounts } from '@/lib/sim-search/live/application'
 import { supportsActivity } from '@/lib/sim-search/live/providers'
 
@@ -26,8 +27,12 @@ interface ListMyActivityToolContext {
 async function activityCost(
   principal: Principal,
   organizationId: string,
-  source: string | undefined
+  source: string | undefined,
+  cursor: string | undefined
 ): Promise<number> {
+  /** A continuation reads only the accounts its cursor still names. */
+  const continued = cursor ? activityCursorAccountCount(cursor) : undefined
+  if (continued !== undefined) return Math.min(MAX_ACTIVITY_ACCOUNTS, Math.max(1, continued))
   try {
     const { accounts } = await listLiveSearchAccounts.execute({
       principal,
@@ -61,7 +66,12 @@ export function registerListMyActivityTool(
     },
     async (input: unknown, extra: { signal: AbortSignal }) => {
       const requested = listMyActivityMcpSchema.safeParse(input)
-      const cost = await activityCost(principal, organizationId, requested.data?.source)
+      const cost = await activityCost(
+        principal,
+        organizationId,
+        requested.data?.source,
+        requested.data?.cursor
+      )
       return execute(
         'list_my_activity',
         knowledgeOperations.listActivity,

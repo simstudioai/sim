@@ -99,8 +99,10 @@ const STOP_MESSAGES: Record<ActivityStopReason, string> = {
   crowded:
     'This source has more activity at one instant than a page can return, so its older activity in the window was not read.',
   no_progress:
-    'Paging made no progress, so older activity in the window was not read. Narrow the dates to read it.',
+    'This source could not move past items it already returned, so its older activity in the window was not read. Narrow the dates to read it.',
   failed_again: 'It failed again on retry, so its remaining activity was not read.',
+  not_retried:
+    'The listing ended before it could be retried, so its remaining activity was not read.',
 }
 
 const INVALID_CURSOR_MESSAGE =
@@ -369,6 +371,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
         const page = await session.activity({
           start: window.start,
           end: bound.end,
+          windowEnd: window.end,
           limit: streamItems,
           scopes: account.scopes,
           signal,
@@ -468,9 +471,10 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
       if (!account) continue
       if (!read.read) {
         const failure = failureStatus(account, read.error, organizationId)
+        const reason = stopped.get(account.id)
         statuses.push(
-          stopped.has(account.id)
-            ? { ...failure, message: `${read.error.message} ${STOP_MESSAGES.failed_again}` }
+          reason
+            ? { ...failure, message: `${read.error.message} ${STOP_MESSAGES[reason]}` }
             : failure
         )
         continue

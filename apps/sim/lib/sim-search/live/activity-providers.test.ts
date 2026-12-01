@@ -10,6 +10,7 @@ import type { NativeActivityInput, NativeClient } from '@/lib/sim-search/live/ty
 const WINDOW: NativeActivityInput = {
   start: '2026-11-01T00:00:00.000Z',
   end: '2026-11-08T00:00:00.000Z',
+  windowEnd: '2026-11-08T00:00:00.000Z',
   limit: 20,
   scopes: ['search:read.public'],
 }
@@ -276,6 +277,92 @@ describe('Atlassian activity', () => {
         document: expect.objectContaining({ id: '42', dedupeKey: 'comment:c1' }),
       }),
     ])
+  })
+
+  it('places a page at its latest edit in the whole window, so a later page never repeats it', async () => {
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path === '/ex/confluence/cloud/wiki/api/v2/pages/twice/versions')
+        return {
+          results: [
+            { number: 3, authorId: 'ann', createdAt: '2026-11-07T10:00:00.000Z' },
+            { number: 2, authorId: 'me', createdAt: '2026-11-06T10:00:00.000Z' },
+            { number: 1, authorId: 'me', createdAt: '2026-11-04T10:00:00.000Z' },
+          ],
+        }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      return String(options?.query?.cql).startsWith('type = comment')
+        ? {
+            results: [
+              {
+                content: {
+                  id: 'early',
+                  type: 'comment',
+                  container: { id: '42', type: 'page', title: 'Runbook' },
+                  history: { createdDate: '2026-10-31T20:00:00.000Z' },
+                },
+              },
+            ],
+            _links: {},
+          }
+        : {
+            results: [
+              {
+                content: {
+                  id: 'twice',
+                  type: 'page',
+                  title: 'twice',
+                  version: {
+                    when: '2026-11-07T10:00:00.000Z',
+                    number: 3,
+                    by: { accountId: 'ann' },
+                  },
+                },
+              },
+            ],
+            _links: {},
+          }
+    })
+    const [pages, comments] = (
+      await atlassianActivity(api, 'confluence', { ...WINDOW, end: '2026-11-05T00:00:00.000Z' })
+    ).streams
+    expect(pages?.events).toEqual([])
+    expect(comments?.events).toEqual([])
+  })
+
+  it('reports partial coverage when a page history is longer than one read', async () => {
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path === '/ex/confluence/cloud/wiki/api/v2/pages/long/versions')
+        return {
+          results: [{ number: 90, authorId: 'ann', createdAt: '2026-11-07T10:00:00.000Z' }],
+          _links: { next: '/wiki/api/v2/pages/long/versions?cursor=x' },
+        }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      return String(options?.query?.cql).startsWith('type = comment')
+        ? { results: [], _links: {} }
+        : {
+            results: [
+              {
+                content: {
+                  id: 'long',
+                  type: 'page',
+                  title: 'long',
+                  version: {
+                    when: '2026-11-07T10:00:00.000Z',
+                    number: 90,
+                    by: { accountId: 'ann' },
+                  },
+                },
+              },
+            ],
+            _links: {},
+          }
+    })
+    const page = await atlassianActivity(api, 'confluence', WINDOW)
+    expect(page).toMatchObject({ partial: true })
   })
 
   it('reports a Jira issue at the moment it was assigned to the member, from its history', async () => {

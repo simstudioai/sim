@@ -260,6 +260,39 @@ describe('mergeActivityPage', () => {
     expect(stopped).toEqual(['mail:failed_again'])
   })
 
+  it('stops only the account that cannot move past its bound, letting the others page on', () => {
+    const accounts: FakeAccount[] = [
+      {
+        id: 'stuck',
+        limit: 2,
+        items: [1, 2, 3].map((index) => ({ at: at(100), key: `s${index}` })),
+      },
+      {
+        id: 'mail',
+        limit: 50,
+        items: [
+          { at: at(90), key: 'm1' },
+          { at: at(80), key: 'm2' },
+        ],
+      },
+    ]
+    const { pages, stopped } = pageThrough(accounts, 10)
+    expect(pages.flat().filter((key) => key.startsWith('mail:'))).toEqual(['mail:m1', 'mail:m2'])
+    expect(stopped).toEqual(['stuck:no_progress'])
+  })
+
+  it('reports a failed account the listing ended before retrying', () => {
+    const { stopped } = pageThrough(
+      [
+        { id: 'chat', limit: 50, items: [] },
+        { id: 'mail', limit: 50, items: [{ at: at(5), key: 'm1' }] },
+      ],
+      10,
+      (accountId) => accountId === 'mail'
+    )
+    expect(stopped).toEqual(['mail:not_retried'])
+  })
+
   it('ends without a continuation when only failed accounts would continue', () => {
     const result = mergeActivityPage(
       [{ accountId: 'mail', bound: { end: END, seen: [] }, read: false }],

@@ -137,6 +137,12 @@ export interface NativeSearchInput {
 export interface NativeActivityInput {
   start: string
   end: string
+  /**
+   * The requested window's exclusive end, fixed across pages. An item counted once per window,
+   * such as a page at the member's latest edit, is chosen within it so a later page whose `end`
+   * is earlier never picks an older moment of the same item.
+   */
+  windowEnd: string
   /** Raw provider items one stream reads per call. */
   limit: number
   scopes: readonly string[]

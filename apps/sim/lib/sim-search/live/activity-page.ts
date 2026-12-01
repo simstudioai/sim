@@ -65,10 +65,16 @@ export type AccountActivity<E extends ActivityEntry> = {
 
 /**
  * Why an account stopped before reading all its activity: a listing could not page past items
- * newer than its bound, more entries than a cursor can name sat at one instant, a page made no
- * progress at all, or the account failed again on its one retry.
+ * newer than its bound, more entries than a cursor can name sat at one instant, it held the
+ * others at a bound it could not move past, it failed again on its one retry, or it failed and
+ * the listing ended before it could be retried.
  */
-export type ActivityStopReason = 'unreachable' | 'crowded' | 'no_progress' | 'failed_again'
+export type ActivityStopReason =
+  | 'unreachable'
+  | 'crowded'
+  | 'no_progress'
+  | 'failed_again'
+  | 'not_retried'
 
 interface ActivityPageResult<E extends ActivityEntry> {
   /** Newest first. */
@@ -200,28 +206,36 @@ export function mergeActivityPage<E extends ActivityEntry>(
   }
   const entries = returned.map(({ entry }) => entry)
   /**
-   * A page that returned nothing and moved no bound would be read again unchanged, so it ends
-   * here. Returning entries is progress even when the remaining bounds stay put, as when a
-   * recovered account catches up above the others.
+   * A page that returned nothing and moved no bound would be read again unchanged. The accounts
+   * whose listings pin the horizon are the ones that cannot advance, so only they stop; the
+   * others continue below it on the next page. Returning entries is progress even when the
+   * remaining bounds stay put, as when a recovered account catches up above the others.
    */
-  if (continuing.length && !progressed && !entries.length)
-    return {
-      entries,
-      stopped: [
-        ...stopped,
-        ...continuing.map((accountId) => ({ accountId, reason: 'no_progress' as const })),
-      ],
+  if (continuing.length && !progressed && !entries.length) {
+    const pinning = continuing.filter((accountId) => {
+      const account = accounts.find((candidate) => candidate.accountId === accountId)
+      return (
+        account?.read &&
+        account.streams.some(
+          (stream) => stream.more && Date.parse(stream.scannedTo ?? '') === horizon
+        )
+      )
+    })
+    for (const accountId of pinning.length ? pinning : [...continuing]) {
+      stopped.push({ accountId, reason: 'no_progress' })
+      delete next[accountId]
+      continuing.splice(continuing.indexOf(accountId), 1)
     }
+  }
   /**
    * An account that failed is retried on the next page while this one made progress; a page
    * where only failed accounts were left, and failed again, ends the listing.
    */
-  const retrying = Object.keys(next).some((accountId) => !continuing.includes(accountId))
-  return {
-    entries,
-    ...(continuing.length || (retrying && entries.length) ? { next } : {}),
-    stopped,
-  }
+  const retrying = Object.keys(next).filter((accountId) => !continuing.includes(accountId))
+  if (continuing.length || (retrying.length && entries.length)) return { entries, next, stopped }
+  /** A listing that ends here leaves the failed accounts it would have retried unread. */
+  for (const accountId of retrying) stopped.push({ accountId, reason: 'not_retried' })
+  return { entries, stopped }
 }
 
 const boundSchema = z.object({
@@ -269,6 +283,21 @@ export function readActivityCursor(
     )
     if (!safeCompare(signature, cursorSignature(cursor, secret))) return undefined
     return cursor.scope === scope ? cursor : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * How many accounts a cursor continues, for charging a page before it is read. The cursor is not
+ * verified here; a forged one is refused when the page reads it.
+ */
+export function activityCursorAccountCount(value: string): number | undefined {
+  try {
+    const parsed = cursorSchema
+      .pick({ accounts: true })
+      .safeParse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')))
+    return parsed.success ? Object.keys(parsed.data.accounts).length : undefined
   } catch {
     return undefined
   }
