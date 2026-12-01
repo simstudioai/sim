@@ -11,7 +11,7 @@ import {
   queryWorkspaceFiles,
   type WorkspaceFileRecord,
 } from '@/lib/uploads/contexts/workspace/file-manager'
-import { encodeVfsPathSegments } from '@/lib/vfs/path'
+import { encodeVfsPathSegments, VfsPathError } from '@/lib/vfs/path'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-path'
 import { checkWorkspaceAccess, type WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
@@ -139,6 +139,20 @@ const credentialIdsOf = (refs: ResourceIdRef[]) =>
   refs.flatMap((ref) => (ref.kind === 'credential' ? [ref.id] : []))
 
 /**
+ * `path` in the VFS form a file reference is read in (`files/` prefix stripped, segments
+ * percent-decoded), so its folder and file names resolve exactly as written; `null` for a path
+ * with an empty or dot segment, which names no file.
+ */
+function vfsReference(path: string): string | null {
+  try {
+    return `files/${encodeVfsPathSegments(path.split('/'))}`
+  } catch (error) {
+    if (error instanceof VfsPathError) return null
+    throw error
+  }
+}
+
+/**
  * The live workspace files `references` name: by the id or storage key a stored file-upload
  * object carries (`stored`) and by source path (`paths`), each file under its source path.
  */
@@ -149,12 +163,13 @@ async function loadReferencedFiles(
 ): Promise<Map<string, WorkspaceFileRecord>> {
   const byPath = new Map<string, WorkspaceFileRecord>()
   if (stored.length === 0 && paths.length === 0) return byPath
-  // A reference is read as a VFS path (`files/` prefix stripped, segments percent-decoded), so
-  // each path is spelled in that form to resolve its folder and file names exactly as written.
   const { files } = await lookupActiveWorkspaceFiles(workspaceId, {
     ids: stored,
     keys: stored,
-    references: paths.map((path) => `files/${encodeVfsPathSegments(path.split('/'))}`),
+    references: paths.flatMap((path) => {
+      const reference = vfsReference(path)
+      return reference === null ? [] : [reference]
+    }),
   })
   for (const file of files) {
     const path = workspaceFileSourcePath(file)

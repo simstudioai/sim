@@ -1052,6 +1052,12 @@ export default workflow('Reader', {}, () => {
       )
       expect(missing?.message).toContain('nowhere/a.txt')
       expect(missing?.hint).toContain('moved/a.txt')
+      const malformed = await refusal(
+        workflowsOnly.apply(workspaceId, {
+          files: { 'workflows/lost/workflow.ts': fileReader("file('moved//a.txt')") },
+        })
+      )
+      expect(codes(malformed.diagnostics)).toContain('E_MAT_UNKNOWN_RESOURCE')
 
       const target = await newWorkspace()
       const own = await uploadInUi(target, 'moved', 'a.txt', 'second workspace')
