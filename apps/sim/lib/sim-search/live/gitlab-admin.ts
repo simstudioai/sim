@@ -9,7 +9,7 @@ import { decryptApiKey } from '@/lib/api-key/crypto'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { createUserKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
-import { groupToken } from '@/lib/knowledge/access/tokens'
+import { groupToken, userTokenEmail } from '@/lib/knowledge/access/tokens'
 import {
   connectorsGrantingSubject,
   hasConnectorPermissionGrant,
@@ -19,11 +19,15 @@ import {
 import { searchIntegrationAccessCondition } from '@/lib/knowledge/search/integration-policy'
 import { dateSortDirection, hasDateBounds } from '@/lib/sim-search/live/dates'
 import {
+  GITLAB_AUTHORED_KINDS,
   GITLAB_OPT_IN_KINDS,
   type GitLabCodeScope,
+  type GitLabPerson,
   gitLabDocumentUrl,
   gitLabProjectPath,
+  isGitLabMergedCursor,
   readGitLab,
+  resolveGitLabPerson,
   searchGitLab,
 } from '@/lib/sim-search/live/gitlab'
 import {
@@ -174,11 +178,35 @@ export async function resolveAdminGitLabAccount(owner: ResourceOwner, account: L
 type Reference = Pick<NativeDocument, 'id' | 'container' | 'kind' | 'revision'>
 type AdminSource = { id: string; config: Record<string, unknown> }
 
-/** The source's kinds a search covers: the one it names, or all but the opt-in kinds. */
-function defaultKinds(kinds: GitLabSearchKind[], requested?: string): GitLabSearchKind[] {
-  return kinds.filter((kind) =>
-    requested ? kind === requested : !GITLAB_OPT_IN_KINDS.includes(kind)
+/**
+ * The source's kinds a search covers: the one it names, or all but the opt-in kinds, and for a
+ * person filter only the kinds whose items have an author.
+ */
+function defaultKinds(
+  kinds: GitLabSearchKind[],
+  search: Pick<NativeSearchInput, 'native' | 'involving'>
+): GitLabSearchKind[] {
+  const requested = search.native?.kind
+  if (requested) return kinds.filter((kind) => kind === requested)
+  return kinds.filter(
+    (kind) =>
+      !GITLAB_OPT_IN_KINDS.includes(kind) && (!search.involving || GITLAB_AUTHORED_KINDS.has(kind))
   )
+}
+
+/**
+ * The GitLab user a person filter names: for `me`, the viewer's own verified organization email,
+ * never the source's service account; otherwise the email given.
+ */
+async function gitLabPerson(
+  client: NativeClient,
+  own: string,
+  involving: string | undefined
+): Promise<GitLabPerson | undefined> {
+  if (!involving) return undefined
+  const email = involving === 'me' ? userTokenEmail(own) : involving
+  if (!email) throw new NativeSearchError('unavailable', 'GitLab search requires a verified email.')
+  return resolveGitLabPerson(client, email)
 }
 
 /** The connector document ID prefix each kind's permissions are evaluated under. */
@@ -412,7 +440,9 @@ async function createProjectSession(
     async search(search: NativeSearchInput) {
       if (search.native?.project && ![project, projectPath].includes(search.native.project))
         return { documents: [] }
-      const selected = defaultKinds(kinds, search.native?.kind)
+      const selected = defaultKinds(kinds, search)
+      if (!selected.length) return { documents: [] }
+      const person = await gitLabPerson(client, own, search.involving)
       const request = (kind: GitLabSearchKind) =>
         searchGitLab(
           client,
@@ -426,7 +456,7 @@ async function createProjectSession(
               kind,
             },
           },
-          { ref: string(config.ref) || undefined }
+          { ref: string(config.ref) || undefined, person }
         )
       const page =
         selected.length === 1
@@ -474,9 +504,16 @@ const groupCursorSchema = z
           .object({
             mode: z.enum(['group', 'project']),
             projectIndex: z.number().int().min(0).max(GITLAB_GROUP_MAX_PROJECTS),
-            page: z.number().int().min(1).max(10_000),
+            /** The collection's own cursor; absent on its first page. */
+            cursor: z.string().max(512).optional(),
+            /** A page number, as cursors issued before collection cursors carried it. */
+            page: z.number().int().min(1).max(10_000).optional(),
           })
           .strict()
+          .transform(({ page, ...position }) => ({
+            ...position,
+            cursor: position.cursor ?? (page && page > 1 ? String(page) : undefined),
+          }))
           .nullable()
       )
       .min(1)
@@ -564,6 +601,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     kinds: GitLabSearchKind[],
     raw?: string
   ): Promise<NativePage> => {
+    const person = await gitLabPerson(client, own, search.involving)
     /** Group search takes no branch, so a source limited to one searches its projects instead. */
     const fallback = (kind: string) =>
       Boolean(
@@ -605,7 +643,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         positions: kinds.map((kind) => ({
           mode: fallback(kind) ? 'project' : 'group',
           projectIndex: 0,
-          page: 1,
+          cursor: undefined,
         })),
       }
     }
@@ -629,14 +667,17 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           query: search.query,
           ...search.native,
           kind,
-          cursor: String(position.page),
+          cursor: position.cursor,
         },
       }
       attempts += 1
       try {
         let result: NativePage
         if (position.mode === 'group') {
-          result = await searchGitLab(client, query, { groupId: metadata.group.id })
+          result = await searchGitLab(client, query, {
+            groupId: metadata.group.id,
+            person,
+          })
           const byId = new Set(result.documents.map((document) => document.container))
           const candidates = projects.filter((project) => byId.has(String(project.id)))
           const allowed = new Map(
@@ -676,10 +717,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         documents.push(...result.documents)
         partial ||= Boolean(result.partial)
         cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
-        if (result.nextCursor) position.page = Number(result.nextCursor)
+        if (result.nextCursor) position.cursor = result.nextCursor
         else if (position.mode === 'project') {
           position.projectIndex += 1
-          position.page = 1
+          position.cursor = undefined
         } else cursor.positions[index] = null
       } catch (error) {
         input.signal.throwIfAborted()
@@ -689,7 +730,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           (error.httpStatus === 400 || error.httpStatus === 422)
         ) {
           position.mode = 'project'
-          position.page = 1
+          position.cursor = undefined
           continue
         }
         if (
@@ -705,7 +746,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
             : 'One GitLab collection could not be searched.'
         )
         position.projectIndex += 1
-        position.page = 1
+        position.cursor = undefined
       }
     }
     return {
@@ -752,23 +793,32 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         const project = await referencedProject(search.native.project)
         return project ? (await session(project)).search(search) : { documents: [] }
       }
-      const kinds = defaultKinds(gitLabSourceKinds(source.config), search.native?.kind)
+      const kinds = defaultKinds(gitLabSourceKinds(source.config), search)
       if (!kinds.length) return { documents: [] }
       const raw = search.native?.cursor
       if (metadata.mode === 'csv' && (!raw || raw.startsWith('g1.')))
         return searchGroup(search, kinds, raw)
       const projects = await fallbackProjects()
       const legacyCursor = raw ?? `${stored.revision}:${search.limit}:0:0:1`
-      if (!/^\d{1,10}:\d{1,3}:\d{1,5}:\d:\d{1,4}$/.test(legacyCursor))
+      const parts = legacyCursor.split(':')
+      // The last part is the collection's own cursor: a page, or a person search's continuation.
+      const collectionCursor = parts[4] ?? ''
+      if (
+        !/^\d{1,10}:\d{1,3}:\d{1,5}:\d:/.test(legacyCursor) ||
+        parts.length !== 5 ||
+        !(/^[1-9]\d{0,3}$/.test(collectionCursor) || isGitLabMergedCursor(collectionCursor))
+      )
         throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
-      const [revision, pageSize, ...position] = legacyCursor.split(':').map(Number)
+      const [revision, pageSize, startProject = 0, startKind = 0] = parts.slice(0, 4).map(Number)
       if (revision !== stored.revision || pageSize !== search.limit)
         throw new NativeSearchError(
           'unavailable',
           'GitLab permissions or page size changed. Restart the search.'
         )
-      let [projectIndex = 0, kindIndex = 0, page = 1] = position
-      if (page < 1 || projectIndex > projects.length || (kinds.length && kindIndex >= kinds.length))
+      let projectIndex = startProject
+      let kindIndex = startKind
+      let page = collectionCursor
+      if (projectIndex > projects.length || (kinds.length && kindIndex >= kinds.length))
         throw new NativeSearchError('unavailable', 'Invalid GitLab group page.')
       const documents: NativeDocument[] = []
       const failures: string[] = []
@@ -794,14 +844,14 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
               ...search.native,
               project: String(project.id),
               kind,
-              cursor: String(page),
+              cursor: page === '1' ? undefined : page,
             },
           })
           documents.push(...current.documents)
           partial ||= Boolean(current.partial)
-          if (current.nextCursor) page = Number(current.nextCursor)
+          if (current.nextCursor) page = current.nextCursor
           else {
-            page = 1
+            page = '1'
             kindIndex += 1
             if (kindIndex >= kinds.length) {
               kindIndex = 0
@@ -821,7 +871,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
               ? error.message
               : 'One GitLab collection could not be searched.'
           )
-          page = 1
+          page = '1'
           kindIndex += 1
           if (kindIndex >= kinds.length) {
             kindIndex = 0

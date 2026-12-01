@@ -1,3 +1,4 @@
+import { normalizeEmail } from '@sim/utils/string'
 import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
 import {
   dateSortDirection,
@@ -24,10 +25,20 @@ import {
   type NativePage,
   type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
+import { verifiedGitLabEmail } from '@/connectors/gitlab/permissions'
 import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
 
 /** Collections a search without a kind covers; commits must be asked for, as on GitHub. */
 const GITLAB_DEFAULT_KINDS = ['issues', 'code', 'merge_requests'] as const
+
+/** Collections whose items have an author, the only ones a person filter can apply to. */
+export const GITLAB_AUTHORED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
+  'issues',
+  'merge_requests',
+  'commits',
+])
+const GITLAB_NO_AUTHOR =
+  'GitLab code and wiki have no author and are excluded from person-filtered searches; use kind issues, merge_requests or commits.'
 
 /** Collections searched only when a search names them, whatever else a source serves. */
 export const GITLAB_OPT_IN_KINDS: readonly GitLabSearchKind[] = ['commits']
@@ -57,6 +68,193 @@ export interface GitLabCodeScope {
 export interface GitLabSearchScope {
   groupId?: number
   ref?: string
+  /** Limits results to the work of this GitLab user. */
+  person?: GitLabPerson
+}
+
+/** The GitLab user a person filter names, and the verified emails their commits may carry. */
+export interface GitLabPerson {
+  id: number
+  emails: string[]
+  /** The person confirmed more emails than a commit search covers. */
+  emailsCapped?: true
+}
+
+/** Secondary emails a person's commit filter accepts besides the primary one. */
+const GITLAB_PERSON_MAX_EMAILS = 5
+
+/**
+ * The one active GitLab user whose primary email is `email`, as an administrator token sees it.
+ * Only an administrator sees private primary emails; a public profile email is something a user
+ * sets, not proof of who they are, so it never names a person here.
+ */
+export async function resolveGitLabPerson(
+  client: NativeClient,
+  email: string
+): Promise<GitLabPerson> {
+  const target = normalizeEmail(email)
+  const rows = array(
+    await client.json('/api/v4/users', {
+      query: { search: target, per_page: '20' },
+      memo: true,
+    })
+  )
+  if (rows.length && rows.every((row) => !('email' in row)))
+    throw new NativeSearchError(
+      'unavailable',
+      'GitLab person filters need an administrator token for this source.'
+    )
+  const matches = rows.filter((row) => verifiedGitLabEmail(row) === target)
+  const [match] = matches
+  const id = Number(match?.id)
+  if (matches.length !== 1 || !Number.isSafeInteger(id))
+    throw new NativeSearchError(
+      'unavailable',
+      'No single active GitLab user has this verified email. Search without involving.'
+    )
+  const secondary = array(await client.json(`/api/v4/users/${id}/emails`, { memo: true }))
+    .filter((row) => Number.isFinite(Date.parse(string(row.confirmed_at))))
+    .map((row) => normalizeEmail(string(row.email)))
+  const emails = [...new Set([target, ...secondary])].filter(Boolean)
+  return {
+    id,
+    emails: emails.slice(0, GITLAB_PERSON_MAX_EMAILS),
+    ...(emails.length > GITLAB_PERSON_MAX_EMAILS ? { emailsCapped: true as const } : {}),
+  }
+}
+
+/** A person search's continuation: each listing's row offset, or `x` once it is exhausted. */
+const GITLAB_MERGED_CURSOR = /^p(?:\.(?:\d{1,7}|x)){1,5}$/
+
+/** Whether a cursor continues a person search rather than naming a page. */
+export const isGitLabMergedCursor = (cursor: string) => GITLAB_MERGED_CURSOR.test(cursor)
+
+/**
+ * Up to one result page of rows from several listings of one endpoint (one per role or email),
+ * merged in date order. Each listing is read from its own offset and only the rows the page takes
+ * advance it, so no row is skipped and the merged order holds across pages. A row several
+ * listings share is returned once.
+ */
+async function mergedListings(
+  client: NativeClient,
+  path: string,
+  variants: Record<string, string>[],
+  query: Record<string, string>,
+  limit: number,
+  cursor: string | undefined,
+  order: { key: (row: Record<string, unknown>) => string; date: string; direction: 'asc' | 'desc' }
+): Promise<{
+  rows: Record<string, unknown>[]
+  page: Pick<NativePage, 'nextCursor' | 'partial' | 'hasMore'>
+}> {
+  const offsets = cursor
+    ? cursor
+        .split('.')
+        .slice(1)
+        .map((part) => (part === 'x' ? null : Number(part)))
+    : variants.map(() => 0)
+  if (offsets.length !== variants.length)
+    throw new NativeSearchError('unavailable', 'GitLab search options changed. Restart the search.')
+  let capped = false
+  const lists = await Promise.all(
+    variants.map(async (variant, index) => {
+      const offset = offsets[index] ?? null
+      if (offset === null) return { offset, rows: [], exhausted: true }
+      const page = Math.floor(offset / limit) + 1
+      if (page > 10_000) {
+        capped = true
+        return { offset: null, rows: [], exhausted: true }
+      }
+      const response = await client.json(path, {
+        query: { ...query, ...variant, per_page: String(limit), page: String(page) },
+      })
+      if (!Array.isArray(response) || response.length > limit)
+        throw new NativeSearchError('unavailable', 'GitLab returned an invalid listing.')
+      return {
+        offset,
+        rows: array(response).slice(offset % limit),
+        exhausted: response.length < limit,
+      }
+    })
+  )
+  const taken = lists.map(() => 0)
+  const emitted = new Set<string>()
+  const rows: Record<string, unknown>[] = []
+  const sign = order.direction === 'asc' ? 1 : -1
+  const time = (row: Record<string, unknown>) => Date.parse(string(row[order.date])) || 0
+  while (rows.length < limit) {
+    // A listing with more rows beyond what was read cannot be ordered against the others.
+    if (lists.some((list, index) => !list.exhausted && taken[index] === list.rows.length)) break
+    let best = -1
+    for (const [index, list] of lists.entries()) {
+      const head = list.rows[taken[index] ?? 0]
+      const current = lists[best]?.rows[taken[best] ?? 0]
+      if (head && (!current || sign * (time(head) - time(current)) < 0)) best = index
+    }
+    const row = lists[best]?.rows[taken[best] ?? 0]
+    if (!row) break
+    const key = order.key(row)
+    for (const [index, list] of lists.entries())
+      if (list.rows[taken[index] ?? 0] && order.key(list.rows[taken[index] ?? 0] ?? {}) === key)
+        taken[index] = (taken[index] ?? 0) + 1
+    if (!emitted.has(key)) rows.push(row)
+    emitted.add(key)
+  }
+  const next = lists.map((list, index) =>
+    list.offset === null || (list.exhausted && taken[index] === list.rows.length)
+      ? 'x'
+      : String(list.offset + (taken[index] ?? 0))
+  )
+  return {
+    rows,
+    page: next.some((part) => part !== 'x')
+      ? { nextCursor: `p.${next.join('.')}` }
+      : capped
+        ? { partial: true, hasMore: true }
+        : {},
+  }
+}
+
+/**
+ * Issues or merge requests the person authored, is assigned to, or (merge requests) reviews:
+ * one listing per role, merged without duplicates. Each listing is a result page, and the cursor
+ * continues all of them, so no item of a returned page is ever skipped.
+ */
+async function listGitLabPersonItems(
+  client: NativeClient,
+  input: NativeSearchInput,
+  path: string,
+  kind: 'issues' | 'merge_requests',
+  person: GitLabPerson,
+  cursor: string | undefined
+): Promise<NativePage> {
+  const roles =
+    kind === 'merge_requests'
+      ? ['author_id', 'assignee_id', 'reviewer_id']
+      : ['author_id', 'assignee_id']
+  const dates = nativeDateBounds(input)
+  const text = nativeText(input)
+  const direction = dateSortDirection(input.filters) ?? 'desc'
+  const { rows, page: continuation } = await mergedListings(
+    client,
+    path,
+    roles.map((role) => ({ [role]: String(person.id) })),
+    {
+      ...(text ? { search: text } : {}),
+      ...(dates.start ? { updated_after: dates.start } : {}),
+      ...(dates.end ? { updated_before: dates.end } : {}),
+      order_by: 'updated_at',
+      sort: direction,
+    },
+    input.limit,
+    cursor,
+    {
+      key: (row) => `${string(row.project_id)}:${string(row.iid)}`,
+      date: 'updated_at',
+      direction,
+    }
+  )
+  return { documents: rows.map((row) => document(row, kind)), ...continuation }
 }
 
 /** Listing pages one commit search scans for a match when it matches messages itself. */
@@ -243,29 +441,79 @@ async function listGitLabCommits(
 }
 
 /**
+ * Commits the person authored under any of their verified emails: one listing per email, which
+ * GitLab filters by author, merged by SHA newest first. Each listing is a result page and the
+ * cursor continues all of them, so no commit of a returned page is skipped.
+ */
+async function listGitLabPersonCommits(
+  client: NativeClient,
+  input: NativeSearchInput,
+  project: string,
+  cursor: string | undefined,
+  person: GitLabPerson,
+  ref?: string
+): Promise<NativePage> {
+  const dates = nativeDateBounds(input)
+  const terms = significantTerms(nativeText(input))
+  const emails = new Set(person.emails)
+  const { rows, page: continuation } = await mergedListings(
+    client,
+    `${gitLabProjectPath(project)}/repository/commits`,
+    person.emails.map((author) => ({ author })),
+    {
+      ...(ref ? { ref_name: ref } : {}),
+      ...(dates.start ? { since: dates.start } : {}),
+      ...(dates.end ? { until: dates.end } : {}),
+    },
+    input.limit,
+    cursor,
+    // GitLab lists commits newest committed first.
+    { key: (row) => string(row.id), date: 'committed_date', direction: 'desc' }
+  )
+  return {
+    documents: rows
+      .filter(
+        (row) =>
+          emails.has(normalizeEmail(string(row.author_email))) &&
+          termCoverage(string(row.message), terms) === terms.length
+      )
+      .map((row) => commitDocument(row, project, ref)),
+    ...continuation,
+    ...(person.emailsCapped
+      ? {
+          partial: true,
+          message: `Commits were searched under the person's first ${GITLAB_PERSON_MAX_EMAILS} verified emails; they have more.`,
+        }
+      : {}),
+  }
+}
+
+/**
  * The project whose commits a commit search lists instead of searching, if any. A project's
- * commits are searchable under basic search, but GitLab's commit search filters neither by date
- * nor oldest first, so dated searches list instead. Across a group, commit search needs advanced
+ * commits are searchable under basic search, but GitLab's commit search filters by neither date
+ * nor author and never sorts oldest first, so dated and person searches list instead. Across a group, commit search needs advanced
  * search: a group search that cannot run throws with a 400 status, which moves it on to its
  * projects.
  */
 async function commitListingProject(
   client: NativeClient,
   input: NativeSearchInput,
-  project: string | undefined
+  project: string | undefined,
+  person?: GitLabPerson
 ): Promise<string | undefined> {
   if (dateSortDirection(input.filters) === 'asc')
     throw new NativeSearchError(
       'unavailable',
       'GitLab lists commits newest first; sort by newest or omit the sort.'
     )
-  const dated = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
-  if (project) return dated ? project : undefined
-  if (!dated && (await gitLabAdvancedSearch(client)) !== false) return undefined
+  const listed =
+    hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)) || Boolean(person)
+  if (project) return listed ? project : undefined
+  if (!listed && (await gitLabAdvancedSearch(client)) !== false) return undefined
   throw new NativeSearchError(
     'unavailable',
-    dated
-      ? 'GitLab filters commits by date only within a project. Set project to list its commits in that window.'
+    listed
+      ? 'GitLab filters commits by date or author only within a project. Set project to list its commits.'
       : GITLAB_COMMITS_NEED_ADVANCED_SEARCH,
     undefined,
     400
@@ -275,7 +523,7 @@ async function commitListingProject(
 export async function searchGitLab(
   client: NativeClient,
   input: NativeSearchInput,
-  { groupId, ref }: GitLabSearchScope = {}
+  { groupId, ref, person }: GitLabSearchScope = {}
 ): Promise<NativePage> {
   if (!input.native?.project && groupId === undefined) {
     const projects = array(
@@ -305,7 +553,7 @@ export async function searchGitLab(
               project: string(project.id),
             },
           },
-          { ref }
+          { ref, person }
         )
       )
     }
@@ -324,17 +572,20 @@ export async function searchGitLab(
   }
   if (!input.native?.kind)
     return collectNativePages(
-      GITLAB_DEFAULT_KINDS.map((kind) =>
-        searchGitLab(
-          client,
-          {
-            ...input,
-            native: { provider: 'gitlab', query: input.query, ...input.native, kind },
-          },
-          { groupId, ref }
-        )
+      GITLAB_DEFAULT_KINDS.filter((kind) => !person || GITLAB_AUTHORED_KINDS.has(kind)).map(
+        (kind) =>
+          searchGitLab(
+            client,
+            {
+              ...input,
+              native: { provider: 'gitlab', query: input.query, ...input.native, kind },
+            },
+            { groupId, ref, person }
+          )
       ),
-      'Searched GitLab issues, merge requests, and code.'
+      person
+        ? `Searched GitLab issues and merge requests involving the person. ${GITLAB_NO_AUTHOR}`
+        : 'Searched GitLab issues, merge requests, and code.'
     )
   const kind = input.native?.kind ?? 'issues'
   const scope = Object.hasOwn(GITLAB_SCOPES, kind)
@@ -345,17 +596,42 @@ export async function searchGitLab(
       'unavailable',
       `GitLab supports ${Object.keys(GITLAB_SCOPES).join(', ')} search.`
     )
-  const page = input.native?.cursor ?? '1'
-  if (!/^\d{1,5}$/.test(page) || Number(page) < 1 || Number(page) > 10_000)
+  const cursor = input.native?.cursor
+  // A person search continues several listings at once; every other search names one page.
+  const merged = person ? cursor : undefined
+  const page = person ? '1' : (cursor ?? '1')
+  if (
+    (merged !== undefined && !isGitLabMergedCursor(merged)) ||
+    !/^\d{1,5}$/.test(page) ||
+    Number(page) < 1 ||
+    Number(page) > 10_000
+  )
     throw new NativeSearchError('unavailable', 'Invalid GitLab page.')
   if (['code', 'wiki'].includes(kind) && hasDateBounds(input.filters))
     throw new NativeSearchError(
       'unavailable',
       'GitLab code/wiki search does not provide modification dates. Use issues or merge_requests for date-filtered search.'
     )
+  if (person && !GITLAB_AUTHORED_KINDS.has(kind))
+    throw new NativeSearchError('unavailable', GITLAB_NO_AUTHOR)
   const project = groupId === undefined ? input.native?.project : undefined
-  const listed = kind === 'commits' ? await commitListingProject(client, input, project) : undefined
-  if (listed) return listGitLabCommits(client, input, listed, Number(page), ref)
+  const listed =
+    kind === 'commits' ? await commitListingProject(client, input, project, person) : undefined
+  if (listed)
+    return person
+      ? listGitLabPersonCommits(client, input, listed, merged, person, ref)
+      : listGitLabCommits(client, input, listed, Number(page), ref)
+  if (person && (kind === 'issues' || kind === 'merge_requests'))
+    return listGitLabPersonItems(
+      client,
+      input,
+      groupId !== undefined
+        ? `/api/v4/groups/${groupId}/${kind}`
+        : `${gitLabProjectPath(project ?? '')}/${kind}`,
+      kind,
+      person,
+      merged
+    )
   const groupPageLimit = Math.floor(10_000 / input.limit)
   if (groupId !== undefined && Number(page) > groupPageLimit)
     throw new NativeSearchError(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readGitLab, searchGitLab } from '@/lib/sim-search/live/gitlab'
+import { readGitLab, resolveGitLabPerson, searchGitLab } from '@/lib/sim-search/live/gitlab'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import type { NativeClient, NativeSearchInput } from '@/lib/sim-search/live/types'
 
@@ -388,5 +388,154 @@ describe('GitLab commit reads', () => {
       'Invalid GitLab commit reference'
     )
     expect(requests).toEqual([])
+  })
+})
+
+describe('GitLab person filters', () => {
+  const ADA = {
+    id: 7,
+    email: 'ada@example.com',
+    state: 'active',
+    confirmed_at: '2026-01-01T00:00:00Z',
+  }
+  const person = { id: 7, emails: ['ada@example.com', 'ada@users.example.com'] }
+  const search = (kind?: 'issues' | 'merge_requests' | 'code' | 'commits'): NativeSearchInput => ({
+    query: 'cache',
+    limit: 2,
+    scopes: [],
+    native: { provider: 'gitlab', query: 'cache', project: '42', ...(kind ? { kind } : {}) },
+  })
+
+  it('names a person only by the verified primary email an administrator sees', async () => {
+    const resolve = (users: unknown[]) =>
+      resolveGitLabPerson(
+        gitlab({
+          '/api/v4/users': () => users,
+          '/api/v4/users/7/emails': () => [
+            { email: 'ada@users.example.com', confirmed_at: '2026-01-02T00:00:00Z' },
+            { email: 'unverified@example.com', confirmed_at: null },
+          ],
+        }).client,
+        'Ada@Example.com'
+      )
+    await expect(resolve([ADA, { ...ADA, id: 8, email: 'ada.l@example.com' }])).resolves.toEqual(
+      person
+    )
+    await expect(
+      resolve([{ id: 7, username: 'ada', public_email: 'ada@example.com' }])
+    ).rejects.toThrow('administrator token')
+    await expect(resolve([{ ...ADA, confirmed_at: null }])).rejects.toThrow('No single active')
+    await expect(resolve([{ ...ADA, state: 'blocked' }])).rejects.toThrow('No single active')
+    await expect(resolve([{ ...ADA, locked: true }])).rejects.toThrow('No single active')
+    await expect(resolve([ADA, { ...ADA, id: 9 }])).rejects.toThrow('No single active')
+  })
+
+  it('merges what the person authored, is assigned or reviews, a result page at a time, skipping none', async () => {
+    const roles = new Set<string>()
+    const mr = (iid: number) => ({
+      iid,
+      project_id: 42,
+      title: `MR ${iid}`,
+      updated_at: `2026-11-${String(10 + iid).padStart(2, '0')}T00:00:00Z`,
+      author: { id: 1 },
+    })
+    const byRole: Record<string, number[]> = {
+      author_id: [5, 4, 3, 2, 1],
+      assignee_id: [6, 2],
+      reviewer_id: [9, 8, 7, 3],
+    }
+    const { client } = gitlab({
+      '/api/v4/projects/42/merge_requests': (query) => {
+        const role = Object.keys(byRole).find((key) => query?.[key] === '7') ?? ''
+        roles.add(role)
+        const size = Number(query?.per_page)
+        const start = (Number(query?.page) - 1) * size
+        return (byRole[role] ?? []).slice(start, start + size).map(mr)
+      },
+    })
+    for (const limit of [1, 3]) {
+      const seen: string[] = []
+      let cursor: string | undefined
+      do {
+        const page = await searchGitLab(
+          client,
+          {
+            ...search('merge_requests'),
+            limit,
+            native: {
+              provider: 'gitlab',
+              query: 'cache',
+              project: '42',
+              kind: 'merge_requests',
+              cursor,
+            },
+          },
+          { person }
+        )
+        expect(page.documents.length).toBeLessThanOrEqual(limit)
+        seen.push(...page.documents.map((document) => document.id))
+        cursor = page.nextCursor
+      } while (cursor)
+      expect(seen).toEqual(['9', '8', '7', '6', '5', '4', '3', '2', '1'])
+    }
+    expect([...roles].sort()).toEqual(['assignee_id', 'author_id', 'reviewer_id'])
+  })
+
+  it('searches only collections with an author, and refuses code under a person filter', async () => {
+    const paths: string[] = []
+    const { client } = gitlab({
+      '/api/v4/projects/42/issues': () => {
+        paths.push('issues')
+        return []
+      },
+      '/api/v4/projects/42/merge_requests': () => {
+        paths.push('merge_requests')
+        return []
+      },
+    })
+    const page = await searchGitLab(client, search(), { person })
+    expect([...new Set(paths)].sort()).toEqual(['issues', 'merge_requests'])
+    expect(page.message).toContain('no author')
+    await expect(searchGitLab(client, search('code'), { person })).rejects.toThrow('no author')
+  })
+
+  it('keeps only commits written under the person’s verified emails', async () => {
+    const { client } = gitlab({
+      '/api/v4/projects/42/repository/commits': () => [
+        { ...commit('Fix cache'), author_email: 'ADA@users.example.com' },
+        { ...commit('Fix cache too', 'bbbbbbb1'), author_email: 'mallory@example.com' },
+      ],
+    })
+    const page = await searchGitLab(client, { ...search('commits'), limit: 4 }, { person })
+    expect(page.documents.map((document) => document.id)).toEqual([SHA])
+    const capped = await searchGitLab(
+      client,
+      { ...search('commits'), limit: 4 },
+      { person: { ...person, emailsCapped: true } }
+    )
+    expect(capped).toMatchObject({ partial: true, message: expect.stringContaining('more') })
+    const full = gitlab({
+      '/api/v4/projects/42/repository/commits': () => [
+        { ...commit('Fix cache'), author_email: 'ada@example.com' },
+        { ...commit('Fix cache too', 'bbbbbbb1'), author_email: 'ada@example.com' },
+      ],
+    })
+    const last = await searchGitLab(
+      full.client,
+      {
+        ...search('commits'),
+        limit: 4,
+        native: {
+          provider: 'gitlab',
+          query: 'cache',
+          project: '42',
+          kind: 'commits',
+          cursor: 'p.40000.40000',
+        },
+      },
+      { person }
+    )
+    expect(last).toMatchObject({ partial: true, hasMore: true })
+    expect(last.nextCursor).toBeUndefined()
   })
 })

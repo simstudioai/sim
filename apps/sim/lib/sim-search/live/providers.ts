@@ -293,6 +293,8 @@ export const LIVE_SEARCH_PROVIDERS = {
     read: (client, reference, options) => readFlow(client, reference, options.origin),
   },
   gitlab: {
+    involving:
+      'issues and merge requests they authored or are assigned to, merge requests they review, and commits they authored within a project; code and wiki are skipped',
     guide: {
       syntax:
         'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches issues, merge requests and code. Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
