@@ -990,6 +990,19 @@ describe('website connector over real HTTP', () => {
     expect(urls.filter((url) => /link-/.test(url))).toEqual([`${site}/link-c`])
   })
 
+  it('never lists a page again in a later slice under a URL that redirects to it', async () => {
+    bareHome = true
+    extraLinks = [
+      '/guide/',
+      ...Array.from({ length: 60 }, (_, index) => `/many-${index}`),
+      '/old-guide',
+    ]
+      .map((href) => `<a href="${href}">Link</a>`)
+      .join('')
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls.filter((url) => url.includes('/guide'))).toEqual([`${site}/guide/`])
+  })
+
   it('lists a page whose canonical URL redirects back to it', async () => {
     bareHome = true
     extraLinks = '<a href="/old-new">Old</a><a href="/new-old">New</a>'

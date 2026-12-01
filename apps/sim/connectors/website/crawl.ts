@@ -50,6 +50,8 @@ export interface CrawlFrontier {
    * resolves to its last page, and a cycle lists one of its pages.
    */
   handedOff: Record<string, string>
+  /** Pages already listed, so a later read under another URL of one of them is not listed again. */
+  listedIds: string[]
   admitted: number
   listed: number
   capped: boolean
@@ -123,7 +125,7 @@ export async function crawlSitePages<T>(
   const handedOff = new Map(Object.entries(resume?.handedOff ?? {}))
   let admitted = resume?.admitted ?? 1
   const listed: CrawlSlice<T>['listed'] = []
-  const listedHere = new Set<string>()
+  const listedIds = new Set(resume?.listedIds ?? [])
   /** Admits a page the crawl has not met while `maxPages` allows; a full crawl is truncated. */
   const admit = (found: WebsitePage): 'admitted' | 'seen' | 'full' => {
     const identity = identityHash(found.url)
@@ -178,6 +180,7 @@ export async function crawlSitePages<T>(
           next: next.map(shortUrl),
           seen: [...seen],
           handedOff: Object.fromEntries(handedOff),
+          listedIds: [...listedIds],
           admitted,
           listed: listedTotal(),
           capped: truncated,
@@ -225,10 +228,10 @@ export async function crawlSitePages<T>(
           }
           if (handOff) handedOff.set(self, canonicalId)
         }
-        // A page another read of this slice already listed is that page.
-        if (listedAs && inScope && !handOff && !listedHere.has(self)) {
+        // A page another read already listed, under any of its URLs, is that page.
+        if (listedAs && inScope && !handOff && !listedIds.has(self)) {
           seen.add(self)
-          listedHere.add(self)
+          listedIds.add(self)
           listed.push({ page: listedAs, value })
         }
         if (depth >= limits.maxDepth) continue

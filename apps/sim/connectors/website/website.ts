@@ -401,6 +401,7 @@ const crawlCursorSchema = z.object({
   next: z.array(z.string()),
   seen: z.array(z.string()),
   handedOff: z.record(z.string(), z.string()).default({}),
+  listedIds: z.array(z.string()).default([]),
   admitted: z.number().int().min(0),
   listed: z.number().int().min(0),
   capped: z.boolean(),
