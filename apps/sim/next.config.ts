@@ -522,6 +522,14 @@ const nextConfig: NextConfig = {
       permanent: true,
     })
 
+    // claude-sonnet-4-5 was retired by its provider, so its comparison page moved
+    // to the nearest current Sonnet. Preserve the previously indexed URL.
+    redirects.push({
+      source: '/models/compare/gpt-5-vs-claude-sonnet-4-5',
+      destination: '/models/compare/gpt-5-vs-claude-sonnet-4-6',
+      permanent: true,
+    })
+
     // Legacy integration slug: the incident.io block's display name was fixed
     // from `incidentio` to `incident.io`, which moved its catalog slug.
     // Preserve the previously indexed landing URL.
