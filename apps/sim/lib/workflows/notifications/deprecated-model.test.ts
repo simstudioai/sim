@@ -1,6 +1,7 @@
 import { queueTableRows, resetDbChainMock, schemaMock, urlsMockFns } from '@sim/testing'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock, emailTemplatesMockFns } from '@sim/testing/mocks/email-templates.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { redisConfigMockFns, resetRedisConfigMock } from '@sim/testing/mocks/redis-config.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -108,11 +109,13 @@ describe('notifyDeprecatedModelUsed', () => {
     expect(sendEmailSpy).not.toHaveBeenCalled()
   })
 
-  it('sends nothing when the workflow no longer exists', async () => {
+  it('releases the claim without an error when the workflow no longer exists', async () => {
     queueTableRows(schemaMock.workflow, [])
 
     await notifyDeprecatedModelUsed(NOTICE)
 
     expect(sendEmailSpy).not.toHaveBeenCalled()
+    expect(releaseLockMock).toHaveBeenCalled()
+    expect(getMockLogger('DeprecatedModelNotifications').error).not.toHaveBeenCalled()
   })
 })

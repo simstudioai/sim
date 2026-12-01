@@ -312,7 +312,7 @@ export class GenericBlockHandler implements BlockHandler {
       }
     }
 
-    noticeDeprecatedModel(ctx, toStringOrNull(finalInputs.model))
+    noticeDeprecatedModel(ctx, simRunModel(block.config.tool, finalInputs))
 
     try {
       const result = await executeTool(
@@ -397,4 +397,17 @@ export class GenericBlockHandler implements BlockHandler {
       throw error
     }
   }
+}
+
+/**
+ * The model a tool runs through Sim's own providers, or null. Other tools with a
+ * `model` input pass a vendor's model id to that vendor, so a matching catalog id
+ * there says nothing about a model Sim calls.
+ */
+function simRunModel(toolId: string | undefined, inputs: Record<string, unknown>): string | null {
+  if (toolId === 'llm_chat') return toStringOrNull(inputs.model)
+  if (toolId === 'guardrails_validate' && inputs.validationType === 'hallucination') {
+    return toStringOrNull(inputs.model)
+  }
+  return null
 }

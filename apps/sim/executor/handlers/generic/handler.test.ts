@@ -107,9 +107,12 @@ describe('GenericBlockHandler', () => {
   describe('deprecated model notice', () => {
     beforeEach(() => {
       mockNotifyDeprecatedModelUsed.mockReset().mockResolvedValue(undefined)
+      mockGetTool.mockReturnValue(mockTool)
     })
 
-    it('notifies when a tool-backed block runs a deprecated model', async () => {
+    it('notifies when a block running a Sim model uses a deprecated one', async () => {
+      mockBlock.config = { tool: 'llm_chat', params: {} }
+
       await handler.execute(mockContext, mockBlock, { model: 'claude-sonnet-4-0' })
 
       expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
@@ -118,7 +121,42 @@ describe('GenericBlockHandler', () => {
       })
     })
 
+    it('stays silent when a third-party tool takes a model id it runs itself', async () => {
+      mockBlock.config = { tool: 'modal_chat_completion', params: {} }
+
+      await handler.execute(mockContext, mockBlock, { model: 'claude-sonnet-4-0' })
+
+      expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
+    })
+
+    it('notifies for a Guardrails hallucination check, which runs the model', async () => {
+      mockBlock.config = { tool: 'guardrails_validate', params: {} }
+
+      await handler.execute(mockContext, mockBlock, {
+        validationType: 'hallucination',
+        model: 'claude-sonnet-4-0',
+      })
+
+      expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
+        workflowId: 'test-workflow-id',
+        model: 'claude-sonnet-4-0',
+      })
+    })
+
+    it('stays silent for a Guardrails check that runs no model, despite a stale model value', async () => {
+      mockBlock.config = { tool: 'guardrails_validate', params: {} }
+
+      await handler.execute(mockContext, mockBlock, {
+        validationType: 'pii',
+        model: 'claude-sonnet-4-0',
+      })
+
+      expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
+    })
+
     it('stays silent for a dry run or workflow test', async () => {
+      mockBlock.config = { tool: 'llm_chat', params: {} }
+
       await handler.execute({ ...mockContext, sideEffects: {} } as ExecutionContext, mockBlock, {
         model: 'claude-sonnet-4-0',
       })
