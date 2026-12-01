@@ -27,7 +27,7 @@ import {
 } from '../canonicalize/subflows'
 import { REFERENCE_CANDIDATE } from '../canonicalize/values'
 import { canonicalActivityInputs, isInactive, withStoredValue } from '../catalog/activity'
-import { editorDefaults } from '../catalog/defaults'
+import { editorDefaults, mintsFreshValue } from '../catalog/defaults'
 import {
   builderPins,
   buildFieldIndex,
@@ -849,6 +849,22 @@ function keepStored(
   if (field && mode) setOwn(modes, field.param, mode)
 }
 
+/** The stored block `decl` continues, when it exists with the same type. */
+function storedBlockOf(ctx: CompileContext, decl: BlockDecl): CanonicalBlock | undefined {
+  const stored = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
+  return stored && stored.type === catalogBlockOf(decl)?.type ? stored : undefined
+}
+
+/** The stored param `id` of the block `decl` continues, when the stored block has the same type. */
+function storedParamOf(
+  ctx: CompileContext,
+  decl: BlockDecl,
+  id: SubBlockId
+): CanonicalParam | undefined {
+  const stored = storedBlockOf(ctx, decl)
+  return stored ? getOwn(stored.params, id) : undefined
+}
+
 /** Compiles one catalog param into its member subBlock (`pairMode` picks a pair's member). */
 function compileField(
   ctx: CompileContext,
@@ -860,12 +876,8 @@ function compileField(
   const firstSub = field.kind === 'single' ? field.sub : field.members[0]
   const site = fieldSite(state.site, firstSub)
   if (firstSub?.valueKind === 'tools') {
-    const storedBlock = ctx.stored ? getOwn(ctx.stored.blocks, decl.key) : undefined
-    const storedParam = storedBlock ? getOwn(storedBlock.params, firstSub.id) : undefined
-    const storedTools =
-      storedBlock?.type === catalogBlockOf(decl)?.type && storedParam?.kind === 'tools'
-        ? storedParam.tools
-        : []
+    const storedParam = storedParamOf(ctx, decl, firstSub.id)
+    const storedTools = storedParam?.kind === 'tools' ? storedParam.tools : []
     const tools = compileToolList(ctx, property.value, site, storedTools)
     if (tools) setOwn(params, firstSub.id, { kind: 'tools', tools })
     return
@@ -878,7 +890,12 @@ function compileField(
         : field.kind === 'single'
           ? field.sub
           : undefined
-    if (jsonTarget?.type === 'code') {
+    // A field stored as a native object or array keeps that encoding: it compiles as a plain
+    // value below, not as JSON text, so an unchanged print writes nothing.
+    const stored = jsonTarget && storedParamOf(ctx, decl, jsonTarget.id)
+    const storedNative =
+      stored?.kind === 'value' && stored.value !== null && typeof stored.value === 'object'
+    if (jsonTarget?.type === 'code' && !storedNative) {
       const value = compileJsonField(ctx, property.value, site, params, jsonTarget.id)
       if (value === undefined) return
       if (mode && isModalPair(field)) setOwn(modes, field.param, mode)
@@ -895,8 +912,18 @@ function compileField(
   const compiled = compileValue(ctx, property.value, site)
   if (!compiled) return
   if (compiled.kind === 'absent' || compiled.kind === 'todo') {
-    for (const member of field.kind === 'pair' ? field.members : [field.sub])
+    for (const member of field.kind === 'pair' ? field.members : [field.sub]) {
       state.unset.add(member.id)
+      // Leaving out a field creation mints keeps the stored value; a written `null` stores null
+      // on a new block and clears a stored value (none stored: nothing to write, still a no-op).
+      if (
+        compiled.kind === 'absent' &&
+        mintsFreshValue(member) &&
+        (!storedBlockOf(ctx, decl) || storedParamOf(ctx, decl, member.id) !== undefined)
+      ) {
+        setOwn(params, member.id, { kind: 'value', value: null })
+      }
+    }
     if (compiled.kind === 'todo') state.todos.set(field.name, property)
     return
   }
@@ -1104,13 +1131,22 @@ function compileWrittenParams(
     recordSpan(ctx, { kind: 'param', block: decl.key, param: name }, property)
     if (branchField && key === branchField.subBlockId) {
       if (property.value.type !== 'ObjectExpression') {
-        unsupported(
-          ctx,
-          property.value,
-          'Branches are an object literal.',
-          'Write { if: js`...`, else: true }.',
-          decl.key
-        )
+        // `raw(v)`: a stored branch value that does not lift into rows, kept verbatim.
+        const compiled =
+          property.value.type === 'CallExpression'
+            ? compileValue(ctx, property.value, site)
+            : undefined
+        if (compiled?.kind === 'value' && compiled.form === 'raw') {
+          setOwn(params, key, { kind: 'value', value: compiled.value })
+        } else if (compiled !== null) {
+          unsupported(
+            ctx,
+            property.value,
+            'Branches are an object literal, or raw(value) for a stored value kept verbatim.',
+            'Write { if: js`...`, else: true }.',
+            decl.key
+          )
+        }
         continue
       }
       const rows = objectEntries(ctx, property.value, (duplicate, name) => {

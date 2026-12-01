@@ -260,7 +260,9 @@ export function printTools(
 /**
  * Whether every stored param of a tool is one its builder's tool type declares: a field written
  * under its own id (a pair under its canonical id) that the builder's pinned values leave
- * visible (`typedForBuilder`). Anything else prints the tool as `raw(tool)`.
+ * visible (`typedForBuilder`), or a pinned param holding what compile writes for it (a `fixed`
+ * value; compile writes a pinned `operation` to the entry only). Anything else prints the tool as
+ * `raw(tool)`.
  */
 function toolParamsTyped(
   tool: CanonicalTool,
@@ -272,7 +274,7 @@ function toolParamsTyped(
   const index = buildFieldIndex(declared, false, pinned)
   const pinnedValues = Object.fromEntries(pins)
   return Object.keys(tool.params).every((id) => {
-    if (pinned.has(id)) return true
+    if (pinned.has(id)) return getOwn(tool.params, id) === getOwn(builder.fixed ?? {}, id)
     const field = index.fields.get(id) ?? index.aliased.get(id)
     if (!field || field.param !== id) return false
     const members = field.kind === 'pair' ? field.members : [field.sub]
@@ -306,7 +308,7 @@ function rawToolCall(
     passwordIds.has(id) ? isLiteralSecret(value) : holdsDetectedSecret(value)
   const json = asToolJson(tool, tool)
   if (!isPlainRecord(json) || !Object.entries(tool.params).some(([id, v]) => secret(id, v))) {
-    return ctx.values.call('raw', [ctx.values.json(json)])
+    return ctx.values.raw(json)
   }
   const params = objectExpr(
     Object.entries(tool.params).map(([id, value]) => ({

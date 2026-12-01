@@ -165,7 +165,7 @@ export function buildBlock(inputs: BlockInputs, context: MaterializeContext): Bu
         prevRaw: existing?.value,
         prevParam: previous,
         itemIds: itemSources(paramId),
-        forceText: paramId === branchSubBlockId,
+        verbatim: paramId === branchSubBlockId,
       },
       context
     )

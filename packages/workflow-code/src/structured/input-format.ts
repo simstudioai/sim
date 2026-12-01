@@ -315,13 +315,16 @@ export const INPUT_FORMAT_CODEC: StructuredCodec = {
     return inputFormatItems(value)
   },
   print(value, { values, block }) {
-    if (!Array.isArray(value)) return null
+    // A stored object that is not a field list (a pasted schema) would compile as the record
+    // sugar into invented fields; it is kept verbatim.
+    if (!Array.isArray(value))
+      return isPlainRecord(value) && isJson(value) ? values.raw(value) : null
     const sugar = inputFormatSugar(value)
     if (sugar) return printRecord(values, block, sugar)
     // The record form is the only one the SDK types: an empty list is `{}`, and a list the
     // record cannot carry (an integer-like or repeated name, an unknown key) is kept verbatim.
     if (value.length === 0) return objectExpr([])
-    if (isJson(value)) return values.call('raw', [values.json(value)])
+    if (isJson(value)) return values.raw(value)
     return null
   },
   encode(value, site, context) {

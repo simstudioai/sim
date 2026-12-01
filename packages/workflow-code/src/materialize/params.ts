@@ -22,8 +22,11 @@ export interface ParamSite {
   prevParam: CanonicalParam | undefined
   /** Ids to give inputFormat fields, by name, in preference order (lock first, then prev). */
   itemIds: LockItem[]
-  /** Branch lists are always stored as text: the canvas reads them with `toString()`. */
-  forceText: boolean
+  /**
+   * A stored branch value canonicalize could not lift into rows: written in the encoding source
+   * gives it (`raw(v)`), since its shape is not one any encoding rule knows.
+   */
+  verbatim: boolean
 }
 
 /**
@@ -41,14 +44,13 @@ function storesAsText(site: ParamSite): boolean {
 }
 
 /**
- * The encoding a decoded value is written in: JSON text when the site forces text, or when the
- * field is one canonicalize decodes and {@link storesAsText}; native otherwise. Scalars are always
+ * The encoding a decoded value is written in: as given when the site is verbatim, JSON text when
+ * the field is one canonicalize decodes and {@link storesAsText}; native otherwise. Scalars are always
  * native, and a field canonicalize never decodes keeps a structured value native so it reads back
  * unchanged.
  */
 function encodeStorage(json: unknown, site: ParamSite): unknown {
-  if (typeof json !== 'object' || json === null) return json
-  if (site.forceText) return JSON.stringify(json)
+  if (typeof json !== 'object' || json === null || site.verbatim) return json
   if (!shouldDecode(site.declaration)) return json
   return storesAsText(site) ? JSON.stringify(json) : json
 }
