@@ -13,7 +13,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AdoptionSurface } from '@/lib/api/contracts/organization-adoption'
 import {
@@ -101,10 +101,11 @@ describe('organization adoption', () => {
         ['search', 'error', '2026-11-10T09:05:00Z', null],
         ['chat', 'success', '2026-11-11T09:00:00Z', 'Claude'],
         ['search', 'success', '2026-10-31T23:59:00Z', null],
-      ].map(([toolName, outcome, createdAt, clientName]) => ({
+        ['search', 'success', '2026-11-12T09:00:00Z', null, formerId],
+      ].map(([toolName, outcome, createdAt, clientName, userId]) => ({
         id: generateId(),
         organizationId,
-        userId: ben,
+        userId: userId ?? ben,
         authKind: clientName ? ('oauth_access_token' as const) : ('personal_api_key' as const),
         oauthClientId: clientName ? 'client' : null,
         clientName,
@@ -191,7 +192,13 @@ describe('organization adoption', () => {
     expect(recent.rows.map((row) => row.name)).toEqual(['Ana', 'Ben', 'Cal'])
     await db
       .delete(organizationMemberActivityDaily)
-      .where(inArray(organizationMemberActivityDaily.day, ['2026-11-27']))
+      .where(
+        and(
+          eq(organizationMemberActivityDaily.organizationId, organizationId),
+          eq(organizationMemberActivityDaily.userId, ben),
+          eq(organizationMemberActivityDaily.day, '2026-11-27')
+        )
+      )
   })
 
   it('breaks adoption down by department, with members who have none', async () => {
@@ -202,7 +209,7 @@ describe('organization adoption', () => {
     ])
   })
 
-  it('breaks Search MCP calls in the window down by tool and by client', async () => {
+  it('breaks Search MCP calls by current members in the window down by tool and by client', async () => {
     const tools = await readAdoptionBreakdown(days, 'mcp_tool')
     expect(tools.rows.map((row) => [row.label, row.total, row.failed, row.activeMembers])).toEqual([
       ['search', 2, 1, 1],

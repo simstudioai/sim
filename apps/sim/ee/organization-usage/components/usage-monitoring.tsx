@@ -211,7 +211,11 @@ export function UsageMonitoring({
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info('Export truncated — narrow the date range to see everything')
+        toast.info(
+          isAdoption
+            ? 'Export truncated — it includes the most active members'
+            : 'Export truncated — narrow the date range to see everything'
+        )
       }
 
       const blob = await response.blob()

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AdoptionBreakdownDimension,
@@ -32,6 +32,7 @@ const organizationAdoptionKeys = {
   ) => [...organizationAdoptionKeys.all(organizationId), 'breakdown', window, dimension] as const,
 }
 
+/** Active members by window and surface, and the daily active series, for one Insights period. */
 export function useOrganizationAdoptionSummary(
   organizationId: string,
   window: OrganizationUsageWindowKey
@@ -49,6 +50,7 @@ export function useOrganizationAdoptionSummary(
   })
 }
 
+/** One page of members with their use of each surface in the period. */
 export function useOrganizationAdoptionMembers(
   organizationId: string,
   window: OrganizationUsageWindowKey,
@@ -65,10 +67,10 @@ export function useOrganizationAdoptionMembers(
       }),
     enabled: Boolean(organizationId),
     staleTime: ORGANIZATION_ADOPTION_STALE_TIME,
-    placeholderData: keepPreviousData,
   })
 }
 
+/** Adoption grouped by department, Search MCP tool, or Search MCP client. */
 export function useOrganizationAdoptionBreakdown(
   organizationId: string,
   window: OrganizationUsageWindowKey,

@@ -241,6 +241,7 @@ export async function readAdoptionBreakdown(
       count(DISTINCT i.user_id)::int AS active_members, count(*)::int AS total,
       count(*) FILTER (WHERE i.outcome = 'error')::int AS failed
     FROM ${organizationSearchMcpInvocation} i
+    JOIN ${member} m ON m.user_id = i.user_id AND m.organization_id = i.organization_id
     WHERE i.organization_id = ${days.organizationId}
       AND i.created_at >= ${days.start.toISOString()}::timestamptz
       AND i.created_at < ${days.end.toISOString()}::timestamptz

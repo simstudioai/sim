@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import {
   Avatar,
   BarChart,
@@ -9,12 +10,15 @@ import {
   cn,
   DashboardMetric,
   OverflowText,
+  scrollFadeAttributes,
+  scrollFadeXClass,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  useScrollEdges,
 } from '@sim/emcn'
 import {
   ADOPTION_MAX_PAGE,
@@ -85,9 +89,21 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
 
   const data = summary.data
   const metrics = [
-    { label: 'Active today', value: count(data?.activeMembers.day) },
-    { label: 'Active, 7 days', value: count(data?.activeMembers.week) },
-    { label: 'Active, 28 days', value: count(data?.activeMembers.month) },
+    {
+      label: 'Active, last day',
+      value: count(data?.activeMembers.day),
+      description: 'Members active on the last day of the period, or today.',
+    },
+    {
+      label: 'Active, last 7 days',
+      value: count(data?.activeMembers.week),
+      description: 'The 7 days ending with the period, or today.',
+    },
+    {
+      label: 'Active, last 28 days',
+      value: count(data?.activeMembers.month),
+      description: 'The 28 days ending with the period, or today.',
+    },
     {
       label: 'Coverage',
       value: data ? formatPercent(data.coverage) : undefined,
@@ -130,6 +146,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
               label=''
               xAxisFormat='date'
               height={CHART_HEIGHT}
+              timeZone='UTC'
               data={series ?? []}
               color={USAGE_CHAT_COLOR}
             />
@@ -245,9 +262,19 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
   )
 }
 
-function AdoptionMembersTable({ rows }: { rows: OrganizationAdoptionMembers['rows'] }) {
+interface AdoptionMembersTableProps {
+  rows: OrganizationAdoptionMembers['rows']
+}
+
+function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const edges = useScrollEdges(scrollRef, { axis: 'x' })
   return (
-    <div className='-mx-2 overflow-x-auto'>
+    <div
+      ref={scrollRef}
+      className={cn('-mx-2 overflow-x-auto', scrollFadeXClass)}
+      {...scrollFadeAttributes(edges)}
+    >
       <Table variant='list'>
         <TableHeader>
           <TableRow>
@@ -303,13 +330,12 @@ function AdoptionMembersTable({ rows }: { rows: OrganizationAdoptionMembers['row
   )
 }
 
-function AdoptionBreakdownTable({
-  rows,
-  dimension,
-}: {
+interface AdoptionBreakdownTableProps {
   rows: OrganizationAdoptionBreakdown['rows']
   dimension: AdoptionBreakdownDimension
-}) {
+}
+
+function AdoptionBreakdownTable({ rows, dimension }: AdoptionBreakdownTableProps) {
   const labels = BREAKDOWN_LABELS[dimension]
   const isMcp = dimension !== 'department'
   return (

@@ -10,13 +10,9 @@ import {
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { exportOrganizationAdoption } from '@/lib/billing/application/organization-usage/get-organization-adoption'
-import {
-  UsageWindowRangeInvertedError,
-  UsageWindowRangeTooLargeError,
-} from '@/lib/billing/core/usage-analytics'
-import { ForbiddenOperationError } from '@/lib/core/application'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { organizationUsageErrorPolicy } from '@/app/api/organizations/[id]/usage/error-policy'
 
 const logger = createLogger('OrganizationAdoptionExportAPI')
 
@@ -85,14 +81,9 @@ export const GET = withRouteHandler(async (request: NextRequest, context) => {
       },
     })
   } catch (error) {
-    if (error instanceof ForbiddenOperationError) {
-      return NextResponse.json({ error: error.message }, { status: 403 })
-    }
-    if (
-      error instanceof UsageWindowRangeTooLargeError ||
-      error instanceof UsageWindowRangeInvertedError
-    ) {
-      return NextResponse.json({ error: error.message }, { status: 400 })
+    const refusal = organizationUsageErrorPolicy.project(error)
+    if (refusal) {
+      return NextResponse.json(refusal.body, { status: refusal.status, headers: refusal.headers })
     }
     logger.error('Failed to export organization adoption', { error: getErrorMessage(error) })
     return NextResponse.json({ error: 'Failed to export adoption' }, { status: 500 })
