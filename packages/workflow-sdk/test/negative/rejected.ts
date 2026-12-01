@@ -124,6 +124,14 @@ export default workflow('Rejected', {}, () => {
     })
   })
 
+  // A loop's `results[i]` is the list of iteration `i`'s body-block outputs, not one output.
+  const perLead = loop.forEach('Each lead brief', { collection: leads.rows }, (p) => {
+    p.to(agent('Brief', { model: 'claude-sonnet-5-5', messages: [] }))
+  })
+  t`${perLead.results[0][0].content}`
+  // @ts-expect-error `results[0]` lists the first iteration's outputs: read one as `results[0][0]`
+  t`${perLead.results[0].content}`
+
   // A Function also outputs `errorMessage` on failure; a block that declares no such output does not.
   const parse = fn('Parse', { code: js`return 1` })
   parse.error satisfies Ref<string>

@@ -229,7 +229,7 @@ export function refValueKind(
   }
   const block = scope.block(head.name)
   if (!block || segments.length === 0) return 'untyped'
-  // A loop or parallel's `results` is the array of every iteration's output.
+  // A loop or parallel's `results` holds one list per iteration, of its body blocks' outputs.
   if (block.subflow) {
     const [first] = segments
     return segments.length === 1 && first?.kind === 'name' && first.name === 'results'
