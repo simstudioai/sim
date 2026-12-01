@@ -5,7 +5,9 @@ import {
 } from '@/lib/api/contracts/knowledge/search'
 import { mcpJsonRpcMessageSchema } from '@/lib/api/contracts/mcp'
 import {
+  listMyActivityInputFieldsSchema,
   readDocumentInputSchema,
+  refineActivityWindow,
   refineSearchWorkspaceInput,
   searchWorkspaceInputFieldsSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -63,6 +65,15 @@ export const liveSearchMcpSchema = searchWorkspaceInputFieldsSchema
   })
   .strict()
   .superRefine(refineSearchWorkspaceInput)
+
+/** list_my_activity as the Search MCP presents it: a date without an offset reads as UTC. */
+export const listMyActivityMcpSchema = listMyActivityInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(listMyActivityInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(listMyActivityInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
 
 /**
  * Previews a search returns when the caller sets no topK. A query across every source shares one

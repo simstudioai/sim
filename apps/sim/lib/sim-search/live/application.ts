@@ -171,7 +171,7 @@ interface LiveSearchOptions {
 }
 export type LiveSearchInput = ResourceOwner & LiveSearchOptions
 
-function safeContent(content: string, registry?: ResolvedSecretTraceRegistry): string {
+export function safeContent(content: string, registry?: ResolvedSecretTraceRegistry): string {
   if (!registry) return content
   const projected = projectResolvedSecretModelContent(content, registry)
   if (!projected.safe || typeof projected.value !== 'string')
@@ -206,12 +206,12 @@ export function matchesLiveFilters(
   return true
 }
 /** A provider result with the ID that locates it within its account. */
-interface LiveCandidate {
+export interface LiveCandidate {
   document: NativeDocument
   documentId: string
 }
 
-function candidateFor(
+export function candidateFor(
   document: NativeDocument,
   account: LiveAccount,
   owner: string
@@ -329,7 +329,7 @@ function readWindowEnd(content: string, start: number, scaledWindow: boolean | u
  * Verifies candidates in rank order. A revoked grant fails the whole account; any other
  * verification failure only omits that candidate, and is reported as incomplete coverage.
  */
-async function verifyCandidates(
+export async function verifyCandidates(
   session: LiveAccountSession,
   candidates: LiveCandidate[],
   onVerified?: (candidate: LiveCandidate, permitted: boolean) => void
@@ -450,13 +450,21 @@ function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean
 }
 
 /** Stable account order so equal-rank results from different accounts always merge the same way. */
-function compareAccounts(left: LiveAccount, right: LiveAccount): number {
+export function compareAccounts(left: LiveAccount, right: LiveAccount): number {
   return (
     LIVE_SEARCH_PROVIDER_IDS.indexOf(left.provider) -
       LIVE_SEARCH_PROVIDER_IDS.indexOf(right.provider) ||
     compareStrings(left.displayName, right.displayName) ||
     compareStrings(left.id, right.id)
   )
+}
+
+/** The page where the caller connects their own accounts in this scope. */
+export function liveIntegrationsUrl(owner: ResourceOwner): string {
+  const path = owner.organizationId
+    ? organizationRoutes(owner.organizationId).integrations
+    : `/workspace/${owner.workspaceId}/integrations`
+  return new URL(path, getBaseUrl()).href
 }
 
 /**
@@ -468,10 +476,7 @@ function nothingSearchedGuidance(
   source: string | undefined,
   hasOtherAccounts: boolean
 ): string {
-  const path = owner.organizationId
-    ? organizationRoutes(owner.organizationId).integrations
-    : `/workspace/${owner.workspaceId}/integrations`
-  const connect = new URL(path, getBaseUrl()).href
+  const connect = liveIntegrationsUrl(owner)
   return source && hasOtherAccounts
     ? `Nothing was searched: you have no connected ${source} account here. Connect one at ${connect}, or search without the source filter.`
     : `Nothing was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`

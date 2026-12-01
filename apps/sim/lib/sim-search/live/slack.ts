@@ -1,5 +1,6 @@
 import { slackFileDownloadUrl } from '@/lib/internal/slack/file-download'
 import { recordSearchProviderSignal } from '@/lib/knowledge/search/diagnostics'
+import { oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import {
   documentExtension,
@@ -22,6 +23,8 @@ import {
 } from '@/lib/sim-search/live/slack-format'
 import { providerText } from '@/lib/sim-search/live/text'
 import type {
+  NativeActivityInput,
+  NativeActivityPage,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -245,6 +248,64 @@ async function slackPersonModifier(
   if (!/^[UW][A-Z0-9]+$/.test(id))
     throw new NativeSearchError('unavailable', 'Slack returned no member for this email.')
   return `from:<@${id}>`
+}
+
+/**
+ * Messages the connected member posted, newest first: one Real-time Search page of `from:me`,
+ * sorted by timestamp. A message inside a thread it did not start is a reply. File hits come from
+ * a separately ordered collection, so they are left out; a shared file also posts a message.
+ */
+export async function slackActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  if (!input.scopes.includes('search:read.public'))
+    throw new NativeSearchError(
+      'reconnect',
+      'Reconnect your Slack account to grant permission to search.'
+    )
+  const page = await searchSlackPage(
+    client,
+    {
+      query: '',
+      filters: {
+        startDate: input.start,
+        endDate: new Date(Date.parse(input.end) + 1000).toISOString(),
+        sortBy: 'newest',
+      },
+      policy: input.policy,
+      limit: SLACK_PAGE_SIZE,
+      scopes: input.scopes,
+      signal: input.signal,
+    },
+    undefined,
+    Math.min(input.limit, SLACK_PAGE_SIZE),
+    'from:me'
+  )
+  const messages = page.documents.filter((document) => document.kind !== 'file')
+  return {
+    streams: [
+      {
+        events: messages.flatMap((document) =>
+          document.modifiedAt
+            ? [
+                {
+                  document,
+                  at: document.modifiedAt,
+                  action:
+                    document.threadId && document.threadId !== document.id
+                      ? ('replied' as const)
+                      : ('sent' as const),
+                  collaborators: [],
+                },
+              ]
+            : []
+        ),
+        more: Boolean(page.nextCursor),
+        scannedTo: oldestInstant(messages.map((document) => document.modifiedAt)),
+      },
+    ],
+  }
 }
 
 async function searchSlackPage(

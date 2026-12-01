@@ -420,6 +420,23 @@ export const knowledgeOperations = {
     }),
     { organizationDelegatedServices: ['copilot', 'slack-search', 'executor'] }
   ),
+  /**
+   * The caller's own activity across their connected sources. It always reads the person the
+   * principal represents, so a principal without one (a workspace API key, an actorless run) is
+   * refused rather than read as anyone else.
+   */
+  listActivity: defineKnowledgeOperation(
+    defineWorkspaceOperation({
+      id: 'knowledge.activity.list',
+      oauthScope: 'search:read',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'knowledge.use',
+      contentDelivery: 'sourced',
+      ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
+    }),
+    { organizationDelegation: 'allow' }
+  ),
   listFolders: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.folders.list',

@@ -89,6 +89,7 @@ export async function executeTool(
             'list_workspaces',
             'search_workspace',
             'read_document',
+            'list_my_activity',
             'search_sources',
             ...(params.scope !== 'workspace' ? ['settings'] : []),
           ]

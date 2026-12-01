@@ -26,6 +26,7 @@ import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/pol
 import { LIVE_SEARCH_PROVIDER_CATALOG } from '@/lib/sim-search/live/provider-catalog'
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import {
+  activityNativeProvider,
   previewNativeText,
   readNativeProvider,
   requiresEveryTerm,
@@ -34,7 +35,13 @@ import {
 import { searchWithinPolicy } from '@/lib/sim-search/live/scoped-search'
 import { createLiveServiceSession } from '@/lib/sim-search/live/service-session'
 import { searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
-import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/sim-search/live/types'
+import type {
+  NativeActivityInput,
+  NativeActivityPage,
+  NativeDocument,
+  NativePage,
+  NativeSearchInput,
+} from '@/lib/sim-search/live/types'
 import { readZoomMcp, searchZoomMcp } from '@/lib/sim-search/live/zoom-mcp'
 
 type Reference = Pick<
@@ -66,6 +73,11 @@ export interface LiveAccountSession {
   /** Releases the operation-owned provider transport after all reads and checks settle. */
   close(): Promise<void>
   search(input: NativeSearchInput): Promise<NativePage>
+  /**
+   * The connected person's own activity under the effective policy. Its entries are candidates:
+   * each is verified against the source boundary like a search result before it is returned.
+   */
+  activity(input: Omit<NativeActivityInput, 'policy'>): Promise<NativeActivityPage>
   /** True only when the document is inside the source boundary and the member may read it. */
   verify(document: Reference): Promise<boolean>
   read(reference: Reference, filters?: WorkspaceSearchFilters): Promise<NativeDocument>
@@ -262,6 +274,23 @@ export async function openLiveAccountSession(
         ? searchWithAnyTermFallback(searchOnce, request, signal)
         : searchOnce(request))
       return connectionBinding ? { ...page, documents: page.documents.map(bind) } : page
+    },
+    async activity(request) {
+      if (admin || !client)
+        throw new NativeSearchError('unavailable', 'This source does not report activity.')
+      const page = await activityNativeProvider(provider, client, {
+        ...request,
+        policy: boundary.policy,
+        signal: request.signal ?? signal,
+      })
+      if (!connectionBinding) return page
+      return {
+        ...page,
+        streams: page.streams.map((stream) => ({
+          ...stream,
+          events: stream.events.map((event) => ({ ...event, document: bind(event.document) })),
+        })),
+      }
     },
     verify,
     async read(reference, filters) {

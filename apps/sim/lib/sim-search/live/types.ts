@@ -128,3 +128,57 @@ export interface NativeSearchInput {
    */
   signal?: AbortSignal
 }
+
+/** What the connected person did to an item, as one activity entry reports it. */
+export type ActivityAction =
+  | 'created'
+  | 'edited'
+  | 'commented'
+  | 'sent'
+  | 'replied'
+  | 'attended'
+  | 'assigned'
+  | 'mentioned'
+
+/**
+ * One account's activity request. `end` is inclusive so a continuation can resume at the instant
+ * an earlier page stopped; the caller drops entries it already returned at that instant.
+ */
+export interface NativeActivityInput {
+  start: string
+  end: string
+  /** Raw provider items one stream reads per call. */
+  limit: number
+  scopes: readonly string[]
+  policy?: LiveSearchPolicy
+  signal?: AbortSignal
+}
+
+/** One thing the connected person did, at the time of the provider order the stream reads in. */
+export interface NativeActivityEvent {
+  document: NativeDocument
+  /** The instant this entry sorts by: never later than its stream's `scannedTo` when more remain. */
+  at: string
+  action: ActivityAction
+  collaborators: string[]
+  /** `at` is the item's last update, which may be someone else's, not the person's own action. */
+  approximateTime?: true
+}
+
+/**
+ * One provider listing read newest first. Every unread item of the stream sorts at or before
+ * `scannedTo`, so the events at or after it are complete for this stream.
+ */
+export interface NativeActivityStream {
+  events: NativeActivityEvent[]
+  /** Older items remain in the window; requires `scannedTo`. */
+  more: boolean
+  /** The sort instant of the oldest item read, including items that produced no event. */
+  scannedTo?: string
+}
+
+export interface NativeActivityPage {
+  streams: NativeActivityStream[]
+  partial?: boolean
+  message?: string
+}

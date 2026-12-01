@@ -5,6 +5,7 @@ import { readDashboardAvailability } from '@/lib/dashboards/application/availabi
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { ENTITLEMENTS, type Entitlement } from '@/lib/mothership/generated/protocol'
 import { canLookUpPeople } from '@/lib/people/directory-lookup'
+import { isMyActivityEnabled } from '@/lib/sim-search/live/activity'
 import { readWorkflowTestAvailability } from '@/lib/workflow-tests/application/availability'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'
 import { readWorkflowCodeAvailability } from '@/lib/workflows/application/code-availability'
@@ -86,6 +87,11 @@ const EVALUATORS: Record<Entitlement, EntitlementEvaluator> = {
   [ENTITLEMENTS.people]: {
     assistant: ({ principal, organizationId }) =>
       principal ? canLookUpPeople(principal, organizationId) : Promise.resolve(false),
+  },
+  /** `list_my_activity` in organization chats; its use case re-checks the flag. */
+  [ENTITLEMENTS.myActivity]: {
+    assistant: ({ organizationId }) => isMyActivityEnabled(organizationId),
+    organization: ({ organizationId }) => isMyActivityEnabled(organizationId),
   },
 }
 

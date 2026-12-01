@@ -1,3 +1,4 @@
+import { MAX_ACTIVITY_COLLABORATORS, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import {
   array,
@@ -8,6 +9,7 @@ import {
   textContent,
 } from '@/lib/sim-search/live/http'
 import { interleaveByRank } from '@/lib/sim-search/live/pages'
+import type { LiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 import { providerText } from '@/lib/sim-search/live/text'
 import {
   confluenceTextClause,
@@ -15,6 +17,10 @@ import {
   jiraTextClause,
 } from '@/lib/sim-search/live/text-match'
 import type {
+  NativeActivityEvent,
+  NativeActivityInput,
+  NativeActivityPage,
+  NativeActivityStream,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -209,6 +215,24 @@ async function atlassianPersonClause(
   return `(assignee = ${user} OR reporter = ${user})`
 }
 
+/** The sites a grant can reach that the source settings allow. */
+async function policySites(client: NativeClient, policy: LiveSearchPolicy | undefined) {
+  return (await sites(client)).filter(
+    (site) =>
+      !policy?.sites.length || policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
+  )
+}
+
+/** The JQL or CQL clause keeping a query to the projects or spaces the source settings select. */
+function policyClause(
+  provider: 'jira' | 'confluence',
+  policy: LiveSearchPolicy | undefined
+): string | undefined {
+  return policy?.mode === 'selected'
+    ? `(${policy.included.map((id) => `${provider === 'jira' ? 'project' : 'space'} = ${JSON.stringify(id)}`).join(' OR ')})`
+    : undefined
+}
+
 export async function searchAtlassian(
   client: NativeClient,
   provider: 'jira' | 'confluence',
@@ -220,11 +244,7 @@ export async function searchAtlassian(
       ? confluenceTextClause(text, input.textMatch)
       : ''
   if (confluenceClause === undefined) return { documents: [] }
-  const allSites = (await sites(client)).filter(
-    (site) =>
-      !input.policy?.sites.length ||
-      input.policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
-  )
+  const allSites = await policySites(client, input.policy)
   const selected = input.native?.project
     ? allSites.filter((site) => string(site.id) === input.native?.project)
     : allSites.slice(0, 4)
@@ -234,10 +254,7 @@ export async function searchAtlassian(
       'No accessible Atlassian site matches this account or site ID.'
     )
   const single = selected.length === 1
-  const policyScope =
-    input.policy?.mode === 'selected'
-      ? `(${input.policy.included.map((id) => `${provider === 'jira' ? 'project' : 'space'} = ${JSON.stringify(id)}`).join(' OR ')})`
-      : undefined
+  const policyScope = policyClause(provider, input.policy)
   const dates = nativeDateBounds(input)
   const field = provider === 'jira' ? 'updated' : 'lastmodified'
   const person = await atlassianPersonClause(client, provider, input.involving, selected)
@@ -361,6 +378,261 @@ export async function searchAtlassian(
       (pages.some((result) => result.ranking === 'unavailable')
         ? ' Relevance ranking was unavailable, so this page keeps the order of the all-terms search.'
         : ''),
+  }
+}
+
+/** Sites one activity call reads, as for search. */
+const MAX_ACTIVITY_SITES = 4
+
+/**
+ * JQL and CQL compare dates in the member's profile time zone at day or minute precision, so each
+ * bound is widened by a day; the caller checks every returned instant exactly.
+ */
+function activityDay(instant: string, offsetDays: number): string {
+  return new Date(Date.parse(instant) + offsetDays * 86_400_000).toISOString().slice(0, 10)
+}
+
+function activityRange(field: string, input: NativeActivityInput): string {
+  return `${field} >= "${activityDay(input.start, -1)}" AND ${field} <= "${activityDay(input.end, 1)}"`
+}
+
+function displayNames(people: unknown[], except?: string): string[] {
+  return [
+    ...new Set(
+      people
+        .map(object)
+        .filter((person) => string(person.accountId) && string(person.accountId) !== except)
+        .map((person) => string(person.displayName))
+        .filter(Boolean)
+    ),
+  ].slice(0, MAX_ACTIVITY_COLLABORATORS)
+}
+
+/**
+ * One Jira listing ordered newest first by `field`: issues the member reported, by creation, or
+ * issues assigned to them, by their last update. Jira's `updatedBy()` cannot be bounded reliably
+ * by date, so an assigned issue's time is its last update, by anyone.
+ */
+async function jiraActivityStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput,
+  kind: 'created' | 'assigned'
+): Promise<NativeActivityStream> {
+  const cloudId = string(site.id)
+  const field = kind === 'created' ? 'created' : 'updated'
+  const person = kind === 'created' ? 'reporter = currentUser()' : 'assignee = currentUser()'
+  const data = object(
+    await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
+      body: {
+        jql: `${[policyClause('jira', input.policy), person, activityRange(field, input)]
+          .filter(Boolean)
+          .join(' AND ')} ORDER BY ${field} DESC`,
+        maxResults: input.limit,
+        fields: [
+          'summary',
+          'description',
+          'status',
+          'created',
+          'updated',
+          'creator',
+          'reporter',
+          'assignee',
+        ],
+      },
+      signal: input.signal,
+    })
+  )
+  const rows = array(data.issues)
+  const origin = string(site.url).replace(/\/$/, '')
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const fields = object(row.fields)
+      const at = string(fields[field])
+      if (!Number.isFinite(Date.parse(at))) return []
+      const self = object(kind === 'created' ? fields.reporter : fields.assignee)
+      return [
+        {
+          document: issue(row, cloudId, origin),
+          at: new Date(at).toISOString(),
+          action: kind,
+          collaborators: displayNames(
+            kind === 'created' ? [fields.assignee] : [fields.reporter],
+            string(self.accountId)
+          ),
+          ...(kind === 'assigned' ? { approximateTime: true as const } : {}),
+        },
+      ]
+    }),
+    more: Boolean(string(data.nextPageToken)),
+    scannedTo: oldestInstant(rows.map((row) => string(object(row.fields)[field]))),
+  }
+}
+
+/**
+ * Pages and blog posts the member contributed to, newest first by last modification. When the
+ * last version is the member's, its time is their edit; otherwise the time is someone else's
+ * later edit and is marked approximate.
+ */
+async function confluencePageStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput,
+  accountId: string
+): Promise<NativeActivityStream> {
+  const cloudId = string(site.id)
+  const origin = string(site.url).replace(/\/$/, '')
+  const data = object(
+    await client.json(`/ex/confluence/${segment(cloudId)}/wiki/rest/api/search`, {
+      query: {
+        cql: `${[
+          'type IN (page, blogpost)',
+          policyClause('confluence', input.policy),
+          'contributor = currentUser()',
+          activityRange('lastmodified', input),
+        ]
+          .filter(Boolean)
+          .join(' AND ')} ORDER BY lastmodified DESC`,
+        limit: String(input.limit),
+        expand: 'content.version,content.space,content.history',
+      },
+      signal: input.signal,
+    })
+  )
+  const rows = array(data.results)
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const document = page(row, cloudId, origin)
+      const content = object(row.content)
+      const version = object(content.version)
+      if (!document?.modifiedAt || !Number.isFinite(Date.parse(document.modifiedAt))) return []
+      const mine = Boolean(accountId) && string(object(version.by).accountId) === accountId
+      return [
+        {
+          document,
+          at: new Date(document.modifiedAt).toISOString(),
+          action: mine && version.number === 1 ? 'created' : 'edited',
+          collaborators: displayNames(
+            [object(content.history).createdBy, version.by],
+            accountId || undefined
+          ),
+          ...(mine ? {} : { approximateTime: true as const }),
+        },
+      ]
+    }),
+    more: Boolean(string(object(data._links).next)),
+    scannedTo: oldestInstant(
+      rows.map(
+        (row) => string(object(object(row.content).version).when) || string(row.lastModified)
+      )
+    ),
+  }
+}
+
+/**
+ * Comments the member wrote, newest first. A comment is not readable on its own, so its entry
+ * reads the page or blog post it belongs to and links to the comment itself.
+ */
+async function confluenceCommentStream(
+  client: NativeClient,
+  site: Record<string, unknown>,
+  input: NativeActivityInput
+): Promise<NativeActivityStream> {
+  const cloudId = string(site.id)
+  const origin = string(site.url).replace(/\/$/, '')
+  const data = object(
+    await client.json(`/ex/confluence/${segment(cloudId)}/wiki/rest/api/search`, {
+      query: {
+        cql: `${[
+          'type = comment',
+          policyClause('confluence', input.policy),
+          'creator = currentUser()',
+          activityRange('created', input),
+        ]
+          .filter(Boolean)
+          .join(' AND ')} ORDER BY created DESC`,
+        limit: String(input.limit),
+        expand: 'content.container,content.history,content.space',
+      },
+      signal: input.signal,
+    })
+  )
+  const rows = array(data.results)
+  const createdAt = (row: Record<string, unknown>) =>
+    string(object(object(row.content).history).createdDate)
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const content = object(row.content)
+      const container = object(content.container)
+      const kind = string(container.type)
+      const at = createdAt(row)
+      if ((kind !== 'page' && kind !== 'blogpost') || !string(container.id)) return []
+      if (!Number.isFinite(Date.parse(at))) return []
+      const spaceKey = string(object(content.space).key)
+      return [
+        {
+          document: {
+            id: string(container.id),
+            kind,
+            ...(spaceKey ? { accessMetadata: { spaceKey } } : {}),
+            container: cloudId,
+            title: string(container.title) || string(row.title),
+            url: `${origin}/wiki${string(object(content._links).webui) || string(row.url)}`,
+            content: providerText(string(row.excerpt).replace(/@@@(?:end)?hl@@@/g, ''), 'html'),
+            modifiedAt: at,
+          },
+          at: new Date(at).toISOString(),
+          action: 'commented',
+          collaborators: [],
+        },
+      ]
+    }),
+    more: Boolean(string(object(data._links).next)),
+    scannedTo: oldestInstant(rows.map(createdAt)),
+  }
+}
+
+/**
+ * The member's Jira or Confluence activity on each site the grant reaches (up to four), one
+ * newest-first listing per kind and site.
+ */
+export async function atlassianActivity(
+  client: NativeClient,
+  provider: 'jira' | 'confluence',
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const allSites = await policySites(client, input.policy)
+  if (!allSites.length)
+    throw new NativeSearchError('reconnect', 'No accessible Atlassian site matches this account.')
+  const selected = allSites.slice(0, MAX_ACTIVITY_SITES)
+  const streams = await Promise.all(
+    selected.map(async (site) => {
+      if (provider === 'jira')
+        return Promise.all([
+          jiraActivityStream(client, site, input, 'created'),
+          jiraActivityStream(client, site, input, 'assigned'),
+        ])
+      const current = object(
+        await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/user/current`, {
+          memo: true,
+          signal: input.signal,
+        })
+      )
+      return Promise.all([
+        confluencePageStream(client, site, input, string(current.accountId)),
+        confluenceCommentStream(client, site, input),
+      ])
+    })
+  )
+  const skipped = allSites.length > selected.length
+  return {
+    streams: streams.flat(),
+    ...(skipped
+      ? {
+          partial: true,
+          message: `Activity covers the first ${MAX_ACTIVITY_SITES} accessible Atlassian sites.`,
+        }
+      : {}),
   }
 }
 

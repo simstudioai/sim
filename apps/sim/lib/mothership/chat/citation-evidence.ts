@@ -16,7 +16,12 @@ type RetrievalCitationSource = {
 
 const WEB_TOOLS = new Set(['web_search', 'web_fetch'])
 /** Tools whose successful results supply sources: connected-source retrieval and public web research. */
-const CITATION_TOOLS = new Set(['search_workspace', 'read_document', ...WEB_TOOLS])
+const CITATION_TOOLS = new Set([
+  'search_workspace',
+  'read_document',
+  'list_my_activity',
+  ...WEB_TOOLS,
+])
 
 /** Whether a successful result of this tool may supply source destinations. */
 export function isCitationTool(toolName: string): boolean {
@@ -68,7 +73,12 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
     const output = parseCitationRecord(call.result.output)
     if (!output || output.success === false) continue
     const data = parseCitationRecord(output.data) ?? output
-    const results = Array.isArray(data.results) ? data.results : [data]
+    /** Activity lists its entries as `items`, each a source like a search result. */
+    const results = Array.isArray(data.results)
+      ? data.results
+      : Array.isArray(data.items)
+        ? data.items
+        : [data]
     for (const raw of results) {
       const record = parseCitationRecord(raw)
       const result = record && toCitationResult(call.name, record)
@@ -89,17 +99,18 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
       if (evidence.has(result.citationId)) continue
       const siteName =
         typeof result.siteName === 'string' ? result.siteName : result.knowledgeBaseName
-      const updatedAt = result.sourceDate ?? result.sourceModifiedAt
+      const updatedAt = result.sourceDate ?? result.sourceModifiedAt ?? result.timestamp
+      const title = result.documentName ?? result.title
+      const connectorType = result.connectorType ?? result.source
+      const snippet = result.content ?? result.snippet
       evidence.set(result.citationId, {
         url: result.citationUrl,
-        ...(typeof result.documentName === 'string' ? { title: result.documentName } : {}),
+        ...(typeof title === 'string' ? { title } : {}),
         ...(typeof siteName === 'string' ? { siteName } : {}),
-        ...(typeof result.connectorType === 'string'
-          ? { connectorType: result.connectorType }
-          : {}),
+        ...(typeof connectorType === 'string' ? { connectorType } : {}),
         ...(typeof result.author === 'string' ? { author: result.author } : {}),
         ...(typeof updatedAt === 'string' ? { updatedAt } : {}),
-        ...(typeof result.content === 'string' ? { snippet: result.content.slice(0, 500) } : {}),
+        ...(typeof snippet === 'string' ? { snippet: snippet.slice(0, 500) } : {}),
       })
     }
   }

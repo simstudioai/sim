@@ -19,6 +19,7 @@ import {
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
 import { registerListMyChatHistoryTool } from '@/lib/knowledge/mcp/chat-history'
+import { registerListMyActivityTool } from '@/lib/knowledge/mcp/my-activity'
 import {
   callerErrorMessage,
   readOrganizationDocuments,
@@ -49,6 +50,8 @@ interface KnowledgeMcpContext {
   auth: V2ApiKeyAuthContext
   /** Registers search_people, which its use cases authorize on every call. */
   searchPeople?: boolean
+  /** Registers list_my_activity, which its use case authorizes on every call. */
+  listMyActivity?: boolean
 }
 
 /** A request owns its server; no credential or principal survives into another HTTP request. */
@@ -206,6 +209,8 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
   // Only a person has a chat history; a workspace API key acts for no one.
   if (resolvePrincipalSubjectUserId(principal))
     registerListMyChatHistoryTool(server, { execute, principal, organizationId })
+  if (context.listMyActivity)
+    registerListMyActivityTool(server, { execute, principal, organizationId, request })
 
   return server
 }

@@ -2,6 +2,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
+import { MAX_ACTIVITY_COLLABORATORS, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -15,6 +16,8 @@ import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
 import type {
+  NativeActivityInput,
+  NativeActivityPage,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -308,6 +311,80 @@ export async function searchGmail(
     nextCursor: string(data.nextPageToken) || undefined,
     message:
       'Gmail uses message search operators. The API does not perform the Gmail UI’s alias expansion or thread-wide matching.',
+  }
+}
+
+/** Gmail lists at most this many sent messages per activity page; each costs a metadata read. */
+const GMAIL_ACTIVITY_PAGE_SIZE = 20
+
+/** The display name, or else the address, of each mailbox in an address-list header. */
+function mailParticipants(value: string): string[] {
+  return (value.match(/(?:"[^"]*"|[^,])+/g) ?? []).flatMap((entry) => {
+    const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
+    const label = named ? named[1].trim() || named[2].trim() : entry.trim()
+    return label ? [label] : []
+  })
+}
+
+/**
+ * Mail the connected member sent, newest first. A message answering another (it carries
+ * In-Reply-To) is a reply; its recipients are its collaborators.
+ */
+export async function gmailActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const data = object(
+    await client.json('/gmail/v1/users/me/messages', {
+      query: {
+        q: `in:sent after:${Math.floor(Date.parse(input.start) / 1000) - 1} before:${Math.ceil(Date.parse(input.end) / 1000) + 1}`,
+        maxResults: String(Math.min(input.limit, GMAIL_ACTIVITY_PAGE_SIZE)),
+      },
+    })
+  )
+  const rows = await mapWithConcurrency(
+    array(data.messages),
+    GMAIL_METADATA_CONCURRENCY,
+    async (message) =>
+      object(
+        await client.json(`/gmail/v1/users/me/messages/${segment(string(message.id))}`, {
+          query: {
+            format: 'metadata',
+            metadataHeaders: ['Subject', 'From', 'To', 'Cc', 'In-Reply-To'],
+            fields: GMAIL_METADATA_FIELDS,
+          },
+        })
+      )
+  )
+  const documents = rows.map((row) => {
+    const headers = array(object(row.payload).headers)
+    const header = (name: string) =>
+      string(headers.find((h) => string(h.name).toLowerCase() === name)?.value)
+    return {
+      document: gmailDocument(row),
+      replied: Boolean(header('in-reply-to')),
+      recipients: [...mailParticipants(header('to')), ...mailParticipants(header('cc'))],
+    }
+  })
+  return {
+    streams: [
+      {
+        events: documents.flatMap(({ document, replied, recipients }) =>
+          document.modifiedAt
+            ? [
+                {
+                  document,
+                  at: document.modifiedAt,
+                  action: replied ? ('replied' as const) : ('sent' as const),
+                  collaborators: [...new Set(recipients)].slice(0, MAX_ACTIVITY_COLLABORATORS),
+                },
+              ]
+            : []
+        ),
+        more: Boolean(string(data.nextPageToken)),
+        scannedTo: oldestInstant(documents.map(({ document }) => document.modifiedAt)),
+      },
+    ],
   }
 }
 
@@ -693,6 +770,100 @@ export async function searchCalendar(
     nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
     message:
       'Calendar supports text and date-only searches across up to 20 calendars. startDate/endDate filter scheduled starts; recurring events expand within the window. sourceDate is scheduled start and sourceModifiedAt is last edit. Use project = calendar ID to paginate; reverse ordering is limited to the fetched page.',
+  }
+}
+
+/** Calendar event pages one activity call reads; the API lists a window oldest first. */
+const CALENDAR_ACTIVITY_PAGES = 4
+/** Personal blocks Calendar records as events, which nobody attends. */
+const NON_MEETING_EVENT_TYPES = new Set(['focusTime', 'outOfOffice', 'workingLocation', 'birthday'])
+
+/**
+ * Whether the connected member took part in a meeting: they organize it or accepted it, and
+ * someone else was invited. Declined and unanswered invitations are not attendance.
+ */
+function attendedMeeting(event: Record<string, unknown>): boolean {
+  if (event.status === 'cancelled' || NON_MEETING_EVENT_TYPES.has(string(event.eventType)))
+    return false
+  const attendees = array(event.attendees)
+  if (!attendees.some((attendee) => attendee.self !== true)) return false
+  const self = attendees.find((attendee) => attendee.self === true)
+  return (
+    object(event.organizer).self === true ||
+    (self !== undefined && ['accepted', 'tentative'].includes(string(self.responseStatus)))
+  )
+}
+
+/**
+ * Meetings on the member's primary calendar that started in the window, up to now. Calendar
+ * lists a window oldest first, so the whole window is read (up to a bounded number of pages)
+ * and ordered newest first here; a window with more meetings than that reports partial coverage.
+ */
+export async function calendarActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const end = Math.min(Date.parse(input.end), Date.now())
+  if (end < Date.parse(input.start)) return { streams: [{ events: [], more: false }] }
+  const events: Record<string, unknown>[] = []
+  let timeZone = ''
+  let pageToken: string | undefined
+  for (let page = 0; page < CALENDAR_ACTIVITY_PAGES; page++) {
+    const data = object(
+      await client.json('/calendar/v3/calendars/primary/events', {
+        query: {
+          timeMin: input.start,
+          timeMax: new Date(end + 1).toISOString(),
+          singleEvents: 'true',
+          orderBy: 'startTime',
+          maxResults: '250',
+          showDeleted: 'false',
+          ...(pageToken ? { pageToken } : {}),
+        },
+      })
+    )
+    timeZone ||= string(data.timeZone)
+    events.push(...array(data.items))
+    pageToken = string(data.nextPageToken) || undefined
+    if (!pageToken) break
+  }
+  const includeAttendees = input.policy?.includeAttendees !== false
+  return {
+    streams: [
+      {
+        events: events
+          .filter(attendedMeeting)
+          .flatMap((event) => {
+            const document = {
+              ...eventDocument(event, 'primary', includeAttendees, timeZone || undefined),
+              dedupeKey: calendarOccurrenceKey(event),
+            }
+            if (!document.eventStartAt) return []
+            return [
+              {
+                document,
+                at: document.eventStartAt,
+                action: 'attended' as const,
+                collaborators: includeAttendees
+                  ? array(event.attendees)
+                      .filter((attendee) => attendee.self !== true && attendee.resource !== true)
+                      .map((attendee) => string(attendee.displayName) || string(attendee.email))
+                      .filter(Boolean)
+                      .slice(0, MAX_ACTIVITY_COLLABORATORS)
+                  : [],
+              },
+            ]
+          })
+          .sort((left, right) => Date.parse(right.at) - Date.parse(left.at)),
+        more: false,
+      },
+    ],
+    ...(pageToken
+      ? {
+          partial: true,
+          message: 'This window holds more meetings than one call reads. Narrow the dates.',
+        }
+      : {}),
   }
 }
 
