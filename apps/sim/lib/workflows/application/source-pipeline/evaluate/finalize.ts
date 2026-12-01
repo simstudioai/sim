@@ -203,6 +203,12 @@ function boundLock(identity: LockIdentity, submitted: WorkflowLockV1): WorkflowL
   return { version: 1, blocks, variables: identity.variables }
 }
 
+/** The stored-edge findings of edges the source leaves out because every save drops them. */
+const DROPPED_EDGE_CODES: ReadonlySet<string> = new Set([
+  'W_CANON_DANGLING_EDGE',
+  'W_CANON_EDGE_DROPPED',
+])
+
 /**
  * Normalizes the changed values, snapshots MCP tool output schemas, lays out new blocks, lints the
  * graph, refuses ids of another workspace's resources, and gathers every finding pinned to the
@@ -266,7 +272,16 @@ export async function finalizePlan(
     pending,
     keyOf: keyOfId,
   })
+  const noop = !isNew && canonicalDiff.noop
+  // Stored edges a write removes though the source never held them: the ones every save drops.
+  const writtenEdgeIds = new Set(edges.map((edge) => edge.id))
+  const removedBySave = noop
+    ? []
+    : gated.droppedStoredEdges.filter((edge) => !writtenEdgeIds.has(edge.id))
   const serverFindings = [
+    ...(removedBySave.length > 0
+      ? resolved.storedCanonical.diagnostics.filter((d) => DROPPED_EDGE_CODES.has(d.code))
+      : []),
     ...resolved.keptDiagnostics,
     ...resolved.materializeDiagnostics,
     ...refusals.sourceRefusals,
@@ -287,7 +302,6 @@ export async function finalizePlan(
     }
   }
 
-  const noop = !isNew && canonicalDiff.noop
   const mintedIds: Record<string, string> = {}
   for (const entry of materialized.entries) {
     if (entry.status === 'created' && entry.idSource === 'minted') mintedIds[entry.key] = entry.id
@@ -300,6 +314,18 @@ export async function finalizePlan(
   const compiledSource = { hints: compiled.hints, workflow: compiledWorkflow }
   const lockAfter = boundLock(materialized.identity, lock)
 
+  const summary = summarizeDiff(
+    canonicalDiff,
+    resolved.storedCanonical,
+    { workflow: materialized.workflow, identity: materialized.identity },
+    noop,
+    metaChanged
+  )
+  const diff = {
+    ...summary,
+    edges: { ...summary.edges, removed: summary.edges.removed + removedBySave.length },
+  }
+
   return {
     plan: {
       meta,
@@ -310,13 +336,7 @@ export async function finalizePlan(
       storedVariables:
         variables === undefined ? state.variables : (parseWorkflowVariables(variables) ?? {}),
       diagnostics,
-      diff: summarizeDiff(
-        canonicalDiff,
-        resolved.storedCanonical,
-        { workflow: materialized.workflow, identity: materialized.identity },
-        noop,
-        metaChanged
-      ),
+      diff,
       metaChanged,
       mintedIds,
       identity: materialized.identity,

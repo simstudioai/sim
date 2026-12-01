@@ -1148,7 +1148,7 @@ describe('canonicalize: edges', () => {
     expect(onlyBlock(result, 'a').errorPort).toBe(false)
   })
 
-  it('keeps unknown handles as raw ports, drops dangling edges and reports scope violations', () => {
+  it('keeps unknown handles as raw ports and drops dangling and scope-crossing edges', () => {
     const result = run(
       workflow(
         [
@@ -1189,30 +1189,59 @@ describe('canonicalize: edges', () => {
       to: 'c',
     })
     expect(codes(result)).toEqual(
-      expect.arrayContaining(['W_CANON_RAW_HANDLE', 'W_CANON_DANGLING_EDGE', 'E_CANON_EDGE_SCOPE'])
+      expect.arrayContaining([
+        'W_CANON_RAW_HANDLE',
+        'W_CANON_DANGLING_EDGE',
+        'W_CANON_EDGE_DROPPED',
+      ])
     )
     expect(result.workflow.edges.some((edge) => edge.to === 'ghost')).toBe(false)
+    expect(result.workflow.edges.some((edge) => edge.from === 'a' && edge.to === 'inside')).toBe(
+      false
+    )
   })
 
-  it('reports a duplicated stored edge once', () => {
+  it('leaves out every edge a save drops, and the error port only such an edge wired', () => {
     const result = run(
       workflow(
         [
           ...blocks,
+          blockState('s', 'start_trigger', 'Start'),
+          blockState('legacy', 'starter', 'Starter'),
+          blockState('t', 'function', 'Toggled', {}, { triggerMode: true }),
+          blockState('n', 'note', 'Note'),
           blockState('l1', 'loop', 'Loop 1', {}, { data: { loopType: 'for', count: 3 } }),
           blockState('in', 'function', 'In', {}, { data: { parentId: 'l1', extent: 'parent' } }),
         ],
         {
           edges: [
-            { id: 'e1', source: 'f1', target: 'in', sourceHandle: 'legacy-handle' },
-            { id: 'e2', source: 'f1', target: 'in', sourceHandle: 'legacy-handle' },
+            { id: 'keep', source: 's', target: 'f1', sourceHandle: 'source' },
+            { id: 'trigger', source: 'f1', target: 's', sourceHandle: 'source' },
+            { id: 'starter', source: 'f1', target: 'legacy', sourceHandle: 'source' },
+            { id: 'mode', source: 'f1', target: 't', sourceHandle: 'source' },
+            { id: 'noteIn', source: 'f1', target: 'n', sourceHandle: 'source' },
+            { id: 'noteOut', source: 'n', target: 'f2', sourceHandle: 'source' },
+            { id: 'scope', source: 'in', target: 'f3', sourceHandle: 'error' },
           ],
         }
       )
     )
+    expect(result.workflow.edges).toEqual([{ from: 'start', port: { kind: 'out' }, to: 'a' }])
+    expect(codes(result).filter((code) => code === 'W_CANON_EDGE_DROPPED')).toHaveLength(6)
+    expect(onlyBlock(result, 'in').errorPort).toBe(false)
+  })
+
+  it('reports a duplicated stored edge once', () => {
+    const result = run(
+      workflow(blocks, {
+        edges: [
+          { id: 'e1', source: 'f1', target: 'f2', sourceHandle: 'legacy-handle' },
+          { id: 'e2', source: 'f1', target: 'f2', sourceHandle: 'legacy-handle' },
+        ],
+      })
+    )
     expect(result.workflow.edges).toHaveLength(1)
     expect(codes(result).filter((code) => code === 'W_CANON_RAW_HANDLE')).toHaveLength(1)
-    expect(codes(result).filter((code) => code === 'E_CANON_EDGE_SCOPE')).toHaveLength(1)
   })
 })
 

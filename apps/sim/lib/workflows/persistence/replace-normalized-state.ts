@@ -17,6 +17,7 @@ import {
   prepareWorkflowStateForPersistence,
 } from '@/lib/workflows/persistence/prepare-state'
 import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
+import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowStateReplacement')
@@ -330,8 +331,13 @@ export async function replaceWorkflowNormalizedState(
       throw new Error('Failed to read the stored workflow graph')
     }
     const resolved = typeof state === 'function' ? await state(tx, stored) : state
-    // Block locks are admin-only and this write is not, so the stored lock state wins.
-    const { blocks, edges } = preserveProtectedWorkflowBlocks(stored, resolved)
+    // Block locks are admin-only and this write is not, so the stored lock state wins. The merge
+    // keeps only stored edges a save keeps: one every save drops must not come back because the
+    // write moved its blocks into one scope.
+    const { blocks, edges } = preserveProtectedWorkflowBlocks(
+      { blocks: stored.blocks, edges: validateEdges(stored.edges, stored.blocks).valid },
+      resolved
+    )
     const prepared = prepareWorkflowStateForPersistence({ blocks, edges })
     preparedState = prepared.state
     warnings = prepared.warnings

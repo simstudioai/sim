@@ -33,7 +33,7 @@ import {
   printWorkflow,
 } from '@sim/workflow-code'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { generateReapplyCorpus, generateRejectedCorpus } from '@/lib/workflows/code/corpus'
+import { generateDroppedEdgeCorpus, generateReapplyCorpus } from '@/lib/workflows/code/corpus'
 import {
   CORPUS_RESOURCES,
   caseSubject,
@@ -56,6 +56,7 @@ import {
 import { createMaterializeHooks } from '@/lib/workflows/code/materialize-hooks'
 import { hasWorkflowChanged } from '@/lib/workflows/comparison/compare'
 import { Serializer } from '@/serializer'
+import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const SUITE = 'roundtrip-corpus'
@@ -392,10 +393,62 @@ describe(`round-trip corpus (${subjects.length} workflows)`, () => {
     corpusBudgetMs(subjects.length, PROPERTY_BUDGET_MS)
   )
 
-  it.each(generateRejectedCorpus())('rejects $id with $code instead of round-tripping', (c) => {
+  describe.each(generateDroppedEdgeCorpus())('a stored edge every save drops: $id', (c) => {
     const subject: ProofSubject = { id: c.id, blockTypes: [], state: c.state }
-    const codes = sourceRun(subject).compiled.diagnostics.map((d) => d.code)
-    expect(codes).toContain(c.code)
+    const kept = { ...c.state, edges: c.state.edges.filter((edge) => edge.id !== c.edgeId) }
+
+    it('is left out of the source with a warning, so an unchanged apply is a no-op', () => {
+      const read = canonicalize(c.state, {
+        catalog,
+        meta: { name: c.id, description: null },
+        resources: CORPUS_RESOURCES,
+      })
+      expect(read.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+      expect(validateEdges(c.state.edges, c.state.blocks).valid).toEqual(kept.edges)
+      const run = sourceRun(subject)
+      expect(assertNoErrors(run.compiled.diagnostics)).toEqual({ ok: true, oracle: 'P4' })
+      const compiled = compiledOrThrow(run.compiled)
+      const written = materialize(compiled, null, {
+        catalog,
+        hooks,
+        prev: c.state,
+        resources: CORPUS_RESOURCES,
+        lockFreshness: 'none',
+      })
+      expect(
+        diffCanonical(run.canonical, { ...written.workflow, meta: run.canonical.meta }, new Map())
+          .noop
+      ).toBe(true)
+      expect(assertNoopIdentity({ original: kept, materialized: written.state }).ok).toBe(true)
+    })
+
+    it('is refused with $code when source writes it anew', () => {
+      const stored = sourceRun(subject).canonical
+      const { identity } = canonicalize(c.state, {
+        catalog,
+        meta: stored.meta,
+        resources: CORPUS_RESOURCES,
+      })
+      const keyOf = (id: string) =>
+        Object.entries(identity.blocks).find(([, block]) => block.id === id)?.[0] ?? id
+      const edge = c.state.edges.find((candidate) => candidate.id === c.edgeId)
+      if (!edge) throw new Error(`${c.id} has no edge ${c.edgeId}`)
+      const written: CanonicalWorkflow = {
+        ...stored,
+        edges: [
+          ...stored.edges,
+          {
+            from: keyOf(edge.source),
+            port: edge.sourceHandle === 'error' ? { kind: 'error' } : { kind: 'out' },
+            to: keyOf(edge.target),
+          },
+        ],
+      }
+      const codes = compileFiles(printText(written, 'inline'), stored).diagnostics.map(
+        (d) => d.code
+      )
+      expect(codes).toContain(c.code)
+    })
   })
 
   it('writes the report when a report path is set', () => {

@@ -409,12 +409,15 @@ export type SourceMetaDiagnosticCode = (typeof SOURCE_META_DIAGNOSTIC_CODES)[num
 const CANONICALIZE_DIAGNOSTIC_CODES = [
   /** Two stored names normalize to one key; the loser is keyed `key~n`. */
   'E_CANON_LEGACY_NAME_COLLISION',
-  /** A stored edge crosses subflow scopes (`getWorkflowEdgeScopeDropReason`). */
-  'E_CANON_EDGE_SCOPE',
   /** A stored block name normalizes to a reserved prefix (`loop`, `parallel`, `variable`). */
   'W_CANON_RESERVED_NAME',
   /** An edge whose source or target block does not exist; dropped. */
   'W_CANON_DANGLING_EDGE',
+  /**
+   * An edge every save drops (`validateEdges`): to or from a note, into a trigger, or across a
+   * loop or parallel boundary. Left out of the model; the next write removes it.
+   */
+  'W_CANON_EDGE_DROPPED',
   /**
    * A block whose `data.parentId` names no stored block. It is placed at the root and the raw
    * `parentId` is kept under `extra`, so nothing is lost.

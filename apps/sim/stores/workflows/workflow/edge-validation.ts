@@ -1,13 +1,14 @@
 import {
+  getWorkflowEdgeDropKind,
   getWorkflowEdgeScopeDropReason,
-  isWorkflowAnnotationOnlyBlockType,
+  type WorkflowEdgeDropKind,
 } from '@sim/workflow-types/workflow'
 import type { Edge } from '@xyflow/react'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
 /** Why an edge was dropped; `scope` is an edge crossing a loop's or parallel's boundary. */
-export type DroppedEdgeKind = 'missing_block' | 'annotation_only' | 'trigger_target' | 'scope'
+export type DroppedEdgeKind = WorkflowEdgeDropKind
 
 interface DroppedEdge {
   edge: Edge
@@ -20,6 +21,12 @@ export interface EdgeValidationResult {
   dropped: DroppedEdge[]
 }
 
+const DROP_REASONS: Record<Exclude<DroppedEdgeKind, 'scope'>, string> = {
+  missing_block: 'edge references a missing block',
+  annotation_only: 'edge references an annotation-only block',
+  trigger_target: 'trigger blocks cannot be edge targets',
+}
+
 export function validateEdges(
   edges: Edge[],
   blocks: Record<string, BlockState>
@@ -28,42 +35,16 @@ export function validateEdges(
   const dropped: DroppedEdge[] = []
 
   for (const edge of edges) {
-    const sourceBlock = blocks[edge.source]
-    const targetBlock = blocks[edge.target]
-
-    if (!sourceBlock || !targetBlock) {
-      dropped.push({ edge, kind: 'missing_block', reason: 'edge references a missing block' })
+    const kind = getWorkflowEdgeDropKind(edge, blocks, TriggerUtils.isTriggerBlock)
+    if (kind === null) {
+      valid.push(edge)
       continue
     }
-
-    if (
-      isWorkflowAnnotationOnlyBlockType(sourceBlock.type) ||
-      isWorkflowAnnotationOnlyBlockType(targetBlock.type)
-    ) {
-      dropped.push({
-        edge,
-        kind: 'annotation_only',
-        reason: 'edge references an annotation-only block',
-      })
-      continue
-    }
-
-    if (TriggerUtils.isTriggerBlock(targetBlock)) {
-      dropped.push({
-        edge,
-        kind: 'trigger_target',
-        reason: 'trigger blocks cannot be edge targets',
-      })
-      continue
-    }
-
-    const scopeDropReason = getWorkflowEdgeScopeDropReason(edge, blocks)
-    if (scopeDropReason) {
-      dropped.push({ edge, kind: 'scope', reason: scopeDropReason })
-      continue
-    }
-
-    valid.push(edge)
+    const reason =
+      kind === 'scope'
+        ? (getWorkflowEdgeScopeDropReason(edge, blocks) ?? 'edge crosses a subflow scope')
+        : DROP_REASONS[kind]
+    dropped.push({ edge, kind, reason })
   }
 
   return { valid, dropped }

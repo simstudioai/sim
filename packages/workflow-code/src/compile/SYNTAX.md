@@ -367,7 +367,9 @@ stored handle and compiles with `W_SUBFLOW_HANDLE_SCOPE`.
 Refused: `.to()` on a condition or router (`E_NO_DEFAULT_OUTPUT`), an unknown branch
 (`E_UNKNOWN_BRANCH`), an edge into a trigger (`E_TARGET_TRIGGER`), `onError` on a block with no
 error port (`E_ERROR_PORT_UNSUPPORTED`), an edge to or from a note (`E_EDGE_NOTE`), an edge across
-subflow scopes (`E_EDGE_SCOPE`) and a repeated edge (`E_DUPLICATE_EDGE`).
+subflow scopes (`E_EDGE_SCOPE`) and a repeated edge (`E_DUPLICATE_EDGE`). A stored edge into a
+trigger, to or from a note, or across subflow scopes never prints: every save drops it, so
+`source get` leaves it out with `W_CANON_EDGE_DROPPED` and the next write removes it.
 
 ## Comments
 
@@ -504,9 +506,9 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | Code | Meaning |
 |---|---|
 | `E_CANON_LEGACY_NAME_COLLISION` | Two stored names normalize alike; the loser is keyed `key~n`. |
-| `E_CANON_EDGE_SCOPE` | A stored edge crosses subflow scopes. |
 | `W_CANON_RESERVED_NAME` | A stored name normalizes to a reserved key. |
 | `W_CANON_DANGLING_EDGE` | A stored edge to a missing block; dropped. |
+| `W_CANON_EDGE_DROPPED` | A stored edge every save drops (to or from a note, into a trigger, or across a loop or parallel boundary); left out of the source, and the next write removes it. |
 | `W_CANON_DANGLING_PARENT` | A parent that does not exist; the block is placed at the root and the raw parent kept. |
 | `W_CANON_RAW_HANDLE` | An unknown edge handle, kept as a raw port. |
 | `W_CANON_UNKNOWN_BLOCK_TYPE` | A type the catalog does not have; params kept. |

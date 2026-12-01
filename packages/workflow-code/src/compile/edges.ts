@@ -6,7 +6,7 @@ import {
 } from '@sim/workflow-types/workflow'
 import { edgeTupleKey, portKey } from '../anchors'
 import { literalText } from '../babel'
-import { catalogBlock } from '../catalog/view'
+import { catalogBlock, isTriggerTarget } from '../catalog/view'
 import type {
   AnchorKey,
   BlockKey,
@@ -129,7 +129,7 @@ export class EdgeCollector {
       })
       return false
     }
-    if (target.triggerMode || targetCatalog?.graph.canBeTarget === false) {
+    if (isTriggerTarget(target, targetCatalog) || targetCatalog?.graph.canBeTarget === false) {
       this.error(
         'E_TARGET_TRIGGER',
         `${to.name} is a trigger; nothing can connect into it.`,
