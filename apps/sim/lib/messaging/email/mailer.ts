@@ -87,11 +87,7 @@ export async function sendEmail(options: EmailOptions): Promise<SendEmailResult>
     const data = processEmailData(allowed)
 
     if (activeProviders.length === 0) {
-      logger.info('Email not sent (no email service configured):', {
-        to: data.to,
-        subject: data.subject,
-        from: data.senderEmail,
-      })
+      logger.warn('Email not sent: no email service configured')
       return MOCK_EMAIL_RESULT
     }
 
