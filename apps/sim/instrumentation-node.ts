@@ -427,4 +427,7 @@ export async function register() {
     '@/lib/mothership/request/application/abandoned-runs'
   )
   startAbandonedRunTakeover()
+
+  const { startMemberActivityRecorder } = await import('@/lib/organizations/member-activity/record')
+  startMemberActivityRecorder()
 }
