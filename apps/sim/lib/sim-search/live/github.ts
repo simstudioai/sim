@@ -1,3 +1,4 @@
+import { oldestInstant } from '@/lib/sim-search/live/activity-page'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -17,6 +18,10 @@ import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
 import {
   type LiveContributionRole,
   liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeActivityStream,
   type NativeClient,
   type NativeDocument,
   type NativePage,
@@ -443,6 +448,86 @@ export async function searchGitHub(
       kind === 'code'
         ? 'GitHub REST code search covers the default branch and files below 384 KB; code queries have a separate rate limit. Read results for file contents.'
         : 'GitHub native search supports qualifiers and returns at most 1,000 results per query. Narrow large searches.',
+  }
+}
+
+/** GitHub search dates: whole seconds, inclusive at both ends. */
+function githubRange(field: string, start: string, end: string): string {
+  const second = (instant: number) => new Date(instant).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  /** GitHub dates are whole seconds, so the seconds inside [start, end] are exactly the range. */
+  return `${field}:${second(Math.ceil(Date.parse(start) / 1000) * 1000)}..${second(Math.floor(Date.parse(end) / 1000) * 1000)}`
+}
+
+/**
+ * One GitHub activity listing, newest first by `field` up to the bound: the search names the
+ * moment each item sorts by, which is the moment its action is reported at.
+ */
+async function githubActivityStream(
+  client: NativeClient,
+  input: NativeActivityInput,
+  kind: 'issues' | 'commits',
+  query: string,
+  field: 'created' | 'updated' | 'author-date',
+  action: NativeActivityEvent['action']
+): Promise<NativeActivityStream & { incomplete: boolean }> {
+  const data = object(
+    await client.json(`/search/${kind}`, {
+      query: {
+        q: `${query} ${githubRange(field, input.start, input.end)}`,
+        sort: field,
+        order: 'desc',
+        /** GitHub's largest page, so many items at one second never fill it on every read. */
+        per_page: '100',
+      },
+      signal: input.signal,
+    })
+  )
+  const rows = array(data.items)
+  const sortedAt = (row: Record<string, unknown>) =>
+    kind === 'commits'
+      ? string(object(object(row.commit).author).date)
+      : string(field === 'created' ? row.created_at : row.updated_at)
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const at = Date.parse(sortedAt(row))
+      if (!Number.isFinite(at)) return []
+      return [
+        {
+          document: githubDocument(row, kind),
+          at: new Date(at).toISOString(),
+          action,
+          collaborators: [],
+        },
+      ]
+    }),
+    more: Number(data.total_count) > rows.length,
+    scannedTo: oldestInstant(rows.map(sortedAt)),
+    /** GitHub timed out part of the search, so items may be missing. */
+    incomplete: data.incomplete_results === true,
+  }
+}
+
+/**
+ * The member's GitHub activity: issues and pull requests they opened (at their creation),
+ * commits they authored (at their author date), and the issues and pull requests they are
+ * involved in, as author, assignee, commenter or reviewer (at their last update, which may be
+ * someone else's).
+ */
+export async function githubActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const login = await githubPersonLogin(client, 'me')
+  const streams = await Promise.all([
+    githubActivityStream(client, input, 'issues', `author:${login}`, 'created', 'created'),
+    githubActivityStream(client, input, 'commits', `author:${login}`, 'author-date', 'committed'),
+    githubActivityStream(client, input, 'issues', `involves:${login}`, 'updated', 'involved'),
+  ])
+  return {
+    streams: streams.map(({ incomplete: _, ...stream }) => stream),
+    ...(streams.some(({ incomplete }) => incomplete)
+      ? { partial: true, message: 'GitHub could not complete part of this search in time.' }
+      : {}),
   }
 }
 

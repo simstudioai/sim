@@ -3,7 +3,9 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { atlassianActivity } from '@/lib/sim-search/live/atlassian'
-import { calendarActivity, gmailActivity } from '@/lib/sim-search/live/google'
+import { githubActivity } from '@/lib/sim-search/live/github'
+import { calendarActivity, driveActivity, gmailActivity } from '@/lib/sim-search/live/google'
+import { linearActivity } from '@/lib/sim-search/live/linear'
 import { slackActivity } from '@/lib/sim-search/live/slack'
 import type { NativeActivityInput, NativeClient } from '@/lib/sim-search/live/types'
 
@@ -29,43 +31,78 @@ function client(answer: (path: string, options?: { query?: Record<string, unknow
 }
 
 describe('Slack activity', () => {
-  it('names a message inside a thread it did not start a reply, and leaves out file hits', async () => {
-    const api = client((path) =>
-      path === '/api/assistant.search.context'
-        ? {
-            ok: true,
-            results: {
-              messages: [
-                {
-                  message_ts: '1762300000.000200',
-                  thread_ts: '1762290000.000100',
-                  channel_id: 'C1',
-                  channel_name: 'eng',
-                  permalink: 'https://acme.slack.com/archives/C1/p1',
-                  content: 'Looks good',
-                },
-                {
-                  message_ts: '1762200000.000100',
-                  thread_ts: '1762200000.000100',
-                  channel_id: 'C1',
-                  channel_name: 'eng',
-                  permalink: 'https://acme.slack.com/archives/C1/p2',
-                  content: 'Starting the deploy',
-                },
-              ],
-              files: [{ file_id: 'F1', title: 'notes', date_updated: 1762400000 }],
-            },
-            response_metadata: { next_cursor: 'next' },
-          }
-        : undefined
-    )
-    const page = await slackActivity(api, WINDOW)
-    const [stream] = page.streams
+  const message = (ts: string, channel: string, extra: Record<string, unknown> = {}) => ({
+    message_ts: ts,
+    thread_ts: ts,
+    channel_id: channel,
+    channel_name: channel === 'C1' ? 'eng' : '',
+    permalink: `https://acme.slack.com/archives/${channel}/p${ts}`,
+    content: ts,
+    ...extra,
+  })
+  const slack = (pages: Record<string, unknown>[]) =>
+    client((path, options) => {
+      if (path !== '/api/assistant.search.context') return undefined
+      const cursor = (options as { body?: { cursor?: string } } | undefined)?.body?.cursor
+      return pages[cursor ? Number(cursor) : 0]
+    })
+
+  it('names a reply, leaves out file hits, and follows the cursor to fill the page', async () => {
+    const api = slack([
+      {
+        ok: true,
+        results: {
+          messages: [
+            message('1762300000.000200', 'C1', { thread_ts: '1762290000.000100' }),
+            message('1762200000.000100', 'C1'),
+          ],
+          files: [{ file_id: 'F1', title: 'notes', date_updated: 1762400000 }],
+        },
+        response_metadata: { next_cursor: '1' },
+      },
+      { ok: true, results: { messages: [message('1762100000.000100', 'C1')] } },
+    ])
+    const [stream] = (await slackActivity(api, WINDOW)).streams
     expect(stream?.events.map((event) => [event.document.id, event.action])).toEqual([
       ['1762300000.000200', 'replied'],
       ['1762200000.000100', 'sent'],
+      ['1762100000.000100', 'sent'],
     ])
-    expect(stream).toMatchObject({ more: true, scannedTo: new Date(1762200000000).toISOString() })
+    expect(stream?.more).toBe(false)
+  })
+
+  it('keeps the pages it read when a later page is rate-limited, resuming below them', async () => {
+    const api = slack([
+      {
+        ok: true,
+        results: { messages: [message('1762200000.000100', 'C1')] },
+        response_metadata: { next_cursor: '1' },
+      },
+      { ok: false, error: 'ratelimited' },
+    ])
+    const page = await slackActivity(api, WINDOW)
+    expect(page.streams[0]).toMatchObject({
+      more: true,
+      scannedTo: new Date(1762200000000).toISOString(),
+    })
+    expect(page).toMatchObject({ partial: true, message: expect.stringContaining('rate-limited') })
+  })
+
+  it('names who a direct message was with', async () => {
+    const api = client((path) => {
+      if (path === '/api/assistant.search.context')
+        return { ok: true, results: { messages: [message('1762200000.000100', 'D1')] } }
+      if (path === '/api/auth.test') return { ok: true, user_id: 'UME' }
+      if (path === '/api/conversations.members') return { ok: true, members: ['UME', 'U2'] }
+      if (path === '/api/users.info')
+        return { ok: true, user: { profile: { real_name: 'Ann Lee' } } }
+      return undefined
+    })
+    const [event] = (await slackActivity(api, WINDOW)).streams[0]?.events ?? []
+    expect(event).toMatchObject({
+      document: { title: 'DM · Ann Lee' },
+      collaborators: ['Ann Lee'],
+    })
   })
 })
 
@@ -431,5 +468,162 @@ describe('Atlassian activity', () => {
       }),
     ])
     expect(page).toMatchObject({ partial: true })
+  })
+})
+
+describe('GitHub activity', () => {
+  it('reports what the member opened, committed and is involved in, each at its own moment', async () => {
+    const api = client((path, options) => {
+      if (path === '/user') return { login: 'octo' }
+      const q = String(options?.query?.q)
+      if (path === '/search/commits')
+        return {
+          total_count: 1,
+          items: [
+            {
+              sha: 'abc',
+              html_url: 'https://github.com/acme/app/commit/abc',
+              repository: { full_name: 'acme/app' },
+              commit: { message: 'Fix login', author: { date: '2026-11-04T10:00:00Z' } },
+            },
+          ],
+        }
+      if (path !== '/search/issues') return undefined
+      const issue = (number: number, extra: Record<string, unknown>) => ({
+        number,
+        title: `Issue ${number}`,
+        html_url: `https://github.com/acme/app/pull/${number}`,
+        repository_url: 'https://api.github.com/repos/acme/app',
+        ...extra,
+      })
+      return q.startsWith('author:octo')
+        ? { total_count: 1, items: [issue(7, { created_at: '2026-11-05T10:00:00Z' })] }
+        : { total_count: 3, items: [issue(9, { updated_at: '2026-11-06T10:00:00Z' })] }
+    })
+    const page = await githubActivity(api, WINDOW)
+    expect(
+      page.streams.flatMap((stream) => stream.events.map((event) => [event.action, event.at]))
+    ).toEqual([
+      ['created', '2026-11-05T10:00:00.000Z'],
+      ['committed', '2026-11-04T10:00:00.000Z'],
+      ['involved', '2026-11-06T10:00:00.000Z'],
+    ])
+    expect(page.streams.map((stream) => stream.more)).toEqual([false, false, true])
+  })
+})
+
+describe('Linear activity', () => {
+  it('reports issues the member created at creation and those assigned to them as involved', async () => {
+    const issue = (id: string, createdAt: string, updatedAt: string) => ({
+      id,
+      identifier: 'ENG-1',
+      title: 'Fix login',
+      url: 'https://linear.app/acme/issue/ENG-1',
+      createdAt,
+      updatedAt,
+    })
+    const api = client((path, options) => {
+      if (path !== '/graphql') return undefined
+      const filter = JSON.stringify(
+        (options as { body?: { variables?: unknown } })?.body?.variables
+      )
+      return {
+        data: {
+          issues: {
+            nodes: filter.includes('creator')
+              ? [
+                  issue(
+                    '11111111-1111-1111-1111-111111111111',
+                    '2026-11-03T10:00:00Z',
+                    '2026-11-07T10:00:00Z'
+                  ),
+                ]
+              : [
+                  issue(
+                    '22222222-2222-2222-2222-222222222222',
+                    '2026-10-01T10:00:00Z',
+                    '2026-11-06T10:00:00Z'
+                  ),
+                ],
+            pageInfo: { hasNextPage: false },
+          },
+        },
+      }
+    })
+    const page = await linearActivity(api, WINDOW)
+    expect(
+      page.streams.flatMap((stream) => stream.events.map((event) => [event.action, event.at]))
+    ).toEqual([
+      ['created', '2026-11-03T10:00:00.000Z'],
+      ['involved', '2026-11-06T10:00:00.000Z'],
+    ])
+  })
+})
+
+describe('Drive activity', () => {
+  it('lists files at the member’s own latest edit, stopping at the first edit before the window', async () => {
+    const file = (id: string, edited: string | undefined, created: string, me = true) => ({
+      id,
+      name: id,
+      modifiedTime: '2026-11-07T00:00:00Z',
+      createdTime: created,
+      ...(edited ? { modifiedByMeTime: edited } : {}),
+      owners: [{ me, displayName: me ? 'Me' : 'Ann' }],
+    })
+    let reads = 0
+    const api = client((path) => {
+      if (path !== '/drive/v3/files') return undefined
+      reads++
+      return {
+        files: [
+          file('later', '2026-11-09T00:00:00Z', '2026-09-01T00:00:00Z'),
+          file('new', '2026-11-05T10:00:00Z', '2026-11-05T10:00:00Z'),
+          file('shared', '2026-11-03T10:00:00Z', '2026-09-01T00:00:00Z', false),
+          file('old', '2026-10-20T10:00:00Z', '2026-09-01T00:00:00Z'),
+        ],
+        nextPageToken: 'more',
+      }
+    })
+    const page = await driveActivity(api, WINDOW)
+    expect(
+      page.streams[0]?.events.map((event) => [event.document.id, event.action, event.collaborators])
+    ).toEqual([
+      ['new', 'created', []],
+      ['shared', 'edited', ['Ann']],
+    ])
+    expect(reads).toBe(1)
+    expect(page.partial).toBeUndefined()
+  })
+})
+
+describe('Drive activity paging', () => {
+  it('skips pages of edits made after the window instead of counting them toward the read', async () => {
+    const file = (id: string, edited: string) => ({
+      id,
+      name: id,
+      createdTime: '2026-09-01T00:00:00Z',
+      modifiedByMeTime: edited,
+      owners: [{ me: true }],
+    })
+    const pages = [
+      ...Array.from({ length: 4 }, (_, index) => ({
+        files: [file(`after-${index}`, '2026-11-20T00:00:00Z')],
+        nextPageToken: String(index + 1),
+      })),
+      { files: [file('inside', '2026-11-04T00:00:00Z'), file('before', '2026-10-01T00:00:00Z')] },
+    ]
+    const api = client((path, options) =>
+      path === '/drive/v3/files' ? pages[Number(options?.query?.pageToken ?? 0)] : undefined
+    )
+    const page = await driveActivity(api, WINDOW)
+    expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
+    expect(page.partial).toBeUndefined()
+  })
+})
+
+describe('Linear activity format', () => {
+  it('fails the account on a response without issues rather than reporting no activity', async () => {
+    const api = client((path) => (path === '/graphql' ? { data: { issues: {} } } : undefined))
+    await expect(linearActivity(api, WINDOW)).rejects.toThrow('unsupported result format')
   })
 })

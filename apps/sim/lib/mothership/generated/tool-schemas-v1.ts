@@ -7979,7 +7979,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         source: {
           description:
-            'One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.',
+            'One source to read, such as slack, gmail, google_calendar, jira, confluence, github, linear or google_drive. Omit for every connected source.',
           type: 'string',
           enum: [
             'google_drive',
@@ -8005,7 +8005,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           ],
         },
         topK: {
-          description: 'Maximum entries on this page: 25 by default.',
+          description: 'Maximum entries on this page: 50 by default.',
           type: 'integer',
           minimum: 1,
           maximum: 50,

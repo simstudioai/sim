@@ -338,7 +338,7 @@ export const readDocumentInputSchema = z.object({
 /** Days one activity listing may span, about a quarter. */
 export const MAX_ACTIVITY_WINDOW_DAYS = 92
 /** Activity entries one page returns when the caller sets no topK. */
-export const DEFAULT_ACTIVITY_TOP_K = 25
+export const DEFAULT_ACTIVITY_TOP_K = 50
 
 /** The activity filters, shared by every surface; refine with {@link refineActivityWindow}. */
 export const listMyActivityInputFieldsSchema = z
@@ -360,7 +360,7 @@ export const listMyActivityInputFieldsSchema = z
     source: liveSearchProviderSchema
       .optional()
       .describe(
-        'One source to read, such as slack, gmail, google_calendar, jira or confluence. Omit for every connected source.'
+        'One source to read, such as slack, gmail, google_calendar, jira, confluence, github, linear or google_drive. Omit for every connected source.'
       ),
     topK: z
       .number()
@@ -438,6 +438,8 @@ const activityActionSchema = z.enum([
   'replied',
   'attended',
   'assigned',
+  'committed',
+  'involved',
 ])
 export type ActivityAction = z.output<typeof activityActionSchema>
 
@@ -463,6 +465,10 @@ const listMyActivityResultSchema = z.object({
   /** `complete` when every connected source that reports activity was read in full. */
   coverage: z.enum(['complete', 'partial']),
   sources: z.array(liveSourceStatusSchema.extend({ itemCount: z.number().int().min(0) })),
+  /** Connected sources this listing does not cover, named once rather than one status each. */
+  unsupported: z
+    .object({ sources: z.array(liveSearchProviderSchema), message: z.string() })
+    .optional(),
 })
 export type ListMyActivityResult = z.output<typeof listMyActivityResultSchema>
 
@@ -687,7 +693,7 @@ export const assistantToolContracts = [
     id: 'list_my_activity',
     route: 'sim',
     description:
-      'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
+      'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote, GitHub issues and pull requests you opened and commits you authored, Linear issues you created, Google Drive files you created or edited, and GitHub issues and pull requests and Linear issues you are involved in (involved, at their last update, which may be someone else’s). Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link; unsupported names connected sources it does not cover; search_workspace reaches them with the filters each supports.',
     inputSchema: listMyActivityInputSchema,
   },
   {

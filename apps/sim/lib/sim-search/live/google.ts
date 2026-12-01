@@ -28,7 +28,7 @@ import {
 } from '@/lib/sim-search/live/types'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me)'
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 export const escapeDriveLiteral = (value: string) =>
@@ -103,6 +103,99 @@ export async function searchDrive(
     partial: data.incompleteSearch === true,
     message:
       'Drive searches file names and full text, including Docs, Sheets and Slides. For a plain-text search the top Docs and Slides results preview their text; other previews are file metadata, so read a result for its content.',
+  }
+}
+
+/** Drive pages holding in-window edits one activity call reads, in pages of a hundred. */
+const DRIVE_ACTIVITY_PAGES = 3
+/** Drive pages one call reads at most, including pages of edits made after the window. */
+const DRIVE_ACTIVITY_MAX_REQUESTS = 8
+const DRIVE_ACTIVITY_FIELDS = `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS},createdTime,modifiedByMeTime)`
+
+/**
+ * Files the member edited in the window, at their own latest edit. Drive orders files by the
+ * member's last modification, so the listing is read from the newest edit back to the window's
+ * start; a file whose creation is the member's last edit is reported as created. Drive keeps only the
+ * latest edit per person, so a file edited again after the window is not listed for it.
+ */
+export async function driveActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  const files: Record<string, unknown>[] = []
+  let pageToken: string | undefined
+  let reachedStart = false
+  let incomplete = false
+  let pagesInWindow = 0
+  /**
+   * Pages of edits made after the window, as when reading an older week, are skipped without
+   * counting toward the pages of in-window edits a call reads.
+   */
+  for (
+    let requests = 0;
+    requests < DRIVE_ACTIVITY_MAX_REQUESTS && pagesInWindow < DRIVE_ACTIVITY_PAGES && !reachedStart;
+    requests++
+  ) {
+    const data = object(
+      await client.json('/drive/v3/files', {
+        query: {
+          q: `trashed = false and modifiedTime >= '${new Date(start).toISOString()}'`,
+          orderBy: 'modifiedByMeTime desc',
+          fields: DRIVE_ACTIVITY_FIELDS,
+          pageSize: '100',
+          /** Edits in shared drives count too, so every drive the member can reach is listed. */
+          corpora: 'allDrives',
+          supportsAllDrives: 'true',
+          includeItemsFromAllDrives: 'true',
+          ...(pageToken ? { pageToken } : {}),
+        },
+        signal: input.signal,
+      })
+    )
+    const rows = array(data.files)
+    files.push(...rows)
+    incomplete ||= data.incompleteSearch === true
+    if (rows.some((row) => Date.parse(string(row.modifiedByMeTime)) <= end)) pagesInWindow++
+    pageToken = string(data.nextPageToken) || undefined
+    /** The listing runs newest edit first, so the first edit before the window ends the read. */
+    reachedStart =
+      !pageToken || rows.some((row) => Date.parse(string(row.modifiedByMeTime)) < start)
+  }
+  const events = files.flatMap((row): NativeActivityEvent[] => {
+    const edited = Date.parse(string(row.modifiedByMeTime))
+    if (!Number.isFinite(edited) || edited < start || edited > end) return []
+    const created = Date.parse(string(row.createdTime))
+    const ownedByMe = array(row.owners).some((owner) => owner.me === true)
+    return [
+      {
+        document: driveDocument(row),
+        at: new Date(edited).toISOString(),
+        action: ownedByMe && edited === created ? 'created' : 'edited',
+        collaborators: collaboratorNames(
+          array(row.owners)
+            .filter((owner) => owner.me !== true)
+            .map((owner) => string(owner.displayName) || string(owner.emailAddress))
+        ),
+      },
+    ]
+  })
+  return {
+    streams: [
+      {
+        events,
+        more: false,
+      },
+    ],
+    ...(reachedStart && !incomplete
+      ? {}
+      : {
+          partial: true,
+          message: incomplete
+            ? 'Drive could not search every drive you can reach, so some files may be missing.'
+            : 'You edited more Drive files in this window than one call reads. Narrow the dates.',
+        }),
   }
 }
 
