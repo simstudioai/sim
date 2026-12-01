@@ -352,7 +352,15 @@ export async function gmailActivity(
   const data = object(
     await client.json('/gmail/v1/users/me/messages', {
       query: {
-        q: ['in:sent', ...gmailDateClauses(input.start, input.end)].join(' '),
+        /**
+         * The inclusive end widens only to its own whole second, so a continuation rereads at most
+         * that second's messages rather than a page of newer ones.
+         */
+        q: [
+          'in:sent',
+          ...gmailDateClauses(input.start),
+          `before:${Math.floor(Date.parse(input.end) / 1000) + 1}`,
+        ].join(' '),
         maxResults: String(Math.min(input.limit, GMAIL_ACTIVITY_PAGE_SIZE)),
       },
     })

@@ -127,7 +127,11 @@ interface Entry extends ActivityEntry {
 /** The seen-key of an entry: short and opaque, since a cursor carries it. */
 function entryKey(event: NativeActivityEvent): string {
   return fingerprint(
-    JSON.stringify([event.action, event.document.dedupeKey ?? event.document.id])
+    JSON.stringify([
+      event.action,
+      event.document.container,
+      event.document.dedupeKey ?? event.document.id,
+    ])
   ).slice(0, 16)
 }
 

@@ -270,7 +270,8 @@ export async function slackActivity(
       query: '',
       filters: {
         startDate: input.start,
-        endDate: new Date(Date.parse(input.end) + 1000).toISOString(),
+        /** Inclusive end: Real-time Search's exclusive whole-second bound covers only its second. */
+        endDate: new Date(Date.parse(input.end) + 1).toISOString(),
         sortBy: 'newest',
       },
       policy: input.policy,
