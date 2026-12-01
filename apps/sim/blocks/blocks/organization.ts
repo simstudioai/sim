@@ -106,6 +106,14 @@ export const OrganizationBlock: BlockConfig = {
       condition: { field: 'operation', value: 'list_my_chat_history' },
     },
     {
+      id: 'historyCursor',
+      title: 'Cursor',
+      type: 'short-input',
+      placeholder: 'nextCursor from the previous page',
+      condition: { field: 'operation', value: 'list_my_chat_history' },
+      mode: 'advanced',
+    },
+    {
       id: 'includeAnswers',
       title: 'Include Answers',
       type: 'switch',
@@ -218,7 +226,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Cursor',
       type: 'short-input',
       placeholder: 'nextCursor from the previous page',
-      condition: { field: 'operation', value: ['search_people', 'list_my_chat_history'] },
+      condition: { field: 'operation', value: 'search_people' },
       mode: 'advanced',
     },
   ],
@@ -238,6 +246,7 @@ export const OrganizationBlock: BlockConfig = {
             ? {
                 startDate: blockFieldOrToolArg(context, params.historyStartDate, params.startDate),
                 endDate: blockFieldOrToolArg(context, params.historyEndDate, params.endDate),
+                cursor: blockFieldOrToolArg(context, params.historyCursor, params.cursor),
               }
             : {}),
           ...(operation === 'search'
@@ -281,7 +290,8 @@ export const OrganizationBlock: BlockConfig = {
     startChunkIndex: { type: 'number', description: 'Chunk to continue reading from' },
     startOffset: { type: 'number', description: 'Where to continue reading' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
-    cursor: { type: 'string', description: 'Next page of a people search or of chat history' },
+    cursor: { type: 'string', description: 'Next page of a people search' },
+    historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
     historyStartDate: {
       type: 'string',
       description: 'Chat history: inclusive start (ISO datetime)',
