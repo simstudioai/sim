@@ -179,9 +179,9 @@ export function sourceExitCodeRows(prefix: SourceCommandGroup): SourceExitCodeRo
       next: 'Wait a minute and run the same command again',
       help: {
         'workflows source apply':
-          "rate limited (HTTP 429) after the CLI's retries, so nothing was written: wait a minute and run it again",
+          "rate limited (HTTP 429) after the CLI's retries: wait a minute and run it again. Nothing was written, unless the message says the apply was saved and only its --deploy was limited (a limited --run exits 1)",
         'workflows source create':
-          "rate limited (HTTP 429) after the CLI's retries, so nothing was created: wait a minute and run it again",
+          "rate limited (HTTP 429) after the CLI's retries: wait a minute and run it again. Nothing was created, unless the message says the create was saved and only its --deploy was limited (a limited --run exits 1)",
         'workflows source get':
           "rate limited (HTTP 429) after the CLI's retries: wait a minute and run it again",
         'workflows source status':

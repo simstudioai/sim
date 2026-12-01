@@ -1,11 +1,12 @@
 import { toRecord } from '@sim/utils/object'
-import { SOURCE_ENTRY_FILE as ENTRY_FILE } from '@sim/workflow-code/limits'
+import { SOURCE_ENTRY_FILE as ENTRY_FILE, sourceFileExcesses } from '@sim/workflow-code/limits'
 import type { Command } from 'commander'
 import { publishSummary } from '#sim-cli/output/github-actions'
 import { printError } from '#sim-cli/output/io'
 import type { NextStep } from '#sim-cli/output/next-step'
 import { isMachineFormat } from '../../config/index'
 import { setSoftExitCode } from '../../embed-context'
+import { SOURCE_TOO_LARGE_EXIT_CODE } from '../../exit-codes'
 import type {
   ApplyWorkflowSourceBody,
   ApplyWorkflowSourceResponse,
@@ -187,6 +188,8 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
   save: (data: SourceApplyData) => Promise<void>
   /** The next step when the write's answer never came back, so it may have been stored. */
   ifAnswerLost: string
+  /** The next step when the workflow changed since the directory was read (`SOURCE_STALE`). */
+  ifStale?: NextStep
   /** The folder a create puts the workflow in (`--folder`). */
   folder?: string
   /** This write as a command, without `--yes`: what a `plan` run names next with it. */
@@ -200,6 +203,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
 }): Promise<void> {
   const { options, creating } = args
   assertSendableCodeFiles(args.body.files)
+  assertWithinFileLimits(args.body.files)
   /** Sends the write (or its dry run); a refusal prints its diagnostics and rethrows. */
   const send = async (dry: boolean): Promise<SourceApplyData> => {
     try {
@@ -219,6 +223,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
         ...(dry ? {} : { ifAnswerLost: args.ifAnswerLost }),
         verbose: options.verbose === true,
         ...(args.folder !== undefined ? { folder: args.folder } : {}),
+        ifStale: args.ifStale,
       })
     }
   }
@@ -328,18 +333,22 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
     const failed = outcomes.filter((outcome) => outcome.failure !== undefined)
     if (failed.length > 0) {
       const refused = failed.some((outcome) => outcome.refused)
+      const rateLimited = failed.every((outcome) => outcome.rateLimited)
       const next = {
         command: `${args.savedCommand(outcomes.map((outcome) => outcome.next))} --yes`,
-        reason: refused
-          ? 'applies again and tests it with your fixed --run input'
-          : 'applies your fix and tests it again',
+        reason: rateLimited
+          ? 'runs the tests again once the rate limit allows'
+          : refused
+            ? 'applies again and tests it with your fixed --run input'
+            : 'applies your fix and tests it again',
       }
       report(data, { next }, runs)
-      const written = data.applied
-        ? `The ${verb} was saved into ${options.dir}, but`
-        : `Nothing changed: the draft already matched ${options.dir}, and`
+      const written =
+        data.applied || data.wroteSourceMeta
+          ? `The ${verb} was saved into ${options.dir}, but`
+          : `Nothing changed: the draft already matched ${options.dir}, and`
       throw new SimApiError(
-        `${written} ${failedRunsText(outcomes)}${options.deploy ? ' Nothing was deployed.' : ''} Fix the ${refused ? '--run input' : 'source'}, then run \`${next.command}\`.`,
+        `${written} ${failedRunsText(outcomes)}${options.deploy ? ' Nothing was deployed.' : ''} ${rateLimited ? 'Wait a minute' : `Fix the ${refused ? '--run input' : 'source'}`}, then run \`${next.command}\`.`,
         0
       )
     }
@@ -357,6 +366,23 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
     })
   )
   report(data, deployment, runs)
+}
+
+/**
+ * Refuses a source over the file-count or total-size limit before it is sent: the server would
+ * refuse it as `E_LIMIT_EXCEEDED` only after the whole upload.
+ */
+function assertWithinFileLimits(files: Record<string, string>): void {
+  const excesses = sourceFileExcesses(files).map(({ limit, actual, max }) =>
+    limit === 'maxFiles'
+      ? `it has ${actual} files, over the ${max}-file limit`
+      : `its files total ${actual} bytes, over the ${max}-byte limit`
+  )
+  if (excesses.length === 0) return
+  throw new SourceDirError(
+    `This source is too large to send: ${excesses.join('; ')}, so nothing was sent. Share one code file between blocks, or shorten the code.`,
+    { code: 'E_LIMIT_EXCEEDED', exitCode: SOURCE_TOO_LARGE_EXIT_CODE }
+  )
 }
 
 /**
@@ -421,8 +447,8 @@ function testRunsClause(runs: readonly NamedTestRun[]): string {
 function writeOutcome(data: SourceApplyData, creating: boolean, errors: number): string {
   if (data.dry) return 'plan'
   if (errors > 0) return 'refused'
-  if (!data.applied) return 'not applied'
-  return creating ? 'created' : 'applied'
+  if (data.applied) return creating ? 'created' : 'applied'
+  return data.wroteSourceMeta ? 'saved (names, order or comments only)' : 'not applied'
 }
 
 /**
@@ -533,7 +559,7 @@ async function deployStep(
       .then(
         (response) => response.data,
         (error: unknown) => {
-          throw deployFailure(error, options, deployCommand)
+          throw deployFailure(error, { ...options, workflowId: data.workflowId }, deployCommand)
         }
       )
     if (draftIsLive(status)) {
@@ -560,7 +586,7 @@ async function deployStep(
     .then(
       (response) => response.data,
       (error: unknown) => {
-        throw deployFailure(error, options, deployCommand)
+        throw deployFailure(error, { ...options, workflowId: data.workflowId }, deployCommand)
       }
     )
   if (!options.machine) {
@@ -595,15 +621,27 @@ async function deployStep(
   }
 }
 
-/** A failed deploy after a saved write, saying the write itself stands and how to deploy it. */
+/** The server's refusal of a deploy whose draft changed since the write it is pinned to. */
+const DRAFT_CHANGED = /draft changed since it was applied/
+
+/**
+ * A failed deploy after a saved write, saying the write itself stands and how to deploy it. A
+ * deploy refused because the draft changed after the write ({@link DRAFT_CHANGED}) can never
+ * succeed pinned to it, so the next step reads the change instead; any other failure, another
+ * 409 included, names the pinned deploy.
+ */
 function deployFailure(
   error: unknown,
-  options: { dir: string; verb: string },
+  options: { dir: string; verb: string; workflowId: string },
   deployCommand: string
 ): unknown {
   if (!(error instanceof SimApiError)) return error
+  const next =
+    error.status === 409 && DRAFT_CHANGED.test(error.message)
+      ? `Run \`sim workflows source status --dir ${shellWord(options.dir)}\` to see what changed, or \`sim workflows source get ${options.workflowId} --dir <fresh dir>\` to read the draft as it is now, then apply and deploy again.`
+      : `Fix that, then run \`${deployCommand}\`.`
   return new SimApiError(
-    `The ${options.verb} was saved into ${options.dir}, but the deploy failed: ${error.message} Fix that, then run \`${deployCommand}\`.`,
+    `The ${options.verb} was saved into ${options.dir}, but the deploy failed: ${error.message} ${next}`,
     error.status,
     error.code,
     error.details,
@@ -745,6 +783,10 @@ export function attachWorkflowSourceApply(source: Command): void {
               )
               await writeBack(options.dir, data, lock, { write: edges ? [edges] : [] })
               await refreshWorkflowTsconfigs(options.dir, data)
+            },
+            ifStale: {
+              command: `${sim} workflows source get ${workflowId} --dir <fresh dir>`,
+              reason: `The workflow changed since ${options.dir} was read: get it into a fresh directory, carry your edit over, and apply from there.`,
             },
             ifAnswerLost: `It may have been saved. Run \`${sim} workflows source apply ${workflowId} --dir ${shellWord(options.dir)} --dry\`: exit 5 (stale) means the draft changed since this directory was read, by this apply or by someone else. Run \`${sim} workflows source get ${workflowId} --dir <fresh dir>\` and compare it with ${options.dir}: if it holds your edit, \`${sim} workflows source get ${workflowId} --dir ${shellWord(options.dir)} --force\` brings this directory up to date; if not, reapply your edit in the fresh directory. Any other outcome means it was not saved: apply again.`,
           })
@@ -915,6 +957,7 @@ function summarize(data: SourceApplyData, creating: boolean, machine: boolean) {
   return {
     ...(creating && !data.applied ? {} : { workflowId: data.workflowId }),
     applied: data.applied,
+    ...(data.wroteSourceMeta ? { wroteSourceMeta: true } : {}),
     dry: data.dry,
     noop: data.diff.noop,
     ...(created.length > 0 ? { created } : {}),

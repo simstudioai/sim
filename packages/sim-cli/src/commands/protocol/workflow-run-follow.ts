@@ -467,14 +467,20 @@ async function sendWaitedRun(
   flags: Record<string, unknown>,
   workspaceId: string | null,
   selection: WorkflowRunSelection | undefined,
-  waitTimeoutSeconds?: number
+  options: {
+    waitTimeoutSeconds?: number
+    /** Resend a `429`: the run is refused at admission, before it starts, so nothing ran. */
+    retryRateLimited?: boolean
+  } = {}
 ): Promise<WorkflowResult> {
+  const { waitTimeoutSeconds, retryRateLimited } = options
   const request = await runRequest(workflowId, flags, workspaceId, selection, true)
   const response = await client.requestRaw('executeWorkflow', {
     params: request.params,
     query: request.query,
     body: waitTimeoutSeconds === undefined ? request.body : { ...request.body, waitTimeoutSeconds },
     headers: { ...request.headers, accept: WORKFLOW_RESULT_STREAM_CONTENT_TYPE },
+    retryRateLimited,
   })
   return readWorkflowResult(response)
 }
@@ -530,7 +536,8 @@ async function dryRunDraft(
         source: 'draft',
         dry: true,
         ...(triggerBlockId ? { entry: { type: 'trigger', blockId: triggerBlockId } } : {}),
-      }
+      },
+      { retryRateLimited: true }
     )
     // A dry run is never detached (it cannot take --wait-timeout); a server that did is reported.
     if ('detachedRunId' in result) {
@@ -572,14 +579,16 @@ export interface DraftTest {
   failure?: string
   /** Whether the server refused the run before it started (an input the trigger does not take). */
   refused?: boolean
+  /** Whether the run was still rate limited after the client's resends, so it never started. */
+  rateLimited?: boolean
 }
 
 /**
  * Dry-runs the saved draft of `workflowId` with `input`, through the trigger block
  * `triggerBlockId` when given, and, when the run does not complete, maps its failure to a line of
  * `sourceDir` and says why. A run the server refuses (a 400: an input the trigger's fields do not
- * match, or no trigger named where the workflow has several) is a test that failed before it
- * started, not an error of the write.
+ * match, or no trigger named where the workflow has several) or still rate limits (a 429 after the
+ * client's resends) is a test that failed before it started, not an error of the write.
  */
 export async function testRunDraft(
   client: OperationClient<'executeWorkflow'>,
@@ -593,7 +602,16 @@ export async function testRunDraft(
   try {
     record = await dryRunDraft(client, workflowId, input, workspaceId, triggerBlockId)
   } catch (error) {
-    if (!(error instanceof SimApiError) || error.status !== 400) throw error
+    if (!(error instanceof SimApiError)) throw error
+    if (error.status === 429) {
+      const failure = 'the server rate limited it before it started (HTTP 429)'
+      return {
+        run: { runId: null, status: 'failed', error: failure, output: null },
+        failure,
+        rateLimited: true,
+      }
+    }
+    if (error.status !== 400) throw error
     return {
       run: { runId: null, status: 'failed', error: error.message, output: null },
       failure: `the server refused it before it started: ${error.message}`,
@@ -629,14 +647,9 @@ async function runWithResultStream(
   const commandSpec = CLI_CONTRACT.executeWorkflow ?? {}
 
   try {
-    const result = await sendWaitedRun(
-      client,
-      workflowId,
-      flags,
-      profile.workspaceId,
-      selection,
-      waitTimeoutSeconds
-    )
+    const result = await sendWaitedRun(client, workflowId, flags, profile.workspaceId, selection, {
+      waitTimeoutSeconds,
+    })
     if ('detachedRunId' in result) {
       // The server already spent the wait, so the run is read once and reported.
       const now = Date.now()
@@ -964,6 +977,43 @@ async function runWorkflow(workflowId: string, _options: unknown, command: Comma
     )
   }
   const selection = await resolveWorkflowRunSelection(workflowId, command, initialFlags)
+  try {
+    await sendRun(workflowId, command, selection, waitTimeoutSeconds)
+  } catch (error) {
+    const entersByTrigger = selection?.source === 'draft' && selection.entry?.type !== 'block'
+    throw entersByTrigger ? inTriggerFlagTerms(error) : error
+  }
+}
+
+/** The wire field `--trigger` sets, which a refused trigger choice names. */
+const TRIGGER_FIELD = 'run.entry.blockId'
+
+/**
+ * A refused trigger choice (none named where the workflow has several, or one naming no runnable
+ * trigger) as the flag that makes it: the server names `run.entry.blockId`, which a caller of
+ * `workflows run` sets with `--trigger`.
+ */
+function inTriggerFlagTerms(error: unknown): unknown {
+  if (!(error instanceof SimApiError) || error.status !== 400) return error
+  if (!error.message.includes(TRIGGER_FIELD)) return error
+  return new SimApiError(
+    error.message.replaceAll(TRIGGER_FIELD, '--trigger'),
+    error.status,
+    error.code,
+    error.details,
+    error.exitCode,
+    error.requestId
+  )
+}
+
+/** Runs, follows or queues the run `selection` makes, as the flags ask. */
+async function sendRun(
+  workflowId: string,
+  command: Command,
+  selection: WorkflowRunSelection | undefined,
+  waitTimeoutSeconds: number | undefined
+): Promise<void> {
+  const initialFlags = command.optsWithGlobals() as Record<string, unknown>
   const stopBlock = stopBlockSelection(selection, initialFlags)
   if (stopBlock) command.setOptionValue('selectOutput', stopBlock)
   const flags = command.optsWithGlobals() as Record<string, unknown>
@@ -1087,8 +1137,8 @@ export function attachWorkflowRunFollow(workflows: Command): void {
       "Answer each block a bare --mock <block> names with the output it recorded in this earlier run of the workflow, redacted as the run shows it: this workflow's blocks (not a child's; not inside a loop or parallel unless that run mocked it); fields a mock cannot set, such as cost or model, are left out"
     )
     .option(
-      '--trigger <blockId>',
-      'Enter the run through this runnable trigger, by its block id; runs the saved draft (implies --draft)'
+      '--trigger <block>',
+      'Enter the run through this runnable trigger (its id, display name or key); runs the saved draft (implies --draft)'
     )
     .option(
       '--sample',

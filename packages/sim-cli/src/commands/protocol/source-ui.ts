@@ -15,6 +15,7 @@ import { type FlatDiagnostic, refusalClass } from '@sim/workspace-code'
 import type { Command } from 'commander'
 import { annotationLine, annotationPath, printAnnotations } from '#sim-cli/output/github-actions'
 import { printError } from '#sim-cli/output/io'
+import type { NextStep } from '#sim-cli/output/next-step'
 import { askLine } from '#sim-cli/terminal/line-input'
 import { isMachineFormat, type OutputFormat } from '../../config/index'
 import { embedStore, setSoftExitCode } from '../../embed-context'
@@ -427,7 +428,8 @@ const DETAILS_REFERENCE = / See details\.diagnostics\.$/
  * refusal's details with each finding as a success result carries it ({@link resultDiagnostics});
  * a display format prints the findings once, above the error, and `verbose` keeps info findings in
  * the machine document as it does in a result. `ifAnswerLost` is the next step for a write whose
- * answer never came back, appended to its message.
+ * answer never came back, appended to its message; `ifStale` the one for a stale refusal
+ * (`SOURCE_STALE`), appended to its message and kept as `details.next`.
  */
 export function printRefusal(
   error: unknown,
@@ -437,9 +439,10 @@ export function printRefusal(
     verbose?: boolean
     /** The `--folder` a create named, which the server answers "Folder not found" for. */
     folder?: string
+    ifStale?: NextStep
   } = {}
 ): never {
-  const { ifAnswerLost, verbose = false, folder } = options
+  const { ifAnswerLost, verbose = false, folder, ifStale } = options
   if (!(error instanceof SimApiError)) throw error
   const details = toRecord(error.details)
   const diagnostics = details.diagnostics
@@ -451,20 +454,25 @@ export function printRefusal(
     : error.message.replace(DETAILS_REFERENCE, printed ? ' Each finding is printed above.' : '')
   const nameTaken = error.status === 409 && details.code === SOURCE_REFUSAL_CODES.nameTaken
   const folderMissing = folder !== undefined && /\bfolder not found\b/i.test(error.message)
+  const staleNext =
+    error.status === 409 && details.code === SOURCE_REFUSAL_CODES.stale ? ifStale : undefined
   const hint = nameTaken
     ? 'Pass --name to create it under another name, or apply to that workflow.'
     : folderMissing
       ? `Create it with \`sim workflows folders create ${shellWord(folder)}\`, then create the workflow again.`
-      : ifAnswerLost && answerLost(error)
-        ? ifAnswerLost
-        : null
+      : staleNext
+        ? `${staleNext.reason} Next: \`${staleNext.command}\``
+        : ifAnswerLost && answerLost(error)
+          ? ifAnswerLost
+          : null
+  const kept = printed ? refusalDetails(format, details, diagnostics, verbose) : error.details
   throw new SimApiError(
     hint
       ? `${folderMissing && !/[.!?]$/.test(message) ? `${message}.` : message} ${hint}`
       : message,
     error.status,
     error.code,
-    printed ? refusalDetails(format, details, diagnostics, verbose) : error.details,
+    staleNext ? { ...toRecord(kept), next: staleNext } : kept,
     refusalExitCode(error, details.code),
     error.requestId
   )

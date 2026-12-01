@@ -188,6 +188,7 @@ const applied = {
   workspaceId: WORKSPACE_ID,
   dryRun: false,
   applied: true,
+  wroteSourceMeta: true,
   diff: {
     noop: false,
     blocks: {
@@ -393,6 +394,20 @@ describe('POST /api/v2/workflows/{workflowId}/source', () => {
 
     expect(response.status).toBe(400)
     expect(mocks.apply).not.toHaveBeenCalled()
+  })
+
+  it('answers a source that changed only names, order or comments as saved, with no graph change', async () => {
+    mocks.apply.mockResolvedValue({
+      ...applied,
+      applied: false,
+      wroteSourceMeta: true,
+      diff: { ...applied.diff, noop: true, blocks: { ...applied.diff.blocks, modified: [] } },
+    })
+
+    const response = await POST(applyRequest(applyBody), context)
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).data).toMatchObject({ applied: false, wroteSourceMeta: true })
   })
 
   it('passes dry through as a boolean', async () => {

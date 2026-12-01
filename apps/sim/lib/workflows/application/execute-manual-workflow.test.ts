@@ -236,6 +236,36 @@ describe('manual workflow execution application operations', () => {
     expect(mocks.executeService).not.toHaveBeenCalled()
   })
 
+  it('enters through a trigger named by its display name or reference key, not only its id', async () => {
+    mocks.resolveOptions.mockReturnValue([
+      triggerOption,
+      { ...triggerOption, triggerBlockId: 'trigger-2', blockName: 'Nightly Digest' },
+    ])
+
+    for (const selector of ['Nightly Digest', 'nightlydigest']) {
+      await executeManualWorkflowOperation.execute({
+        principal,
+        input: { ...baseInput, triggerBlockId: selector, sample: false },
+      })
+      expect(mocks.executeService).toHaveBeenLastCalledWith(
+        expect.objectContaining({ triggerBlockId: 'trigger-2' })
+      )
+    }
+  })
+
+  it('refuses a trigger selector naming no runnable trigger, listing the triggers', async () => {
+    await expect(
+      executeManualWorkflowOperation.execute({
+        principal,
+        input: { ...baseInput, triggerBlockId: 'Nightly', sample: false },
+      })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: expect.stringContaining('Valid triggers: trigger-1 (Slack Trigger)'),
+    })
+    expect(mocks.executeService).not.toHaveBeenCalled()
+  })
+
   it('rejects input combined with the sample payload before loading saved state', async () => {
     await expect(
       executeManualWorkflowOperation.execute({
