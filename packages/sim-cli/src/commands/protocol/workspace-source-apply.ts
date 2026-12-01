@@ -88,7 +88,7 @@ import {
   workflowFolderRecords,
 } from './stored-edges'
 import { printSideEffects, readRunInput } from './workflow-run-follow'
-import { type NamedTestRun, parseRun, type RunRequest, runTests } from './workflow-test-runs'
+import { type NamedTestRun, type RunRequest, runTests } from './workflow-test-runs'
 import {
   appliedBlobDigests,
   assertBlobsFetched,
@@ -1088,15 +1088,20 @@ export function attachWorkspaceSourceApply(source: Command): void {
             const rateLimited = failedRuns.every((run) => run.rateLimited)
             const refused = failedRuns.some((run) => run.runId === null && !run.rateLimited)
             const named = nextRuns.some((value, index) => value !== options.run?.[index])
+            // A refused run's trigger can be one another --run already names: it runs once.
+            const nextNames = nextRuns.map((value) => runName(parseRunValue(value)))
+            const retried = nextRuns.filter(
+              (_, index) => nextNames.indexOf(nextNames[index]) === index
+            )
             const next = {
-              command: `${applyCommand({ ...options, run: nextRuns }, sim)} --yes`,
+              command: `${applyCommand({ ...options, run: retried }, sim)} --yes`,
               reason: rateLimited
                 ? 'runs the tests again once the rate limit allows'
                 : named
                   ? 'applies again and tests each workflow through the trigger its --run names'
-                : refused
-                  ? 'applies again and tests it with your fixed --run input'
-                  : 'applies your fix and tests it again',
+                  : refused
+                    ? 'applies again and tests it with your fixed --run input'
+                    : 'applies your fix and tests it again',
             }
             await finish(data, next)
             const why = failedRuns
@@ -1163,10 +1168,10 @@ interface WorkspaceRun {
   request: RunRequest
 }
 
-/** A `--run` value of `workflows source apply` as a workspace apply writes it for `key`. */
-function workspaceRunFlag(key: string, value: string): string {
-  if (value === '') return key
-  return parseRun(value).trigger === undefined ? `${key}=${value}` : `${key}.${value}`
+/** A run's `--run` value as a workspace apply writes it for `key`. */
+function workspaceRunFlag(key: string, run: Pick<RunRequest, 'raw' | 'trigger'>): string {
+  if (run.trigger !== undefined) return `${key}.${run.raw}`
+  return run.raw === '' ? key : `${key}=${run.raw}`
 }
 
 /**
@@ -1174,29 +1179,7 @@ function workspaceRunFlag(key: string, value: string): string {
  * key and starts the trigger (its const, block key or id). Each workflow once per trigger.
  */
 function parseRuns(values: readonly string[] | undefined): WorkspaceRun[] {
-  const runs = (values ?? []).map((value): WorkspaceRun => {
-    const at = value.indexOf('=')
-    const head = at === -1 ? value : value.slice(0, at)
-    const input = at === -1 ? undefined : value.slice(at + 1)
-    const dot = head.indexOf('.')
-    const key = dot === -1 ? head : head.slice(0, dot)
-    const trigger = dot === -1 ? undefined : head.slice(dot + 1)
-    if (key.length === 0) {
-      throw new CliUsageError(
-        `--run ${value} names no workflow: write --run <key>='{…}', where <key> is its folder under ${KIND_DIRS.workflow}/.`
-      )
-    }
-    if (trigger === '') {
-      throw new CliUsageError(
-        `--run ${value} names no trigger after the period: write --run ${key}.<trigger>='{…}', where <trigger> is its const, block key or id.`
-      )
-    }
-    if (trigger === undefined) {
-      return { key, request: input === undefined ? { raw: '' } : { raw: input, input } }
-    }
-    const raw = input === undefined ? trigger : `${trigger}=${input}`
-    return { key, request: input === undefined ? { raw, trigger } : { raw, trigger, input } }
-  })
+  const runs = (values ?? []).map(parseRunValue)
   const names = runs.map(runName)
   const repeated = names.find((name, index) => names.indexOf(name) !== index)
   if (repeated !== undefined) {
@@ -1205,6 +1188,31 @@ function parseRuns(values: readonly string[] | undefined): WorkspaceRun[] {
     )
   }
   return runs
+}
+
+/** One `--run <key>[.<trigger>][=<input>]` value, as {@link parseRuns} reads it. */
+function parseRunValue(value: string): WorkspaceRun {
+  const at = value.indexOf('=')
+  const head = at === -1 ? value : value.slice(0, at)
+  const input = at === -1 ? undefined : value.slice(at + 1)
+  const dot = head.indexOf('.')
+  const key = dot === -1 ? head : head.slice(0, dot)
+  const trigger = dot === -1 ? undefined : head.slice(dot + 1)
+  if (key.length === 0) {
+    throw new CliUsageError(
+      `--run ${value} names no workflow: write --run <key>='{…}', where <key> is its folder under ${KIND_DIRS.workflow}/.`
+    )
+  }
+  if (trigger === '') {
+    throw new CliUsageError(
+      `--run ${value} names no trigger after the period: write --run ${key}.<trigger>='{…}', where <trigger> is its const, block key or id.`
+    )
+  }
+  if (trigger === undefined) {
+    return { key, request: input === undefined ? { raw: '' } : { raw: input, input } }
+  }
+  const raw = input === undefined ? trigger : `${trigger}=${input}`
+  return { key, request: input === undefined ? { raw, trigger } : { raw, trigger, input } }
 }
 
 /** A run as `--run` names it: its key, and its trigger after a period when it names one. */
@@ -1417,7 +1425,7 @@ async function testRuns(
       workspaceId,
       lock: await readSourceText(dir, `${workflowFolder(key)}/${SOURCE_LOCK_FILE}`),
       runs: [request],
-      flag: (value) => workspaceRunFlag(key, value),
+      flag: (run) => workspaceRunFlag(key, run),
     })
     tested.push({
       workflow: key,

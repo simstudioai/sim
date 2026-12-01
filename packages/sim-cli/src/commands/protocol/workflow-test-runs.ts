@@ -21,6 +21,12 @@ export interface RunRequest {
 /** A `--run` test as a write's result shows it: the trigger it named, then the run. */
 export type NamedTestRun = TestRun & { trigger?: string }
 
+/**
+ * A run's `--run` value as a command writes it, from its `raw` and the trigger it names: a
+ * workspace apply puts the workflow's key in front.
+ */
+type RunFlag = (run: Pick<RunRequest, 'raw' | 'trigger'>) => string
+
 /** A `--run` run in turn: its result, why it did not complete, and the `--run` to repeat next. */
 export interface RunOutcome extends DraftTest {
   run: NamedTestRun
@@ -52,7 +58,7 @@ const NOT_A_TRIGGER = /is not a runnable trigger/
  * `@file` is the input; anything else names a trigger (its const, block key or id) before the
  * first `=`, so a block key of any characters (`shopwebhook~2`) or a UUID id is named as written.
  */
-export function parseRun(raw: string): RunRequest {
+function parseRun(raw: string): RunRequest {
   if (raw === '') return { raw }
   if (INPUT_START.test(raw) || isJson(raw)) return { raw, input: raw }
   const at = raw.indexOf('=')
@@ -129,22 +135,28 @@ function triggerRefusal(
   message: string,
   blocks: readonly LockBlock[],
   refusedId: string | undefined,
-  flag: (value: string) => string
+  flag: RunFlag
 ): { failure: string; next: string } | undefined {
   const triggers = listedTriggers(message, blocks, refusedId)
   if (triggers.length === 0) return undefined
   if (request.trigger === undefined && SEVERAL_TRIGGERS.test(message)) {
     const [first, ...others] = triggers
-    const next = flag(`${first}=${request.raw}`)
+    const next = flag({
+      trigger: first,
+      raw: request.raw === '' ? first : `${first}=${request.raw}`,
+    })
     return {
-      failure: `the workflow has more than one trigger (${triggers.join(', ')}), so name the one each --run enters through: --run ${shellWord(next)}${others.length > 0 ? ` (or ${others.map((other) => flag(`${other}=<its input>`)).join(', ')})` : ''}`,
+      failure: `the workflow has more than one trigger (${triggers.join(', ')}), so name the one each --run enters through: --run ${shellWord(next)}${others.length > 0 ? ` (or ${others.map((other) => flag({ trigger: other, raw: `${other}=<its input>` })).join(', ')})` : ''}`,
       next,
     }
   }
   if (request.trigger !== undefined && NOT_A_TRIGGER.test(message)) {
     return {
       failure: `${request.trigger} is not a trigger of this workflow; name one of ${triggers.join(', ')} before = in --run`,
-      next: flag(`${triggers[0]}${request.raw.slice(request.trigger.length)}`),
+      next: flag({
+        trigger: triggers[0],
+        raw: `${triggers[0]}${request.raw.slice(request.trigger.length)}`,
+      }),
     }
   }
   return undefined
@@ -165,14 +177,11 @@ export async function runTests(
     lock: unknown
     runs: readonly RunRequest[]
     onRun?: (run: NamedTestRun) => void
-    /**
-     * A `--run` value of this command's form as the command line writes it: a workspace apply
-     * puts the workflow's key in front. Unset: as written.
-     */
-    flag?: (value: string) => string
+    /** How this command writes a run's `--run` value; unset: its `raw`. */
+    flag?: RunFlag
   }
 ): Promise<RunOutcome[]> {
-  const flag = args.flag ?? ((value: string) => value)
+  const flag = args.flag ?? ((run: Pick<RunRequest, 'raw'>) => run.raw)
   const blocks = lockBlocks(args.lock)
   const outcomes: RunOutcome[] = []
   for (const request of args.runs) {
@@ -196,7 +205,7 @@ export async function runTests(
           failure: `the server refused it before it started: ${refusal.failure}`,
           next: refusal.next,
         }
-      : { ...test, run: { ...named, ...test.run }, next: flag(request.raw) }
+      : { ...test, run: { ...named, ...test.run }, next: flag(request) }
     outcomes.push(outcome)
     args.onRun?.(outcome.run)
   }

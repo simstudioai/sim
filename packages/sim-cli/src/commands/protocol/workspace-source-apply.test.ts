@@ -2622,6 +2622,28 @@ describe('workspaces source apply', () => {
         )
       })
 
+      it('retries a bare --run through a trigger with no input, once beside an explicit run of it', async () => {
+        serveApplies()
+        contextMockFns.mockRequestRaw
+          .mockRejectedValueOnce(
+            new SimApiError(
+              'This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: b-api (Api In), b-hook (Hook In).',
+              400,
+              'BAD_REQUEST'
+            )
+          )
+          .mockResolvedValueOnce(runAnswer({ status: 'completed', output: {} }))
+
+        await expect(apply('--yes', '--run', 'ingest', '--run', 'ingest.apiIn')).rejects.toThrow(
+          /more than one trigger/
+        )
+
+        const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+        expect(printed.next.command).toBe(
+          `sim workspaces source apply --dir ${dir} --run ingest.apiIn --yes`
+        )
+      })
+
       it('refuses the same workflow and trigger twice before sending anything', async () => {
         await expect(
           apply('--yes', '--run', 'ingest.hook={}', '--run', 'ingest.hook={"y":2}')
