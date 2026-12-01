@@ -119,6 +119,8 @@ const organizationAdoptionBreakdownSchema = z.object({
       })
     )
     .max(500),
+  /** More groups exist than the 500 returned, largest first. */
+  truncated: z.boolean(),
 })
 export type OrganizationAdoptionBreakdown = z.output<typeof organizationAdoptionBreakdownSchema>
 

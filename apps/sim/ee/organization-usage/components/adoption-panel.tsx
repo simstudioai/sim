@@ -254,7 +254,14 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
           ) : breakdown.data.rows.length === 0 ? (
             <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
           ) : (
-            <AdoptionBreakdownTable rows={breakdown.data.rows} dimension={adoptionDimension} />
+            <>
+              <AdoptionBreakdownTable rows={breakdown.data.rows} dimension={adoptionDimension} />
+              {breakdown.data.truncated && (
+                <span className='text-[var(--text-muted)] text-caption'>
+                  Showing the 500 largest groups.
+                </span>
+              )}
+            </>
           )}
         </div>
       </SettingsSection>

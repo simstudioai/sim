@@ -19,6 +19,8 @@ import {
 } from '@/lib/api/contracts/organization-adoption'
 
 const DAY_MS = 86_400_000
+/** Groups per breakdown; past this the response says it is truncated. */
+const BREAKDOWN_MAX_ROWS = 500
 /** The longest export, in members; an organization larger than this exports its most active. */
 export const ADOPTION_EXPORT_MAX_ROWS = 10_000
 
@@ -27,6 +29,8 @@ export interface AdoptionDays {
   organizationId: string
   from: string
   to: string
+  /** The exclusive day the headline 1/7/28-day counts end at: the window's end, or today. */
+  asOf: string
   /** The instant the window started, for the Search MCP log, which keeps exact times. */
   start: Date
   end: Date
@@ -44,18 +48,12 @@ export function adoptionDays(
 ): AdoptionDays {
   const end = window.end < now ? window.end : now
   /** A window that starts after today is empty, not a window that runs backwards. */
+  const asOf = utcDay(new Date(end.getTime() - 1 + DAY_MS))
   if (window.start >= end) {
     const today = utcDay(end)
-    return { organizationId, from: today, to: today, start: end, end }
+    return { organizationId, from: today, to: today, asOf, start: end, end }
   }
-  const start = window.start
-  return {
-    organizationId,
-    from: utcDay(start),
-    to: utcDay(new Date(end.getTime() - 1 + DAY_MS)),
-    start,
-    end,
-  }
+  return { organizationId, from: utcDay(window.start), to: asOf, asOf, start: window.start, end }
 }
 
 function dayBefore(day: string, days: number): string {
@@ -79,9 +77,9 @@ function ratio(part: number, whole: number): number | null {
 export async function readAdoptionSummary(
   days: AdoptionDays
 ): Promise<OrganizationAdoptionSummary> {
-  const monthFrom = dayBefore(days.to, 28)
+  const monthFrom = dayBefore(days.asOf, 28)
   const from = monthFrom < days.from ? monthFrom : days.from
-  const activity = memberActivity({ ...days, from })
+  const activity = memberActivity({ organizationId: days.organizationId, from, to: days.asOf })
   const [[counts], surfaceRows, seriesRows] = await Promise.all([
     dbReplica.execute<{
       members: number
@@ -93,10 +91,12 @@ export async function readAdoptionSummary(
     WITH a AS (${activity})
     SELECT
       (SELECT count(*)::int FROM ${member} WHERE organization_id = ${days.organizationId}) AS members,
-      count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.to, 1)}::date)::int AS day,
-      count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.to, 7)}::date)::int AS week,
+      count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.asOf, 1)}::date)::int AS day,
+      count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.asOf, 7)}::date)::int AS week,
       count(DISTINCT user_id) FILTER (WHERE day >= ${monthFrom}::date)::int AS month,
-      count(DISTINCT user_id) FILTER (WHERE day >= ${days.from}::date)::int AS window_active
+      count(DISTINCT user_id) FILTER (
+        WHERE day >= ${days.from}::date AND day < ${days.to}::date
+      )::int AS window_active
     FROM a`),
     dbReplica.execute<{
       surface: AdoptionSurface
@@ -225,9 +225,10 @@ export async function readAdoptionBreakdown(
       WHERE m.organization_id = ${days.organizationId}
       GROUP BY coalesce(p.department, '')
       ORDER BY active_members DESC, total DESC, label ASC
-      LIMIT 500`)
+      LIMIT ${BREAKDOWN_MAX_ROWS + 1}`)
     return {
-      rows: rows.map((row) => ({
+      truncated: rows.length > BREAKDOWN_MAX_ROWS,
+      rows: rows.slice(0, BREAKDOWN_MAX_ROWS).map((row) => ({
         id: row.id,
         label: row.label,
         activeMembers: row.active_members,
@@ -253,9 +254,10 @@ export async function readAdoptionBreakdown(
       AND i.created_at < ${days.end.toISOString()}::timestamptz
     GROUP BY 1
     ORDER BY total DESC, label ASC
-    LIMIT 500`)
+    LIMIT ${BREAKDOWN_MAX_ROWS + 1}`)
   return {
-    rows: rows.map((row) => ({
+    truncated: rows.length > BREAKDOWN_MAX_ROWS,
+    rows: rows.slice(0, BREAKDOWN_MAX_ROWS).map((row) => ({
       id: row.id,
       label: row.label,
       activeMembers: row.active_members,
