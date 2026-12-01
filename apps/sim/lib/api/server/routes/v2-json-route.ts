@@ -5,6 +5,7 @@ import { LRUCache } from 'lru-cache'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
+import { isOffAppHost } from '@/lib/api/mcp/host-routing'
 import { recordRateLimitSnapshot } from '@/lib/api/server/rate-limit-context'
 import {
   type CopilotRouteUseCase,
@@ -20,6 +21,7 @@ import {
   requireJsonRouteDefinition,
 } from '@/lib/api/server/routes/definition'
 import type {
+  BodyReservation,
   JsonApiRouteContract,
   JsonNextRouteHandler,
   JsonRouteContext,
@@ -328,6 +330,11 @@ function declaresNonJsonBody(request: Request): boolean {
   return subtype !== 'json' && !subtype.endsWith('+json')
 }
 
+/** A body a route's read deadline stopped, as `408` in the v2 envelope. */
+function v2BodyReadTimeoutResponse(): NextResponse {
+  return v2Error('BAD_REQUEST', 'The request body was not received in time.', { status: 408 })
+}
+
 /**
  * The v2 answer to a body that could not be read as JSON: `415` when the caller
  * declared a non-JSON media type, `400` otherwise.
@@ -603,7 +610,10 @@ interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends Applicati
   headSafe?: boolean
   parseOptions?: Omit<
     ParseRequestOptions,
-    'validationErrorResponse' | 'validationErrorResponseBySlice'
+    | 'validationErrorResponse'
+    | 'validationErrorResponseBySlice'
+    | 'bodyReadSignal'
+    | 'bodyReadTimeoutResponse'
   >
   beforeParse?(args: {
     request: NextRequest
@@ -611,11 +621,12 @@ interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends Applicati
     params: Record<string, string | string[] | undefined>
   }): void | Promise<void>
   /**
-   * Runs once the caller is admitted, before the body is read, and returns a release called once
-   * the request is answered, however it ends: a hold that must cover reading the body, such as
-   * room reserved for a large one. What it throws is rendered by `errorPolicy`.
+   * Runs once the caller is admitted, before the body is read: a hold that must cover reading the
+   * body, such as room reserved for a large one, released once the request is answered, however
+   * it ends. A body not read by the reservation's deadline is answered 408. What it throws is
+   * rendered by `errorPolicy`.
    */
-  reserveBody?(request: NextRequest): () => void
+  reserveBody?(args: { request: NextRequest; principal: Principal }): BodyReservation
   onSuccess?(args: {
     principal: Principal
     input: NoInfer<I>
@@ -682,6 +693,10 @@ export function defineV2JsonRoute<
           `Route received ${request.method} for ${options.contract.method} contract ${options.contract.path}`
         )
       }
+      // The dedicated MCP host serves nothing but the MCP server. The proxy answers its other paths
+      // 404, but its matcher leaves out the routes that read their own large bodies, so they answer
+      // it here, before admitting the caller or reserving room for a body.
+      if (isOffAppHost(request)) return v2Error('NOT_FOUND', 'Not found')
 
       const admission = await admitRateLimitedV2Request(
         request,
@@ -708,22 +723,29 @@ export function defineV2JsonRoute<
         }
       }
 
-      let release: (() => void) | undefined
+      let reservation: BodyReservation | undefined
       try {
-        release = options.reserveBody?.(request)
+        reservation = options.reserveBody?.({ request, principal: auth.principal })
       } catch (error) {
         const response = options.errorPolicy.render(error)
         if (response) return response
         throw error
       }
 
+      const readDeadline = reservation ? new AbortController() : undefined
+      const readTimer = reservation
+        ? setTimeout(() => readDeadline?.abort(), reservation.readDeadlineMs)
+        : undefined
       try {
         const parsed = await parseRequest(options.contract, request, context ?? {}, {
           ...V2_PARSE_DEFAULTS,
           invalidJsonResponse: () => v2InvalidBodyResponse(request),
+          bodyReadTimeoutResponse: v2BodyReadTimeoutResponse,
           ...options.parseOptions,
+          bodyReadSignal: readDeadline?.signal,
           validationErrorResponseBySlice: v2ValidationError,
         })
+        clearTimeout(readTimer)
         if (!parsed.success) return parsed.response
 
         const credentialFacts: V2CredentialFacts = {
@@ -808,7 +830,8 @@ export function defineV2JsonRoute<
           throw error
         }
       } finally {
-        release?.()
+        clearTimeout(readTimer)
+        reservation?.release()
       }
     },
     {
