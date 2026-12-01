@@ -5,6 +5,9 @@ export interface OrganizationSearchParams {
   source?: string
   startDate?: string
   endDate?: string
+  modifiedAfter?: string
+  modifiedBefore?: string
+  documentIds?: string[] | string
   sortBy?: string
   involving?: string
   nativeQueries?: unknown[]

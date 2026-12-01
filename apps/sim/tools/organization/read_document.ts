@@ -2,17 +2,8 @@ import type {
   OrganizationReadDocumentParams,
   OrganizationToolResponse,
 } from '@/tools/organization/types'
-import { organizationToolOutput, presentFields } from '@/tools/organization/utils'
+import { documentIdList, organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
-
-function documentIdList(value: OrganizationReadDocumentParams['documentIds']): unknown {
-  if (typeof value !== 'string') return value
-  const ids = value
-    .split(/[\n,]/)
-    .map((id) => id.trim())
-    .filter(Boolean)
-  return ids.length ? ids : undefined
-}
 
 export const organizationReadDocumentTool: InternalToolConfig<
   OrganizationReadDocumentParams,

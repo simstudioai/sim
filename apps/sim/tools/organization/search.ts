@@ -1,5 +1,5 @@
 import type { OrganizationSearchParams, OrganizationToolResponse } from '@/tools/organization/types'
-import { organizationToolOutput, presentFields } from '@/tools/organization/utils'
+import { documentIdList, organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const organizationSearchTool: InternalToolConfig<
@@ -39,6 +39,27 @@ export const organizationSearchTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Exclusive upper date bound, an ISO datetime with its timezone offset.',
     },
+    modifiedAfter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only documents modified after this ISO datetime.',
+    },
+    modifiedBefore: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only documents modified before this ISO datetime.',
+    },
+    documentIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only these documents, by the documentId a search returned (up to 20).',
+      items: { type: 'string' },
+      minItems: 1,
+      maxItems: 20,
+    },
     sortBy: {
       type: 'string',
       required: false,
@@ -77,6 +98,9 @@ export const organizationSearchTool: InternalToolConfig<
         source: params.source,
         startDate: params.startDate,
         endDate: params.endDate,
+        modifiedAfter: params.modifiedAfter,
+        modifiedBefore: params.modifiedBefore,
+        documentIds: documentIdList(params.documentIds),
         sortBy: params.sortBy,
         involving: params.involving,
         nativeQueries: params.nativeQueries,

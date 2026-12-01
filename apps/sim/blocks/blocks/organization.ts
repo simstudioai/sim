@@ -80,6 +80,30 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'modifiedAfter',
+      title: 'Modified After',
+      type: 'short-input',
+      placeholder: '2026-01-01T00:00:00Z',
+      condition: { field: 'operation', value: 'search' },
+      mode: 'advanced',
+    },
+    {
+      id: 'modifiedBefore',
+      title: 'Modified Before',
+      type: 'short-input',
+      placeholder: '2026-02-01T00:00:00Z',
+      condition: { field: 'operation', value: 'search' },
+      mode: 'advanced',
+    },
+    {
+      id: 'searchDocumentIds',
+      title: 'Only Documents',
+      type: 'long-input',
+      placeholder: 'documentIds from an earlier search, one per line',
+      condition: { field: 'operation', value: 'search' },
+      mode: 'advanced',
+    },
+    {
       id: 'sortBy',
       title: 'Sort By',
       type: 'dropdown',
@@ -124,7 +148,14 @@ export const OrganizationBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'A documentId from Search, or a link to the item',
       condition: { field: 'operation', value: 'read_document' },
-      required: true,
+    },
+    {
+      id: 'documentIds',
+      title: 'Documents',
+      type: 'long-input',
+      placeholder: 'Up to 10 documentIds or links, one per line, read together instead of Document',
+      condition: { field: 'operation', value: 'read_document' },
+      mode: 'advanced',
     },
     {
       id: 'startOffset',
@@ -159,8 +190,11 @@ export const OrganizationBlock: BlockConfig = {
         const operation = mapperOperation(params, context) || 'search'
         if (!OPERATION_IDS.has(operation))
           throw new Error(`Unsupported Organization Search operation: ${operation}`)
+        if (operation === 'read_document' && !params.documentId === !params.documentIds)
+          throw new Error('Read Document needs either a Document or a list of Documents')
         return {
           ...params,
+          ...(operation === 'search' ? { documentIds: params.searchDocumentIds } : {}),
           topK: parseOptionalNumberInput(params.topK, 'Max Results'),
           nativeQueries: parseOptionalJsonInput(params.nativeQueries, 'Native Queries'),
           startOffset: parseOptionalNumberInput(params.startOffset, 'Start Offset'),
@@ -181,7 +215,14 @@ export const OrganizationBlock: BlockConfig = {
       description: 'Provider-language queries and continuation cursors',
     },
     topK: { type: 'number', description: 'Maximum results' },
+    modifiedAfter: { type: 'string', description: 'Only documents modified after (ISO datetime)' },
+    modifiedBefore: {
+      type: 'string',
+      description: 'Only documents modified before (ISO datetime)',
+    },
+    searchDocumentIds: { type: 'string', description: 'Search only these documentIds' },
     documentId: { type: 'string', description: 'Document to read' },
+    documentIds: { type: 'string', description: 'Documents to read together' },
     startOffset: { type: 'number', description: 'Where to continue reading' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search' },
@@ -196,6 +237,10 @@ export const OrganizationBlock: BlockConfig = {
     chunks: { type: 'array', description: 'Read Document: the text read' },
     hasMore: { type: 'boolean', description: 'Read Document: whether more remains' },
     next: { type: 'json', description: 'Read Document: where to continue' },
+    documents: {
+      type: 'array',
+      description: 'Read Document: each document of a multi-document read, or its error',
+    },
     people: { type: 'array', description: 'Search People: matching people' },
     person: { type: 'json', description: 'Search People: the one matching person' },
     nextCursor: { type: 'string', description: 'Search People: cursor for the next page' },
