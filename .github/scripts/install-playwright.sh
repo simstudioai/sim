@@ -27,6 +27,9 @@ deps_present() {
 # installed there, and dpkg resolves their dependencies among themselves without the network.
 install_from_cache() {
   [ -n "$cache" ] && compgen -G "$cache/*.deb" > /dev/null || return 1
+  # Snap transitional packages (Ubuntu's firefox, for one) install snapd and fail offline; a
+  # cache saved before they were excluded still carries them.
+  rm -f "$cache"/*snap*.deb
   local output
   if ! output=$(sudo DEBIAN_FRONTEND=noninteractive dpkg -i "$cache"/*.deb 2>&1); then
     printf '%s\n' "$output" | tail -n 5 | sed 's/^/Cache install failed: /'
@@ -43,14 +46,16 @@ if ! deps_present; then
     echo "Installed system dependencies from $cache"
   else
     # Only a failed dpkg run leaves packages half-configured; apt must finish or remove them
-    # before install-deps can install anything.
+    # before install-deps can install anything. The failed set is dropped so the cache stored
+    # below is rebuilt from what apt installs now instead of keeping the files that failed.
     if [ "$dpkg_failed" = true ]; then
       sudo DEBIAN_FRONTEND=noninteractive apt-get -f install -y > /dev/null
+      rm -f "$cache"/*.deb
     fi
     bunx --no-install playwright install-deps "${browsers[@]}"
     if [ -n "$cache" ] && compgen -G '/var/cache/apt/archives/*.deb' > /dev/null; then
       mkdir -p "$cache"
-      cp /var/cache/apt/archives/*.deb "$cache"/
+      find /var/cache/apt/archives -maxdepth 1 -name '*.deb' ! -name '*snap*' -exec cp {} "$cache"/ \;
       touch "$cache/.updated"
       echo "Stored $(find "$cache" -name '*.deb' | wc -l) packages in $cache"
     elif [ -n "$cache" ]; then
