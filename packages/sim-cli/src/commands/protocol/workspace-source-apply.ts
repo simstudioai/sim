@@ -1089,14 +1089,9 @@ export function attachWorkspaceSourceApply(source: Command): void {
             // only rate limited needs waiting instead.
             const rateLimited = failedRuns.every((run) => run.rateLimited)
             const refused = failedRuns.some((run) => run.runId === null && !run.rateLimited)
-            const named = nextRuns.some((value, index) => value !== options.run?.[index])
-            // A refused run's trigger can be one another --run already names: it runs once.
-            const nextNames = nextRuns.map((value) => runName(parseRunValue(value)))
-            const retried = nextRuns.filter(
-              (_, index) => nextNames.indexOf(nextNames[index]) === index
-            )
+            const named = nextRuns.some((run) => run.rewritten)
             const next = {
-              command: `${applyCommand({ ...options, run: retried }, sim)} --yes`,
+              command: `${applyCommand({ ...options, run: nextRuns.map((run) => run.value) }, sim)} --yes`,
               reason: rateLimited
                 ? 'runs the tests again once the rate limit allows'
                 : named
@@ -1392,7 +1387,8 @@ function testRunsText(tested: readonly WorkflowTestRun[]): string {
  * result to `tested`; a run that does not complete has its failing block mapped to file:line in its
  * `workflows/<key>/` folder, and its `error` says why. A key the written base binds to no workflow
  * is refused before any run. Returns each `--run` value a next command repeats, in order: a refused
- * run's names the trigger its refusal listed.
+ * run's names the trigger its refusal listed, and is dropped when another `--run` already names
+ * that trigger (by its const, block key or id), so the next command keeps the input typed for it.
  */
 async function testRuns(
   client: OperationClient<'executeWorkflow'>,
@@ -1401,7 +1397,7 @@ async function testRuns(
   data: ApplyData,
   runs: readonly WorkspaceRun[],
   tested: WorkflowTestRun[]
-): Promise<string[]> {
+): Promise<NextRun[]> {
   const base = parseWorkspaceBase(data.base).base
   const targets = runs.map((run) => ({
     ...run,
@@ -1432,7 +1428,7 @@ async function testRuns(
     }
     entered.set(entry, target)
   }
-  const next: string[] = []
+  const next = new Map<string, NextRun>()
   for (const { key, request, workflowId } of targets) {
     if (!workflowId) continue
     const [outcome] = await runTests(client, {
@@ -1449,9 +1445,19 @@ async function testRuns(
       ...outcome.run,
       ...(outcome.failure !== undefined ? { error: outcome.failure } : {}),
     })
-    next.push(outcome.next)
+    const rewritten = outcome.next !== workspaceRunFlag(key, request)
+    const { trigger } = parseRunValue(outcome.next).request
+    const entry = `${key}\0${trigger === undefined ? '' : lockTriggerId(locks.get(key), trigger)}`
+    const kept = next.get(entry)
+    if (!kept || (kept.rewritten && !rewritten)) next.set(entry, { value: outcome.next, rewritten })
   }
-  return next
+  return [...next.values()]
+}
+
+/** A `--run` value a next command repeats, and whether a refusal rewrote the one typed. */
+interface NextRun {
+  value: string
+  rewritten: boolean
 }
 
 /**

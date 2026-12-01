@@ -194,18 +194,25 @@ function readersByKey(index: SourceIndex): Map<BlockKey, Reader[]> {
   return readers
 }
 
+interface BlockMatch {
+  query: string
+  keys: BlockKey[]
+  exact: boolean
+}
+
 /**
  * The blocks `query` names: an exact key, identifier or name first, else every block whose name
  * contains the query.
  */
-function matchBlocks(index: SourceIndex, query: string): BlockKey[] {
+function matchBlocks(index: SourceIndex, query: string): BlockMatch {
   const normalized = normalizeWorkflowBlockName(query)
   const exact = index.keys().filter((key) => key === normalized || index.identOf(key) === query)
-  if (exact.length > 0) return exact
+  if (exact.length > 0) return { query, keys: exact, exact: true }
   const needle = query.toLowerCase()
-  return index
+  const keys = index
     .keys()
     .filter((key) => key.includes(normalized) || index.nameOf(key).toLowerCase().includes(needle))
+  return { query, keys, exact: false }
 }
 
 /**
@@ -345,8 +352,13 @@ export function attachWorkflowSourceFind(source: Command): void {
         throw new CliUsageError('Name a block.', { code: 'BLOCK_UNKNOWN' })
       }
       const index = new SourceIndex(compiled, files)
-      const matched = queries.map((query) => ({ query, keys: matchBlocks(index, query) }))
-      const keys = [...new Set(matched.flatMap((match) => match.keys))]
+      const matched = queries.map((query) => matchBlocks(index, query))
+      // Exactly named blocks go first, so a broad part of a name cannot push them past the cap.
+      const ranked = [
+        ...matched.filter((match) => match.exact),
+        ...matched.filter((match) => !match.exact),
+      ]
+      const keys = [...new Set(ranked.flatMap((match) => match.keys))]
       const unknown = matched.find((match) => match.keys.length === 0)
       if (keys.length === 0 && unknown) throw unknownBlock(index, unknown.query)
       const readers = readersByKey(index)

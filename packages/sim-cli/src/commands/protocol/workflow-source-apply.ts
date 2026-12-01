@@ -73,6 +73,7 @@ import {
 import { runSourceWrite } from './source-write'
 import { storedEdgesWrite } from './stored-edges'
 import {
+  codeFilePaths,
   createCommand,
   readBase,
   readLock,
@@ -370,10 +371,21 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
 
 /**
  * Refuses a source over the file-count or total-size limit before it is sent: the server would
- * refuse it as `E_LIMIT_EXCEEDED` only after the whole upload.
+ * refuse it as `E_LIMIT_EXCEEDED` only after the whole upload. The file count is of every file
+ * sent; the size, as the server measures it, is of the entry and the code files it references, so
+ * a code file only the lock still names never refuses a source the server would accept.
  */
 function assertWithinFileLimits(files: Record<string, string>): void {
-  const excesses = sourceFileExcesses(files).map(({ limit, actual, max }) =>
+  const entry = files[ENTRY_FILE] ?? null
+  const measured = Object.fromEntries(
+    [ENTRY_FILE, ...codeFilePaths(entry, null)].flatMap((path) =>
+      files[path] === undefined ? [] : [[path, files[path]]]
+    )
+  )
+  const excesses = [
+    ...sourceFileExcesses(files).filter(({ limit }) => limit === 'maxFiles'),
+    ...sourceFileExcesses(measured).filter(({ limit }) => limit === 'maxTotalBytes'),
+  ].map(({ limit, actual, max }) =>
     limit === 'maxFiles'
       ? `it has ${actual} files, over the ${max}-file limit`
       : `its files total ${actual} bytes, over the ${max}-byte limit`

@@ -150,6 +150,24 @@ describe('sim workflows source find', () => {
     expect(stdoutJson().blocks.map((block) => block.name)).toEqual(['Score', 'Audit'])
   })
 
+  it('prints a block named exactly even when a part of another name matches more blocks than it prints', async () => {
+    const scores = Array.from(
+      { length: 21 },
+      (_, index) => `  const score${index} = fn('Score ${index}', { code: js\`return ${index}\` })`
+    )
+    writeFileSync(
+      join(dir, 'workflow.ts'),
+      WORKFLOW_TS.replace('  const gate =', `${scores.join('\n')}\n  const gate =`)
+    )
+
+    await find('core', 'Fallback')
+
+    const result = stdoutJson() as { blocks: Array<Record<string, unknown>>; more?: number }
+    expect(result.blocks).toHaveLength(20)
+    expect(result.blocks.map((block) => block.name)).toContain('Fallback')
+    expect(result.more).toBe(3)
+  })
+
   it("prints a block's declaration and a short function file's text, so it reads without a sed or cat", async () => {
     await find('Score')
     expect(stdoutJson().blocks[0]).toMatchObject({
