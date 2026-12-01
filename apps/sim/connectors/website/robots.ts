@@ -1,12 +1,10 @@
-import { escapeRegExp } from '@sim/utils/string'
-
 /** The product token the connector sends and honors robots.txt groups for. */
 export const WEBSITE_CRAWLER_TOKEN = 'SimBot'
 
 interface RobotsRule {
   allow: boolean
   pattern: string
-  matcher: RegExp
+  matches: (path: string) => boolean
 }
 
 /** A site's robots.txt as it applies to this crawler, plus the sitemaps it declares. */
@@ -29,17 +27,36 @@ export function normalizePath(value: string): string {
     .replace(/[^\x00-\x7f]+/g, (characters) => encodeURIComponent(characters))
 }
 
-/** A path pattern as regular expression source, where `*` matches any run of characters. */
-export function wildcardSource(pattern: string): string {
-  return pattern.split('*').map(escapeRegExp).join('.*')
+/**
+ * Where a match of `pattern` against the start of `path` ends, or -1: `*` matches any run of
+ * characters, and `anchored` requires the match to end where the path does. Each segment between
+ * wildcards is found by one forward search from where the last ended, so the cost is linear in
+ * the path however a site writes its patterns; a backtracking regular expression is not.
+ */
+export function matchWildcard(pattern: string, path: string, anchored: boolean): number {
+  const segments = pattern.split('*')
+  const first = segments[0] ?? ''
+  if (!path.startsWith(first)) return -1
+  if (segments.length === 1) return !anchored || path.length === first.length ? first.length : -1
+  let position = first.length
+  for (const segment of segments.slice(1, -1)) {
+    const found = path.indexOf(segment, position)
+    if (found === -1) return -1
+    position = found + segment.length
+  }
+  const last = segments[segments.length - 1] ?? ''
+  if (!anchored) {
+    const found = path.indexOf(last, position)
+    return found === -1 ? -1 : found + last.length
+  }
+  return path.length - last.length >= position && path.endsWith(last) ? path.length : -1
 }
 
-/** A robots.txt path pattern as a regular expression: `*` matches anything, a final `$` anchors. */
-function patternMatcher(pattern: string): RegExp {
+/** A robots.txt path pattern as a test: `*` matches anything, a final `$` anchors the end. */
+function patternMatcher(pattern: string): (path: string) => boolean {
   const anchored = pattern.endsWith('$')
-  return new RegExp(
-    `^${wildcardSource(normalizePath(anchored ? pattern.slice(0, -1) : pattern))}${anchored ? '$' : ''}`
-  )
+  const body = normalizePath(anchored ? pattern.slice(0, -1) : pattern)
+  return (path) => matchWildcard(body, path, anchored) !== -1
 }
 
 /**
@@ -76,7 +93,7 @@ export function parseRobots(body: string): RobotsPolicy {
     current.rules.push({
       allow: field === 'allow',
       pattern: value,
-      matcher: patternMatcher(value),
+      matches: patternMatcher(value),
     })
   }
   const token = WEBSITE_CRAWLER_TOKEN.toLowerCase()
@@ -90,7 +107,7 @@ export function parseRobots(body: string): RobotsPolicy {
       const path = normalizePath(rawPath)
       let decision: RobotsRule | undefined
       for (const rule of rules) {
-        if (!rule.matcher.test(path)) continue
+        if (!rule.matches(path)) continue
         if (
           !decision ||
           rule.pattern.length > decision.pattern.length ||

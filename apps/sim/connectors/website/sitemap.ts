@@ -1,7 +1,7 @@
 import { gunzipSync } from 'node:zlib'
 import { Parser } from 'htmlparser2'
 import type { SecureFetchRetryOptions } from '@/lib/knowledge/documents/secure-fetch.server'
-import type { RobotsPolicy } from '@/connectors/website/robots'
+import { normalizePath, type RobotsPolicy } from '@/connectors/website/robots'
 import {
   fetchSiteResource,
   isUnderPath,
@@ -66,47 +66,76 @@ interface SitemapEntry {
 /** An element's name without its namespace prefix, e.g. `sm:loc` → `loc`. */
 const localName = (name: string) => name.slice(name.indexOf(':') + 1).toLowerCase()
 
+/** A W3C datetime as sitemaps write `<lastmod>`: a date, optionally with a time and zone. */
+const W3C_DATETIME =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?$/
+
+/** A `<lastmod>` as an ISO timestamp, when it is a valid W3C datetime naming a real date. */
+function lastModified(value: string | undefined): string | undefined {
+  if (!value || !W3C_DATETIME.test(value)) return undefined
+  // `Date` rolls 2026-02-30 over to March; a calendar date that does not round-trip is invalid.
+  const day = new Date(`${value.slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value.slice(0, 10))
+    return undefined
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
+}
+
 /**
  * The entries of a sitemap or sitemap index, read in one linear pass with a streaming XML parser,
  * so CDATA, entities and namespace prefixes are handled and a malformed document cannot cost more
- * than its length. `null` when the document is not a sitemap at all (an HTML error page, say).
+ * than its length. Only an entry's own `<loc>` and `<lastmod>` count, never those of extensions
+ * nested inside it such as `<image:loc>`. `null` when the document is not a complete sitemap: an
+ * HTML page, another document, or one cut off or left unbalanced.
  */
 function sitemapEntries(xml: string): SitemapEntry[] | null {
   const entries: SitemapEntry[] = []
   let root: string | undefined
-  let entry: SitemapEntry | undefined
-  let field: 'loc' | 'lastmod' | undefined
+  let depth = 0
+  let closed = false
+  let implied = false
+  let entry: { value: SitemapEntry; depth: number } | undefined
+  let field: { name: 'loc' | 'lastmod'; depth: number } | undefined
   let text = ''
   const parser = new Parser(
     {
       onopentag(name) {
         const element = localName(name)
-        root ??= element
-        if (element === 'url' || element === 'sitemap') entry = { kind: element, loc: '' }
-        else if (entry && (element === 'loc' || element === 'lastmod')) {
-          field = element
+        depth++
+        if (depth === 1) root = element
+        if (depth === 2 && (element === 'url' || element === 'sitemap'))
+          entry = { value: { kind: element, loc: '' }, depth }
+        else if (
+          entry &&
+          depth === entry.depth + 1 &&
+          (element === 'loc' || element === 'lastmod')
+        ) {
+          field = { name: element, depth }
           text = ''
         }
       },
       ontext(data) {
         if (field) text += data
       },
-      onclosetag(name) {
-        const element = localName(name)
-        if (entry && field && element === field) {
-          entry[field] = text.trim()
+      onclosetag(_name, isImplied) {
+        // The parser closes what a cut-off or unbalanced document left open; that is not a sitemap.
+        implied ||= isImplied
+        if (field && depth === field.depth) {
+          if (entry) entry.value[field.name] = text.trim()
           field = undefined
-        } else if (entry && element === entry.kind) {
-          if (entry.loc) entries.push(entry)
+        } else if (entry && depth === entry.depth) {
+          if (entry.value.loc) entries.push(entry.value)
           entry = undefined
         }
+        depth--
+        if (depth === 0) closed = true
       },
     },
     { xmlMode: true, decodeEntities: true, recognizeCDATA: true }
   )
   parser.write(xml)
   parser.end()
-  return root === 'urlset' || root === 'sitemapindex' ? entries : null
+  return closed && !implied && (root === 'urlset' || root === 'sitemapindex') ? entries : null
 }
 
 /** The page a sitemap location names, when it is a page within the configured scope. */
@@ -114,7 +143,7 @@ export function scopedPage(location: string, scope: WebsiteScope): WebsitePage |
   const url = siteUrl(location, `${scope.site.origin}/`, scope.site)
   if (!url) return null
   url.hash = ''
-  const path = url.pathname.replace(/\/+$/, '') || '/'
+  const path = normalizePath(url.pathname).replace(/\/+$/, '') || '/'
   if (NON_PAGE_PATH.test(path) || !isUnderPath(path, scope.site.basePath)) return null
   if (scope.include.length && !scope.include.some((matches) => matches(path))) return null
   if (scope.exclude.some((matches) => matches(path))) return null
@@ -127,7 +156,7 @@ async function readSitemap(
   site: WebsiteSite,
   headers: Record<string, string>,
   retryOptions?: SecureFetchRetryOptions
-): Promise<string | null> {
+): Promise<{ xml: string; html: boolean } | null> {
   const resource = await fetchSiteResource(
     url,
     site,
@@ -138,11 +167,13 @@ async function readSitemap(
   )
   if (!resource) return null
   const gzipped = resource.body[0] === 0x1f && resource.body[1] === 0x8b
-  return (
-    gzipped
+  return {
+    xml: (gzipped
       ? gunzipSync(resource.body, { maxOutputLength: SITEMAP_MAX_DECOMPRESSED_BYTES })
       : resource.body
-  ).toString('utf8')
+    ).toString('utf8'),
+    html: /html/i.test(resource.contentType),
+  }
 }
 
 /**
@@ -191,11 +222,12 @@ export async function discoverSitemapPages(
       throw new Error(
         `The site's sitemaps span more than ${MAX_SITEMAP_DOCUMENTS} documents. Configure a sitemap URL that lists the pages to sync.`
       )
-    const xml = await readSitemap(next.url, site, headers, retryOptions)
-    const entries = xml === null ? null : sitemapEntries(xml)
+    const sitemap = await readSitemap(next.url, site, headers, retryOptions)
+    const entries = sitemap === null ? null : sitemapEntries(sitemap.xml)
     if (entries === null) {
-      if (next.required) throw new Error(`Sitemap ${next.url} is unavailable or not a sitemap`)
-      continue
+      /** A guessed location may be absent, or a page the site serves for any unknown path. */
+      if (!next.required && (sitemap === null || sitemap.html)) continue
+      throw new Error(`Sitemap ${next.url} is unavailable or not a valid sitemap`)
     }
     for (const entry of entries) {
       if (entry.kind === 'sitemap') {
@@ -209,13 +241,8 @@ export async function discoverSitemapPages(
         truncated = true
         break
       }
-      const lastModified = Date.parse(entry.lastmod ?? '')
-      pages.set(page.url, {
-        ...page,
-        ...(Number.isFinite(lastModified)
-          ? { lastModified: new Date(lastModified).toISOString() }
-          : {}),
-      })
+      const modified = lastModified(entry.lastmod)
+      pages.set(page.url, { ...page, ...(modified ? { lastModified: modified } : {}) })
     }
   }
   return { pages: [...pages.values()], truncated }

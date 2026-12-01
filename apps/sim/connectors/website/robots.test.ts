@@ -60,4 +60,11 @@ describe('robots.txt rules for the website connector', () => {
     expect(robots.allows('/caf%C3%A9/menu')).toBe(false)
     expect(robots.allows('/a%2Fprivate')).toBe(true)
   })
+
+  it('matches a pathological wildcard rule against a long path in linear time', () => {
+    const robots = parseRobots(`User-agent: *\nDisallow: /${'*a'.repeat(40)}b\n`)
+    const started = performance.now()
+    expect(robots.allows(`/${'a'.repeat(20_000)}`)).toBe(true)
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
 })

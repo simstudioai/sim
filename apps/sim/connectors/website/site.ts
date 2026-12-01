@@ -3,13 +3,15 @@ import {
   type SecureFetchRetryOptions,
   secureFetchWithRetry,
 } from '@/lib/knowledge/documents/secure-fetch.server'
-import { normalizePath, WEBSITE_CRAWLER_TOKEN, wildcardSource } from '@/connectors/website/robots'
+import { matchWildcard, normalizePath, WEBSITE_CRAWLER_TOKEN } from '@/connectors/website/robots'
 
 /** The configured site: its origin, the path pages must sit under, and the host it may reach. */
 export interface WebsiteSite {
   origin: string
   /** `https:` or `http:`; an HTTPS site never sends its headers over plain HTTP. */
   protocol: string
+  /** The explicit port, `''` for the scheme's default; requests never move to another port. */
+  port: string
   /** Configured URL without a trailing slash, e.g. `https://example.com/help`. */
   baseUrl: string
   /** Path pages must sit under, without a trailing slash; `''` at the host root. */
@@ -37,16 +39,22 @@ export function resolveSite(rawUrl: unknown): WebsiteSite {
   return {
     origin: parsed.origin,
     protocol: parsed.protocol,
+    port: parsed.port,
     baseUrl: `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`,
-    basePath: parsed.pathname.replace(/\/+$/, ''),
+    basePath: normalizePath(parsed.pathname).replace(/\/+$/, ''),
     hostKey: parsed.hostname.replace(/^www\./, '').toLowerCase(),
   }
 }
 
-/** Whether a URL is on the configured site's host, over its scheme or an upgrade to HTTPS. */
+/**
+ * Whether a URL is on the configured site: its host and port over its scheme, or the same host
+ * upgraded from HTTP on the default port to HTTPS on the default port.
+ */
 function onSiteHost(url: URL, site: WebsiteSite): boolean {
+  const sameService = url.protocol === site.protocol && url.port === site.port
+  const upgraded = site.protocol === 'http:' && !site.port && url.protocol === 'https:' && !url.port
   return (
-    (url.protocol === site.protocol || (site.protocol === 'http:' && url.protocol === 'https:')) &&
+    (sameService || upgraded) &&
     !url.username &&
     !url.password &&
     url.hostname.replace(/^www\./, '').toLowerCase() === site.hostKey
@@ -83,8 +91,8 @@ export function pathPatterns(value: unknown): ((path: string) => boolean)[] {
         (pattern.startsWith('/') ? pattern : `/${pattern}`).replace(/\/+$/, '')
       )
       if (!prefix.includes('*')) return (path: string) => isUnderPath(path, prefix)
-      const matcher = new RegExp(`^${wildcardSource(prefix)}(?:/.*)?$`)
-      return (path: string) => matcher.test(path)
+      return (path: string) =>
+        matchWildcard(prefix, path, true) !== -1 || matchWildcard(`${prefix}/`, path, false) !== -1
     })
 }
 

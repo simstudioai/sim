@@ -50,6 +50,7 @@ describe('website scope', () => {
     expect(siteUrl('/sitemap.xml', 'https://www.example.com/', secure)?.href).toBe(
       'https://www.example.com/sitemap.xml'
     )
+    expect(siteUrl('https://example.com:8443/admin', 'https://example.com/', secure)).toBeNull()
     const plain = { ...secure, origin: 'http://example.com', protocol: 'http:' }
     expect(siteUrl('https://example.com/a', 'http://example.com/', plain)).not.toBeNull()
   })

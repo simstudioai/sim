@@ -16,6 +16,8 @@ let foreignRequests: IncomingMessage[] = []
 let robotsStatus = 200
 let missingChild = false
 let missingIndex = false
+let truncatedPages = false
+let undeclared: 'html' | 'text' | undefined
 let faqBody = '<p>Original answer.</p>'
 
 function listen(server: Server, host: string): Promise<string> {
@@ -43,8 +45,12 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'text/plain',
-        `User-agent: *\nDisallow: /private\nSitemap: ${site}/sitemap-index.xml\n`
+        `User-agent: *\nDisallow: /private\n${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}`
       )
+    case '/sitemap.xml':
+      if (undeclared === 'html') return send(200, 'text/html', page('Not found', '<p>Nothing</p>'))
+      if (undeclared === 'text') return send(200, 'text/plain', 'maintenance')
+      return send(404, 'text/plain', '')
     case '/sitemap-index.xml':
       if (missingIndex) return send(404, 'text/plain', '')
       return send(
@@ -52,22 +58,20 @@ const siteServer = createServer((request, response) => {
         'application/xml',
         `<?xml version="1.0"?><sitemapindex><sitemap><loc>${site}/pages.xml</loc></sitemap><sitemap><loc>${site}/more.xml.gz</loc></sitemap><sitemap><loc>${foreign}/elsewhere.xml</loc></sitemap></sitemapindex>`
       )
-    case '/pages.xml':
-      return send(
-        200,
-        'application/xml',
-        `<urlset>${[
-          `<url><loc>${site}/benefits</loc><lastmod>2026-11-01</lastmod></url>`,
-          `<url><loc>${site}/private/salaries</loc></url>`,
-          `<url><loc>${foreign}/off-site</loc></url>`,
-          `<url><loc>${site}/benefits.pdf</loc></url>`,
-          `<url><loc>${site}/moved</loc></url>`,
-          `<url><loc>${site}/gone</loc></url>`,
-          `<url><loc>${site}/hidden</loc></url>`,
-          `<url><loc>${site}/huge</loc></url>`,
-          `<url><loc>${site}/renamed</loc></url>`,
-        ].join('')}</urlset>`
-      )
+    case '/pages.xml': {
+      const body = `<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${[
+        `<url><loc>${site}/benefits</loc><image:image><image:loc>${site}/plans.png</image:loc></image:image><lastmod>2026-11-01</lastmod></url>`,
+        `<url><loc>${site}/private/salaries</loc></url>`,
+        `<url><loc>${foreign}/off-site</loc></url>`,
+        `<url><loc>${site}/benefits.pdf</loc></url>`,
+        `<url><loc>${site}/moved</loc></url>`,
+        `<url><loc>${site}/gone</loc></url>`,
+        `<url><loc>${site}/hidden</loc><lastmod>2026-02-30</lastmod></url>`,
+        `<url><loc>${site}/huge</loc></url>`,
+        `<url><loc>${site}/renamed</loc></url>`,
+      ].join('')}</urlset>`
+      return send(200, 'application/xml', truncatedPages ? body.slice(0, body.length / 2) : body)
+    }
     case '/more.xml.gz':
       if (missingChild) return send(404, 'text/plain', '')
       return send(
@@ -133,6 +137,8 @@ beforeEach(() => {
   robotsStatus = 200
   missingChild = false
   missingIndex = false
+  truncatedPages = false
+  undeclared = undefined
   faqBody = '<p>Original answer.</p>'
 })
 
@@ -167,6 +173,21 @@ describe('website connector over real HTTP', () => {
       ].sort()
     )
     expect(foreignRequests).toHaveLength(0)
+  })
+
+  it('reads only an entry’s own location and a real calendar date from the sitemap', async () => {
+    const listed = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      config(),
+      undefined,
+      {}
+    )
+    const hashes = new Map(
+      listed.documents.map((document) => [document.externalId, document.contentHash])
+    )
+    expect(hashes.get(`${site}/benefits`)).toBe(`website:${site}/benefits:2026-11-01T00:00:00.000Z`)
+    expect(hashes.get(`${site}/hidden`)).toBe(`website:${site}/hidden`)
+    expect(hashes.has(`${site}/plans.png`)).toBe(false)
   })
 
   it('reads a page as its main region, under the same hash its sitemap date gave the listing', async () => {
@@ -253,6 +274,16 @@ describe('website connector over real HTTP', () => {
     missingChild = false
     missingIndex = true
     await expect(listAll(config())).rejects.toThrow('unavailable')
+    missingIndex = false
+    truncatedPages = true
+    await expect(listAll(config())).rejects.toThrow('not a valid sitemap')
+  })
+
+  it('skips a guessed sitemap location the site answers with a page, but not one that is invalid', async () => {
+    undeclared = 'html'
+    await expect(listAll(config())).rejects.toThrow('No pages found')
+    undeclared = 'text'
+    await expect(listAll(config())).rejects.toThrow('not a valid sitemap')
   })
 
   it('refuses the site without its configured header, and reports why on validation', async () => {
