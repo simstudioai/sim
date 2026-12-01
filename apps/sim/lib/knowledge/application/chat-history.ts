@@ -42,7 +42,7 @@ interface ChatHistoryQuestion {
   answerExcerpt?: string
 }
 
-interface ChatHistoryPage {
+type ChatHistoryPage = {
   questions: ChatHistoryQuestion[]
   nextCursor?: string
 }

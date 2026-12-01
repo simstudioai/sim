@@ -21,9 +21,9 @@ const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id
 export const OrganizationBlock: BlockConfig = {
   type: 'organization',
   name: 'Organization Search',
-  description: 'Search your organization’s sources, people directory and your own chat history',
+  description: 'Search your organization’s sources, people directory, and your own chat history',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, and look people up in the People directory. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, and look people up in the People directory, and list your own questions to Sim over a date window. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
@@ -170,7 +170,7 @@ export const OrganizationBlock: BlockConfig = {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: '20',
+      placeholder: '20 for Search, 50 for chat history',
       condition: { field: 'operation', value: ['search', 'list_my_chat_history'] },
       mode: 'advanced',
     },

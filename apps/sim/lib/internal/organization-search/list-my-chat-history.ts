@@ -8,10 +8,10 @@ import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 export const listOrganizationChatHistory: OrganizationSearchToolHandler = async (call) => {
   const parsed = parseInternalOperationInput({ body: listMyChatHistoryInputSchema }, call.input)
   if (!parsed.success) return parsed.response
-  return respondWithResultProvenance(call, undefined, async () => ({
-    ...(await listMyChatHistory.execute({
+  return respondWithResultProvenance(call, undefined, () =>
+    listMyChatHistory.execute({
       principal: call.principal,
       input: { ...parsed.data.body, organizationId: call.principal.organizationId },
-    })),
-  }))
+    })
+  )
 }

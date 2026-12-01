@@ -13,7 +13,7 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
   id: 'organization_list_my_chat_history',
   name: 'Organization List My Chat History',
   description:
-    'List the questions the person running the workflow asked Sim between startDate (inclusive) and endDate (exclusive, at most 92 days later), oldest first: the Assistant, agent chats, the Slack app and Search MCP chat. Each carries its time, a link to the conversation and, with includeAnswers, the start of the answer. Follow nextCursor for the next page.',
+    'List the questions the person running the workflow asked Sim between startDate (inclusive) and endDate (exclusive, at most 92 days later), oldest first: the Assistant, agent chats, the Slack app and Search MCP chat. Each carries its time, a link to the conversation and, with includeAnswers, the start of the answer. Only the person’s own conversations that still exist are listed. Follow nextCursor for the next page.',
   version: '1.0.0',
   effect: 'read',
 
