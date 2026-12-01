@@ -336,7 +336,12 @@ describe('Organization Search tools in a workflow run', () => {
         workflowId: organizationWorkflowId,
         webhookId: 'webhook-1',
         provider: 'slack',
-        subject: { kind: 'external_user', provider: 'slack', id: 'U-EXTERNAL' },
+        subject: {
+          kind: 'external_user',
+          provider: 'slack',
+          tenantId: 'T-EXTERNAL',
+          subjectId: 'U-EXTERNAL',
+        },
       },
     ],
     [
@@ -345,6 +350,7 @@ describe('Organization Search tools in a workflow run', () => {
         kind: 'workspace_api_key',
         keyId: 'key-1',
         workspaceId: organizationWorkspaceId,
+        access: 'read',
       },
     ],
   ])('refuses %s, which has no Sim user to search as', async (_case, principal) => {
@@ -431,7 +437,13 @@ describe('executor organization delegation', () => {
     await expect(
       readLiveDocument.execute({
         principal,
-        input: { organizationId, documentId: 'not-a-live-reference', surface: 'workflow' },
+        input: {
+          organizationId,
+          documentId: 'not-a-live-reference',
+          surface: 'workflow',
+          limit: 1,
+          resultSecretRegistry: new ResolvedSecretTraceRegistry(),
+        },
       })
     ).rejects.toMatchObject({ code: 'validation' })
     await expect(
