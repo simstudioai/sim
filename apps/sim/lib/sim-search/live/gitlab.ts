@@ -14,7 +14,7 @@ import {
   segment,
   string,
 } from '@/lib/sim-search/live/http'
-import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
+import { collectNativePages } from '@/lib/sim-search/live/pages'
 import { significantTerms, termCoverage } from '@/lib/sim-search/live/text-match'
 import type {
   NativeClient,
@@ -22,6 +22,7 @@ import type {
   NativePage,
   NativeSearchInput,
 } from '@/lib/sim-search/live/types'
+import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
 
 /** Collections a search without a kind covers; commits must be asked for, as on GitHub. */
 const GITLAB_DEFAULT_KINDS = ['issues', 'code', 'merge_requests'] as const
@@ -46,10 +47,8 @@ export interface GitLabSearchScope {
   ref?: string
 }
 
-/** Commits per page of the repository commits listing, GitLab's maximum page size. */
-const GITLAB_COMMIT_LIST_PAGE_SIZE = 100
-/** Listing pages one commit search scans when it matches messages itself. */
-const GITLAB_COMMIT_LIST_MAX_PAGES = 3
+/** Listing pages one commit search scans for a match when it matches messages itself. */
+const GITLAB_COMMIT_LIST_MAX_PAGES = 5
 
 /** Small pages keep long Markdown comments below the provider response byte ceiling. */
 const GITLAB_DISCUSSION_PAGE_SIZE = 50
@@ -60,6 +59,18 @@ const GITLAB_COMMITS_NEED_ADVANCED_SEARCH =
   "GitLab commit search requires advanced search on this instance. Set project to search a project's recent commits."
 const GITLAB_COMMITS_LISTED =
   'GitLab commit search needs advanced search (Premium) on this instance, so recent commits in this project were listed and matched against their messages.'
+
+/**
+ * The API path of a project named by ID or full path. A dot segment would let URL parsing resolve
+ * the request away from the project, so it is refused.
+ */
+export function gitLabProjectPath(project: string): string {
+  try {
+    return `/api/v4/projects/${encodeGitLabResourceId(project)}`
+  } catch {
+    throw new NativeSearchError('unavailable', 'Invalid GitLab project reference.')
+  }
+}
 
 /** Where a GitLab document opens in the browser, from its project's web URL. */
 export function gitLabDocumentUrl(
@@ -143,7 +154,9 @@ async function gitLabAdvancedSearch(client: NativeClient): Promise<boolean | und
 
 /**
  * Lists a project's commits newest first and keeps those whose message holds every query term,
- * for instances without advanced search and for date-bounded commit searches.
+ * for instances without advanced search and for date-bounded commit searches. Pages are the
+ * size of one result page, and scanning stops at the first page with a match, so a page's matches
+ * always fit the results and the cursor never skips one.
  */
 async function listGitLabCommits(
   client: NativeClient,
@@ -159,37 +172,30 @@ async function listGitLabCommits(
   let next: number | undefined = page
   for (
     let scanned = 0;
-    next !== undefined && scanned < GITLAB_COMMIT_LIST_MAX_PAGES && documents.length < input.limit;
+    next !== undefined && scanned < GITLAB_COMMIT_LIST_MAX_PAGES && documents.length === 0;
     scanned++
   ) {
-    const response = await client.json(`/api/v4/projects/${segment(project)}/repository/commits`, {
+    const response = await client.json(`${gitLabProjectPath(project)}/repository/commits`, {
       query: {
-        per_page: String(GITLAB_COMMIT_LIST_PAGE_SIZE),
+        per_page: String(input.limit),
         page: String(next),
         ...(ref ? { ref_name: ref } : {}),
         ...(dates.start ? { since: dates.start } : {}),
         ...(dates.end ? { until: dates.end } : {}),
       },
     })
-    if (!Array.isArray(response) || response.length > GITLAB_COMMIT_LIST_PAGE_SIZE)
+    if (!Array.isArray(response) || response.length > input.limit)
       throw new NativeSearchError('unavailable', 'GitLab returned an invalid commit listing.')
     const rows = array(response)
     for (const row of rows)
       if (termCoverage(string(row.message), terms) === terms.length)
         documents.push(commitDocument(row, project))
-    next = rows.length === GITLAB_COMMIT_LIST_PAGE_SIZE && next < 10_000 ? next + 1 : undefined
+    next = rows.length === input.limit && next < 10_000 ? next + 1 : undefined
   }
-  const cut = documents.length > input.limit
   return {
-    documents: documents.slice(0, input.limit),
+    documents,
     ...(next !== undefined ? { nextCursor: String(next) } : {}),
-    ...(cut ? { partial: true } : {}),
-    message: joinMessages([
-      dated ? undefined : GITLAB_COMMITS_LISTED,
-      cut
-        ? 'More commits on the scanned pages matched than one page returns. Narrow the query or the dates.'
-        : undefined,
-    ]),
+    ...(dated ? {} : { message: GITLAB_COMMITS_LISTED }),
   }
 }
 
@@ -324,9 +330,9 @@ export async function searchGitLab(
       groupId !== undefined
         ? `/api/v4/groups/${groupId}/search`
         : listing
-          ? `/api/v4/projects/${segment(project ?? '')}/${kind}`
+          ? `${gitLabProjectPath(project ?? '')}/${kind}`
           : project
-            ? `/api/v4/projects/${segment(project)}/search`
+            ? `${gitLabProjectPath(project)}/search`
             : '/api/v4/search',
       {
         query: {
@@ -379,9 +385,7 @@ export async function searchGitLab(
     if (groupId === undefined && !item.url && item.container) {
       let url = projects.get(item.container)
       if (!url) {
-        url = string(
-          object(await client.json(`/api/v4/projects/${segment(item.container)}`)).web_url
-        )
+        url = string(object(await client.json(gitLabProjectPath(item.container))).web_url)
         projects.set(item.container, url)
       }
       item.url = gitLabDocumentUrl(url, kind, item.id, item.revision)
@@ -520,7 +524,7 @@ export async function readGitLab(
   revision?: string
 ): Promise<NativeDocument> {
   if (!project) throw new NativeSearchError('unavailable', 'Missing GitLab project reference.')
-  const path = `/api/v4/projects/${segment(project)}`
+  const path = gitLabProjectPath(project)
   if (kind === 'code') {
     const [metadata, row] = await Promise.all([
       client.json(path).then(object),

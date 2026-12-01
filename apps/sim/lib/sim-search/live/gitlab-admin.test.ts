@@ -9,6 +9,7 @@ import {
   createAdminGitLabSession,
   listAdminGitLabAccounts,
 } from '@/lib/sim-search/live/gitlab-admin'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
 import {
   gitLabCsvGroupToken,
   setGitLabCsvContext,
@@ -56,7 +57,7 @@ const grant = groupToken({
   groupId: 'repository',
 })!
 const client = { json: vi.fn(), text: vi.fn(), bytes: vi.fn() }
-const session = (config = source.config) =>
+const session = (config: Record<string, unknown> = source.config) =>
   createAdminGitLabSession({
     owner: { organizationId: 'org' },
     userId: 'reader',
@@ -172,14 +173,16 @@ describe('administrator-managed live GitLab authorization', () => {
     )
     expect(mocks.acl).toHaveBeenCalledTimes(2)
   })
-  it('serves a commit only from the branch a source is limited to, under the repository ACL', async () => {
+  it('serves a commit only from the history of the ref a source is limited to, under the repository ACL', async () => {
     const sha = '4109c2d872d5fdb1ed057400d103766aaea97f98'
     const commit = { id: sha, container: '42', kind: 'commits' }
-    const current = await session({ ...source.config, ref: 'main' })
-    client.json.mockResolvedValue([{ type: 'branch', name: 'feature' }])
+    const current = await session({ ...source.config, ref: 'v1.2.0' })
+    client.json.mockResolvedValue({ id: 'aaaaaaa1aaaaaaa1aaaaaaa1aaaaaaa1aaaaaaa1' })
+    expect(await current.verify(commit)).toBe(false)
+    client.json.mockRejectedValue(new NativeSearchError('unavailable', 'Unrelated', undefined, 400))
     expect(await current.verify(commit)).toBe(false)
     expect(mocks.acl).not.toHaveBeenCalled()
-    client.json.mockResolvedValue([{ type: 'branch', name: 'main' }])
+    client.json.mockResolvedValue({ id: sha })
     expect(await current.verify(commit)).toBe(true)
     await current.search({
       query: 'fix',
@@ -187,7 +190,7 @@ describe('administrator-managed live GitLab authorization', () => {
       scopes: [],
       native: { provider: 'gitlab', query: 'fix', kind: 'commits' },
     })
-    expect(mocks.search).toHaveBeenCalledWith(client, expect.any(Object), { ref: 'main' })
+    expect(mocks.search).toHaveBeenCalledWith(client, expect.any(Object), { ref: 'v1.2.0' })
     expect(mocks.acl).toHaveBeenCalledWith(
       'admin-token',
       expect.any(Object),
@@ -207,13 +210,17 @@ describe('administrator-managed live GitLab authorization', () => {
     expect(mocks.search).not.toHaveBeenCalled()
   })
   it('searches commits only when asked, as a search without a source does', async () => {
-    const current = await session()
-    await current.search({ query: 'fix', limit: 10, scopes: [] })
-    expect(mocks.search.mock.calls.map(([, input]) => input.native.kind)).toEqual([
+    mocks.search.mockImplementation(async (_client, input) => ({
+      documents: [
+        { id: '1', container: '42', kind: input.native.kind, title: '', url: '', content: '' },
+      ],
+    }))
+    const page = await (await session()).search({ query: 'fix', limit: 10, scopes: [] })
+    expect(page.documents.map((document) => document.kind).sort()).toEqual([
       'code',
-      'wiki',
       'issues',
       'merge_requests',
+      'wiki',
     ])
   })
   it('propagates the caller deadline into the canonical permission directory', async () => {

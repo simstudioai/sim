@@ -60,6 +60,48 @@ describe('GitLab commit search', () => {
     expect(requests).not.toContain('/api/v4/projects/42/search')
   })
 
+  it('continues a commit listing without skipping matches beyond one result page', async () => {
+    const history = Array.from({ length: 9 }, (_, index) =>
+      commit(index % 3 === 1 ? `Bump version ${index}` : `Fix cache ${index}`, `${index}`.repeat(7))
+    )
+    const { client } = gitlab({
+      '/api/v4/application/settings': () => ({ elasticsearch_search: false }),
+      '/api/v4/projects/42/repository/commits': (query) => {
+        const size = Number(query?.per_page)
+        const start = (Number(query?.page) - 1) * size
+        return history.slice(start, start + size)
+      },
+    })
+    const seen: string[] = []
+    let cursor: string | undefined
+    do {
+      const input = commitSearch('cache', { limit: 4 })
+      const page = await searchGitLab(client, {
+        ...input,
+        native: { provider: 'gitlab', query: 'cache', project: '42', kind: 'commits', cursor },
+      })
+      expect(page.documents.length).toBeLessThanOrEqual(4)
+      seen.push(...page.documents.map((document) => document.id))
+      cursor = page.nextCursor
+    } while (cursor)
+    expect(seen).toEqual(
+      history.filter((row) => row.message.startsWith('Fix')).map((row) => row.id)
+    )
+  })
+
+  it('refuses a project reference that would resolve away from the project endpoint', async () => {
+    const { client, requests } = gitlab({
+      '/api/v4/application/settings': () => ({ elasticsearch_search: false }),
+    })
+    await expect(
+      searchGitLab(client, {
+        ...commitSearch('cache'),
+        native: { provider: 'gitlab', query: 'cache', project: '..', kind: 'commits' },
+      })
+    ).rejects.toThrow('Invalid GitLab project reference')
+    expect(requests).toEqual(['/api/v4/application/settings'])
+  })
+
   it('falls back to the listing when GitLab rejects the commit search scope', async () => {
     const { client } = gitlab({
       '/api/v4/projects/42/search': () => {

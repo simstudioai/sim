@@ -21,6 +21,7 @@ import { dateSortDirection, hasDateBounds } from '@/lib/sim-search/live/dates'
 import {
   GITLAB_OPT_IN_KINDS,
   gitLabDocumentUrl,
+  gitLabProjectPath,
   readGitLab,
   searchGitLab,
 } from '@/lib/sim-search/live/gitlab'
@@ -349,11 +350,7 @@ async function createProjectSession(
       if (!/^[1-9]\d*$/.test(reference.id)) return false
       const row =
         evidence ??
-        object(
-          await client.json(
-            `/api/v4/projects/${segment(project)}/${reference.kind}/${reference.id}`
-          )
-        )
+        object(await client.json(`${gitLabProjectPath(project)}/${reference.kind}/${reference.id}`))
       if (!evidence && (string(row.project_id) !== project || string(row.iid) !== reference.id))
         return false
       metadata = evidence ?? {
@@ -375,12 +372,21 @@ async function createProjectSession(
       }
     }
     if (reference.kind === 'commits' && string(config.ref)) {
-      // A source limited to one branch serves only the commits on that branch.
-      const branches = await client.json(
-        `/api/v4/projects/${segment(project)}/repository/commits/${segment(reference.id)}/refs`,
-        { query: { type: 'branch', per_page: '100' }, memo: true }
-      )
-      if (!array(branches).some((branch) => branch.name === string(config.ref))) return false
+      // A source limited to one ref (branch, tag or commit) serves only the commits in its history:
+      // a commit's merge base with that ref is the commit itself.
+      const base = await client
+        .json(`${gitLabProjectPath(project)}/repository/merge_base`, {
+          query: { 'refs[]': [reference.id, string(config.ref)] },
+          memo: true,
+        })
+        .catch((error: unknown) => {
+          // GitLab answers an unknown commit or unrelated histories with 400 or 404.
+          if (error instanceof NativeSearchError && [400, 404].includes(error.httpStatus ?? 0))
+            return undefined
+          throw error
+        })
+      if (!string(object(base).id).toLowerCase().startsWith(reference.id.toLowerCase()))
+        return false
     }
     const kind = kinds.find((candidate) => candidate === reference.kind)
     if (!kind) return false
