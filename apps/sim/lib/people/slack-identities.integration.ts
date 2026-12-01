@@ -147,7 +147,7 @@ it('discards a refresh whose lease another sweep took over', async () => {
       .where(eq(peopleSlackSync.organizationId, organizationId))
     return page([{ userId: 'U4', email: 'four@example.test', timezone: null }])
   })
-  await sweepNow()
+  expect(await sweepNow()).toEqual({ refreshed: 0 })
   expect(await stored()).toEqual([
     { email: 'three@example.test', slackUserId: 'U3', timezone: null },
   ])

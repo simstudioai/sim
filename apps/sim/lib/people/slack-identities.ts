@@ -10,6 +10,7 @@ import { chunkArray, sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
+import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { listSlackSearchMembers, type SlackSearchMember } from '@/lib/internal/slack/search-client'
 import { loadSlackSearchCredential } from '@/lib/knowledge/application/slack-search/repository'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
@@ -102,7 +103,11 @@ async function readMembers(
  * the bot is checked again a day later. A list is written only while its bot is still the
  * organization's enabled one.
  */
-async function refreshOrganization(lease: Lease, deadline: number, signal: AbortSignal) {
+async function refreshOrganization(
+  lease: Lease,
+  deadline: number,
+  signal: AbortSignal
+): Promise<boolean> {
   const { organizationId } = lease
   const [bot] = await db
     .select({
@@ -116,7 +121,7 @@ async function refreshOrganization(lease: Lease, deadline: number, signal: Abort
     .orderBy(desc(installation.updatedAt))
     .limit(1)
   if (!bot || !(await isPeopleEnabled(organizationId))) {
-    await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const [held] = bot
         ? await tx
             .update(refresh)
@@ -129,11 +134,14 @@ async function refreshOrganization(lease: Lease, deadline: number, signal: Abort
             .returning()
         : await tx.delete(refresh).where(holds(lease)).returning()
       if (held) await tx.delete(identity).where(eq(identity.organizationId, organizationId))
+      return Boolean(held)
     })
-    return
   }
   const { botToken } = await loadSlackSearchCredential(bot.credentialId, organizationId)
-  const members = await readMembers(botToken, bot.teamId, deadline, signal)
+  /** Slack is reached through the organization's own outbound route, like any of its requests. */
+  const members = await runWithOutboundOrganization(organizationId, () =>
+    readMembers(botToken, bot.teamId, deadline, signal)
+  )
   const rows = [...new Map(members.map((member) => [member.email, member])).values()].map(
     (member) => ({
       organizationId,
@@ -142,7 +150,7 @@ async function refreshOrganization(lease: Lease, deadline: number, signal: Abort
       timezone: directoryTimeZone(member.timezone),
     })
   )
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [current] = await tx
       .select({ id: installation.id })
       .from(installation)
@@ -165,7 +173,7 @@ async function refreshOrganization(lease: Lease, deadline: number, signal: Abort
       })
       .where(holds(lease))
       .returning()
-    if (!held) return
+    if (!held) return false
     for (const chunk of chunkArray(rows, UPSERT_CHUNK))
       await tx
         .insert(identity)
@@ -186,6 +194,7 @@ async function refreshOrganization(lease: Lease, deadline: number, signal: Abort
           : undefined
       )
     )
+    return true
   })
 }
 
@@ -199,8 +208,7 @@ export async function refreshDueSlackIdentities() {
   let refreshed = 0
   for (const lease of await leaseDue(2)) {
     try {
-      await refreshOrganization(lease, deadline, signal)
-      refreshed++
+      if (await refreshOrganization(lease, deadline, signal)) refreshed++
     } catch (error) {
       logger.warn('Could not refresh Slack identities', {
         organizationId: lease.organizationId,
