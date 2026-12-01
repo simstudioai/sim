@@ -1024,12 +1024,18 @@ function storedShapeCases(registry: Registry, seed: number): CorpusCase[] {
   ] as const) {
     const config = at(type)
     if (!config) continue
-    const builder = new CaseBuilder(seed, `stored-shapes:${type}:empty-string-branches`)
-    const start = startBlock(builder, registry)
-    const { block } = subject(builder, registry, config, { name: 'Decide' })
-    builder.connect(start, block.id)
-    setValue(block, param, '')
-    cases.push(builder.build('stored-shapes', quirk))
+    for (const [detail, value] of [
+      ['empty-string-branches', ''],
+      ['empty-list-branches', []],
+      ['empty-list-text-branches', '[]'],
+    ] as const) {
+      const builder = new CaseBuilder(seed, `stored-shapes:${type}:${detail}`)
+      const start = startBlock(builder, registry)
+      const { block } = subject(builder, registry, config, { name: 'Decide' })
+      builder.connect(start, block.id)
+      setValue(block, param, value)
+      cases.push(builder.build('stored-shapes', quirk))
+    }
   }
 
   const pastedSchema = {

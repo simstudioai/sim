@@ -1300,6 +1300,11 @@ function compileBlockBranches(
             ),
     }
   }
+  // Source writes a stored empty list and a never-persisted list alike (no entries), so an
+  // unchanged print keeps the stored empty list instead of overwriting it with `null`.
+  if (branches?.rows === null && storedBlockOf(ctx, state.decl)?.branches?.rows?.length === 0) {
+    branches = { kind: branches.kind, rows: [] }
+  }
   if (branches) {
     applyBranchMeta(ctx, branches.rows, state.meta.branches, state.site)
   } else if (state.meta.branches[0]) {
