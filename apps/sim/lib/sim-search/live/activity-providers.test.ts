@@ -11,6 +11,7 @@ import { atlassianActivity } from '@/lib/sim-search/live/atlassian'
 import { githubActivity } from '@/lib/sim-search/live/github'
 import { gitLabActivity, gitLabMemberActivity } from '@/lib/sim-search/live/gitlab-activity'
 import { calendarActivity, driveActivity, gmailActivity } from '@/lib/sim-search/live/google'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { linearActivity } from '@/lib/sim-search/live/linear'
 import { slackActivity } from '@/lib/sim-search/live/slack'
 import type { NativeActivityInput, NativeClient } from '@/lib/sim-search/live/types'
@@ -481,7 +482,15 @@ describe('GitHub activity', () => {
   it('reports what the member opened, committed and is involved in, each at its own moment', async () => {
     const api = client((path, options) => {
       if (path === '/user') return { login: 'octo' }
+      if (path === '/user/orgs') return [{ login: 'acme' }]
+      if (path === '/user/repos')
+        return [{ owner: { login: 'friend', type: 'User' } }, { owner: { login: 'acme' } }]
       const q = String(options?.query?.q)
+      /** As GitHub answers some connections: an unscoped search, or an issue search naming no type, is a 422. */
+      if (!/ user:octo org:acme user:friend /.test(` ${q} `))
+        throw new NativeSearchError('unavailable', 'The provider rejected this query (422).')
+      if (path === '/search/issues' && !/ is:(issue|pull-request)( |$)/.test(q))
+        throw new NativeSearchError('unavailable', 'The provider rejected this query (422).')
       if (path === '/search/commits')
         return {
           total_count: 1,
@@ -502,6 +511,7 @@ describe('GitHub activity', () => {
         repository_url: 'https://api.github.com/repos/acme/app',
         ...extra,
       })
+      if (!q.includes('is:pull-request')) return { total_count: 0, items: [] }
       return q.startsWith('author:octo')
         ? { total_count: 1, items: [issue(7, { created_at: '2026-11-05T10:00:00Z' })] }
         : { total_count: 3, items: [issue(9, { updated_at: '2026-11-06T10:00:00Z' })] }
@@ -514,7 +524,23 @@ describe('GitHub activity', () => {
       ['committed', '2026-11-04T10:00:00.000Z'],
       ['involved', '2026-11-06T10:00:00.000Z'],
     ])
-    expect(page.streams.map((stream) => stream.more)).toEqual([false, false, true])
+    expect(page.streams.map((stream) => stream.more)).toEqual([false, false, false, false, true])
+    expect(page.partial).toBeUndefined()
+  })
+
+  it('reports a partial listing when the owners it scopes to were capped', async () => {
+    const api = client((path) => {
+      if (path === '/user') return { login: 'octo' }
+      if (path === '/user/orgs')
+        return Array.from({ length: 100 }, (_, index) => ({ login: `org-${index}` }))
+      if (path === '/user/repos') return []
+      return { total_count: 0, items: [] }
+    })
+    const page = await githubActivity(api, WINDOW)
+    expect(page).toMatchObject({
+      partial: true,
+      message: expect.stringContaining('Only some of the organizations'),
+    })
   })
 })
 
