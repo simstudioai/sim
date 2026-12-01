@@ -3,11 +3,13 @@ import {
   type SecureFetchRetryOptions,
   secureFetchWithRetry,
 } from '@/lib/knowledge/documents/secure-fetch.server'
-import { WEBSITE_CRAWLER_TOKEN, wildcardSource } from '@/connectors/website/robots'
+import { normalizePath, WEBSITE_CRAWLER_TOKEN, wildcardSource } from '@/connectors/website/robots'
 
 /** The configured site: its origin, the path pages must sit under, and the host it may reach. */
 export interface WebsiteSite {
   origin: string
+  /** `https:` or `http:`; an HTTPS site never sends its headers over plain HTTP. */
+  protocol: string
   /** Configured URL without a trailing slash, e.g. `https://example.com/help`. */
   baseUrl: string
   /** Path pages must sit under, without a trailing slash; `''` at the host root. */
@@ -34,16 +36,17 @@ export function resolveSite(rawUrl: unknown): WebsiteSite {
     throw new Error('Website URL must not contain credentials')
   return {
     origin: parsed.origin,
+    protocol: parsed.protocol,
     baseUrl: `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`,
     basePath: parsed.pathname.replace(/\/+$/, ''),
     hostKey: parsed.hostname.replace(/^www\./, '').toLowerCase(),
   }
 }
 
-/** Whether a URL is an http(s) URL on the configured site's host. */
-export function onSiteHost(url: URL, site: WebsiteSite): boolean {
+/** Whether a URL is on the configured site's host, over its scheme or an upgrade to HTTPS. */
+function onSiteHost(url: URL, site: WebsiteSite): boolean {
   return (
-    (url.protocol === 'https:' || url.protocol === 'http:') &&
+    (url.protocol === site.protocol || (site.protocol === 'http:' && url.protocol === 'https:')) &&
     !url.username &&
     !url.password &&
     url.hostname.replace(/^www\./, '').toLowerCase() === site.hostKey
@@ -73,10 +76,12 @@ export function pathPatterns(value: unknown): ((path: string) => boolean)[] {
   if (typeof value !== 'string') return []
   return value
     .split(',')
-    .map((part) => part.trim().replace(/\/+$/, ''))
+    .map((part) => part.trim())
     .filter(Boolean)
     .map((pattern) => {
-      const prefix = pattern.startsWith('/') ? pattern : `/${pattern}`
+      const prefix = normalizePath(
+        (pattern.startsWith('/') ? pattern : `/${pattern}`).replace(/\/+$/, '')
+      )
       if (!prefix.includes('*')) return (path: string) => isUnderPath(path, prefix)
       const matcher = new RegExp(`^${wildcardSource(prefix)}(?:/.*)?$`)
       return (path: string) => matcher.test(path)
@@ -102,34 +107,28 @@ const RESERVED_HEADERS = new Set([
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
 /** Visible ASCII and spaces; anything else could smuggle a second header or a request line. */
 const HEADER_VALUE = /^[\x20-\x7e]*$/
-const MAX_CONFIGURED_HEADERS = 2
 
 /**
- * The request headers a configured credential names, one `Name: value` per line. Throws on a
- * malformed line, a reserved header, or more than two headers.
+ * The request header a configured credential names, as one `Name: value` line; an empty
+ * credential names none. Throws on a malformed or reserved header, or on more than one line.
  */
-export function parseRequestHeaders(credential: string): Record<string, string> {
-  const headers: Record<string, string> = {}
-  const lines = credential
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-  if (lines.length > MAX_CONFIGURED_HEADERS)
-    throw new Error(`Configure at most ${MAX_CONFIGURED_HEADERS} request headers`)
-  for (const line of lines) {
-    const separator = line.indexOf(':')
-    const name = separator > 0 ? line.slice(0, separator).trim() : ''
-    const value = separator > 0 ? line.slice(separator + 1).trim() : ''
-    if (!HEADER_NAME.test(name) || !value || !HEADER_VALUE.test(value))
-      throw new Error('Request headers must be "Name: value" lines')
-    const key = name.toLowerCase()
-    if (RESERVED_HEADERS.has(key) || key.startsWith('proxy-') || key.startsWith('sec-'))
-      throw new Error(`The ${name} header cannot be configured`)
-    if (Object.hasOwn(headers, key)) throw new Error(`The ${name} header is configured twice`)
-    headers[key] = value
-  }
-  return headers
+export function parseRequestHeader(credential: string): Record<string, string> {
+  const line = credential.trim()
+  if (!line) return {}
+  const separator = line.indexOf(':')
+  const name = separator > 0 ? line.slice(0, separator).trim() : ''
+  const value = separator > 0 ? line.slice(separator + 1).trim() : ''
+  if (!HEADER_NAME.test(name) || !value || !HEADER_VALUE.test(value))
+    throw new Error('The request header must be one "Name: value" line')
+  const key = name.toLowerCase()
+  if (RESERVED_HEADERS.has(key) || key.startsWith('proxy-') || key.startsWith('sec-'))
+    throw new Error(`The ${name} header cannot be configured`)
+  return { [key]: value }
 }
+
+/** Per-attempt and whole-request deadlines, so a stalled host cannot hold a sync. */
+const ATTEMPT_TIMEOUT_MS = 30_000
+const REQUEST_DEADLINE_MS = 120_000
 
 /**
  * Fetches a resource on the configured site, or `null` when it does not exist (404 or 410). A
@@ -146,11 +145,13 @@ export async function fetchSiteResource(
   retryOptions?: SecureFetchRetryOptions,
   allowsTarget?: (target: URL) => boolean
 ): Promise<{ body: Buffer; contentType: string } | null> {
+  const deadline = AbortSignal.timeout(REQUEST_DEADLINE_MS)
   const response = await secureFetchWithRetry(
     url,
     {
       profile: 'configuredEndpoint',
       method: 'GET',
+      signal: deadline,
       headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
       assertRedirectTarget: (target) => {
         const next = new URL(target)
@@ -159,7 +160,13 @@ export async function fetchSiteResource(
           throw new Error(`The site redirected ${url} outside the configured scope`)
       },
     },
-    { ...retryOptions, maxResponseBytes: maxBytes }
+    {
+      timeout: ATTEMPT_TIMEOUT_MS,
+      retryBudgetMs: REQUEST_DEADLINE_MS,
+      ...retryOptions,
+      signal: deadline,
+      maxResponseBytes: maxBytes,
+    }
   )
   if (response.status === 404 || response.status === 410) return null
   if (!response.ok) throw new Error(`The site returned status ${response.status} for ${url}`)

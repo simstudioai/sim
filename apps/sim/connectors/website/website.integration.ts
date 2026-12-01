@@ -15,6 +15,7 @@ let foreign = ''
 let foreignRequests: IncomingMessage[] = []
 let robotsStatus = 200
 let missingChild = false
+let missingIndex = false
 let faqBody = '<p>Original answer.</p>'
 
 function listen(server: Server, host: string): Promise<string> {
@@ -45,6 +46,7 @@ const siteServer = createServer((request, response) => {
         `User-agent: *\nDisallow: /private\nSitemap: ${site}/sitemap-index.xml\n`
       )
     case '/sitemap-index.xml':
+      if (missingIndex) return send(404, 'text/plain', '')
       return send(
         200,
         'application/xml',
@@ -71,7 +73,9 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'application/gzip',
-        gzipSync(`<urlset><url><loc>${site}/faq</loc></url></urlset>`)
+        gzipSync(
+          `<?xml version="1.0"?><sm:urlset xmlns:sm="http://www.sitemaps.org/schemas/sitemap/0.9"><sm:url><sm:loc><![CDATA[${site}/faq]]></sm:loc></sm:url></sm:urlset>`
+        )
       )
     case '/benefits':
       return send(
@@ -128,6 +132,7 @@ beforeEach(() => {
   foreignRequests = []
   robotsStatus = 200
   missingChild = false
+  missingIndex = false
   faqBody = '<p>Original answer.</p>'
 })
 
@@ -197,11 +202,16 @@ describe('website connector over real HTTP', () => {
     expect((await read())?.contentHash).not.toBe(first?.contentHash)
   })
 
-  it('drops pages that are gone, ask not to be indexed, or robots.txt forbids', async () => {
-    for (const path of ['/gone', '/hidden', '/private/salaries'])
-      expect(
-        await websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}${path}`, {})
-      ).toBeNull()
+  it('withdraws pages that are gone or ask not to be indexed, and never reads disallowed ones', async () => {
+    const read = (path: string) =>
+      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}${path}`, {})
+    for (const path of ['/gone', '/hidden'])
+      expect(await read(path)).toMatchObject({
+        content: '',
+        skippedReason: expect.any(String),
+        skippedExistingDisposition: 'replace',
+      })
+    expect(await read('/private/salaries')).toBeNull()
   })
 
   it('refuses a redirect off the site or out of scope before it is followed', async () => {
@@ -240,6 +250,9 @@ describe('website connector over real HTTP', () => {
     robotsStatus = 200
     missingChild = true
     await expect(listAll(config())).rejects.toThrow('unavailable')
+    missingChild = false
+    missingIndex = true
+    await expect(listAll(config())).rejects.toThrow('unavailable')
   })
 
   it('refuses the site without its configured header, and reports why on validation', async () => {
@@ -247,5 +260,8 @@ describe('website connector over real HTTP', () => {
     expect(await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, config())).toEqual({
       valid: true,
     })
+    expect(
+      await websiteConnector.validateConfig(`X-Api-Key: ${KEY}`, { ...config(), maxPages: '0.5' })
+    ).toMatchObject({ valid: false })
   })
 })

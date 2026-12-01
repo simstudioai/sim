@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseRequestHeaders, pathPatterns, resolveSite } from '@/connectors/website/site'
+import { parseRequestHeader, pathPatterns, resolveSite, siteUrl } from '@/connectors/website/site'
 
-describe('website request headers', () => {
-  it('accepts up to two service headers', () => {
-    expect(
-      parseRequestHeaders('CF-Access-Client-Id: abc.access\nCF-Access-Client-Secret: s3cret')
-    ).toEqual({ 'cf-access-client-id': 'abc.access', 'cf-access-client-secret': 's3cret' })
-    expect(parseRequestHeaders('')).toEqual({})
+describe('website request header', () => {
+  it('accepts one service header, or none', () => {
+    expect(parseRequestHeader(' X-Api-Key: s3cret ')).toEqual({ 'x-api-key': 's3cret' })
+    expect(parseRequestHeader('')).toEqual({})
   })
 
   it.each([
@@ -15,10 +13,9 @@ describe('website request headers', () => {
     ['a proxy credential', 'Proxy-Authorization: Basic abc', 'cannot be configured'],
     ['a value carrying control characters', 'X-Api-Key: abc\u0000def', 'Name: value'],
     ['a line without a name', ': value', 'Name: value'],
-    ['more than two headers', 'A: 1\nB: 2\nC: 3', 'at most 2'],
-    ['a repeated header', 'X-Key: 1\nx-key: 2', 'configured twice'],
+    ['a second header line', 'A: 1\nB: 2', 'Name: value'],
   ])('refuses %s', (_case, credential, reason) => {
-    expect(() => parseRequestHeaders(credential)).toThrow(reason)
+    expect(() => parseRequestHeader(credential)).toThrow(reason)
   })
 })
 
@@ -28,6 +25,10 @@ describe('website scope', () => {
     expect(matches?.('/benefits')).toBe(true)
     expect(matches?.('/benefits/medical')).toBe(true)
     expect(matches?.('/benefits-archive')).toBe(false)
+    const [root] = pathPatterns('/')
+    expect(root?.('/anything')).toBe(true)
+    const [encoded] = pathPatterns('/café')
+    expect(encoded?.('/caf%C3%A9/menu')).toBe(true)
     const [wildcard] = pathPatterns('/help/*/faq')
     expect(wildcard?.('/help/hr/faq/leave')).toBe(true)
     expect(wildcard?.('/help/faq')).toBe(false)
@@ -41,5 +42,15 @@ describe('website scope', () => {
       basePath: '/help',
       hostKey: 'example.com',
     })
+  })
+
+  it('never takes an HTTPS site’s requests to plain HTTP, but follows HTTP sites up to HTTPS', () => {
+    const secure = resolveSite('https://example.com')
+    expect(siteUrl('http://example.com/sitemap.xml', 'https://example.com/', secure)).toBeNull()
+    expect(siteUrl('/sitemap.xml', 'https://www.example.com/', secure)?.href).toBe(
+      'https://www.example.com/sitemap.xml'
+    )
+    const plain = { ...secure, origin: 'http://example.com', protocol: 'http:' }
+    expect(siteUrl('https://example.com/a', 'http://example.com/', plain)).not.toBeNull()
   })
 })

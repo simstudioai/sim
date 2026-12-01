@@ -19,7 +19,7 @@ import { extractPageText } from '@/connectors/website/page'
 import { ALLOW_ALL_ROBOTS, parseRobots } from '@/connectors/website/robots'
 import {
   fetchSiteResource,
-  parseRequestHeaders,
+  parseRequestHeader,
   pathPatterns,
   resolveSite,
   siteUrl,
@@ -54,10 +54,23 @@ interface WebsiteListing {
 const SESSION_KEY = 'websiteSession'
 const LISTING_KEY = 'websiteListing'
 
-function resolveMaxPages(value: unknown): number {
+/** The configured page cap: a positive whole number, `undefined` when unset, `null` when invalid. */
+function parseMaxPages(value: unknown): number | null | undefined {
+  if (value === undefined || value === null || value === '') return undefined
   const parsed = Number(value)
-  if (!Number.isFinite(parsed) || parsed <= 0) return WEBSITE_DEFAULT_MAX_PAGES
-  return Math.min(Math.floor(parsed), WEBSITE_MAX_PAGES_LIMIT)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function resolveMaxPages(value: unknown): number {
+  return Math.min(parseMaxPages(value) ?? WEBSITE_DEFAULT_MAX_PAGES, WEBSITE_MAX_PAGES_LIMIT)
+}
+
+/**
+ * A listed page this read deliberately leaves out: recorded as skipped and replacing whatever was
+ * indexed before, so a page that disappears or opts out of indexing stops being searchable.
+ */
+function withdrawn(page: WebsitePage, reason: string): ExternalDocument {
+  return { ...markSkipped(pageToStub(page), reason), skippedExistingDisposition: 'replace' }
 }
 
 /**
@@ -74,7 +87,7 @@ async function openSession(
   const cached = syncContext?.[SESSION_KEY] as WebsiteSession | undefined
   if (cached) return cached
   const site = resolveSite(sourceConfig.siteUrl)
-  const headers = parseRequestHeaders(accessToken ?? '')
+  const headers = parseRequestHeader(accessToken ?? '')
   const robots = await fetchSiteResource(
     `${site.origin}/robots.txt`,
     site,
@@ -192,15 +205,12 @@ export const websiteConnector: ConnectorConfig = {
       if (!isPayloadSizeLimitError(error)) throw error
       return markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES))
     }
-    if (!resource) return null
-    if (!/html/i.test(resource.contentType)) {
-      logger.info('Skipping a website resource that is not an HTML page', {
-        contentType: resource.contentType.slice(0, 100),
-      })
-      return null
-    }
+    if (!resource) return withdrawn(page, 'The page no longer exists on the site')
+    if (!/html/i.test(resource.contentType))
+      return withdrawn(page, 'The URL serves a file, not an HTML page')
     const { title, text, noindex } = extractPageText(resource.body.toString('utf8'))
-    if (noindex || !text.trim()) return null
+    if (noindex) return withdrawn(page, 'The page asks not to be indexed')
+    if (!text.trim()) return withdrawn(page, 'The page has no text content')
     const stub = pageToStub(page)
     return {
       ...stub,
@@ -217,12 +227,8 @@ export const websiteConnector: ConnectorConfig = {
     accessToken: string,
     sourceConfig: Record<string, unknown>
   ): Promise<{ valid: boolean; error?: string }> => {
-    const rawMaxPages = sourceConfig.maxPages
-    if (rawMaxPages !== undefined && rawMaxPages !== null && rawMaxPages !== '') {
-      const parsed = Number(rawMaxPages)
-      if (!Number.isFinite(parsed) || parsed <= 0)
-        return { valid: false, error: 'Max Pages must be a positive number' }
-    }
+    if (parseMaxPages(sourceConfig.maxPages) === null)
+      return { valid: false, error: 'Max Pages must be a positive whole number' }
     try {
       const { scope, headers } = await openSession(
         accessToken,

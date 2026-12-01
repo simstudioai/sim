@@ -15,14 +15,14 @@ export const websiteConnectorMeta: ConnectorMeta = {
   icon: WebsiteIcon,
 
   /**
-   * Public sites need nothing. A site behind a gateway that accepts a service credential, such as
-   * an API key header or a Cloudflare Access service token, takes up to two `Name: value` lines.
-   * Cookies are refused: a session cookie is a person's identity, and everything it unlocks would
-   * become readable to everyone with access to the knowledge base.
+   * Public sites need nothing. A site behind a gateway that accepts a service credential in one
+   * header, such as an API key, takes one `Name: value` line. Cookies are refused: a session cookie
+   * is a person's identity, and everything it unlocks would become readable to everyone with
+   * access to the knowledge base.
    */
   auth: {
     mode: 'apiKey',
-    label: 'Request Headers',
+    label: 'Request Header',
     placeholder: 'Only for sites that require a service header, e.g. X-Api-Key: value',
     optional: true,
   },

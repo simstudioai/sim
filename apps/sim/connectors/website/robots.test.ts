@@ -51,4 +51,13 @@ describe('robots.txt rules for the website connector', () => {
     expect(robots.allows('/x')).toBe(true)
     expect(robots.sitemaps).toEqual(['https://example.com/a.xml'])
   })
+
+  it('matches rules and paths in one canonical encoding, so an escape cannot slip past a rule', () => {
+    const robots = parseRobots(
+      ['User-agent: *', 'Disallow: /private', 'Disallow: /café'].join('\n')
+    )
+    expect(robots.allows('/%70rivate/salaries')).toBe(false)
+    expect(robots.allows('/caf%C3%A9/menu')).toBe(false)
+    expect(robots.allows('/a%2Fprivate')).toBe(true)
+  })
 })

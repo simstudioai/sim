@@ -15,6 +15,20 @@ export interface RobotsPolicy {
   sitemaps: string[]
 }
 
+/**
+ * A URL path in one canonical form, so `/%70rivate` and `/private`, or `/café` and `/caf%C3%A9`,
+ * compare equal: escapes of unreserved characters are decoded, other escapes uppercased, and
+ * non-ASCII characters percent-encoded. Reserved escapes such as `%2F` keep their meaning.
+ */
+export function normalizePath(value: string): string {
+  return value
+    .replace(/%([\da-f]{2})/gi, (encoded, hex: string) => {
+      const character = String.fromCharCode(Number.parseInt(hex, 16))
+      return /[A-Za-z\d\-._~]/.test(character) ? character : encoded.toUpperCase()
+    })
+    .replace(/[^\x00-\x7f]+/g, (characters) => encodeURIComponent(characters))
+}
+
 /** A path pattern as regular expression source, where `*` matches any run of characters. */
 export function wildcardSource(pattern: string): string {
   return pattern.split('*').map(escapeRegExp).join('.*')
@@ -24,7 +38,7 @@ export function wildcardSource(pattern: string): string {
 function patternMatcher(pattern: string): RegExp {
   const anchored = pattern.endsWith('$')
   return new RegExp(
-    `^${wildcardSource(anchored ? pattern.slice(0, -1) : pattern)}${anchored ? '$' : ''}`
+    `^${wildcardSource(normalizePath(anchored ? pattern.slice(0, -1) : pattern))}${anchored ? '$' : ''}`
   )
 }
 
@@ -72,7 +86,8 @@ export function parseRobots(body: string): RobotsPolicy {
   ).flatMap((group) => group.rules)
   return {
     sitemaps,
-    allows(path) {
+    allows(rawPath) {
+      const path = normalizePath(rawPath)
       let decision: RobotsRule | undefined
       for (const rule of rules) {
         if (!rule.matcher.test(path)) continue

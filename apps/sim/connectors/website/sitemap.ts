@@ -1,6 +1,6 @@
 import { gunzipSync } from 'node:zlib'
+import { Parser } from 'htmlparser2'
 import type { SecureFetchRetryOptions } from '@/lib/knowledge/documents/secure-fetch.server'
-import { decodeHtmlEntities } from '@/connectors/utils'
 import type { RobotsPolicy } from '@/connectors/website/robots'
 import {
   fetchSiteResource,
@@ -57,28 +57,56 @@ export interface WebsiteScope {
   exclude: ((path: string) => boolean)[]
 }
 
-const ENTRY_PATTERN = /<(url|sitemap)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi
-const LOC_PATTERN = /<loc>\s*([^<]+?)\s*<\/loc>/i
-const LASTMOD_PATTERN = /<lastmod>\s*([^<]+?)\s*<\/lastmod>/i
-
 interface SitemapEntry {
   kind: 'url' | 'sitemap'
   loc: string
   lastmod?: string
 }
 
-function sitemapEntries(xml: string): SitemapEntry[] {
+/** An element's name without its namespace prefix, e.g. `sm:loc` → `loc`. */
+const localName = (name: string) => name.slice(name.indexOf(':') + 1).toLowerCase()
+
+/**
+ * The entries of a sitemap or sitemap index, read in one linear pass with a streaming XML parser,
+ * so CDATA, entities and namespace prefixes are handled and a malformed document cannot cost more
+ * than its length. `null` when the document is not a sitemap at all (an HTML error page, say).
+ */
+function sitemapEntries(xml: string): SitemapEntry[] | null {
   const entries: SitemapEntry[] = []
-  for (const match of xml.matchAll(ENTRY_PATTERN)) {
-    const loc = LOC_PATTERN.exec(match[2])?.[1]
-    if (!loc) continue
-    entries.push({
-      kind: match[1].toLowerCase() === 'sitemap' ? 'sitemap' : 'url',
-      loc: decodeHtmlEntities(loc),
-      lastmod: LASTMOD_PATTERN.exec(match[2])?.[1],
-    })
-  }
-  return entries
+  let root: string | undefined
+  let entry: SitemapEntry | undefined
+  let field: 'loc' | 'lastmod' | undefined
+  let text = ''
+  const parser = new Parser(
+    {
+      onopentag(name) {
+        const element = localName(name)
+        root ??= element
+        if (element === 'url' || element === 'sitemap') entry = { kind: element, loc: '' }
+        else if (entry && (element === 'loc' || element === 'lastmod')) {
+          field = element
+          text = ''
+        }
+      },
+      ontext(data) {
+        if (field) text += data
+      },
+      onclosetag(name) {
+        const element = localName(name)
+        if (entry && field && element === field) {
+          entry[field] = text.trim()
+          field = undefined
+        } else if (entry && element === entry.kind) {
+          if (entry.loc) entries.push(entry)
+          entry = undefined
+        }
+      },
+    },
+    { xmlMode: true, decodeEntities: true, recognizeCDATA: true }
+  )
+  parser.write(xml)
+  parser.end()
+  return root === 'urlset' || root === 'sitemapindex' ? entries : null
 }
 
 /** The page a sitemap location names, when it is a page within the configured scope. */
@@ -119,17 +147,23 @@ async function readSitemap(
 
 /**
  * The sitemaps discovery starts from: a configured one, else those robots.txt declares on this
- * host, else the conventional `sitemap.xml` under the configured path and at the host root.
+ * host, else the conventional `sitemap.xml` under the configured path and at the host root. A
+ * configured or declared sitemap must exist; only a guessed location may be missing.
  */
-function rootSitemaps(scope: WebsiteScope, configured?: string): string[] {
+function rootSitemaps(
+  scope: WebsiteScope,
+  configured?: string
+): { url: string; required: boolean }[] {
   const { site } = scope
-  if (configured) return [configured]
+  if (configured) return [{ url: configured, required: true }]
   const declared = scope.robots.sitemaps.flatMap((location) => {
     const url = siteUrl(location, `${site.origin}/`, site)
     return url ? [url.toString()] : []
   })
-  if (declared.length) return [...new Set(declared)]
-  return [...new Set([`${site.baseUrl}/sitemap.xml`, `${site.origin}/sitemap.xml`])]
+  const guessed = !declared.length
+  return [
+    ...new Set(guessed ? [`${site.baseUrl}/sitemap.xml`, `${site.origin}/sitemap.xml`] : declared),
+  ].map((url) => ({ url, required: !guessed }))
 }
 
 /**
@@ -145,10 +179,7 @@ export async function discoverSitemapPages(
 ): Promise<WebsiteDiscovery> {
   const { site } = scope
   const pages = new Map<string, WebsitePage>()
-  const queue = rootSitemaps(scope, configuredSitemap).map((url) => ({
-    url,
-    required: Boolean(configuredSitemap),
-  }))
+  const queue = rootSitemaps(scope, configuredSitemap)
   const visited = new Set<string>()
   let truncated = false
   let documents = 0
@@ -161,11 +192,12 @@ export async function discoverSitemapPages(
         `The site's sitemaps span more than ${MAX_SITEMAP_DOCUMENTS} documents. Configure a sitemap URL that lists the pages to sync.`
       )
     const xml = await readSitemap(next.url, site, headers, retryOptions)
-    if (xml === null) {
-      if (next.required) throw new Error(`Sitemap ${next.url} is unavailable`)
+    const entries = xml === null ? null : sitemapEntries(xml)
+    if (entries === null) {
+      if (next.required) throw new Error(`Sitemap ${next.url} is unavailable or not a sitemap`)
       continue
     }
-    for (const entry of sitemapEntries(xml)) {
+    for (const entry of entries) {
       if (entry.kind === 'sitemap') {
         const child = siteUrl(entry.loc, next.url, site)
         if (child) queue.push({ url: child.toString(), required: true })
