@@ -4,7 +4,12 @@ import {
   v2GetWorkspaceSourceContract,
 } from '@/lib/api/contracts/v2/workspace-source'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
-import { applyOrDryRunLane, withSourceSlot } from '@/lib/workflows/api'
+import {
+  applyOrDryRunLane,
+  applyOrDryRunRequestLane,
+  reserveWorkspaceSourceBody,
+  withSourceSlot,
+} from '@/lib/workflows/api'
 import {
   presentWorkspaceApply,
   v2WorkspaceSourceErrorPolicy,
@@ -56,6 +61,7 @@ export const POST = defineV2JsonRoute({
   rateLimit: v2RateLimits.sourceApply,
   errorPolicy: v2WorkspaceSourceErrorPolicy,
   parseOptions: { maxBodyBytes: WORKSPACE_SOURCE_REQUEST_MAX_BYTES, bypassesProxy: true },
+  reserveBody: reserveWorkspaceSourceBody(applyOrDryRunRequestLane),
   mapInput: ({ params, query, body }) => ({
     workspaceId: params.workspaceId,
     files: body.files,

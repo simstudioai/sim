@@ -765,22 +765,27 @@ export function attachWorkspaceSourceApply(source: Command): void {
           ) ?? undefined
         )
       const provenance = await gitProvenance(options.dir)
+      /** The apply request of `submission` (as `kinds` limit it). */
+      const applyBody = (
+        submission: WorkspaceSubmission,
+        kinds: readonly WorkspaceKind[] | undefined
+      ): ApplyWorkspaceSourceBody => ({
+        files: submission.files,
+        kinds: submission.kinds,
+        blobs: submission.blobs,
+        ...(submission.base ? { base: submission.base } : {}),
+        options: {
+          ...(options.allowDelete ? { allowDelete: true } : {}),
+          ...(kinds ? { only: [...kinds] } : {}),
+        },
+        provenance: { client: 'cli', ...provenance },
+      })
       const post = async (
         submission: WorkspaceSubmission,
         dry: boolean,
         kinds: readonly WorkspaceKind[] | undefined
       ) => {
-        const body: ApplyWorkspaceSourceBody = {
-          files: submission.files,
-          kinds: submission.kinds,
-          blobs: submission.blobs,
-          ...(submission.base ? { base: submission.base } : {}),
-          options: {
-            ...(options.allowDelete ? { allowDelete: true } : {}),
-            ...(kinds ? { only: [...kinds] } : {}),
-          },
-          provenance: { client: 'cli', ...provenance },
-        }
+        const body = applyBody(submission, kinds)
         assertRequestFits(body)
         const response = await client.request<ApplyWorkspaceSourceResponse>(
           'applyWorkspaceSource',
@@ -942,59 +947,64 @@ export function attachWorkspaceSourceApply(source: Command): void {
           const writeFlow = (
             commit: WorkspaceSubmission,
             held: Written
-          ): SourceWriteFlow<ApplyData> => ({
-            mode,
-            preview: async () => reported(await send(submission, true)),
-            show: (preview) => {
-              // A machine result carries the plan, so `2>&1` stays one document; a person asked
-              // to confirm still reads it.
-              if (!findings.machine || mode === 'ask') printPlan(preview.plan, preview.diagnostics)
-              findings.print(preview.diagnostics)
-            },
-            refuses: (preview) => preview.refuses === true,
-            previewExitCode,
-            // Without a preview, stage the blobs the base does not hold as they are.
-            beforeCommit: (preview) =>
-              stage(commit, preview ? new Set(preview.needBlobs) : blobsToStage(commit)),
-            commit: async () => {
-              const sent = reported(
-                await send(commit, false, commit === submission ? only : commit.kinds)
-              )
-              if (commit !== firstWrite) {
-                // The deployments write: the first write already printed its workflows' findings,
-                // which mergedApply drops from the result too.
-                findings.print(sent.diagnostics.filter((finding) => finding.kind !== 'workflow'))
-                return sent
-              }
-              const answer = gated ? withoutDeferredWarnings(sent) : sent
-              findings.print(answer.diagnostics)
-              return answer
-            },
-            save: async (answer) => {
-              // A promotion leaves the directory bound to the workspace it was read from, and
-              // records what it left in the target for the next promotion to compare with.
-              if (promotion) {
-                await savePromotion(options.dir, promotion.target, promotion, answer)
-                return
-              }
-              const workspaceCatalog = cachedCatalog(workspaceId)
-              const { records, unrecorded } = workspaceCatalog
-                ? await workflowFolderRecords(client, workspaceId, workspaceCatalog, answer.files)
-                : { records: [], unrecorded: [] }
-              await saveApplied(options.dir, answer, commit, held, records)
-              const unrecordedWarning = unrecordedFoldersWarning(unrecorded)
-              if (unrecordedWarning) printError(unrecordedWarning)
-            },
-            report,
-            question: `Apply these changes to workspace ${workspaceId}?`,
-            command: applyCommand(options, sim),
-            interrupt: {
-              verb: 'apply',
-              dir: options.dir,
-              noun: 'workspace',
-              ifAnswerLost: answerLostHint(options.dir, sim),
-            },
-          })
+          ): SourceWriteFlow<ApplyData> => {
+            const commitKinds = commit === submission ? only : commit.kinds
+            return {
+              mode,
+              preview: async () => reported(await send(submission, true)),
+              show: (preview) => {
+                // A machine result carries the plan, so `2>&1` stays one document; a person asked
+                // to confirm still reads it.
+                if (!findings.machine || mode === 'ask')
+                  printPlan(preview.plan, preview.diagnostics)
+                findings.print(preview.diagnostics)
+              },
+              refuses: (preview) => preview.refuses === true,
+              previewExitCode,
+              // Without a preview, stage the blobs the base does not hold as they are; a request too
+              // large to send stages nothing.
+              beforeCommit: (preview) => {
+                assertRequestFits(applyBody(commit, commitKinds))
+                return stage(commit, preview ? new Set(preview.needBlobs) : blobsToStage(commit))
+              },
+              commit: async () => {
+                const sent = reported(await send(commit, false, commitKinds))
+                if (commit !== firstWrite) {
+                  // The deployments write: the first write already printed its workflows' findings,
+                  // which mergedApply drops from the result too.
+                  findings.print(sent.diagnostics.filter((finding) => finding.kind !== 'workflow'))
+                  return sent
+                }
+                const answer = gated ? withoutDeferredWarnings(sent) : sent
+                findings.print(answer.diagnostics)
+                return answer
+              },
+              save: async (answer) => {
+                // A promotion leaves the directory bound to the workspace it was read from, and
+                // records what it left in the target for the next promotion to compare with.
+                if (promotion) {
+                  await savePromotion(options.dir, promotion.target, promotion, answer)
+                  return
+                }
+                const workspaceCatalog = cachedCatalog(workspaceId)
+                const { records, unrecorded } = workspaceCatalog
+                  ? await workflowFolderRecords(client, workspaceId, workspaceCatalog, answer.files)
+                  : { records: [], unrecorded: [] }
+                await saveApplied(options.dir, answer, commit, held, records)
+                const unrecordedWarning = unrecordedFoldersWarning(unrecorded)
+                if (unrecordedWarning) printError(unrecordedWarning)
+              },
+              report,
+              question: `Apply these changes to workspace ${workspaceId}?`,
+              command: applyCommand(options, sim),
+              interrupt: {
+                verb: 'apply',
+                dir: options.dir,
+                noun: 'workspace',
+                ifAnswerLost: answerLostHint(options.dir, sim),
+              },
+            }
+          }
           /**
            * Prints how a written apply ended (its plan, what it held back, where it stopped) and
            * sets its exit status. Returns whether it wrote every change it planned.

@@ -550,9 +550,13 @@ describe('workspaces source status', () => {
     expect(sent['workflows/w7/workflow.ts']).toBe(`${INGEST}// edited\n`)
     expect(sent['workflows/w8/workflow.ts']).toBeUndefined()
     expect(sent['workflows/w8/.sim/base.json']).toBe(INGEST_BASE)
-    expect(printed().note).toContain('More workflow folders than one dry run compares')
+    expect(printed().note).toContain(
+      'More workflow folders or request bytes than one dry run compares'
+    )
     const markdown = readFileSync(summary, 'utf8')
-    expect(markdown).toContain('The server check was incomplete: More workflow folders')
+    expect(markdown).toContain(
+      'The server check was incomplete: More workflow folders or request bytes'
+    )
     expect(markdown).toContain('- table leads: changed on the server')
   })
 

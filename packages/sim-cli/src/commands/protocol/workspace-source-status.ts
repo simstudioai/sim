@@ -402,7 +402,7 @@ export function attachWorkspaceSourceStatus(source: Command): void {
             if (!fitsWhole(body)) {
               body = planBody(withUnchangedWorkflowsPruned(local.submission, local.written, target))
               assertRequestFits(body)
-              note = `More workflow folders than one dry run compares: an unchanged folder's server edits are not checked (\`${PREFIX} get\` shows them).`
+              note = `More workflow folders or request bytes than one dry run compares: an unchanged folder's server edits are not checked (\`${PREFIX} get\` shows them).`
             }
             try {
               const response = await connection.client.request<PlanWorkspaceSourceResponse>(

@@ -1627,21 +1627,27 @@ describe('workspaces source apply', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('refuses a request over the body cap before sending it, exit 7, naming the bytes by folder and the --only split', async () => {
-    // Each control character is six bytes once JSON-escaped, so the body passes the cap.
-    const escapedBytes = Math.ceil(WORKSPACE_SOURCE_REQUEST_MAX_BYTES / 6) + 1
-    write('tables/leads.rows.jsonl', '\u0001'.repeat(escapedBytes))
-    request.mockResolvedValue(answer())
+  it.each([['--dry'], ['--yes']])(
+    'with %s, refuses a request over the body cap before sending or staging anything, exit 7, naming the bytes by folder and the --only split',
+    async (flag) => {
+      // Each control character is six bytes once JSON-escaped, so the body passes the cap.
+      const escapedBytes = Math.ceil(WORKSPACE_SOURCE_REQUEST_MAX_BYTES / 6) + 1
+      write('tables/leads.rows.jsonl', '\u0001'.repeat(escapedBytes))
+      write('files/new.bin', 'new bytes')
+      request.mockResolvedValue(answer())
 
-    await expect(apply('--dry')).rejects.toMatchObject({
-      code: 'SOURCE_TOO_LARGE',
-      exitCode: 7,
-      message: expect.stringMatching(
-        /over the \d+-byte limit; nothing was sent\. Bytes by folder: tables \d+, workflows \d+\. .*`--only tables`, then `--only workflows`/
-      ),
-    })
-    expect(request).not.toHaveBeenCalled()
-  })
+      await expect(apply(flag)).rejects.toMatchObject({
+        code: 'SOURCE_TOO_LARGE',
+        exitCode: 7,
+        message: expect.stringMatching(
+          /over the \d+-byte limit; nothing was sent\. Bytes by folder: tables \d+, workflows \d+\. .*`--only tables`, then `--only workflows`/
+        ),
+      })
+      expect(request).not.toHaveBeenCalled()
+      expect(staging.asked).toEqual([])
+      expect(staging.uploaded).toEqual([])
+    }
+  )
 
   it('refuses a directory listing more binary files than one holds before hashing any, exit 7', async () => {
     write('files/a.bin', 'a')
