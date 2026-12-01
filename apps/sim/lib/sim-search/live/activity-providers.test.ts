@@ -111,6 +111,24 @@ describe('Slack activity', () => {
       collaborators: ['Ann Lee'],
     })
   })
+  it('names no one in a direct message when Slack will not say who the member is', async () => {
+    const api = client((path, options) => {
+      if (path === '/api/assistant.search.context')
+        return { ok: true, results: { messages: [message('1762200000.000100', 'D1')] } }
+      if (path === '/api/auth.test') throw new NativeSearchError('unavailable', 'missing_scope')
+      if (path === '/api/conversations.members') return { ok: true, members: ['UME', 'U2'] }
+      if (path === '/api/users.info')
+        return {
+          ok: true,
+          user: {
+            profile: { real_name: options?.query?.user === 'UME' ? 'Me Myself' : 'Ann Lee' },
+          },
+        }
+      return undefined
+    })
+    const [event] = (await slackActivity(api, WINDOW)).streams[0]?.events ?? []
+    expect(event?.collaborators).not.toContain('Me Myself')
+  })
 })
 
 describe('Gmail activity', () => {
@@ -427,7 +445,7 @@ describe('Atlassian activity', () => {
       if (path === '/ex/jira/cloud/rest/api/3/myself') return { accountId: 'me' }
       if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
       const body = (options as { body?: { jql?: string; maxResults?: number } } | undefined)?.body
-      if (!body?.jql?.includes('assignee CHANGED TO currentUser()')) return { issues: [] }
+      if (!body?.jql?.includes('assignee CHANGED TO "me"')) return { issues: [] }
       return { issues: assigned.slice(0, body.maxResults) }
     })
     const page = await atlassianActivity(api, 'jira', { ...WINDOW, limit: 2 })
@@ -442,7 +460,7 @@ describe('Atlassian activity', () => {
       if (path === '/ex/jira/cloud/rest/api/3/myself') return { accountId: 'me' }
       if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
       const jql = String((options as { body?: { jql?: string } } | undefined)?.body?.jql)
-      if (!jql.includes('assignee CHANGED TO currentUser()')) return { issues: [] }
+      if (!jql.includes('assignee CHANGED TO "me"')) return { issues: [] }
       return {
         issues: [
           {
@@ -475,6 +493,118 @@ describe('Atlassian activity', () => {
       }),
     ])
     expect(page).toMatchObject({ partial: true })
+  })
+})
+
+describe('Jira activity', () => {
+  const site = { id: 'cloud', url: 'https://acme.atlassian.net' }
+  const created = (key: string, at: string) => ({
+    key,
+    fields: { summary: key, created: at, creator: { accountId: 'me' } },
+  })
+  /**
+   * Jira's search as its JQL reference documents it: the history operators (WAS, CHANGED) take
+   * no functions such as currentUser(), and a query that uses one is a 400.
+   */
+  function jira(answer: (jql: string, cursor?: string) => unknown) {
+    return client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/jira/cloud/rest/api/3/myself') return { accountId: 'me' }
+      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
+      const body = (options as { body?: { jql?: string; nextPageToken?: string } } | undefined)
+        ?.body
+      const jql = String(body?.jql)
+      if (/\b(?:CHANGED|WAS)\b[^()]*\b\w+\(\)/i.test(jql))
+        throw new NativeSearchError(
+          'unavailable',
+          'The provider rejected this query (400).',
+          undefined,
+          400
+        )
+      return answer(jql, body?.nextPageToken)
+    })
+  }
+
+  it('names the member by account in the assignment history query, as JQL requires', async () => {
+    const api = jira((jql) =>
+      jql.includes('assignee CHANGED TO "me"')
+        ? {
+            issues: [
+              {
+                key: 'ENG-2',
+                fields: { summary: 'Fix login' },
+                changelog: {
+                  histories: [
+                    {
+                      created: '2026-11-03T08:00:00.000Z',
+                      items: [{ field: 'assignee', to: 'me' }],
+                    },
+                  ],
+                },
+              },
+            ],
+          }
+        : { issues: [created('ENG-1', '2026-11-02T08:00:00.000Z')] }
+    )
+    const page = await atlassianActivity(api, 'jira', WINDOW)
+    expect(
+      page.streams.flatMap((stream) =>
+        stream.events.map((event) => [event.action, event.document.id])
+      )
+    ).toEqual([
+      ['created', 'ENG-1'],
+      ['assigned', 'ENG-2'],
+    ])
+    expect(page.partial).toBeUndefined()
+  })
+
+  it('keeps the issues the member created when the assignment listing is refused', async () => {
+    const api = jira((jql) => {
+      if (jql.includes('CHANGED'))
+        throw new NativeSearchError(
+          'unavailable',
+          'The provider rejected this query (400).',
+          undefined,
+          400
+        )
+      return { issues: [created('ENG-1', '2026-11-02T08:00:00.000Z')] }
+    })
+    const page = await atlassianActivity(api, 'jira', WINDOW)
+    expect(
+      page.streams.flatMap((stream) => stream.events.map((event) => event.document.id))
+    ).toEqual(['ENG-1'])
+    expect(page).toMatchObject({
+      partial: true,
+      message: expect.stringContaining('issues assigned to you'),
+    })
+  })
+
+  it('fails the account when a listing times out, so both listings are read again', async () => {
+    const api = jira((jql) => {
+      if (jql.includes('CHANGED'))
+        throw new NativeSearchError('timeout', 'Provider search timed out.')
+      return { issues: [created('ENG-1', '2026-11-02T08:00:00.000Z')] }
+    })
+    await expect(atlassianActivity(api, 'jira', WINDOW)).rejects.toThrow('timed out')
+  })
+
+  it('reads past a page of issues created in the minute after the bound', async () => {
+    const after = Array.from({ length: WINDOW.limit }, (_, index) =>
+      created(`BULK-${index}`, '2026-11-08T00:00:30.000Z')
+    )
+    const api = jira((jql, cursor) => {
+      if (jql.includes('CHANGED')) return { issues: [] }
+      return cursor
+        ? { issues: [created('ENG-1', '2026-11-07T08:00:00.000Z')] }
+        : { issues: after, nextPageToken: 'page-2' }
+    })
+    const page = await atlassianActivity(api, 'jira', {
+      ...WINDOW,
+      end: '2026-11-07T23:59:59.999Z',
+    })
+    const [createdStream] = page.streams
+    expect(createdStream?.events.map((event) => event.document.id)).toContain('ENG-1')
+    expect(createdStream?.scannedTo).toBe('2026-11-07T08:00:00.000Z')
   })
 })
 
@@ -629,14 +759,15 @@ describe('Drive activity', () => {
 })
 
 describe('Drive activity paging', () => {
+  const file = (id: string, edited: string) => ({
+    id,
+    name: id,
+    createdTime: '2026-09-01T00:00:00Z',
+    modifiedByMeTime: edited,
+    owners: [{ me: true }],
+  })
+
   it('skips pages of edits made after the window instead of counting them toward the read', async () => {
-    const file = (id: string, edited: string) => ({
-      id,
-      name: id,
-      createdTime: '2026-09-01T00:00:00Z',
-      modifiedByMeTime: edited,
-      owners: [{ me: true }],
-    })
     const pages = [
       ...Array.from({ length: 4 }, (_, index) => ({
         files: [file(`after-${index}`, '2026-11-20T00:00:00Z')],
@@ -647,6 +778,31 @@ describe('Drive activity paging', () => {
     const api = client((path, options) =>
       path === '/drive/v3/files' ? pages[Number(options?.query?.pageToken ?? 0)] : undefined
     )
+    const page = await driveActivity(api, WINDOW)
+    expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
+    expect(page.partial).toBeUndefined()
+  })
+  it('reaches the window past more than a thousand later edits', async () => {
+    const edits = [
+      ...Array.from({ length: 1500 }, (_, index) =>
+        file(
+          `after-${index}`,
+          new Date(Date.parse('2026-11-30T00:00:00Z') - index * 60_000).toISOString()
+        )
+      ),
+      file('inside', '2026-11-04T00:00:00Z'),
+      file('before', '2026-10-01T00:00:00Z'),
+    ]
+    const api = client((path, options) => {
+      if (path !== '/drive/v3/files') return undefined
+      const offset = Number(options?.query?.pageToken ?? 0)
+      const size = Number(options?.query?.pageSize)
+      const next = offset + size
+      return {
+        files: edits.slice(offset, next),
+        ...(next < edits.length ? { nextPageToken: String(next) } : {}),
+      }
+    })
     const page = await driveActivity(api, WINDOW)
     expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
     expect(page.partial).toBeUndefined()

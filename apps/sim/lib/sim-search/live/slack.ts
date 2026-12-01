@@ -371,6 +371,8 @@ async function slackCounterparts(
   const me = string(
     object(await client.json('/api/auth.test', { memo: true }).catch(ignoreRefusal)).user_id
   )
+  /** Without the member's own ID they would be named among the people they wrote to. */
+  if (!me) return result
   const members = new Map<string, string[]>()
   await Promise.all(
     conversations.map(async (channel) => {
@@ -766,11 +768,6 @@ export async function readSlack(
 }
 
 /**
- * Names the authors of read messages. conversations.replies identifies them only by user ID,
- * so names come from an embedded profile when present, else users.info (users:read). A name
- * that cannot be looked up keeps the generic label rather than failing the read.
- */
-/**
  * A Slack member's display name, or undefined when Slack refuses the lookup. Each member is read
  * once per client.
  */
@@ -793,6 +790,11 @@ async function slackUserName(client: NativeClient, user: string): Promise<string
   )
 }
 
+/**
+ * Names the authors of read messages. conversations.replies identifies them only by user ID,
+ * so names come from an embedded profile when present, else users.info (users:read). A name
+ * that cannot be looked up keeps the generic label rather than failing the read.
+ */
 async function slackAuthorNames(
   client: NativeClient,
   messages: Record<string, unknown>[]

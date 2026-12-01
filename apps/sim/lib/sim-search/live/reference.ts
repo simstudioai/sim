@@ -165,6 +165,9 @@ function parseV1(body: string): ParsedReference {
 
 const SEARCH_AGAIN = 'Search again to select a live document'
 
+/** The form of a citation ID (`liveCitationId`), which hashes a document and cannot be decoded. */
+const CITATION_ID = /^live:[a-f0-9]{32}$/
+
 function parse(value: string): ParsedReference {
   try {
     if (value.length <= MAX_REFERENCE_LENGTH) {
@@ -172,6 +175,11 @@ function parse(value: string): ParsedReference {
       if (value.startsWith(LIVE_V1_PREFIX)) return parseV1(value.slice(LIVE_V1_PREFIX.length))
     }
   } catch {}
+  if (CITATION_ID.test(value))
+    throw new OrchestrationError(
+      'not_found',
+      'This is a citation ID, which names a source in an answer but cannot be read. Read the citation’s documentId or url instead.'
+    )
   throw new OrchestrationError('not_found', `Invalid live document reference. ${SEARCH_AGAIN}`)
 }
 

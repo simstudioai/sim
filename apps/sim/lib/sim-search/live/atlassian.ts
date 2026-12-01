@@ -530,29 +530,39 @@ async function jiraSearch(
   )
 }
 
-/** Issues the member created, newest first by creation, read up to the bound. */
+/** Provider pages the created listing reads past issues created after the bound. */
+const MAX_CREATED_PAGES = 4
+
+/**
+ * Issues the member created, newest first by creation, read up to the bound. JQL dates are whole
+ * minutes, so the query reaches a minute past the bound; pages of issues created in that minute
+ * are read past rather than counted, so a bulk create there cannot stall the listing.
+ */
 async function jiraCreatedStream(
   client: NativeClient,
   site: Record<string, unknown>,
   input: NativeActivityInput
 ): Promise<ActivityListing> {
   const cloudId = string(site.id)
-  const data = await jiraSearch(
-    client,
-    cloudId,
-    input,
-    activityQuery(
-      [
-        policyClause('jira', input.policy),
-        'creator = currentUser()',
-        `created >= ${jiraMinutesAgo(input.start, 1)}`,
-        `created <= ${jiraMinutesAgo(input.end, -1)}`,
-      ],
-      'created'
-    )
+  const jql = activityQuery(
+    [
+      policyClause('jira', input.policy),
+      'creator = currentUser()',
+      `created >= ${jiraMinutesAgo(input.start, 1)}`,
+      `created <= ${jiraMinutesAgo(input.end, -1)}`,
+    ],
+    'created'
   )
-  const rows = array(data.issues)
+  const end = Date.parse(input.end)
   const createdAt = (row: Record<string, unknown>) => string(object(row.fields).created)
+  const rows: Record<string, unknown>[] = []
+  let next: string | undefined
+  for (let page = 0; page < MAX_CREATED_PAGES; page++) {
+    const data = await jiraSearch(client, cloudId, input, jql, {}, next)
+    rows.push(...array(data.issues))
+    next = string(data.nextPageToken) || undefined
+    if (!next || rows.some((row) => Date.parse(createdAt(row)) <= end)) break
+  }
   return {
     stream: {
       events: rows.flatMap((row): NativeActivityEvent[] => {
@@ -571,7 +581,7 @@ async function jiraCreatedStream(
           },
         ]
       }),
-      more: Boolean(string(data.nextPageToken)),
+      more: Boolean(next),
       scannedTo: oldestInstant(rows.map(createdAt)),
     },
   }
@@ -604,7 +614,8 @@ async function jiraAssignedStream(
   const jql = activityQuery(
     [
       policyClause('jira', input.policy),
-      `assignee CHANGED TO currentUser() DURING (${jiraMinutesAgo(input.start, 1)}, ${jiraMinutesAgo(input.windowEnd, -1)})`,
+      /** CHANGED takes no functions such as currentUser(), so the assignee is named by account. */
+      `assignee CHANGED TO ${JSON.stringify(me)} DURING (${jiraMinutesAgo(input.start, 1)}, ${jiraMinutesAgo(input.windowEnd, -1)})`,
     ],
     'updated'
   )
@@ -876,6 +887,37 @@ async function confluenceCommentStream(
   }
 }
 
+/** HTTP statuses with which Jira refuses a query it cannot run, as opposed to a passing outage. */
+const REFUSED_QUERY_STATUSES = new Set([400, 404, 422])
+
+/**
+ * Listings that fail on their own: one the provider refuses leaves the others and notes what is
+ * missing, unless every listing failed, when the first failure is the account's.
+ */
+async function independentListings(
+  listings: readonly (readonly [label: string, listing: Promise<ActivityListing>])[]
+): Promise<ActivityListing[]> {
+  const settled = await Promise.allSettled(listings.map(([, listing]) => listing))
+  const failure = settled.find((result) => result.status === 'rejected')
+  if (failure && settled.every((result) => result.status === 'rejected')) throw failure.reason
+  return settled.map((result, index) => {
+    if (result.status === 'fulfilled') return result.value
+    /**
+     * Only a refused query stands alone: a timeout or rate limit fails the account, so the
+     * account-level retry reads both listings again rather than paging past the missing one.
+     */
+    if (
+      !(result.reason instanceof NativeSearchError) ||
+      !REFUSED_QUERY_STATUSES.has(result.reason.httpStatus ?? 0)
+    )
+      throw result.reason
+    return {
+      stream: { events: [], more: false },
+      note: `Jira could not list the ${listings[index]?.[0]}: ${result.reason.message}`,
+    }
+  })
+}
+
 /**
  * The member's Jira or Confluence activity on each site the grant reaches (up to four), one
  * newest-first listing per kind and site.
@@ -893,9 +935,9 @@ export async function atlassianActivity(
     await Promise.all(
       selected.map(async (site) => {
         if (provider === 'jira')
-          return Promise.all([
-            jiraCreatedStream(client, site, input),
-            jiraAssignedStream(client, site, input),
+          return independentListings([
+            ['issues you created', jiraCreatedStream(client, site, input)],
+            ['issues assigned to you', jiraAssignedStream(client, site, input)],
           ])
         const current = object(
           await client.json(

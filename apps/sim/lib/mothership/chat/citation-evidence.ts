@@ -47,6 +47,7 @@ export function toCitationResult(
     return {
       citationId: result.citationId,
       citationUrl: result.citationUrl,
+      documentId: result.documentId,
       documentName: result.title,
       connectorType: result.source,
       sourceDate: result.timestamp,
@@ -56,6 +57,7 @@ export function toCitationResult(
     return {
       citationId: result.citationId,
       citationUrl: result.citationUrl,
+      documentId: result.documentId,
       documentName: result.title,
       connectorType: result.source,
       sourceDate: result.date,

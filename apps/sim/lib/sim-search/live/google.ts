@@ -167,7 +167,8 @@ export async function driveActivity(
           q: `trashed = false and modifiedTime >= '${new Date(start).toISOString()}'`,
           orderBy: 'modifiedByMeTime desc',
           fields: DRIVE_ACTIVITY_FIELDS,
-          pageSize: '100',
+          /** Drive's largest page, so edits after the window take as few requests as possible to pass. */
+          pageSize: '1000',
           /** Edits in shared drives count too, so every drive the member can reach is listed. */
           corpora: 'allDrives',
           supportsAllDrives: 'true',
@@ -217,7 +218,9 @@ export async function driveActivity(
           partial: true,
           message: incomplete
             ? 'Drive could not search every drive you can reach, so some files may be missing.'
-            : 'You edited more Drive files in this window than one call reads. Narrow the dates.',
+            : pagesInWindow
+              ? 'You edited more Drive files in this window than one call reads. Narrow the dates.'
+              : 'You edited too many Drive files after this window for one call to reach it. Move the window’s end later or narrow the dates.',
         }),
   }
 }

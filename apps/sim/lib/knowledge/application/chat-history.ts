@@ -6,7 +6,12 @@ import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ListMyChatHistoryInput } from '@/lib/api/contracts/mothership-assistant-tools'
-import { classifyTimestampCursor, preciseTimestampText } from '@/lib/api/list-query'
+import { UNREADABLE_CURSOR_MESSAGE } from '@/lib/api/cursor-binding'
+import {
+  classifyTimestampCursor,
+  INVALID_CURSOR_MESSAGE,
+  preciseTimestampText,
+} from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -34,7 +39,10 @@ const ANSWER_READ_CHARS = 4_000
 /** Orders a message without a transcript `seq` after every numbered one, as transcripts read. */
 const LAST_SEQ = sql.raw('2147483647')
 
-type ChatHistorySurface = 'assistant' | 'agent' | 'slack'
+/** The `config.surface` of a conversation the Search MCP `chat` tool started. */
+export const SEARCH_MCP_CHAT_SURFACE = 'search_mcp'
+
+type ChatHistorySurface = 'assistant' | 'agent' | 'slack' | 'search_mcp'
 
 interface ChatHistoryQuestion {
   /** When the question was asked, as an ISO datetime in UTC. */
@@ -93,7 +101,9 @@ function encodeCursor(sort: ChatHistorySort, position: ChatHistoryPosition): str
 function decodeCursor(cursor: string, sort: ChatHistorySort): ChatHistoryPosition {
   try {
     const parsed = cursorSchema.safeParse(JSON.parse(Buffer.from(cursor, 'base64url').toString()))
-    if (parsed.success && parsed.data[0] === sort) {
+    if (parsed.success && parsed.data[0] !== sort)
+      throw new OrchestrationError('validation', INVALID_CURSOR_MESSAGE)
+    if (parsed.success) {
       const [, from, to, createdAt, id] = parsed.data
       const window = { from: new Date(from), to: new Date(to) }
       /** The cursor is not signed, so its window is held to the same bounds as a first page. */
@@ -103,11 +113,11 @@ function decodeCursor(cursor: string, sort: ChatHistorySort): ChatHistoryPositio
       )
         return { ...window, createdAt, id }
     }
-  } catch {}
-  throw new OrchestrationError(
-    'validation',
-    'cursor is not a nextCursor from this tool for the same sortBy'
-  )
+  } catch (error) {
+    if (error instanceof OrchestrationError) throw error
+  }
+  /** Worded as every other paged organization tool words it, search_people among them. */
+  throw new OrchestrationError('validation', UNREADABLE_CURSOR_MESSAGE)
 }
 
 /** The window read: the end is now at the latest, the start a week before it unless given. */
@@ -207,6 +217,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
         id: copilotChats.id,
         workspaceId: copilotChats.workspaceId,
         slack: sql<boolean>`coalesce(${copilotChats.externalConversationKey} LIKE 'slack:%', false)`,
+        searchMcp: sql<boolean>`coalesce(${copilotChats.config}->>'surface' = ${SEARCH_MCP_CHAT_SURFACE}, false)`,
         mode: conversationModeSelection,
       })
       .from(copilotChats)
@@ -337,10 +348,12 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           ? 'slack'
           : chat.workspaceId || chat.mode !== 'assistant'
             ? 'agent'
-            : 'assistant'
+            : chat.searchMcp
+              ? 'search_mcp'
+              : 'assistant'
         const path = chat.workspaceId
           ? `/workspace/${chat.workspaceId}/chat/${chat.id}`
-          : surface === 'assistant'
+          : surface === 'assistant' || surface === 'search_mcp'
             ? routes.searchChat(chat.id)
             : routes.chat(chat.id)
         const excerpt = answerExcerpt(row.answer)

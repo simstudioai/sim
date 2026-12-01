@@ -4,6 +4,7 @@
  * production code. Authorization, billing, the payload builder and the worker lifecycle are
  * stood in, since only conversation ownership, locking and persistence are under test.
  */
+
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { billingAttributionMock } from '@sim/testing/mocks/billing-attribution.mock'
 import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
@@ -20,6 +21,7 @@ import {
   organizationAuthorizationMockFns,
 } from '@sim/testing/mocks/organization-authorization.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SEARCH_MCP_CHAT_SURFACE } from '@/lib/knowledge/application/chat-history'
 
 vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
@@ -147,6 +149,17 @@ describe('Search MCP chat follow-ups', () => {
     )
     expect(await transcript(first.chatId)).toHaveLength(4)
     expect(await liveChats(memberId)).toEqual([{ id: first.chatId }])
+  })
+
+  it('records that the conversation started from Search MCP, so chat history labels it', async () => {
+    mockRunHeadlessCopilotLifecycle.mockResolvedValueOnce(answer('Yes.'))
+    const { chatId } = await ask('Is it labelled?')
+    if (!chatId) throw new Error('Expected a saved conversation')
+    const [row] = await db
+      .select({ config: copilotChats.config })
+      .from(copilotChats)
+      .where(eq(copilotChats.id, chatId))
+    expect(row?.config).toMatchObject({ surface: SEARCH_MCP_CHAT_SURFACE })
   })
 
   it.each([
