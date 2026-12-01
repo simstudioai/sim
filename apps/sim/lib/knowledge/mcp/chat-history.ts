@@ -24,7 +24,7 @@ export function registerListMyChatHistoryTool(
     {
       title: 'List my chat history',
       description:
-        'List the questions you asked Sim between startDate (inclusive, 7 days before endDate by default) and endDate (exclusive, now by default; at most 92 days apart), newest first unless sortBy is oldest: the Assistant, agent chats, the Slack app and this server’s chat tool. Each carries its time, a link to the conversation and, with includeAnswers, the start of the answer. Only your own conversations that still exist are listed. Follow nextCursor for the next page.',
+        'List the questions you asked Sim between startDate (inclusive, 7 days before endDate by default) and endDate (exclusive, now by default; at most 92 days apart), newest first unless sortBy is oldest: the Assistant, agent chats, the Slack app and this server’s chat tool. Each carries its time, a link to the conversation and, with includeAnswers, the start of the answer. Only your own conversations that still exist are listed. The first page carries total, the number of questions in the window; follow nextCursor for the next page.',
       inputSchema: listMyChatHistoryMcpSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },

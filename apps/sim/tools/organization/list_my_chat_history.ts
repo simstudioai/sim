@@ -78,6 +78,7 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
       description:
         'The questions, newest first by default: timestamp, question, chatId, conversationUrl, surface, answerExcerpt',
     },
+    total: { type: 'number', description: 'Questions in the window, on the first page only' },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same window' },
   },
 }

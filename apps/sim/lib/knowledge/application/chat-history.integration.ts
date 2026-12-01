@@ -17,7 +17,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** What the caller may open now: chat reads decide it from Build and Plan mode, stood in here. */
@@ -285,6 +285,40 @@ describe('list_my_chat_history', () => {
     }
   })
 
+  it('opens every workspace of the organization to an admin, without a permission on each', async () => {
+    await ask(
+      await chat({ organizationId: null, workspaceId: closedWorkspaceId }),
+      'closed workspace',
+      '2026-11-02T11:00:00Z'
+    )
+    expect((await list()).questions).toEqual([])
+    await db
+      .update(member)
+      .set({ role: 'admin' })
+      .where(and(eq(member.userId, callerId), eq(member.organizationId, organizationId)))
+    try {
+      expect((await list()).questions.map((q) => q.question)).toEqual(['closed workspace'])
+    } finally {
+      await db
+        .update(member)
+        .set({ role: 'member' })
+        .where(and(eq(member.userId, callerId), eq(member.organizationId, organizationId)))
+    }
+  })
+
+  it('caps each question, and counts the whole window on the first page only', async () => {
+    const id = await chat()
+    await ask(id, 'q'.repeat(2_000), '2026-11-02T10:00:00Z')
+    await ask(id, 'short', '2026-11-03T10:00:00Z')
+
+    const first = await list({ topK: 1 })
+    expect(first.total).toBe(2)
+    expect(first.questions[0]?.question).toBe(`${'q'.repeat(400)}...`)
+    const next = await list({ topK: 1, cursor: first.nextCursor })
+    expect(next.total).toBeUndefined()
+    expect(next.questions.map((q) => q.question)).toEqual(['short'])
+  })
+
   it('includes startDate and excludes endDate, and refuses a window over 92 days', async () => {
     const id = await chat()
     await ask(id, 'at start', WINDOW.startDate)
@@ -329,7 +363,7 @@ describe('list_my_chat_history', () => {
 
     const withAnswers = (await list({ includeAnswers: true })).questions[0]
     expect(withAnswers?.answerExcerpt?.startsWith('Two releases shipped . x')).toBe(true)
-    expect(withAnswers?.answerExcerpt?.length).toBeLessThan(700)
+    expect(withAnswers?.answerExcerpt?.length).toBeLessThanOrEqual(303)
     expect((await list()).questions[0]?.answerExcerpt).toBeUndefined()
   })
 
