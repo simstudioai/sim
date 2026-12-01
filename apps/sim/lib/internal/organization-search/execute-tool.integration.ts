@@ -209,29 +209,36 @@ describe('Organization Search tools in a workflow run', () => {
     }
   })
 
-  it('refuses a scheduled run, which has no person to search as', async () => {
-    const response = await call(
-      {
-        workflowId: organizationWorkflowId,
-        workspaceId: organizationWorkspaceId,
-        userId: memberUserId,
-        executorDelegationOrigin: {
+  it.each([
+    ['organization_search_people', { query: colleagueName }],
+    ['organization_list_my_chat_history', { startDate: '2026-11-01T00:00:00Z' }],
+  ] as const)(
+    'refuses a scheduled run of %s, which has no person to act as',
+    async (toolId, input) => {
+      const response = await call(
+        {
           workflowId: organizationWorkflowId,
-          principal: {
-            kind: 'system',
-            serviceId: 'schedule',
-            workspaceId: organizationWorkspaceId,
+          workspaceId: organizationWorkspaceId,
+          userId: memberUserId,
+          executorDelegationOrigin: {
             workflowId: organizationWorkflowId,
+            principal: {
+              kind: 'system',
+              serviceId: 'schedule',
+              workspaceId: organizationWorkspaceId,
+              workflowId: organizationWorkflowId,
+            },
           },
         },
-      },
-      { query: colleagueName }
-    )
-    expect(response.status).toBe(403)
-    expect(await response.json()).toEqual({
-      error: expect.stringContaining('scheduled and webhook triggers run without a user'),
-    })
-  })
+        input,
+        toolId
+      )
+      expect(response.status).toBe(403)
+      expect(await response.json()).toEqual({
+        error: expect.stringContaining('scheduled and webhook triggers run without a user'),
+      })
+    }
+  )
 
   it("refuses a person who is not a member of the workflow's organization", async () => {
     const response = await call(
