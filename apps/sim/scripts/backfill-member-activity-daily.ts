@@ -13,8 +13,8 @@
  * - The Search page and workflow runs kept no per-person history, so they start at the deploy.
  *
  * Only members of the organization are counted, as the live recorder counts them. Each UTC day in
- * `[--since, --before)` is written with its full count, replacing what a previous run wrote, so the
- * script is idempotent and resumable by day. `--before` must be the first day the live recorder
+ * `[--since, --before)` is replaced by its current count in one transaction, so the script is
+ * idempotent, resumable by day, and drops counts whose source rows are gone. `--before` must be the first day the live recorder
  * counted whole (the day after the deploy); a day it already counts must not be backfilled.
  *
  * Usage:
@@ -120,14 +120,15 @@ async function main(): Promise<void> {
       )
       rows += counted?.rows ?? 0
     } else {
-      const written = await db.execute(sql`
-        INSERT INTO ${organizationMemberActivityDaily}
-          (organization_id, user_id, day, surface, event_count, first_at, last_at)
-        SELECT * FROM (${activity}) a
-        ON CONFLICT (organization_id, day, surface, user_id) DO UPDATE SET
-          event_count = EXCLUDED.event_count,
-          first_at = EXCLUDED.first_at,
-          last_at = EXCLUDED.last_at`)
+      const written = await db.transaction(async (tx) => {
+        await tx.execute(sql`
+          DELETE FROM ${organizationMemberActivityDaily}
+          WHERE day = ${from}::date AND surface IN ('assistant', 'agent', 'slack', 'search_mcp')`)
+        return tx.execute(sql`
+          INSERT INTO ${organizationMemberActivityDaily}
+            (organization_id, user_id, day, surface, event_count, first_at, last_at)
+          SELECT * FROM (${activity}) a`)
+      })
       rows += written.count
     }
     logger.info('Backfilled day', { day: from, [countKey]: rows })

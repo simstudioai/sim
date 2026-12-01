@@ -1,5 +1,6 @@
 import { dbFor } from '@sim/db'
 import { organizationMemberActivityDaily, organizationSearchMcpInvocation } from '@sim/db/schema'
+import { getPostgresCancellationReason } from '@sim/utils/errors'
 import { type SQL, sql } from 'drizzle-orm'
 
 const cleanupDb = dbFor('cleanup')
@@ -21,10 +22,18 @@ async function drain(statement: SQL): Promise<{ deleted: number; finished: boole
   const deadline = Date.now() + TABLE_BUDGET_MS
   let deleted = 0
   for (let remaining = TABLE_BUDGET_MS; remaining > 0; remaining = deadline - Date.now()) {
-    const { count } = await cleanupDb.transaction(async (tx) => {
-      await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.ceil(remaining)}`))
-      return tx.execute(statement)
-    })
+    let count: number
+    try {
+      ;({ count } = await cleanupDb.transaction(async (tx) => {
+        await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.ceil(remaining)}`))
+        return tx.execute(statement)
+      }))
+    } catch (error) {
+      /** The batch rolled back; earlier batches stand, and the next run picks up the rest. */
+      if (getPostgresCancellationReason(error) === 'statement_timeout')
+        return { deleted, finished: false }
+      throw error
+    }
     deleted += count
     if (count < DELETE_BATCH) return { deleted, finished: true }
   }
