@@ -1,8 +1,8 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { copilotChats, copilotMessages } from '@sim/db/schema'
+import { copilotChats, copilotMessages, mothershipInboxTask } from '@sim/db/schema'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ListMyChatHistoryInput } from '@/lib/api/contracts/mothership-assistant-tools'
 import { classifyTimestampCursor, preciseTimestampText } from '@/lib/api/list-query'
@@ -23,9 +23,12 @@ import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 
 const DAY_MS = 86_400_000
 const MAX_WINDOW_DAYS = 92
+const DEFAULT_WINDOW_DAYS = 7
 const DEFAULT_TOP_K = 50
 const QUESTION_MAX_CHARS = 2_000
 const ANSWER_EXCERPT_MAX_CHARS = 600
+/** Answer characters read for an excerpt: enough to strip cards and citation tags from. */
+const ANSWER_READ_CHARS = 4_000
 /** Orders a message without a transcript `seq` after every numbered one, as transcripts read. */
 const LAST_SEQ = sql.raw('2147483647')
 
@@ -47,36 +50,76 @@ type ChatHistoryPage = {
   nextCursor?: string
 }
 
-/** A position in the caller's questions: the stored time at full precision and the message id. */
+type ChatHistorySort = 'newest' | 'oldest'
+
+/**
+ * Where the next page starts: the order and window of the first page (so a window that defaults
+ * to "the last 7 days" does not move between pages), then the last question's stored time at full
+ * precision and its id.
+ */
 const cursorSchema = z.tuple([
+  z.enum(['newest', 'oldest']),
+  z.iso.datetime(),
+  z.iso.datetime(),
   z.string().refine((value) => classifyTimestampCursor(value) === 'precise'),
   z.string().uuid(),
 ])
 
-function encodeCursor(createdAt: string, id: string): string {
-  return Buffer.from(JSON.stringify([createdAt, id])).toString('base64url')
+interface ChatHistoryPosition {
+  from: Date
+  to: Date
+  createdAt: string
+  id: string
 }
 
-function decodeCursor(cursor: string): [string, string] {
+function encodeCursor(sort: ChatHistorySort, position: ChatHistoryPosition): string {
+  return Buffer.from(
+    JSON.stringify([
+      sort,
+      position.from.toISOString(),
+      position.to.toISOString(),
+      position.createdAt,
+      position.id,
+    ])
+  ).toString('base64url')
+}
+
+function decodeCursor(cursor: string, sort: ChatHistorySort): ChatHistoryPosition {
   try {
     const parsed = cursorSchema.safeParse(JSON.parse(Buffer.from(cursor, 'base64url').toString()))
-    if (parsed.success) return parsed.data
+    if (parsed.success && parsed.data[0] === sort) {
+      const [, from, to, createdAt, id] = parsed.data
+      const window = { from: new Date(from), to: new Date(to) }
+      /** The cursor is not signed, so its window is held to the same bounds as a first page. */
+      if (
+        window.from < window.to &&
+        window.to.getTime() - window.from.getTime() <= MAX_WINDOW_DAYS * DAY_MS
+      )
+        return { ...window, createdAt, id }
+    }
   } catch {}
-  throw new OrchestrationError('validation', 'cursor is not a nextCursor from this tool')
+  throw new OrchestrationError(
+    'validation',
+    'cursor is not a nextCursor from this tool for the same sortBy'
+  )
 }
 
+/** The window read: the end is now at the latest, the start a week before it unless given. */
 function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } {
-  const from = new Date(input.startDate)
   const now = new Date()
+  const from = input.startDate ? new Date(input.startDate) : undefined
+  if (from && from >= now)
+    throw new OrchestrationError('validation', 'startDate is in the future; nothing was asked yet')
   /** Nothing was asked after now, so a later end only widens the read. */
   const to = input.endDate && new Date(input.endDate) < now ? new Date(input.endDate) : now
-  if (to <= from) throw new OrchestrationError('validation', 'endDate must be after startDate')
-  if (to.getTime() - from.getTime() > MAX_WINDOW_DAYS * DAY_MS)
+  const start = from ?? new Date(to.getTime() - DEFAULT_WINDOW_DAYS * DAY_MS)
+  if (to <= start) throw new OrchestrationError('validation', 'endDate must be after startDate')
+  if (to.getTime() - start.getTime() > MAX_WINDOW_DAYS * DAY_MS)
     throw new OrchestrationError(
       'validation',
       `The window is at most ${MAX_WINDOW_DAYS} days; page through a longer period in parts`
     )
-  return { from, to }
+  return { from: start, to }
 }
 
 /** Answer text as a reader sees it: no interactive cards, citation tags or runs of whitespace. */
@@ -90,11 +133,12 @@ function answerExcerpt(content: string | null): string | undefined {
 }
 
 /**
- * The caller's own questions to Sim in this organization, oldest first: Assistant and agent chats
- * in the organization (including those asked through the Slack app and Search MCP `chat`), and
- * home chats in the organization's workspaces the caller can still open. Deleted conversations and
- * messages, automated task and job turns, workflow copilot chats and benchmark runs are left out.
- * The caller is always the authenticated person; no input names anyone else.
+ * The caller's own questions to Sim in this organization, newest first unless asked otherwise:
+ * Assistant and agent chats in the organization (including those asked through the Slack app and
+ * Search MCP `chat`), and home chats in the organization's workspaces the caller can still open.
+ * Deleted conversations and messages, automated task and job turns, inbox email turns, workflow
+ * copilot chats and benchmark runs are left out. The caller is always the authenticated person;
+ * no input names anyone else.
  */
 export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
   operation: listMyChatHistoryOperation,
@@ -108,9 +152,11 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     const userId = requirePrincipalSubjectUserId(principal)
     const { organizationId } = context
     await requireOrganizationSearchAvailable(organizationId)
-    const { from, to } = resolveWindow(input)
     const topK = input.topK ?? DEFAULT_TOP_K
-    const after = input.cursor ? decodeCursor(input.cursor) : undefined
+    const sort: ChatHistorySort = input.sortBy ?? 'newest'
+    /** A continuation reads the window its cursor fixed, whatever dates come with it. */
+    const after = input.cursor ? decodeCursor(input.cursor, sort) : undefined
+    const { from, to } = after ?? resolveWindow(input)
 
     const workspaceIds = (
       await listAccessibleWorkspaceRowsForUser(userId, 'active', organizationId)
@@ -173,37 +219,53 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
     /**
-     * The first reply to this question, never one that answers a later question in the chat (a
-     * deleted question still ends its turn), in
-     * transcript order (`seq`, then time and id): a turn's question and reply can share a
-     * timestamp. The outer row is named in full: a single-table select leaves its own columns
-     * unqualified, which inside these subqueries would resolve to the inner rows.
+     * The first reply to this question in transcript order (`seq`), before the chat's next
+     * question, deleted or not; a range on the `seq` index, or for a message saved without a
+     * `seq` the transcript's `seq NULLS LAST, created_at, id` order. The outer row is named in full: a single-table select leaves its
+     * own columns unqualified, which inside these subqueries would resolve to the inner rows. Only
+     * a prefix is read, as only an excerpt is returned.
      */
     const answer = input.includeAnswers
-      ? sql<string | null>`(
-          SELECT coalesce(a.display_content, a.content)->>'content'
+      ? sql<string | null>`CASE WHEN copilot_messages.seq IS NOT NULL THEN (
+          SELECT left(coalesce(a.display_content, a.content)->>'content', ${ANSWER_READ_CHARS})
+          FROM ${copilotMessages} a
+          WHERE a.chat_id = copilot_messages.chat_id AND a.deleted_at IS NULL
+            AND a.seq > copilot_messages.seq
+            AND a.seq < coalesce((
+              SELECT min(u.seq) FROM ${copilotMessages} u
+              WHERE u.chat_id = copilot_messages.chat_id AND u.role = 'user'
+                AND u.seq > copilot_messages.seq), ${LAST_SEQ})
+            AND a.role = 'assistant'
+          ORDER BY a.seq
+          LIMIT 1)
+        ELSE (
+          SELECT left(coalesce(a.display_content, a.content)->>'content', ${ANSWER_READ_CHARS})
           FROM ${copilotMessages} a
           WHERE a.chat_id = copilot_messages.chat_id AND a.role = 'assistant'
             AND a.deleted_at IS NULL
             AND (coalesce(a.seq, ${LAST_SEQ}), a.created_at, a.id)
-              > (coalesce(copilot_messages.seq, ${LAST_SEQ}), copilot_messages.created_at, copilot_messages.id)
+              > (${LAST_SEQ}, copilot_messages.created_at, copilot_messages.id)
             AND NOT EXISTS (
               SELECT 1 FROM ${copilotMessages} u
               WHERE u.chat_id = a.chat_id AND u.role = 'user'
                 AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
-                  > (coalesce(copilot_messages.seq, ${LAST_SEQ}), copilot_messages.created_at, copilot_messages.id)
+                  > (${LAST_SEQ}, copilot_messages.created_at, copilot_messages.id)
                 AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
                   < (coalesce(a.seq, ${LAST_SEQ}), a.created_at, a.id))
           ORDER BY a.seq ASC NULLS LAST, a.created_at, a.id
-          LIMIT 1)`
+          LIMIT 1)
+        END`
       : sql<null>`NULL`
+    const newest = sort === 'newest'
 
     const rows = await db
       .select({
         id: copilotMessages.id,
         chatId: copilotMessages.chatId,
         createdAt: preciseTimestampText(copilotMessages.createdAt),
-        question: sql<string | null>`${copilotMessages.content}->>'content'`,
+        question: sql<
+          string | null
+        >`left(${copilotMessages.content}->>'content', ${QUESTION_MAX_CHARS})`,
         answer,
       })
       .from(copilotMessages)
@@ -213,14 +275,30 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           eq(copilotMessages.role, 'user'),
           isNull(copilotMessages.deletedAt),
           sql`${copilotMessages.content}->>'origin' IS NULL`,
+          /**
+           * Inbox email turns run for their sender as the workspace owner; neither they nor their
+           * forked copies (same message id and time) are the caller's own questions.
+           */
+          sql`NOT EXISTS (
+            SELECT 1 FROM ${copilotMessages} im
+            JOIN ${mothershipInboxTask} t ON t.chat_id = im.chat_id
+            WHERE im.role = 'user' AND im.deleted_at IS NULL
+              AND im.created_at = copilot_messages.created_at
+              AND im.message_id = copilot_messages.message_id)`,
           gte(copilotMessages.createdAt, from),
           lt(copilotMessages.createdAt, to),
           after
-            ? sql`(${copilotMessages.createdAt}, ${copilotMessages.id}) > (cast(${after[0]} as timestamp), ${after[1]}::uuid)`
+            ? newest
+              ? sql`(${copilotMessages.createdAt}, ${copilotMessages.id}) < (cast(${after.createdAt} as timestamp), ${after.id}::uuid)`
+              : sql`(${copilotMessages.createdAt}, ${copilotMessages.id}) > (cast(${after.createdAt} as timestamp), ${after.id}::uuid)`
             : undefined
         )
       )
-      .orderBy(copilotMessages.createdAt, copilotMessages.id)
+      .orderBy(
+        ...(newest
+          ? [desc(copilotMessages.createdAt), desc(copilotMessages.id)]
+          : [asc(copilotMessages.createdAt), asc(copilotMessages.id)])
+      )
       .limit(topK + 1)
 
     const routes = organizationRoutes(organizationId)
@@ -252,7 +330,9 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           },
         ]
       }),
-      ...(rows.length > topK && last ? { nextCursor: encodeCursor(last.createdAt, last.id) } : {}),
+      ...(rows.length > topK && last
+        ? { nextCursor: encodeCursor(sort, { from, to, createdAt: last.createdAt, id: last.id }) }
+        : {}),
     }
   },
 })

@@ -528,24 +528,29 @@ export const searchPeopleInputSchema = z
   )
 
 /**
- * The caller's own questions to Sim over a window, oldest first. The 92-day window and the page
- * bounds are literals so the worker's generated copy stays standalone.
+ * The caller's own questions to Sim over a window, newest first by default. The 92-day window
+ * and the page bounds are literals so the worker's generated copy stays standalone.
  */
 export const listMyChatHistoryInputSchema = z
   .object({
     startDate: z
       .string()
       .datetime({ offset: true })
+      .optional()
       .describe(
-        'Inclusive lower bound on when you asked, as an ISO datetime with your timezone offset. For whole days, use local midnight on the first day.'
+        'Inclusive start of the window, an ISO datetime with your timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.'
       ),
     endDate: z
       .string()
       .datetime({ offset: true })
       .optional()
       .describe(
-        'Exclusive upper bound, at most 92 days after startDate; defaults to now. For whole days, use local midnight after the final day.'
+        'Exclusive end of the window, an ISO datetime with your timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.'
       ),
+    sortBy: z
+      .enum(['newest', 'oldest'])
+      .optional()
+      .describe('newest (the default) or oldest first.'),
     topK: z
       .number()
       .int()
@@ -558,7 +563,7 @@ export const listMyChatHistoryInputSchema = z
       .min(1)
       .max(1024)
       .optional()
-      .describe('nextCursor from the previous page of the same window.'),
+      .describe('nextCursor from the previous page of the same window and order.'),
     includeAnswers: z
       .boolean()
       .optional()
@@ -643,7 +648,7 @@ export const assistantToolContracts = [
     id: 'list_my_chat_history',
     route: 'sim',
     description:
-      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, oldest first, each with a link to its conversation. Covers only your own conversations that still exist.',
+      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, newest first, each with a link to its conversation. Covers only your own conversations that still exist.',
     inputSchema: listMyChatHistoryInputSchema,
   },
   {

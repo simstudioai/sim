@@ -6,6 +6,7 @@ import {
 import { mcpJsonRpcMessageSchema } from '@/lib/api/contracts/mcp'
 import {
   listMyActivityInputFieldsSchema,
+  listMyChatHistoryInputSchema,
   readDocumentInputSchema,
   refineActivityWindow,
   refineSearchWorkspaceInput,
@@ -74,6 +75,12 @@ export const listMyActivityMcpSchema = listMyActivityInputFieldsSchema
   })
   .strict()
   .superRefine(refineActivityWindow)
+
+/** list_my_chat_history as the Search MCP presents it: a date without an offset reads as UTC. */
+export const listMyChatHistoryMcpSchema = listMyChatHistoryInputSchema.extend({
+  startDate: mcpDateFilter(listMyChatHistoryInputSchema.shape.startDate),
+  endDate: mcpDateFilter(listMyChatHistoryInputSchema.shape.endDate),
+})
 
 /**
  * Previews a search returns when the caller sets no topK. A query across every source shares one

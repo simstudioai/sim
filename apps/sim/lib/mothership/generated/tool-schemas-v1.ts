@@ -7914,20 +7914,25 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
       type: 'object',
       properties: {
         startDate: {
+          description:
+            'Inclusive start of the window, an ISO datetime with your timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
           type: 'string',
           format: 'date-time',
           pattern:
             '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
-          description:
-            'Inclusive lower bound on when you asked, as an ISO datetime with your timezone offset. For whole days, use local midnight on the first day.',
         },
         endDate: {
           description:
-            'Exclusive upper bound, at most 92 days after startDate; defaults to now. For whole days, use local midnight after the final day.',
+            'Exclusive end of the window, an ISO datetime with your timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
           type: 'string',
           format: 'date-time',
           pattern:
             '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        sortBy: {
+          description: 'newest (the default) or oldest first.',
+          type: 'string',
+          enum: ['newest', 'oldest'],
         },
         topK: {
           description: 'Questions per page, 50 by default.',
@@ -7936,7 +7941,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           maximum: 100,
         },
         cursor: {
-          description: 'nextCursor from the previous page of the same window.',
+          description: 'nextCursor from the previous page of the same window and order.',
           type: 'string',
           minLength: 1,
           maxLength: 1024,
@@ -7947,7 +7952,6 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           type: 'boolean',
         },
       },
-      required: ['startDate'],
       additionalProperties: false,
     },
     resultSchema: undefined,

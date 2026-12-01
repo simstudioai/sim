@@ -98,9 +98,8 @@ export const OrganizationBlock: BlockConfig = {
       id: 'historyStartDate',
       title: 'Start Date',
       type: 'short-input',
-      placeholder: '2026-01-01T00:00:00-08:00 (inclusive)',
+      placeholder: '7 days before End Date, or an inclusive ISO datetime',
       condition: { field: 'operation', value: 'list_my_chat_history' },
-      required: { field: 'operation', value: 'list_my_chat_history' },
     },
     {
       id: 'historyEndDate',
@@ -114,6 +113,18 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Cursor',
       type: 'short-input',
       placeholder: 'nextCursor from the previous page',
+      condition: { field: 'operation', value: 'list_my_chat_history' },
+      mode: 'advanced',
+    },
+    {
+      id: 'historySortBy',
+      title: 'Order',
+      type: 'dropdown',
+      options: [
+        { label: 'Newest first', id: 'newest' },
+        { label: 'Oldest first', id: 'oldest' },
+      ],
+      value: () => 'newest',
       condition: { field: 'operation', value: 'list_my_chat_history' },
       mode: 'advanced',
     },
@@ -302,6 +313,7 @@ export const OrganizationBlock: BlockConfig = {
                 startDate: blockFieldOrToolArg(context, params.historyStartDate, params.startDate),
                 endDate: blockFieldOrToolArg(context, params.historyEndDate, params.endDate),
                 cursor: blockFieldOrToolArg(context, params.historyCursor, params.cursor),
+                sortBy: blockFieldOrToolArg(context, params.historySortBy, params.sortBy),
               }
             : {}),
           ...(operation === 'search'
@@ -353,6 +365,7 @@ export const OrganizationBlock: BlockConfig = {
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search or activity listing' },
     historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
+    historySortBy: { type: 'string', description: 'Chat history: newest or oldest first' },
     historyStartDate: {
       type: 'string',
       description: 'Chat history: inclusive start (ISO datetime)',
@@ -383,7 +396,7 @@ export const OrganizationBlock: BlockConfig = {
     },
     questions: {
       type: 'array',
-      description: 'List My Chat History: the person’s own questions, oldest first',
+      description: 'List My Chat History: the person’s own questions, newest first by default',
     },
     note: { type: 'string', description: 'Search People: guidance when no one matches' },
     window: { type: 'json', description: 'List My Activity: the window read' },

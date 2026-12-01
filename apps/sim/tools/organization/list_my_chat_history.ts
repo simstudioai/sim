@@ -13,23 +13,29 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
   id: 'organization_list_my_chat_history',
   name: 'Organization List My Chat History',
   description:
-    'List the questions the person running the workflow asked Sim between startDate (inclusive) and endDate (exclusive, at most 92 days later), oldest first: the Assistant, agent chats, the Slack app and Search MCP chat. Each carries its time, a link to the conversation and, with includeAnswers, the start of the answer. Only the person’s own conversations that still exist are listed. Follow nextCursor for the next page.',
+    'List the questions the person running the workflow asked Sim between startDate (inclusive, 7 days before endDate by default) and endDate (exclusive, now by default; at most 92 days apart), newest first unless sortBy is oldest: the Assistant, agent chats, the Slack app and Search MCP chat. Each carries its time, a link to the conversation and, with includeAnswers, the start of the answer. Only the person’s own conversations that still exist are listed. Follow nextCursor for the next page.',
   version: '1.0.0',
   effect: 'read',
 
   params: {
     startDate: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
       description:
-        'Inclusive lower bound on when the question was asked, as an ISO datetime with a timezone offset.',
+        'Inclusive start of the window, an ISO datetime with a timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
     },
     endDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Exclusive upper bound, at most 92 days after startDate; defaults to now.',
+      description: 'Exclusive end of the window, an ISO datetime; defaults to now.',
+    },
+    sortBy: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'newest (the default) or oldest first.',
     },
     topK: {
       type: 'number',
@@ -41,7 +47,7 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'nextCursor from the previous page of the same window.',
+      description: 'nextCursor from the previous page of the same window and order.',
     },
     includeAnswers: {
       type: 'boolean',
@@ -59,6 +65,7 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
         endDate: params.endDate,
         topK: params.topK,
         cursor: params.cursor,
+        sortBy: params.sortBy,
         includeAnswers: params.includeAnswers,
       }),
   },
@@ -69,7 +76,7 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
     questions: {
       type: 'array',
       description:
-        'The questions, oldest first: timestamp, question, chatId, conversationUrl, surface, answerExcerpt',
+        'The questions, newest first by default: timestamp, question, chatId, conversationUrl, surface, answerExcerpt',
     },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same window' },
   },
