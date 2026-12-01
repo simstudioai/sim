@@ -202,7 +202,10 @@ export function readDeclaration(
       diagnostic('E_DECL_HEADER', `The first line must be \`// @sim-sdk ${SDK_MAJOR}\`.`, {
         ...at(0, Math.max(1, header.headerEnd)),
         ...(header.sdkMajor !== null && {
-          hint: `This file targets SDK ${header.sdkMajor}. Print the directory again with sim workspaces source get into a new directory, or with --force here, and redo your edits there; do not change headers by hand.`,
+          hint:
+            header.sdkMajor < SDK_MAJOR
+              ? `This file targets SDK ${header.sdkMajor}. Print the directory again with sim workspaces source get into a new directory, or with --force here, and redo your edits there; do not change headers by hand.`
+              : `This file targets SDK ${header.sdkMajor}, newer than SDK ${SDK_MAJOR}. Update the CLI with sim update, or update Sim.`,
         }),
       })
     )

@@ -103,6 +103,14 @@ describe('readDeclaration on hostile input', () => {
     expect(finding?.hint).toContain('sim workspaces source get')
   })
 
+  it('refuses a newer header with an upgrade hint, since a get cannot print a newer SDK', () => {
+    const text = `// @sim-sdk ${SDK_MAJOR + 1}\nexport default defineTable({})\n`
+    const [finding] = readDeclaration('tables/leads.ts', text, OPTIONS).diagnostics
+    expect(finding?.code).toBe('E_DECL_HEADER')
+    expect(finding?.hint).toContain('sim update')
+    expect(finding?.hint).not.toContain('source get')
+  })
+
   it('refuses a key declared twice, at the second one', () => {
     const result = read("export default defineTable({\n  name: 'a',\n  name: 'b',\n})\n")
     expect(result.diagnostics).toMatchObject([{ code: 'E_DECL_DUPLICATE_KEY', span: { line: 6 } }])
