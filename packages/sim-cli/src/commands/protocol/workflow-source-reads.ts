@@ -64,9 +64,15 @@ export function attachWorkflowSourceReads(source: Command): void {
   const connectCatalog = callsOperations(catalog, ['getSourceCatalog', 'listWorkflows'])
   catalog.action(async (_options: unknown, command: Command): Promise<void> => {
     const dir = await actInDirectory(command)
-    const workflow: unknown = command.getOptionValue('workflowId')
+    // `--workflow` is a hidden spelling of `--workflow-id`; both together are refused downstream.
+    const typed =
+      command.getOptionValue('workflowId') === undefined &&
+      command.getOptionValue('workflow') !== undefined
+        ? 'workflow'
+        : 'workflowId'
+    const workflow: unknown = command.getOptionValue(typed)
     if (typeof workflow === 'string') {
-      command.setOptionValue('workflowId', await resolveWorkflow(connectCatalog().client, workflow))
+      command.setOptionValue(typed, await resolveWorkflow(connectCatalog().client, workflow))
     } else {
       const held = await heldWorkflowId(dir)
       if (held !== null) command.setOptionValue('workflowId', held)

@@ -131,6 +131,104 @@ describe('id lists answer to the request field name behind a shortened flag', ()
   })
 })
 
+/**
+ * Most commands name a workflow `--workflow`; a few derive `--workflow-id` from the request field.
+ * An agent that learned one spelling on a sibling types it here, so each command that takes one
+ * workflow filter answers to both, without listing the other spelling in its help.
+ */
+describe('a workflow filter answers to --workflow and --workflow-id alike', () => {
+  const WORKFLOW_ID = '3a9e21d8-5f47-4c0b-b2ea-91d7c6034ef8'
+
+  /** The query parameter each request of one invocation sent. */
+  async function sentQuery(argv: string[], parameter: string) {
+    const urls: string[] = []
+    const result = await runEmbeddedCli(argv, {
+      ...identity,
+      transport: async (url) => {
+        urls.push(String(url))
+        return Response.json({ data: [], nextCursor: null })
+      },
+    })
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    return urls.map((url) => new URL(url).searchParams.get(parameter))
+  }
+
+  it('sends logs list and logs stats --workflow-id as --workflow', async () => {
+    expect(await sentQuery(['logs', 'list', '--workflow-id', 'wf_a'], 'workflowIds')).toEqual([
+      'wf_a',
+    ])
+    expect(await sentQuery(['logs', 'stats', '--workflow-id', 'wf_a'], 'workflowIds')).toEqual([
+      'wf_a',
+    ])
+  })
+
+  it('sends chat-deployments list --workflow as --workflow-id', async () => {
+    expect(
+      await sentQuery(['chat-deployments', 'list', '--workflow', WORKFLOW_ID], 'workflowId')
+    ).toEqual([WORKFLOW_ID])
+  })
+
+  it('resolves a workflow name given to workflows source catalog --workflow, as --workflow-id does', async () => {
+    const urls: URL[] = []
+    const result = await runEmbeddedCli(
+      ['workflows', 'source', 'catalog', '--workflow', 'Nightly sync'],
+      {
+        ...identity,
+        transport: async (url) => {
+          const sent = new URL(String(url))
+          urls.push(sent)
+          return sent.pathname === '/api/v2/workflows'
+            ? Response.json({ data: [{ id: WORKFLOW_ID, name: 'Nightly sync' }], nextCursor: null })
+            : Response.json({ data: {} })
+        },
+      }
+    )
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(urls.at(-1)?.searchParams.get('workflowId')).toBe(WORKFLOW_ID)
+  })
+
+  it('refuses both spellings at once, before any request', async () => {
+    const result = await run([
+      'chat-deployments',
+      'list',
+      '--workflow',
+      WORKFLOW_ID,
+      '--workflow-id',
+      WORKFLOW_ID,
+    ])
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(
+      '--workflow is another spelling of --workflow-id; pass one, not both'
+    )
+    expect(result.bodies).toEqual([])
+  })
+
+  it('names the spelling a run command does not take, which its missing --workflow hides', async () => {
+    const result = await runEmbeddedCli(
+      ['workflows', 'runs', 'get', 'run_a', '--workflow-id', WORKFLOW_ID],
+      identity
+    )
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain('--workflow-id is not an option of sim workflows runs get.')
+    expect(result.stderr).toContain(
+      'Example: sim workflows runs get <runId> --workflow <workflowId>'
+    )
+  })
+
+  it('keeps the other spelling out of help', async () => {
+    const [logs, catalog] = await Promise.all([
+      runEmbeddedCli(['logs', 'list', '--help'], identity),
+      runEmbeddedCli(['workflows', 'source', 'catalog', '--help'], identity),
+    ])
+    expect(logs.stdout).toContain('--workflow <value...>')
+    expect(logs.stdout).not.toContain('--workflow-id')
+    expect(catalog.stdout).toContain('--workflow-id <value>')
+    expect(catalog.stdout).not.toMatch(/--workflow </)
+  })
+})
+
 describe('every id list reads repeated, comma-joined and JSON-array values alike', () => {
   async function sentRowIds(listArgs: string[]) {
     const result = await run(['tables', 'rows', 'batch-delete', 'tbl_a', ...listArgs, '--yes'])

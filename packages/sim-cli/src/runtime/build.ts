@@ -289,7 +289,10 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
  *
  * - A missing positional or required flag gets the full command line, and a
  *   value typed as a positional where the flag was wanted is named against
- *   that flag when nothing else could have put it there.
+ *   that flag when nothing else could have put it there. Commander checks
+ *   required flags before unknown ones, so an unknown flag typed in place of
+ *   the required one (`runs get <id> --workflow-id`) is named here, or the
+ *   caller never learns it was the problem.
  * - Too many positionals get the same command line and the flag list; an option that took
  *   another flag as its value is named, and a JSON operand is moved to the JSON flag it belongs to.
  * - An unknown option gets the command's own flags, and the sibling commands
@@ -305,11 +308,14 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
       return [`Example: ${usageExample(command)}`]
     case 'commander.missingMandatoryOptionValue': {
       const misplaced = misplacedFlagValue(command)
+      const unknown = unknownOptionToken(command)
       const moved = misplaced
         ? [
             `"${misplaced.value}" was passed as a positional; pass it as ${misplaced.option.long ?? misplaced.option.short} "${misplaced.value}".`,
           ]
-        : []
+        : unknown
+          ? [`${unknown.split('=', 1)[0]} is not an option of ${commandPath(command)}.`]
+          : []
       return [...moved, `Example: ${usageExample(command)}`]
     }
     case 'commander.excessArguments': {

@@ -89,6 +89,8 @@ const ERASE_LINE = `${String.fromCharCode(27)}[K`
 
 interface FollowOptions {
   workflow?: string[]
+  /** Hidden: the spelling `logs list` and `workflows source catalog` also answer to. */
+  workflowId?: string[]
   folder?: string[]
   trigger?: string[]
   level?: string
@@ -501,6 +503,7 @@ export function attachLogsFollow(logs: Command): void {
       collectRepeated,
       []
     )
+    .addOption(new Option('--workflow-id <id>').hideHelp().argParser(collectRepeated).default([]))
     .option(
       '--folder <path>',
       'Only follow runs of workflows in this folder (repeatable)',
@@ -545,10 +548,12 @@ Examples:
       const lines = nonNegativeInteger(options.lines, '--lines')
       const delay = intervalMs(options.interval)
 
+      const workflows = [...(options.workflow ?? []), ...(options.workflowId ?? [])]
+
       const { client, profile } = connectFollow()
       const query = {
         workspaceId: client.requireWorkspace(),
-        workflowIds: options.workflow?.length ? options.workflow.join(',') : undefined,
+        workflowIds: workflows.length ? workflows.join(',') : undefined,
         // Encoded exactly as the contract-driven `--folder` encodes it, so a
         // path that works on `logs list` works here; encoding first is also what
         // keeps the comma-joined form unambiguous.

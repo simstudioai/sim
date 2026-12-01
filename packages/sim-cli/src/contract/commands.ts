@@ -194,10 +194,12 @@ const TARGET_FOLDER_PATH_FLAG = {
  * that the route splits on commas. They live on one constant because a flag
  * that means `--workflow` on one log command and `--workflow-ids` on the next
  * is the exact divergence `spells one concept with one flag name` exists to
- * catch, and nothing about that failure would point back here.
+ * catch, and nothing about that failure would point back here. `--workflow-id`
+ * is the spelling commands deriving it from a `workflowId` field take
+ * (`workflows source catalog`), so callers who learned it there type it here.
  */
 const LOG_LIST_FILTER_FLAGS = {
-  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids'] },
+  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids', 'workflow-id'] },
   folderPaths: FOLDER_PATHS_FLAG,
   triggers: { name: 'trigger', list: true },
 } as const
@@ -631,6 +633,10 @@ export const CLI_CONTRACT: CliContract = {
     command: 'meta status',
     describe: 'Show API availability and the calling credential’s type and expiry',
   },
+  // `--workflow` is how the other workflow filters (`logs list`, `workflows runs`) are spelled.
+  listChatDeployments: {
+    flags: { workflowId: { hiddenAliases: ['workflow'] } },
+  },
   getWorkflowChatDeployment: {
     command: 'workflows chat status',
     describe: 'Show a workflow’s chat deployment',
@@ -739,6 +745,7 @@ export const CLI_CONTRACT: CliContract = {
       workflowId: {
         describe:
           'Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`',
+        hiddenAliases: ['workflow'],
       },
     },
   },
