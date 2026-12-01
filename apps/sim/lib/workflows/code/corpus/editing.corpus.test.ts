@@ -30,9 +30,10 @@ import {
   executableView,
   setOwn,
 } from '@sim/workflow-code'
+import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { DEFAULT_CORPUS_SEED } from '@/lib/workflows/code/corpus'
+import { DEFAULT_CORPUS_SEED, generateReapplyCorpus } from '@/lib/workflows/code/corpus'
 import {
   applyCanvasOp,
   CANVAS_OP_KINDS,
@@ -965,5 +966,27 @@ describe('renaming a block in source keeps the stored block it continues', () =>
     const got = getSource(state, catalog)
     expect(Object.keys(got.lockless.workflow.blocks)).toContain(key)
     expect(codeEditFailure(state, got, renameEdit(got, key, 'Renamed In Source'))).toBeNull()
+  })
+})
+
+describe('a webhook token creation minted', () => {
+  it('is cleared by an explicit null in source instead of coming back from the stored block', () => {
+    const [webhookCase] = generateReapplyCorpus()
+    if (!webhookCase) throw new Error('the registry has no generic_webhook block')
+    const state = structuredClone(webhookCase.state)
+    const [webhook] = Object.values(state.blocks)
+    const token = webhook?.subBlocks.token
+    if (!webhook || !token) throw new Error('the webhook fixture has no token subBlock')
+    token.value = 'minted-token-value'
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain('token: stored()')
+    const applied = applySource(
+      state,
+      got,
+      { ...got.files, [SOURCE_ENTRY_FILE]: entry.replace('token: stored()', 'token: null') },
+      catalog
+    )
+    expect(applied.materialized?.state.blocks[webhook.id]?.subBlocks.token?.value).toBeNull()
   })
 })

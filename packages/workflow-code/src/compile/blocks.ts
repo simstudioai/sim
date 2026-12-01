@@ -27,7 +27,7 @@ import {
 } from '../canonicalize/subflows'
 import { REFERENCE_CANDIDATE } from '../canonicalize/values'
 import { canonicalActivityInputs, isInactive, withStoredValue } from '../catalog/activity'
-import { editorDefaults } from '../catalog/defaults'
+import { editorDefaults, mintsFreshValue } from '../catalog/defaults'
 import {
   builderPins,
   buildFieldIndex,
@@ -907,8 +907,13 @@ function compileField(
   const compiled = compileValue(ctx, property.value, site)
   if (!compiled) return
   if (compiled.kind === 'absent' || compiled.kind === 'todo') {
-    for (const member of field.kind === 'pair' ? field.members : [field.sub])
+    for (const member of field.kind === 'pair' ? field.members : [field.sub]) {
       state.unset.add(member.id)
+      // Leaving out a field creation mints keeps the stored value; a written `null` clears it.
+      if (compiled.kind === 'absent' && mintsFreshValue(member)) {
+        setOwn(params, member.id, { kind: 'value', value: null })
+      }
+    }
     if (compiled.kind === 'todo') state.todos.set(field.name, property)
     return
   }
