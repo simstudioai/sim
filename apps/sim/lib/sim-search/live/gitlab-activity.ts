@@ -19,6 +19,7 @@ const GITLAB_ACTIVITY_PROJECT_LOOKUPS = 5
 const GITLAB_ACTIONS: Record<string, NativeActivityEvent['action']> = {
   opened: 'created',
   created: 'created',
+  pushed: 'committed',
   'pushed to': 'committed',
   'pushed new': 'committed',
   closed: 'edited',
@@ -72,7 +73,11 @@ function activityEvent(row: Record<string, unknown>): NativeActivityEvent | null
     if (noteable !== 'Issue' && noteable !== 'MergeRequest') return null
     kind = noteable === 'Issue' ? 'issues' : 'merge_requests'
     id = string(note.noteable_iid)
-    content = string(note.body)
+    /**
+     * A diff comment's file may sit outside a source's code scope, which a read of the merge
+     * request hides; activity names the comment without its text.
+     */
+    if (target !== 'DiffNote') content = string(note.body)
   } else if (push.commit_to && push.ref_type === 'branch') {
     kind = 'commits'
     id = string(push.commit_to)
@@ -164,16 +169,22 @@ export async function gitLabActivity(
 }
 
 /**
- * The connected member's own GitLab activity, from their token's events. Each event's project is
- * looked up once for its link, at most {@link GITLAB_ACTIVITY_PROJECT_LOOKUPS} projects a call.
+ * The connected member's own GitLab activity, from their user's events: the token owner's own
+ * listing (`/events`) leaves out merge requests. Each event's project is looked up once for its
+ * link, at most {@link GITLAB_ACTIVITY_PROJECT_LOOKUPS} projects a call.
  */
-export function gitLabMemberActivity(
+export async function gitLabMemberActivity(
   client: NativeClient,
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
+  const user = string(
+    object(await client.json('/api/v4/user', { memo: true, signal: input.signal })).id
+  )
+  if (!/^\d+$/.test(user))
+    throw new NativeSearchError('unavailable', 'GitLab did not identify the connected user.')
   const lookups = new Map<string, Promise<string | undefined>>()
   return gitLabActivity(client, input, {
-    path: '/api/v4/events',
+    path: `/api/v4/users/${user}/events`,
     async projectUrl(projectId) {
       if (!/^\d+$/.test(projectId)) return undefined
       let lookup = lookups.get(projectId)

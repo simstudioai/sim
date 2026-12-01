@@ -639,14 +639,15 @@ describe('GitLab activity', () => {
   /** Answers the member's events a page at a time and each project's lookup. */
   const gitlab = (pages: Record<string, unknown>[][], projects: number[] = [42]) =>
     client((path, options) => {
-      if (path === '/api/v4/events') return pages[Number(options?.query?.page) - 1] ?? []
+      if (path === '/api/v4/user') return { id: 7 }
+      if (path === '/api/v4/users/7/events') return pages[Number(options?.query?.page) - 1] ?? []
       const project = /^\/api\/v4\/projects\/(\d+)$/.exec(path)?.[1]
       if (project && projects.includes(Number(project)))
         return { web_url: `https://git.example.com/team/p${project}` }
       return undefined
     })
 
-  it('reports what the member opened, commented on, approved and pushed, leaving out internal notes', async () => {
+  it('reports what the member opened, commented on, approved and pushed, leaving out internal notes and diff comment text', async () => {
     const api = gitlab([
       [
         event(5, '2026-11-07T10:00:00Z', 42, {
@@ -658,7 +659,8 @@ describe('GitLab activity', () => {
         event(4, '2026-11-06T10:00:00Z', 42, {
           action_name: 'commented on',
           target_type: 'DiffNote',
-          note: { body: 'Nit', noteable_type: 'MergeRequest', noteable_iid: 3 },
+          target_title: 'Retry uploads',
+          note: { body: 'Rename this file', noteable_type: 'MergeRequest', noteable_iid: 3 },
         }),
         event(3, '2026-11-05T10:00:00Z', 42, {
           action_name: 'commented on',
@@ -671,7 +673,7 @@ describe('GitLab activity', () => {
           target_iid: 3,
         }),
         event(1, '2026-11-03T10:00:00Z', 42, {
-          action_name: 'pushed to',
+          action_name: 'pushed',
           push_data: { ref_type: 'branch', commit_to: 'a'.repeat(40), commit_title: 'Fix' },
         }),
       ],
@@ -695,6 +697,7 @@ describe('GitLab activity', () => {
         `https://git.example.com/team/p42/-/commit/${'a'.repeat(40)}`,
       ],
     ])
+    expect(stream?.events[1]?.document.content).not.toContain('Rename this file')
     expect(stream?.more).toBe(false)
   })
 
