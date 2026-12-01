@@ -266,7 +266,8 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     const readable = (account: LiveAccount) =>
       supportsActivity(account.provider) &&
       account.type !== 'managed_mcp' &&
-      account.type !== 'admin_source'
+      /** GitLab's administrator sources read the viewer's own events, verified per project. */
+      (account.type !== 'admin_source' || account.provider === 'gitlab')
     const eligible = accounts.filter(readable)
     const selected = cursor
       ? eligible.filter((account) => cursor.accounts[account.id])

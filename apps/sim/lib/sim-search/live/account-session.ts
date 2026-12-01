@@ -276,13 +276,12 @@ export async function openLiveAccountSession(
       return connectionBinding ? { ...page, documents: page.documents.map(bind) } : page
     },
     async activity(request) {
-      if (admin || !client)
+      if (!client)
         throw new NativeSearchError('unavailable', 'This source does not report activity.')
-      const page = await activityNativeProvider(provider, client, {
-        ...request,
-        policy: boundary.policy,
-        signal: request.signal ?? signal,
-      })
+      const scoped = { ...request, policy: boundary.policy, signal: request.signal ?? signal }
+      const page = admin
+        ? await admin.activity(scoped)
+        : await activityNativeProvider(provider, client, scoped)
       if (!connectionBinding) return page
       return {
         ...page,

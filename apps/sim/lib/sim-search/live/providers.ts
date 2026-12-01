@@ -9,6 +9,7 @@ import { readCoda, searchCoda } from '@/lib/sim-search/live/coda'
 import { readFlow, searchFlow } from '@/lib/sim-search/live/flow'
 import { githubActivity, readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { readGitLab, searchGitLab } from '@/lib/sim-search/live/gitlab'
+import { gitLabMemberActivity } from '@/lib/sim-search/live/gitlab-activity'
 import {
   calendarActivity,
   driveActivity,
@@ -305,6 +306,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'expecting date filters or sorting on code or wiki results, oldest-first commits, and relying on advanced-search operators (quotes, |, -) on instances that may only have basic search. Commit search across a group needs advanced search; set project to search the commits of one project. Read a merge request for its discussion and diff, and a commit for its diff.',
     },
     search: (client, input) => searchGitLab(client, input),
+    activity: gitLabMemberActivity,
     read: (client, reference) =>
       readGitLab(client, reference.id, reference.container, reference.kind, reference.revision),
   },
