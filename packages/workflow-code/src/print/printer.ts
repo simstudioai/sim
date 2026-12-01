@@ -16,15 +16,17 @@ import { SUBFLOW_DATA_KEYS, SUPERSEDED_CONTAINER_PARAMS } from '../canonicalize/
 import { builderPins } from '../catalog/surface'
 import { catalogBlock } from '../catalog/view'
 import type { PrintDiagnosticCode } from '../diagnostics/codes'
+import { diagnostic } from '../diagnostics/factory'
 import type { Diagnostic } from '../diagnostics/frame'
 import { branchesAtTopLevel, printsAsElseTrue } from '../forms/condition'
 import { readResponseForm } from '../forms/response'
 import { printedConfig } from '../forms/subflow'
 import { SOURCE_ENTRY_FILE } from '../limits'
 import { isJson, type SourceHintBlock, type SourceHints } from '../lock'
-import type { AnchorKey, BlockKey, CanonicalBlock, Json } from '../model'
+import type { AnchorKey, BlockKey, CanonicalBlock, CanonicalVariable, Json } from '../model'
 import { getOwn, pushTo, setOwn } from '../records'
 import { type BlockMetaKey, GENERIC_BUILDER, SDK_MODULE, type TemplateTag } from '../sdk'
+import { holdsDetectedSecret, variableSecretFinding } from '../secrets'
 import { type AttachedComments, anchors, withComments } from './comments'
 import type { PrintContext } from './context'
 import { createPrintContext, type PrintInput } from './context'
@@ -311,6 +313,17 @@ function scopeStatements(ctx: PrintContext, scope: BlockKey | null): StatementLi
   return { docs, depth }
 }
 
+/**
+ * A variable's value, or `stored()` with `W_LITERAL_SECRET` when it holds a detected credential,
+ * so `source get` never writes the key into a file; compile reads it back from the stored variable.
+ */
+function printVariableValue(ctx: PrintContext, variable: CanonicalVariable): Expr {
+  if (!holdsDetectedSecret(variable.value)) return ctx.values.json(variable.value)
+  const { message, hint } = variableSecretFinding(variable.key)
+  ctx.diagnostics.push(diagnostic('W_LITERAL_SECRET', message, { hint }))
+  return ctx.values.call('stored', [])
+}
+
 function printSource(ctx: PrintContext): PrintResult {
   orderDeclarations(ctx)
   const body = scopeStatements(ctx, null)
@@ -331,7 +344,7 @@ function printSource(ctx: PrintContext): PrintResult {
             fields.push({ key: 'name', value: ctx.values.string(variable.name) })
           }
           fields.push({ key: 'type', value: ctx.values.string(variable.type) })
-          fields.push({ key: 'value', value: ctx.values.json(variable.value) })
+          fields.push({ key: 'value', value: printVariableValue(ctx, variable) })
           const attached = ctx.comments.take(anchors.variable(variable.key))
           return { key: printKey(variable.key), value: objectExpr(fields), ...attached }
         })

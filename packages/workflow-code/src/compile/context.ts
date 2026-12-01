@@ -282,6 +282,13 @@ export function lookup(scope: Scope, name: string): Binding | null {
   return null
 }
 
+/** Whether `node` is the SDK's `stored()` as `scope` binds it, called with no arguments. */
+export function isStoredCall(scope: Scope, node: Node): boolean {
+  if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return false
+  const binding = lookup(scope, node.callee.name)
+  return binding?.kind === 'sdk' && binding.name === 'stored' && node.arguments.length === 0
+}
+
 /** Every identifier visible from `scope`, innermost first, for did-you-mean. */
 function visibleNames(scope: Scope): string[] {
   const names: string[] = []

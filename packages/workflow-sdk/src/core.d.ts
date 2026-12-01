@@ -148,8 +148,9 @@ export declare function todo(): never
 
 /**
  * Keeps the value the stored workflow holds for this param, without showing it: the printer writes
- * it for a secret pasted into a password field. Valid only on a param of a block the stored
- * workflow already has (same name and type) and holds a value for; anything else is
+ * it for a secret pasted into a password field or a value that looks like a credential. Valid only
+ * on a param of a block the stored workflow already has (same name and type) and holds a value
+ * for, or as the `value` of a variable the stored workflow declares; anything else is
  * `E_STORED_VALUE_MISSING`.
  */
 export declare function stored(): never

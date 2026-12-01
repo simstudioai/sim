@@ -426,7 +426,7 @@ as written (`table_v2`'s filter builder).
 
 ## Secrets
 
-A secret is never printed. `secrets.ts` holds the one predicate print and compile share
+A detected secret is never printed. `secrets.ts` holds the one predicate print and compile share
 (`holdsSecret`): literal text in a `password` subBlock, or in any other field a high-confidence
 credential (`holdsDetectedSecret`): a known token format (`sk-…`, `ghp_…`, `xoxb-…`, `AKIA…`, a
 JWT, a private key, `Bearer <token>`), a credential header row (`Authorization`, `X-Api-Key`), a
@@ -437,7 +437,9 @@ credential-named property, code assignment or URL query parameter (`api_key`, `c
 
 Such a param (block params, agent tool params and MCP tool arguments alike) prints as `stored()`,
 meaning "keep the stored value", with `W_LITERAL_SECRET`; compile warns the same way where source
-writes one literally. A custom tool snapshot's code has no `stored()` form, so a credential there
+writes one literally. A workflow variable value holding a detected credential does the same, its
+`stored()` resolved by variable key. A value creation mints (`mintsFreshValue`, a webhook token)
+prints as `stored()` without the warning: Sim wrote it, not the source. A custom tool snapshot's code has no `stored()` form, so a credential there
 only warns. Compile resolves `stored()` to the value `CompileInput.stored` (the stored workflow,
 canonicalized under the submitted lock) holds for the same block key, type and param, a pair's
 members and mode included, so a get followed by an unchanged apply keeps the value. A new block,

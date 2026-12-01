@@ -90,7 +90,7 @@ How to read it:
 - Each `const` is a block. `agent`, `condition`, `table.insertRow`, and `slack.sendMessage` are the blocks you know from the workflow builder, with the same settings.
 - `classify.category` is a typed reference to another block's output, the same as `<classify.category>` in the builder. `t` writes text with references in it; `js` writes code.
 - `table('tickets')` and `credential('support-slack')` name workspace resources by a stable key. Renaming the table in Sim keeps the key.
-- `env.TICKETS_WEBHOOK_TOKEN` reads an environment variable. Secret values are never printed: a key pasted into a password field prints as `stored()`, which keeps the saved value.
+- `env.TICKETS_WEBHOOK_TOKEN` reads an environment variable. A key pasted into a password field, or a value that looks like a credential, prints as `stored()`, which keeps the saved value.
 - `.to()` connects blocks, `byCategory.billing` is one branch of the condition, and `.onError()` follows the error path. `notify` has three incoming edges and runs once, after the branch that was taken.
 - A webhook answers its caller as soon as the request is accepted and runs the workflow in the background, so the caller never sees a `response` block's output. `responseMode: 'custom'` sets that fixed answer (here `202` with `{ "ok": true }`; without it, `200` with `{ "message": "Webhook processed" }`). To answer with values the run computes, start the workflow with `trigger.start` and call it through the API; a `response` block then sets what the caller receives.
 
@@ -110,7 +110,7 @@ export default workflow('Name', { description: '…', variables: { /* … */ } }
 - Line 1 is `// @sim-sdk N`. Without it the file is refused with `E_SDK_HEADER`; a number other than the one the server reads is `E_SDK_MAJOR`.
 - Imports are named imports from `'@sim/workflow-sdk'` only. Aliases are allowed.
 - The file has exactly one `export default workflow(name, options?, body)` (`E_WORKFLOW_EXPORT`). `options` is `{ description?, variables? }`. `body` is `() => { … }` or `({ vars }) => { … }`.
-- Variables are `variables: { <key>: { name?, type, value } }`. `type` is `string`, `number`, `boolean`, `object`, `array` or `plain`, and both `type` and `value` are required; `value` is plain JSON. The key is the variable's key: lowercased, with spaces and dots removed. `name` is written only when it differs, and must normalize to the key (`E_VARIABLE_NAME_MISMATCH`). Read one as `vars.<key>`.
+- Variables are `variables: { <key>: { name?, type, value } }`. `type` is `string`, `number`, `boolean`, `object`, `array` or `plain`, and both `type` and `value` are required; `value` is plain JSON, or `stored()` for a value that looks like a credential. The key is the variable's key: lowercased, with spaces and dots removed. `name` is written only when it differs, and must normalize to the key (`E_VARIABLE_NAME_MISMATCH`). Read one as `vars.<key>`.
 - The body holds block declarations and wiring statements. Helpers, loops, conditionals and imports of your own have no stored form and are refused. Use `loop`, `parallel`, `condition` and `runWorkflow` blocks instead.
 
 ## Blocks
@@ -124,8 +124,9 @@ export default workflow('Name', { description: '…', variables: { /* … */ } }
 
 - A param is a setting of the block, named as `sim workflows source params <builder>` lists it. For a setting the builder shows as a basic or advanced pair, you write the shared name, not either member. Writing a member by its own name is `E_UNKNOWN_PARAM`, and the hint names the right one.
 - An omitted param is the default the workflow builder fills in, so a block with no params is stored like one made in the builder. `null` for a whole param stores it as absent.
+- A value Sim creates with the block, such as a webhook token, is kept when the source leaves it out. Write `null` to clear it; on a new block, `null` creates the block without one.
 - A param the builder already fixes, such as `operation`, is `E_FIXED_PARAM`.
-- A param that is not visible under the block's other settings is `W_FIELD_NOT_APPLICABLE`. It never runs, so the apply keeps the stored value and the next `get` leaves the line out.
+- A param that is not visible under the block's other settings is `W_FIELD_NOT_APPLICABLE`, as is a basic-only field on a block with `advancedMode: true`. It never runs, so the apply keeps the stored value and the next `get` leaves the line out.
 - A required field left empty, or written as `todo()`, is `W_REQUIRED_MISSING`. A value of the wrong JSON type is `W_VALUE_KIND`; it is never converted.
 
 ### Selecting a resource or typing an ID
@@ -186,7 +187,7 @@ In a workspace directory, `sim workspaces source check` reports a key the direct
 
 ### Secrets and `stored()`
 
-A secret is never printed. A literal value in a password field prints as `stored()`, which compiles to the value the stored workflow already holds for the same block and param. A new block, another block type or an empty field has nothing stored: `stored()` there is `E_STORED_VALUE_MISSING`. To set a secret, write `env.NAME` and keep the value in the workspace's environment variables. A literal key in the file is `W_LITERAL_SECRET`.
+A literal value in a password field prints as `stored()`, and so does any param, tool param or variable value that looks like a credential: a known token format, an `Authorization` header or a credential-named property. `stored()` compiles to the value the stored workflow already holds for the same block and param, or for a variable, the same variable. A secret that matches none of these patterns outside a password field prints as written. A new block, another block type or an empty field has nothing stored: `stored()` there is `E_STORED_VALUE_MISSING`. To set a secret, write `env.NAME` and keep the value in the workspace's environment variables. A literal key in the file is `W_LITERAL_SECRET`.
 
 ### References
 

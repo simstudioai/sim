@@ -1,3 +1,4 @@
+import { basicOnlyHidden } from '../catalog/activity'
 import {
   type ConditionClause,
   type ConditionLookup,
@@ -81,13 +82,15 @@ export function hiddenReason(
  * canvas writes. A field counts when no member holds a value and some member is certainly visible
  * and certainly required under those values: a provider's credential fields never count for a
  * model of another provider, and the half of a channel/DM switch the block does not use never
- * counts. The server's lint, which runs the registry's own conditions, still reports what this
+ * counts, nor does a basic-only field of a block in advanced mode (`basicOnlyHidden`), which never
+ * runs. The server's lint, which runs the registry's own conditions, still reports what this
  * static check cannot decide.
  */
 export function missingRequiredFields(
   index: FieldIndex,
   values: ReadonlyMap<string, Value>,
-  isWritten: (subBlockId: SubBlockId) => boolean
+  isWritten: (subBlockId: SubBlockId) => boolean,
+  advancedMode: boolean
 ): CatalogField[] {
   const missing: CatalogField[] = []
   for (const field of index.fields.values()) {
@@ -96,7 +99,12 @@ export function missingRequiredFields(
     const lookup = paramLookup(values)
     const declared = members.flatMap((sub) => index.declarations.get(sub.id) ?? [sub])
     if (
-      declared.some((sub) => evaluateCondition(sub, lookup) === true && isRequired(sub, values))
+      declared.some(
+        (sub) =>
+          !basicOnlyHidden(sub, advancedMode) &&
+          evaluateCondition(sub, lookup) === true &&
+          isRequired(sub, values)
+      )
     ) {
       missing.push(field)
     }
