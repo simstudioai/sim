@@ -145,6 +145,27 @@ describe('Calendar activity', () => {
   })
 })
 
+describe('Calendar activity paging', () => {
+  it('returns only the newest meetings a page needs and resumes below them', async () => {
+    const meeting = (id: string, day: number) => ({
+      id,
+      summary: id,
+      start: { dateTime: `2026-11-0${day}T15:00:00Z` },
+      end: { dateTime: `2026-11-0${day}T16:00:00Z` },
+      organizer: { self: true },
+      attendees: [{ email: 'ann@x.com' }],
+    })
+    const api = client((path) =>
+      path === '/calendar/v3/calendars/primary/events'
+        ? { items: [meeting('first', 2), meeting('second', 4), meeting('third', 6)] }
+        : undefined
+    )
+    const [stream] = (await calendarActivity(api, { ...WINDOW, limit: 2 })).streams
+    expect(stream?.events.map((event) => event.document.id)).toEqual(['third', 'second'])
+    expect(stream).toMatchObject({ more: true, scannedTo: '2026-11-04T15:00:00.000Z' })
+  })
+})
+
 describe('Atlassian activity', () => {
   const site = { id: 'cloud', url: 'https://acme.atlassian.net' }
 

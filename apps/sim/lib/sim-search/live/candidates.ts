@@ -26,6 +26,7 @@ export interface LiveCandidate {
   documentId: string
 }
 
+/** A provider result with its document ID: a reference bound to this account and `owner`. */
 export function candidateFor(
   document: NativeDocument,
   account: LiveAccount,

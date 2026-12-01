@@ -890,13 +890,24 @@ export async function calendarActivity(
     }
     sliceEnd = sliceStart
   }
-  const more = sliceEnd > start
+  events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+  /**
+   * Whole slices can hold more meetings than a page needs: keep the newest `limit`, plus any
+   * sharing the last kept start, and resume below them.
+   */
+  const lastKept = events[input.limit - 1]
+  const kept = lastKept
+    ? events.filter((event) => Date.parse(event.at) >= Date.parse(lastKept.at))
+    : events
+  const trimmed = kept.length < events.length
+  const scannedTo = trimmed && lastKept ? lastKept.at : new Date(sliceEnd).toISOString()
+  const more = trimmed || sliceEnd > start
   return {
     streams: [
       {
-        events: events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at)),
+        events: kept,
         more,
-        ...(more ? { scannedTo: new Date(sliceEnd).toISOString() } : {}),
+        ...(more ? { scannedTo } : {}),
       },
     ],
     ...(overfull

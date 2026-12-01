@@ -400,6 +400,7 @@ export function supportsActivity(provider: LiveSearchProviderId): boolean {
   return 'activity' in LIVE_SEARCH_PROVIDERS[provider]
 }
 
+/** Lists the connected person's own activity from a native provider that supports it. */
 export function activityNativeProvider(
   provider: LiveSearchProviderId,
   client: NativeClient,
