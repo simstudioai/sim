@@ -1,4 +1,4 @@
-import { toRecordOrNull } from '@sim/utils/object'
+import { toArray, toRecordOrNull } from '@sim/utils/object'
 
 export interface RetrievalCitationBlock {
   toolCall?: { name: string; status: string; result?: { success: boolean; output?: unknown } }
@@ -20,6 +20,7 @@ const CITATION_TOOLS = new Set([
   'search_workspace',
   'read_document',
   'list_my_activity',
+  'search_experts',
   ...WEB_TOOLS,
 ])
 
@@ -51,6 +52,14 @@ export function toCitationResult(
       sourceDate: result.timestamp,
       content: result.snippet,
     }
+  if (toolName === 'search_experts' && typeof result.documentName !== 'string')
+    return {
+      citationId: result.citationId,
+      citationUrl: result.citationUrl,
+      documentName: result.title,
+      connectorType: result.source,
+      sourceDate: result.date,
+    }
   if (!isWebResearchTool(toolName) || typeof result.citationUrl === 'string') return result
   return {
     citationId: result.citationId,
@@ -74,10 +83,15 @@ export function parseCitationRecord(value: unknown): Record<string, unknown> | n
 
 /**
  * The entries of one tool result that may each be a source. Activity lists its entries under
- * `items`; a saved result, once compacted, keeps them under `results` like every other tool.
+ * `items`, and expert search its evidence under each expert and outside contributor; a saved
+ * result, once compacted, keeps them under `results` like every other tool.
  */
 export function citationResults(toolName: string, data: Record<string, unknown>): unknown[] {
   if (toolName === 'list_my_activity' && Array.isArray(data.items)) return data.items
+  if (toolName === 'search_experts' && Array.isArray(data.experts))
+    return [...data.experts, ...toArray(data.otherContributors)].flatMap((person) =>
+      toArray(toRecordOrNull(person)?.evidence)
+    )
   return Array.isArray(data.results) ? data.results : [data]
 }
 

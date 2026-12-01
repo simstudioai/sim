@@ -9,7 +9,10 @@ export const searchOrganizationExperts: OrganizationSearchToolHandler = async (c
   const parsed = parseInternalOperationInput({ body: searchExpertsInputSchema }, call.input)
   if (!parsed.success) return parsed.response
   const input = parsed.data.body
-  return respondWithResultProvenance(call, input.query, (registry) =>
+  const { query, source, startDate, endDate, department, location } = input
+  // Every argument a run's secret could fill is projected out of what the sources return.
+  const modelInput = [query, source, startDate, endDate, department, location].filter(Boolean)
+  return respondWithResultProvenance(call, modelInput, (registry) =>
     searchExperts.execute({
       principal: call.principal,
       input: {

@@ -9,7 +9,11 @@ import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { type RankedContributor, rankContributors } from '@/lib/knowledge/experts/rank'
 import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
-import { foldDirectoryName, resolveDirectoryIdentities } from '@/lib/people/repository'
+import {
+  type DirectoryIdentity,
+  foldDirectoryName,
+  resolveDirectoryIdentities,
+} from '@/lib/people/repository'
 import { connectHint } from '@/lib/sim-search/live/activity'
 import { type LiveContributionItem, searchLiveKnowledge } from '@/lib/sim-search/live/application'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -125,10 +129,21 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
         })
       : undefined
     const slackEmails = directory?.slackEmails ?? new Map<string, string>()
+    const people = new Map<string, DirectoryIdentity>()
     const identities = new Map<string, ContributorIdentity>()
+    /** One key per directory person, however each source names them, so their work adds up. */
     const ranked = rankContributors(items, (contributor, provider) => {
       const identity = contributorIdentity(contributor, provider, slackEmails)
       if (!identity) return undefined
+      const person =
+        identity.email !== undefined
+          ? directory?.byEmail.get(identity.email)
+          : directory?.byName.get(foldDirectoryName(identity.name))
+      if (person) {
+        const key = `person:${person.memberId}`
+        people.set(key, person)
+        return key
+      }
       const key =
         identity.email !== undefined
           ? `email:${identity.email}`
@@ -137,34 +152,29 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
       return key
     })
 
+    const filtered = Boolean(input.department || input.location)
     const experts: Expert[] = []
     const others: OtherContributor[] = []
-    const seen = new Set<string>()
     for (const { key, ...ranking } of ranked) {
-      const identity = identities.get(key)
-      const person = !identity
-        ? undefined
-        : identity.email !== undefined
-          ? directory?.byEmail.get(identity.email)
-          : directory?.byName.get(foldDirectoryName(identity.name))
+      const person = people.get(key)
       if (person) {
-        if (seen.has(person.memberId)) continue
-        seen.add(person.memberId)
         if (
-          !contains(person.department, input.department) ||
-          !contains(person.location, input.location)
+          experts.length < input.topK &&
+          contains(person.department, input.department) &&
+          contains(person.location, input.location)
         )
-          continue
-        if (experts.length < input.topK) experts.push({ ...personFacts(person), ...ranking })
-      } else if (!input.department && !input.location && others.length < MAX_OTHER_CONTRIBUTORS) {
-        others.push({ ...identity, ...ranking })
+          experts.push({ ...personFacts(person), ...ranking })
+      } else if ((!filtered || !directoryOpen) && others.length < MAX_OTHER_CONTRIBUTORS) {
+        others.push({ ...identities.get(key), ...ranking })
       }
     }
 
     const notes: string[] = []
     if (!directoryOpen)
       notes.push(
-        'The People directory is not available to you here, so experts are named as their sources name them, without profiles.'
+        filtered
+          ? 'The People directory is not available to you here, so experts are named as their sources name them, without profiles, and the department and location filters were not applied.'
+          : 'The People directory is not available to you here, so experts are named as their sources name them, without profiles.'
       )
     if (!experts.length && !others.length)
       notes.push(

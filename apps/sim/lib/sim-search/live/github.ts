@@ -15,6 +15,7 @@ import {
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
 import {
+  type LiveContributionRole,
   liveContributor,
   type NativeClient,
   type NativeDocument,
@@ -39,12 +40,18 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(authored) ? { modifiedAt: new Date(authored).toISOString() } : {}),
     author: string(object(row.author).login) || string(object(commit.author).name),
+    // A commit's git author email is whatever the committer wrote, so it never names a person.
     contributors: liveContributor('author', {
-      name: string(object(commit.author).name),
-      email: string(object(commit.author).email),
+      name: string(object(row.author).login) || string(object(commit.author).name),
       providerUserId: string(object(row.author).login),
     }),
   }
+}
+
+/** A GitHub account, named by its login: GitHub shares no verified email in search results. */
+function githubPerson(role: LiveContributionRole, value: unknown) {
+  const login = string(object(value).login)
+  return liveContributor(role, { name: login, providerUserId: login })
 }
 
 function githubDocument(row: Record<string, unknown>, kind: string): NativeDocument {
@@ -85,10 +92,8 @@ function githubDocument(row: Record<string, unknown>, kind: string): NativeDocum
     modifiedAt: string(row.updated_at),
     author: string(object(row.user).login) || string(object(row.owner).login),
     contributors: [
-      ...liveContributor('author', { providerUserId: string(object(row.user).login) }),
-      ...array(row.assignees).flatMap((person) =>
-        liveContributor('assignee', { providerUserId: string(person.login) })
-      ),
+      ...githubPerson('author', row.user),
+      ...array(row.assignees).flatMap((person) => githubPerson('assignee', person)),
     ],
   }
 }

@@ -446,6 +446,10 @@ async function searchSlackPage(
       url: string(file.permalink),
       content: slackFileHitContent(file, users),
       author: string(file.author_name),
+      contributors: liveContributor('author', {
+        name: string(file.author_name),
+        providerUserId: string(file.author_user_id),
+      }),
       ...(Number.isFinite(updated) && updated > 0
         ? { modifiedAt: new Date(updated).toISOString() }
         : {}),

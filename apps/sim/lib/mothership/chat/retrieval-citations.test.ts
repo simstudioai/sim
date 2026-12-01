@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { collectRetrievalCitationEvidence } from '@/lib/mothership/chat/citation-evidence'
 import { compactRetrievalCitations } from '@/lib/mothership/chat/retrieval-citations'
 
 describe('persisted retrieval citations', () => {
@@ -72,5 +73,43 @@ describe('persisted retrieval citations', () => {
       compactRetrievalCitations('web_search', { query: 'guide', results: [page] })
     ).toBeUndefined()
     expect(compactRetrievalCitations('web_search', { error: 'Search failed' })).toBeUndefined()
+  })
+
+  it("cites an expert search's evidence, from the full result and once compacted", () => {
+    const evidence = (citationId: string) => ({
+      documentId: citationId,
+      title: `Item ${citationId}`,
+      citationUrl: `https://example.test/${citationId}`,
+      citationId,
+      source: 'jira',
+      role: 'assignee',
+      date: '2026-11-02T00:00:00Z',
+    })
+    const output = {
+      success: true,
+      data: {
+        experts: [{ personId: 'p1', evidence: [evidence('live:a')] }],
+        otherContributors: [{ name: 'Outside', evidence: [evidence('live:b')] }],
+        sources: [],
+      },
+    }
+    const cited = (result: unknown) =>
+      [
+        ...collectRetrievalCitationEvidence([
+          {
+            toolCall: {
+              name: 'search_experts',
+              status: 'success',
+              result: { success: true, output: result },
+            },
+          },
+        ]).entries(),
+      ].map(([id, source]) => [id, source.url, source.title])
+    const expected = [
+      ['live:a', 'https://example.test/live:a', 'Item live:a'],
+      ['live:b', 'https://example.test/live:b', 'Item live:b'],
+    ]
+    expect(cited(output)).toEqual(expected)
+    expect(cited(compactRetrievalCitations('search_experts', output))).toEqual(expected)
   })
 })

@@ -48,7 +48,10 @@ export const searchExpertsServerTool: BaseServerTool = {
       return {
         success: true,
         message: [
-          `Found ${data.experts.length} experts, highest score first.`,
+          `Found ${data.experts.length} experts in the directory, highest score first.`,
+          data.otherContributors?.length
+            ? `otherContributors lists ${data.otherContributors.length} more people the sources name who are not matched to the directory.`
+            : '',
           reconnect.length
             ? `Not read: ${reconnect.map((source) => source.source).join(', ')}. Offer to reconnect each with oauth_get_auth_link using its connect.providerId.`
             : '',

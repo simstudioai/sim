@@ -344,7 +344,16 @@ export async function resolveDirectoryIdentities(
           )
         )
     : []
-  const slackEmails = new Map(slackRows.map((row) => [row.slackUserId, row.email]))
+  /** A Slack ID two workspaces give different people resolves to no one; names stay the fallback. */
+  const slackEmails = new Map<string, string>()
+  const conflicting = new Set<string>()
+  for (const row of slackRows) {
+    const email = normalizeEmail(row.email)
+    const held = slackEmails.get(row.slackUserId)
+    if (held !== undefined && held !== email) conflicting.add(row.slackUserId)
+    else slackEmails.set(row.slackUserId, email)
+  }
+  for (const slackUserId of conflicting) slackEmails.delete(slackUserId)
   const wantedEmails = [...new Set([...emails, ...slackEmails.values()].map(normalizeEmail))]
   const wantedNames = [...new Set(names.map(foldDirectoryName))]
   const rows =

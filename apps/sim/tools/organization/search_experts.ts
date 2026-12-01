@@ -66,7 +66,13 @@ export const organizationSearchExpertsTool: InternalToolConfig<
   },
 
   operation: {
-    modelInput: { mode: 'private-provenance', inputPaths: () => [['query']] },
+    modelInput: {
+      mode: 'private-provenance',
+      inputPaths: () =>
+        (['query', 'source', 'startDate', 'endDate', 'department', 'location'] as const).map(
+          (field) => [field]
+        ),
+    },
     secretProvenance: { response: { incomplete: 'reject' } },
     input: (params) =>
       presentFields({

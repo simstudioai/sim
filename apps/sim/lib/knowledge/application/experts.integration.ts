@@ -240,3 +240,36 @@ it('counts an item once per person at their strongest role, and caps chat messag
   expect(contributions[billingDev]).toEqual([{ source: 'jira', role: 'assignee', count: 1 }])
   expect(contributions[billingLead]).toEqual([{ source: 'slack', role: 'author', count: 5 }])
 })
+
+it("adds up one person's work however each source names them", async () => {
+  liveItems.value = [
+    item('jira', 'ENG-8', [{ role: 'assignee', email: email(billingDev) }]),
+    item('confluence', 'page-8', [{ role: 'author', name: 'Pat Developer' }]),
+  ]
+  const result = await search()
+  expect(result.experts.map((expert) => expert.personId)).toEqual([billingDev])
+  expect(result.experts[0]?.contributions).toEqual(
+    expect.arrayContaining([
+      { source: 'jira', role: 'assignee', count: 1 },
+      { source: 'confluence', role: 'author', count: 1 },
+    ])
+  )
+})
+
+it('counts an item two connected accounts both return once', async () => {
+  liveItems.value = [
+    item('jira', 'ENG-9', [{ role: 'assignee', email: email(billingDev) }]),
+    item('jira', 'ENG-9', [{ role: 'assignee', email: email(billingDev) }]),
+  ]
+  const result = await search()
+  expect(result.experts[0]?.contributions).toEqual([{ source: 'jira', role: 'assignee', count: 1 }])
+  expect(result.experts[0]?.evidence).toHaveLength(1)
+})
+
+it('still names contributors when the directory is closed and a department is asked for', async () => {
+  peopleOpen.value = false
+  const result = await search({ department: 'platform' })
+  expect(result.experts).toEqual([])
+  expect(result.otherContributors?.length).toBeGreaterThan(0)
+  expect(result.note).toMatch(/department and location filters were not applied/)
+})

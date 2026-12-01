@@ -68,7 +68,12 @@ export function rankContributors(
   now = Date.now()
 ): RankedContributor[] {
   const people = new Map<string, Tally>()
+  /** Two connected accounts can return the same item, at the same link; its work counts once. */
+  const counted = new Set<string>()
   for (const item of items) {
+    const itemKey = `${item.provider}\n${item.result.sourceUrl ?? item.result.documentId}`
+    if (counted.has(itemKey)) continue
+    counted.add(itemKey)
     const strongest = new Map<string, LiveContributionRole>()
     for (const contributor of item.contributors) {
       const key = keyOf(contributor, item.provider)

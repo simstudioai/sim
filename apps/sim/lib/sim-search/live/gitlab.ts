@@ -158,19 +158,16 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(committed) ? { modifiedAt: new Date(committed).toISOString() } : {}),
     author: string(row.author_name),
-    contributors: liveContributor('author', {
-      name: string(row.author_name),
-      email: string(row.author_email),
-    }),
+    // A commit's author email is whatever the committer wrote, so it never names a person.
+    contributors: liveContributor('author', { name: string(row.author_name) }),
   }
 }
 
-/** A GitLab user object: a name and username, and an email only where the user made it public. */
+/** A GitLab account: its name and username. Its public email is self-declared, so it is not used. */
 function gitlabPerson(role: LiveContributionRole, value: unknown) {
   const person = object(value)
   return liveContributor(role, {
     name: string(person.name),
-    email: string(person.public_email),
     providerUserId: string(person.username),
   })
 }

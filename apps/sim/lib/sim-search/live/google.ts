@@ -28,7 +28,9 @@ import {
 } from '@/lib/sim-search/live/types'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress),lastModifyingUser(displayName,emailAddress)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress)'
+/** The last editor, which only an expert search asks for. */
+const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 export const escapeDriveLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 
@@ -83,7 +85,7 @@ export async function searchDrive(
               orderBy: `modifiedTime${dateSortDirection(input.filters) === 'asc' ? '' : ' desc'}`,
             }
           : {}),
-        fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS})`,
+        fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS}${input.contributors ? DRIVE_CONTRIBUTOR_FIELDS : ''})`,
         pageSize: String(input.limit),
         spaces: 'drive',
         ...(input.native?.project?.startsWith('drive:')

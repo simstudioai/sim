@@ -11,11 +11,15 @@ import {
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const COMMENT_PAGE_SIZE = 50
-const ISSUE_FIELDS = `
+/** An issue's fields; an expert search also asks for the creator's and assignee's emails. */
+function issueFields(contributors = false) {
+  const person = contributors ? '{ name email }' : '{ name }'
+  return `
   id identifier title description url updatedAt archivedAt
-  creator { name email } assignee { name email } state { name }
+  creator ${person} assignee ${person} state { name }
   team { id name } project { id name }
 `
+}
 
 /** Linear returns GraphQL failures with HTTP 200, including quota and revoked access. */
 async function linearQuery(
@@ -147,7 +151,7 @@ export async function searchLinear(
         filter: $filter, includeArchived: $includeArchived, orderBy: $orderBy
         ${term ? ', term: $term, includeComments: $includeComments' : ''}
       ) {
-        nodes { ${ISSUE_FIELDS} }
+        nodes { ${issueFields(input.contributors)} }
         pageInfo { hasNextPage endCursor hasPreviousPage startCursor }
       }
     }
@@ -219,7 +223,7 @@ export async function readLinear(client: NativeClient, id: string): Promise<Nati
     client,
     `
     query ReadLinearIssue($id: String!) {
-      issue(id: $id) { ${ISSUE_FIELDS} }
+      issue(id: $id) { ${issueFields()} }
     }
   `,
     { id }
