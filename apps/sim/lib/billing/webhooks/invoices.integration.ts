@@ -1,6 +1,7 @@
 /**
- * Payment recovery against real PostgreSQL: a paid invoice lifts the payment-failed block from
- * every member its failure blocked, whoever the organization's owner is by then.
+ * Payment failure and recovery against real PostgreSQL: a failed invoice blocks its payer, and a
+ * paid invoice lifts the payment-failed block from every member its failure blocked, whoever the
+ * organization's owner is by then.
  */
 import { db } from '@sim/db'
 import { member, organization, subscription, user, userStats } from '@sim/db/schema'
@@ -9,7 +10,10 @@ import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { handleInvoicePaymentSucceeded } from '@/lib/billing/webhooks/invoices'
+import {
+  handleInvoicePaymentFailed,
+  handleInvoicePaymentSucceeded,
+} from '@/lib/billing/webhooks/invoices'
 
 const { stripeStub } = vi.hoisted(() => ({
   stripeStub: { invoices: { list: vi.fn() } },
@@ -20,8 +24,11 @@ vi.mock('@/lib/billing/stripe-client', () => ({
   getStripeClient: () => stripeStub,
 }))
 
+vi.mock('@/lib/messaging/email/mailer', () => ({ sendEmail: vi.fn() }))
+
 const userIds: string[] = []
 const organizationIds: string[] = []
+const personalPayerIds: string[] = []
 
 async function createUser(blocked: boolean): Promise<string> {
   const id = `invoice-recovery-${generateId()}`
@@ -119,6 +126,9 @@ beforeEach(() => {
 })
 
 afterAll(async () => {
+  if (personalPayerIds.length > 0) {
+    await db.delete(subscription).where(inArray(subscription.referenceId, personalPayerIds))
+  }
   if (organizationIds.length > 0) {
     await db.delete(subscription).where(inArray(subscription.referenceId, organizationIds))
     await db.delete(member).where(inArray(member.organizationId, organizationIds))
@@ -171,5 +181,55 @@ describe('a paid invoice after a failed one', () => {
     await handleInvoicePaymentSucceeded(paidOverageInvoice(team))
 
     expect(stripeStub.invoices.list).not.toHaveBeenCalled()
+  })
+})
+
+describe('a failed invoice', () => {
+  /** A personal Pro plan whose first charge Stripe just failed, as when an ineligible trial ends. */
+  async function createPastDuePro() {
+    const userId = await createUser(false)
+    const stripeSubscriptionId = `sub_${generateId()}`
+    const stripeCustomerId = `cus_${generateId()}`
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'pro_6000',
+      referenceId: userId,
+      stripeCustomerId,
+      stripeSubscriptionId,
+      status: 'past_due',
+      periodStart: new Date(),
+      periodEnd: new Date(Date.now() + 365 * 86_400_000),
+    })
+    personalPayerIds.push(userId)
+    return { userId, stripeSubscriptionId, stripeCustomerId }
+  }
+
+  it.each([
+    { label: 'on its first scheduled attempt', attemptCount: 1 },
+    { label: 'with no attempt counted, as a charge outside the retry schedule', attemptCount: 0 },
+  ])('blocks its payer $label', async ({ attemptCount }) => {
+    const payer = await createPastDuePro()
+
+    await handleInvoicePaymentFailed(
+      createMockStripeEvent(
+        'invoice.payment_failed',
+        {
+          id: `in_${generateId()}`,
+          object: 'invoice',
+          amount_due: 25500,
+          attempt_count: attemptCount,
+          billing_reason: 'subscription_update',
+          customer: payer.stripeCustomerId,
+          currency: 'usd',
+          parent: {
+            type: 'subscription_details',
+            subscription_details: { subscription: payer.stripeSubscriptionId },
+          },
+        },
+        { id: `evt_${generateId()}` }
+      )
+    )
+
+    expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
   })
 })

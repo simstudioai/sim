@@ -803,55 +803,55 @@ export async function handleInvoicePaymentFailed(event: Stripe.Event) {
           logger.warn('Failed to record payment_failed instrumentation', { auditError })
         }
 
-        if (attemptCount >= 1) {
-          logger.error('Payment failure - blocking users', {
-            customerId,
-            attemptCount,
-            invoiceId: invoice.id,
-            invoiceType: invoiceType ?? 'subscription',
-            resolutionSource,
-            stripeSubscriptionId,
-          })
+        // Any failed payment blocks, whatever Stripe's retry count: a charge made outside Stripe's
+        // retry schedule, such as ending a trial at once, fails with no attempts counted.
+        logger.error('Payment failure - blocking users', {
+          customerId,
+          attemptCount,
+          invoiceId: invoice.id,
+          invoiceType: invoiceType ?? 'subscription',
+          resolutionSource,
+          stripeSubscriptionId,
+        })
 
-          if (await isSubscriptionOrgScoped(sub)) {
-            const memberCount = await blockOrgMembers(sub.referenceId, 'payment_failed')
-            logger.info('Blocked org members due to payment failure', {
-              invoiceType: invoiceType ?? 'subscription',
-              memberCount,
-              organizationId: sub.referenceId,
-            })
-          } else {
-            await db
-              .update(userStats)
-              .set({ billingBlocked: true, billingBlockedReason: 'payment_failed' })
-              .where(
-                and(
-                  eq(userStats.userId, sub.referenceId),
-                  or(
-                    ne(userStats.billingBlockedReason, 'dispute'),
-                    isNull(userStats.billingBlockedReason)
-                  )
+        if (await isSubscriptionOrgScoped(sub)) {
+          const memberCount = await blockOrgMembers(sub.referenceId, 'payment_failed')
+          logger.info('Blocked org members due to payment failure', {
+            invoiceType: invoiceType ?? 'subscription',
+            memberCount,
+            organizationId: sub.referenceId,
+          })
+        } else {
+          await db
+            .update(userStats)
+            .set({ billingBlocked: true, billingBlockedReason: 'payment_failed' })
+            .where(
+              and(
+                eq(userStats.userId, sub.referenceId),
+                or(
+                  ne(userStats.billingBlockedReason, 'dispute'),
+                  isNull(userStats.billingBlockedReason)
                 )
               )
-            logger.info('Blocked user due to payment failure', {
-              invoiceType: invoiceType ?? 'subscription',
-              userId: sub.referenceId,
-            })
-          }
+            )
+          logger.info('Blocked user due to payment failure', {
+            invoiceType: invoiceType ?? 'subscription',
+            userId: sub.referenceId,
+          })
+        }
 
-          if (attemptCount === 1) {
-            await sendPaymentFailureEmails(sub, invoice, customerId)
-            logger.info('Payment failure email sent on first attempt', {
-              customerId,
-              invoiceId: invoice.id,
-            })
-          } else {
-            logger.info('Skipping payment failure email on retry attempt', {
-              attemptCount,
-              customerId,
-              invoiceId: invoice.id,
-            })
-          }
+        if (attemptCount <= 1) {
+          await sendPaymentFailureEmails(sub, invoice, customerId)
+          logger.info('Payment failure email sent on first attempt', {
+            customerId,
+            invoiceId: invoice.id,
+          })
+        } else {
+          logger.info('Skipping payment failure email on retry attempt', {
+            attemptCount,
+            customerId,
+            invoiceId: invoice.id,
+          })
         }
       }
     )
