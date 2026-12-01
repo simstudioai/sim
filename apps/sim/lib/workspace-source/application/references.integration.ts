@@ -344,6 +344,30 @@ describe('workspace source: secrets and credentials', () => {
   )
 
   check(
+    'a workflow that runs a held-back workflow is held too, at the line that runs it',
+    async () => {
+      const workspaceId = await newWorkspace()
+      const files = {
+        'secrets.ts': SECRETS(),
+        'workflows/child/workflow.ts': ASK,
+        'workflows/parent/workflow.ts': RUNS_CHILD,
+      }
+
+      const dryRun = await apply(workspaceId, files, { dryRun: true })
+
+      expect(held(dryRun.plan)).toEqual(['workflow:child', 'workflow:parent'])
+      const lines = RUNS_CHILD.split('\n')
+      expect(dryRun.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'E_PLAN_REF_HELD',
+          file: 'workflows/parent/workflow.ts',
+          line: lines.findIndex((line) => line.includes("runWorkflow('Run'")) + 1,
+        })
+      )
+    }
+  )
+
+  check(
     'refuses deleting a workflow a held-back edit stops running, since the stored one still runs it',
     async () => {
       const workspaceId = await newWorkspace()

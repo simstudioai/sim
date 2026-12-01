@@ -232,17 +232,23 @@ export function refUnavailableFinding(
   )
 }
 
-/** `E_PLAN_REF_HELD` on `user` for using `ref`, which this apply holds back. */
+/**
+ * `E_PLAN_REF_HELD` on `user` for using `ref`, which this apply holds back, at the line that uses
+ * it when `ref.span` locates it.
+ */
 export function refHeldFinding(
   user: { kind: WorkspaceKind; key: string },
-  ref: { kind: WorkspaceKind; key: string }
+  ref: { kind: WorkspaceKind; key: string; span?: SourceSpan }
 ): WorkspaceSourceDiagnostic {
   return kindFinding(
     user.kind,
     user.key,
     'E_PLAN_REF_HELD',
     `${where(user.kind, user.key)} is held back: it uses ${where(ref.kind, ref.key)}, which this apply holds back.`,
-    { hint: `Fix what holds back ${where(ref.kind, ref.key)}, then apply again.` }
+    {
+      hint: `Fix what holds back ${where(ref.kind, ref.key)}, then apply again.`,
+      ...referenceSite(user, ref.span),
+    }
   )
 }
 

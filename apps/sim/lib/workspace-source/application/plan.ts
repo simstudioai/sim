@@ -169,7 +169,9 @@ function resolveRefsById(changes: PlannedChange[]): void {
     change.refs = change.refs.flatMap((ref) => {
       if (ref.id === undefined) return [ref]
       const key = byId.get(`${ref.kind}:${ref.id}`)
-      return key === undefined ? [] : [{ kind: ref.kind, key }]
+      return key === undefined
+        ? []
+        : [{ kind: ref.kind, key, ...(ref.span ? { span: ref.span } : {}) }]
     })
   }
 }

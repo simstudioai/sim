@@ -223,7 +223,9 @@ function sourceRefs(summary: SourcePlanSummary): NonNullable<WorkflowChange['ref
       continue
     }
     const id = summary.resolveId(kind, key)
-    if (id) refs.set(JSON.stringify([kind, key, null]), { kind, key, id })
+    if (id) {
+      refs.set(JSON.stringify([kind, key, null]), { kind, key, id, ...(span ? { span } : {}) })
+    }
   }
   for (const { name, span } of summary.envReferences) {
     refs.set(JSON.stringify(['secret', name, null]), { kind: 'secret', key: name, span })

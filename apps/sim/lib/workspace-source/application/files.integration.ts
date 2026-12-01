@@ -987,6 +987,9 @@ export default workflow('Reader', {}, () => {
           .filter((finding) => finding.severity === 'error')
           .map((finding) => `${finding.code} ${finding.kind}:${finding.key}`)
       ).toEqual(['E_PLAN_REF_DELETED workflow:reader'])
+      expect(
+        refused.diagnostics.find((finding) => finding.code === 'E_PLAN_REF_DELETED')
+      ).toMatchObject({ file: 'workflows/reader/workflow.ts', line: expect.any(Number) })
     }
   )
   check(
