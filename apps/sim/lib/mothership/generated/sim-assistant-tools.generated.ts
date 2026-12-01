@@ -621,15 +621,13 @@ export const searchExpertsInputFieldsSchema = z
     source: workspaceSearchFiltersSchema.shape.source.describe(
       'Only this source, such as jira, confluence, google_drive, slack, gitlab or github.'
     ),
-    startDate: z
-      .string()
+    startDate: z.iso
       .datetime({ offset: true })
       .optional()
       .describe(
         `Inclusive start of the activity window, an ISO datetime with offset. At most ${MAX_ACTIVITY_WINDOW_DAYS} days before endDate (now by default); without startDate or endDate, all time, with recent work weighted higher.`
       ),
-    endDate: z
-      .string()
+    endDate: z.iso
       .datetime({ offset: true })
       .optional()
       .describe('Exclusive end of the activity window, an ISO datetime with offset.'),
