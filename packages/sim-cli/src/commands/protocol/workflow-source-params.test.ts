@@ -185,24 +185,38 @@ describe('sim workflows source params', () => {
     )
   })
 
-  it('names the --full lookup in the JSON brief, and that lookup types the optional params', async () => {
+  it('names the --full lookup in the JSON brief as typed, and that lookup types the optional params', async () => {
     cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
     writeBase()
+    /** The CLI from its root, so a printed command line runs as typed. */
+    const sim = async (...argv: string[]) => {
+      const root = new Command('sim').option('--workspace <id>')
+      const source = root.command('workflows').command('source')
+      attachWorkflowSourceParams(source)
+      source.commands.forEach((command) => command.exitOverride())
+      await root.parseAsync(['node', 'sim', ...argv])
+    }
 
-    await params('slack.tool.sendMessage')
+    await sim(
+      '--workspace',
+      WORKSPACE_ID,
+      'workflows',
+      'source',
+      'params',
+      'slack.tool.sendMessage',
+      '--dir',
+      dir
+    )
     const { builder, next } = stdoutJson() as {
       builder: { optional: string[] }
       next?: { command: string; reason: string }
     }
-    const prefix = 'sim workflows source params '
-    expect(next?.command.startsWith(prefix)).toBe(true)
+    const words = (next?.command ?? '').split(' ').map((word) => word.replace(/^'(.*)'$/, '$1'))
+    expect(words.slice(0, 3)).toEqual(['sim', '--workspace', WORKSPACE_ID])
+    expect(words).toContain('--full')
 
     vi.mocked(console.log).mockClear()
-    const source = new Command('source')
-    attachWorkflowSourceParams(source)
-    source.commands.forEach((command) => command.exitOverride())
-    const argv = (next?.command ?? '').slice(prefix.length).split(' ')
-    await source.parseAsync(['node', 'source', 'params', ...argv])
+    await sim(...words.slice(1))
     const full = stdoutJson() as {
       builder: { key: string; params: { common: Array<{ key: string; type: string }> } }
     }
