@@ -445,7 +445,7 @@ describe('executor organization delegation', () => {
           resultSecretRegistry: new ResolvedSecretTraceRegistry(),
         },
       })
-    ).rejects.toMatchObject({ code: 'validation' })
+    ).rejects.toMatchObject({ code: 'not_found' })
     await expect(
       listLiveSearchAccounts.execute({ principal, input: { organizationId } })
     ).rejects.toThrow(/cannot perform/)
