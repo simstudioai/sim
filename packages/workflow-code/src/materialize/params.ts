@@ -30,8 +30,8 @@ export interface ParamSite {
   /** Ids to give inputFormat fields, by name, in preference order (lock first, then prev). */
   itemIds: LockItem[]
   /**
-   * Set on a block's branch subBlock (`conditions` / `routes`). A param there is a stored value
-   * canonicalize could not lift into rows, written as `raw(v)`.
+   * Set on a block's branch subBlock (`conditions` / `routes`), whose params are `raw(v)` values:
+   * its kind, and the block id that derived row ids are built from.
    */
   branch: { kind: CanonicalBranches['kind']; blockId: string } | undefined
 }

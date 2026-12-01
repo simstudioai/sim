@@ -166,7 +166,7 @@ export function buildBlock(inputs: BlockInputs, context: MaterializeContext): Bu
         prevParam: previous,
         itemIds: itemSources(paramId),
         branch:
-          branchSpec && paramId === branchSpec.subBlockId
+          branchSpec && paramId === branchSubBlockId
             ? { kind: branchSpec.kind, blockId: block.id }
             : undefined,
       },
