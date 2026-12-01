@@ -88,7 +88,7 @@ import {
   workflowFolderRecords,
 } from './stored-edges'
 import { printSideEffects, readRunInput } from './workflow-run-follow'
-import { type NamedTestRun, type RunRequest, runTests } from './workflow-test-runs'
+import { lockTriggerId, type NamedTestRun, type RunRequest, runTests } from './workflow-test-runs'
 import {
   appliedBlobDigests,
   assertBlobsFetched,
@@ -1416,6 +1416,25 @@ async function testRuns(
       `The apply was written, but ${WORKSPACE_BASE_FILE} binds no workflow to ${unbound.map((key) => `${workflowFolder(key)}/`).join(', ')}, so nothing was test-run: check that each holds a workflow.ts, then apply again.`
     )
   }
+  const locks = new Map<string, string | null>()
+  for (const { key } of targets) {
+    if (!locks.has(key)) {
+      locks.set(key, await readSourceText(dir, `${workflowFolder(key)}/${SOURCE_LOCK_FILE}`))
+    }
+  }
+  // parseRuns compares names as written; the saved lock tells a const from its block key or id.
+  const entered = new Map<string, WorkspaceRun>()
+  for (const target of targets) {
+    if (target.request.trigger === undefined) continue
+    const entry = `${target.key}\0${lockTriggerId(locks.get(target.key), target.request.trigger)}`
+    const earlier = entered.get(entry)
+    if (earlier) {
+      throw new SourceDirError(
+        `The apply was written, but --run names ${runName(earlier)} and ${runName(target)}, one trigger of ${workflowFolder(target.key)}/, so nothing was test-run: keep one of them, then apply again.`
+      )
+    }
+    entered.set(entry, target)
+  }
   const next: string[] = []
   for (const { key, request, workflowId } of targets) {
     if (!workflowId) continue
@@ -1423,7 +1442,7 @@ async function testRuns(
       dir: join(dir, workflowFolder(key)),
       workflowId,
       workspaceId,
-      lock: await readSourceText(dir, `${workflowFolder(key)}/${SOURCE_LOCK_FILE}`),
+      lock: locks.get(key),
       runs: [request],
       flag: (run) => workspaceRunFlag(key, run),
     })

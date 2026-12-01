@@ -113,6 +113,14 @@ function triggerId(blocks: readonly LockBlock[], name: string): string {
   return match?.id ?? name
 }
 
+/**
+ * The id of the trigger block `name` (its const, block key or id) is in the saved `lock`, so two
+ * names of one block compare equal; a name the lock does not hold comes back as written.
+ */
+export function lockTriggerId(lock: unknown, name: string): string {
+  return triggerId(lockBlocks(lock), name)
+}
+
 /** The consts of the triggers a refusal lists by id, in its order, but the block `refusedId`. */
 function listedTriggers(
   message: string,

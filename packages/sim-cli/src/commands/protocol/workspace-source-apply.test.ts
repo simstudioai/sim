@@ -2685,6 +2685,18 @@ describe('workspaces source apply', () => {
         ).rejects.toThrow(/--run names ingest\.hook twice/)
         expect(request).not.toHaveBeenCalled()
       })
+
+      it('refuses two names of one trigger (its const and block key) before running either', async () => {
+        serveApplies()
+
+        await expect(
+          apply('--yes', '--run', 'ingest.apiIn={"x":1}', '--run', 'ingest.apiin={"x":2}')
+        ).rejects.toThrow(
+          /--run names ingest\.apiIn and ingest\.apiin, one trigger of workflows\/ingest\/, so nothing was test-run/
+        )
+        expect(contextMockFns.mockRequestRaw).not.toHaveBeenCalled()
+        expect(applies()).toHaveLength(1)
+      })
     })
 
     it("prints no workflow finding of the deployments write, which the apply's result drops too", async () => {
