@@ -243,7 +243,12 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
     listed: false,
     links: [],
   })
+  const unreadable = (document: ExternalDocument): PageRead => ({
+    ...unlisted(document),
+    unreadable: true,
+  })
   let resource: Awaited<ReturnType<typeof fetchSiteResource>>
+  let finalUrl = page.url
   await session.pace()
   try {
     resource = await fetchSiteResource(
@@ -254,11 +259,15 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
         accept: 'text/html, application/xhtml+xml;q=0.9',
       },
       PAGE_MAX_BYTES,
-      (target) => scopedPage(target.toString(), scope) !== null
+      (target) => {
+        if (scopedPage(target.toString(), scope) === null) return false
+        finalUrl = target.toString()
+        return true
+      }
     )
   } catch (error) {
     if (!isPayloadSizeLimitError(error)) throw error
-    return unlisted(markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES)))
+    return unreadable(markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES)))
   }
   if (!resource) return unlisted(withdrawn(page, 'The page no longer exists on the site'))
   const contentType = resource.headers.get('content-type') ?? ''
@@ -271,20 +280,30 @@ async function readPage(session: WebsiteSession, page: WebsitePage): Promise<Pag
   } catch (error) {
     // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
     if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
-    return unlisted(withdrawn(page, 'The page is too complex to read'))
+    return unreadable(withdrawn(page, 'The page is too complex to read'))
   }
-  const { title, text, noindex, links } = extracted
+  const { title, text, noindex, links, baseHref } = extracted
+  let base = finalUrl
+  try {
+    if (baseHref) base = new URL(baseHref, finalUrl).toString()
+  } catch {}
   // A page that opts out of indexing is not listed, but a crawl may still follow its links.
   if (noindex || headerNoindex)
-    return { document: withdrawn(page, 'The page asks not to be indexed'), listed: false, links }
+    return {
+      document: withdrawn(page, 'The page asks not to be indexed'),
+      listed: false,
+      links,
+      base,
+    }
   if (!text.trim())
-    return { document: withdrawn(page, 'The page has no text content'), listed: false, links }
+    return { document: withdrawn(page, 'The page has no text content'), listed: false, links, base }
   const contentHash = await computeContentHash(text)
   const stub = pageToStub(page)
   return {
     listed: true,
     contentHash,
     links,
+    base,
     document: {
       ...stub,
       title: title || stub.title,

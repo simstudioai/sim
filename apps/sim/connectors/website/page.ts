@@ -15,12 +15,14 @@ export interface WebsitePageText {
   title: string
   text: string
   /** The page asks not to be indexed (`noindex` or `none` in its robots meta tag). */
+  noindex: boolean
   /**
    * The links a crawl may follow from the page, as written (relative or absolute): none when the
    * page asks not to be followed, and never a link marked `rel="nofollow"`.
    */
   links: string[]
-  noindex: boolean
+  /** The page's first `<base href>`, as written, which relative links resolve against. */
+  baseHref?: string
 }
 
 /**
@@ -52,7 +54,14 @@ export function extractPageText(html: string): WebsitePageText {
   const regionText = loadedHtmlToStructuredText($, region)
   // A client-rendered page leaves <main>/<article> empty; fall back to the body.
   const text = regionText || region === 'body' ? regionText : loadedHtmlToStructuredText($)
-  return { title, text, noindex: /\b(noindex|none)\b/i.test(directives), links }
+  const baseHref = $('base[href]').first().attr('href')?.trim()
+  return {
+    title,
+    text,
+    noindex: /\b(noindex|none)\b/i.test(directives),
+    links,
+    ...(baseHref ? { baseHref } : {}),
+  }
 }
 
 const META_TAG = /<meta\s[^>]*>/gi

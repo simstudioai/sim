@@ -31,6 +31,7 @@ let wwwRequests: IncomingMessage[] = []
 let undeclared: 'html' | 'text' | undefined
 let crawlDelay = ''
 let lockedLink = false
+let extraLinks = ''
 const pageRequests: { path: string; at: number }[] = []
 let faqBody = '<p>Original answer.</p>'
 
@@ -64,8 +65,23 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'text/html',
-        `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}</main></body></html>`
+        `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
       )
+    case '/guide':
+      response.writeHead(301, { Location: '/guide/' }).end()
+      return
+    case '/guide/':
+      return send(200, 'text/html', page('Guide', '<p>Guide home</p><a href="intro">Intro</a>'))
+    case '/guide/intro':
+      return send(200, 'text/html', page('Intro', '<p>Start here</p>'))
+    case '/based':
+      return send(
+        200,
+        'text/html',
+        page('Based', '<p>Docs index</p><a href="setup">Setup</a>', '<base href="/docs/">')
+      )
+    case '/docs/setup':
+      return send(200, 'text/html', page('Setup', '<p>Install steps</p>'))
     case '/locked':
       return send(403, 'text/plain', 'forbidden')
     case '/secret':
@@ -257,6 +273,7 @@ beforeEach(() => {
   faqBody = '<p>Original answer.</p>'
   crawlDelay = ''
   lockedLink = false
+  extraLinks = ''
   pageRequests.length = 0
 })
 
@@ -654,5 +671,31 @@ describe('website connector over real HTTP', () => {
     expect(urls).toContain(`${site}/benefits`)
     expect(urls).not.toContain(`${site}/locked`)
     expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('resolves a page’s relative links against its <base href>', async () => {
+    extraLinks = '<a href="/based">Docs</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2' })
+    expect(urls).toContain(`${site}/docs/setup`)
+  })
+
+  it('never lets a page it could not parse hide the pages it links to', async () => {
+    extraLinks = '<a href="/dense">Dense</a>'
+    const context: Record<string, unknown> = {}
+    await listAll({ ...config(), discovery: 'links', maxDepth: '1' }, context)
+    expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('does not take a start page that links nowhere as proof the rest of the site is gone', async () => {
+    const context: Record<string, unknown> = {}
+    expect(await listAll({ siteUrl: `${site}/secret`, discovery: 'links' }, context)).toEqual([
+      `${site}/secret`,
+    ])
+    expect(context.reconciliationUnsafe).toBe(true)
+  })
+
+  it('resolves relative links against the URL a redirect served the page from', async () => {
+    const urls = await listAll({ siteUrl: `${site}/guide`, discovery: 'links' })
+    expect(urls).toContain(`${site}/guide/intro`)
   })
 })

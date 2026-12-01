@@ -18,6 +18,10 @@ export interface CrawledPage {
   listed: boolean
   contentHash?: string
   links: string[]
+  /** Where the page's relative links resolve: its final URL after redirects, or its `<base>`. */
+  base?: string
+  /** The page exists but could not be read, so the links it holds are unknown. */
+  unreadable?: boolean
 }
 
 interface CrawlLimits {
@@ -38,6 +42,7 @@ export async function crawlSitePages(
   read: (page: WebsitePage) => Promise<CrawledPage>,
   limits: CrawlLimits
 ): Promise<WebsiteDiscovery> {
+  // Relative links resolve against the URL a page is finally served at, as a browser's would.
   const start = scopedPage(scope.site.baseUrl, scope) ?? scopedPage(`${scope.site.baseUrl}/`, scope)
   if (!start)
     throw new Error('The website URL is outside the configured paths or disallowed by robots.txt')
@@ -58,14 +63,15 @@ export async function crawlSitePages(
       for (const [index, result] of results.entries()) {
         const page = batch[index]
         if (!page) continue
-        if (result.status === 'rejected') {
+        if (result.status === 'rejected' || result.value.unreadable) {
           incomplete = true
           continue
         }
         if (result.value.listed) pages.push({ ...page, contentHash: result.value.contentHash })
         if (depth >= limits.maxDepth) continue
+        const before = seen.size
         for (const link of result.value.links) {
-          const found = scopedPage(link, scope, page.url)
+          const found = scopedPage(link, scope, result.value.base ?? page.url)
           if (!found || seen.has(found.url)) continue
           if (seen.size >= limits.maxPages) {
             truncated = true
@@ -74,6 +80,9 @@ export async function crawlSitePages(
           seen.add(found.url)
           next.push(found)
         }
+        // A start page that leads nowhere is more likely unread (a client-rendered site) than a
+        // site of one page, so it does not prove the site's other pages are gone.
+        if (depth === 0 && seen.size === before && !truncated) incomplete = true
       }
     }
     level = next
