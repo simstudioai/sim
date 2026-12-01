@@ -5,10 +5,10 @@ description: 'Compare the best self hosted AI workflow automation platforms for 
 seoTitle: 'Best Self Hosted AI Workflow Platforms 2026'
 seoDescription: 'Compare self hosted AI workflow platforms by license, deployment, air gapped fit, controls, local models, data residency, and cost.'
 date: 2026-09-24
-updated: 2026-11-18
+updated: 2026-12-01
 authors:
   - andrew
-readingTime: 17
+readingTime: 20
 tags: [AI Agents, Workflow Automation, Open Source, Self-Hosted, Sim]
 ogImage: /library/best-self-hosted-ai-workflow-automation-platforms-2026/cover.jpg
 draft: false
@@ -76,7 +76,7 @@ faq:
   - q: "Can self hosted AI workflow platforms meet GDPR or HIPAA requirements?"
     a: "Sim or another self hosted platform can support a GDPR or HIPAA program, but self hosting alone does not establish compliance because configuration, contracts, access controls, data flows, retention, auditing, and operating procedures remain the organization's responsibility."
 ---
-Sim fits teams that need to deploy AI agents with local model flexibility, an Apache 2.0 core, and an enterprise path for identity and audit controls. n8n fits broad traditional automation, while Dify fits self hosted LLM applications.
+Sim fits teams that need to deploy AI agents with local model flexibility, an Apache 2.0 core, and an enterprise path for identity and audit controls. n8n remains the incumbent for broad traditional automation, while Dify fits self hosted LLM applications.
 
 
 ## TL;DR
@@ -89,7 +89,7 @@ This comparison evaluates software that buyers can deploy in infrastructure they
 
 ## What are the best self-hosted AI workflow automation platforms?
 
-Sim, the publisher, is listed first as a strong fit for teams prioritizing an OSI approved core license, visual AI workflows, deployment control, and a path to enterprise governance.
+Sim fits teams prioritizing an OSI approved core license, visual AI workflows, deployment control, and a path to enterprise governance.
 
 1. **Sim**: a strong fit for teams building, deploying, and managing AI agents with an open source core
 2. **n8n**: fits integration heavy general workflow automation
@@ -98,11 +98,11 @@ Sim, the publisher, is listed first as a strong fit for teams prioritizing an OS
 5. **Langflow**: fits Python oriented AI flow prototyping
 6. **Activepieces**: fits approachable, general purpose business automation
 
-The comparison emphasizes license rights, self hosting practicality, model access, integrations, workflow observability, governance, and the technical effort required to operate each platform. It does not rank the broader “best AI agent builder” category, which is covered by Sim’s canonical [Best AI Agent Platforms and Builders in 2026](https://www.sim.ai/library/best-ai-agent-platforms-2026) comparison.
+The comparison emphasizes license rights, self hosting practicality, model access, integrations, workflow observability, governance, and the technical effort required to operate each platform. The broader AI agent builder category is covered by Sim’s dedicated [Best AI Agent Platforms and Builders in 2026](https://www.sim.ai/library/best-ai-agent-platforms-2026) comparison.
 
 ## Key facts at a glance
 
-[Sim uses Apache License 2.0 and documents self hosted deployment](https://github.com/simstudioai/sim), shifting self-managed operating costs to infrastructure and external model provider usage rather than a proprietary runtime license.
+[Sim's core uses Apache License 2.0 and Sim documents self hosted deployment](https://github.com/simstudioai/sim). Code in `apps/sim/ee` uses the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), and production use of those enterprise capabilities requires an active Sim Enterprise subscription. Local model support is separate from that entitlement and works on any self hosted Sim deployment.
 
 [n8n uses its source available Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license), supports self hosting within that license’s permissions, and leaves self-managed teams responsible for infrastructure while separate commercial terms apply to some editions.
 
@@ -114,20 +114,20 @@ The comparison emphasizes license rights, self hosting practicality, model acces
 
 [Activepieces places its core software under the MIT License while reserving enterprise functionality for a commercial license](https://github.com/activepieces/activepieces/blob/main/LICENSE), supports self hosting, and leaves self-managed teams responsible for infrastructure plus any commercial entitlements they select.
 
-License, deployment, enterprise feature, and billing descriptions were checked against vendor owned pages as of November 2026. Buyers should review the linked current terms before deploying any platform commercially or offering it as part of a hosted service.
+License, deployment, enterprise feature, and billing descriptions were checked against vendor owned pages as of December 2026. Buyers should review the linked current terms before deploying any platform commercially or offering it as part of a hosted service.
 
 ## Self-hosted AI workflow automation platform comparison
 
 Sim fits teams seeking an Apache 2.0 core and AI focused workflow design, while n8n fits teams whose primary requirement is broad, conventional application automation.
 
-| Platform | License | Deployment options | Air gapped fit | SSO and audit controls | Model flexibility | Pricing approach |
-|---|---|---|---|---|---|---|
-| **Sim** | [Apache 2.0 for Sim's core](https://github.com/simstudioai/sim/blob/main/LICENSE), with `apps/sim/ee` under the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) | [Docker and Kubernetes self hosting](https://docs.sim.ai/platform/self-hosting) in customer controlled infrastructure | Fits isolated use cases when models and every dependency remain internal | SSO, SCIM, access control, audit logs, data retention, and related capabilities are in `apps/sim/ee`; production use requires an Enterprise subscription | Hosted providers plus Ollama, vLLM, LM Studio through a compatible endpoint, and LiteLLM | The core can be self hosted under Apache 2.0; enterprise licensed capabilities require a subscription for production use |
-| **n8n** | [Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license), which is source available and not OSI approved | [Self hosting documentation](https://docs.n8n.io/deploy/host-n8n) covers customer managed deployment | Fits internal automation when every dependency is available within the approved network | [SSO is available on paid self hosted editions](https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/configure-sso); [external log streaming is an Enterprise feature](https://docs.n8n.io/administer/observe-and-log/stream-logs-to-external-systems) | AI nodes, credentials, APIs, and custom workflow logic | The Community edition is available for self hosting, while [paid plans](https://n8n.io/pricing/) add capabilities and support |
-| **Dify** | [Dify Open Source License](https://github.com/langgenius/dify/blob/main/LICENSE), based on Apache 2.0 with additional conditions | [Docker Compose deployment](https://docs.dify.ai/en/self-host/deploy/quick-start/docker-compose) | Fits private LLM applications when models, vector stores, and tools remain within the approved boundary | [Enterprise plans](https://dify.ai/pricing/dify-enterprise) add SSO, security controls, support, and commercial authorization | Model providers, retrieval, tools, and application facing APIs | Community self hosting is available, while [commercial plans](https://dify.ai/pricing) cover managed and enterprise capabilities |
-| **Flowise (end of life)** | [Apache 2.0 for most code, with commercial enterprise components](https://github.com/FlowiseAI/Flowise/blob/main/LICENSE.md) | Existing installs can use its [documented deployment methods](https://docs.flowiseai.com/configuration/deployment), but its [end of life notice](https://flowiseai.com/sunset) says upstream fixes ended on August 31, 2026 | Existing deployments require a maintained fork and internal dependencies | [SSO was an Enterprise feature](https://docs.flowiseai.com/configuration/sso); buyers now need a maintained fork or migration plan | Model and vector store components for LangChain focused flows | Existing users bear the cost of maintaining a fork or migrating |
-| **Langflow** | [MIT License](https://github.com/langflow-ai/langflow/blob/main/LICENSE) | [Docker and Docker Compose deployment](https://docs.langflow.org/deployment-docker) | Fits private component based applications when external calls are removed or routed internally | [Built in authentication is documented](https://docs.langflow.org/authentication-overview); surrounding infrastructure may provide additional identity, policy, and logging controls | Python components, model providers, vector stores, and custom integrations | The MIT licensed software can be self hosted; infrastructure and any external services are priced separately |
-| **Activepieces** | [MIT licensed core with commercial enterprise functionality](https://github.com/activepieces/activepieces/blob/main/LICENSE) | [Customer managed self hosting](https://github.com/activepieces/activepieces/blob/main/README.md) | Fits internal automation when required connectors and services remain inside the boundary | Buyers should map identity, governance, security, and administration needs to the applicable edition | Connectors, APIs, and AI oriented pieces | Core software is available under MIT terms, while enterprise functionality requires commercial entitlement |
+| Platform | License | Docker | Kubernetes | Air gapped deployment | SSO | Audit logs | Model choice | Total cost |
+|---|---|---|---|---|---|---|---|---|
+| **Sim** | [Apache 2.0 for Sim's core](https://github.com/simstudioai/sim/blob/main/LICENSE), with `apps/sim/ee` under the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) | [Docker Compose is documented](https://docs.sim.ai/platform/self-hosting) for customer controlled infrastructure | [An official Helm deployment is documented](https://docs.sim.ai/platform/self-hosting/kubernetes) | Fits isolated use cases when models and every dependency remain internal | [SSO](https://docs.sim.ai/platform/enterprise/sso) is in `apps/sim/ee`; production use requires an Enterprise subscription | [Audit logs](https://docs.sim.ai/platform/enterprise/audit-logs) are in `apps/sim/ee`; production use requires an Enterprise subscription | Hosted providers plus Ollama, vLLM, LM Studio through a compatible endpoint, and LiteLLM | The core can be self hosted under Apache 2.0; enterprise entitlements, infrastructure, models, and operations determine total cost |
+| **n8n** | [Sustainable Use License](https://docs.n8n.io/privacy-and-security/sustainable-use-license), which is source available and not OSI approved | [Docker and Docker Compose are documented](https://docs.n8n.io/deploy/host-n8n) | [An official Helm chart is documented](https://docs.n8n.io/deploy/host-n8n/install-options/install-with-helm) | Fits internal automation when every dependency is available within the approved network | [SSO is available on paid self hosted editions](https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/configure-sso) | [External log streaming is an Enterprise feature](https://docs.n8n.io/administer/observe-and-log/stream-logs-to-external-systems) | AI nodes, credentials, APIs, and custom workflow logic | The Community edition is available for self hosting, while [paid plans](https://n8n.io/pricing/) add capabilities and support; infrastructure and operations remain additional costs |
+| **Dify** | [Dify Open Source License](https://github.com/langgenius/dify/blob/main/LICENSE), based on Apache 2.0 with additional conditions | [Docker Compose deployment is documented](https://docs.dify.ai/en/self-host/deploy/quick-start/docker-compose) | [Enterprise offers scalable deployment solutions](https://dify.ai/pricing/dify-enterprise), with architecture defined in the commercial engagement | Fits private LLM applications when models, vector stores, and tools remain within the approved boundary | [Enterprise adds SSO](https://dify.ai/pricing/dify-enterprise) | [Application and workflow logs are documented](https://docs.dify.ai/en/cloud/use-dify/monitor/logs), while Enterprise adds advanced security controls | Model providers, retrieval, tools, and application facing APIs | Community self hosting is available, while [commercial plans](https://dify.ai/pricing) cover managed and enterprise capabilities; infrastructure, models, and operations remain additional costs |
+| **Flowise (end of life)** | [Apache 2.0 for most code, with commercial enterprise components](https://github.com/FlowiseAI/Flowise/blob/main/LICENSE.md) | Existing installs can use its [documented deployment methods](https://docs.flowiseai.com/configuration/deployment), but its [end of life notice](https://flowiseai.com/sunset) says upstream fixes ended on August 31, 2026 | Legacy documentation includes [Kubernetes deployment on GCP](https://docs.flowiseai.com/configuration/deployment/gcp), but new deployments should not adopt an end of life platform | Existing deployments require a maintained fork and internal dependencies | [SSO was an Enterprise feature](https://docs.flowiseai.com/configuration/sso); buyers now need a maintained fork or migration plan | Existing users must rely on the maintained fork and surrounding logging controls | Model and vector store components for LangChain focused flows | Existing users bear the cost of maintaining a fork or migrating |
+| **Langflow** | [MIT License](https://github.com/langflow-ai/langflow/blob/main/LICENSE) | [Docker and Docker Compose deployment are documented](https://docs.langflow.org/deployment-docker) | [A production Helm deployment is documented](https://docs.langflow.org/deployment-kubernetes-prod) | Fits private component based applications when external calls are removed or routed internally | [Built in authentication is documented](https://docs.langflow.org/authentication-overview), and [external authentication can connect an identity provider or SSO gateway](https://docs.langflow.org/external-authentication) | Surrounding infrastructure must provide the audit evidence required by the organization | Python components, model providers, vector stores, and custom integrations | The MIT licensed software can be self hosted; infrastructure, models, external services, and operations are priced separately |
+| **Activepieces** | [MIT licensed core with commercial enterprise functionality](https://github.com/activepieces/activepieces/blob/main/LICENSE) | [Docker Compose self hosting is documented](https://www.activepieces.com/docs/install/options/docker-compose) | [An official Helm deployment is documented](https://www.activepieces.com/docs/install/options/helm) | Fits internal automation when required connectors and services remain inside the boundary | [SAML SSO is documented](https://www.activepieces.com/docs/admin-guide/guides/sso) and must be mapped to the applicable commercial edition | [Audit events are documented](https://www.activepieces.com/docs/admin-guide/security/audit-logs/overview) and must be mapped to the applicable commercial edition | Connectors, APIs, and AI oriented pieces | Core software is available under MIT terms, while enterprise functionality requires commercial entitlement; infrastructure and operations remain additional costs |
 
 Air gapped fit is an architectural assessment, not a certification. Any platform can leave the security boundary when a workflow calls a hosted model, software as a service API, external vector database, telemetry endpoint, or public package registry.
 
@@ -139,7 +139,7 @@ Sim is a strong fit for teams that want visual AI workflows and an Apache 2.0 co
 
 Sim's main differentiator is not merely that its core source is visible: [Apache 2.0 is an OSI approved open source license](https://opensource.org/licenses) that permits use, modification, and redistribution subject to its terms. The separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) covers `apps/sim/ee`, including SSO, SCIM, access control, access requests, audit logs, data retention, data drains, workspace forking, session policies, custom blocks, and credential groups; development, testing, and internal nonproduction use are free, while production use requires an active Sim Enterprise subscription. That distinction matters to companies evaluating long term deployment freedom, internal customization, procurement risk, or the ability to build around the software without relying on a fair code license.
 
-[Sim is designed to build, deploy, and monitor AI agents and workflows](https://github.com/simstudioai/sim). Teams can visually compose workflow steps, connect supported model providers and tools, and self-host the platform in infrastructure they control.
+[Sim is designed to build, deploy, and monitor AI agents and workflows](https://github.com/simstudioai/sim). Teams can visually compose workflow steps, connect supported model providers and tools, and self-host the platform in infrastructure they control. The [Guardrails block](https://docs.sim.ai/workflows/blocks/guardrails) sends passing checks through its normal output and failed checks through its error port. Teams should connect the error port to a rejection step so failed content is handled. The [Human in the Loop block](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses a run until a person submits form fields, and a downstream Condition can route an approval or rejection.
 
 [A self hosted Sim deployment](https://docs.sim.ai/platform/self-hosting) can connect to Ollama, vLLM, LM Studio through a compatible endpoint, or LiteLLM without requiring Sim Enterprise, but local or private model access does not make every deployment offline or air gapped. Teams with those requirements should confirm architecture, support, security, and networking details before procurement.
 
@@ -157,7 +157,7 @@ To try Sim on your own infrastructure, follow the [Docker Compose setup](https:/
 
 n8n may fit better when a buyer’s dominant requirement is mature, general purpose application automation rather than AI focused workflow development. Dify may fit better when the product being built is specifically an LLM application with prompt, retrieval, and model operations requirements. For more context, compare the [leading open source AI agent platforms](https://www.sim.ai/library/open-source-ai-agent-platforms).
 
-As of November 2026, Sim's core license is published in its [official GitHub repository](https://github.com/simstudioai/sim/blob/main/LICENSE), with the enterprise exception published separately.
+As of December 2026, Sim's core license is published in its [official GitHub repository](https://github.com/simstudioai/sim/blob/main/LICENSE), with the enterprise exception published separately.
 
 ## 2. Is n8n the best self-hosted platform for integration-heavy automation?
 
@@ -216,7 +216,7 @@ Sim's core and Langflow use standard OSI approved open source licenses, which ma
 
 A permissive license is generally a better fit when an organization needs broad modification and redistribution rights, while fair code and other source available licenses can impose additional restrictions even when the repository is visible. The practical question is whether the license permits the intended internal use, modification, redistribution, embedding, managed service, or customer facing deployment.
 
-A permissive license does not eliminate every legal obligation, and source availability does not make a license open source. Buyers should involve counsel when embedding a platform in a commercial product, modifying notices, redistributing software, or offering hosted access to third parties. The [Apache 2.0 vs Fair Code comparison](https://www.sim.ai/library/apache-2-0-vs-fair-code) examines this distinction for Sim and n8n.
+A permissive license does not eliminate every legal obligation, and source availability does not make a license open source. Buyers should involve counsel when embedding a platform in a commercial product, modifying notices, redistributing software, or offering hosted access to third parties. The [Apache 2.0 vs Fair-Code: Why Sim's Core License Differs From n8n's for Self-Hosting](https://www.sim.ai/library/apache-2-0-vs-fair-code) guide examines this distinction for Sim and n8n.
 
 ## How should buyers compare deployment control?
 
@@ -237,7 +237,7 @@ A serious deployment review should cover:
 - Identity provider and access control integration
 - Support for restricted or disconnected networks
 
-Self hosting gives the operator more control, but it also transfers more responsibility to the operator.
+Self hosting gives the operator more control, but it also transfers more responsibility to the operator. Docker can fit controlled single environment deployments, while Kubernetes can fit organizations that already operate clusters, standardized observability, and deployment automation. The [AI Agent Hosting: Where Should IT Run Production Agents?](https://www.sim.ai/library/ai-agent-hosting-models-production-agents) guide compares managed cloud, private cloud, virtual private cloud, on premises, and hybrid deployment models.
 
 ## How should buyers compare model access?
 
@@ -254,7 +254,7 @@ For every platform, buyers should determine:
 - Whether model inputs and outputs can be redacted or excluded from logs
 - Whether local, private, or air gapped inference is contractually and technically supported
 
-A platform being self hosted does not mean the models it calls are self hosted.
+A platform being self hosted does not mean the models it calls are self hosted. The [BYOK Multi-Model AI Agent Builder guide](https://www.sim.ai/library/byok-multi-model-ai-agent-builder) explains provider key ownership and model choice in Sim. Workspace BYOK keys work on every Sim Cloud plan, organization level keys require Pro for Teams, Max for Teams, or Enterprise, and local models remain a self hosting capability rather than a cloud plan feature.
 
 ## How should buyers compare observability?
 
@@ -281,7 +281,7 @@ The evaluation should include:
 - Private networking requirements
 - Support, response times, and upgrade assistance
 
-Some controls may be available only through commercial or enterprise arrangements even when a platform's core is self hostable. As of November 2026, [n8n documents SSO for Business and Enterprise self hosted editions](https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/configure-sso), [Dify lists SSO and advanced security controls for Enterprise](https://dify.ai/pricing/dify-enterprise), and Flowise has reached end of life despite its legacy documentation for enterprise SSO.
+Some controls may be available only through commercial or enterprise arrangements even when a platform's core is self hostable. As of December 2026, [n8n documents SSO for Business and Enterprise self hosted editions](https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/configure-sso), [Dify lists SSO and advanced security controls for Enterprise](https://dify.ai/pricing/dify-enterprise), and Flowise has reached end of life despite its legacy documentation for enterprise SSO.
 
 ## What should a security review cover before self hosting an AI workflow platform?
 
@@ -300,7 +300,7 @@ A security review for Sim, n8n, Dify, Langflow, Activepieces, or an existing Flo
 11. **Recovery:** Test backup restoration, key rotation, worker failure, and rollback procedures.
 12. **Retention:** Set retention periods for run history, logs, files, prompts, outputs, and audit records.
 
-The [enterprise compliance and deployment guide](https://www.sim.ai/library/enterprise-ai-agent-compliance-deployment-guide) expands this review for regulated and private infrastructure.
+The [enterprise compliance and deployment guide](https://www.sim.ai/library/enterprise-ai-agent-compliance-deployment-guide) expands this review for regulated and private infrastructure. The [How to Pilot an AI Agent Platform Through Security Review](https://www.sim.ai/library/pilot-ai-agent-platform-security-review) guide provides a staged process for testing these controls before production adoption.
 
 ## How does self hosting affect data residency?
 
@@ -326,7 +326,7 @@ Self hosting is attractive when teams need to control deployment location, netwo
 
 The tradeoff is that the buyer becomes responsible for platform reliability. Required work can include patching, vulnerability management, backups, database maintenance, scaling, secrets, monitoring, incident response, model provider management, and support for workflow authors.
 
-The selection therefore depends on both product capabilities and the team that will operate them. Sim’s [workflow automation buyer’s checklist](https://www.sim.ai/library/ai-workflow-automation-platform-buyers-checklist) provides a structured way to test those requirements.
+The selection therefore depends on both product capabilities and the team that will operate them. Teams should calculate total cost as infrastructure, model usage, commercial entitlements, engineering time, security operations, observability, backups, upgrades, and incident response. A useful estimate separates fixed costs such as baseline infrastructure, subscriptions, monitoring, backup storage, and staffing from usage costs such as model tokens, external APIs, data transfer, storage growth, and execution volume. Sim’s [workflow automation buyer’s checklist](https://www.sim.ai/library/ai-workflow-automation-platform-buyers-checklist) provides a structured way to test those requirements.
 
 ## Run the same support routing workflow on Sim and n8n
 
