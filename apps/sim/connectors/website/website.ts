@@ -59,6 +59,8 @@ const CRAWL_DEADLINE_MS = 120_000
 interface WebsiteSession {
   scope: WebsiteScope
   headers: Record<string, string>
+  /** The Crawl-delay robots.txt asks for, which every page request, retries included, keeps. */
+  crawlDelayMs: number
   pace: (signal?: AbortSignal) => Promise<void>
 }
 
@@ -151,6 +153,7 @@ async function openSession(
   const policy = robots === null ? ALLOW_ALL_ROBOTS : parseRobots(robots)
   const session: WebsiteSession = {
     headers,
+    crawlDelayMs: policy.crawlDelayMs,
     pace: pacer(policy.crawlDelayMs),
     scope: {
       site,
@@ -274,7 +277,12 @@ async function readPage(
         site: scope.site,
         headers,
         accept: 'text/html, application/xhtml+xml;q=0.9',
-        retryOptions,
+        retryOptions: session.crawlDelayMs
+          ? {
+              ...retryOptions,
+              initialDelayMs: Math.max(retryOptions?.initialDelayMs ?? 1000, session.crawlDelayMs),
+            }
+          : retryOptions,
       },
       PAGE_MAX_BYTES,
       (target) => {

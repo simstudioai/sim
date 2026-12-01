@@ -32,6 +32,7 @@ let undeclared: 'html' | 'text' | undefined
 let crawlDelay = ''
 let lockedLink = false
 let extraLinks = ''
+let flakyFailures = 0
 const pageRequests: { path: string; at: number }[] = []
 let faqBody = '<p>Original answer.</p>'
 
@@ -216,6 +217,9 @@ const siteServer = createServer((request, response) => {
       )
     case '/chain/next/next':
       return send(200, 'text/html', page('End', '<p>Published</p>'))
+    case '/flaky':
+      if (flakyFailures-- > 0) return send(503, 'text/plain', 'busy')
+      return send(200, 'text/html', page('Flaky', '<p>Back</p>'))
     case '/stall':
       hung.push(response)
       return
@@ -305,6 +309,7 @@ beforeEach(() => {
   crawlDelay = ''
   lockedLink = false
   extraLinks = ''
+  flakyFailures = 0
   pageRequests.length = 0
 })
 
@@ -781,5 +786,19 @@ describe('website connector over real HTTP', () => {
       spy.mockRestore()
     }
     expect(Date.now() - started).toBeLessThan(5_000)
+  })
+
+  it('waits the Crawl-delay before retrying a page request', async () => {
+    crawlDelay = '1.5'
+    flakyFailures = 1
+    const document = await websiteConnector.getDocument(
+      `X-Api-Key: ${KEY}`,
+      config(),
+      `${site}/flaky`,
+      {}
+    )
+    expect(document?.content).toContain('Back')
+    const [first, second] = pageRequests.map((request) => request.at)
+    expect((second ?? 0) - (first ?? 0)).toBeGreaterThanOrEqual(1_450)
   })
 })

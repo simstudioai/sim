@@ -156,8 +156,11 @@ export function robotsDirectives(value: string | null | undefined): RobotsDirect
     const named = /^([\w-]+)\s*:\s*(.*)$/.exec(directive)
     // Some pages separate directives with spaces (`noindex nofollow`) rather than commas.
     if (!named) return directive.split(/\s+/)
-    if (VALUED_DIRECTIVES.has(named[1])) return []
-    return named[1] === token ? named[2].split(/\s+/) : []
+    if (VALUED_DIRECTIVES.has(named[1]) || named[1] !== token) return []
+    // After this crawler's name, a valued directive (`SimBot: max-image-preview: none`) is still
+    // never read as its value.
+    const valued = /^([\w-]+)\s*:/.exec(named[2])
+    return valued && VALUED_DIRECTIVES.has(valued[1]) ? [] : named[2].split(/\s+/)
   })
   return {
     noindex: directives.some((directive) => directive === 'noindex' || directive === 'none'),

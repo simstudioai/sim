@@ -53,6 +53,10 @@ describe('X-Robots-Tag', () => {
     expect(robotsDirectives('none')).toEqual({ noindex: true, nofollow: true })
     expect(robotsDirectives('otherbot: none').nofollow).toBe(false)
     expect(robotsDirectives('simbot: noindex nofollow')).toEqual({ noindex: true, nofollow: true })
+    expect(robotsDirectives('simbot: max-image-preview: none')).toEqual({
+      noindex: false,
+      nofollow: false,
+    })
   })
 })
 
