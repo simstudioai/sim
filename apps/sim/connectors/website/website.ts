@@ -36,6 +36,7 @@ import {
 } from '@/connectors/website/site'
 import {
   discoverSitemapPages,
+  pageKey,
   SitemapUnavailableError,
   scopedPage,
   type WebsiteDiscovery,
@@ -47,6 +48,8 @@ const logger = createLogger('WebsiteConnector')
 
 /** Documents returned per `listDocuments` call. */
 const DOCS_PER_PAGE = 50
+
+const PAGE_ACCEPT = 'text/html, application/xhtml+xml;q=0.9'
 
 /** Bytes read from one page; a larger page is recorded as skipped rather than truncated. */
 const PAGE_MAX_BYTES = 2 * 1024 * 1024
@@ -66,8 +69,11 @@ const CRAWL_SLICE_MS = 120_000
  */
 const CRAWL_SLICE_TEXT_BYTES = 16 * 1024 * 1024
 
-/** Longest crawl cursor; a longer frontier ends the crawl as capped. */
-const CRAWL_CURSOR_MAX_CHARS = 400 * 1024
+/**
+ * Longest crawl cursor, inside the 512 KiB a listing checkpoint keeps. A longer frontier ends the
+ * crawl as capped, like `maxPages`.
+ */
+const CRAWL_CURSOR_MAX_CHARS = 480 * 1024
 
 const CRAWL_CURSOR_PREFIX = 'crawl:'
 
@@ -77,6 +83,36 @@ interface WebsiteSession {
   headers: Record<string, string>
   /** The pace robots.txt's Crawl-delay asks every request after robots.txt to keep. */
   pace: SitePace
+  /** Cached probe; see {@link siteRedirectsAway}. */
+  siteRedirectsAway?: Promise<boolean>
+}
+
+/**
+ * Whether the configured site URL itself now redirects out of the scope: a sign-in, maintenance
+ * or consent wall in front of the whole site rather than one moved page. Read at most once a sync,
+ * the first time a page redirects out of the scope.
+ */
+function siteRedirectsAway(session: WebsiteSession): Promise<boolean> {
+  const { scope } = session
+  session.siteRedirectsAway ??= fetchSiteResource(
+    {
+      url: scope.site.baseUrl,
+      site: scope.site,
+      headers: session.headers,
+      accept: PAGE_ACCEPT,
+      pace: session.pace,
+    },
+    PAGE_MAX_BYTES,
+    (target) => scopedPage(target.toString(), { ...scope, include: [], exclude: [] }) !== null
+  ).then(
+    () => false,
+    (error) => {
+      if (error instanceof RedirectOutOfScopeError) return true
+      if (isPayloadSizeLimitError(error)) return false
+      throw error
+    }
+  )
+  return session.siteRedirectsAway
 }
 
 type DiscoveryMode = 'auto' | 'sitemap' | 'links'
@@ -252,10 +288,12 @@ type PageRead = CrawledPage<ExternalDocument>
  * What a page itself says is permanent until the page changes, so it withdraws the page rather
  * than leaving the listing incomplete: a redirect out of the scope, a size or markup past what is
  * read, no text, or a request not to be indexed. A crawl does not reach pages linked only from
- * such a page, as it does not reach pages past its depth. Only a page that could not be fetched
- * (a network failure, a 5xx, a deadline) throws, which leaves a crawl incomplete. With `identify`,
- * a crawl's page is listed under the URL a redirect finally served it from, or the in-scope
- * `rel="canonical"` URL it names; a read by external ID keeps that ID.
+ * such a page, as it does not reach pages past its depth. A redirect out of the scope throws instead
+ * when the site URL redirects away too ({@link siteRedirectsAway}); otherwise only a fetch failure
+ * (network, 5xx, deadline) throws, leaving a crawl incomplete. With `identify`, a crawl's page is
+ * listed under the URL a redirect finally served it from, and a page naming another in-scope page
+ * as `rel="canonical"` hands the crawl that page instead of being listed; a read by external ID
+ * keeps that ID.
  */
 async function readPage(
   session: WebsiteSession,
@@ -281,7 +319,7 @@ async function readPage(
         url: page.url,
         site: scope.site,
         headers: session.headers,
-        accept: 'text/html, application/xhtml+xml;q=0.9',
+        accept: PAGE_ACCEPT,
         retryOptions,
         pace: session.pace,
       },
@@ -293,8 +331,10 @@ async function readPage(
       }
     )
   } catch (error) {
-    if (error instanceof RedirectOutOfScopeError)
+    if (error instanceof RedirectOutOfScopeError) {
+      if (await siteRedirectsAway(session)) throw error
       return excluded('The page redirects outside this source')
+    }
     if (!isPayloadSizeLimitError(error)) throw error
     return excluded(sizeLimitSkipReason(PAGE_MAX_BYTES))
   }
@@ -319,11 +359,16 @@ async function readPage(
   // A page that opts out of indexing is not listed, but a crawl may still follow its links.
   if (noindex || header.noindex) return excluded('The page asks not to be indexed', { links, base })
   if (!text.trim()) return excluded('The page has no text content', { links, base })
-  const identity = identify
-    ? ((canonicalHref ? scopedPage(canonicalHref, scope, base) : null) ??
-      scopedPage(finalUrl, scope) ??
-      page)
-    : page
+  const identity = identify ? (scopedPage(finalUrl, scope) ?? page) : page
+  const canonical = identify && canonicalHref ? scopedPage(canonicalHref, scope, base) : null
+  if (canonical && pageKey(canonical.url) !== pageKey(identity.url))
+    // Not stored: the crawl reads the canonical page in this one's place.
+    return {
+      ...unlisted(withdrawn(page, 'The page names another page as canonical')),
+      canonical,
+      links,
+      base,
+    }
   const stub = pageToStub(identity)
   const document: ExternalDocument = {
     ...stub,

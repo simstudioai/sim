@@ -32,7 +32,8 @@ let undeclared: 'html' | 'text' | undefined
 let crawlDelay = ''
 let lockedLink = false
 let extraLinks = ''
-let homeCanonical = false
+let bareHome = false
+let signInWall = false
 let flakyFailures = 0
 const pageRequests: { path: string; at: number }[] = []
 const sitemapRequests: number[] = []
@@ -64,6 +65,13 @@ const siteServer = createServer((request, response) => {
   if (/^\/child-\d+\.xml$/.test(path)) return send(200, 'application/xml', '<urlset></urlset>')
   if (/\.(xml|gz)$/.test(path)) sitemapRequests.push(Date.now())
   else if (!path.endsWith('.txt')) pageRequests.push({ path, at: Date.now() })
+  if (signInWall && !/\.(xml|gz|txt)$/.test(path)) {
+    response.writeHead(302, { Location: `${foreign}/login` }).end()
+    return
+  }
+  if (/^\/long-\d+-x+$/.test(path)) return send(200, 'text/html', page('Long', '<p>Long path</p>'))
+  if (/^\/big-\d+$/.test(path))
+    return send(200, 'text/html', page('Big', `<p>${'word '.repeat(80_000)}${path}</p>`))
   if (/^\/many-\d+$/.test(path)) return send(200, 'text/html', page('Many', `<p>Page ${path}</p>`))
   if (/^\/quiet-\d+$/.test(path))
     return send(
@@ -76,10 +84,20 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'text/html',
-        `<html><head><title>Home</title>${homeCanonical ? `<link rel="canonical" href="${site}/home">` : ''}</head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
+        bareHome
+          ? `<html><head><title>Home</title></head><body><main><p>Welcome.</p>${extraLinks}</main></body></html>`
+          : `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
       )
     case '/corrupt.xml.gz':
       return send(200, 'application/gzip', Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02]))
+    case '/print-only':
+      return send(
+        200,
+        'text/html',
+        page('Print', '<p>Printable copy</p>', `<link rel="canonical" href="${site}/canon-target">`)
+      )
+    case '/canon-target':
+      return send(200, 'text/html', page('Canonical', '<p>Canonical text</p>'))
     case '/print-faq':
       return send(
         200,
@@ -88,6 +106,9 @@ const siteServer = createServer((request, response) => {
       )
     case '/old-faq':
       response.writeHead(301, { Location: '/faq' }).end()
+      return
+    case '/old-guide':
+      response.writeHead(301, { Location: '/guide/' }).end()
       return
     case '/guide':
       response.writeHead(301, { Location: '/guide/' }).end()
@@ -331,7 +352,8 @@ beforeEach(() => {
   crawlDelay = ''
   lockedLink = false
   extraLinks = ''
-  homeCanonical = false
+  bareHome = false
+  signInWall = false
   flakyFailures = 0
   pageRequests.length = 0
   sitemapRequests.length = 0
@@ -848,6 +870,80 @@ describe('website connector over real HTTP', () => {
     expect(first.documents.length).toBeLessThanOrEqual(53)
   })
 
+  it('keeps stored pages when the whole site redirects to a sign-in wall', async () => {
+    signInWall = true
+    await expect(
+      websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}/benefits`, {})
+    ).rejects.toThrow('off its host')
+    expect(foreignRequests).toHaveLength(0)
+  })
+
+  it('reads a page named as canonical on its own, so its listing and later reads agree', async () => {
+    extraLinks = '<a href="/print-only">Print</a>'
+    const context: Record<string, unknown> = {}
+    const listed = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links', maxDepth: '1' },
+      undefined,
+      context
+    )
+    const ids = listed.documents.filter((document) => !document.skippedReason)
+    expect(ids.map((document) => document.externalId)).not.toContain(`${site}/print-only`)
+    const canonical = ids.find((document) => document.externalId === `${site}/canon-target`)
+    expect(canonical?.content).toContain('Canonical text')
+    const read = await websiteConnector.getDocument(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links' },
+      `${site}/canon-target`,
+      {}
+    )
+    expect(canonical?.contentHash).toBe(read?.contentHash)
+  })
+
+  it('lists pages past a slice’s text budget for the sync to read, under the same hash', async () => {
+    extraLinks = Array.from({ length: 50 }, (_, index) => `<a href="/big-${index}">Big</a>`).join(
+      ''
+    )
+    const listed = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links', maxDepth: '1' },
+      undefined,
+      {}
+    )
+    const deferred = listed.documents.find((document) => document.contentDeferred)
+    expect(deferred).toMatchObject({ content: '' })
+    const read = await websiteConnector.getDocument(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links' },
+      deferred?.externalId ?? '',
+      {}
+    )
+    expect(read?.contentHash).toBe(deferred?.contentHash)
+  })
+
+  it('ends a crawl whose frontier outgrows its cursor as capped', async () => {
+    extraLinks = Array.from(
+      { length: 2900 },
+      (_, index) => `<a href="/long-${index}-${'x'.repeat(170)}">Long</a>`
+    ).join('')
+    const context: Record<string, unknown> = {}
+    const first = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links', maxDepth: '1', maxPages: '5000' },
+      undefined,
+      context
+    )
+    expect(first.hasMore).toBe(false)
+    expect(context.listingCapped).toBe(true)
+  })
+
+  it('restarts the listing from an unreadable crawl cursor', async () => {
+    const error = await websiteConnector
+      .listDocuments(`X-Api-Key: ${KEY}`, { ...config(), discovery: 'links' }, 'crawl:{', {})
+      .catch((caught: unknown) => caught)
+    expect(websiteConnector.isListingCursorInvalidError?.(error)).toBe(true)
+  })
+
   it('hands the sync a crawled page that opts out, so a copy indexed before is withdrawn', async () => {
     const listed = await websiteConnector.listDocuments(
       `X-Api-Key: ${KEY}`,
@@ -863,11 +959,12 @@ describe('website connector over real HTTP', () => {
     })
   })
 
-  it('counts a page listed under its canonical URL once against the page cap', async () => {
-    homeCanonical = true
-    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1', maxPages: '2' })
-    expect(urls).toContain(`${site}/home`)
-    expect(urls.filter((url) => url !== `${site}/home`)).toHaveLength(1)
+  it('counts a page listed under the URL it redirects to once against the page cap', async () => {
+    bareHome = true
+    extraLinks = '<a href="/old-guide">Guide</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2', maxPages: '3' })
+    expect(urls).toContain(`${site}/guide/`)
+    expect(urls).toContain(`${site}/guide/intro`)
   })
 
   it('keeps reading the pages a capped crawl admitted, across slices', async () => {
