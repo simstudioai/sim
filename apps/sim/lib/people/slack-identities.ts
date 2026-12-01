@@ -47,33 +47,39 @@ function botless(organizationId: SQL) {
 }
 
 /**
- * Leases the next due organization: one with an enabled Slack Search bot, or one whose last bot
- * was disabled or removed, so its identities go. The never-visited come first, then the longest
- * overdue. The lease is fenced by its token, so a sweep that outlives it cannot overwrite the
- * next one's work.
+ * Gives every organization with an enabled Slack Search bot and no refresh state one, due at the
+ * epoch, so it leases ahead of every organization already visited.
+ */
+async function enrollNewOrganizations(): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO ${refresh} (organization_id, next_refresh_at)
+    SELECT DISTINCT i.organization_id, to_timestamp(0) FROM ${installation} i
+    WHERE i.enabled
+    ON CONFLICT (organization_id) DO NOTHING
+  `)
+}
+
+/**
+ * Leases the next due organization, the longest overdue first: one whose refresh is due, or one
+ * whose last bot was disabled or removed, so its identities go. A row another sweep is leasing at
+ * this moment is skipped, not waited on, so concurrent sweeps take different organizations. The
+ * lease is fenced by its token, so a sweep that outlives it cannot overwrite the next one's work.
  */
 async function leaseNext(): Promise<Lease | undefined> {
   const leaseToken = generateId()
   const [lease] = await db.execute<Lease>(sql`
-    WITH candidates AS (
-      SELECT i.organization_id, r.next_refresh_at FROM ${installation} i
-      LEFT JOIN ${refresh} r ON r.organization_id = i.organization_id
-      WHERE i.enabled AND (r.organization_id IS NULL OR r.next_refresh_at <= now())
-      UNION
-      SELECT r.organization_id, r.next_refresh_at FROM ${refresh} r
+    WITH due AS (
+      SELECT r.organization_id FROM ${refresh} r
       WHERE r.next_refresh_at <= now() OR (r.lease_token IS NULL AND ${botless(sql`r.organization_id`)})
-    ),
-    due AS (
-      SELECT organization_id FROM candidates GROUP BY organization_id
-      ORDER BY min(next_refresh_at) NULLS FIRST, organization_id LIMIT 1
+      ORDER BY r.next_refresh_at, r.organization_id
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
     )
-    INSERT INTO ${refresh} (organization_id, next_refresh_at, lease_token)
-    SELECT organization_id, now() + make_interval(secs => ${LEASE_MS / 1000}), ${leaseToken} FROM due
-    ON CONFLICT (organization_id) DO UPDATE
-      SET next_refresh_at = excluded.next_refresh_at, lease_token = excluded.lease_token
-      WHERE ${refresh.nextRefreshAt} <= now()
-        OR (${refresh.leaseToken} IS NULL AND ${botless(sql`${refresh.organizationId}`)})
-    RETURNING organization_id AS "organizationId", lease_token AS "leaseToken"
+    UPDATE ${refresh} SET
+      next_refresh_at = now() + make_interval(secs => ${LEASE_MS / 1000}),
+      lease_token = ${leaseToken}
+    FROM due WHERE ${refresh.organizationId} = due.organization_id
+    RETURNING ${refresh.organizationId} AS "organizationId", ${refresh.leaseToken} AS "leaseToken"
   `)
   return lease
 }
@@ -246,6 +252,7 @@ const LEASES_PER_SWEEP = 20
 export async function refreshDueSlackIdentities() {
   let refreshed = 0
   let slots = REFRESHES_PER_SWEEP
+  await enrollNewOrganizations()
   for (let leases = 0; slots > 0 && leases < LEASES_PER_SWEEP; leases++) {
     const lease = await leaseNext()
     if (!lease) break

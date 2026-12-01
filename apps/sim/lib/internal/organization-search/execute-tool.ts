@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
+import { serializeZodIssues } from '@/lib/api/server/validation'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 import {
   ORGANIZATION_TOOL_CATALOG,
@@ -13,7 +14,6 @@ import {
   internalToolIdentityFaultMessage,
   internalToolIdentityFaultStatus,
 } from '@/lib/internal/tool-operations/identity-faults'
-import { parseInternalOperationInput } from '@/lib/internal/tool-operations/parse-contract-input'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
@@ -61,19 +61,22 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     await requireOrganizationSearchAvailable(principal.organizationId)
     const raw = isPlainRecord(request.input) ? request.input : {}
     const { [RESOLVED_SECRET_PROVENANCE_FIELD]: _provenance, ...fields } = raw
-    const { inputSchema, modelInputPaths } = ORGANIZATION_TOOL_CATALOG[name]
-    const parsed = parseInternalOperationInput({ body: inputSchema }, fields)
-    if (!parsed.success) return parsed.response
-    const input: unknown = parsed.data.body
+    const call = ORGANIZATION_TOOLS[name].prepare(fields)
+    if (call.error)
+      return Response.json(
+        { error: 'Validation error', details: serializeZodIssues(call.error) },
+        { status: 400 }
+      )
+    const { input } = call
     // Every argument a run's secret could fill is projected out of what the tool returns.
     const modelInput = isPlainRecord(input)
-      ? modelInputPaths.map((path) => input[path]).filter(Boolean)
+      ? ORGANIZATION_TOOL_CATALOG[name].modelInputPaths.map((path) => input[path]).filter(Boolean)
       : []
     return await respondWithResultProvenance(
       { principal, operation: request },
       modelInput.length ? modelInput : undefined,
       (registry) =>
-        ORGANIZATION_TOOLS[name].execute(input, {
+        call.run({
           principal,
           organizationId: principal.organizationId,
           registry,

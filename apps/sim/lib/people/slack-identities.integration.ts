@@ -12,6 +12,7 @@ import {
   slackSearchInstallation,
   user,
 } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
@@ -352,6 +353,38 @@ it('refreshes the never-visited and longest-overdue organizations first', async 
     await db.delete(organization).where(inArray(organization.id, [...recentlyDue, neverVisited]))
   }
 })
+
+it('skips an organization another sweep is leasing instead of waiting for it', async () => {
+  const busy = generateId()
+  await insertBotOrganization(busy)
+  await db.insert(peopleSlackSync).values({ organizationId: busy, nextRefreshAt: new Date(-1000) })
+  const holding = createDeferred<void>()
+  const release = createDeferred<void>()
+  const holder = db.transaction(async (tx) => {
+    await tx
+      .select()
+      .from(peopleSlackSync)
+      .where(eq(peopleSlackSync.organizationId, busy))
+      .for('update')
+    holding.resolve()
+    await release.promise
+  })
+  await holding.promise
+  try {
+    listMembers.mockResolvedValue(page([]))
+    const started = Date.now()
+    await sweepNow()
+    const [state] = await db
+      .select({ refreshedAt: peopleSlackSync.refreshedAt })
+      .from(peopleSlackSync)
+      .where(eq(peopleSlackSync.organizationId, organizationId))
+    expect(state.refreshedAt?.getTime()).toBeGreaterThanOrEqual(started)
+  } finally {
+    release.resolve()
+    await holder
+    await db.delete(organization).where(eq(organization.id, busy))
+  }
+}, 15_000)
 
 it('clears the list once the Slack Search bot is disabled', async () => {
   await db

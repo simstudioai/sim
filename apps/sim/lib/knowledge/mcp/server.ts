@@ -7,6 +7,7 @@ import type { NextRequest } from 'next/server'
 import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
+import type { ApplicationOperation } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { afterResponse } from '@/lib/core/utils/after-response'
 import {
@@ -14,6 +15,7 @@ import {
   ORGANIZATION_TOOL_NAMES,
   type OrganizationToolEntry,
   type OrganizationToolName,
+  organizationToolTitle,
 } from '@/lib/internal/organization-search/catalog'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
@@ -22,15 +24,58 @@ import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
-import {
-  KNOWLEDGE_MCP_READ_ONLY,
-  type KnowledgeMcpToolRunner,
-  projectResult,
-} from '@/lib/knowledge/mcp/tool-runner'
 import { toolError } from '@/lib/mcp/tool-result'
+import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('KnowledgeMcp')
+
+const MAX_RESULT_BYTES = 1024 * 1024
+/** The annotations of every read-only Search MCP tool. */
+const KNOWLEDGE_MCP_READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const
+
+/**
+ * Runs one Search MCP tool call: rate limit, cancellation, error projection and activity.
+ */
+type KnowledgeMcpToolRunner = (
+  toolName: SearchMcpActivityInput['toolName'],
+  operation: ApplicationOperation,
+  toolSignal: AbortSignal,
+  run: (
+    registry: ResolvedSecretTraceRegistry,
+    signal: AbortSignal,
+    /**
+     * Admits further operations for a call whose size is known only once it runs, before it does
+     * that work. Resolves to the rate-limit message when the budget cannot cover them.
+     */
+    charge: (cost: number) => Promise<string | undefined>
+  ) => Promise<CallToolResult>,
+  /** Operations the call performs for the rate limit, such as each document a batched read reads. */
+  cost?: number
+) => Promise<CallToolResult>
+
+/** A tool result projected for its resolved secrets and bounded in size. */
+function projectResult(value: unknown, registry: ResolvedSecretTraceRegistry): CallToolResult {
+  if (!registry.isComplete()) {
+    return toolError(
+      'Document secret provenance is unavailable. The content cannot be returned safely.'
+    )
+  }
+  const projected = projectResolvedSecretModelContent(value, registry, MAX_RESULT_BYTES)
+  if (!projected.safe) {
+    return toolError('This result cannot be safely returned. Try a smaller result page.')
+  }
+  const text = JSON.stringify(projected.value)
+  if (Buffer.byteLength(text) > MAX_RESULT_BYTES) {
+    return toolError('Result is too large. Request fewer results or a smaller page.')
+  }
+  return { content: [{ type: 'text', text }] }
+}
 
 /** Characters of text a tool result hands the client. */
 function resultCharacters(result: CallToolResult): number {
@@ -135,24 +180,25 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
 
   const registerOrganizationTool = (name: OrganizationToolName) => {
     if (!offers(name)) return
-    const { title, inputSchema, description } = ORGANIZATION_TOOL_CATALOG[name]
+    const { inputSchema, description } = ORGANIZATION_TOOL_CATALOG[name]
     const tool = ORGANIZATION_TOOLS[name]
     server.registerTool(
       name,
       {
-        title,
+        title: organizationToolTitle(name),
         description: description({ surface: 'mcp', offers }),
         inputSchema,
         annotations: KNOWLEDGE_MCP_READ_ONLY,
       },
-      async (input: unknown, extra: { signal: AbortSignal }) =>
-        execute(
+      async (input: unknown, extra: { signal: AbortSignal }) => {
+        const call = tool.prepare(input)
+        return execute(
           name,
-          tool.operation(input),
+          call.operation,
           extra.signal,
           async (registry, signal, charge) =>
             projectResult(
-              await tool.execute(input, {
+              await call.run({
                 principal,
                 organizationId,
                 registry,
@@ -167,8 +213,9 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
               }),
               registry
             ),
-          tool.cost(input)
+          call.cost
         )
+      }
     )
   }
 
