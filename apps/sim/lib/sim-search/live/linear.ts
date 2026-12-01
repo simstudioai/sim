@@ -1,8 +1,13 @@
+import { oldestInstant } from '@/lib/sim-search/live/activity-page'
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
 import { array, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
 import {
   liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeActivityStream,
   type NativeClient,
   type NativeDocument,
   type NativePage,
@@ -15,7 +20,7 @@ const COMMENT_PAGE_SIZE = 50
 function issueFields(contributors = false) {
   const person = contributors ? '{ name email }' : '{ name }'
   return `
-  id identifier title description url updatedAt archivedAt
+  id identifier title description url createdAt updatedAt archivedAt
   creator ${person} assignee ${person} state { name }
   team { id name } project { id name }
 `
@@ -188,6 +193,63 @@ export async function searchLinear(
         ? ' Linear omitted its continuation; narrow the query for more results.'
         : ''),
   }
+}
+
+/**
+ * One Linear activity listing, newest first by `field` up to the bound: issues the member created
+ * (at their creation), or issues assigned to them (at their last update, which may be someone
+ * else's).
+ */
+async function linearActivityStream(
+  client: NativeClient,
+  input: NativeActivityInput,
+  person: 'creator' | 'assignee',
+  field: 'createdAt' | 'updatedAt',
+  action: NativeActivityEvent['action']
+): Promise<NativeActivityStream> {
+  const data = await linearQuery(
+    client,
+    `
+    query LinearActivity($first: Int, $filter: IssueFilter, $orderBy: PaginationOrderBy) {
+      issues(first: $first, filter: $filter, orderBy: $orderBy, includeArchived: true) {
+        nodes { ${issueFields()} }
+        pageInfo { hasNextPage }
+      }
+    }
+  `,
+    {
+      first: Math.min(input.limit, 50),
+      orderBy: field,
+      filter: {
+        [person]: { isMe: { eq: true } },
+        [field]: { gte: input.start, lte: input.end },
+      },
+    }
+  )
+  const result = object(data.issues)
+  const rows = array(result.nodes)
+  return {
+    events: rows.flatMap((row): NativeActivityEvent[] => {
+      const document = issueDocument(row)
+      const at = Date.parse(string(row[field]))
+      if (!document || !Number.isFinite(at)) return []
+      return [{ document, at: new Date(at).toISOString(), action, collaborators: [] }]
+    }),
+    more: object(result.pageInfo).hasNextPage === true,
+    scannedTo: oldestInstant(rows.map((row) => string(row[field]))),
+  }
+}
+
+/** The member's Linear activity: issues they created and issues assigned to them. */
+export async function linearActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const streams = await Promise.all([
+    linearActivityStream(client, input, 'creator', 'createdAt', 'created'),
+    linearActivityStream(client, input, 'assignee', 'updatedAt', 'involved'),
+  ])
+  return { streams }
 }
 
 /**

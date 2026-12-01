@@ -415,5 +415,9 @@ export const OrganizationBlock: BlockConfig = {
       type: 'array',
       description: 'Search Experts: strong contributors outside the directory',
     },
+    unsupported: {
+      type: 'json',
+      description: 'List My Activity: connected sources the listing does not cover',
+    },
   },
 }

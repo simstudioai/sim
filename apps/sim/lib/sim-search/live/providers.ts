@@ -7,10 +7,11 @@ import {
 } from '@/lib/sim-search/live/atlassian'
 import { readCoda, searchCoda } from '@/lib/sim-search/live/coda'
 import { readFlow, searchFlow } from '@/lib/sim-search/live/flow'
-import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
+import { githubActivity, readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { readGitLab, searchGitLab } from '@/lib/sim-search/live/gitlab'
 import {
   calendarActivity,
+  driveActivity,
   gmailActivity,
   previewDrive,
   readCalendar,
@@ -23,7 +24,7 @@ import {
 import { readGoogleMeet, searchGoogleMeet } from '@/lib/sim-search/live/google-meet'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { readJama, searchJama } from '@/lib/sim-search/live/jama'
-import { readLinear, searchLinear } from '@/lib/sim-search/live/linear'
+import { linearActivity, readLinear, searchLinear } from '@/lib/sim-search/live/linear'
 import {
   LIVE_SEARCH_PROVIDER_IDS,
   type LiveSearchProviderId,
@@ -124,6 +125,7 @@ export const LIVE_SEARCH_PROVIDERS = {
     },
     previewText: previewDrive,
     search: searchDrive,
+    activity: driveActivity,
     read: (client, reference, options) => readDrive(client, reference.id, options.signal),
   },
   gmail: {
@@ -260,6 +262,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'more than 5 AND/OR/NOT operators, which GitHub rejects, and alternatives separated by spaces, which must all match. Join alternatives with OR for issues, commits and repositories, but code search has no AND/OR/NOT, so search code alternatives with kind code in separate calls; code covers default branches only and has no dates, so date filters exclude it. in:comments searches ordinary issue/PR comments; inline review text is not guaranteed discoverable. Read a PR to retrieve conversation comments, submitted review decisions and inline review threads.',
     },
     search: searchGitHub,
+    activity: githubActivity,
     read: (client, reference) =>
       readGitHub(client, reference.id, reference.container, reference.kind),
   },
@@ -315,6 +318,7 @@ export const LIVE_SEARCH_PROVIDERS = {
         'GitHub/JQL qualifiers, boolean syntax or inventing project IDs; Linear does not document those operators.',
     },
     search: searchLinear,
+    activity: linearActivity,
     read: (client, reference) => readLinear(client, reference.id),
   },
   hubspot: {

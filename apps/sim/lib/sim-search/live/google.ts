@@ -106,6 +106,88 @@ export async function searchDrive(
   }
 }
 
+/** Drive files one activity page reads at most, in pages of a hundred. */
+const DRIVE_ACTIVITY_PAGES = 3
+const DRIVE_ACTIVITY_FIELDS =
+  'nextPageToken,files(id,name,mimeType,webViewLink,description,modifiedTime,createdTime,modifiedByMeTime,owners(displayName,emailAddress,me))'
+
+/**
+ * Files the member edited in the window, at their own latest edit. Drive orders files by the
+ * member's last modification, so the listing is read from the newest edit back to the window's
+ * start; a file the member created at that edit is reported as created. Drive keeps only the
+ * latest edit per person, so a file edited again after the window is not listed for it.
+ */
+export async function driveActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  const files: Record<string, unknown>[] = []
+  let pageToken: string | undefined
+  let reachedStart = false
+  for (let page = 0; page < DRIVE_ACTIVITY_PAGES && !reachedStart; page++) {
+    const data = object(
+      await client.json('/drive/v3/files', {
+        query: {
+          q: `trashed = false and modifiedTime >= '${new Date(start).toISOString()}'`,
+          orderBy: 'modifiedByMeTime desc',
+          fields: DRIVE_ACTIVITY_FIELDS,
+          pageSize: '100',
+          spaces: 'drive',
+          supportsAllDrives: 'true',
+          includeItemsFromAllDrives: 'true',
+          ...(pageToken ? { pageToken } : {}),
+        },
+        signal: input.signal,
+      })
+    )
+    const rows = array(data.files)
+    files.push(...rows)
+    pageToken = string(data.nextPageToken) || undefined
+    /** Files the member never edited sort last, so the first older or unedited file ends the read. */
+    reachedStart =
+      !pageToken ||
+      rows.some((row) => {
+        const edited = Date.parse(string(row.modifiedByMeTime))
+        return !Number.isFinite(edited) || edited < start
+      })
+  }
+  const events = files.flatMap((row): NativeActivityEvent[] => {
+    const edited = Date.parse(string(row.modifiedByMeTime))
+    if (!Number.isFinite(edited) || edited < start || edited > end) return []
+    const created = Date.parse(string(row.createdTime))
+    const ownedByMe = array(row.owners).some((owner) => owner.me === true)
+    return [
+      {
+        document: driveDocument(row),
+        at: new Date(edited).toISOString(),
+        action: ownedByMe && Math.abs(edited - created) < 60_000 ? 'created' : 'edited',
+        collaborators: collaboratorNames(
+          array(row.owners)
+            .filter((owner) => owner.me !== true)
+            .map((owner) => string(owner.displayName) || string(owner.emailAddress))
+        ),
+      },
+    ]
+  })
+  return {
+    streams: [
+      {
+        events: events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at)),
+        more: false,
+      },
+    ],
+    ...(reachedStart
+      ? {}
+      : {
+          partial: true,
+          message:
+            'You edited more Drive files in this window than one call reads. Narrow the dates.',
+        }),
+  }
+}
+
 /** Docs and Slides export as plain text in one request; other kinds need a download and parse. */
 const PREVIEW_EXPORT_KINDS = new Set([
   'application/vnd.google-apps.document',

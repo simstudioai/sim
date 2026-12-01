@@ -110,6 +110,10 @@ const STOP_MESSAGES: Record<ActivityStopReason, string> = {
     'The listing ended before it could be retried, so its remaining activity was not read.',
 }
 
+/** Why the uncovered sources are named, and how to include them. */
+const UNSUPPORTED_MESSAGE =
+  'This listing does not cover these connected sources, so it says nothing about your work there. Search them with involving "me" and the same dates to include them.'
+
 const INVALID_CURSOR_MESSAGE =
   'Invalid cursor. Continue with the same startDate, endDate and source, or start again without a cursor.'
 
@@ -284,29 +288,20 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
               itemCount: 0,
             })
           ),
-          ...accounts
-            .filter((account) => !readable(account))
-            .map((account) =>
-              accountStatus(account, {
-                status: 'unsupported',
-                message: 'This source does not report activity yet.',
-                itemCount: 0,
-              })
-            ),
         ]
       : []
-    if (
-      approvals &&
-      parsed.source &&
-      !supportsActivity(parsed.source) &&
-      !accounts.some((account) => account.provider === parsed.source)
-    )
-      statuses.push({
-        source: parsed.source,
-        status: 'unsupported',
-        message: 'This source does not report activity yet.',
-        itemCount: 0,
-      })
+    /**
+     * Connected sources the listing does not cover, named once: one status each would repeat
+     * the same sentence for every such source on every page.
+     */
+    const unsupportedSources = approvals
+      ? [
+          ...new Set([
+            ...accounts.filter((account) => !readable(account)).map(({ provider }) => provider),
+            ...(parsed.source && !supportsActivity(parsed.source) ? [parsed.source] : []),
+          ]),
+        ]
+      : []
     /** An account a cursor continues that is no longer connected leaves its activity unread. */
     for (const [accountId, bound] of Object.entries(cursor?.accounts ?? {})) {
       const source = LIVE_SEARCH_PROVIDER_IDS.find((provider) => provider === bound.source)
@@ -526,6 +521,14 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
         ? 'partial'
         : 'complete',
       sources: statuses,
+      ...(unsupportedSources.length
+        ? {
+            unsupported: {
+              sources: unsupportedSources,
+              message: UNSUPPORTED_MESSAGE,
+            },
+          }
+        : {}),
     }
   },
 })

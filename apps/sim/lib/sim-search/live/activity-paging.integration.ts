@@ -182,3 +182,15 @@ it('admits every account a page reads before reading any, and reads none when re
   expect(admitted).toEqual([2])
   expect(fakes.reads).toBe(0)
 })
+
+it('names the connected sources it does not cover once, not as a status each', async () => {
+  fakes.accounts = [
+    { account: account('chat-account', 'slack'), items: items('chat', 1, 2, 7), readSize: 3 },
+    { account: account('notes-a', 'notion'), items: [], readSize: 1 },
+    { account: account('notes-b', 'notion'), items: [], readSize: 1 },
+    { account: account('docs-account', 'coda'), items: [], readSize: 1 },
+  ]
+  const result = await listMyActivity.execute({ principal, input: { organizationId } })
+  expect(result.unsupported?.sources).toEqual(['notion', 'coda'])
+  expect(result.sources.map(({ source }) => source)).toEqual(['slack'])
+})
