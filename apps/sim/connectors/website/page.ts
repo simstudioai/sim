@@ -23,6 +23,8 @@ export interface WebsitePageText {
   links: string[]
   /** The page's first `<base href>`, as written, which relative links resolve against. */
   baseHref?: string
+  /** The page's `<link rel="canonical">` href, as written: the URL it says it is a copy of. */
+  canonicalHref?: string
 }
 
 /**
@@ -43,6 +45,14 @@ export function extractPageText(html: string): WebsitePageText {
     $('meta[property="og:title"]').attr('content')?.trim() ||
     $('title').first().text().trim() ||
     $('h1').first().text().trim()
+  // Read before the text walk, which drops the head's link elements.
+  const canonicalHref = $('link[rel][href]')
+    .filter((_, element) =>
+      ($(element).attr('rel') ?? '').toLowerCase().split(/\s+/).includes('canonical')
+    )
+    .first()
+    .attr('href')
+    ?.trim()
   // Read before page chrome is dropped: navigation is where most of a site's links live.
   const links = directives.nofollow
     ? []
@@ -66,6 +76,7 @@ export function extractPageText(html: string): WebsitePageText {
     noindex: directives.noindex,
     links,
     ...(baseHref ? { baseHref } : {}),
+    ...(canonicalHref ? { canonicalHref } : {}),
   }
 }
 
