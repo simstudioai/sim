@@ -670,6 +670,30 @@ describe('workspaces source status', () => {
     expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_PLAN_REF_DELETED' })])
   })
 
+  it('keeps a key-taken refusal pinned to the folder of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'The workflow key "ingest" belongs to "Other".',
+            file: 'workflows/ingest/workflow.ts',
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 1 })
+    expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_NAME_TAKEN' })])
+  })
+
   it('keeps lint findings on a workflow edited here, which an apply sends whole', async () => {
     write('workflows/ingest/workflow.ts', INGEST.replace("'Ingest'", "'Ingest v2'"))
     mockRequest.mockResolvedValue(
