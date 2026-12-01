@@ -336,6 +336,62 @@ function scopeCondition(
   return and(base, isNull(workflow.archivedAt))
 }
 
+/** Keyset behind the workspace-ordered workflow list: manual position, then creation time, then id. */
+const listWorkflowKeys = WORKFLOW_SORTS.position
+
+interface FetchWorkflowListRowsInput {
+    userId: string
+    workspaceId?: string
+    scope: WorkflowListScope
+    limit?: number
+    cursorKeys?: CursorKey[]
+}
+
+/**
+ * Raw rows for {@link listWorkflowsForUser} and {@link listWorkflowsPageForUser}.
+  * With `limit`, reads one page past the cursor in workspace order (`limit + 1`)
+   * rows, so the caller can tell whether another page exists); without it, reads
+    * the whole set exactly as before. The paged read orders on the keyset
+     * expressions (millisecond-truncated `createdAt`) so the ordering is exactly
+      * the ordering a cursor can express — ordering on the raw column would
+       * re-admit the page's last row.
+        */
+async function fetchWorkflowListRows({
+    userId,
+    workspaceId,
+    scope,
+    limit,
+    cursorKeys,
+}: FetchWorkflowListRowsInput): Promise<WorkflowListRow[]> {
+    const resumeAfter =
+          limit === undefined ? undefined : resumeKeyset(listWorkflowKeys, cursorKeys, 'asc')
+    const orderBy =
+          limit === undefined ? orderByClause : listOrderBy(keysetColumns(listWorkflowKeys), 'asc')
+
+    const selectPage = (where: SQL | undefined) => {
+          const query = db
+            .select(listColumns)
+            .from(workflow)
+            .where(where)
+            .orderBy(...orderBy)
+          return limit === undefined ? query : query.limit(limit + 1)
+    }
+
+    if (workspaceId) {
+          return selectPage(
+                  and(scopeCondition(scope, eq(workflow.workspaceId, workspaceId)), resumeAfter)
+                )
+    }
+
+    const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId, 'all')
+    const workspaceIds = accessibleRows.map((row) => row.workspace.id)
+    if (workspaceIds.length === 0) return []
+
+    return selectPage(
+          and(scopeCondition(scope, inArray(workflow.workspaceId, workspaceIds)), resumeAfter)
+        )
+}
+
 /**
  * Lists workflows visible to a user as the contract wire shape, shared by the
  * `GET /api/workflows` route and the workspace sidebar prefetch. Performs no auth
@@ -353,23 +409,35 @@ export async function listWorkflowsForUser({
   workspaceId?: string
   scope: WorkflowListScope
 }): Promise<WorkflowListItem[]> {
-  if (workspaceId) {
-    const rows = await db
-      .select(listColumns)
-      .from(workflow)
-      .where(scopeCondition(scope, eq(workflow.workspaceId, workspaceId)))
-      .orderBy(...orderByClause)
-    return rows.map(toListItem)
-  }
+    const rows = await fetchWorkflowListRows({ userId, workspaceId, scope })
+        return rows.map(toListItem)
+}
 
-  const accessibleRows = await listAccessibleWorkspaceRowsForUser(userId, 'all')
-  const workspaceIds = accessibleRows.map((row) => row.workspace.id)
-  if (workspaceIds.length === 0) return []
+export interface WorkflowListPage {
+    data: WorkflowListItem[]
+    nextCursorKeys: CursorKey[] | null
+}
 
-  const rows = await db
-    .select(listColumns)
-    .from(workflow)
-    .where(scopeCondition(scope, inArray(workflow.workspaceId, workspaceIds)))
-    .orderBy(...orderByClause)
-  return rows.map(toListItem)
+/**
+ * One cursor page of the workflows visible to a user, in workspace order,
+  * for `GET /api/workflows`. Same rows and access rules as
+   * {@link listWorkflowsForUser}, but capped at `limit` rows past `cursorKeys`
+    * with the keys that resume the next page (`null` on the last page).
+     */
+export async function listWorkflowsPageForUser({
+    userId,
+    workspaceId,
+    scope,
+    limit,
+    cursorKeys,
+}: {
+    userId: string
+    workspaceId?: string
+    scope: WorkflowListScope
+    limit: number
+    cursorKeys?: CursorKey[]
+}): Promise<WorkflowListPage> {
+    const rows = await fetchWorkflowListRows({ userId, workspaceId, scope, limit, cursorKeys })
+    const page = keysetPage(listWorkflowKeys, rows, limit)
+    return { data: page.data.map(toListItem), nextCursorKeys: page.nextCursorKeys }
 }
