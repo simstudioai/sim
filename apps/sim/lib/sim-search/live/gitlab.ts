@@ -170,6 +170,7 @@ async function listGitLabCommits(
   const terms = significantTerms(nativeText(input))
   const documents: NativeDocument[] = []
   let next: number | undefined = page
+  let capped = false
   for (
     let scanned = 0;
     next !== undefined && scanned < GITLAB_COMMIT_LIST_MAX_PAGES && documents.length === 0;
@@ -190,11 +191,13 @@ async function listGitLabCommits(
     for (const row of rows)
       if (termCoverage(string(row.message), terms) === terms.length)
         documents.push(commitDocument(row, project))
-    next = rows.length === input.limit && next < 10_000 ? next + 1 : undefined
+    capped = rows.length === input.limit && next >= 10_000
+    next = rows.length === input.limit && !capped ? next + 1 : undefined
   }
   return {
     documents,
     ...(next !== undefined ? { nextCursor: String(next) } : {}),
+    ...(capped ? { partial: true, hasMore: true } : {}),
     ...(dated ? {} : { message: GITLAB_COMMITS_LISTED }),
   }
 }

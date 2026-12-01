@@ -89,6 +89,27 @@ describe('GitLab commit search', () => {
     )
   })
 
+  it('reports a commit listing that reaches GitLab’s last page as incomplete, not finished', async () => {
+    const { client } = gitlab({
+      '/api/v4/application/settings': () => ({ elasticsearch_search: false }),
+      '/api/v4/projects/42/repository/commits': () =>
+        Array.from({ length: 4 }, () => commit('Bump version')),
+    })
+    const input = commitSearch('cache', { limit: 4 })
+    const page = await searchGitLab(client, {
+      ...input,
+      native: {
+        provider: 'gitlab',
+        query: 'cache',
+        project: '42',
+        kind: 'commits',
+        cursor: '10000',
+      },
+    })
+    expect(page).toMatchObject({ partial: true, hasMore: true })
+    expect(page.nextCursor).toBeUndefined()
+  })
+
   it('refuses a project reference that would resolve away from the project endpoint', async () => {
     const { client, requests } = gitlab({
       '/api/v4/application/settings': () => ({ elasticsearch_search: false }),
