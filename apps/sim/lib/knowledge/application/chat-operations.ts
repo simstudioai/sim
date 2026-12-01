@@ -10,7 +10,8 @@ export const organizationSearchChatOperation = defineOrganizationOperation({
 
 /**
  * A member reading back their own questions to Sim: in the app, through Search MCP clients under
- * the scope that admits Search, and from the organization Assistant under its Search delegation.
+ * the scope that admits Search, from the organization Assistant under its Search delegation, and
+ * from a workflow run as its person.
  */
 export const listMyChatHistoryOperation = defineOrganizationOperation({
   id: 'knowledge.chat_history.list',
@@ -18,7 +19,7 @@ export const listMyChatHistoryOperation = defineOrganizationOperation({
   minimumRole: 'member',
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
   delegationAudience: 'sim:knowledge',
-  delegatedServices: ['copilot'],
+  delegatedServices: ['copilot', 'executor'],
   contentDelivery: 'none',
   capability: 'copilot.use',
 })
