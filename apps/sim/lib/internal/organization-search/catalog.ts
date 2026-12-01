@@ -135,7 +135,7 @@ export const ORGANIZATION_TOOL_CATALOG = {
     description: ({ surface }): string =>
       surface === 'mcp'
         ? SEARCH_EXPERTS_DESCRIPTION
-        : `${SEARCH_EXPERTS_DESCRIPTION.replace('items you can read', 'items the person running the workflow can read').replace('your own access', 'their own access')}${RUN_LOGS}`,
+        : `${SEARCH_EXPERTS_DESCRIPTION.replace('items you can read', 'items the person running the workflow can read').replace('your own access', 'their own access').replace('read_document', nameOn(surface, 'read_document'))}${RUN_LOGS}`,
   },
   list_my_activity: {
     label: 'List My Activity',

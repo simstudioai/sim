@@ -394,3 +394,14 @@ it('says the filter, not the topic, left no one when a department matches no con
   expect(result.experts).toEqual([])
   expect(result.note).toMatch(/no one in the directory matches the department or location filter/)
 })
+
+it('ranks the person who wrote about a topic above one who only posted files about it', async () => {
+  liveItems.value = [
+    ...[1, 2, 3].map((rank) =>
+      item('slack', `file-${rank}`, [{ role: 'sharer', providerUserId: 'U-LEAD' }], rank)
+    ),
+    item('gmail', 'mail-1', [{ role: 'author', email: email(billingDev) }], 4),
+  ]
+  const result = await search()
+  expect(result.experts.map((expert) => expert.personId)).toEqual([billingDev, billingLead])
+})

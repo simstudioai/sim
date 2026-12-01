@@ -9,6 +9,9 @@ const ROLE_WEIGHT: Record<LiveContributionRole, number> = {
   reviewer: 0.6,
   reporter: 0.5,
   editor: 0.5,
+  organizer: 0.5,
+  /** Posting or uploading a file says little about knowing its subject. */
+  sharer: 0.15,
 }
 /** A chat message says less than a ticket, page or change a person carried. */
 const SOURCE_WEIGHT: Record<string, number> = { slack: 0.3 }

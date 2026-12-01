@@ -693,3 +693,133 @@ describe('Slack channels', () => {
     expect(result.message).not.toContain('#announcements')
   })
 })
+
+describe('who a source vouches for, for expert search', () => {
+  const contributors = (documents: { contributors?: readonly unknown[] }[]) =>
+    documents.map((document) => document.contributors ?? [])
+
+  it('names the sender of mail the account sent or whose domain passed DMARC at Gmail, and no one else', async () => {
+    const api = client()
+    const message = (
+      id: string,
+      headers: { name: string; value: string }[],
+      labelIds = ['INBOX']
+    ) => ({
+      id,
+      labelIds,
+      payload: { headers: [{ name: 'Subject', value: 'ISO 27001 audit' }, ...headers] },
+    })
+    api.json
+      .mockResolvedValueOnce({
+        messages: [{ id: 'sent' }, { id: 'aligned' }, { id: 'forged' }, { id: 'plain' }],
+      })
+      .mockResolvedValueOnce(
+        message('sent', [{ name: 'From', value: 'Ada Lead <ada@example.com>' }], ['SENT'])
+      )
+      .mockResolvedValueOnce(
+        message('aligned', [
+          { name: 'From', value: 'Grace <grace@example.com>' },
+          {
+            name: 'Authentication-Results',
+            value:
+              'mx.google.com; dkim=pass header.i=@example.com; dmarc=pass (p=REJECT) header.from=example.com',
+          },
+        ])
+      )
+      .mockResolvedValueOnce(
+        message('forged', [
+          { name: 'From', value: 'Grace <grace@example.com>' },
+          {
+            name: 'Authentication-Results',
+            value: 'mx.google.com; dmarc=fail header.from=example.com',
+          },
+          {
+            name: 'Authentication-Results',
+            value: 'mx.google.com; dmarc=pass header.from=example.com',
+          },
+        ])
+      )
+      .mockResolvedValueOnce(message('plain', [{ name: 'From', value: 'grace@example.com' }]))
+    const { documents } = await searchGmail(api, { ...input, contributors: true })
+    expect(contributors(documents)).toEqual([
+      [{ role: 'author', name: 'Ada Lead', email: 'ada@example.com' }],
+      [{ role: 'author', name: 'Grace', email: 'grace@example.com' }],
+      [],
+      [],
+    ])
+    expect(api.json.mock.calls[1][1]?.query?.metadataHeaders).toContain('Authentication-Results')
+  })
+
+  it('names an event organizer only when it is the member or its own account created the event', async () => {
+    const api = client()
+    const event = (id: string, organizer: Record<string, unknown>, creator: string) => ({
+      id,
+      summary: 'ISO 27001 audit',
+      start: { dateTime: '2026-11-02T10:00:00Z' },
+      organizer,
+      creator: { email: creator },
+    })
+    api.json
+      .mockResolvedValueOnce({ items: [{ id: 'member@example.com', primary: true }] })
+      .mockResolvedValueOnce({
+        items: [
+          event('own', { email: 'member@example.com', self: true }, 'member@example.com'),
+          event(
+            'created',
+            { email: 'Grace@example.com', displayName: 'Grace' },
+            'grace@example.com'
+          ),
+          event('imported', { email: 'grace@example.com' }, 'member@example.com'),
+        ],
+      })
+    const { documents } = await searchCalendar(api, input)
+    expect(contributors(documents)).toEqual([
+      [{ role: 'organizer', email: 'member@example.com' }],
+      [{ role: 'organizer', name: 'Grace', email: 'grace@example.com' }],
+      [],
+    ])
+  })
+
+  it('counts a Drive upload or a posted Slack file as shared, and a Google Doc or canvas as written', async () => {
+    const drive = client()
+    const owner = [{ displayName: 'Ada', emailAddress: 'ada@example.com' }]
+    drive.json.mockResolvedValue({
+      files: [
+        {
+          id: 'doc',
+          name: 'Audit plan',
+          mimeType: 'application/vnd.google-apps.document',
+          owners: owner,
+        },
+        { id: 'msa', name: 'MSA.pdf', mimeType: 'application/pdf', owners: owner },
+      ],
+    })
+    const driveRoles = (await searchDrive(drive, input)).documents.map(
+      (document) => document.contributors?.[0]?.role
+    )
+    expect(driveRoles).toEqual(['owner', 'sharer'])
+    const slack = client()
+    slack.json.mockResolvedValue({
+      ok: true,
+      results: {
+        files: [
+          {
+            file_id: 'F1',
+            title: 'Audit',
+            file_type: 'application/vnd.slack-docs',
+            author_user_id: 'U1',
+          },
+          { file_id: 'F2', title: 'Audit', file_type: 'image/png', author_user_id: 'U1' },
+        ],
+      },
+    })
+    const { documents } = await searchSlack(slack, {
+      ...input,
+      scopes: ['search:read.public', 'search:read.files'],
+    })
+    expect(documents.map((document) => document.contributors?.[0]?.role)).toEqual([
+      'author',
+      'sharer',
+    ])
+  })
+})

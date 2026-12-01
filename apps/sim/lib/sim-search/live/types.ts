@@ -80,6 +80,9 @@ export type LiveContributionRole =
   | 'editor'
   | 'owner'
   | 'reviewer'
+  | 'organizer'
+  /** Shared a file someone made elsewhere, such as an upload or attachment, rather than writing it. */
+  | 'sharer'
 
 /** One person a source names on an item, by whatever identity the source gives. */
 export interface LiveContributor {
