@@ -39,6 +39,15 @@ export interface OrganizationListMyChatHistoryParams {
   includeAnswers?: boolean
 }
 
+/** `organization_list_my_activity` input: the window, one source, and the page to read. */
+export interface OrganizationListMyActivityParams {
+  startDate?: string
+  endDate?: string
+  source?: string
+  topK?: number
+  cursor?: string
+}
+
 /** Every Organization Search tool returns its Search MCP tool's result as its output. */
 export interface OrganizationToolResponse extends ToolResponse {
   output: Record<string, unknown>

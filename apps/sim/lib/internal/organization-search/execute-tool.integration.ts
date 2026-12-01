@@ -11,6 +11,7 @@ import {
   copilotMessages,
   member,
   organization,
+  organizationSearchIntegration,
   user,
   workflow,
   workspace,
@@ -24,7 +25,10 @@ import { executeOrganizationSearchTool } from '@/lib/internal/organization-searc
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { listDepartments, listPeople } from '@/lib/people/application/use-cases'
 
-vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
+vi.hoisted(() => {
+  vi.stubEnv('PEOPLE', 'true')
+  vi.stubEnv('MY_ACTIVITY', 'true')
+})
 
 const { searchAvailable } = vi.hoisted(() => ({ searchAvailable: { value: true } }))
 vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
@@ -193,6 +197,20 @@ describe('Organization Search tools in a workflow run', () => {
     expect(body.questions.map((q: { question: string }) => q.question)).toEqual(['my question'])
   })
 
+  it("lists the run's person's activity sources in the workflow's organization", async () => {
+    await db
+      .insert(organizationSearchIntegration)
+      .values({ organizationId, connectorType: 'slack', approved: true })
+    const response = await call(
+      runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      {},
+      'organization_list_my_activity'
+    )
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.sources.map((source: { source: string }) => source.source)).toEqual(['slack'])
+  })
+
   it('refuses a run in an organization without Search', async () => {
     searchAvailable.value = false
     try {
@@ -212,6 +230,7 @@ describe('Organization Search tools in a workflow run', () => {
   it.each([
     ['organization_search_people', { query: colleagueName }],
     ['organization_list_my_chat_history', { startDate: '2026-11-01T00:00:00Z' }],
+    ['organization_list_my_activity', {}],
   ] as const)(
     'refuses a scheduled run of %s, which has no person to act as',
     async (toolId, input) => {
