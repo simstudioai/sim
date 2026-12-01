@@ -1481,13 +1481,6 @@ export const auth = betterAuth({
             emailType: 'transactional',
           })
 
-          if (!result.success && result.message.includes('no email service configured')) {
-            logger.warn('Verification email skipped: no email service configured', {
-              type: data.type,
-            })
-            return
-          }
-
           if (!result.success) {
             throw new Error(`Failed to send verification code: ${result.message}`)
           }
