@@ -265,6 +265,31 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
             ),
         ]
       : []
+    if (
+      approvals &&
+      parsed.source &&
+      !supportsActivity(parsed.source) &&
+      !accounts.some((account) => account.provider === parsed.source)
+    )
+      statuses.push({
+        source: parsed.source,
+        status: 'unsupported',
+        message: 'This source does not report activity yet.',
+        itemCount: 0,
+      })
+    /** An account a cursor continues that is no longer connected leaves its activity unread. */
+    for (const [accountId, bound] of Object.entries(cursor?.accounts ?? {})) {
+      const source = LIVE_SEARCH_PROVIDER_IDS.find((provider) => provider === bound.source)
+      if (source && !eligible.some((account) => account.id === accountId))
+        statuses.push({
+          source,
+          accountId,
+          status: 'failed',
+          reason: 'unavailable',
+          message: 'This account is no longer connected; its remaining activity was not read.',
+          itemCount: 0,
+        })
+    }
     /** Every page reports the accounts no page reads, so its coverage never reads complete. */
     for (const account of eligible.slice(MAX_ACTIVITY_ACCOUNTS))
       statuses.push(
@@ -431,7 +456,18 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     }
     const nextCursor = merged.next
       ? writeActivityCursor(
-          { v: 1, scope, start: window.start, end: window.end, accounts: merged.next },
+          {
+            v: 1,
+            scope,
+            start: window.start,
+            end: window.end,
+            accounts: Object.fromEntries(
+              Object.entries(merged.next).map(([accountId, bound]) => [
+                accountId,
+                { ...bound, source: byId.get(accountId)?.provider ?? bound.source },
+              ])
+            ),
+          },
           env.BETTER_AUTH_SECRET
         )
       : undefined

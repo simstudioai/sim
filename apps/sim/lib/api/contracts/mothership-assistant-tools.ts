@@ -372,7 +372,7 @@ export const listMyActivityInputFieldsSchema = z
     cursor: z
       .string()
       .min(1)
-      .max(8000)
+      .max(40_000)
       .optional()
       .describe(
         'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.'
@@ -382,10 +382,11 @@ export const listMyActivityInputFieldsSchema = z
 
 /** Rules shared by every activity input schema built from {@link listMyActivityInputFieldsSchema}. */
 export function refineActivityWindow(
-  input: { startDate?: string; endDate?: string },
+  input: { startDate?: string; endDate?: string; cursor?: string },
   context: z.RefinementCtx
 ) {
-  if (!input.startDate || !input.endDate) return
+  /** A continuation reads the window its signed cursor fixed, however long ago that was. */
+  if (!input.startDate || !input.endDate || input.cursor) return
   const start = Date.parse(input.startDate)
   const end = Date.parse(input.endDate)
   if (start >= end)

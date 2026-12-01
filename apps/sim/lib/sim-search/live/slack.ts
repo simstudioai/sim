@@ -275,7 +275,8 @@ export async function slackActivity(
       },
       policy: input.policy,
       limit: SLACK_PAGE_SIZE,
-      scopes: input.scopes,
+      /** File hits come from a separately ordered collection, so none are requested. */
+      scopes: input.scopes.filter((scope) => scope !== 'search:read.files'),
       signal: input.signal,
     },
     undefined,

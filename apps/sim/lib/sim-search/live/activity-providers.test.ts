@@ -219,14 +219,14 @@ describe('Atlassian activity', () => {
   it('reads past a page of issues newer than the bound instead of stopping on it', async () => {
     const issue = (key: string, created: string) => ({
       key,
-      fields: { summary: key, created, reporter: { accountId: 'me' } },
+      fields: { summary: key, created, creator: { accountId: 'me' } },
     })
     const api = client((path, options) => {
       if (path === '/oauth/token/accessible-resources') return [site]
       if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
       const body = (options as { body?: { jql?: string; nextPageToken?: string } } | undefined)
         ?.body
-      if (!body?.jql?.includes('reporter = currentUser()')) return { issues: [] }
+      if (!body?.jql?.includes('creator = currentUser()')) return { issues: [] }
       return body.nextPageToken
         ? { issues: [issue('ENG-1', '2026-11-07T10:00:00.000Z')] }
         : { issues: [issue('ENG-3', '2026-11-08T10:00:00.000Z')], nextPageToken: 'p2' }

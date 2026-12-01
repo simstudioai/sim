@@ -183,6 +183,35 @@ describe('mergeActivityPage', () => {
     expect(new Set(pages.flat()).size).toBe(6)
   })
 
+  it('keeps paging the others after a recovered account catches up and finishes', () => {
+    const accounts: FakeAccount[] = [
+      {
+        id: 'chat',
+        limit: 2,
+        items: [
+          { at: at(80), key: 'c1' },
+          { at: at(70), key: 'c2' },
+          { at: at(60), key: 'c3' },
+        ],
+      },
+      {
+        id: 'mail',
+        limit: 2,
+        items: [
+          { at: at(95), key: 'm1' },
+          { at: at(90), key: 'm2' },
+        ],
+      },
+    ]
+    const { pages, stalled } = pageThrough(
+      accounts,
+      1,
+      (accountId, page) => accountId === 'mail' && page === 0
+    )
+    expect(new Set(pages.flat())).toEqual(new Set(newestFirst(accounts)))
+    expect(stalled).toEqual([])
+  })
+
   it('ends without a continuation when only failed accounts would continue', () => {
     const result = mergeActivityPage(
       [{ accountId: 'mail', bound: { end: END, seen: [] }, read: false }],

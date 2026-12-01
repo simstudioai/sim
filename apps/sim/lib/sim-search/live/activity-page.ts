@@ -37,6 +37,8 @@ export function oldestInstant(values: readonly (string | undefined)[]): string |
 export interface ActivityBound {
   end: string
   seen: string[]
+  /** The account's source, so a page can still name an account that is no longer connected. */
+  source?: string
 }
 
 /** One activity entry ready to merge: when it happened and the key naming it within its account. */
@@ -165,8 +167,13 @@ export function mergeActivityPage<E extends ActivityEntry>(
     continuing.push(account.accountId)
   }
   const entries = returned.map(({ entry }) => entry)
-  /** A page that moves no account's bound would be read again unchanged, so it ends here. */
-  if (continuing.length && !progressed) return { entries, stalled: [...stalled, ...continuing] }
+  /**
+   * A page that returned nothing and moved no bound would be read again unchanged, so it ends
+   * here. Returning entries is progress even when the remaining bounds stay put, as when a
+   * recovered account catches up above the others.
+   */
+  if (continuing.length && !progressed && !entries.length)
+    return { entries, stalled: [...stalled, ...continuing] }
   /**
    * An account that failed is retried on the next page while this one made progress; a page
    * where only failed accounts were left, and failed again, ends the listing.
@@ -182,6 +189,7 @@ export function mergeActivityPage<E extends ActivityEntry>(
 const boundSchema = z.object({
   end: z.string().datetime({ offset: true }),
   seen: z.array(z.string().max(32)).max(MAX_SEEN_AT_BOUND),
+  source: z.string().max(64).optional(),
 })
 const cursorSchema = z
   .object({

@@ -432,12 +432,12 @@ function siteOrigin(site: Record<string, unknown>): string {
 }
 
 /**
- * The two Jira listings: issues the member reported, by creation, and issues assigned to them, by
+ * The two Jira listings: issues the member created, by creation, and issues assigned to them, by
  * last update. Jira's `updatedBy()` cannot be bounded reliably by date, so an assigned issue's
  * time is its last update, by anyone.
  */
 const JIRA_ACTIVITY = {
-  created: { field: 'created', self: 'reporter', other: 'assignee' },
+  created: { field: 'created', self: 'creator', other: 'assignee' },
   assigned: { field: 'updated', self: 'assignee', other: 'reporter' },
 } as const
 
