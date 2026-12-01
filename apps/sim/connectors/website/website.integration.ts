@@ -24,6 +24,7 @@ let manyChildren = false
 let robotsElsewhere = false
 let robotsOversized = false
 let robotsHang = false
+let robotsHeldOpen = false
 let hung: ServerResponse[] = []
 let wwwRequests: IncomingMessage[] = []
 let undeclared: 'html' | 'text' | undefined
@@ -56,6 +57,14 @@ const siteServer = createServer((request, response) => {
   switch (path) {
     case '/robots.txt':
       if (robotsHang) {
+        hung.push(response)
+        return
+      }
+      if (robotsHeldOpen) {
+        // Exactly the 500 KiB robots.txt limit, then the connection stays open.
+        const rules = `User-agent: *\nDisallow: /private\nSitemap: ${site}/sitemap-index.xml\n`
+        response.writeHead(200, { 'Content-Type': 'text/plain' })
+        response.write(`${rules}${'#'.repeat(500 * 1024 - rules.length - 1)}\n`)
         hung.push(response)
         return
       }
@@ -211,6 +220,7 @@ beforeEach(() => {
   robotsElsewhere = false
   robotsOversized = false
   robotsHang = false
+  robotsHeldOpen = false
   for (const response of hung) response.destroy()
   hung = []
   undeclared = undefined
@@ -425,6 +435,13 @@ describe('website connector over real HTTP', () => {
 
   it('parses an oversized robots.txt up to 500 KiB instead of failing', async () => {
     robotsOversized = true
+    const urls = await listAll(config())
+    expect(urls).toContain(`${site}/benefits`)
+    expect(urls).not.toContain(`${site}/private/salaries`)
+  })
+
+  it('stops reading robots.txt at its limit without waiting for the rest', async () => {
+    robotsHeldOpen = true
     const urls = await listAll(config())
     expect(urls).toContain(`${site}/benefits`)
     expect(urls).not.toContain(`${site}/private/salaries`)

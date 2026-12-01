@@ -17,6 +17,22 @@ describe('website page decoding', () => {
     expect(decodePage(body, 'text/html')).toContain('Crème')
   })
 
+  it('reads only a charset attribute or Content-Type declaration, not charset text elsewhere', () => {
+    const body = Buffer.from(
+      html('<meta name="description" content="Set charset=windows-1252 in your editor">', 'Crème'),
+      'utf8'
+    )
+    expect(decodePage(body, 'text/html')).toContain('Crème')
+    const declared = Buffer.from(
+      html(
+        '<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">',
+        'Cr\u00e8me'
+      ),
+      'latin1'
+    )
+    expect(decodePage(declared, 'text/html')).toContain('Crème')
+  })
+
   it('ignores a charset declared inside a comment', () => {
     const body = Buffer.from(
       html('<!-- <meta charset="windows-1252"> --><meta charset="utf-8">', 'Crème'),

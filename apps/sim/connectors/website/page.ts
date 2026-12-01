@@ -42,18 +42,35 @@ export function extractPageText(html: string): WebsitePageText {
   return { title, text, noindex: /\b(noindex|none)\b/i.test(directives) }
 }
 
-/** A charset a page declares in a `<meta>` tag, which the HTML spec looks for in its first 1024 bytes. */
-const META_CHARSET = /<meta\s[^>]*?charset\s*=\s*["']?\s*([\w.:-]+)/i
+const META_TAG = /<meta\s[^>]*>/gi
+const TAG_ATTRIBUTE = /([^\s"'=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g
 
-/** The charset a page's `<meta>` tag declares, outside comments, as the HTML spec's prescan reads it. */
+/**
+ * The charset a page's `<meta>` tags declare in its first 1024 bytes, as the HTML spec's prescan
+ * reads them: a `charset` attribute, or the `content` of an `http-equiv="Content-Type"` tag.
+ * Comments are skipped, and so is `charset=` text inside any other attribute.
+ */
 function metaCharset(body: Buffer): string | undefined {
   const head = body
     .subarray(0, 1024)
     .toString('latin1')
     .replace(/<!--[\s\S]*?(-->|$)/g, '')
-  const label = META_CHARSET.exec(head)?.[1]
-  // Bytes a parser can read a <meta> tag from are not UTF-16, so the spec reads that as UTF-8.
-  return label && /^utf-?16/i.test(label) ? 'utf-8' : label
+  for (const [tag] of head.matchAll(META_TAG)) {
+    const attributes = new Map(
+      [...tag.slice(5).matchAll(TAG_ATTRIBUTE)].map(([, name, ...values]) => [
+        name.toLowerCase(),
+        values.find((value) => value !== undefined) ?? '',
+      ])
+    )
+    const label =
+      attributes.get('charset')?.trim() ||
+      (attributes.get('http-equiv')?.toLowerCase() === 'content-type'
+        ? /charset\s*=\s*["']?([\w.:-]+)/i.exec(attributes.get('content') ?? '')?.[1]
+        : undefined)
+    // Bytes a parser can read a <meta> tag from are not UTF-16, so the spec reads that as UTF-8.
+    if (label) return /^utf-?16/i.test(label) ? 'utf-8' : label
+  }
+  return undefined
 }
 
 /**

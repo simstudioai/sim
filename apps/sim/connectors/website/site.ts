@@ -226,8 +226,9 @@ export async function fetchSiteResource(
 }
 
 /**
- * The text of at most `maxBytes` of a body, cancelling the rest of the transfer. A cut body loses
- * the line the cut falls in, which read whole could mean something else.
+ * The text of at most `maxBytes` of a body, cancelling the rest of the transfer as soon as the
+ * limit is read. A body that reaches the limit loses its unterminated last line, which read whole
+ * could mean something else.
  */
 async function readTextPrefix(
   body: ReadableStream<Uint8Array> | null,
@@ -238,7 +239,7 @@ async function readTextPrefix(
   const chunks: Uint8Array[] = []
   let length = 0
   try {
-    while (length <= maxBytes) {
+    while (length < maxBytes) {
       const { done, value } = await reader.read()
       if (done) break
       chunks.push(value)
@@ -248,7 +249,8 @@ async function readTextPrefix(
     await reader.cancel().catch(() => {})
   }
   const text = Buffer.concat(chunks).subarray(0, maxBytes).toString('utf8')
-  if (length <= maxBytes) return text
+  // A body that filled the limit may continue past it.
+  if (length < maxBytes) return text
   return text.slice(0, Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1)
 }
 
