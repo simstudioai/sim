@@ -158,6 +158,14 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'startChunkIndex',
+      title: 'Start Chunk Index',
+      type: 'short-input',
+      placeholder: 'next.startChunkIndex from a previous read',
+      condition: { field: 'operation', value: 'read_document' },
+      mode: 'advanced',
+    },
+    {
       id: 'startOffset',
       title: 'Start Offset',
       type: 'short-input',
@@ -194,9 +202,18 @@ export const OrganizationBlock: BlockConfig = {
           throw new Error('Read Document needs either a Document or a list of Documents')
         return {
           ...params,
-          ...(operation === 'search' ? { documentIds: params.searchDocumentIds } : {}),
+          ...(operation === 'search'
+            ? {
+                documentIds: blockFieldOrToolArg(
+                  context,
+                  params.searchDocumentIds,
+                  params.documentIds
+                ),
+              }
+            : {}),
           topK: parseOptionalNumberInput(params.topK, 'Max Results'),
           nativeQueries: parseOptionalJsonInput(params.nativeQueries, 'Native Queries'),
+          startChunkIndex: parseOptionalNumberInput(params.startChunkIndex, 'Start Chunk Index'),
           startOffset: parseOptionalNumberInput(params.startOffset, 'Start Offset'),
         }
       },
@@ -223,6 +240,7 @@ export const OrganizationBlock: BlockConfig = {
     searchDocumentIds: { type: 'string', description: 'Search only these documentIds' },
     documentId: { type: 'string', description: 'Document to read' },
     documentIds: { type: 'string', description: 'Documents to read together' },
+    startChunkIndex: { type: 'number', description: 'Chunk to continue reading from' },
     startOffset: { type: 'number', description: 'Where to continue reading' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search' },
