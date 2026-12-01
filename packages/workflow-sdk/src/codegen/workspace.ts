@@ -13,7 +13,7 @@ import { arrayOf, union } from './emit'
 import type { SdkTypeFile } from './generate'
 
 /** A table column, as the table's schema declares it (apps/sim/lib/table/column-types). */
-export interface WorkspaceManifestColumn {
+interface WorkspaceManifestColumn {
   /** The column type id: `string`, `number`, `currency`, `boolean`, `date`, `json`, `select`, ... */
   type: string
   /** Option names of a `select` column, as table blocks read and write them. */
@@ -87,8 +87,6 @@ export interface WorkspaceManifest {
   /** Environment variable names (never values). */
   env?: string[]
 }
-
-export type GenerateWorkspaceTypesFn = (manifest: WorkspaceManifest) => SdkTypeFile
 
 /** The `@sim/workflow-sdk` types `workspace.d.ts` may name, in import order. */
 const SDK_TYPES = ['Json', 'SimFile'] as const
@@ -192,7 +190,7 @@ function declarationModules(manifest: WorkspaceManifest): WorkspaceDeclarationMo
 }
 
 /** Generates `workspace.d.ts`. Deterministic: keys are sorted. */
-export const generateWorkspaceTypes: GenerateWorkspaceTypesFn = (manifest) => {
+export function generateWorkspaceTypes(manifest: WorkspaceManifest): SdkTypeFile {
   const used: UsedNames = { sdk: new Set(), workspace: new Set() }
   const declared = [...new Set(manifest.tableDeclarations ?? [])].sort(compareStrings)
   const declaredTables = declared.map(

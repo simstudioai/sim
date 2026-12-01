@@ -27,7 +27,7 @@ import { isLegacyBuilder } from './layout'
 import { builderEntry, TOOL_NAMESPACE } from './names'
 
 /** A builder as `sim workflows source params` reports it. */
-export interface BuilderReference {
+interface BuilderReference {
   /** The dotted builder path (`slack.sendMessage`). */
   key: string
   blockType: string
@@ -71,7 +71,7 @@ interface BuilderSummary {
 }
 
 /** What a builder lookup found. */
-export type BuilderLookup =
+type BuilderLookup =
   | { kind: 'builder'; reference: BuilderReference }
   | { kind: 'namespace'; namespace: string; builders: BuilderSummary[] }
   | { kind: 'core'; name: string; declaration: string }
