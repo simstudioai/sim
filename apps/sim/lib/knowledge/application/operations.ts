@@ -435,7 +435,7 @@ export const knowledgeOperations = {
       contentDelivery: 'sourced',
       ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
     }),
-    { organizationDelegation: 'allow' }
+    { organizationDelegation: 'allow', organizationDelegatedServices: ['copilot', 'executor'] }
   ),
   listFolders: defineKnowledgeOperation(
     defineWorkspaceOperation({
