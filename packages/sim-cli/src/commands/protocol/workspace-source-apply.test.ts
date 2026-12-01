@@ -1946,6 +1946,42 @@ describe('workspaces source apply', () => {
       })
     })
 
+    it('reads no deployment of a workflow it created without a deployments/ change', async () => {
+      const keys = Array.from({ length: 60 }, (_, index) => `flow-${index}`)
+      const created = keys.map((key, index) => ({
+        kind: 'workflow',
+        key,
+        action: 'create',
+        id: `wf_${index}`,
+      }))
+      request.mockImplementation(async () =>
+        answer({
+          plan: created,
+          applied: created,
+          base: {
+            ...BASE,
+            resources: Object.fromEntries(
+              keys.map((key, index) => [`workflow:${key}`, { id: `wf_${index}` }])
+            ),
+          },
+        })
+      )
+
+      await apply('--yes')
+
+      expect(
+        request.mock.calls.filter(([path]) => String(path).endsWith('/deployment'))
+      ).toHaveLength(0)
+      expect(printedJson().workflows).toHaveLength(60)
+      expect(printedJson().workflows[0]).toEqual({
+        key: 'flow-0',
+        workflowId: 'wf_0',
+        deployedVersion: null,
+        needsRedeployment: false,
+        live: 'not deployed',
+      })
+    })
+
     it('reports a workflow whose deployment it deleted as not deployed', async () => {
       request.mockImplementation(async (path: string) =>
         path === '/api/v2/workflows/wf_1/deployment'
@@ -2490,11 +2526,11 @@ describe('workspaces source apply', () => {
 
     it('maps an input the server refuses like a failed run: written, deployments/ held, a runnable next', async () => {
       serveApplies()
-      const refusal = 'workflow_input does not match trigger "Start" (email: Invalid input)'
+      const refusal = 'workflow_input does not match trigger "Start" (email: Invalid input).'
       contextMockFns.mockRequestRaw.mockRejectedValue(new SimApiError(refusal, 400, 'BAD_REQUEST'))
 
       await expect(apply('--yes', '--run', 'ingest={}')).rejects.toThrow(
-        /but the test run of ingest failed: the server refused it before it started: workflow_input does not match trigger "Start" .* deployments\/ was not applied\. Fix the source or the refused --run input, then run `sim workspaces source apply --dir .* --run 'ingest=\{\}' --yes`\.$/
+        /but the test run of ingest failed: the server refused it before it started: workflow_input does not match trigger "Start" \(email: Invalid input\)\. deployments\/ was not applied\. Fix the source or the refused --run input, then run `sim workspaces source apply --dir .* --run 'ingest=\{\}' --yes`\.$/
       )
       expect(applies()).toHaveLength(1)
       const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
@@ -2517,6 +2553,80 @@ describe('workspaces source apply', () => {
       expect(printed).toMatchObject({
         runs: [{ workflow: 'ingest', status: 'failed', rateLimited: true }],
         next: { reason: 'runs the tests again once the rate limit allows' },
+      })
+    })
+
+    describe('in a workflow with an API and a webhook trigger', () => {
+      beforeEach(() => {
+        write(
+          'workflows/ingest/.sim/lock.json',
+          JSON.stringify({
+            version: 1,
+            blocks: {
+              apiin: { id: 'b-api', parent: null, ident: 'apiIn', order: 0 },
+              hook: { id: 'b-hook', parent: null, ident: 'hook', order: 1 },
+            },
+            variables: {},
+          })
+        )
+      })
+
+      it('tests each trigger named as <key>.<trigger>, then applies deployments/', async () => {
+        serveApplies()
+        contextMockFns.mockRequestRaw
+          .mockResolvedValueOnce(runAnswer({ status: 'completed', output: { via: 'api' } }))
+          .mockResolvedValueOnce(runAnswer({ status: 'completed', output: { via: 'hook' } }))
+
+        await apply('--yes', '--run', 'ingest.apiIn={"x":1}', '--run', 'ingest.hook={"y":2}')
+
+        const sent = contextMockFns.mockRequestRaw.mock.calls.map(([, request]) => request.body)
+        expect(sent).toEqual([
+          expect.objectContaining({
+            input: { x: 1 },
+            run: { source: 'draft', dry: true, entry: { type: 'trigger', blockId: 'b-api' } },
+          }),
+          expect.objectContaining({
+            input: { y: 2 },
+            run: { source: 'draft', dry: true, entry: { type: 'trigger', blockId: 'b-hook' } },
+          }),
+        ])
+        expect(applies()).toHaveLength(2)
+        expect(process.exitCode).toBeUndefined()
+        const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+        expect(printed.runs).toMatchObject([
+          { workflow: 'ingest', trigger: 'apiIn', status: 'completed' },
+          { workflow: 'ingest', trigger: 'hook', status: 'completed' },
+        ])
+      })
+
+      it('names the triggers and a next that picks one when a --run names none', async () => {
+        serveApplies()
+        contextMockFns.mockRequestRaw.mockRejectedValue(
+          new SimApiError(
+            'This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: b-api (Api In), b-hook (Hook In).',
+            400,
+            'BAD_REQUEST'
+          )
+        )
+
+        const failure = apply('--yes', '--run', 'ingest={"x":1}')
+
+        await expect(failure).rejects.toThrow(
+          /more than one trigger \(apiIn, hook\).*--run 'ingest\.apiIn=\{"x":1\}' \(or ingest\.hook=<its input>\)\. deployments\/ was not applied\./
+        )
+        await expect(failure).rejects.not.toThrow(/run\.entry\.blockId|\.\./)
+        expect(applies()).toHaveLength(1)
+        const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+        expect(printed.next.command).toBe(
+          `sim workspaces source apply --dir ${dir} --run 'ingest.apiIn={"x":1}' --yes`
+        )
+      })
+
+      it('refuses the same workflow and trigger twice before sending anything', async () => {
+        await expect(
+          apply('--yes', '--run', 'ingest.hook={}', '--run', 'ingest.hook={"y":2}')
+        ).rejects.toThrow(/--run names ingest\.hook twice/)
+        expect(request).not.toHaveBeenCalled()
       })
     })
 

@@ -87,7 +87,8 @@ import {
   unrecordedFoldersWarning,
   workflowFolderRecords,
 } from './stored-edges'
-import { printSideEffects, readRunInput, type TestRun, testRunDraft } from './workflow-run-follow'
+import { printSideEffects, readRunInput } from './workflow-run-follow'
+import { type NamedTestRun, parseRun, type RunRequest, runTests } from './workflow-test-runs'
 import {
   appliedBlobDigests,
   assertBlobsFetched,
@@ -735,8 +736,8 @@ export function attachWorkspaceSourceApply(source: Command): void {
       "Promote the directory to another workspace (dev to prod): its resources bind by key to that workspace's own and are updated in place. Only .sim/targets/<workspaceId>.json changes, the record the next promotion compares with: a resource changed there since is kept, or refused as stale (exit 5) when the directory changed it too"
     )
     .option(
-      '--run <key=input>',
-      "After the apply, dry-run workflows/<key>/'s saved draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it; `--run <key>` alone: no input). Repeat it to test more workflows. deployments/ is applied only after every run completed, and only when every draft it publishes was test-run; a run that does not complete exits 1 and leaves the applied drafts in place. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in runs[].sideEffects.unchecked",
+      '--run <key[.trigger]=input>',
+      "After the apply, dry-run workflows/<key>/'s saved draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it; `--run <key>` alone: no input). In a workflow with several triggers, name the one the run enters through after a period (its const, block key or id): `--run 'orders.shopWebhook={…}'`. Repeat it to test more workflows, or more triggers of one. deployments/ is applied only after every run completed, and only when every draft it publishes was test-run; a run that does not complete exits 1 and leaves the applied drafts in place. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in runs[].sideEffects.unchecked",
       collectRepeated
     )
     .allowExcessArguments(false)
@@ -1076,24 +1077,33 @@ export function attachWorkspaceSourceApply(source: Command): void {
           }
           // Read before the runs, so the deploys publish only what they tested.
           const before = gated ? await afterWrite(readDeploymentWrite) : null
-          await afterWrite(() => testRuns(client, options.dir, workspaceId, data, runs, tested))
+          const nextRuns = await afterWrite(() =>
+            testRuns(client, options.dir, workspaceId, data, runs, tested)
+          )
           const failedRuns = tested.filter((run) => run.status !== 'completed')
           if (failedRuns.length > 0) {
             // A run the server refused before it started has no id: its fix is the --run input,
-            // unless it was only rate limited, which waiting fixes.
+            // or the trigger its refusal named, which the next command already enters through; a run
+            // only rate limited needs waiting instead.
             const rateLimited = failedRuns.every((run) => run.rateLimited)
             const refused = failedRuns.some((run) => run.runId === null && !run.rateLimited)
+            const named = nextRuns.some((value, index) => value !== options.run?.[index])
             const next = {
-              command: `${applyCommand(options, sim)} --yes`,
+              command: `${applyCommand({ ...options, run: nextRuns }, sim)} --yes`,
               reason: rateLimited
                 ? 'runs the tests again once the rate limit allows'
+                : named
+                  ? 'applies again and tests each workflow through the trigger its --run names'
                 : refused
                   ? 'applies again and tests it with your fixed --run input'
                   : 'applies your fix and tests it again',
             }
             await finish(data, next)
             const why = failedRuns
-              .map((run) => `the test run of ${run.workflow} ${String(run.status)}: ${run.error}`)
+              .map(
+                (run) =>
+                  `the test run of ${testRunName(run)} ${String(run.status)}: ${String(run.error).replace(/[.!?]$/, '')}`
+              )
               .join('; ')
             throw new SimApiError(
               `The apply was written into ${options.dir}, but ${why}.${gated ? ' deployments/ was not applied.' : ''} ${rateLimited ? 'Wait a minute' : `Fix the ${refused ? 'source or the refused --run input' : 'source'}`}, then run \`${next.command}\`.`,
@@ -1144,30 +1154,62 @@ export function attachWorkspaceSourceApply(source: Command): void {
     })
 }
 
-/** One `--run`: the workflow folder's key, and its input as `--input` takes it (JSON or `@file`). */
-interface RunRequest {
+/**
+ * One `--run`: the workflow folder's key, and the run as `sim workflows source apply --run`
+ * takes it: `raw` is `[<trigger>=]<input>`, without the key.
+ */
+interface WorkspaceRun {
   key: string
-  input?: string
+  request: RunRequest
 }
 
-/** `--run <key>[=<input>]`, each workflow once. */
-function parseRuns(values: readonly string[] | undefined): RunRequest[] {
-  const runs = (values ?? []).map((value): RunRequest => {
+/** A `--run` value of `workflows source apply` as a workspace apply writes it for `key`. */
+function workspaceRunFlag(key: string, value: string): string {
+  if (value === '') return key
+  return parseRun(value).trigger === undefined ? `${key}=${value}` : `${key}.${value}`
+}
+
+/**
+ * `--run <key>[.<trigger>][=<input>]`: a workflow key holds no period, so the first one ends the
+ * key and starts the trigger (its const, block key or id). Each workflow once per trigger.
+ */
+function parseRuns(values: readonly string[] | undefined): WorkspaceRun[] {
+  const runs = (values ?? []).map((value): WorkspaceRun => {
     const at = value.indexOf('=')
-    const key = at === -1 ? value : value.slice(0, at)
+    const head = at === -1 ? value : value.slice(0, at)
+    const input = at === -1 ? undefined : value.slice(at + 1)
+    const dot = head.indexOf('.')
+    const key = dot === -1 ? head : head.slice(0, dot)
+    const trigger = dot === -1 ? undefined : head.slice(dot + 1)
     if (key.length === 0) {
       throw new CliUsageError(
         `--run ${value} names no workflow: write --run <key>='{…}', where <key> is its folder under ${KIND_DIRS.workflow}/.`
       )
     }
-    return at === -1 ? { key } : { key, input: value.slice(at + 1) }
+    if (trigger === '') {
+      throw new CliUsageError(
+        `--run ${value} names no trigger after the period: write --run ${key}.<trigger>='{…}', where <trigger> is its const, block key or id.`
+      )
+    }
+    if (trigger === undefined) {
+      return { key, request: input === undefined ? { raw: '' } : { raw: input, input } }
+    }
+    const raw = input === undefined ? trigger : `${trigger}=${input}`
+    return { key, request: input === undefined ? { raw, trigger } : { raw, trigger, input } }
   })
-  const keys = runs.map((run) => run.key)
-  const repeated = keys.find((key, index) => keys.indexOf(key) !== index)
+  const names = runs.map(runName)
+  const repeated = names.find((name, index) => names.indexOf(name) !== index)
   if (repeated !== undefined) {
-    throw new CliUsageError(`--run names ${repeated} twice: test each workflow once per apply.`)
+    throw new CliUsageError(
+      `--run names ${repeated} twice: test each workflow once per trigger in an apply.`
+    )
   }
   return runs
+}
+
+/** A run as `--run` names it: its key, and its trigger after a period when it names one. */
+function runName({ key, request }: WorkspaceRun): string {
+  return request.trigger === undefined ? key : `${key}.${request.trigger}`
 }
 
 /**
@@ -1176,7 +1218,7 @@ function parseRuns(values: readonly string[] | undefined): RunRequest[] {
  */
 function assertRunnable(
   options: ApplyOptions,
-  runs: readonly RunRequest[],
+  runs: readonly WorkspaceRun[],
   only: readonly WorkspaceKind[] | undefined
 ): void {
   if (runs.length === 0) return
@@ -1198,7 +1240,7 @@ function assertRunnable(
 }
 
 /** Refuses a `--run` key with no `workflows/<key>/` folder in `dir`, naming the keys it has. */
-async function assertRunKeys(dir: string, runs: readonly RunRequest[]): Promise<void> {
+async function assertRunKeys(dir: string, runs: readonly WorkspaceRun[]): Promise<void> {
   if (runs.length === 0) return
   const { paths } = await kindFolders(dir, ['workflow'])
   const keys = [...KIND_LAYOUTS.workflow.group(paths).groups.keys()].sort(compareStrings)
@@ -1221,13 +1263,17 @@ async function assertRunKeys(dir: string, runs: readonly RunRequest[]): Promise<
  * Each `--run` input read as `--input` reads it (JSON, or `@file`) and checked to parse, so a bad
  * one is refused before anything is written rather than after the apply.
  */
-async function readRunInputs(runs: readonly RunRequest[]): Promise<RunRequest[]> {
+async function readRunInputs(runs: readonly WorkspaceRun[]): Promise<WorkspaceRun[]> {
   return Promise.all(
     runs.map(async (run) => {
-      if (run.input === undefined) return run
+      const { input } = run.request
+      if (input === undefined) return run
       return {
         ...run,
-        input: await readRunInput(run.input, `--run ${run.key}: its input is not JSON.`),
+        request: {
+          ...run.request,
+          input: await readRunInput(input, `--run ${runName(run)}: its input is not JSON.`),
+        },
       }
     })
   )
@@ -1312,39 +1358,45 @@ function mergedApply(first: ApplyData, deployed: ApplyData): ApplyData {
 }
 
 /** A `--run` test run in an apply's result: the workflow's key and id, then the run. */
-interface WorkflowTestRun extends TestRun {
+type WorkflowTestRun = NamedTestRun & {
   workflow: string
   workflowId: string
   /** Still rate limited after the client's resends, so it never started. */
   rateLimited?: true
 }
 
-/** The test runs as one display line: `ingest completed; score failed: …`. */
+/** A test run as `--run` named it: `ingest`, or `ingest.hook` through a trigger. */
+function testRunName(run: WorkflowTestRun): string {
+  return run.trigger === undefined ? run.workflow : `${run.workflow}.${run.trigger}`
+}
+
+/** The test runs as one display line: `ingest completed; score.hook failed: …`. */
 function testRunsText(tested: readonly WorkflowTestRun[]): string {
   return tested
     .map((run) =>
       run.status === 'completed'
-        ? `${run.workflow} completed`
-        : `${run.workflow} ${String(run.status)}: ${String(run.error)}`
+        ? `${testRunName(run)} completed`
+        : `${testRunName(run)} ${String(run.status)}: ${String(run.error)}`
     )
     .join('; ')
 }
 
 /**
- * Dry-runs each `--run` workflow's saved draft, one at a time, as `sim workflows run <id> --dry
- * --input` does, adding each result to `tested`; a run that does not complete has its failing
- * block mapped to file:line in its `workflows/<key>/` folder, and its `error` says why, as
- * `sim workflows source apply --run` words it. A key the written base binds to no workflow is
- * refused before any run.
+ * Dry-runs each `--run` workflow's saved draft, one at a time and through the trigger it names
+ * (found in the lock the apply saved), as `sim workflows source apply --run` does, adding each
+ * result to `tested`; a run that does not complete has its failing block mapped to file:line in its
+ * `workflows/<key>/` folder, and its `error` says why. A key the written base binds to no workflow
+ * is refused before any run. Returns each `--run` value a next command repeats, in order: a refused
+ * run's names the trigger its refusal listed.
  */
 async function testRuns(
   client: OperationClient<'executeWorkflow'>,
   dir: string,
   workspaceId: string,
   data: ApplyData,
-  runs: readonly RunRequest[],
+  runs: readonly WorkspaceRun[],
   tested: WorkflowTestRun[]
-): Promise<void> {
+): Promise<string[]> {
   const base = parseWorkspaceBase(data.base).base
   const targets = runs.map((run) => ({
     ...run,
@@ -1356,23 +1408,27 @@ async function testRuns(
       `The apply was written, but ${WORKSPACE_BASE_FILE} binds no workflow to ${unbound.map((key) => `${workflowFolder(key)}/`).join(', ')}, so nothing was test-run: check that each holds a workflow.ts, then apply again.`
     )
   }
-  for (const { key, input, workflowId } of targets) {
+  const next: string[] = []
+  for (const { key, request, workflowId } of targets) {
     if (!workflowId) continue
-    const test = await testRunDraft(
-      client,
-      join(dir, workflowFolder(key)),
+    const [outcome] = await runTests(client, {
+      dir: join(dir, workflowFolder(key)),
       workflowId,
-      input,
-      workspaceId
-    )
+      workspaceId,
+      lock: await readSourceText(dir, `${workflowFolder(key)}/${SOURCE_LOCK_FILE}`),
+      runs: [request],
+      flag: (value) => workspaceRunFlag(key, value),
+    })
     tested.push({
       workflow: key,
       workflowId,
-      ...test.run,
-      ...(test.failure !== undefined ? { error: test.failure } : {}),
-      ...(test.rateLimited ? { rateLimited: true as const } : {}),
+      ...outcome.run,
+      ...(outcome.failure !== undefined ? { error: outcome.failure } : {}),
+      ...(outcome.rateLimited ? { rateLimited: true as const } : {}),
     })
+    next.push(outcome.next)
   }
+  return next
 }
 
 /**
@@ -1481,9 +1537,25 @@ async function writtenWorkflows(
       .filter((change) => change.kind === 'deployment' && change.action !== 'delete')
       .map((change) => change.key)
   )
+  const createdKeys = new Set(
+    written
+      .filter((change) => change.kind === 'workflow' && change.action === 'create')
+      .map((change) => change.key)
+  )
   const read = await mapWithConcurrency(keys, DEPLOYMENT_READ_CONCURRENCY, async (key) => {
     const workflowId = base?.resources[resourceAddress('workflow', key)]?.id
     if (!workflowId) return null
+    // A workflow this apply created is deployed only by a deployments/ change of the same apply.
+    if (createdKeys.has(key) && !deployedKeys.has(key)) {
+      const workflow: WrittenWorkflow = {
+        key,
+        workflowId,
+        deployedVersion: null,
+        needsRedeployment: false,
+        live: 'not deployed',
+      }
+      return { workflow, urls: [] }
+    }
     const status = await client
       .request<GetWorkflowDeploymentResponse>('getWorkflowDeployment', { params: { workflowId } })
       .then(
