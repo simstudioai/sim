@@ -1276,7 +1276,9 @@ export async function secureFetchWithPinnedIP(
           settledReject(error)
           return
         }
-        Promise.resolve(options.beforeRedirect?.(redirectUrl))
+        // Called inside the chain, so a hook that throws synchronously rejects the request.
+        Promise.resolve()
+          .then(() => options.beforeRedirect?.(redirectUrl))
           .then(() =>
             validateUrlWithDNS(redirectUrl, 'redirectUrl', options.profile, {
               logDetails: options.logUrlValidationDetails,

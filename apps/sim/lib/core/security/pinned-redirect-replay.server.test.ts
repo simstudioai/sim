@@ -76,6 +76,22 @@ describe('secureFetchWithPinnedIP redirect replay', () => {
     expect(hops).toEqual([])
   })
 
+  it('rejects the request when a before-redirect hook throws synchronously', async () => {
+    const hops: RecordedHop[] = []
+    const target = await startRecordingServer(hops)
+    const origin = await startRedirectServer(302, `${target}/after`)
+
+    await expect(
+      secureFetchWithPinnedIP(origin, '127.0.0.1', {
+        profile: 'configuredEndpoint',
+        beforeRedirect: () => {
+          throw new Error('hop refused')
+        },
+      })
+    ).rejects.toThrow('hop refused')
+    expect(hops).toEqual([])
+  })
+
   it('returns a 305 Use Proxy rather than following it', async () => {
     const hops: RecordedHop[] = []
     const target = await startRecordingServer(hops)
