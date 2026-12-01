@@ -22,6 +22,7 @@ interface FakeItem {
 const { fakes } = vi.hoisted(() => ({
   fakes: {
     accounts: [] as { account: LiveAccount; items: FakeItem[]; readSize: number }[],
+    reads: 0,
   },
 }))
 
@@ -45,6 +46,7 @@ vi.mock('@/lib/sim-search/live/account-session', () => ({
       close: async () => undefined,
       verify: async () => true,
       async activity(input: NativeActivityInput) {
+        fakes.reads++
         const window = fake.items.filter(
           (item) =>
             Date.parse(item.at) <= Date.parse(input.end) &&
@@ -146,4 +148,27 @@ it('returns every item of every account exactly once, newest first, across pages
     expect(cursor).toBeUndefined()
     expect(seen).toEqual(expected)
   }
+})
+
+it('admits every account a page reads before reading any, and reads none when refused', async () => {
+  fakes.accounts = [
+    { account: account('chat-account', 'slack'), items: items('chat', 2, 2, 7), readSize: 3 },
+    { account: account('mail-account', 'gmail'), items: items('mail', 2, 5, 11), readSize: 4 },
+  ]
+  fakes.reads = 0
+  const admitted: number[] = []
+  await expect(
+    listMyActivity.execute({
+      principal,
+      input: {
+        organizationId,
+        admitReads: async (accounts) => {
+          admitted.push(accounts)
+          throw new Error('rate limited')
+        },
+      },
+    })
+  ).rejects.toThrow('rate limited')
+  expect(admitted).toEqual([2])
+  expect(fakes.reads).toBe(0)
 })

@@ -26,10 +26,10 @@ export type KnowledgeMcpToolRunner = (
     registry: ResolvedSecretTraceRegistry,
     signal: AbortSignal,
     /**
-     * Charges further operations once the call knows what it read, for a call whose size is not
-     * known before it runs. The call was already admitted, so this only spends the budget.
+     * Admits further operations for a call whose size is known only once it runs, before it does
+     * that work. Resolves to the rate-limit message when the budget cannot cover them.
      */
-    charge: (cost: number) => Promise<void>
+    charge: (cost: number) => Promise<string | undefined>
   ) => Promise<CallToolResult>,
   /** Operations the call performs for the rate limit, such as each document a batched read reads. */
   cost?: number

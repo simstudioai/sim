@@ -54,6 +54,14 @@ interface KnowledgeMcpContext {
   listMyActivity?: boolean
 }
 
+/** What a caller is told when the rate limit refuses a call, with when to retry if known. */
+function rateLimitMessage(limited: Response): string {
+  const retryAfter = parseRetryAfter(limited.headers.get('Retry-After'), Number.MAX_SAFE_INTEGER)
+  return retryAfter === null
+    ? 'API rate limit exceeded. Please try again later.'
+    : `API rate limit exceeded. Retry in ${Math.ceil(retryAfter / 1000)} seconds.`
+}
+
 /** A request owns its server; no credential or principal survives into another HTTP request. */
 export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServer {
   const { request, auth, organizationId } = context
@@ -71,18 +79,14 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       signal.throwIfAborted()
       if (limited) {
         outcome = 'rate_limited'
-        const retryAfter = parseRetryAfter(
-          limited.headers.get('Retry-After'),
-          Number.MAX_SAFE_INTEGER
-        )
-        return toolError(
-          retryAfter === null
-            ? 'API rate limit exceeded. Please try again later.'
-            : `API rate limit exceeded. Retry in ${Math.ceil(retryAfter / 1000)} seconds.`
-        )
+        return toolError(rateLimitMessage(limited))
       }
       const result = await run(new ResolvedSecretTraceRegistry(), signal, async (more) => {
-        if (more > 0) await v2RateLimits.publicApi.enforce(request, auth, operation, more)
+        if (more <= 0) return undefined
+        const rejected = await v2RateLimits.publicApi.enforce(request, auth, operation, more)
+        if (!rejected) return undefined
+        outcome = 'rate_limited'
+        return rateLimitMessage(rejected)
       })
       outcome = signal.aborted ? 'cancelled' : result.isError ? 'error' : 'success'
       resultChars = resultCharacters(result)

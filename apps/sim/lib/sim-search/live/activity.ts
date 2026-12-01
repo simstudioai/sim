@@ -85,6 +85,11 @@ export interface ListMyActivityInput {
   cursor?: string
   signal?: AbortSignal
   resultSecretRegistry?: ResolvedSecretTraceRegistry
+  /**
+   * Admits the provider reads a page is about to make, one per account, before it makes them; a
+   * surface with a per-call budget rejects by throwing.
+   */
+  admitReads?: (accounts: number) => Promise<void>
 }
 
 /** Whether `list_my_activity` is rolled out to this organization (the `my-activity` flag). */
@@ -326,6 +331,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
         })
       )
     /** The window's end is exclusive; a continuation's bound is the inclusive instant it resumes at. */
+    await input.admitReads?.(selected.length)
     const boundOf = (account: LiveAccount): ActivityBound =>
       cursor?.accounts[account.id] ?? {
         end: new Date(Date.parse(window.end) - 1).toISOString(),

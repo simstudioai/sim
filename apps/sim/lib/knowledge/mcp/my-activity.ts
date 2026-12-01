@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Principal } from '@sim/auth/principal'
 import type { NextRequest } from 'next/server'
 import { listMyActivityMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
   KNOWLEDGE_MCP_READ_ONLY,
@@ -43,20 +44,22 @@ export function registerListMyActivityTool(
           const parsed = listMyActivityMcpSchema.parse(input)
           const result = await listMyActivity.execute({
             principal,
-            input: { ...parsed, organizationId, resultSecretRegistry: registry, signal },
+            input: {
+              ...parsed,
+              organizationId,
+              resultSecretRegistry: registry,
+              signal,
+              /**
+               * Each account is a separate provider listing: beyond the one operation the call
+               * was admitted with, one more per further account, admitted before any is read.
+               */
+              admitReads: async (accounts) => {
+                const rejected = await charge(accounts - 1)
+                if (rejected) throw new OrchestrationError('unavailable', rejected)
+              },
+            },
             request,
           })
-          /**
-           * Each account read is a separate provider listing, so beyond the one operation the call
-           * was admitted with, it is charged one per further account this page read.
-           */
-          const accountsRead = result.sources.filter(
-            ({ accountId, status, reason }) =>
-              accountId &&
-              status !== 'unsupported' &&
-              !(status === 'failed' && reason === 'unavailable')
-          ).length
-          await charge(accountsRead - 1)
           return projectResult(result, registry)
         }
       )
