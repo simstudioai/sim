@@ -594,6 +594,24 @@ export async function openGitLabDirectory(
   }
 }
 
+/**
+ * The project feature that governs each document ID prefix. Commits are live Search references the
+ * crawl never lists; they belong to the repository like files.
+ */
+const DOCUMENT_FEATURES: Record<string, Feature> = {
+  file: 'repository',
+  commit: 'repository',
+  merge_request: 'merge_requests',
+  wiki: 'wiki',
+  issue: 'issues',
+}
+
+function documentFeature(externalId: string): Feature | null {
+  const separator = externalId.indexOf(':')
+  const prefix = separator > 0 ? externalId.slice(0, separator) : ''
+  return Object.hasOwn(DOCUMENT_FEATURES, prefix) ? (DOCUMENT_FEATURES[prefix] ?? null) : null
+}
+
 /** Permissions are fetched independently from content hashes, including unchanged confidential issues. */
 export async function getGitLabDocumentAcls(
   token: string,
@@ -605,7 +623,7 @@ export async function getGitLabDocumentAcls(
   if (csv) {
     const result: Record<string, string[]> = {}
     for (const doc of documents) {
-      const known = /^(file|wiki|issue|merge_request):/.test(doc.externalId)
+      const known = documentFeature(doc.externalId) !== null
       const excluded =
         doc.skippedReason ||
         (doc.externalId.startsWith('issue:') && doc.metadata?.confidential !== false)
@@ -628,15 +646,7 @@ export async function getGitLabDocumentAcls(
   )
   const result: Record<string, string[]> = {}
   for (const doc of documents) {
-    const feature = doc.externalId.startsWith('file:')
-      ? 'repository'
-      : doc.externalId.startsWith('merge_request:')
-        ? 'merge_requests'
-        : doc.externalId.startsWith('wiki:')
-          ? 'wiki'
-          : doc.externalId.startsWith('issue:')
-            ? 'issues'
-            : null
+    const feature = documentFeature(doc.externalId)
     if (
       !feature ||
       !['enabled', 'private'].includes(accessLevel(state.project, feature) ?? '') ||

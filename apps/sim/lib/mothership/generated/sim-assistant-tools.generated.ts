@@ -42,7 +42,7 @@ export const MAX_NATIVE_QUERIES_PER_ACCOUNT = 4
  */
 const PROVIDER_KIND_SCHEMAS = {
   github: z.enum(['issues', 'code', 'repositories', 'commits']),
-  gitlab: z.enum(['issues', 'code', 'merge_requests', 'wiki']),
+  gitlab: z.enum(['issues', 'code', 'merge_requests', 'wiki', 'commits']),
   hubspot: z.enum(['contacts', 'companies', 'deals', 'tickets']),
   lucid: z.enum(['lucidchart', 'lucidspark']),
   google_meet: z.enum(['transcript', 'smart_notes']),

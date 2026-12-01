@@ -287,3 +287,6 @@ export function textContent(value: unknown): string {
   return string(node.text) || textContent(node.content)
 }
 export const segment = (value: string) => encodeURIComponent(value)
+
+/** Whether a reference names a git commit by its full or abbreviated SHA. */
+export const isCommitSha = (value: string) => /^[\da-f]{7,40}$/i.test(value)

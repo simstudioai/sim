@@ -5,7 +5,14 @@ import {
   nativeText,
 } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
-import { array, NativeSearchError, object, segment, string } from '@/lib/sim-search/live/http'
+import {
+  array,
+  isCommitSha,
+  NativeSearchError,
+  object,
+  segment,
+  string,
+} from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
 import type {
   NativeClient,
@@ -460,7 +467,7 @@ export async function readGitHub(
     return githubDocument(row, 'repositories')
   }
   if (kind === 'commits') {
-    if (!/^[0-9a-f]{7,40}$/i.test(id))
+    if (!isCommitSha(id))
       throw new NativeSearchError('unavailable', 'Invalid GitHub commit reference.')
     /** Each changed file carries its patch, so the page bounds the response size. */
     const row = object(
