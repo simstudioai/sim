@@ -276,6 +276,16 @@ export default workflow('Keys', { variables: { apiKey: { type: 'string', value: 
     expect(again.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
     expect(again.workflow?.variables).toEqual(run.canonical.variables)
     expect(compile(run.readBack).diagnostics.map((d) => d.code)).toContain('E_STORED_VALUE_MISSING')
+    const offline = (variables: Record<string, string>) =>
+      compileWorkflow({
+        entry: { path: 'workflow.ts', text: run.readBack },
+        files: new Map(),
+        catalog,
+        sdkMajor: catalog.sdkMajor,
+        storedUnread: { version: 1, blocks: {}, variables },
+      }).diagnostics.filter((d) => d.code === 'E_STORED_VALUE_MISSING')
+    expect(offline({ apikey: 'var-1' })).toEqual([])
+    expect(offline({ other: 'var-1' })).toHaveLength(1)
   }, 120_000)
 
   it('never warns about the webhook token Sim mints, on apply or read-back', () => {

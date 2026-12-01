@@ -250,20 +250,21 @@ function namesVariableKey(name: string, key: VarKey): boolean {
 /**
  * A variable's `value: stored()`, which get prints for a value holding a credential: the value the
  * stored workflow's variable `key` holds. With only the lock of the stored workflow
- * (`storedUnread`) the value cannot be read, so it is `null` unread, as an offline check needs
- * nothing more. `undefined` after `E_STORED_VALUE_MISSING`.
+ * (`storedUnread`) a variable the lock records cannot be read, so it is `null` unread, as an
+ * offline check needs nothing more. `undefined` after `E_STORED_VALUE_MISSING`.
  */
 function storedVariableValue(
   ctx: CompileContext,
   key: VarKey,
   node: Node
 ): CanonicalVariable['value'] | undefined {
-  if (!ctx.stored && ctx.storedUnread) return null
+  const unread = ctx.stored ? undefined : ctx.storedUnread
+  if (unread && Object.hasOwn(unread.variables, key)) return null
   const stored = ctx.stored && getOwn(ctx.stored.variables, key)
   if (stored) return stored.value
   ctx.reporter.report(
     'E_STORED_VALUE_MISSING',
-    ctx.stored
+    ctx.stored || unread
       ? `stored() keeps the value of variable ${key}, but the stored workflow has no such variable.`
       : `stored() keeps the value of variable ${key}, but there is no stored workflow to keep it from.`,
     rangeOf(ctx, node),
