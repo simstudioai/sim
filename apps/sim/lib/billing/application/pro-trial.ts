@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import Stripe from 'stripe'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
@@ -6,6 +7,8 @@ import { assertOperationCapability, type OperationUseCase } from '@/lib/core/app
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { UserAccountOperation } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
+
+const logger = createLogger('ProTrial')
 
 /** Session-only: ending a trial charges the account's own card, so no delegation may do it. */
 function defineProTrialOperation<const Id extends string>(id: Id) {
@@ -62,6 +65,25 @@ export const endProTrial: OperationUseCase<
         throw new OrchestrationError(
           'conflict',
           'Your card could not be charged. Update your payment method, then try again.'
+        )
+      }
+      // Stripe can also refuse the first charge itself, such as an amount past the card
+      // currency's limit or a subscription past its daily invoice limit. The trial keeps running
+      // either way, so the payer gets a clear answer instead of a server error.
+      if (
+        error instanceof Stripe.errors.StripeInvalidRequestError ||
+        error instanceof Stripe.errors.StripeRateLimitError
+      ) {
+        logger.warn('Stripe refused to end a trial early', {
+          subscriptionId: subscription.id,
+          type: error.type,
+          code: error.code,
+          error: error.message,
+        })
+        throw new OrchestrationError(
+          'conflict',
+          "We couldn't end your trial early right now. Your trial keeps running, so you can try again later or let it end on its own.",
+          { cause: error }
         )
       }
       throw error

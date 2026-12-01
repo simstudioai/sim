@@ -451,6 +451,34 @@ describe('endProTrial', () => {
     )
   })
 
+  it.each([
+    {
+      label: 'a charge past the card currency limit',
+      refusal: new Stripe.errors.StripeInvalidRequestError({
+        type: 'invalid_request_error',
+        message: 'Amount must be no more than Rp999,999.99',
+      }),
+    },
+    {
+      label: "a subscription past Stripe's daily invoice limit",
+      refusal: new Stripe.errors.StripeRateLimitError({
+        type: 'rate_limit_error',
+        message: 'You have exceeded the daily invoice limit for this subscription.',
+      }),
+    },
+  ])('reports $label as a payer error and keeps the trial', async ({ refusal }) => {
+    const userId = await createUser()
+    await addSubscription(userId, 'trialing')
+    stripeStub.subscriptions.update.mockRejectedValueOnce(refusal)
+
+    await expect(
+      endProTrial.execute({ principal: asSession(userId), input: {} })
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('trial keeps running'),
+    })
+  })
+
   it('refuses an account whose plan is already paid', async () => {
     const userId = await createUser()
     await addSubscription(userId, 'active')
