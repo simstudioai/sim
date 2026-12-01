@@ -48,6 +48,9 @@ function portForHandle(handle: string, from: BlockDecl): Port {
   return parsed.kind === 'branch' ? { kind: 'raw', handle } : parsed
 }
 
+/** The block type whose failed check leaves only through its error port. */
+const GUARDRAILS_BLOCK_TYPE = 'guardrails'
+
 /** Implicit branch keys of a never-persisted branch list. */
 const IMPLICIT_BRANCHES = { condition: ['if', 'else'], router: ['route0'] } as const
 
@@ -322,6 +325,77 @@ export class EdgeCollector {
   }
 
   /**
+   * Reports each enabled loop or parallel with enabled blocks inside but no edge from its start:
+   * the executor runs only the body blocks its start reaches, so a run that reaches it fails.
+   */
+  reportUnwiredBodies(): void {
+    const started = new Set(
+      this.edges.flatMap((edge) => (edge.port.kind === 'subflowStart' ? [edge.from] : []))
+    )
+    const entered = new Set(this.edges.map((edge) => edge.to))
+    for (const decl of this.ctx.decls) {
+      const kind = containerKindOf(decl)
+      if (!kind || started.has(decl.key) || !this.runs(decl)) continue
+      const body = this.ctx.decls.filter((child) => child.parent === decl && this.runs(child))
+      const first = body.find((child) => !entered.has(child.key)) ?? body[0]
+      if (!first) continue
+      const callback = decl.call.arguments[2]
+      const param =
+        callback?.type === 'ArrowFunctionExpression' && callback.params[0]?.type === 'Identifier'
+          ? callback.params[0].name
+          : 'p'
+      this.ctx.reporter.report(
+        'W_BODY_UNWIRED',
+        `${decl.name} has no block wired from its start, so a run fails when it reaches the ${kind}.`,
+        rangeOf(this.ctx, decl.anchorNode),
+        {
+          hint: `Start the body with ${param}.to(${first.ident ?? '<block>'}).`,
+          blockKey: decl.key,
+        }
+      )
+    }
+  }
+
+  /**
+   * Reports each enabled guardrails block no error edge leaves: a failed check leaves through the
+   * error port, so without one the run ends there with no output (a Condition on `.passed` never
+   * runs). A block the stored workflow already holds without an error edge stays quiet.
+   */
+  reportUnhandledGuardrails(stored: CanonicalWorkflow | undefined): void {
+    const handled = (edges: readonly CanonicalEdge[]) =>
+      new Set(edges.flatMap((edge) => (edge.port.kind === 'error' ? [edge.from] : [])))
+    const wired = handled(this.edges)
+    const storedWired = handled(stored?.edges ?? [])
+    for (const [key, block] of this.blocks) {
+      const decl = this.ctx.declsByKey.get(key)
+      if (block.type !== GUARDRAILS_BLOCK_TYPE || !decl || !block.enabled || wired.has(key))
+        continue
+      if (stored?.blocks[key]?.type === GUARDRAILS_BLOCK_TYPE && !storedWired.has(key)) continue
+      const ident = decl.ident ?? 'check'
+      this.ctx.reporter.report(
+        'W_GUARDRAILS_UNHANDLED',
+        `${decl.name} has no error edge, so a failed check ends the run there with no output.`,
+        rangeOf(this.ctx, decl.anchorNode),
+        {
+          hint: `Handle a failed check with ${ident}.onError(<block>); the handler reads why as ${ident}.error.`,
+          blockKey: key,
+        }
+      )
+    }
+  }
+
+  /** Whether a declared block is in the run graph: compiled, enabled and not a note. */
+  private runs(decl: BlockDecl): boolean {
+    const block = this.blocks.get(decl.key)
+    return (
+      !decl.duplicate &&
+      block !== undefined &&
+      block.enabled &&
+      catalogBlockOf(decl)?.graph.annotationOnly !== true
+    )
+  }
+
+  /**
    * Whether an edge may be one the stored workflow holds although this compile cannot read it
    * (`CompileInput.storedUnread`): both ends are blocks its lock binds, and with
    * `CompileInput.storedUnreadEdges` the stored workflow held this edge between them.
@@ -360,19 +434,22 @@ export class EdgeCollector {
     return binding.kind === 'block' ? binding.decl : null
   }
 
+  /** The branch keys of a condition or router, or `null` for a block without branches. */
+  private branchKeys(decl: BlockDecl): readonly string[] | null {
+    const branches = this.blocks.get(decl.key)?.branches
+    if (!branches) return null
+    return branches.rows ? branches.rows.map((row) => row.key) : IMPLICIT_BRANCHES[branches.kind]
+  }
+
   private branchPort(decl: BlockDecl, key: string, node: Node): Port | null {
-    const block = this.blocks.get(decl.key)
-    const branches = block?.branches
-    if (!block || !branches) {
+    const keys = this.branchKeys(decl)
+    if (!keys) {
       this.error('E_UNKNOWN_BRANCH', `${decl.name} has no branches.`, node, {
         hint: 'Only condition and router blocks have branches.',
         blockKey: decl.key,
       })
       return null
     }
-    const keys: readonly string[] = branches.rows
-      ? branches.rows.map((row) => row.key)
-      : IMPLICIT_BRANCHES[branches.kind]
     if (!keys.includes(key)) {
       // The branch was refused where it was declared; that error already covers this wiring.
       if (this.ctx.refusedBranches.get(decl.key)?.has(key)) return null
@@ -425,9 +502,26 @@ export class EdgeCollector {
       return result
     }
     this.error('E_UNSUPPORTED_SYNTAX', `${nodeLabel(node)} is not a wiring source.`, node, {
-      hint: hintForNode(node),
+      hint: this.nestedMemberHint(scope, node) ?? hintForNode(node),
     })
     return null
+  }
+
+  /**
+   * The hint for `x.a.b.to(...)` on a block binding `x`: a branch is read off the block itself
+   * (`route.yes.to(...)`), never through an output or another member.
+   */
+  private nestedMemberHint(scope: Scope, node: Expression): string | null {
+    if (node.type !== 'MemberExpression' || node.property.type !== 'Identifier') return null
+    const object = node.object
+    if (object.type !== 'MemberExpression' || object.object.type !== 'Identifier') return null
+    const binding = lookup(scope, object.object.name)
+    if (binding?.kind !== 'block') return null
+    const ident = object.object.name
+    const keys = this.branchKeys(binding.decl)
+    if (!keys) return `Wire the block itself: ${ident}.to(...).`
+    const example = keys.includes(node.property.name) ? node.property.name : keys[0]
+    return `Wire a branch as ${ident}.<branch>.to(...), e.g. ${ident}.${example}.to(...).`
   }
 
   private targets(

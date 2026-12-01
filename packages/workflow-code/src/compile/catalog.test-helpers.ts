@@ -77,6 +77,7 @@ export const TEST_CATALOG: BlockCatalog = {
     condition: { type: 'condition' },
     router: { type: 'router_v2' },
     fn: { type: 'function' },
+    guardrails: { type: 'guardrails' },
     note: { type: 'note' },
     'slack.sendMessage': { type: 'slack', operation: 'send' },
     'slack.listChannels': { type: 'slack', operation: 'list_channels' },
@@ -164,6 +165,10 @@ export const TEST_CATALOG: BlockCatalog = {
       { result: MAY_BE_TEXT, stdout: TEXT },
       { errorOutputs: ['errorMessage'] }
     ),
+    guardrails: block('guardrails', [sub('input', 'long-input', 'string', { required: true })], {
+      passed: { type: 'boolean' },
+      error: TEXT,
+    }),
     note: block(
       'note',
       [sub('content', 'long-input', 'string')],
