@@ -247,7 +247,7 @@ function compileToolCall(
   if (!block || !hasToolForm(named.path, builder, block)) {
     ctx.reporter.report(
       'E_UNKNOWN_BUILDER',
-      `${named.path} is not an agent tool: only an integration operation has a tool form.`,
+      `${named.path} is not an agent tool: only an integration, Table, Knowledge or File operation has a tool form.`,
       rangeOf(ctx, call.callee),
       {
         hint: "Write an integration operation as namespace.tool.method(params), a child workflow as childWorkflow('key').asTool(), or any other stored tool as raw(tool).",

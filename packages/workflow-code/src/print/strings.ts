@@ -1,9 +1,10 @@
 /**
- * Literal escaping for printed source. Every function returns text whose cooked JS value is
- * exactly the input: the compiler reads cooked values, so `\`, quotes, `${`, CR,
+ * Literal escaping for printed source. Every function returns text the compiler reads back as
+ * exactly the input. Quoted strings and `t` templates are read cooked, so `\`, quotes, `${`, CR,
  * U+2028/2029, other control characters, lone surrogates and the characters that reorder or hide
  * text in review ({@link isSuspiciousCharacter}) are escaped, while LF stays raw inside templates
- * so multi-line text reads naturally. Template content is never re-indented.
+ * so multi-line text reads naturally. Verbatim templates (`js`, `py`, ...) are read raw instead
+ * ({@link verbatimTemplateParts}). Template content is never re-indented.
  */
 
 import { isIdentifierName } from '../code-files/ref-path'
@@ -34,6 +35,17 @@ export function hasSuspiciousCharacter(text: string): boolean {
   return false
 }
 
+/** A control character or one {@link isSuspiciousCharacter} names: never printed bare. */
+function isControlOrHidden(code: number): boolean {
+  return code < 0x20 || code === 0x7f || isSuspiciousCharacter(code)
+}
+
+function isSurrogatePairAt(text: string, index: number): boolean {
+  const code = text.charCodeAt(index)
+  const next = text.charCodeAt(index + 1)
+  return code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+}
+
 function hex4(code: number): string {
   return `\\u${code.toString(16).toUpperCase().padStart(4, '0')}`
 }
@@ -47,17 +59,12 @@ function escapeText(text: string, mode: 'single' | 'double' | 'template'): strin
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i)
     const char = text[i] ?? ''
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = text.charCodeAt(i + 1)
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        out += char + (text[i + 1] ?? '')
-        i += 1
-      } else {
-        out += hex4(code)
-      }
+    if (isSurrogatePairAt(text, i)) {
+      out += char + (text[i + 1] ?? '')
+      i += 1
       continue
     }
-    if (code >= 0xdc00 && code <= 0xdfff) {
+    if (code >= 0xd800 && code <= 0xdfff) {
       out += hex4(code)
       continue
     }
@@ -91,7 +98,7 @@ function escapeText(text: string, mode: 'single' | 'double' | 'template'): strin
         out += mode === 'template' && text[i + 1] === '{' ? '\\$' : '$'
         continue
     }
-    if (code < 0x20 || code === 0x7f || isSuspiciousCharacter(code)) {
+    if (isControlOrHidden(code)) {
       out += hex4(code)
       continue
     }
@@ -118,6 +125,72 @@ export function quoteString(text: string): string {
 /** The literal (cooked) part of a template between interpolations. */
 export function escapeTemplateText(text: string): string {
   return escapeText(text, 'template')
+}
+
+/**
+ * Whether a verbatim template prints `code` as a string-literal interpolation rather than raw: CR
+ * (raw template text reads it as LF), a lone surrogate (no file can hold one), and what
+ * {@link escapeText} escapes in a template for review (other controls, U+2028/U+2029,
+ * {@link isSuspiciousCharacter}).
+ */
+function verbatimNeedsLiteral(code: number): boolean {
+  return (
+    (isControlOrHidden(code) && code !== 0x0a && code !== 0x09) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    (code >= 0xd800 && code <= 0xdfff)
+  )
+}
+
+/** One piece of a verbatim template's body: raw template text, or a `${'…'}` interpolation. */
+export type VerbatimPart = { raw: string } | { literal: string }
+
+/**
+ * A verbatim template's text (`js`, `py`, `sh`, `json`, `md`) as the pieces between its
+ * backticks. Compile reads raw text and unescapes only `` \` `` and `\${`, so the text prints as
+ * written except that a backtick and `${` take a backslash, and what raw text cannot hold prints
+ * as a string-literal interpolation ({@link verbatimNeedsLiteral}). A backslash run that would
+ * otherwise escape a backtick, `${`, an interpolation or the template's end loses its last
+ * backslash to an interpolation (`${'\\'}`), so compile reads back exactly `text`.
+ */
+export function verbatimTemplateParts(text: string): VerbatimPart[] {
+  const parts: VerbatimPart[] = []
+  let raw = ''
+  const pushLiteral = (piece: string) => {
+    const last = parts.at(-1)
+    if (raw === '' && last && 'literal' in last) {
+      last.literal += piece
+      return
+    }
+    if (raw !== '') parts.push({ raw })
+    raw = ''
+    parts.push({ literal: piece })
+  }
+  const needsLiteralAt = (index: number) =>
+    !isSurrogatePairAt(text, index) && verbatimNeedsLiteral(text.charCodeAt(index))
+  const opensSyntaxAt = (index: number) =>
+    text[index] === '`' || (text[index] === '$' && text[index + 1] === '{')
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index] ?? ''
+    if (isSurrogatePairAt(text, index)) {
+      raw += char + (text[index + 1] ?? '')
+      index += 1
+    } else if (needsLiteralAt(index)) {
+      pushLiteral(char)
+    } else if (char === '\\') {
+      let end = index
+      while (text[end] === '\\') end += 1
+      const run = end - index
+      const escapesNext = end >= text.length || opensSyntaxAt(end) || needsLiteralAt(end)
+      raw += '\\'.repeat(run % 2 === 1 && escapesNext ? run - 1 : run)
+      if (run % 2 === 1 && escapesNext) pushLiteral('\\')
+      index = end - 1
+    } else {
+      raw += opensSyntaxAt(index) ? `\\${char}` : char
+    }
+  }
+  if (raw !== '') parts.push({ raw })
+  return parts
 }
 
 /** An object key: bare when it is an identifier name, quoted otherwise (`quoteProperties: asNeeded`). */

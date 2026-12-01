@@ -21,6 +21,7 @@ import { operationOptions } from '@/lib/workflows/code/catalog/sdk-names'
 import { deriveValueShape } from '@/lib/workflows/code/catalog/value-kind'
 import { TRIGGER_TYPES } from '@/lib/workflows/triggers/types'
 import { accessIdEffect, blockEffect } from '@/blocks/access-effect'
+import { isCoreAgentToolBlock } from '@/blocks/agent-tools'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import {
   isHumanInTheLoopBlock,
@@ -660,6 +661,7 @@ export function projectBlock(block: BlockConfig): CatalogBlock {
     }
   }
   assign(projected, 'singleInstance', block.singleInstance)
+  if (block.category !== 'tools' && isCoreAgentToolBlock(block)) projected.agentTool = true
   const dynamicOutputs = projectDynamicOutputs(block)
   if (dynamicOutputs) projected.dynamicOutputs = dynamicOutputs
   if (block.errorOutputs) projected.errorOutputs = Object.keys(block.errorOutputs)

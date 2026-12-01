@@ -9146,6 +9146,7 @@ export type GetSourceCatalogResponse = {
           available: Array<string>
         }
         singleInstance?: boolean
+        agentTool?: true
         subBlocks: Array<
           | {
               id: string

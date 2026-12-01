@@ -135,7 +135,10 @@ round-trip such a block but never introduce one; renaming the block retires the 
 
 - Literals, objects, arrays, `-number`. Nested `null` is kept. A plain object with a `$sim` key is
   data and compiles to `{ $sim: 'literal', value }`.
-- Strings: `'…'`, untagged templates without `${}`, and tagged templates (cooked text):
+- Strings: `'…'`, untagged templates without `${}`, and tagged templates. A `t` template reads
+  like a JS string (cooked: `\n` is a newline); the code and markup tags read their text as
+  written (raw), unescaping only `` \` `` and `\${`, so `` js`/\s+/` `` stores `/\s+/`. The printer
+  writes what raw text cannot hold (CR, invisible characters) as `${'…'}`:
 
   | Tag | For |
   |---|---|
@@ -244,8 +247,10 @@ changes how an unedited field stores it.
   pass through. The printer writes a list the record cannot carry (an integer-like or repeated name,
   an unknown key) as `raw([…])`.
 - Tools (`valueKind: 'tools'`): an array of
-  - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`): an integration operation (a
-    `tools`-category block's namespaced builder, outside trigger mode). Any other builder as a tool
+  - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`, `table.tool.queryRows(…)`):
+    an operation the agent tool picker offers (the namespaced builder, outside trigger mode, of a
+    `tools`-category block or a built-in one the catalog marks `agentTool`: Table, Knowledge,
+    File). Any other builder as a tool
     (`api.tool(…)`, `trigger.gmail.tool.poller(…)`) is `E_UNKNOWN_BUILDER`. Params are checked like
     a block's: one the tool type does not have is `E_UNKNOWN_PARAM`, one of another operation
     `W_FIELD_NOT_APPLICABLE`, a literal secret `W_LITERAL_SECRET`;

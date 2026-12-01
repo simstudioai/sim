@@ -57,6 +57,7 @@ import {
   createWorkflowFromSource,
   planWorkflowSource,
 } from '@/lib/workflows/application/apply-workflow-source'
+import { deployWorkflow } from '@/lib/workflows/application/deployments'
 import { readWorkflowSource } from '@/lib/workflows/application/read-workflow-source'
 import { WorkflowSourceRejectedError } from '@/lib/workflows/application/source-error'
 import {
@@ -355,6 +356,70 @@ export default workflow('Each item', {}, () => {
   expect(result.diff.blocks.modified).toEqual([])
   expect(result.diff.noop).toBe(true)
 })
+
+check(
+  'a create naming tables by id answers with the fingerprint its next read and a pinned deploy see',
+  async () => {
+    const tableNamed = async (keyed: boolean) => {
+      const name = `tool_rows_${generateId().slice(0, 8)}`
+      const created = await createTableUseCase.execute({
+        principal,
+        input: { workspaceId, name, schema: { columns: [{ name: 'email', type: 'string' }] } },
+      })
+      if (keyed) {
+        await claimResourceKey({
+          workspaceId,
+          kind: 'table',
+          key: name,
+          resourceId: created.table.id,
+          origin: 'adopted',
+          createdBy: ownerId,
+        })
+      }
+      return created.table.id
+    }
+    const keyed = await tableNamed(true)
+    const unkeyed = await tableNamed(false)
+    const tableTool = (tableId: string) =>
+      `raw({ type: 'table_v2', toolId: 'table_query_rows', operation: 'query_rows', modes: {}, params: { tableId: '${tableId}' } })`
+    const created = await withPermissionGroupScope(() =>
+      createWorkflowFromSource.execute({
+        principal,
+        input: {
+          workspaceId,
+          name: `Source create ${generateId()}`,
+          files: {
+            'workflow.ts': `// @sim-sdk 1
+import { agent, raw, trigger, workflow } from '@sim/workflow-sdk'
+
+export default workflow('Table tools ${generateId().slice(0, 8)}', {}, () => {
+  const start = trigger.start('Start', { inputFormat: { q: 'string' } })
+  const lookup = agent('Lookup', {
+    model: 'claude-sonnet-4-5',
+    messages: [{ role: 'user', content: start.q }],
+    tools: [${tableTool(keyed)}, ${tableTool(unkeyed)}],
+  })
+  start.to(lookup)
+})
+`,
+          },
+        },
+      })
+    )
+    expect(created.applied).toBe(true)
+
+    const deployed = await deployWorkflow.execute({
+      principal,
+      input: {
+        workflowId: created.workflowId,
+        requestId: generateId(),
+        expectedDraftFingerprint: created.base.fingerprint,
+      },
+    })
+    expect(deployed.success).toBe(true)
+    expect((await getSource(created.workflowId)).base.fingerprint).toBe(created.base.fingerprint)
+  }
+)
 
 check('create keeps the function file name the source wrote', async () => {
   const created = await withPermissionGroupScope(() =>

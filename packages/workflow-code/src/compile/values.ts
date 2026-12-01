@@ -48,7 +48,14 @@ import {
   type VarNode,
 } from '../model'
 import { getOwn, setOwn } from '../records'
-import { isTemplateTag, SDK_RESOURCE_CALLS, type SdkCoreExport, TEMPLATE_TAGS } from '../sdk'
+import {
+  isTemplateTag,
+  SDK_RESOURCE_CALLS,
+  type SdkCoreExport,
+  TEMPLATE_TAGS,
+  type TemplateTag,
+  VERBATIM_TEMPLATE_TAGS,
+} from '../sdk'
 import { inputFormatFields } from '../start-inputs'
 import {
   type BlockDecl,
@@ -1139,15 +1146,40 @@ function subflowScopeRef(
   return blockRefToken(ctx, node, container, [{ kind: 'name', name: container.key }, ...path], site)
 }
 
+/**
+ * A verbatim template's text between interpolations ({@link VERBATIM_TEMPLATE_TAGS}): the raw
+ * source text with only `` \` `` and `\${` unescaped, so every other backslash stays as written.
+ * The printer's `verbatimTemplateParts` is its inverse.
+ */
+function readVerbatimText(raw: string): string {
+  let text = ''
+  for (let index = 0; index < raw.length; index += 1) {
+    const char = raw[index]
+    const next = raw[index + 1] ?? ''
+    if (char !== '\\') {
+      text += char
+    } else if (next === '`' || (next === '$' && raw[index + 2] === '{')) {
+      text += next
+      index += 1
+    } else {
+      text += char + next
+      index += 1
+    }
+  }
+  return text
+}
+
 function templateText(
   ctx: CompileContext,
   node: TaggedTemplateExpression,
+  tag: TemplateTag,
   site: ValueSite
 ): string | null {
   const { quasis, expressions } = node.quasi
+  const verbatim = VERBATIM_TEMPLATE_TAGS.has(tag)
   let text = ''
   for (const [index, quasi] of quasis.entries()) {
-    const cooked = quasi.value.cooked
+    const cooked = verbatim ? readVerbatimText(quasi.value.raw) : quasi.value.cooked
     if (cooked == null) {
       return unsupported(
         ctx,
@@ -1397,7 +1429,7 @@ export function compileValue(
         )
       }
       if (!tag || tag.kind !== 'sdk' || !isTemplateTag(tag.name)) return rejectNode(ctx, node, site)
-      const text = templateText(ctx, node, site)
+      const text = templateText(ctx, node, tag.name, site)
       return text === null ? null : { kind: 'value', value: text, form: 'template' }
     }
     case 'Identifier':

@@ -118,11 +118,15 @@ type Interpolation = InterpolatedRef | EnvRef | VarRef | string | number | boole
 
 /** Text with interpolated references: `` t`New ${cls.category} ticket` ``. */
 export declare function t(strings: TemplateStringsArray, ...values: Interpolation[]): Template
-/** JavaScript code (condition expressions, inline function code). */
+/**
+ * JavaScript code (condition expressions, inline function code), kept exactly as written: like
+ * `String.raw`, `` js`/\s+/` `` is `/\s+/`. Only `` \` `` and `\${` are escapes, for a backtick
+ * and a literal `${`. So are `py`, `sh`, `json` and `md`; `t` text reads like a JS string.
+ */
 export declare const js: typeof t
-/** Python code. */
+/** Python code, kept exactly as written (see {@link js}). */
 export declare const py: typeof t
-/** Shell code. */
+/** Shell code, kept exactly as written (see {@link js}). */
 export declare const sh: typeof t
 /**
  * JSON text kept verbatim, for bodies an object literal cannot reproduce byte for byte. In a JSON

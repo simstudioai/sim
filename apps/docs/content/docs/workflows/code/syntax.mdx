@@ -160,6 +160,8 @@ The optional third argument holds what belongs to the block, not to its settings
   | `` json`…` `` | JSON text kept as written |
   | `` md`…` `` | Markdown, such as a note's content |
 
+  Code and markup (`js`, `py`, `sh`, `json`, `md`) are stored exactly as written between the backticks, like `String.raw`: `` js`/\s+/.test(x)` `` stores `/\s+/.test(x)`. Only `` \` `` and `\${` are escapes, for a backtick and a literal `${` in the code. A `t` template is text and reads like a JavaScript string, so `\n` in it is a newline.
+
 ### Resource helpers
 
 A key is the resource's stable key in the workspace; `.sim/sdk/workspace.d.ts` lists them. A key with no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.

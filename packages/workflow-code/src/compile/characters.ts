@@ -9,10 +9,11 @@
  * which JSON stores as `null`, and `12345678901234567890` reads as the nearest double, losing digits.
  */
 
-import type { File, Node, NumericLiteral } from '@babel/types'
+import type { File, Node, NumericLiteral, TaggedTemplateExpression } from '@babel/types'
 import { containsNulCharacter, sanitizeForJsonb } from '@sim/utils/string'
 import { childNodes } from '../babel'
 import type { BlockKey } from '../model'
+import { VERBATIM_TEMPLATE_TAGS } from '../sdk'
 import type { Reporter } from './report'
 
 /** The index of the first character `sanitizeForJsonb` would replace, or `-1`. */
@@ -52,6 +53,18 @@ export function checkStorableText(
     }
   )
   return false
+}
+
+/**
+ * A template under a {@link VERBATIM_TEMPLATE_TAGS} tag, whose text compile reads raw. Matched by
+ * name: this pass runs before scope, and a renamed import only costs a cooked-text check.
+ */
+function isVerbatimTemplate(node: Node): node is TaggedTemplateExpression {
+  return (
+    node.type === 'TaggedTemplateExpression' &&
+    node.tag.type === 'Identifier' &&
+    VERBATIM_TEMPLATE_TAGS.has(node.tag.name)
+  )
 }
 
 /** The value a literal node reads as: a string literal's, a template quasi's cooked text. */
@@ -126,6 +139,11 @@ export function checkStorableLiterals(
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (node.type === 'NumericLiteral') {
       checkNumber(file, node, reporter)
+      continue
+    }
+    if (isVerbatimTemplate(node)) {
+      // Its text is the raw source, which holds no escape to read: only interpolations remain.
+      stack.push(...node.quasi.expressions)
       continue
     }
     const value = literalValue(node)
