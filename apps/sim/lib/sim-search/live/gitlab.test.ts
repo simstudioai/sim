@@ -303,6 +303,18 @@ describe('GitLab merge request reads', () => {
     expect(otherRef.requests).not.toContain(`${base}/diffs`)
   })
 
+  it('reads a commit without its diff for a source that does not serve code', async () => {
+    const commitPath = `/api/v4/projects/42/repository/commits/${SHA}`
+    const { client, requests } = gitlab({
+      [commitPath]: () => commit('Fix the cache race'),
+      [`${commitPath}/diff`]: () => [{ new_path: 'src/cache.ts', diff: '+fixed' }],
+    })
+    const document = await readGitLab(client, SHA, '42', 'commits', undefined, null)
+    expect(document.content).toContain('Fix the cache race')
+    expect(document.content).not.toContain('+fixed')
+    expect(requests).not.toContain(`${commitPath}/diff`)
+  })
+
   it('stops reading diffs when an instance repeats a page instead of advancing', async () => {
     const files = Array.from({ length: 50 }, (_, index) => ({
       new_path: `src/file${index}.ts`,

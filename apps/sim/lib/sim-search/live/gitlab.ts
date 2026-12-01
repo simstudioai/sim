@@ -653,19 +653,21 @@ export async function readGitLab(
     const commitPath = `${path}/repository/commits/${segment(id)}`
     const [row, changes] = await Promise.all([
       client.json(commitPath).then(object),
-      readGitLabDiffs(client, `${commitPath}/diff`, undefined, codeScope ?? undefined),
+      codeScope === null
+        ? undefined
+        : readGitLabDiffs(client, `${commitPath}/diff`, undefined, codeScope),
     ])
     const commit = commitDocument(row, project)
     const stats = object(row.stats)
     return {
       ...commit,
       content: [
-        changes.warning,
+        changes?.warning,
         `Commit ${string(row.id)}`,
         [string(row.author_name), string(row.authored_date)].filter(Boolean).join(' · '),
         string(stats.total) ? `+${string(stats.additions)} -${string(stats.deletions)}` : '',
         commit.content,
-        changes.content,
+        changes?.content ?? 'Changes are not shown: they fall outside this source.',
       ]
         .filter(Boolean)
         .join('\n\n'),
