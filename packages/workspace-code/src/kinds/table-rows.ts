@@ -216,3 +216,34 @@ export function tableRowsFingerprint(rows: TableRowsDecl | undefined): ResourceF
   if (rows?.mode !== 'managed' || rows.key === undefined) return null
   return fingerprintOf({ key: rows.key, rows: sortedRows(rows.data, rows.key) })
 }
+
+/** How many managed rows a write adds, changes and removes. */
+export interface TableRowChanges {
+  added: number
+  patched: number
+  removed: number
+}
+
+/**
+ * How managed rows `next` differ from `current`, each matched by its `rowKey` cell as a keyed
+ * write matches it: a row only `next` holds is added, one only `current` holds is removed, and one
+ * whose filled cells differ is patched. A row without a key is in neither count.
+ */
+export function tableRowChanges(
+  current: readonly TableRowCells[],
+  next: readonly TableRowCells[],
+  rowKey: string
+): TableRowChanges {
+  const byKey = (data: readonly TableRowCells[]) =>
+    new Map(sortedRows(data, rowKey).map((row) => [rowKeyText(row[rowKey]), fingerprintOf(row)]))
+  const before = byKey(current)
+  const after = byKey(next)
+  const changes: TableRowChanges = { added: 0, patched: 0, removed: 0 }
+  for (const [key, row] of after) {
+    const was = before.get(key)
+    if (was === undefined) changes.added++
+    else if (was !== row) changes.patched++
+  }
+  for (const key of before.keys()) if (!after.has(key)) changes.removed++
+  return changes
+}

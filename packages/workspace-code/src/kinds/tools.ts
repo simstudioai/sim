@@ -300,6 +300,7 @@ export const toolCodec: KindCodec<ToolDecl> = {
       extension: CODE_EXTENSION,
       holds: 'its code',
     }),
+  declarationPath: toolDeclarationPath,
   parse: (key, text) => parseTool(key, text),
   print(key, decl) {
     const code = decl.code

@@ -4,6 +4,7 @@ import type {
   CanonicalWorkflow,
   CanonicalWorkflowMeta,
   ChildResultFields,
+  EnvReference,
   LockIdentity,
   ResourceKeyResolver,
   ResourceKind,
@@ -77,7 +78,7 @@ export interface SourceEvaluationInput {
  */
 export interface SourceReference extends ResourceKeyRef {
   member?: string
-  /** Where the entry file writes the reference, for an MCP tool: the agent's `tools`. */
+  /** Where the source writes the reference: the block param that holds it, else the block. */
   span?: SourceSpan
 }
 
@@ -138,8 +139,8 @@ export interface SourcePlan {
   resources: ResourceKeyResolver
   /** Every resource the submitted source names by key, as the compiler read it. */
   references: SourceReference[]
-  /** Every env name the submitted source reads, as the compiler read it. */
-  envReferences: string[]
+  /** Every env name the submitted source reads, and where, as the compiler read it. */
+  envReferences: EnvReference[]
   /** The child result fields the compile typed with, which every print of the plan types with. */
   childResults?: ReadonlyMap<string, ChildResultFields>
 }

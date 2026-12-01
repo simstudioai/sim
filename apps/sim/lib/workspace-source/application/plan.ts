@@ -169,7 +169,9 @@ function resolveRefsById(changes: PlannedChange[]): void {
     change.refs = change.refs.flatMap((ref) => {
       if (ref.id === undefined) return [ref]
       const key = byId.get(`${ref.kind}:${ref.id}`)
-      return key === undefined ? [] : [{ kind: ref.kind, key }]
+      return key === undefined
+        ? []
+        : [{ kind: ref.kind, key, ...(ref.span ? { span: ref.span } : {}) }]
     })
   }
 }
@@ -485,7 +487,7 @@ function holdUnavailable(changes: PlannedChange[]): void {
     for (const ref of change.refs ?? []) {
       const reference = unavailable.get(resourceAddress(ref.kind, ref.key))
       if (!reference) continue
-      change.diagnostics.push(refUnavailableFinding(change, reference))
+      change.diagnostics.push(refUnavailableFinding(change, reference, ref.span))
       change.held = true
       const placeholder = ref.kind === 'credential' ? placeholders.get(ref.key) : undefined
       if (placeholder !== undefined) {

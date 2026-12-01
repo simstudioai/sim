@@ -56,7 +56,7 @@ export const WORKSPACE_KIND_SPECS: { readonly [K in WorkspaceKind]: WorkspaceKin
     resourceKind: null,
     typeChecked: [KIND_DIRS.secret],
     manifestKey: 'secretDeclarations',
-    guide: `\`${KIND_DIRS.secret}\`: \`export default defineSecrets({ NAME: { description? } })\`, the workspace secrets workflows read, by name and description only (never a value: set one with \`sim secrets set NAME --scope workspace\`). A workflow: \`env.NAME\`; one using a declared secret the workspace has no value for is held back, and the rest apply.`,
+    guide: `\`${KIND_DIRS.secret}\`: \`export default defineSecrets({ NAME: { description? } })\`, the workspace secrets workflows read, by name and description only (never a value: set one with \`sim secrets set NAME --scope workspace\`). A workflow: \`env.NAME\`; one using a declared secret the workspace has no value for is held back, and the rest apply. A get prints only the secrets the workspace has a value for, so a declared secret without one stays only in your directory.`,
   },
   credential: {
     noun: 'credential',

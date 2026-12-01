@@ -6,7 +6,7 @@
  * source.
  */
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
-import { type SkillDecl, skillCodec, skillPath } from '@sim/workspace-code/kinds/skills'
+import { type SkillDecl, skillCodec } from '@sim/workspace-code/kinds/skills'
 import {
   createSkillUseCase,
   deleteSkillUseCase,
@@ -62,9 +62,7 @@ const FIELDS: ReadonlyArray<keyof SkillDecl> = ['name', 'description', 'content'
 function checkFields(change: SkillChange, decl: SkillDecl): void {
   const written = writtenFields(change)
   const finding = (code: 'E_DECL_SHAPE' | 'E_NAME_TAKEN', message: string) =>
-    change.diagnostics.push(
-      kindFinding('skill', change.key, code, message, { file: skillPath(change.key) })
-    )
+    change.diagnostics.push(kindFinding('skill', change.key, code, message))
   for (const field of FIELDS) {
     if (!written.includes(field)) continue
     const problem = skillFieldProblem({ [field]: decl[field] })
@@ -92,7 +90,7 @@ export const skillAdapter: KindAdapter<'skill', SkillDecl> = {
     const claimed = new Map<string, string>()
     const changes: SkillChange[] = []
     for (const [key, decl] of desired) {
-      const change = planNamed(skills, key, decl, stored, desired, ctx, skillPath(key), claimed)
+      const change = planNamed(skills, key, decl, stored, desired, ctx, claimed)
       checkFields(change, decl)
       changes.push(change)
     }

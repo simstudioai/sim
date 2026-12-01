@@ -1341,6 +1341,10 @@ describe('knowledge bases as workspace source', () => {
       const missing = await refusal(apply(workspaceId, inFolder, { carry: 'none' }))
 
       expect(codes(missing.diagnostics)).toEqual(['E_KB_FOLDER'])
+      expect(missing.diagnostics[0]).toMatchObject({
+        file: POLICIES_FILE,
+        hint: expect.stringContaining('`sim knowledge folders create "support"`'),
+      })
       expect(await knowledgeBases(workspaceId)).toEqual([])
 
       await createKnowledgeFolder.execute({

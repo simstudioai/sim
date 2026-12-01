@@ -29,7 +29,7 @@ import {
   stableStringify,
   type WorkflowLockV1,
 } from '@sim/workflow-code'
-import { SOURCE_BASE_FILE, SOURCE_ENTRY_FILE, SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'
+import { SOURCE_BASE_FILE, SOURCE_LOCK_FILE } from '@sim/workflow-code/limits'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import {
   type BaseResource,
@@ -207,7 +207,7 @@ type WorkflowChange = PlannedChange<'workflow'>
  * for a kind whose source key is its resource key, once per member it names (an MCP server's
  * tools); by the id `planned` resolves for one keyed otherwise (a workspace file, whose source
  * key is its path), which the plan matches to that kind's change; and each secret it reads by name
- * (`env.NAME`).
+ * (`env.NAME`), where it first reads it.
  */
 function sourceRefs(summary: SourcePlanSummary): NonNullable<WorkflowChange['refs']> {
   const refs = new Map<string, NonNullable<WorkflowChange['refs']>[number]>()
@@ -225,10 +225,12 @@ function sourceRefs(summary: SourcePlanSummary): NonNullable<WorkflowChange['ref
       continue
     }
     const id = summary.resolveId(kind, key)
-    if (id) refs.set(JSON.stringify([kind, key, null]), { kind, key, id })
+    if (id) {
+      refs.set(JSON.stringify([kind, key, null]), { kind, key, id, ...(span ? { span } : {}) })
+    }
   }
-  for (const name of summary.envReferences) {
-    refs.set(JSON.stringify(['secret', name, null]), { kind: 'secret', key: name })
+  for (const { name, span } of summary.envReferences) {
+    refs.set(JSON.stringify(['secret', name, null]), { kind: 'secret', key: name, span })
   }
   return [...refs.values()]
 }
@@ -679,8 +681,7 @@ function refuseRenamesOntoOneName(
     const change = planned.get(step.change.key)
     if (name === undefined || !change) continue
     const folderId = folders.get(step.update.workflowId) ?? null
-    const file = `${workflowFolder(change.key)}/${SOURCE_ENTRY_FILE}`
-    refuseDeclaredTwice(names, change, folderName(folderId, name), name, file)
+    refuseDeclaredTwice(names, change, folderName(folderId, name), name)
   }
 }
 
@@ -821,13 +822,11 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
       const evaluated = evaluatedCreates.get(step.change.key)
       if (!evaluated) continue
       if (evaluated.name !== undefined) {
-        const file = `${workflowFolder(evaluated.change.key)}/${SOURCE_ENTRY_FILE}`
         refuseDeclaredTwice(
           names,
           evaluated.change,
           folderName(null, evaluated.name),
-          evaluated.name,
-          file
+          evaluated.name
         )
       }
       planned.set(step.change.key, evaluated.change)

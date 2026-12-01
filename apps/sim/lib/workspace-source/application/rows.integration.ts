@@ -268,7 +268,7 @@ describe('table rows as workspace source', () => {
       expect(planned.diagnostics.filter((finding) => finding.severity === 'error')).toEqual([])
       const result = await apply(workspaceId, edited, { base: read.base })
       expect(result.applied).toMatchObject([
-        { kind: 'table', key: 'plans', action: 'update', fields: ['rows (3)'] },
+        { kind: 'table', key: 'plans', action: 'update', fields: ['rows (+1 ~1 -0)'] },
       ])
       expect(await storedRows(workspaceId)).toEqual([
         { code: 'duo', seats: 2 },
@@ -476,6 +476,42 @@ export default defineTable({
 
       expect(resent.applied).toEqual([])
       expect(await version(workspaceId)).toBe(versionBefore)
+    }
+  )
+
+  check(
+    'managed rows that spell a timestamp as JavaScript prints it plan as no change once stored',
+    async () => {
+      const workspaceId = await newWorkspace()
+      const timed = `// @sim-sdk 1
+import { column, defineTable } from '@sim/workflow-sdk/workspace'
+
+export default defineTable({
+  name: 'timed',
+  columns: {
+    sku: column.string({ required: true, unique: true }),
+    shipped: column.date(),
+    expires: column.ttl(),
+  },
+  rows: { mode: 'managed', key: 'sku' },
+})
+`
+      const directory = {
+        'tables/timed.ts': timed,
+        'tables/timed.rows.jsonl': `${JSON.stringify({
+          sku: 'A-1',
+          shipped: new Date('2026-11-30T04:32:05Z').toISOString(),
+          expires: new Date('2099-01-01T00:00:00Z').toISOString(),
+        })}\n`,
+      }
+      const created = await apply(workspaceId, directory)
+      expect(created.failed).toBeUndefined()
+      const read = await runner.get(workspaceId)
+      expect(read.files['tables/timed.rows.jsonl']).not.toContain('.000Z')
+
+      const resent = await apply(workspaceId, directory, { base: read.base, dryRun: true })
+
+      expect(resent.plan.filter((change) => change.action !== 'noop')).toEqual([])
     }
   )
 

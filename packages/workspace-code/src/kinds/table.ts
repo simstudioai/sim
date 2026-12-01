@@ -54,7 +54,6 @@ import { groupByFile } from './group'
 import {
   parseTableRows,
   printTableRows,
-  rowKeyText,
   TABLE_ROWS_EXTENSION,
   TABLE_ROWS_MODES,
   type TableRowCells,
@@ -205,17 +204,17 @@ export function refusedTableRows(
 }
 
 /**
- * The text a declared managed row of `decl` is matched by ({@link rowKeyText}): its key cell
- * coerced to the key column's type first, as a keyed write stores it, so `"007"` in a number key
- * column matches the stored `7`. A value the column cannot hold is matched as written.
+ * `rows` as a write stores them: each cell coerced to its column's type, so `"007"` in a number
+ * column is `7` and a timestamp takes the spelling its column stores. A value the column cannot
+ * hold is kept as written, for {@link refusedTableRows} to refuse.
  */
-export function declaredRowKeyText(decl: TableDecl, row: TableRowCells): string | undefined {
-  const key = decl.rows?.key
-  const column = key !== undefined ? decl.columns[key] : undefined
-  if (key === undefined || !column || !Object.hasOwn(row, key)) return undefined
-  const cell: CellRow = { [key]: row[key] }
-  coerceRowCells(cell, [cellColumn(key, column)], () => 'reject')
-  return rowKeyText(cell[key])
+export function coercedTableRows(decl: TableDecl, rows: readonly TableRowCells[]): TableRowCells[] {
+  const columns = Object.entries(decl.columns).map(([key, column]) => cellColumn(key, column))
+  return rows.map((row) => {
+    const cells = { ...row }
+    coerceRowCells(cells, columns, () => 'reject')
+    return cells
+  })
 }
 
 /** Reads one owned option of a column into `column`, reporting a value the server would refuse. */
@@ -561,6 +560,7 @@ export const tableLayout: KindLayout = {
       extension: TABLE_ROWS_EXTENSION,
       holds: 'its rows',
     }),
+  declarationPath: tablePath,
   budgetOf: (path) => (path.endsWith(TABLE_ROWS_EXTENSION) ? 'rows' : 'declaration'),
 }
 

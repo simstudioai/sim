@@ -24,20 +24,8 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { didYouMean, type SourceSpan } from '@sim/workflow-code'
-import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
-import {
-  type BaseResource,
-  type FlatDiagnostic,
-  fingerprintOf,
-  resourceAddress,
-} from '@sim/workspace-code'
-import {
-  MCP_DEFAULTS,
-  type McpServerDecl,
-  mcpCodec,
-  mcpDeclarationPath,
-} from '@sim/workspace-code/kinds/mcp'
-import { workflowFolder } from '@sim/workspace-code/kinds/workflow'
+import { type BaseResource, fingerprintOf, resourceAddress } from '@sim/workspace-code'
+import { MCP_DEFAULTS, type McpServerDecl, mcpCodec } from '@sim/workspace-code/kinds/mcp'
 import type { CursorKey } from '@/lib/api/list-query'
 import { authorizeWorkspaceOperation, ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -56,9 +44,9 @@ import type { McpServerRow } from '@/lib/mcp/queries'
 import { generateMcpServerId } from '@/lib/mcp/utils'
 import { admitOnce } from '@/lib/workspace-source/application/context'
 import {
-  finding,
   kindFinding,
   planUndeclared,
+  referenceSite,
   serverGoneFinding,
   where,
 } from '@/lib/workspace-source/application/findings'
@@ -137,12 +125,9 @@ async function planServer(
   ctx: PlanContext,
   claimed: Map<string, string>
 ): Promise<McpChange> {
-  const file = mcpDeclarationPath(key)
   const change: McpChange = { kind: 'mcp-server', key, action: 'noop', diagnostics: [] }
   const finding = (code: Parameters<typeof kindFinding>[2], message: string, hint?: string) =>
-    change.diagnostics.push(
-      kindFinding('mcp-server', key, code, message, { file, ...(hint ? { hint } : {}) })
-    )
+    change.diagnostics.push(kindFinding('mcp-server', key, code, message, { hint }))
   const id = serverIdOf(ctx, declared.url)
   const first = claimed.get(id)
   if (first !== undefined) {
@@ -294,7 +279,6 @@ async function planReplace(
       ...(replacement ? { replacement: replacement.id } : {}),
     },
   }
-  const file = mcpDeclarationPath(change.key)
   replaced.diagnostics.push(
     kindFinding(
       'mcp-server',
@@ -303,7 +287,7 @@ async function planReplace(
       replacement
         ? `The URL of ${where('mcp-server', change.key)} changed, and an earlier apply already created the server at ${change.decl?.url}: it takes the key and "${record.name}" is deleted.`
         : `The URL of ${where('mcp-server', change.key)} changed, which replaces the server: it is created at ${change.decl?.url} and "${record.name}" is deleted.`,
-      { file, hint: 'Its id derives from its URL; the key moves to the new server.' }
+      { hint: 'Its id derives from its URL; the key moves to the new server.' }
     )
   )
   if (using === null) {
@@ -315,7 +299,7 @@ async function planReplace(
         change.key,
         'E_APPLY_DELETE_NOT_ALLOWED',
         `Replacing "${record.name}" breaks ${users.length} stored workflow(s) that call it by id until they are applied again; it needs --allow-delete.`,
-        { file, hint: 'Pass --allow-delete, or keep the URL.' }
+        { hint: 'Pass --allow-delete, or keep the URL.' }
       )
     )
   }
@@ -473,25 +457,6 @@ function toolUsers(
     }
   }
   return byServer
-}
-
-/**
- * Where a finding about the tools a change calls points: its workflow file, at the line that
- * writes the tool when the workflow's compile located it.
- */
-function fileOf(change: PlannedChange, span?: SourceSpan): Partial<FlatDiagnostic> {
-  if (change.kind !== 'workflow') return {}
-  return {
-    file: `${workflowFolder(change.key)}/${SOURCE_ENTRY_FILE}`,
-    ...(span
-      ? {
-          line: span.line,
-          column: span.column,
-          endLine: span.endLine,
-          endColumn: span.endColumn,
-        }
-      : {}),
-  }
 }
 
 export const mcpAdapter: KindAdapter<'mcp-server', McpServerRow> = {
@@ -665,10 +630,7 @@ export const mcpAdapter: KindAdapter<'mcp-server', McpServerRow> = {
               change.key,
               'W_MCP_TOOLS_UNCHECKED',
               `The tools ${where(change.kind, change.key)} calls on MCP server "${key}" are not checked: ${listed.reason}.`,
-              {
-                hint: 'A tool the server does not list fails when the agent calls it.',
-                ...fileOf(change),
-              }
+              { hint: 'A tool the server does not list fails when the agent calls it.' }
             )
           )
         }
@@ -680,14 +642,14 @@ export const mcpAdapter: KindAdapter<'mcp-server', McpServerRow> = {
           if (names.has(tool)) continue
           const suggestion = didYouMean(tool, names, (name) => `"${name}"`)
           change.diagnostics.push(
-            finding(
+            kindFinding(
+              change.kind,
+              change.key,
               'E_MCP_TOOL_UNKNOWN',
               `${where(change.kind, change.key)} calls tool "${tool}" on MCP server "${key}", which does not list it.${suggestion ? ` ${suggestion}` : ''}`,
               {
                 hint: `The server lists: ${[...names].slice(0, 20).join(', ') || 'no tools'}.`,
-                ...fileOf(change, span),
-                kind: change.kind,
-                key: change.key,
+                ...referenceSite(change, span),
               }
             )
           )

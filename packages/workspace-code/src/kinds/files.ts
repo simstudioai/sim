@@ -252,6 +252,7 @@ export function fileFingerprint(sha256: string): ResourceFingerprint {
 export const fileCodec: KindCodec<FileDecl> = {
   isBlob: () => true,
   group: groupFiles,
+  declarationPath: fileBlobPath,
   parse: parseFile,
   print: (key, decl) => ({
     text: {},

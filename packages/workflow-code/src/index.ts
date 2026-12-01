@@ -55,6 +55,7 @@ export {
   type CompileInput,
   type CompileResult,
   compileWorkflow,
+  type EnvReference,
   type StoredEdgeRef,
   type UntypedJsonField,
 } from './compile'

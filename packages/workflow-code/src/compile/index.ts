@@ -164,10 +164,10 @@ export interface CompileResult {
   /** The header's major, or `null` when the header is missing. */
   sdkMajor: number | null
   /**
-   * Every env name the source reads (`env.NAME`, and `$env.NAME` in code files), sorted: what a
-   * workspace apply checks against the secrets its directory declares.
+   * Every env name the source reads (`env.NAME`, and `$env.NAME` in code files), sorted by name:
+   * what a workspace apply checks against the secrets its directory declares.
    */
-  envReferences: string[]
+  envReferences: EnvReference[]
   /**
    * Every edge the wiring denotes that passed validation, by block key, whether or not the
    * compile failed elsewhere: what an offline check records of a get's printed source as
@@ -184,6 +184,12 @@ export interface CompileResult {
    * an offline check records of a get's printed source as `CompileInput.storedUnreadUntypedFields`.
    */
   untypedJsonFields: UntypedJsonField[]
+}
+
+/** An env name the source reads, and where it is first read. */
+export interface EnvReference {
+  name: string
+  span: SourceSpan
 }
 
 /** A JSON field holding bare references nothing types: the text it stores and those references. */
@@ -694,7 +700,7 @@ function compileEntry(
     ),
     envNames: input.envNames,
     envDeclaredIn: input.envDeclaredIn,
-    envReferences: new Set(),
+    envReferences: new Map(),
     jsonFields: [],
     dynamicOutputRefs: [],
     unresolvedTags: [],
@@ -942,7 +948,9 @@ function compileEntry(
     metaSpans: ctx.metaSpans,
     hints,
     sdkMajor: parsed.sdkMajor,
-    envReferences: [...ctx.envReferences].sort(compareStrings),
+    envReferences: [...ctx.envReferences]
+      .map(([name, span]) => ({ name, span }))
+      .sort((a, b) => compareStrings(a.name, b.name)),
     edges: sortedEdges.map((edge) => ({ from: edge.from, port: portKey(edge.port), to: edge.to })),
     edgeSpans: written.map(({ node }) => reporter.span(rangeOf(ctx, node))),
     untypedJsonFields,

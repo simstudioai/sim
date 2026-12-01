@@ -715,7 +715,36 @@ describe('workspace source apply', () => {
       const taken = await refusal(
         apply(workspaceId, { 'tables/other.ts': LEADS }, { kinds: ['table'], only: ['table'] })
       )
-      expect(codes(taken.diagnostics)).toContain('E_NAME_TAKEN')
+      expect(taken.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'E_NAME_TAKEN',
+          file: 'tables/other.ts',
+          message:
+            'tables/other declares the table name "leads", which belongs to the table under key "leads".',
+        })
+      )
+    }
+  )
+
+  check(
+    'a missing nested table folder hints one create per missing level, parent first',
+    async () => {
+      const workspaceId = await newWorkspace()
+      const nested = LEADS.replace("name: 'leads',", "name: 'leads',\n  folder: '/qa/sub',")
+
+      const refused = await refusal(
+        apply(workspaceId, { 'tables/leads.ts': nested }, { kinds: ['table'], only: ['table'] })
+      )
+
+      expect(refused.diagnostics).toEqual([
+        expect.objectContaining({
+          code: 'E_TABLE_FOLDER',
+          file: 'tables/leads.ts',
+          hint: expect.stringContaining(
+            'Create it first (`sim tables folders create "qa"`, then `sim tables folders create "qa/sub"`)'
+          ),
+        }),
+      ])
     }
   )
 
@@ -754,7 +783,13 @@ describe('workspace source apply', () => {
       )
 
       expect(codes(refused.diagnostics)).toEqual(['E_PLAN_REF_DELETED'])
-      expect(refused.diagnostics[0]).toMatchObject({ kind: 'workflow', key: 'ingest' })
+      const source = files['workflows/ingest/workflow.ts'].split('\n')
+      expect(refused.diagnostics[0]).toMatchObject({
+        kind: 'workflow',
+        key: 'ingest',
+        file: 'workflows/ingest/workflow.ts',
+        line: source.findIndex((line) => line.includes("'Save Lead'")) + 1,
+      })
       expect(await tables(workspaceId)).toHaveLength(1)
     }
   )

@@ -77,6 +77,12 @@ export type SourceTarget =
 export interface SourceLoads {
   catalogGate?: Promise<CatalogGate>
   envNames?: Promise<string[]>
+  /**
+   * The env names the workspace directory's `secrets.ts` declares, which a plan reads as known, as
+   * the offline check does: a workflow that reads one the workspace holds no value for is held
+   * back (`E_SECRET_MISSING`, at the read) rather than warned about (`W_ENV_UNKNOWN`).
+   */
+  declaredEnvNames?: readonly string[]
   /** The child workflows read to type their callers' results (`loadChildResults`). */
   childResults?: ChildResultsMemo
   /** The workflow folders the workspace source apply writes, which its callers are typed by. */
@@ -174,7 +180,7 @@ export async function loadSourceTarget(
         storedCanonical.canonical,
         storedCanonical.resources
       ),
-      envNames,
+      envNames: [...envNames, ...(loads.declaredEnvNames ?? [])],
       scope,
     }
   })

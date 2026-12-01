@@ -156,7 +156,7 @@ interface ChangeFields {
     key: string
     /** The part of the resource the reference names: an MCP server's tool. */
     member?: string
-    /** Where the declaration's entry file writes the reference, when the pipeline located it. */
+    /** Where the declaration writes the reference, relative to its folder, when located. */
     span?: SourceSpan
     /**
      * The resource's id, for a kind keyed otherwise than a workflow names it (a workspace file,

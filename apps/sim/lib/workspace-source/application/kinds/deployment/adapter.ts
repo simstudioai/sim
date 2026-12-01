@@ -226,10 +226,7 @@ function deploymentFinding(
   message: string,
   hint?: string
 ) {
-  return kindFinding('deployment', key, code, message, {
-    file: deploymentDeclarationPath(key),
-    ...(hint ? { hint } : {}),
-  })
+  return kindFinding('deployment', key, code, message, { hint })
 }
 
 /** The live workflow bound to `key`, by id, or `undefined`. */

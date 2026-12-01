@@ -46,7 +46,7 @@ const CONTENT_FIELD = 'content' satisfies keyof SkillDecl
 type Frontmatter = Omit<SkillDecl, typeof CONTENT_FIELD>
 
 /** `skills/<key>.md`. */
-export function skillPath(key: string): string {
+function skillPath(key: string): string {
   return `${KIND_DIRS.skill}/${key}${EXTENSION}`
 }
 
@@ -231,6 +231,7 @@ function readQuoted(raw: string): string | null {
 /** Reads and prints `skills/<key>.md`. */
 export const skillCodec: KindCodec<SkillDecl> = {
   group: (paths) => groupByFile(KIND_DIRS.skill, EXTENSION, paths),
+  declarationPath: skillPath,
   parse: (key, text) => parseSkill(key, text),
   print: (key, decl) => ({
     text: {

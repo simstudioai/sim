@@ -239,7 +239,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | Code | Meaning |
 | --- | --- |
 | `E_SECRET_NAME` | A declared name outside the secret name format. |
-| `E_SECRET_MISSING` | A workflow uses a declared secret the workspace holds no value for: it is held back. |
+| `E_SECRET_MISSING` | A workflow reads a declared secret the workspace holds no value for: it is held back. The finding points at the first line that reads it, and replaces `W_ENV_UNKNOWN` for that name. |
 | `W_SECRET_MISSING` | A declared secret the workspace holds no value for. |
 
 #### Credentials (`credentials.ts`)
@@ -260,7 +260,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `E_TABLE_TOO_MANY_COLUMNS` | More columns than a table may hold: a size limit, classed like `E_LIMIT_EXCEEDED`. |
 | `E_TABLE_OPTIONS` | A select column without options, an option declared twice, or options on another type. |
 | `E_TABLE_TYPE_CONVERSION` | A type change the stored cells cannot convert to. |
-| `E_TABLE_FOLDER` | A table folder that does not exist in the workspace. |
+| `E_TABLE_FOLDER` | A table folder that does not exist in the workspace. The hint creates each missing folder, parent first. |
 | `E_TABLE_ROWS` | The declaration's `rows` or its `tables/<key>.rows.jsonl`: a bad mode or key column, a line that is not a row of declared columns, a managed row without its key or repeating one. |
 | `I_TABLE_SEED_SKIPPED` | Seed rows declared for a table that already holds rows: only a new or empty table is seeded. |
 | `I_TABLE_ROWS_UNKEYED` | Managed rows whose key cell is empty (a row the table's "add row" made and nobody keyed): no file line can name them, so a get leaves them out and an apply keeps them as they are. |
@@ -311,7 +311,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `E_KB_DOC_NAME` | A document file name or type the knowledge base cannot hold. |
 | `E_KB_DOC_EMPTY` | An empty document, which a knowledge base cannot index. |
 | `E_KB_CHUNKING` | Chunking settings outside what a knowledge base accepts. |
-| `E_KB_FOLDER` | A knowledge base folder that does not exist in the workspace. |
+| `E_KB_FOLDER` | A knowledge base folder that does not exist in the workspace. The hint creates each missing folder, parent first. |
 | `W_KB_DOC_UNCHECKED` | A stored document whose bytes this request had no budget left to download and compare. |
 | `W_KB_DOC_FAILED` | Documents whose indexing failed: search does not find them until they are indexed again. |
 | `I_KB_REEMBED` | How many documents the apply indexes (embeds) after it writes them. |
@@ -346,7 +346,7 @@ Workspace source reports every workflow code above for the files of `workflows/<
 | `E_APPLY_REFUSED` | A change a child operation refused, with its message. |
 | `E_APPLY_FAILED` | A write failed for a reason that is not the source's (logged on the server). |
 | `E_PLAN_TOO_LARGE` | The apply would make more changes or touch more workflows than one request may. |
-| `E_PLAN_REF_DELETED` | A declared resource references one this apply deletes. |
+| `E_PLAN_REF_DELETED` | A declared resource references one this apply deletes. For an edited workflow, the finding points at the line that uses it. |
 | `E_PLAN_REF_HELD` | A declared resource references one this apply holds back, so it is held back too. |
 | `W_RESOURCE_IN_USE` | A resource this apply deletes is still used by stored workflows. |
 | `W_TABLE_COLUMN_RENAMED_IN_USE` | A table column this apply renames is still written, filtered or sorted by its old name in a stored workflow's Table block, which the run then drops. |

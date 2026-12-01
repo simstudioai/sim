@@ -86,7 +86,7 @@ function withPendingResources(
 
 /**
  * Every `(kind, key)` resource reference in a compiled model, for ident lookup, and the tool each
- * MCP agent tool (`mcp(key).tool(name)`) names on its server.
+ * MCP agent tool (`mcp(key).tool(name)`) names on its server, each at `span`.
  */
 function collectResourceKeys(
   value: unknown,
@@ -105,7 +105,7 @@ function collectResourceKeys(
     isResourceKind(record.kind) &&
     typeof record.key === 'string'
   ) {
-    refs.push({ kind: record.kind, key: record.key })
+    refs.push({ kind: record.kind, key: record.key, ...(span ? { span } : {}) })
   }
   const tool = mcpToolReference(record)
   if (tool) refs.push(span ? { ...tool, span } : tool)
@@ -183,10 +183,13 @@ export async function resolveSubmission(
 
   const compiledKeys: SourceReference[] = []
   for (const [key, block] of Object.entries(compiledWorkflow.blocks)) {
-    const span =
-      compiled.spans[encodeAnchor({ kind: 'param', block: key, param: 'tools' })] ??
-      compiled.spans[encodeAnchor({ kind: 'block', block: key })]
-    collectResourceKeys(block, compiledKeys, span)
+    const blockSpan = compiled.spans[encodeAnchor({ kind: 'block', block: key })]
+    const { params, ...rest } = block
+    for (const [param, value] of Object.entries(params)) {
+      const span = compiled.spans[encodeAnchor({ kind: 'param', block: key, param })] ?? blockSpan
+      collectResourceKeys(value, compiledKeys, span)
+    }
+    collectResourceKeys(rest, compiledKeys, blockSpan)
   }
   const storedResources = resources
   let filesWithheld: Promise<boolean> | undefined
