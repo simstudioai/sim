@@ -2,6 +2,7 @@ import { posix } from 'node:path'
 import type { Command } from 'commander'
 import { profileFrom, setWorkingDirectoryWorkspace } from '../../context'
 import { embedStore } from '../../embed-context'
+import { SimApiError } from '../../http/client'
 import { heldAction } from '../../runtime/build'
 import { callsOperations } from '../../runtime/called-operations'
 import { absoluteDirOption, directoryWorkspace, enclosingWorkspace } from './source-dir'
@@ -38,6 +39,9 @@ async function actInDirectory(command: Command): Promise<string> {
   const given = String(command.getOptionValue(DIR_FLAG))
   const embedded = embedStore.getStore()
   const top = embedded ? (embedded.workingDirectory ?? '/') : undefined
+  if (top !== undefined && !posix.isAbsolute(top)) {
+    throw new SimApiError('The caller working directory must be absolute.', 0)
+  }
   const dir = top === undefined ? given : posix.resolve(top, given)
   const named = await enclosingWorkspace(dir, top)
   setWorkingDirectoryWorkspace(command, named)

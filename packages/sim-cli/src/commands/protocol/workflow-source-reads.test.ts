@@ -8,10 +8,14 @@ const WORKFLOW_ID = 'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f'
 const HOME = '/home/user'
 
 /**
- * Runs `argv` embedded with the caller's machine at `HOME` holding `files`, recording every path
+ * Runs `argv` embedded with the caller's machine at `workingDirectory` holding `files`, recording every path
  * the CLI asks that machine for and every URL it calls.
  */
-async function embedded(argv: string[], files: Record<string, unknown> = {}) {
+async function embedded(
+  argv: string[],
+  files: Record<string, unknown> = {},
+  workingDirectory = HOME
+) {
   const reads: string[] = []
   const urls: URL[] = []
   const result = await runEmbeddedCli(
@@ -26,7 +30,7 @@ async function embedded(argv: string[], files: Record<string, unknown> = {}) {
       },
     },
     {
-      workingDirectory: HOME,
+      workingDirectory,
       readFile: async (path) => {
         reads.push(path)
         if (path in files) return JSON.stringify(files[path])
@@ -85,5 +89,52 @@ describe('embedded workflows source resources|catalog --dir', () => {
     expect(result.exitCode).toBe(0)
     expect(reads.length).toBeGreaterThan(0)
     for (const path of reads) expect(path.startsWith('/srv/wf/')).toBe(true)
+  })
+
+  it('never reads the workspace above an outside workflows/<key> --dir', async () => {
+    const { result, reads } = await embedded(
+      ['workflows', 'source', 'resources', '--dir', '/srv/workflows/key'],
+      { '/srv/.sim/base.json': { workspaceId: OTHER_WORKSPACE_ID } }
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(reads.length).toBeGreaterThan(0)
+    for (const path of reads) expect(path.startsWith('/srv/workflows/key/')).toBe(true)
+  })
+
+  it('never reads the workspace above a working directory that is its workflows/<key> folder', async () => {
+    const workingDirectory = `${HOME}/workflows/key`
+    const { result, reads } = await embedded(
+      ['workflows', 'source', 'resources'],
+      { [`${HOME}/.sim/base.json`]: { workspaceId: OTHER_WORKSPACE_ID } },
+      workingDirectory
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(reads.length).toBeGreaterThan(0)
+    for (const path of reads) expect(path.startsWith(`${workingDirectory}/`)).toBe(true)
+  })
+
+  it('reads the workspace of a workflows/<key> --dir inside the working directory', async () => {
+    const { result, reads } = await embedded(
+      ['workflows', 'source', 'resources', '--dir', 'workflows/key'],
+      { [`${HOME}/.sim/base.json`]: { workspaceId: OTHER_WORKSPACE_ID } }
+    )
+
+    expect(reads).toContain(`${HOME}/.sim/base.json`)
+    expect(result.stderr).toContain('SOURCE_OTHER_WORKSPACE')
+  })
+
+  it('refuses a relative caller working directory before reading anything', async () => {
+    const { result, reads, urls } = await embedded(
+      ['workflows', 'source', 'resources', '--dir', 'wf'],
+      {},
+      'home/user'
+    )
+
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr).toContain('The caller working directory must be absolute.')
+    expect(reads).toEqual([])
+    expect(urls).toEqual([])
   })
 })
