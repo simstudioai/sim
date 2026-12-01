@@ -99,6 +99,8 @@ const siteServer = createServer((request, response) => {
         'text/html',
         page('Hidden', '<p>Draft</p>', '<meta name="robots" content="noindex">')
       )
+    case '/dense':
+      return send(200, 'text/html', page('Dense', `<p>${'<'.repeat(1_000_001)}</p>`))
     case '/huge':
       return send(200, 'text/html', page('Huge', `<p>${'x'.repeat(3 * 1024 * 1024)}</p>`))
     case '/renamed':
@@ -243,6 +245,16 @@ describe('website connector over real HTTP', () => {
     await expect(
       websiteConnector.getDocument(`X-Api-Key: ${KEY}`, config(), `${site}/renamed`, {})
     ).rejects.toThrow('outside the configured scope')
+  })
+
+  it('withdraws a page with more markup than the parser accepts instead of failing its read', async () => {
+    const document = await websiteConnector.getDocument(
+      `X-Api-Key: ${KEY}`,
+      config(),
+      `${site}/dense`,
+      {}
+    )
+    expect(document).toMatchObject({ skippedReason: expect.stringContaining('too complex') })
   })
 
   it('records a page over the size limit as skipped instead of failing the sync', async () => {

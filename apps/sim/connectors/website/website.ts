@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { isHtmlComplexityError } from '@/lib/file-parsers/html-parser'
 import type { SecureFetchRetryOptions } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
@@ -208,7 +209,15 @@ export const websiteConnector: ConnectorConfig = {
     if (!resource) return withdrawn(page, 'The page no longer exists on the site')
     if (!/html/i.test(resource.contentType))
       return withdrawn(page, 'The URL serves a file, not an HTML page')
-    const { title, text, noindex } = extractPageText(resource.body.toString('utf8'))
+    let extracted: ReturnType<typeof extractPageText>
+    try {
+      extracted = extractPageText(resource.body.toString('utf8'))
+    } catch (error) {
+      // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
+      if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
+      return withdrawn(page, 'The page is too complex to read')
+    }
+    const { title, text, noindex } = extracted
     if (noindex) return withdrawn(page, 'The page asks not to be indexed')
     if (!text.trim()) return withdrawn(page, 'The page has no text content')
     const stub = pageToStub(page)
