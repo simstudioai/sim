@@ -68,8 +68,6 @@ interface SdkTypesOptions {
   blockTypes?: ReadonlySet<string>
 }
 
-export type GenerateSdkTypesFn = (catalog: BlockCatalog, options?: SdkTypesOptions) => SdkTypeFile[]
-
 /** Names `core.d.ts` exports that generated files may reference; imported only when used. */
 const CORE_TYPE_NAMES = [
   'AnyRef',
@@ -798,7 +796,10 @@ function generateSdkIndex(
  * Generates the declaration files and `INDEX.md` for a catalog, sorted by path: every block, or
  * only `options.blockTypes` (a directory's own copy, whose `index.d.ts` imports just those).
  */
-export const generateSdkTypes: GenerateSdkTypesFn = (catalog, options = {}) => {
+export function generateSdkTypes(
+  catalog: BlockCatalog,
+  options: SdkTypesOptions = {}
+): SdkTypeFile[] {
   const byType = new Map<string, BuilderEntry[]>()
   for (const entry of builderEntries(catalog)) {
     if (options.blockTypes && !options.blockTypes.has(entry.builder.type)) continue

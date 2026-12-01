@@ -1,14 +1,13 @@
 import {
   type BlockKey,
   type CanonicalWorkflow,
+  type CompileInput,
   type CompileResult,
   compileWorkflow,
   lockIdentRenames,
   setOwn,
   type WorkflowLockV1,
 } from '@sim/workflow-code'
-
-type CompileInput = Parameters<typeof compileWorkflow>[0]
 
 /** `stored` with each renamed block under its new key, its children and edges following it. */
 function rekeyStored(
