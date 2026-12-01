@@ -5142,7 +5142,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         limit: {
           description:
-            'Maximum number of chunks, from 1 to 8 (default 3); the server may return fewer to fit its text budget. Follow next for more context.',
+            'Maximum number of chunks, from 1 to 8 (default 3), for indexed documents; live connected-source documents are one chunk and ignore it. The server may return fewer to fit its text budget. Follow next for more context.',
           type: 'integer',
           minimum: 1,
           maximum: 8,
@@ -8042,7 +8042,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         startDate: {
           description:
-            'Inclusive start of the activity window, an ISO datetime with offset. With endDate, at most 92 days; without either, all time, with recent work weighted higher.',
+            'Inclusive start of the activity window, an ISO datetime with offset. At most 92 days before endDate (now by default); without startDate or endDate, all time, with recent work weighted higher.',
           type: 'string',
           format: 'date-time',
           pattern:
