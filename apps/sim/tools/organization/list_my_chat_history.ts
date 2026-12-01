@@ -73,6 +73,7 @@ export const organizationListMyChatHistoryTool: InternalToolConfig<
   transformResponse: organizationToolOutput,
 
   outputs: {
+    window: { type: 'json', description: 'The window read: startDate and endDate' },
     questions: {
       type: 'array',
       description:

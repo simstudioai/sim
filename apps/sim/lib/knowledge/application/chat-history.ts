@@ -53,6 +53,8 @@ interface ChatHistoryQuestion {
 }
 
 type ChatHistoryPage = {
+  /** The window read, as ISO datetimes: startDate inclusive, endDate exclusive. */
+  window: { startDate: string; endDate: string }
   /** Every question in the window, returned on the first page only. */
   total?: number
   questions: ChatHistoryQuestion[]
@@ -169,6 +171,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     /** A continuation reads the window its cursor fixed, whatever dates come with it. */
     const after = input.cursor ? decodeCursor(input.cursor, sort) : undefined
     const { from, to } = after ?? resolveWindow(input)
+    const window = { startDate: from.toISOString(), endDate: to.toISOString() }
 
     /**
      * The organization's active workspaces the caller can open, as ids in the chat read itself:
@@ -230,7 +233,8 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           sql`${copilotChats.config}->'benchmark' IS NULL`
         )
       )
-    if (!chats.length) return after ? { questions: [] } : { total: 0, questions: [] }
+    if (!chats.length)
+      return after ? { window, questions: [] } : { window, total: 0, questions: [] }
     const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
     /**
@@ -334,6 +338,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     const page = rows.slice(0, topK)
     const last = page[page.length - 1]
     return {
+      window,
       ...(total === undefined ? {} : { total }),
       questions: page.flatMap((row) => {
         const chat = chatById.get(row.chatId)

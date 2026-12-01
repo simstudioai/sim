@@ -529,7 +529,14 @@ describe('authorized live retrieval', () => {
     })
     const result = await searchLiveKnowledge.execute({ principal, input })
     expect(result.results).toEqual([])
-    expect(result.live?.accounts[0]).toMatchObject({ status: 'reconnect', message: 'Revoked' })
+    expect(result.live?.accounts[0]).toMatchObject({
+      status: 'reconnect',
+      message: 'Revoked',
+      connect: {
+        providerId: 'google-drive',
+        url: expect.stringContaining('/workspace/workspace/integrations'),
+      },
+    })
   })
   it('reports undated exclusions only for documents the member may read', async () => {
     mocks.search.mockResolvedValue({
@@ -565,6 +572,45 @@ describe('authorized live retrieval', () => {
     )
     expect(statusOf('mail')?.nextCursor).toBeUndefined()
     expect(statusOf('account')).toMatchObject({ nextCursor: 'next' })
+  })
+  it('keeps every cursor and adds no ranked-below note when the caller ranks each account', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([account, gmail])
+    mocks.search.mockImplementation(async (provider: string) => ({
+      documents: (provider === 'gmail' ? [1, 2] : [1]).map((rank) => ({
+        ...document,
+        id: `${provider}-${rank}`,
+        url: `https://docs.google.com/${provider}-${rank}`,
+      })),
+      nextCursor: 'next',
+    }))
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: { ...input, topK: 2, rankedByAccount: true },
+    })
+    for (const status of result.live?.accounts ?? []) {
+      expect(status).toMatchObject({ status: 'ok', nextCursor: 'next' })
+      expect(status.message).toBeUndefined()
+    }
+  })
+  it('admits one provider search per searched account before searching any', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([account, gmail])
+    const admitted: number[] = []
+    await expect(
+      searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          admitReads: async (accounts: number) => {
+            admitted.push(accounts)
+            throw new Error('over budget')
+          },
+        },
+      })
+    ).rejects.toThrow('over budget')
+    expect(admitted).toEqual([2])
+    expect(mocks.search).not.toHaveBeenCalled()
   })
   it('ranks results across accounts by the query terms they hold, not by account order', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }

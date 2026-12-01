@@ -15,6 +15,8 @@ interface SearchPeopleToolContext {
   principal: Principal
   organizationId: string
   request: NextRequest
+  /** Whether this caller has `search_experts`, which the description points to for topics. */
+  offersExperts: boolean
 }
 
 /**
@@ -24,14 +26,13 @@ interface SearchPeopleToolContext {
  */
 export function registerSearchPeopleTool(
   server: McpServer,
-  { execute, principal, organizationId, request }: SearchPeopleToolContext
+  { execute, principal, organizationId, request, offersExperts }: SearchPeopleToolContext
 ) {
   server.registerTool(
     'search_people',
     {
       title: 'Search people',
-      description:
-        'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search for customers, vendors, and other outside contacts.',
+      description: `Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search for customers, vendors, and other outside contacts.${offersExperts ? ' Who knows a topic: search_experts.' : ''}`,
       inputSchema: searchPeopleInputSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },

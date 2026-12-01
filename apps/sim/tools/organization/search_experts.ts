@@ -99,7 +99,10 @@ export const organizationSearchExpertsTool: InternalToolConfig<
       description: 'Strong contributors not found in the directory, as their sources name them',
     },
     sources: { type: 'array', description: 'Per-source status of the search behind the ranking' },
-    retrieval: { type: 'string', description: 'complete or partial' },
+    coverage: {
+      type: 'string',
+      description: 'complete, or partial when a source was not fully read',
+    },
     note: { type: 'string', description: 'Guidance when the ranking is limited or empty' },
   },
 }

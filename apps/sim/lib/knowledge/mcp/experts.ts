@@ -1,10 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Principal } from '@sim/auth/principal'
 import type { NextRequest } from 'next/server'
-import {
-  SEARCH_EXPERTS_DESCRIPTION,
-  searchExpertsInputSchema,
-} from '@/lib/api/contracts/mothership-assistant-tools'
+import { searchExpertsMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
+import { SEARCH_EXPERTS_DESCRIPTION } from '@/lib/api/contracts/mothership-assistant-tools'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { searchExperts } from '@/lib/knowledge/application/experts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
@@ -30,7 +29,7 @@ export function registerSearchExpertsTool(
     {
       title: 'Search experts',
       description: SEARCH_EXPERTS_DESCRIPTION,
-      inputSchema: searchExpertsInputSchema,
+      inputSchema: searchExpertsMcpSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
     async (input: unknown, extra: { signal: AbortSignal }) =>
@@ -38,16 +37,21 @@ export function registerSearchExpertsTool(
         'search_experts',
         knowledgeOperations.search,
         extra.signal,
-        async (registry, signal) =>
+        async (registry, signal, charge) =>
           projectResult(
             await searchExperts.execute({
               principal,
               input: {
-                ...searchExpertsInputSchema.parse(input),
+                ...searchExpertsMcpSchema.parse(input),
                 organizationId,
                 surface: 'mcp',
                 resultSecretRegistry: registry,
                 signal,
+                /** Each account is a separate provider search, charged as list_my_activity charges them. */
+                admitReads: async (accounts) => {
+                  const rejected = await charge(accounts - 1)
+                  if (rejected) throw new OrchestrationError('unavailable', rejected)
+                },
               },
               request,
             }),

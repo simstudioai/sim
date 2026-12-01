@@ -125,12 +125,21 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
     }
   }
 
+  /** Only a person has a chat history, activity, or sources to rank experts from; a workspace API key acts for no one. */
+  const personal = Boolean(resolvePrincipalSubjectUserId(principal))
+  const offersActivity = Boolean(context.listMyActivity) && personal
+  /** Points to the other tools for questions search answers poorly, naming only tools this caller has. */
+  const routes = [
+    offersActivity ? 'your own activity: list_my_activity' : '',
+    personal ? 'who knows a topic: search_experts' : '',
+    context.searchPeople ? 'colleagues by name/role: search_people' : '',
+  ].filter(Boolean)
+
   server.registerTool(
     'search',
     {
       title: 'Search',
-      description:
-        'Search this organization’s sources through their live APIs, within your access and the admin’s source settings. Use source and date filters to narrow results, or nativeQueries for provider queries and pagination. Results carry a passage around their match where the source provides text. Inspect live.accounts for provider status and continuation cursors (a true flag on an account, such as moreBelow, means the live.notes sentence under that key applies to it), and live.guidance for query syntax. Results are candidates, not proof of complete coverage. When a passage does not answer the question, use read_document with the exact returned documentId, and cite citationUrl when available.',
+      description: `Search this organization’s sources through their live APIs, within your access and the admin’s source settings. Use source and date filters to narrow results, or nativeQueries for provider queries and pagination. Results carry a passage around their match where the source provides text. Inspect live.accounts for provider status and continuation cursors (a true flag on an account, such as moreBelow, means the live.notes sentence under that key applies to it), and live.guidance for query syntax. Results are candidates, not proof of complete coverage. When a passage does not answer the question, use read_document with the exact returned documentId, and cite citationUrl when available.${routes.length ? ` Other tools: ${routes.join('; ')}.` : ''}`,
       inputSchema: liveSearchMcpSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
@@ -214,14 +223,19 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
   )
 
   if (context.searchPeople)
-    registerSearchPeopleTool(server, { execute, principal, organizationId, request })
-  // Only a person has a chat history; a workspace API key acts for no one.
-  if (resolvePrincipalSubjectUserId(principal))
+    registerSearchPeopleTool(server, {
+      execute,
+      principal,
+      organizationId,
+      request,
+      offersExperts: personal,
+    })
+  if (personal) {
     registerListMyChatHistoryTool(server, { execute, principal, organizationId })
-  // Activity is always the caller's own; a workspace API key has no person to list.
-  if (context.listMyActivity && resolvePrincipalSubjectUserId(principal))
+    registerSearchExpertsTool(server, { execute, principal, organizationId, request })
+  }
+  if (offersActivity)
     registerListMyActivityTool(server, { execute, principal, organizationId, request })
-  registerSearchExpertsTool(server, { execute, principal, organizationId, request })
 
   return server
 }

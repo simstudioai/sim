@@ -8,6 +8,7 @@ import { db } from '@sim/db'
 import {
   member,
   organization,
+  organizationSearchIntegration,
   peopleDirectoryEntry,
   peopleDirectorySync,
   peopleSlackIdentity,
@@ -25,7 +26,8 @@ const { liveItems, peopleOpen, directoryWithheld } = vi.hoisted(() => ({
   peopleOpen: { value: true },
 }))
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
-vi.mock('@/lib/sim-search/live/application', () => ({
+vi.mock('@/lib/sim-search/live/application', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sim-search/live/application')>()),
   searchLiveKnowledge: {
     execute: async ({
       input,
@@ -142,6 +144,11 @@ beforeAll(async () => {
     { id: generateId(), organizationId, userId: adminId, role: 'owner' },
     { id: generateId(), organizationId, userId: readerId, role: 'member' },
   ])
+  await db.insert(organizationSearchIntegration).values([
+    { organizationId, connectorType: 'slack', approved: true },
+    { organizationId, connectorType: 'linear', approved: true },
+    { organizationId, connectorType: 'github', approved: false },
+  ])
   await db
     .insert(peopleDirectorySync)
     .values({ organizationId, source: 'okta', sourceTarget: 'example.okta.com' })
@@ -218,7 +225,26 @@ it('ranks people by their contributions across sources, with profiles and eviden
       reason: 'rate_limited',
       retryAfterSeconds: 30,
     }),
+    {
+      source: 'linear',
+      status: 'not_connected',
+      message: expect.any(String),
+      connect: {
+        providerId: 'linear',
+        url: expect.stringContaining(`/${organizationId}/`),
+      },
+    },
   ])
+  expect(result.coverage).toBe('partial')
+  expect(result).not.toHaveProperty('retrieval')
+})
+
+it('limits the sources it asks to connect to the source filter', async () => {
+  const result = await searchExperts.execute({
+    principal,
+    input: { query: 'billing', topK: 10, organizationId, surface: 'mcp', source: 'jira' },
+  })
+  expect(result.sources.map((source) => source.status)).not.toContain('not_connected')
 })
 
 it('keeps a name two directory people share out of the ranking, as an outside contributor', async () => {

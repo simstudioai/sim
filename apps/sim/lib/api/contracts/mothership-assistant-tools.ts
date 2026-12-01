@@ -166,6 +166,8 @@ export const liveSearchAccountStatusSchema = z.object({
     .max(10)
     .optional(),
   retryAfterSeconds: z.number().optional(),
+  /** On `reconnect`: the provider to connect and the page where the caller connects it. */
+  connect: z.object({ providerId: z.string(), url: z.string() }).optional(),
 })
 export type LiveSearchAccountStatus = z.output<typeof liveSearchAccountStatusSchema>
 
@@ -313,7 +315,7 @@ export const readDocumentInputSchema = z.object({
     )
     .default(3)
     .describe(
-      'Maximum number of chunks, from 1 to 8 (default 3); the server may return fewer to fit its text budget. Follow next for more context.'
+      'Maximum number of chunks, from 1 to 8 (default 3), for indexed documents; live connected-source documents are one chunk and ignore it. The server may return fewer to fit its text budget. Follow next for more context.'
     ),
   startChunkIndex: z
     .number()
@@ -390,10 +392,11 @@ export function refineActivityWindow(
   context: z.RefinementCtx
 ) {
   /** A continuation reads the window its signed cursor fixed, however long ago that was. */
-  if (!input.startDate || !input.endDate || input.cursor) return
+  if (!input.startDate || input.cursor) return
   const start = Date.parse(input.startDate)
-  const end = Date.parse(input.endDate)
-  if (start >= end)
+  /** Without endDate the window runs to now, so a startDate alone is checked against now. */
+  const end = input.endDate ? Date.parse(input.endDate) : Date.now()
+  if (input.endDate && start >= end)
     context.addIssue({
       code: 'custom',
       path: ['endDate'],
@@ -421,7 +424,7 @@ const liveSourceStatusSchema = z.object({
   source: liveSearchProviderSchema,
   accountId: z.string().optional(),
   displayName: z.string().optional(),
-  status: z.enum(['ok', 'partial', 'not_connected', 'reconnect', 'unsupported', 'failed']),
+  status: z.enum(['ok', 'partial', 'not_connected', 'reconnect', 'failed']),
   reason: z.enum(['rate_limited', 'timeout', 'unavailable']).optional(),
   retryAfterSeconds: z.number().optional(),
   message: z.string().optional(),
@@ -450,7 +453,8 @@ const activityItemSchema = z.object({
   source: liveSearchProviderSchema,
   action: activityActionSchema,
   title: z.string(),
-  url: z.string().nullable(),
+  /** The item's link to cite, as search results name it. */
+  citationUrl: z.string().nullable(),
   container: z.string().optional(),
   collaborators: z.array(z.string()),
   snippet: z.string(),
@@ -459,8 +463,7 @@ const activityItemSchema = z.object({
 const listMyActivityResultSchema = z.object({
   window: z.object({ startDate: z.string(), endDate: z.string() }),
   items: z.array(activityItemSchema),
-  /** More entries remain; continue with nextCursor. */
-  truncated: z.boolean(),
+  /** Present while more entries remain; pass it as cursor for the next page. */
   nextCursor: z.string().optional(),
   /** `complete` when every connected source that reports activity was read in full. */
   coverage: z.enum(['complete', 'partial']),
@@ -537,7 +540,7 @@ export const searchPeopleInputSchema = z
  * The caller's own questions to Sim over a window, newest first by default. The 92-day window
  * and the page bounds are literals so the worker's generated copy stays standalone.
  */
-export const listMyChatHistoryInputSchema = z
+export const listMyChatHistoryInputFieldsSchema = z
   .object({
     startDate: z
       .string()
@@ -578,10 +581,13 @@ export const listMyChatHistoryInputSchema = z
       ),
   })
   .strict()
+
+export const listMyChatHistoryInputSchema =
+  listMyChatHistoryInputFieldsSchema.superRefine(refineActivityWindow)
 export type ListMyChatHistoryInput = z.output<typeof listMyChatHistoryInputSchema>
 
 /** Who knows a topic, ranked by what they did on matching items the caller can read. */
-export const searchExpertsInputSchema = z
+export const searchExpertsInputFieldsSchema = z
   .object({
     query: z
       .string()
@@ -592,13 +598,15 @@ export const searchExpertsInputSchema = z
     source: workspaceSearchFiltersSchema.shape.source.describe(
       'Only this source, such as jira, confluence, google_drive, slack, gitlab or github.'
     ),
-    startDate: z.iso
+    startDate: z
+      .string()
       .datetime({ offset: true })
       .optional()
       .describe(
-        `Inclusive start of the activity window, an ISO datetime with offset. With endDate, at most ${MAX_ACTIVITY_WINDOW_DAYS} days; without either, all time, with recent work weighted higher.`
+        `Inclusive start of the activity window, an ISO datetime with offset. At most ${MAX_ACTIVITY_WINDOW_DAYS} days before endDate (now by default); without startDate or endDate, all time, with recent work weighted higher.`
       ),
-    endDate: z.iso
+    endDate: z
+      .string()
       .datetime({ offset: true })
       .optional()
       .describe('Exclusive end of the activity window, an ISO datetime with offset.'),
@@ -607,7 +615,9 @@ export const searchExpertsInputSchema = z
     topK: z.number().int().min(1).max(25).default(10).describe('Maximum experts to return.'),
   })
   .strict()
-  .superRefine(refineActivityWindow)
+
+export const searchExpertsInputSchema =
+  searchExpertsInputFieldsSchema.superRefine(refineActivityWindow)
 
 export const SEARCH_EXPERTS_DESCRIPTION =
   'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Drive files owned or edited, Slack messages, GitLab and GitHub merge and pull requests, Linear issues). Each expert comes with a score, their directory profile when they are in it, what they did by source, and evidence links to the items. Only items your own access returns count. Narrow with source, a date window, department or location.'
@@ -679,21 +689,21 @@ export const assistantToolContracts = [
     id: 'search_people',
     route: 'sim',
     description:
-      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
+      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
     inputSchema: searchPeopleInputSchema,
   },
   {
     id: 'list_my_chat_history',
     route: 'sim',
     description:
-      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, newest first, each with a link to its conversation. Covers only your own conversations that still exist.',
+      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, newest first, each with a link to its conversation. Defaults to the last 7 days; the window spans at most 92 days. Covers only your own conversations that still exist.',
     inputSchema: listMyChatHistoryInputSchema,
   },
   {
     id: 'list_my_activity',
     route: 'sim',
     description:
-      'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote, GitHub issues and pull requests you opened and commits you authored, Linear issues you created, Google Drive files you created or edited, and GitHub issues and pull requests and Linear issues you are involved in (involved, at their last update, which may be someone else’s). Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link; unsupported names connected sources it does not cover; search_workspace reaches them with the filters each supports.',
+      'List what you did across your connected sources in a date window, always newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote, GitHub issues and pull requests you opened and commits you authored, Linear issues you created, Google Drive files you created or edited, and GitHub issues and pull requests and Linear issues you are involved in (involved, at their last update, which may be someone else’s). Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link; unsupported names connected sources it does not cover; search_workspace reaches them with the filters each supports. Defaults to the last 7 days; the window spans at most 92 days. For a colleague’s activity, use search_workspace with involving.',
     inputSchema: listMyActivityInputSchema,
   },
   {

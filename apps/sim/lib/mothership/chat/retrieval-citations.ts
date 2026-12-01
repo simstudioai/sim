@@ -54,10 +54,10 @@ export function compactRetrievalCitations(toolName: string, raw: unknown): unkno
     return [citation]
   })
   if (citations.length === 0 && isWebResearchTool(toolName)) return undefined
-  // Expert search reports its retrieval status as the bare string.
+  // Search reports retrieval.status; activity and expert listings report coverage.
   const partial =
-    data.retrieval === 'partial' ||
-    (isRecordLike(data.retrieval) && data.retrieval.status === 'partial')
+    (isRecordLike(data.retrieval) && data.retrieval.status === 'partial') ||
+    data.coverage === 'partial'
   return {
     success: true,
     data: { results: citations, ...(partial ? { retrieval: { status: 'partial' } } : {}) },

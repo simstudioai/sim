@@ -46,7 +46,7 @@ export function toCitationResult(
   if (toolName === 'list_my_activity' && typeof result.documentName !== 'string')
     return {
       citationId: result.citationId,
-      citationUrl: result.url,
+      citationUrl: result.citationUrl,
       documentName: result.title,
       connectorType: result.source,
       sourceDate: result.timestamp,

@@ -113,12 +113,18 @@ describe('persisted retrieval citations', () => {
     expect(cited(compactRetrievalCitations('search_experts', output))).toEqual(expected)
   })
 
-  it('keeps the partial-coverage marker of an expert search', () => {
+  it.each([
+    ['search_experts', { experts: [] }],
+    ['list_my_activity', { items: [] }],
+  ])('keeps the partial-coverage marker of %s', (toolName, data) => {
     expect(
-      compactRetrievalCitations('search_experts', {
-        success: true,
-        data: { experts: [], retrieval: 'partial' },
-      })
+      compactRetrievalCitations(toolName, { success: true, data: { ...data, coverage: 'partial' } })
     ).toEqual({ success: true, data: { results: [], retrieval: { status: 'partial' } } })
+    expect(
+      compactRetrievalCitations(toolName, {
+        success: true,
+        data: { ...data, coverage: 'complete' },
+      })
+    ).toEqual({ success: true, data: { results: [] } })
   })
 })

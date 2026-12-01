@@ -1,3 +1,4 @@
+import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { z } from 'zod'
 import type {
   LiveSearchAccountStatus,
@@ -9,14 +10,21 @@ import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/au
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { type RankedContributor, rankContributors } from '@/lib/knowledge/experts/rank'
+import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
 import {
   type DirectoryIdentity,
   foldDirectoryName,
   resolveDirectoryIdentities,
 } from '@/lib/people/repository'
-import { connectHint } from '@/lib/sim-search/live/activity'
-import { type LiveContributionItem, searchLiveKnowledge } from '@/lib/sim-search/live/application'
+import { listLiveAccounts } from '@/lib/sim-search/live/accounts'
+import {
+  connectHint,
+  type LiveContributionItem,
+  liveCoverage,
+  notConnectedSources,
+  searchLiveKnowledge,
+} from '@/lib/sim-search/live/application'
 import { safeContent } from '@/lib/sim-search/live/candidates'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -37,6 +45,8 @@ export interface SearchExpertsInput extends ExpertsInput {
   surface: 'mcp' | 'copilot' | 'workflow'
   resultSecretRegistry?: ResolvedSecretTraceRegistry | undefined
   signal?: AbortSignal | undefined
+  /** Admits the provider searches about to be made, one per account; see live search. */
+  admitReads?: ((accounts: number) => Promise<void>) | undefined
 }
 
 function sourceStatus(account: LiveSearchAccountStatus, organizationId: string): LiveSourceStatus {
@@ -47,7 +57,7 @@ function sourceStatus(account: LiveSearchAccountStatus, organizationId: string):
     account.status === 'unavailable'
       ? { status: 'failed', reason: account.status }
       : account.status === 'reconnect'
-        ? { status: 'reconnect', connect: connectHint(source, organizationId) }
+        ? { status: 'reconnect', connect: connectHint(source, { organizationId }) }
         : { status: account.status }
   return {
     source,
@@ -107,6 +117,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: SearchExpertsInput }) =>
     resolveKnowledgeOrganizationContext(input),
   async execute({ principal, input, request }) {
+    const userId = requirePrincipalSubjectUserId(principal)
     /**
      * Accounted up front, as live search is: the evidence carries no stored provenance and is
      * projected through the result registry, and directory profiles are read under People's rules.
@@ -114,20 +125,27 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     await admitContent(principal, [])
     const items: LiveContributionItem[] = []
     const canBrowseDirectory = canLookUpPeople(principal, input.organizationId)
-    const search = await searchLiveKnowledge.execute({
-      principal,
-      input: {
-        surface: input.surface,
-        organizationId: input.organizationId,
-        query: input.query,
-        topK: ITEMS_PER_ACCOUNT,
-        filters: { source: input.source, startDate: input.startDate, endDate: input.endDate },
-        resultSecretRegistry: input.resultSecretRegistry,
-        signal: input.signal,
-        onContributions: (found) => items.push(...found),
-      },
-      request,
-    })
+    const [search, approvals, connected] = await Promise.all([
+      searchLiveKnowledge.execute({
+        principal,
+        input: {
+          surface: input.surface,
+          organizationId: input.organizationId,
+          query: input.query,
+          topK: ITEMS_PER_ACCOUNT,
+          filters: { source: input.source, startDate: input.startDate, endDate: input.endDate },
+          resultSecretRegistry: input.resultSecretRegistry,
+          signal: input.signal,
+          onContributions: (found) => items.push(...found),
+          /** Ranking already reads each account's top items, so there is no "search it alone" advice. */
+          rankedByAccount: true,
+          admitReads: input.admitReads,
+        },
+        request,
+      }),
+      listOrganizationSearchApprovals(input.organizationId),
+      listLiveAccounts({ organizationId: input.organizationId }, userId),
+    ])
 
     const directoryOpen = await canBrowseDirectory
     const named = { emails: new Set<string>(), names: new Set<string>(), slack: new Set<string>() }
@@ -210,13 +228,23 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
             ? 'No one in the items you can read worked on this topic. Try a broader topic, another source, or a wider window.'
             : (search.live?.guidance ?? 'No connected source could be searched.')
       )
+    const sources = [
+      ...(search.live?.accounts ?? []).map((account) =>
+        sourceStatus(account, input.organizationId)
+      ),
+      ...notConnectedSources({
+        approvals,
+        /** A source the search reached is connected even if its account listing changed since. */
+        connected: [...connected, ...(search.live?.accounts ?? [])],
+        organizationId: input.organizationId,
+        source: input.source,
+      }),
+    ]
     return {
       experts,
       ...(others.length ? { otherContributors: others } : {}),
-      sources: (search.live?.accounts ?? []).map((account) =>
-        sourceStatus(account, input.organizationId)
-      ),
-      retrieval: search.retrieval.status,
+      sources,
+      coverage: liveCoverage(sources),
       ...(notes.length ? { note: notes.join(' ') } : {}),
     }
   },

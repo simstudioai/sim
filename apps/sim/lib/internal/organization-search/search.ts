@@ -9,7 +9,10 @@ export const searchOrganization: OrganizationSearchToolHandler = async (call) =>
   const parsed = parseInternalOperationInput({ body: liveSearchMcpSchema }, call.input)
   if (!parsed.success) return parsed.response
   const input = parsed.data.body
-  return respondWithResultProvenance(call, input.query, (registry) =>
+  // Every argument a run's secret could fill is projected out of what the sources return.
+  const { query, source, involving, nativeQueries, documentIds } = input
+  const modelInput = [query, source, involving, nativeQueries, documentIds].filter(Boolean)
+  return respondWithResultProvenance(call, modelInput, (registry) =>
     searchOrganizationSources({
       principal: call.principal,
       organizationId: call.principal.organizationId,

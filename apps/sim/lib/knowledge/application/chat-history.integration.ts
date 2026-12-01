@@ -307,7 +307,14 @@ describe('list_my_chat_history', () => {
   })
 
   it('counts zero on the first page of an empty history', async () => {
-    expect(await list()).toEqual({ total: 0, questions: [] })
+    expect(await list()).toEqual({
+      window: {
+        startDate: new Date(WINDOW.startDate).toISOString(),
+        endDate: new Date(WINDOW.endDate).toISOString(),
+      },
+      total: 0,
+      questions: [],
+    })
   })
 
   it('caps each question, and counts the whole window on the first page only', async () => {

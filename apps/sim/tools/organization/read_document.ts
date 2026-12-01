@@ -51,6 +51,10 @@ export const organizationReadDocumentTool: InternalToolConfig<
   },
 
   operation: {
+    modelInput: {
+      mode: 'private-provenance',
+      inputPaths: () => (['documentId', 'documentIds'] as const).map((field) => [field]),
+    },
     secretProvenance: { response: { incomplete: 'reject' } },
     input: (params) =>
       presentFields({
