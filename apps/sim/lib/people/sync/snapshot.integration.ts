@@ -408,7 +408,7 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
               enterprise: { manager: { value: manager.id }, department: 'Platform' },
               extra: {
                 Title: 'Engineer',
-                timezone: ' Europe/Berlin ',
+                timezone: ' europe/berlin ',
                 addresses: [{ type: 'work', locality: 'Berlin', country: 'Germany' }],
               },
             }
@@ -424,7 +424,7 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
   const report = entries.find((person) => person.externalId === worker.id)
   if (!report || !lead) throw new Error('Missing active directory entries')
   expect(lead.location).toBeNull()
-  // A time zone Postgres does not know is dropped as it is staged; a known one is kept, trimmed.
+  // A time zone Postgres does not know is dropped as it is staged; a known one is kept in its own spelling.
   expect(lead.timezone).toBeNull()
   expect(report).toMatchObject({
     managerExternalId: manager.id,
