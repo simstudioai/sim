@@ -3517,3 +3517,65 @@ describe('workflow variables in source', () => {
     expect(allowed.diff.variables.removed).toEqual(['threshold'])
   })
 })
+
+describe('stored edges every save drops', () => {
+  /**
+   * Seeds the fixture workflow plus a stored edge from Score into the Start trigger, which every
+   * save drops (`validateEdges`), with Start locked so a gate that judged the edge's absence as a
+   * removal would refuse.
+   */
+  async function seedEdgeIntoLockedTrigger() {
+    const seeded = await seedWorkflow()
+    const droppedId = generateId()
+    await db.insert(workflowEdges).values({
+      id: droppedId,
+      workflowId: seeded.workflowId,
+      sourceBlockId: seeded.scoreId,
+      targetBlockId: seeded.startId,
+      sourceHandle: 'source',
+      targetHandle: 'target',
+    })
+    await db
+      .update(workflowBlocks)
+      .set({ updatedAt: new Date(), locked: true })
+      .where(eq(workflowBlocks.id, seeded.startId))
+    return { ...seeded, droppedId }
+  }
+
+  async function storedEdgeIds(workflowId: string): Promise<string[]> {
+    const rows = await db
+      .select({ id: workflowEdges.id })
+      .from(workflowEdges)
+      .where(eq(workflowEdges.workflowId, workflowId))
+    return rows.map((row) => row.id).sort(compareStrings)
+  }
+
+  check(
+    'get leaves an edge into a trigger out with a warning, and applying it unchanged is a no-op',
+    async () => {
+      const seeded = await seedEdgeIntoLockedTrigger()
+      const source = await getSource(seeded.workflowId)
+      expect(source.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+      const before = await snapshot(seeded.workflowId)
+
+      const result = await apply(source, source.files)
+
+      expect(result.applied).toBe(false)
+      expect(result.diff.noop).toBe(true)
+      expect(await snapshot(seeded.workflowId)).toEqual(before)
+      expect(await storedEdgeIds(seeded.workflowId)).toContain(seeded.droppedId)
+    }
+  )
+
+  check('an apply that writes removes such an edge and counts it as removed', async () => {
+    const seeded = await seedEdgeIntoLockedTrigger()
+    const source = await getSource(seeded.workflowId)
+
+    const result = await apply(source, edit(source.files, SCORE_CODE, 'return 7'))
+
+    expect(result.applied).toBe(true)
+    expect(result.diff.edges).toEqual({ added: 0, removed: 1 })
+    expect(result.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+    expect(await storedEdgeIds(seeded.workflowId)).toEqual([seeded.edgeId])
+  })
+})

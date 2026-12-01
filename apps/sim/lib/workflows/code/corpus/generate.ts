@@ -17,13 +17,14 @@
  *   stored text, agent MCP and workflow-as-tool entries, and stored types the registry does not
  *   know (retired and custom blocks), which must still print and compile.
  *
- * {@link generateRejectedCorpus} holds the stored shapes source cannot express: each must fail to
- * compile with its named diagnostic instead of round-tripping.
+ * {@link generateDroppedEdgeCorpus} holds the stored edges every save drops (`validateEdges`): source
+ * leaves each out, and writing one anew fails to compile with its named diagnostic.
  *
  * Deterministic: each case draws from a PRNG seeded by `(seed, case id)`, so the corpus is the
  * same on every machine and adding a block does not reshuffle the others.
  */
 
+import { isTriggerTarget } from '@sim/workflow-code/catalog/view'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import {
   type BlockFixture,
@@ -136,9 +137,11 @@ class CaseBuilder {
     return block.id
   }
 
-  connect(source: string, target: string, sourceHandle = 'source') {
+  /** Adds an edge and returns its id. */
+  connect(source: string, target: string, sourceHandle = 'source'): string {
+    const id = this.newId()
     this.edges.push({
-      id: this.newId(),
+      id,
       source,
       target,
       sourceHandle,
@@ -146,6 +149,7 @@ class CaseBuilder {
       type: 'default',
       data: {},
     })
+    return id
   }
 
   build(
@@ -245,11 +249,6 @@ function subject(
   return fixture
 }
 
-/** Whether nothing may connect into blocks of this config in this mode. */
-function isTriggerOnly(config: BlockConfig, triggerMode: boolean): boolean {
-  return triggerMode || config.category === 'triggers'
-}
-
 function canConnect(config: BlockConfig): boolean {
   return config.type !== 'note'
 }
@@ -283,7 +282,11 @@ function blockCases(config: BlockConfig, registry: Registry, seed: number): Corp
     // The Start block is single-instance: a start_trigger subject is the case's only Start.
     const start = type === 'start_trigger' ? null : startBlock(builder, registry)
     const { block } = subject(builder, registry, config, options)
-    if (start && !isTriggerOnly(config, options.triggerMode ?? false) && canConnect(config)) {
+    if (
+      start &&
+      !isTriggerTarget({ type: config.type, triggerMode: options.triggerMode }, config) &&
+      canConnect(config)
+    ) {
       builder.connect(start, block.id)
     }
     after?.(builder, block.id)
@@ -1265,32 +1268,80 @@ export function generateReapplyCorpus(options: CorpusOptions = {}): CorpusCase[]
   })
 }
 
-/** A stored shape source cannot express: print and compile must fail with `code`. */
-interface RejectedCase {
+/** A stored edge every save drops (`validateEdges`), which source must leave out. */
+interface DroppedEdgeCase {
   id: string
-  /** The diagnostic compile must report. */
-  code: string
+  /** The compile error the same edge gets when source writes it anew. */
+  code: 'E_EDGE_SCOPE' | 'E_TARGET_TRIGGER' | 'E_EDGE_NOTE'
+  /** The id of the dropped edge in `state.edges`. */
+  edgeId: string
   state: WorkflowState
 }
 
 /**
- * Stored shapes the round trip must reject rather than reproduce. An error edge from a loop child
- * to a block outside the loop crosses a subflow scope, which source has no way to write
- * (`E_EDGE_SCOPE`).
+ * One stored edge of each kind a save drops besides a dangling one: an error edge from a loop
+ * child to a block outside the loop (`E_EDGE_SCOPE`), an edge into the Start trigger and one into
+ * the legacy starter block (`E_TARGET_TRIGGER`), and an edge out of a note (`E_EDGE_NOTE`).
  */
-export function generateRejectedCorpus(options: CorpusOptions = {}): RejectedCase[] {
+export function generateDroppedEdgeCorpus(options: CorpusOptions = {}): DroppedEdgeCase[] {
   const seed = options.seed ?? DEFAULT_CORPUS_SEED
   const { registry } = buildRegistry(options)
   const fn = registry.byType.get('function')
-  if (!fn) return []
-  const builder = new CaseBuilder(seed, 'reject:loop:child-error-edge-out')
-  const start = startBlock(builder, registry)
-  const loop = containerBlock(builder, { kind: 'loop', loopType: 'for' }, 'Loop')
-  builder.connect(start, loop)
-  const child = subject(builder, registry, fn, { name: 'Body', parentId: loop })
-  builder.connect(loop, child.block.id, 'loop-start-source')
-  const outside = subject(builder, registry, fn, { name: 'Outside Handler' })
-  builder.connect(child.block.id, outside.block.id, 'error')
-  const { state } = builder.build('subflow')
-  return [{ id: builder.id, code: 'E_EDGE_SCOPE', state }]
+  const note = registry.byType.get('note')
+  const starter = registry.byType.get('starter')
+  if (!fn || !note || !starter) return []
+  const cases: DroppedEdgeCase[] = []
+
+  const scope = new CaseBuilder(seed, 'dropped:loop:child-error-edge-out')
+  const loop = containerBlock(scope, { kind: 'loop', loopType: 'for' }, 'Loop')
+  scope.connect(startBlock(scope, registry), loop)
+  const child = subject(scope, registry, fn, { name: 'Body', parentId: loop })
+  scope.connect(loop, child.block.id, 'loop-start-source')
+  const outside = subject(scope, registry, fn, { name: 'Outside Handler' })
+  const scopeEdge = scope.connect(child.block.id, outside.block.id, 'error')
+  cases.push({
+    id: scope.id,
+    code: 'E_EDGE_SCOPE',
+    edgeId: scopeEdge,
+    state: scope.build('subflow').state,
+  })
+
+  const trigger = new CaseBuilder(seed, 'dropped:trigger:edge-into-start')
+  const start = startBlock(trigger, registry)
+  const step = subject(trigger, registry, fn, { name: 'Step' })
+  trigger.connect(start, step.block.id)
+  const triggerEdge = trigger.connect(step.block.id, start)
+  cases.push({
+    id: trigger.id,
+    code: 'E_TARGET_TRIGGER',
+    edgeId: triggerEdge,
+    state: trigger.build('shape').state,
+  })
+
+  const legacy = new CaseBuilder(seed, 'dropped:trigger:edge-into-legacy-starter')
+  const legacyStart = subject(legacy, registry, starter, { name: CORPUS_START_NAME })
+  const legacyStep = subject(legacy, registry, fn, { name: 'Step' })
+  legacy.connect(legacyStart.block.id, legacyStep.block.id)
+  const legacyEdge = legacy.connect(legacyStep.block.id, legacyStart.block.id)
+  cases.push({
+    id: legacy.id,
+    code: 'E_TARGET_TRIGGER',
+    edgeId: legacyEdge,
+    state: legacy.build('shape').state,
+  })
+
+  const annotated = new CaseBuilder(seed, 'dropped:note:edge-out-of-note')
+  const noteStart = startBlock(annotated, registry)
+  const noted = subject(annotated, registry, fn, { name: 'Step' })
+  annotated.connect(noteStart, noted.block.id)
+  const memo = subject(annotated, registry, note, { name: 'Memo' })
+  const noteEdge = annotated.connect(memo.block.id, noted.block.id)
+  cases.push({
+    id: annotated.id,
+    code: 'E_EDGE_NOTE',
+    edgeId: noteEdge,
+    state: annotated.build('shape').state,
+  })
+
+  return cases
 }
