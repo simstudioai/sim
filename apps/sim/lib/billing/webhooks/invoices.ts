@@ -733,19 +733,21 @@ const UNPAID_SUBSCRIPTION_STATUSES: ReadonlySet<Stripe.Subscription.Status> = ne
 /**
  * Whether a failed invoice still holds its payer's access when the event is handled. Webhooks can
  * arrive late or out of order, so the invoice is read back from Stripe: one paid or voided since
- * blocks nobody. A failure Stripe counted no attempt for (a charge made outside its retry
- * schedule, often one awaiting the customer's authentication) blocks only once Stripe has put the
- * plan past due; a plan still active keeps its access while the customer completes the payment.
+ * blocks nobody. A metadata-linked invoice (overage, seat true-up) is its own debt and blocks
+ * while open. A plan invoice whose failure Stripe counted no attempt for (a charge made outside
+ * its retry schedule, often one awaiting the customer's authentication) blocks only once Stripe
+ * has put the plan past due; a plan still active keeps its access while the customer completes
+ * the payment.
  */
 async function isInvoiceStillOwed(
   invoiceId: string,
-  attemptCount: number,
-  stripeSubscriptionId: string
+  stripeSubscriptionId: string,
+  isMetadataLinkedDebt: boolean
 ): Promise<boolean> {
   const stripe = requireStripeClient()
   const current = await stripe.invoices.retrieve(invoiceId)
   if (current.status !== 'open') return false
-  if (attemptCount > 0) return true
+  if (isMetadataLinkedDebt || (current.attempt_count ?? 0) > 0) return true
   const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
   return UNPAID_SUBSCRIPTION_STATUSES.has(subscription.status)
 }
@@ -833,7 +835,11 @@ export async function handleInvoicePaymentFailed(event: Stripe.Event) {
 
         if (
           !invoice.id ||
-          !(await isInvoiceStillOwed(invoice.id, attemptCount, stripeSubscriptionId))
+          !(await isInvoiceStillOwed(
+            invoice.id,
+            stripeSubscriptionId,
+            invoiceType !== null && METADATA_SUBSCRIPTION_INVOICE_TYPES.has(invoiceType)
+          ))
         ) {
           logger.info('Skipping payment failure block; the invoice is no longer owed', {
             invoiceId: invoice.id,

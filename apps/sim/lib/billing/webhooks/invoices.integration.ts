@@ -127,7 +127,10 @@ beforeEach(() => {
   stripeStub.invoices.list.mockReset()
   stripeStub.invoices.list.mockImplementation(async function* () {})
   stripeStub.invoices.retrieve.mockReset()
-  stripeStub.invoices.retrieve.mockResolvedValue({ status: 'open' })
+  stripeStub.invoices.retrieve.mockImplementation(async () => ({
+    status: 'open',
+    attempt_count: 0,
+  }))
   stripeStub.subscriptions.retrieve.mockReset()
   stripeStub.subscriptions.retrieve.mockResolvedValue({ status: 'past_due' })
 })
@@ -251,11 +254,48 @@ describe('a failed invoice', () => {
     { label: 'voided', status: 'void' },
   ])('blocks nobody when the invoice was $label before the event arrived', async ({ status }) => {
     const payer = await createPastDuePro()
-    stripeStub.invoices.retrieve.mockResolvedValue({ status })
+    stripeStub.invoices.retrieve.mockResolvedValue({ status, attempt_count: 1 })
 
     await handleInvoicePaymentFailed(failedInvoiceEvent(payer, 1))
 
     expect(await blockedUserIds([payer.userId])).toEqual([])
+  })
+
+  it('blocks its payer on an uncounted failure of an overage invoice, a debt of its own', async () => {
+    const payer = await createPastDuePro()
+    stripeStub.subscriptions.retrieve.mockResolvedValue({ status: 'active' })
+
+    await handleInvoicePaymentFailed(
+      createMockStripeEvent(
+        'invoice.payment_failed',
+        {
+          id: `in_${generateId()}`,
+          object: 'invoice',
+          amount_due: 1200,
+          attempt_count: 0,
+          billing_reason: 'manual',
+          customer: payer.stripeCustomerId,
+          currency: 'usd',
+          metadata: {
+            subscriptionId: payer.stripeSubscriptionId,
+            type: 'overage_threshold_billing',
+          },
+        },
+        { id: `evt_${generateId()}` }
+      )
+    )
+
+    expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
+  })
+
+  it('blocks its payer once Stripe has since counted an attempt, whatever the event said', async () => {
+    const payer = await createPastDuePro()
+    stripeStub.subscriptions.retrieve.mockResolvedValue({ status: 'active' })
+    stripeStub.invoices.retrieve.mockResolvedValue({ status: 'open', attempt_count: 1 })
+
+    await handleInvoicePaymentFailed(failedInvoiceEvent(payer, 0))
+
+    expect(await blockedUserIds([payer.userId])).toEqual([payer.userId])
   })
 
   it('leaves an active plan its access while an uncounted charge awaits the customer', async () => {
