@@ -13,6 +13,7 @@ const OPERATIONS = [
   { label: 'Read Document', id: 'read_document' },
   { label: 'Search People', id: 'search_people' },
   { label: 'List My Chat History', id: 'list_my_chat_history' },
+  { label: 'List My Activity', id: 'list_my_activity' },
 ] as const
 
 const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id))
@@ -21,12 +22,14 @@ const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id
 export const OrganizationBlock: BlockConfig = {
   type: 'organization',
   name: 'Organization Search',
-  description: 'Search your organization’s sources, people directory, and your own chat history',
+  description:
+    'Search your organization’s sources, people directory, and your own chat history and activity',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, and look people up in the People directory, and list your own questions to Sim over a date window. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, look people up in the People directory, list your own questions to Sim over a date window, and list what you did across your connected sources. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
+  - List My Activity covers only the run's person's own activity; use Search to find what anyone else did.
   - Runs started by a schedule, a webhook, or a workspace API key have no person to search as, and fail.
   `,
   bgColor: '#2563EB',
@@ -46,6 +49,7 @@ export const OrganizationBlock: BlockConfig = {
           'List my questions to Sim',
           { text: 'since', field: 'historyStartDate' },
         ],
+        list_my_activity: ['List my activity', { text: 'in', field: 'source' }],
       },
     },
   },
@@ -71,7 +75,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Source',
       type: 'short-input',
       placeholder: 'slack, jira, confluence, google_drive, gitlab…',
-      condition: { field: 'operation', value: 'search' },
+      condition: { field: 'operation', value: ['search', 'list_my_activity'] },
       mode: 'advanced',
     },
     {
@@ -79,7 +83,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Start Date',
       type: 'short-input',
       placeholder: '2026-01-01T00:00:00-08:00 (inclusive)',
-      condition: { field: 'operation', value: 'search' },
+      condition: { field: 'operation', value: ['search', 'list_my_activity'] },
       mode: 'advanced',
     },
     {
@@ -87,7 +91,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'End Date',
       type: 'short-input',
       placeholder: '2026-02-01T00:00:00-08:00 (exclusive)',
-      condition: { field: 'operation', value: 'search' },
+      condition: { field: 'operation', value: ['search', 'list_my_activity'] },
       mode: 'advanced',
     },
     {
@@ -178,8 +182,11 @@ export const OrganizationBlock: BlockConfig = {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: '20 for Search, 50 for chat history',
-      condition: { field: 'operation', value: ['search', 'list_my_chat_history'] },
+      placeholder: '20 for Search, 25 for activity, 50 for chat history',
+      condition: {
+        field: 'operation',
+        value: ['search', 'list_my_chat_history', 'list_my_activity'],
+      },
       mode: 'advanced',
     },
     {
@@ -226,7 +233,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Cursor',
       type: 'short-input',
       placeholder: 'nextCursor from the previous page',
-      condition: { field: 'operation', value: 'search_people' },
+      condition: { field: 'operation', value: ['search_people', 'list_my_activity'] },
       mode: 'advanced',
     },
   ],
@@ -290,7 +297,7 @@ export const OrganizationBlock: BlockConfig = {
     startChunkIndex: { type: 'number', description: 'Chunk to continue reading from' },
     startOffset: { type: 'number', description: 'Where to continue reading' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
-    cursor: { type: 'string', description: 'Next page of a people search' },
+    cursor: { type: 'string', description: 'Next page of a people search or activity listing' },
     historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
     historyStartDate: {
       type: 'string',
@@ -317,12 +324,21 @@ export const OrganizationBlock: BlockConfig = {
     person: { type: 'json', description: 'Search People: the one matching person' },
     nextCursor: {
       type: 'string',
-      description: 'Search People or List My Chat History: cursor for the next page',
+      description:
+        'Search People, List My Chat History or List My Activity: cursor for the next page',
     },
     questions: {
       type: 'array',
       description: 'List My Chat History: the person’s own questions, oldest first',
     },
     note: { type: 'string', description: 'Search People: guidance when no one matches' },
+    window: { type: 'json', description: 'List My Activity: the window read' },
+    items: { type: 'array', description: 'List My Activity: activity entries, newest first' },
+    truncated: { type: 'boolean', description: 'List My Activity: whether more entries remain' },
+    coverage: { type: 'string', description: 'List My Activity: complete or partial' },
+    sources: {
+      type: 'array',
+      description: 'List My Activity: each source’s status and where to connect it',
+    },
   },
 }
