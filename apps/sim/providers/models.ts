@@ -1710,7 +1710,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-09-29',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated' },
       },
       {
         id: 'claude-sonnet-4-0',
