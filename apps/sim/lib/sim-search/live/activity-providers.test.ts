@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { atlassianActivity } from '@/lib/sim-search/live/atlassian'
 import { githubActivity } from '@/lib/sim-search/live/github'
+import { gitLabActivity, gitLabMemberActivity } from '@/lib/sim-search/live/gitlab-activity'
 import { calendarActivity, driveActivity, gmailActivity } from '@/lib/sim-search/live/google'
 import { linearActivity } from '@/lib/sim-search/live/linear'
 import { slackActivity } from '@/lib/sim-search/live/slack'
@@ -625,5 +626,150 @@ describe('Linear activity format', () => {
   it('fails the account on a response without issues rather than reporting no activity', async () => {
     const api = client((path) => (path === '/graphql' ? { data: { issues: {} } } : undefined))
     await expect(linearActivity(api, WINDOW)).rejects.toThrow('unsupported result format')
+  })
+})
+
+describe('GitLab activity', () => {
+  const event = (id: number, at: string, project: number, fields: Record<string, unknown>) => ({
+    id,
+    project_id: project,
+    created_at: at,
+    ...fields,
+  })
+  /** Answers the member's events a page at a time and each project's lookup. */
+  const gitlab = (pages: Record<string, unknown>[][], projects: number[] = [42]) =>
+    client((path, options) => {
+      if (path === '/api/v4/events') return pages[Number(options?.query?.page) - 1] ?? []
+      const project = /^\/api\/v4\/projects\/(\d+)$/.exec(path)?.[1]
+      if (project && projects.includes(Number(project)))
+        return { web_url: `https://git.example.com/team/p${project}` }
+      return undefined
+    })
+
+  it('reports what the member opened, commented on, approved and pushed, leaving out internal notes', async () => {
+    const api = gitlab([
+      [
+        event(5, '2026-11-07T10:00:00Z', 42, {
+          action_name: 'opened',
+          target_type: 'MergeRequest',
+          target_iid: 3,
+          target_title: 'Retry uploads',
+        }),
+        event(4, '2026-11-06T10:00:00Z', 42, {
+          action_name: 'commented on',
+          target_type: 'DiffNote',
+          note: { body: 'Nit', noteable_type: 'MergeRequest', noteable_iid: 3 },
+        }),
+        event(3, '2026-11-05T10:00:00Z', 42, {
+          action_name: 'commented on',
+          target_type: 'Note',
+          note: { body: 'Secret', noteable_type: 'Issue', noteable_iid: 9, internal: true },
+        }),
+        event(2, '2026-11-04T10:00:00Z', 42, {
+          action_name: 'approved',
+          target_type: 'MergeRequest',
+          target_iid: 3,
+        }),
+        event(1, '2026-11-03T10:00:00Z', 42, {
+          action_name: 'pushed to',
+          push_data: { ref_type: 'branch', commit_to: 'a'.repeat(40), commit_title: 'Fix' },
+        }),
+      ],
+    ])
+    const [stream] = (await gitLabMemberActivity(api, WINDOW)).streams
+    expect(
+      stream?.events.map(({ document, action }) => [
+        document.kind,
+        document.id,
+        action,
+        document.url,
+      ])
+    ).toEqual([
+      ['merge_requests', '3', 'created', 'https://git.example.com/team/p42/-/merge_requests/3'],
+      ['merge_requests', '3', 'commented', 'https://git.example.com/team/p42/-/merge_requests/3'],
+      ['merge_requests', '3', 'involved', 'https://git.example.com/team/p42/-/merge_requests/3'],
+      [
+        'commits',
+        'a'.repeat(40),
+        'committed',
+        `https://git.example.com/team/p42/-/commit/${'a'.repeat(40)}`,
+      ],
+    ])
+    expect(stream?.more).toBe(false)
+  })
+
+  it('reads past events newer than the bound and reports where it stopped when it reaches none', async () => {
+    const newer = Array.from({ length: 20 }, (_, index) =>
+      event(
+        100 - index,
+        `2026-11-08T0${Math.floor(index / 10)}:00:${String(index % 10).padStart(2, '0')}Z`,
+        42,
+        {
+          action_name: 'updated',
+          target_type: 'Issue',
+          target_iid: index,
+        }
+      )
+    )
+    const api = gitlab([newer.slice(0, 15), newer.slice(15, 20)])
+    const [stream] = (
+      await gitLabMemberActivity(api, { ...WINDOW, end: '2026-11-07T23:59:59.000Z', limit: 15 })
+    ).streams
+    expect(stream?.events).toEqual([])
+    expect(stream?.more).toBe(false)
+    const full = gitlab([newer.slice(0, 15), newer.slice(0, 15), newer.slice(0, 15)])
+    const [capped] = (
+      await gitLabMemberActivity(full, { ...WINDOW, end: '2026-11-07T23:59:59.000Z', limit: 15 })
+    ).streams
+    expect(capped?.more).toBe(true)
+    expect(Date.parse(capped?.scannedTo ?? '')).toBeGreaterThan(Date.parse('2026-11-07T23:59:59Z'))
+  })
+
+  it('stops at an event whose project it cannot look up yet, so the next page resumes there', async () => {
+    const rows = [42, 43, 44, 45, 46, 47].map((project, index) =>
+      event(10 - index, `2026-11-0${7 - index}T10:00:00Z`, project, {
+        action_name: 'opened',
+        target_type: 'Issue',
+        target_iid: index + 1,
+      })
+    )
+    const api = gitlab([rows], [42, 43, 44, 45, 46, 47])
+    const [stream] = (await gitLabMemberActivity(api, WINDOW)).streams
+    expect(stream?.events).toHaveLength(5)
+    expect(stream).toMatchObject({ more: true, scannedTo: '2026-11-02T10:00:00.000Z' })
+  })
+
+  it('leaves out events in projects or collections an administrator source does not serve', async () => {
+    const api = client((path) =>
+      path === '/api/v4/users/7/events'
+        ? [
+            event(3, '2026-11-06T10:00:00Z', 42, {
+              action_name: 'opened',
+              target_type: 'Issue',
+              target_iid: 1,
+            }),
+            event(2, '2026-11-05T10:00:00Z', 99, {
+              action_name: 'opened',
+              target_type: 'MergeRequest',
+              target_iid: 2,
+            }),
+            event(1, '2026-11-04T10:00:00Z', 42, {
+              action_name: 'opened',
+              target_type: 'MergeRequest',
+              target_iid: 3,
+            }),
+          ]
+        : undefined
+    )
+    const [stream] = (
+      await gitLabActivity(api, WINDOW, {
+        path: '/api/v4/users/7/events',
+        kinds: new Set(['merge_requests']),
+        projectUrl: async (id) => (id === '42' ? 'https://git.example.com/team/p42' : undefined),
+      })
+    ).streams
+    expect(stream?.events.map(({ document }) => [document.container, document.id])).toEqual([
+      ['42', '3'],
+    ])
   })
 })

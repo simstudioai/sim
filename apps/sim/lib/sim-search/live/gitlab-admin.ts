@@ -30,6 +30,7 @@ import {
   resolveGitLabPerson,
   searchGitLab,
 } from '@/lib/sim-search/live/gitlab'
+import { gitLabActivity } from '@/lib/sim-search/live/gitlab-activity'
 import {
   array,
   isCommitSha,
@@ -41,6 +42,8 @@ import {
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
 import type {
   LiveAccount,
+  NativeActivityInput,
+  NativeActivityPage,
   NativeClient,
   NativeDocument,
   NativePage,
@@ -204,7 +207,14 @@ async function gitLabPerson(
   involving: string | undefined
 ): Promise<GitLabPerson | undefined> {
   if (!involving) return undefined
-  const email = involving === 'me' ? userTokenEmail(own) : involving
+  return involving === 'me'
+    ? viewerGitLabPerson(client, own)
+    : resolveGitLabPerson(client, involving)
+}
+
+/** The viewer's GitLab user, found by their verified organization email, never the token's. */
+function viewerGitLabPerson(client: NativeClient, own: string): Promise<GitLabPerson> {
+  const email = userTokenEmail(own)
   if (!email) throw new NativeSearchError('unavailable', 'GitLab search requires a verified email.')
   return resolveGitLabPerson(client, email)
 }
@@ -437,6 +447,16 @@ async function createProjectSession(
   }
   return {
     verify,
+    /** The viewer's own contributions to the project; each entry is verified like a search result. */
+    async activity(request: NativeActivityInput): Promise<NativeActivityPage> {
+      const person = await viewerGitLabPerson(client, own)
+      const projectUrl = `https://${normalizeGitLabHost(string(config.host))}/${projectPath.split('/').map(segment).join('/')}`
+      return gitLabActivity(client, request, {
+        path: `/api/v4/users/${person.id}/events`,
+        kinds: new Set(kinds),
+        projectUrl: async (id) => (id === project ? projectUrl : undefined),
+      })
+    },
     async search(search: NativeSearchInput) {
       if (search.native?.project && ![project, projectPath].includes(search.native.project))
         return { documents: [] }
@@ -775,6 +795,21 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return project ? (await permittedProjects([project]))[0] : undefined
   }
   return {
+    /** The viewer's own contributions to the group's projects; each entry is verified later. */
+    async activity(request: NativeActivityInput): Promise<NativeActivityPage> {
+      const person = await viewerGitLabPerson(client, own)
+      const urls = new Map(
+        (await fallbackProjects()).map((project) => [
+          String(project.id),
+          `https://${metadata.host}/${project.path.split('/').map(segment).join('/')}`,
+        ])
+      )
+      return gitLabActivity(client, request, {
+        path: `/api/v4/users/${person.id}/events`,
+        kinds: new Set(gitLabSourceKinds(source.config)),
+        projectUrl: async (id) => urls.get(id),
+      })
+    },
     async verify(reference: Reference, evidence?: Record<string, unknown>) {
       const project = await referencedProject(reference.container)
       return project ? (await session(project)).verify(reference, evidence) : false

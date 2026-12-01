@@ -194,3 +194,16 @@ it('names the connected sources it does not cover once, not as a status each', a
   expect(result.unsupported?.sources).toEqual(['notion', 'coda'])
   expect(result.sources.map(({ source }) => source)).toEqual(['slack'])
 })
+
+it('reads a GitLab administrator source, whose entries are the viewer’s own verified events', async () => {
+  fakes.accounts = [
+    {
+      account: { ...account('gitlab-source', 'gitlab'), type: 'admin_source' },
+      items: items('gitlab', 2, 3, 5),
+      readSize: 3,
+    },
+  ]
+  const result = await listMyActivity.execute({ principal, input: { organizationId } })
+  expect(result.items.map(({ title }) => title)).toEqual(['gitlab-0', 'gitlab-1'])
+  expect(result.unsupported).toBeUndefined()
+})
