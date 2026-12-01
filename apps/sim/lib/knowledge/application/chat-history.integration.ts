@@ -333,6 +333,22 @@ describe('list_my_chat_history', () => {
     expect((await list()).questions[0]?.answerExcerpt).toBeUndefined()
   })
 
+  it('never shows hidden thinking cut off by the answer prefix', async () => {
+    const id = await chat()
+    await ask(id, 'a long think', '2026-11-02T10:00:00Z')
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      seq: nextSeq(id),
+      content: { content: `<thinking>${'private reasoning '.repeat(400)}</thinking>The answer` },
+      createdAt: new Date('2026-11-02T10:00:30Z'),
+    })
+
+    const [question] = (await list({ includeAnswers: true })).questions
+    expect(question?.answerExcerpt).toBeUndefined()
+  })
+
   it("gives an unanswered question no answer, rather than the next question's", async () => {
     const id = await chat()
     await ask(id, 'stopped question', '2026-11-02T10:00:00Z')

@@ -126,6 +126,9 @@ function resolveWindow(input: ListMyChatHistoryInput): { from: Date; to: Date } 
 function answerExcerpt(content: string | null): string | undefined {
   if (!content) return undefined
   const text = stripInteractiveCards(content)
+    // The read is a prefix, so a thinking section can end past it; what follows its opening tag
+    // is hidden text, never the answer.
+    .replace(/<thinking>(?![\s\S]*<\/thinking>)[\s\S]*$/, '')
     .replace(/<source>[\s\S]*?<\/source>/g, '')
     .replace(/\s+/g, ' ')
     .trim()
