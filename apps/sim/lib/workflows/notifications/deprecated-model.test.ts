@@ -45,7 +45,7 @@ describe('notifyDeprecatedModelUsed', () => {
     ])
     expect(extendLockMock).toHaveBeenCalledWith(
       'deprecated-model-notice:v1:wf-1:claude-sonnet-4-5',
-      '1',
+      expect.any(String),
       30 * 24 * 60 * 60
     )
     expect(releaseLockMock).not.toHaveBeenCalled()
@@ -60,9 +60,36 @@ describe('notifyDeprecatedModelUsed', () => {
 
     expect(releaseLockMock).toHaveBeenCalledWith(
       'deprecated-model-notice:v1:wf-1:claude-sonnet-4-5',
-      '1'
+      acquireLockMock.mock.calls[0][1]
     )
     expect(extendLockMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps the monthly claim when only some recipients were reached', async () => {
+    queueTableRows(schemaMock.workflow, [WORKFLOW_ROW])
+    queueTableRows(schemaMock.user, [OWNER])
+    sendEmailSpy
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false, message: 'provider down' })
+
+    await notifyDeprecatedModelUsed(NOTICE)
+
+    expect(extendLockMock).toHaveBeenCalledTimes(1)
+    expect(releaseLockMock).not.toHaveBeenCalled()
+  })
+
+  it('re-claims the month when the sending claim lapsed mid-send', async () => {
+    queueTableRows(schemaMock.workflow, [WORKFLOW_ROW])
+    queueTableRows(schemaMock.user, [OWNER])
+    extendLockMock.mockResolvedValue(false)
+
+    await notifyDeprecatedModelUsed(NOTICE)
+
+    expect(acquireLockMock).toHaveBeenLastCalledWith(
+      'deprecated-model-notice:v1:wf-1:claude-sonnet-4-5',
+      acquireLockMock.mock.calls[0][1],
+      30 * 24 * 60 * 60
+    )
   })
 
   it('sends nothing while an earlier notice for the same workflow and model is live', async () => {

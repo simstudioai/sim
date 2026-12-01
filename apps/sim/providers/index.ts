@@ -6,7 +6,6 @@ import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
-import { notifyDeprecatedModelUsed } from '@/lib/workflows/notifications/deprecated-model'
 import type { StreamingExecution } from '@/executor/types'
 import {
   continuePendingConversationCalls,
@@ -38,12 +37,7 @@ import {
   type ProviderFileRemoval,
   uploadLargeFilesToProvider,
 } from '@/providers/file-attachments.server'
-import {
-  getModelSunsetStatus,
-  isEvaluationModel,
-  isKnownModelId,
-  supportsTemperature,
-} from '@/providers/models'
+import { isEvaluationModel, isKnownModelId, supportsTemperature } from '@/providers/models'
 import { getProviderExecutor } from '@/providers/registry'
 import { addSettledCost, recordJournaledModelCost } from '@/providers/run-usage-limit'
 import {
@@ -257,15 +251,6 @@ export async function executeProviderRequest(
 
   if (isEvaluationModel(request.model) !== Boolean(request.evaluation)) {
     throw new Error('The selected model and request must use the same evaluation or chat modality')
-  }
-
-  // A run with a side-effect policy (dry run, workflow test) must not email anyone.
-  if (
-    request.workflowId &&
-    !runtimeContext?.executionContext?.sideEffects &&
-    getModelSunsetStatus(request.model) === 'deprecated'
-  ) {
-    void notifyDeprecatedModelUsed({ workflowId: request.workflowId, model: request.model })
   }
 
   let resolvedRequest = sanitizeRequest(request)

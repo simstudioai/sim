@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { getEmailSubject, renderDeprecatedModelEmail } from '@/components/emails'
 import { acquireLock, extendLock, releaseLock } from '@/lib/core/config/redis'
@@ -15,10 +16,11 @@ const MAX_DEPRECATED_MODEL_RECIPIENTS = 10
 /** A workflow that keeps running a retired model is re-notified at most this often. */
 const NOTICE_INTERVAL_SECONDS = 30 * 24 * 60 * 60
 
-/** Holds the notice while it is sent, so concurrent runs don't send it twice. */
-const SENDING_CLAIM_SECONDS = 10 * 60
-
-const CLAIM_VALUE = '1'
+/**
+ * Holds the notice while it is sent, so concurrent runs don't send it twice. Sized
+ * well past the worst case of {@link MAX_DEPRECATED_MODEL_RECIPIENTS} sequential sends.
+ */
+const SENDING_CLAIM_SECONDS = 30 * 60
 
 function noticeKey(workflowId: string, model: string): string {
   return `deprecated-model-notice:v1:${workflowId}:${model.toLowerCase()}`
@@ -28,7 +30,9 @@ function noticeKey(workflowId: string, model: string): string {
  * Emails a workflow's owner and its workspace admins that the workflow calls a
  * model its provider has retired, at most once per workflow and model per
  * {@link NOTICE_INTERVAL_SECONDS}. The claim is short while sending and only
- * extended once an email is delivered, so a failed attempt retries on a later run.
+ * extended once an email is delivered, so an attempt that reaches nobody retries on a
+ * later run. The notice is per workflow, not per recipient: once anyone responsible
+ * for the workflow has it, a recipient whose send failed is not retried.
  *
  * Best-effort by contract: this never throws, because the model call that
  * triggered it must proceed exactly as it would without the notice.
@@ -39,9 +43,10 @@ export async function notifyDeprecatedModelUsed(params: {
 }): Promise<void> {
   const { workflowId, model } = params
   const key = noticeKey(workflowId, model)
+  const claimToken = generateShortId()
 
   try {
-    const claimed = await acquireLock(key, CLAIM_VALUE, SENDING_CLAIM_SECONDS)
+    const claimed = await acquireLock(key, claimToken, SENDING_CLAIM_SECONDS)
     if (!claimed) return
   } catch (error) {
     logger.error('Failed to claim deprecated-model notice', error, { workflowId, model })
@@ -56,10 +61,11 @@ export async function notifyDeprecatedModelUsed(params: {
   }
 
   try {
-    if (delivered > 0) {
-      await extendLock(key, CLAIM_VALUE, NOTICE_INTERVAL_SECONDS)
-    } else {
-      await releaseLock(key, CLAIM_VALUE)
+    if (delivered === 0) {
+      await releaseLock(key, claimToken)
+    } else if (!(await extendLock(key, claimToken, NOTICE_INTERVAL_SECONDS))) {
+      // The sending claim lapsed mid-send; re-claim unless another run already has.
+      await acquireLock(key, claimToken, NOTICE_INTERVAL_SECONDS)
     }
   } catch (error) {
     logger.error('Failed to settle deprecated-model notice claim', error, { workflowId, model })
