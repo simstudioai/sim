@@ -49,6 +49,9 @@ const PROVIDER_KIND_SCHEMAS = {
   zoom: z.enum(['meeting']),
 } as const
 
+/** A collection one GitLab search selects. */
+export type GitLabSearchKind = z.output<typeof PROVIDER_KIND_SCHEMAS.gitlab>
+
 function hasSearchKinds(
   provider: LiveSearchProvider
 ): provider is keyof typeof PROVIDER_KIND_SCHEMAS {
@@ -522,6 +525,48 @@ export const searchPeopleInputSchema = z
     message: 'Pass either personId or a query with its cursor, not both.',
   })
 
+/**
+ * The caller's own questions to Sim over a window, oldest first. The 92-day window and the page
+ * bounds are literals so the worker's generated copy stays standalone.
+ */
+export const listMyChatHistoryInputSchema = z
+  .object({
+    startDate: z
+      .string()
+      .datetime({ offset: true })
+      .describe(
+        'Inclusive lower bound on when you asked, as an ISO datetime with your timezone offset. For whole days, use local midnight on the first day.'
+      ),
+    endDate: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe(
+        'Exclusive upper bound, at most 92 days after startDate; defaults to now. For whole days, use local midnight after the final day.'
+      ),
+    topK: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Questions per page, 50 by default.'),
+    cursor: z
+      .string()
+      .min(1)
+      .max(1024)
+      .optional()
+      .describe('nextCursor from the previous page of the same window.'),
+    includeAnswers: z
+      .boolean()
+      .optional()
+      .describe(
+        "Adds the start of Sim's answer to each question. Answers reflect the sources as they were when asked."
+      ),
+  })
+  .strict()
+export type ListMyChatHistoryInput = z.output<typeof listMyChatHistoryInputSchema>
+
 /** Connection requests name a provider and optionally an owned account to repair. */
 export const oauthGetAuthLinkInputSchema = z.object({
   providerName: z
@@ -591,6 +636,13 @@ export const assistantToolContracts = [
     description:
       'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
     inputSchema: searchPeopleInputSchema,
+  },
+  {
+    id: 'list_my_chat_history',
+    route: 'sim',
+    description:
+      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, oldest first, each with a link to its conversation. Covers only your own conversations that still exist.',
+    inputSchema: listMyChatHistoryInputSchema,
   },
   {
     id: 'list_my_activity',
