@@ -20,8 +20,10 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveContributionItem } from '@/lib/sim-search/live/application'
 
-const { liveItems, peopleOpen, directoryWithheld } = vi.hoisted(() => ({
+const { liveItems, peopleOpen, directoryWithheld, nothingSearched } = vi.hoisted(() => ({
   directoryWithheld: { value: false },
+  /** A search that reached no account, as live search reports one. */
+  nothingSearched: { value: false },
   liveItems: { value: [] as unknown[] },
   peopleOpen: { value: true },
 }))
@@ -35,6 +37,13 @@ vi.mock('@/lib/sim-search/live/application', async (importOriginal) => ({
       input: { onContributions?: (items: LiveContributionItem[]) => void }
     }) => {
       input.onContributions?.(liveItems.value as LiveContributionItem[])
+      if (nothingSearched.value)
+        return {
+          query: 'billing',
+          results: [],
+          retrieval: { status: 'partial', timedOutLegs: [] },
+          live: { backend: 'live', accounts: [], guidance: 'Nothing was searched.' },
+        }
       return {
         query: 'billing',
         results: [],
@@ -180,6 +189,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   peopleOpen.value = true
+  nothingSearched.value = false
   directoryWithheld.value = false
   liveItems.value = [
     item('jira', 'ENG-1', [
@@ -393,4 +403,57 @@ it('says the filter, not the topic, left no one when a department matches no con
   const result = await search({ department: 'no such department' })
   expect(result.experts).toEqual([])
   expect(result.note).toMatch(/no one in the directory matches the department or location filter/)
+})
+
+it('ranks the person who wrote about a topic above one who only posted files about it', async () => {
+  liveItems.value = [
+    ...[1, 2, 3].map((rank) =>
+      item('slack', `file-${rank}`, [{ role: 'sharer', providerUserId: 'U-LEAD' }], rank)
+    ),
+    item('gmail', 'mail-1', [{ role: 'author', email: email(billingDev) }], 4),
+  ]
+  const result = await search()
+  expect(result.experts.map((expert) => expert.personId)).toEqual([billingDev, billingLead])
+})
+
+it('counts a chat message after shared files, which neither are chat nor fill its cap', async () => {
+  liveItems.value = [
+    ...[1, 2, 3, 4, 5, 6].map((rank) =>
+      item('slack', `file-${rank}`, [{ role: 'sharer', providerUserId: 'U-LEAD' }], rank)
+    ),
+    item('slack', 'message-1', [{ role: 'author', providerUserId: 'U-LEAD' }], 7),
+  ]
+  const result = await search()
+  expect(result.experts[0]?.contributions).toEqual(
+    expect.arrayContaining([{ source: 'slack', role: 'author', count: 1 }])
+  )
+})
+
+it("credits the caller's own connected account to the caller's profile, and no one else's name", async () => {
+  liveItems.value = [
+    ...[1, 2].map((rank) =>
+      item(
+        'github',
+        `pr-${rank}`,
+        [{ role: 'author', providerUserId: 'octo', name: 'octo', self: true }],
+        rank
+      )
+    ),
+    item(
+      'github',
+      'pr-3',
+      [{ role: 'author', providerUserId: 'someone', name: 'Pat Developer' }],
+      3
+    ),
+  ]
+  const result = await search()
+  expect(result.experts.map((expert) => expert.email)).toEqual([email(adminId)])
+  expect(result.otherContributors?.map((other) => other.name)).toEqual(['Pat Developer'])
+})
+
+it('reports partial coverage when the search behind it reached no source', async () => {
+  nothingSearched.value = true
+  liveItems.value = []
+  const result = await search()
+  expect(result.coverage).toBe('partial')
 })

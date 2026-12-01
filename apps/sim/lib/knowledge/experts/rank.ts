@@ -9,6 +9,9 @@ const ROLE_WEIGHT: Record<LiveContributionRole, number> = {
   reviewer: 0.6,
   reporter: 0.5,
   editor: 0.5,
+  organizer: 0.5,
+  /** Posting or uploading a file says little about knowing its subject. */
+  sharer: 0.15,
 }
 /** A chat message says less than a ticket, page or change a person carried. */
 const SOURCE_WEIGHT: Record<string, number> = { slack: 0.3 }
@@ -92,7 +95,8 @@ export function rankContributors(
         evidence: [],
       }
       people.set(key, person)
-      const sourceWeight = SOURCE_WEIGHT[item.provider]
+      // A shared file is weighted as one already, so it is neither a chat message nor capped as one.
+      const sourceWeight = role === 'sharer' ? undefined : SOURCE_WEIGHT[item.provider]
       if (sourceWeight !== undefined) {
         const counted = person.chatItems.get(item.provider) ?? 0
         if (counted >= CHAT_ITEMS_PER_SOURCE) continue

@@ -80,6 +80,9 @@ export type LiveContributionRole =
   | 'editor'
   | 'owner'
   | 'reviewer'
+  | 'organizer'
+  /** Shared a file someone made elsewhere, such as an upload or attachment, rather than writing it. */
+  | 'sharer'
 
 /** One person a source names on an item, by whatever identity the source gives. */
 export interface LiveContributor {
@@ -88,6 +91,8 @@ export interface LiveContributor {
   email?: string | undefined
   /** The source's own ID for the person, such as a Slack user ID or an Atlassian account ID. */
   providerUserId?: string | undefined
+  /** The person is the member searching: their own connected account names them. */
+  self?: true | undefined
 }
 
 /**
@@ -127,6 +132,11 @@ export interface NativePage {
   /** Coverage is degraded: a collection failed, a cap applied, or evidence was dropped. */
   partial?: boolean
   message?: string
+  /**
+   * The provider user the member's own connection signs in as, given only to a search that asks
+   * for contributors, so a contribution under that user is known to be the member's.
+   */
+  selfUserId?: string | undefined
 }
 
 /** Per-request options shared by every native client method. */

@@ -16,6 +16,7 @@ import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
 import {
+  type LiveContributor,
   liveContributor,
   type NativeActivityEvent,
   type NativeActivityInput,
@@ -31,8 +32,41 @@ const DRIVE_FIELDS =
   'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me)'
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
+const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
+/**
+ * The names Google gives a meeting's generated files, which Meet files under its organizer: Gemini
+ * notes (`… - Notes by Gemini`), and a transcript or recording named for the meeting's start
+ * (`Weekly sync (2026-11-02 09:00 GMT-8) - Transcript`). They record a meeting someone held, not
+ * a document anyone wrote; a document merely titled `Interview Transcript` is not one.
+ */
+const MEETING_ARTIFACT =
+  /(?:\bNotes by Gemini|\d{1,2}:\d{2}\b[^)]*\)\s*[-–]\s*(?:Transcript|Recording))\s*$/i
+/** Drive items that hold no work of their own. */
+const HOLDS_NO_WORK = new Set(['folder', 'shortcut'].map((kind) => `${GOOGLE_NATIVE_MIME}${kind}`))
 export const escapeDriveLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+
+/**
+ * Who worked on a Drive file. A Google Doc, Sheet, Slide, Drawing or Form is written in Drive, so
+ * its owner and last editor wrote it; a meeting's generated notes or transcript, and any uploaded
+ * file, they only shared. A folder or shortcut holds no work of its own.
+ */
+function driveContributors(row: Record<string, unknown>): LiveContributor[] {
+  const mimeType = string(row.mimeType)
+  if (HOLDS_NO_WORK.has(mimeType)) return []
+  const written =
+    mimeType.startsWith(GOOGLE_NATIVE_MIME) && !MEETING_ARTIFACT.test(string(row.name))
+  const person = (value: unknown) => ({
+    name: string(object(value).displayName),
+    email: string(object(value).emailAddress),
+  })
+  return [
+    ...array(row.owners).flatMap((owner) =>
+      liveContributor(written ? 'owner' : 'sharer', person(owner))
+    ),
+    ...liveContributor(written ? 'editor' : 'sharer', person(row.lastModifyingUser)),
+  ]
+}
 
 function driveDocument(row: Record<string, unknown>): NativeDocument {
   return {
@@ -46,18 +80,7 @@ function driveDocument(row: Record<string, unknown>): NativeDocument {
     author: array(row.owners)
       .map((owner) => string(owner.displayName) || string(owner.emailAddress))
       .join(', '),
-    contributors: [
-      ...array(row.owners).flatMap((owner) =>
-        liveContributor('owner', {
-          name: string(owner.displayName),
-          email: string(owner.emailAddress),
-        })
-      ),
-      ...liveContributor('editor', {
-        name: string(object(row.lastModifyingUser).displayName),
-        email: string(object(row.lastModifyingUser).emailAddress),
-      }),
-    ],
+    contributors: driveContributors(row),
   }
 }
 
@@ -361,6 +384,44 @@ function gmailDateClauses(start?: string, end?: string): string[] {
   ].filter(Boolean)
 }
 
+/** The address in a From header, such as `Ada <ada@example.com>`. */
+function mailAddress(from: string): string {
+  return (from.match(/<([^>]+)>/)?.[1] ?? from).trim()
+}
+
+/**
+ * Whether the `dmarc` result in an Authentication-Results header passed for this From domain: the
+ * clause that begins with the `dmarc` method's own verdict, not text a sender put elsewhere.
+ */
+function dmarcPassedFor(authentication: string, domain: string | undefined): boolean {
+  const clause = authentication
+    .split(';')
+    .map((part) => part.trim().split(/\s+/))
+    .find(([verdict]) => verdict?.startsWith('dmarc='))
+  return Boolean(clause && clause[0] === 'dmarc=pass' && clause.includes(`header.from=${domain}`))
+}
+
+/**
+ * The sender of a message, when the mailbox vouches for them: mail the account holder sent, which
+ * Gmail sends only from the account or a verified alias, or mail whose From domain passed DMARC at
+ * Gmail's own server. Any other From is free text the sender chose, so it names no one.
+ */
+function verifiedSender(row: Record<string, unknown>): LiveContributor[] {
+  const from = gmailHeader(row, 'from')
+  const address = mailAddress(from)
+  const domain = address.split('@')[1]?.toLowerCase()
+  const sent = Array.isArray(row.labelIds) && row.labelIds.includes('SENT')
+  // Gmail's own receiving server writes the first Authentication-Results; a sender can add others below it.
+  const authentication = gmailHeader(row, 'authentication-results').toLowerCase()
+  const aligned =
+    Boolean(domain) &&
+    authentication.startsWith('mx.google.com') &&
+    dmarcPassedFor(authentication, domain)
+  if (!sent && !aligned) return []
+  const name = from.includes('<') ? from.slice(0, from.indexOf('<')).replace(/"/g, '').trim() : ''
+  return liveContributor('author', { name, email: address })
+}
+
 function gmailDocument(row: Record<string, unknown>): NativeDocument {
   const header = (name: string) => gmailHeader(row, name)
   const timestamp = Number(row.internalDate)
@@ -373,6 +434,7 @@ function gmailDocument(row: Record<string, unknown>): NativeDocument {
     url: `https://mail.google.com/mail/u/0/#all/${segment(string(row.id))}`,
     content: providerText(string(row.snippet), 'escaped'),
     author: header('from'),
+    contributors: verifiedSender(row),
     ...(Number.isFinite(timestamp) && timestamp > 0
       ? { modifiedAt: new Date(timestamp).toISOString() }
       : {}),
@@ -422,7 +484,11 @@ export async function searchGmail(
           await client.json(`/gmail/v1/users/me/messages/${segment(string(message.id))}`, {
             query: {
               format: 'metadata',
-              metadataHeaders: ['Subject', 'From'],
+              metadataHeaders: [
+                'Subject',
+                'From',
+                ...(input.contributors ? ['Authentication-Results'] : []),
+              ],
               fields: GMAIL_METADATA_FIELDS,
             },
           })
@@ -757,7 +823,21 @@ function eventDocument(
     eventStartAt,
     modifiedAt: string(row.updated),
     author: string(object(row.organizer).email),
+    contributors: verifiedOrganizer(row),
   }
+}
+
+/**
+ * The organizer of an event, when Google vouches for them: an organizer whose own account
+ * created it. An invitation imported from mail names any organizer its sender wrote, and
+ * `organizer.self` speaks for the calendar the copy sits on, not the member, so neither does.
+ */
+function verifiedOrganizer(row: Record<string, unknown>): LiveContributor[] {
+  const organizer = object(row.organizer)
+  const email = string(organizer.email).toLowerCase()
+  const created = string(object(row.creator).email).toLowerCase()
+  if (!email || created !== email) return []
+  return liveContributor('organizer', { name: string(organizer.displayName), email })
 }
 
 /**
