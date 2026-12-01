@@ -849,7 +849,7 @@ export function attachWorkspaceSourceApply(source: Command): void {
           // The read already walked the kind folders: only a read that found none, or a workflow
           // directory's base, needs the full check (which refuses with the reason).
           if (read.kinds.length === 0 || baseWorkflowOf(read.base) !== null) {
-            await assertWorkspaceDir(options.dir)
+            await assertWorkspaceDir(options.dir, 'apply')
           }
           assertBlobsFetched(options.dir, read, written.digests)
           promotion = options.to

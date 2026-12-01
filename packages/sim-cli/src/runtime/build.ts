@@ -294,7 +294,8 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
  *   another flag as its value is named, and a JSON operand is moved to the JSON flag it belongs to.
  * - An unknown option gets the command's own flags, and the sibling commands
  *   that do take it: `tables rows list --filter` belongs to `tables rows
- *   query`, which commander's near-spelling suggestion never reaches.
+ *   query`, which commander's near-spelling suggestion never reaches. An
+ *   unknown `--json` gets the root `--output json` every command takes instead.
  * - An id swallowed as an option because it opens with a dash gets the `--`
  *   escape, which commander never mentions.
  */
@@ -328,6 +329,7 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
         return [`Example: ${commandPath(command)} -- ${token}`]
       }
       const flag = token.split('=', 1)[0]
+      if (flag === '--json') return [optionList(command), 'For JSON output, pass --output json.']
       const owners = siblingsDeclaring(command, flag)
       return [
         optionList(command),

@@ -350,7 +350,7 @@ export function attachWorkspaceSourceGet(source: Command): void {
       const kinds = parseKinds(options.only)
       const { client, profile } = connect()
       await withSourceDirLock(options.dir, async () => {
-        await assertSourceDirKind(options.dir, 'workspace')
+        await assertSourceDirKind(options.dir, 'workspace', 'get')
         // Read as leniently as an apply reads it: a base the parser refuses still names its workspace.
         const recorded = toRecord(
           await readSourceJson(options.dir, WORKSPACE_BASE_FILE)

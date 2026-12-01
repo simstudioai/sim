@@ -29,6 +29,7 @@ import { attachWorkflowSourceCheck } from './workflow-source-check'
 import { attachWorkflowSourceFind } from './workflow-source-find'
 import { attachWorkflowSourceGet } from './workflow-source-get'
 import { attachWorkflowSourceParams } from './workflow-source-params'
+import { attachWorkflowSourceReads } from './workflow-source-reads'
 import { attachWorkflowSourceDiff, attachWorkflowSourceStatus } from './workflow-source-status'
 import { attachWorkspaceOperationWait } from './workspace-operation-wait'
 import { attachWorkspaceSourceApply } from './workspace-source-apply'
@@ -90,9 +91,9 @@ export function attachProtocolCommands(program: Command): void {
     folders: 'listWorkflowFolders',
     createFolder: 'createWorkflowFolder',
   })
-  // All four augment commands the generated pass already built — `run` gains `--follow`,
-  // `runs get` gains block names, `runs` gains `wait`, and `source get` gains `--dir` — so they
-  // must attach after it, which is the order `buildProgram` calls them in.
+  // These augment commands the generated pass already built — `run` gains `--follow`, `runs get`
+  // gains block names, `runs` gains `wait`, and `source get`, `resources` and `catalog` gain
+  // `--dir` — so they must attach after it, which is the order `buildProgram` calls them in.
   attachWorkflowRunFollow(workflows)
   const runs = group(workflows, 'runs')
   attachWorkflowRunGet(runs)
@@ -110,6 +111,7 @@ export function attachProtocolCommands(program: Command): void {
   attachWorkflowSourceDiff(source)
   attachWorkflowSourceParams(source)
   attachWorkflowSourceFind(source)
+  attachWorkflowSourceReads(source)
 
   const workspaces = group(program, 'workspaces')
   attachWorkspaceOperationWait(group(workspaces, 'operations'))
@@ -122,6 +124,9 @@ export function attachProtocolCommands(program: Command): void {
   attachWorkspaceSourceCheck(workspaceSource)
   attachWorkspaceSourceStatus(workspaceSource)
   attachWorkspaceSourceDiff(workspaceSource)
+  for (const leaf of [...source.commands, ...workspaceSource.commands]) {
+    leaf.option('--json', 'Print machine-readable JSON (same as --output json)')
+  }
 
   attachLogsFollow(group(program, 'logs'))
 

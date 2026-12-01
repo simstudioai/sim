@@ -604,8 +604,8 @@ export async function kindFolders(
  * Refuses a directory a workspace command would find nothing in, so a mistyped `--dir` or a
  * workflow folder fails instead of passing with nothing checked or applied.
  */
-export async function assertWorkspaceDir(dir: string): Promise<void> {
-  await assertSourceDirKind(dir, 'workspace')
+export async function assertWorkspaceDir(dir: string, command: string): Promise<void> {
+  await assertSourceDirKind(dir, 'workspace', command)
   const { present } = await kindFolders(dir, APPLY_ORDER)
   if (present.length > 0) return
   throw new SourceDirError(

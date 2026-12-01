@@ -747,10 +747,10 @@ export function attachWorkflowSourceApply(source: Command): void {
         options.dir,
         async () => {
           const checked = await checkedWriteOptions(options)
-          await assertSourceDirKind(options.dir, 'workflow')
+          await assertSourceDirKind(options.dir, 'workflow', 'apply')
           const { client, profile } = connectApply()
           const lock = await readLock(options.dir)
-          const base = await readBase(options.dir, named)
+          const base = await readBase(options.dir, named, 'apply')
           const workflowId = base.workflowId
           const files = await readSourceFiles(options.dir, lock)
           if (!isReadOnly(mode)) {
@@ -847,7 +847,7 @@ export function attachWorkflowSourceCreate(source: Command): void {
         await withSourceCommandLock(
           options.dir,
           async () => {
-            await assertSourceDirKind(options.dir, 'workflow')
+            await assertSourceDirKind(options.dir, 'workflow', 'create')
             const checked = await checkedWriteOptions(options)
             if ((await readSourceText(options.dir, ENTRY_FILE)) === null) {
               if (options.dry || options.yes) {

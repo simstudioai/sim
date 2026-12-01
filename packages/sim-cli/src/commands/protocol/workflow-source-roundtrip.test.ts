@@ -5,7 +5,9 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -476,6 +478,30 @@ describe('line endings', () => {
     expect(read('.gitattributes')).toBe(
       '*.png binary\nworkflow.ts text eol=lf\nfunctions/** text eol=lf\n'
     )
+  })
+})
+
+describe('writing an answer back', () => {
+  const PAST = new Date('2020-01-01T00:00:00Z')
+  const modified = (path: string) => statSync(join(dir, path)).mtimeMs
+
+  it('leaves a file whose text the answer keeps untouched, and rewrites one edited by hand', async () => {
+    await get()
+    for (const path of Object.keys(FILES)) utimesSync(join(dir, path), PAST, PAST)
+    server.apply = () => json(appliedResponse(FILES))
+
+    await apply()
+
+    expect(modified('workflow.ts')).toBe(PAST.getTime())
+    expect(modified('functions/score.js')).toBe(PAST.getTime())
+
+    writeFileSync(join(dir, 'functions/score.js'), 'return 9\n')
+    utimesSync(join(dir, 'functions/score.js'), PAST, PAST)
+
+    await sim('workflows', 'source', 'get', WORKFLOW_ID, '--dir', dir, '--force')
+
+    expect(read('functions/score.js')).toBe(FILES['functions/score.js'])
+    expect(modified('workflow.ts')).toBe(PAST.getTime())
   })
 })
 

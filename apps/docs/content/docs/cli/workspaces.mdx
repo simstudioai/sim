@@ -703,6 +703,7 @@ sim workspaces source get [options]
 | `--dir <dir>` | Yes | Directory to write the workspace source into. |
 | `--only <kinds>` | No | Read only these kinds (comma-separated folders: secrets.ts, credentials.ts, tools, skills, mcp, tables, knowledge, files, workflows, deployments). |
 | `--force` | No | Replace files with edits no apply has saved. |
+| `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>
 
@@ -728,7 +729,7 @@ sim workspaces source status [options]
 | `--dir <dir>` | No | Workspace source directory written by `workspaces source get`. Defaults to `.`. |
 | `--only <kinds>` | No | Report only these kinds (comma-separated folders: secrets.ts, credentials.ts, tools, skills, mcp, tables, knowledge, files, workflows, deployments). |
 | `--offline` | No | Report local changes only, without asking the server. |
-| `--json` | No | Print the machine-readable status (same as --output json). |
+| `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>
 
@@ -760,6 +761,7 @@ sim workspaces source apply [options]
 | `--only <kinds>` | No | Apply only these kinds (comma-separated folders: secrets.ts, credentials.ts, tools, skills, mcp, tables, knowledge, files, workflows, deployments). |
 | `--to <workspaceId>` | No | Promote the directory to another workspace (dev to prod): its resources bind by key to that workspace's own and are updated in place. Only .sim/targets/&lt;workspaceId&gt;.json changes, the record the next promotion compares with: a resource changed there since is kept, or refused as stale (exit 5) when the directory changed it too. |
 | `--run <key=input>` | No | After the apply, dry-run workflows/&lt;key&gt;/'s saved draft with this input (JSON or @file, as `sim workflows run --dry --input` takes it; `--run <key>` alone: no input). Repeat it to test more workflows. deployments/ is applied only after every run completed, and only when every draft it publishes was test-run; a run that does not complete exits 1 and leaves the applied drafts in place. Sandboxed code (Python, shell, imports) really runs in it, network requests included, and is listed in runs[].sideEffects.unchecked. |
+| `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>
 
@@ -784,6 +786,7 @@ sim workspaces source check [options]
 | `--no-strict` | No | Never fail on a warning an apply saves. |
 | `--no-types` | No | Skip the type check (TypeScript 7.0.2 over tsconfig.json) that runs after the compile. |
 | `--verbose` | No | Also list the info findings hidden by default: every one with --output json, blocks placed by autolayout in the display. |
+| `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>
 
@@ -821,7 +824,7 @@ sim workspaces source diff [paths...] [options]
 | --- | --- | --- |
 | `--dir <dir>` | No | Workspace source directory written by `workspaces source get`. Defaults to `.`. |
 | `--server` | No | Compare with the server's current source instead of the base. |
-| `--json` | No | Print the machine-readable diff (same as --output json). |
+| `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>
 

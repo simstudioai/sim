@@ -338,7 +338,7 @@ export function attachWorkflowSourceFind(source: Command): void {
     .addHelpText('after', FIND_HELP)
     .action(async (queries: string[], options: { dir: string }, command: Command) => {
       const profile = actingProfileFrom(command)
-      await assertSourceDirKind(options.dir, 'workflow')
+      await assertSourceDirKind(options.dir, 'workflow', 'find')
       const catalog = await lookupCatalog(options.dir, profile)
       const { compiled, files } = await compileWorkflowDir(options.dir, catalog)
       if (queries.some((query) => normalizeWorkflowBlockName(query) === '')) {
