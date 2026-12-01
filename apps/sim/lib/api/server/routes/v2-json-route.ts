@@ -610,6 +610,12 @@ interface V2JsonRouteOptions<C extends JsonApiRouteContract, O extends Applicati
     principal: Principal
     params: Record<string, string | string[] | undefined>
   }): void | Promise<void>
+  /**
+   * Runs once the caller is admitted, before the body is read, and returns a release called once
+   * the request is answered, however it ends: a hold that must cover reading the body, such as
+   * room reserved for a large one. What it throws is rendered by `errorPolicy`.
+   */
+  reserveBody?(request: NextRequest): () => void
   onSuccess?(args: {
     principal: Principal
     input: NoInfer<I>
@@ -702,94 +708,107 @@ export function defineV2JsonRoute<
         }
       }
 
-      const parsed = await parseRequest(options.contract, request, context ?? {}, {
-        ...V2_PARSE_DEFAULTS,
-        invalidJsonResponse: () => v2InvalidBodyResponse(request),
-        ...options.parseOptions,
-        validationErrorResponseBySlice: v2ValidationError,
-      })
-      if (!parsed.success) return parsed.response
-
-      const credentialFacts: V2CredentialFacts = {
-        keyType: auth.keyType,
-        keyExpiresAt: auth.keyExpiresAt,
+      let release: (() => void) | undefined
+      try {
+        release = options.reserveBody?.(request)
+      } catch (error) {
+        const response = options.errorPolicy.render(error)
+        if (response) return response
+        throw error
       }
 
-      if (request.method === 'HEAD' && options.headSafe === false) {
-        let input: I
+      try {
+        const parsed = await parseRequest(options.contract, request, context ?? {}, {
+          ...V2_PARSE_DEFAULTS,
+          invalidJsonResponse: () => v2InvalidBodyResponse(request),
+          ...options.parseOptions,
+          validationErrorResponseBySlice: v2ValidationError,
+        })
+        if (!parsed.success) return parsed.response
+
+        const credentialFacts: V2CredentialFacts = {
+          keyType: auth.keyType,
+          keyExpiresAt: auth.keyExpiresAt,
+        }
+
+        if (request.method === 'HEAD' && options.headSafe === false) {
+          let input: I
+          try {
+            input = options.mapInput(parsed.data, credentialFacts)
+          } catch (error) {
+            const response = options.errorPolicy.render(error)
+            if (response) return response
+            throw error
+          }
+          return v2HeadAuthorizationResponse({
+            useCase: options.useCase,
+            principal: auth.principal,
+            input,
+            request,
+            errorPolicy: options.errorPolicy,
+          })
+        }
+
         try {
-          input = options.mapInput(parsed.data, credentialFacts)
+          const input = options.mapInput(parsed.data, credentialFacts)
+          // A Mothership request is admitted without a rate limit, so it is charged nothing more.
+          if (options.rateLimitCost && 'rateLimitSubjectIds' in auth) {
+            const cost = Math.min(
+              options.rateLimitCost(input),
+              options.rateLimit.maxCost ?? Number.POSITIVE_INFINITY
+            )
+            const limited =
+              cost > 1
+                ? await options.rateLimit.enforce(request, auth, options.operation, cost - 1)
+                : null
+            if (limited) return limited
+          }
+          const result = await options.useCase.execute({
+            principal: auth.principal,
+            input,
+            request,
+          })
+          const entityTag = options.entityTag ? `"${options.entityTag(result)}"` : undefined
+          if (entityTag && entityTagMatches(request, entityTag)) {
+            await options.onSuccess?.({ principal: auth.principal, input, result })
+            return notModifiedResponse(entityTag)
+          }
+          const responseSchema = options.contract.response
+          if (responseSchema.mode !== 'json') {
+            throw new Error('V2 JSON route response mode changed after initialization')
+          }
+          const cacheKey = entityTag ? `${entityTag} ${JSON.stringify(parsed.data)}` : undefined
+          const cached = cacheKey ? validatedByTag?.get(cacheKey) : undefined
+          const validatedBody: unknown =
+            cached ?? responseSchema.schema.parse(await options.present(result, parsed.data))
+          if (
+            cacheKey &&
+            cached === undefined &&
+            validatedBody !== undefined &&
+            validatedBody !== null
+          ) {
+            validatedByTag?.set(cacheKey, validatedBody)
+          }
+          const responseStatus = options.statusForResult?.(result) ?? successStatus
+          if (!successStatuses.includes(responseStatus)) {
+            throw new Error(
+              `V2 JSON route produced undeclared success status ${responseStatus}; expected ${successStatuses.join(', ')}`
+            )
+          }
+          await options.onSuccess?.({ principal: auth.principal, input, result })
+          return NextResponse.json(validatedBody, {
+            status: responseStatus,
+            headers: entityTag
+              ? { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag }
+              : { 'Cache-Control': 'private, no-store' },
+          })
         } catch (error) {
           const response = options.errorPolicy.render(error)
           if (response) return response
           throw error
         }
-        return v2HeadAuthorizationResponse({
-          useCase: options.useCase,
-          principal: auth.principal,
-          input,
-          request,
-          errorPolicy: options.errorPolicy,
-        })
-      }
-
-      try {
-        const input = options.mapInput(parsed.data, credentialFacts)
-        // A Mothership request is admitted without a rate limit, so it is charged nothing more.
-        if (options.rateLimitCost && 'rateLimitSubjectIds' in auth) {
-          const cost = Math.min(
-            options.rateLimitCost(input),
-            options.rateLimit.maxCost ?? Number.POSITIVE_INFINITY
-          )
-          const limited =
-            cost > 1
-              ? await options.rateLimit.enforce(request, auth, options.operation, cost - 1)
-              : null
-          if (limited) return limited
-        }
-        const result = await options.useCase.execute({
-          principal: auth.principal,
-          input,
-          request,
-        })
-        const entityTag = options.entityTag ? `"${options.entityTag(result)}"` : undefined
-        if (entityTag && entityTagMatches(request, entityTag)) {
-          await options.onSuccess?.({ principal: auth.principal, input, result })
-          return notModifiedResponse(entityTag)
-        }
-        const responseSchema = options.contract.response
-        if (responseSchema.mode !== 'json') {
-          throw new Error('V2 JSON route response mode changed after initialization')
-        }
-        const cacheKey = entityTag ? `${entityTag} ${JSON.stringify(parsed.data)}` : undefined
-        const cached = cacheKey ? validatedByTag?.get(cacheKey) : undefined
-        const validatedBody: unknown =
-          cached ?? responseSchema.schema.parse(await options.present(result, parsed.data))
-        if (
-          cacheKey &&
-          cached === undefined &&
-          validatedBody !== undefined &&
-          validatedBody !== null
-        ) {
-          validatedByTag?.set(cacheKey, validatedBody)
-        }
-        const responseStatus = options.statusForResult?.(result) ?? successStatus
-        if (!successStatuses.includes(responseStatus)) {
-          throw new Error(
-            `V2 JSON route produced undeclared success status ${responseStatus}; expected ${successStatuses.join(', ')}`
-          )
-        }
-        await options.onSuccess?.({ principal: auth.principal, input, result })
-        return NextResponse.json(validatedBody, {
-          status: responseStatus,
-          headers: entityTag
-            ? { 'Cache-Control': REVALIDATE_CACHE_CONTROL, ETag: entityTag }
-            : { 'Cache-Control': 'private, no-store' },
-        })
-      } catch (error) {
-        const response = options.errorPolicy.render(error)
-        if (response) return response
-        throw error
+      } finally {
+        release?.()
       }
     },
     {

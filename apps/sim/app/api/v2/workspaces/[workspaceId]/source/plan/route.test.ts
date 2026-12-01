@@ -109,4 +109,63 @@ describe('POST /api/v2/workspaces/{workspaceId}/source/plan', () => {
     expect(data.diagnostics).toHaveLength(1_001)
     expect(data.diagnostics.at(-1)).toMatchObject({ code: 'I_FINDINGS_TRUNCATED' })
   })
+
+  it('reads a body past the 10 MiB proxy ceiling whole, as a large table rows file sends', async () => {
+    const rows = `${'{"code":"a","note":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}\n'.repeat(160_000)}`
+
+    const response = await plan({ 'tables/leads.rows.jsonl': rows })
+
+    expect(response.status).toBe(200)
+    expect(mocks.plan.mock.calls[0][0].input.files['tables/leads.rows.jsonl']).toBe(rows)
+  })
+
+  it('refuses a body unread with 429 once the plans in flight hold as many bodies as their slots, and frees the room of every answered request', async () => {
+    const result = await mocks.plan()
+    const finish: Array<() => void> = []
+    mocks.plan.mockImplementation(
+      () => new Promise((resolve) => finish.push(() => resolve(result)))
+    )
+    // No declared length, so each reserves a body at the cap.
+    const running = Array.from({ length: 4 }, () => plan({ 'workflows/a/workflow.ts': WORKFLOW }))
+    await vi.waitFor(() => expect(finish).toHaveLength(4))
+
+    let read = false
+    const unread = await POST(
+      new NextRequest(`http://localhost:3000/api/v2/workspaces/${WORKSPACE_ID}/source/plan`, {
+        method: 'POST',
+        headers: { 'x-api-key': 'key', 'content-type': 'application/json', 'content-length': '2' },
+        body: new ReadableStream(
+          {
+            pull(controller) {
+              read = true
+              controller.enqueue(new TextEncoder().encode('{}'))
+              controller.close()
+            },
+          },
+          { highWaterMark: 0 }
+        ),
+        duplex: 'half',
+      }),
+      { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) }
+    )
+    expect(unread.status).toBe(429)
+    expect(read).toBe(false)
+
+    for (const done of finish) done()
+    await Promise.all(running)
+    mocks.plan.mockResolvedValue(result)
+    // More malformed bodies one after another than the lane holds at once: each frees its room.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const malformed = await POST(
+        new NextRequest(`http://localhost:3000/api/v2/workspaces/${WORKSPACE_ID}/source/plan`, {
+          method: 'POST',
+          headers: { 'x-api-key': 'key', 'content-type': 'application/json' },
+          body: '{',
+        }),
+        { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) }
+      )
+      expect(malformed.status).toBe(400)
+    }
+    expect((await plan({ 'workflows/a/workflow.ts': WORKFLOW })).status).toBe(200)
+  })
 })

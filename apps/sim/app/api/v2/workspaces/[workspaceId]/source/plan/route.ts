@@ -1,7 +1,7 @@
 import { WORKSPACE_SOURCE_REQUEST_MAX_BYTES } from '@sim/workspace-code/limits'
 import { v2PlanWorkspaceSourceContract } from '@/lib/api/contracts/v2/workspace-source'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
-import { withSourceSlot } from '@/lib/workflows/api'
+import { reserveWorkspaceSourceBody, withSourceSlot } from '@/lib/workflows/api'
 import {
   presentWorkspaceApply,
   v2WorkspaceSourceErrorPolicy,
@@ -27,7 +27,8 @@ export const POST = defineV2JsonRoute({
   operation: workspaceSourceOperations.plan,
   rateLimit: v2RateLimits.sourcePlan,
   errorPolicy: v2WorkspaceSourceErrorPolicy,
-  parseOptions: { maxBodyBytes: WORKSPACE_SOURCE_REQUEST_MAX_BYTES },
+  parseOptions: { maxBodyBytes: WORKSPACE_SOURCE_REQUEST_MAX_BYTES, bypassesProxy: true },
+  reserveBody: reserveWorkspaceSourceBody('plan'),
   mapInput: ({ params, body }) => ({
     workspaceId: params.workspaceId,
     files: body.files,

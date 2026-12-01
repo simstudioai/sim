@@ -1,4 +1,6 @@
-import type { NextResponse } from 'next/server'
+import { WORKSPACE_SOURCE_REQUEST_MAX_BYTES } from '@sim/workspace-code/limits'
+import type { NextRequest, NextResponse } from 'next/server'
+import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
 import { internalErrorResponse } from '@/lib/api/server/routes'
 import type { JsonErrorResponseDescriptor } from '@/lib/api/server/routes/types'
 import type { ApplicationOperation, AuthorizingUseCase } from '@/lib/core/application'
@@ -27,12 +29,60 @@ const SOURCE_BUSY_HEADERS = { 'Retry-After': '5' }
 
 /** A source request refused because this process already runs as many as it may. */
 class SourceSlotBusyError extends Error {
-  constructor(readonly lane: SourceLane) {
-    super(
-      `This server is already running ${SOURCE_LANES[lane].max} source ${SOURCE_LANES[lane].noun}; retry shortly.`
-    )
+  constructor(message: string) {
+    super(message)
     this.name = 'SourceSlotBusyError'
   }
+}
+
+/** Bytes of workspace source bodies each lane holds at once, reserved before they are read. */
+const heldSourceBodyBytes: Record<SourceLane, number> = { read: 0, editor: 0, plan: 0, apply: 0 }
+
+/**
+ * A route's `reserveBody` for a workspace source apply or plan, whose body is read outside the
+ * proxy's 10 MiB buffer and before the use case takes a slot: room for the body in its lane
+ * (`laneOf`, or the lane it picks for the request), as many bytes as the lane's slots hold bodies
+ * at the cap, reserved before the body is read. A body reserves its declared length (Node never
+ * delivers more than one declares), or the cap when it declares none. Refused with a `429` (see
+ * {@link renderSourceSlotBusy}) when the lane's bodies already leave too little room, so a burst
+ * cannot hold more bodies in memory than the lane would ever run.
+ */
+export function reserveWorkspaceSourceBody(
+  laneOf: SourceLane | ((request: NextRequest) => SourceLane)
+): (request: NextRequest) => () => void {
+  return (request) => {
+    const lane = typeof laneOf === 'function' ? laneOf(request) : laneOf
+    const declared = Number(request.headers.get('content-length') ?? Number.NaN)
+    const bytes =
+      Number.isSafeInteger(declared) && declared >= 0
+        ? Math.min(declared, WORKSPACE_SOURCE_REQUEST_MAX_BYTES)
+        : WORKSPACE_SOURCE_REQUEST_MAX_BYTES
+    const budget = SOURCE_LANES[lane].max * WORKSPACE_SOURCE_REQUEST_MAX_BYTES
+    if (heldSourceBodyBytes[lane] + bytes > budget) {
+      throw new SourceSlotBusyError(
+        `This server is already reading as many source ${SOURCE_LANES[lane].noun} as it holds at once; retry shortly.`
+      )
+    }
+    heldSourceBodyBytes[lane] += bytes
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      heldSourceBodyBytes[lane] -= bytes
+    }
+  }
+}
+
+/**
+ * The lane of a request to a source apply route that also serves dry runs, read from its `dry`
+ * query (or the deprecated `dryRun`) before the request is parsed: {@link applyOrDryRunLane}'s.
+ */
+export function applyOrDryRunRequestLane(request: NextRequest): SourceLane {
+  const { searchParams } = request.nextUrl
+  const dry = booleanQueryFlagSchema.safeParse(
+    searchParams.get('dry') ?? searchParams.get('dryRun')
+  )
+  return applyOrDryRunLane({ dryRun: dry.data === true })
 }
 
 /**
@@ -51,7 +101,9 @@ export function withSourceSlot<O extends ApplicationOperation, I, R>(
     async execute(args) {
       const lane = typeof laneOf === 'function' ? laneOf(args.input) : laneOf
       if (runningSourceRequests[lane] >= SOURCE_LANES[lane].max) {
-        throw new SourceSlotBusyError(lane)
+        throw new SourceSlotBusyError(
+          `This server is already running ${SOURCE_LANES[lane].max} source ${SOURCE_LANES[lane].noun}; retry shortly.`
+        )
       }
       runningSourceRequests[lane] += 1
       try {
