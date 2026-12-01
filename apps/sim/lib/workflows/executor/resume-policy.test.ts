@@ -1,3 +1,4 @@
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { describe, expect, it } from 'vitest'
 import {
   MAX_AUTOMATIC_RESUME_ADMISSION_RETRIES,
@@ -52,9 +53,7 @@ describe('automatic resume admission policy', () => {
 })
 
 describe('who a resumed run acts as', () => {
-  const base = {
-    principal: { kind: 'session', userId: 'starter' } as const,
-  }
+  const base = { principal: createSessionPrincipal({ userId: 'starter' }) }
 
   it('keeps a member who resumed a branch that completed without pausing again', () => {
     expect(
