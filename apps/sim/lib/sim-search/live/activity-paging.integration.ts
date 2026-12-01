@@ -134,13 +134,23 @@ it('returns every item of every account exactly once, newest first, across pages
     .flatMap(({ items: list }) => list)
     .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
     .map((item) => item.id)
-  for (const topK of [2, 10]) {
+  /** Each listing changes its page size after the first page, as a continuation may. */
+  for (const [firstTopK, laterTopK] of [
+    [2, 2],
+    [10, 10],
+    [2, 7],
+    [10, 3],
+  ]) {
     const seen: string[] = []
     let cursor: string | undefined
     for (let page = 0; page < 30 && (page === 0 || cursor); page++) {
       const result = await listMyActivity.execute({
         principal,
-        input: { organizationId, topK, ...(cursor ? { cursor } : {}) },
+        input: {
+          organizationId,
+          topK: page ? laterTopK : firstTopK,
+          ...(cursor ? { cursor } : {}),
+        },
       })
       seen.push(...result.items.map(({ title }) => title))
       cursor = result.nextCursor

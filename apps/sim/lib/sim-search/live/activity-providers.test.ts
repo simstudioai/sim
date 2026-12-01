@@ -365,6 +365,33 @@ describe('Atlassian activity', () => {
     expect(page).toMatchObject({ partial: true })
   })
 
+  it('reads every assignment in the window whatever page size the caller asks for', async () => {
+    const assigned = ['ENG-1', 'ENG-2', 'ENG-3'].map((key, index) => ({
+      key,
+      fields: { summary: key, updated: '2026-11-07T09:00:00.000Z' },
+      changelog: {
+        histories: [
+          {
+            created: `2026-11-0${index + 2}T08:00:00.000Z`,
+            items: [{ field: 'assignee', to: 'me' }],
+          },
+        ],
+      },
+    }))
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/jira/cloud/rest/api/3/myself') return { accountId: 'me' }
+      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
+      const body = (options as { body?: { jql?: string; maxResults?: number } } | undefined)?.body
+      if (!body?.jql?.includes('assignee CHANGED TO currentUser()')) return { issues: [] }
+      return { issues: assigned.slice(0, body.maxResults) }
+    })
+    const page = await atlassianActivity(api, 'jira', { ...WINDOW, limit: 2 })
+    expect(
+      page.streams.flatMap((stream) => stream.events.map((event) => event.document.id))
+    ).toEqual(['ENG-3', 'ENG-2', 'ENG-1'])
+  })
+
   it('reports a Jira issue at the moment it was assigned to the member, from its history', async () => {
     const api = client((path, options) => {
       if (path === '/oauth/token/accessible-resources') return [site]

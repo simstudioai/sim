@@ -83,7 +83,9 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
       }
       const result = await run(new ResolvedSecretTraceRegistry(), signal, async (more) => {
         if (more <= 0) return undefined
+        signal.throwIfAborted()
         const rejected = await v2RateLimits.publicApi.enforce(request, auth, operation, more)
+        signal.throwIfAborted()
         if (!rejected) return undefined
         outcome = 'rate_limited'
         return rateLimitMessage(rejected)

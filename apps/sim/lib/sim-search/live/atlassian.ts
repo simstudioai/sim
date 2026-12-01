@@ -431,6 +431,8 @@ function confluenceWallClock(instant: string, offsetHours: number): string {
   return `"${shifted.toISOString().slice(0, 16).replace('T', ' ').replaceAll('-', '/')}"`
 }
 
+/** Results per provider request of a listing read whole, the same on every page of a listing. */
+const LISTING_PAGE_SIZE = 50
 /** Provider pages one bounded listing reads; more is reported as partial coverage. */
 const MAX_LISTING_PAGES = 2
 
@@ -579,7 +581,15 @@ async function jiraAssignedStream(
     'updated'
   )
   const { rows, capped } = await readListing(async (cursor) => {
-    const data = await jiraSearch(client, cloudId, input, jql, { expand: 'changelog' }, cursor)
+    /** A fixed page size, so a continuation that asks for fewer entries reads the same issues. */
+    const data = await jiraSearch(
+      client,
+      cloudId,
+      input,
+      jql,
+      { expand: 'changelog', maxResults: LISTING_PAGE_SIZE },
+      cursor
+    )
     return { rows: array(data.issues), next: string(data.nextPageToken) || undefined }
   })
   const start = Date.parse(input.start)
@@ -651,7 +661,7 @@ const MAX_VERSION_CHECKS = 10
 /** Version histories read at once. */
 const VERSION_CHECK_CONCURRENCY = 5
 /** Results per Confluence search request. */
-const CONFLUENCE_PAGE_SIZE = '50'
+const CONFLUENCE_PAGE_SIZE = String(LISTING_PAGE_SIZE)
 
 /**
  * The member's latest version of a page within the window, from its version history, or
