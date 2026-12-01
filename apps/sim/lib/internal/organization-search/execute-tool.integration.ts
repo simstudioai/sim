@@ -6,7 +6,15 @@
  */
 import type { ExecutorOrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { member, organization, user, workflow, workspace } from '@sim/db/schema'
+import {
+  copilotChats,
+  copilotMessages,
+  member,
+  organization,
+  user,
+  workflow,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
@@ -40,10 +48,11 @@ const users = [memberUserId, colleagueUserId, outsiderUserId]
 
 function call(
   context: Partial<InternalToolOperationContext> & { workflowId: string },
-  input: unknown
+  input: unknown,
+  toolId = 'organization_search_people'
 ) {
   return executeOrganizationSearchTool({
-    toolId: 'organization_search_people',
+    toolId,
     input,
     headers: new Headers(),
     context,
@@ -156,6 +165,34 @@ describe('Organization Search tools in a workflow run', () => {
     })
   })
 
+  it("lists the run's person's own chat history, never a colleague's", async () => {
+    for (const [userId, question] of [
+      [memberUserId, 'my question'],
+      [colleagueUserId, 'colleague question'],
+    ] as const) {
+      const chatId = generateId()
+      await db
+        .insert(copilotChats)
+        .values({ id: chatId, userId, organizationId, type: 'mothership' })
+      await db.insert(copilotMessages).values({
+        chatId,
+        messageId: generateId(),
+        role: 'user',
+        content: { content: question },
+        createdAt: new Date('2026-11-02T10:00:00Z'),
+      })
+    }
+
+    const response = await call(
+      runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-08T00:00:00Z' },
+      'organization_list_my_chat_history'
+    )
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.questions.map((q: { question: string }) => q.question)).toEqual(['my question'])
+  })
+
   it('refuses a run in an organization without Search', async () => {
     searchAvailable.value = false
     try {
@@ -172,29 +209,36 @@ describe('Organization Search tools in a workflow run', () => {
     }
   })
 
-  it('refuses a scheduled run, which has no person to search as', async () => {
-    const response = await call(
-      {
-        workflowId: organizationWorkflowId,
-        workspaceId: organizationWorkspaceId,
-        userId: memberUserId,
-        executorDelegationOrigin: {
+  it.each([
+    ['organization_search_people', { query: colleagueName }],
+    ['organization_list_my_chat_history', { startDate: '2026-11-01T00:00:00Z' }],
+  ] as const)(
+    'refuses a scheduled run of %s, which has no person to act as',
+    async (toolId, input) => {
+      const response = await call(
+        {
           workflowId: organizationWorkflowId,
-          principal: {
-            kind: 'system',
-            serviceId: 'schedule',
-            workspaceId: organizationWorkspaceId,
+          workspaceId: organizationWorkspaceId,
+          userId: memberUserId,
+          executorDelegationOrigin: {
             workflowId: organizationWorkflowId,
+            principal: {
+              kind: 'system',
+              serviceId: 'schedule',
+              workspaceId: organizationWorkspaceId,
+              workflowId: organizationWorkflowId,
+            },
           },
         },
-      },
-      { query: colleagueName }
-    )
-    expect(response.status).toBe(403)
-    expect(await response.json()).toEqual({
-      error: expect.stringContaining('scheduled and webhook triggers run without a user'),
-    })
-  })
+        input,
+        toolId
+      )
+      expect(response.status).toBe(403)
+      expect(await response.json()).toEqual({
+        error: expect.stringContaining('scheduled and webhook triggers run without a user'),
+      })
+    }
+  )
 
   it("refuses a person who is not a member of the workflow's organization", async () => {
     const response = await call(

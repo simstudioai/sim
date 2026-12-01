@@ -12,6 +12,7 @@ const OPERATIONS = [
   { label: 'Search', id: 'search' },
   { label: 'Read Document', id: 'read_document' },
   { label: 'Search People', id: 'search_people' },
+  { label: 'List My Chat History', id: 'list_my_chat_history' },
 ] as const
 
 const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id))
@@ -20,9 +21,9 @@ const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id
 export const OrganizationBlock: BlockConfig = {
   type: 'organization',
   name: 'Organization Search',
-  description: 'Search your organization’s sources and people directory',
+  description: 'Search your organization’s sources, people directory, and your own chat history',
   longDescription:
-    'Search the organization’s connected sources through their live APIs, read the documents they return, and look people up in the People directory. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
+    'Search the organization’s connected sources through their live APIs, read the documents they return, and look people up in the People directory, and list your own questions to Sim over a date window. Every operation runs as the person who started the run, within their own access, so a scheduled or webhook run without a person fails instead of borrowing anyone’s access.',
   bestPractices: `
   - Use Search to find candidates, then Read Document with a returned documentId when the passage is not enough.
   - Search People covers only this organization's people; use Search for customers, vendors, and other outside contacts.
@@ -41,6 +42,10 @@ export const OrganizationBlock: BlockConfig = {
         ],
         read_document: [{ text: 'Read', field: 'documentId', core: true }],
         search_people: ['Find people', { text: 'matching', field: 'query' }],
+        list_my_chat_history: [
+          'List my questions to Sim',
+          { text: 'since', field: 'historyStartDate' },
+        ],
       },
     },
   },
@@ -84,6 +89,35 @@ export const OrganizationBlock: BlockConfig = {
       placeholder: '2026-02-01T00:00:00-08:00 (exclusive)',
       condition: { field: 'operation', value: 'search' },
       mode: 'advanced',
+    },
+    {
+      id: 'historyStartDate',
+      title: 'Start Date',
+      type: 'short-input',
+      placeholder: '2026-01-01T00:00:00-08:00 (inclusive)',
+      condition: { field: 'operation', value: 'list_my_chat_history' },
+      required: { field: 'operation', value: 'list_my_chat_history' },
+    },
+    {
+      id: 'historyEndDate',
+      title: 'End Date',
+      type: 'short-input',
+      placeholder: 'Now, or an exclusive ISO datetime',
+      condition: { field: 'operation', value: 'list_my_chat_history' },
+    },
+    {
+      id: 'historyCursor',
+      title: 'Cursor',
+      type: 'short-input',
+      placeholder: 'nextCursor from the previous page',
+      condition: { field: 'operation', value: 'list_my_chat_history' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeAnswers',
+      title: 'Include Answers',
+      type: 'switch',
+      condition: { field: 'operation', value: 'list_my_chat_history' },
     },
     {
       id: 'modifiedAfter',
@@ -144,8 +178,8 @@ export const OrganizationBlock: BlockConfig = {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: '20',
-      condition: { field: 'operation', value: 'search' },
+      placeholder: '20 for Search, 50 for chat history',
+      condition: { field: 'operation', value: ['search', 'list_my_chat_history'] },
       mode: 'advanced',
     },
     {
@@ -208,6 +242,13 @@ export const OrganizationBlock: BlockConfig = {
           throw new Error('Read Document needs either a Document or a list of Documents')
         return {
           ...params,
+          ...(operation === 'list_my_chat_history'
+            ? {
+                startDate: blockFieldOrToolArg(context, params.historyStartDate, params.startDate),
+                endDate: blockFieldOrToolArg(context, params.historyEndDate, params.endDate),
+                cursor: blockFieldOrToolArg(context, params.historyCursor, params.cursor),
+              }
+            : {}),
           ...(operation === 'search'
             ? {
                 documentIds: blockFieldOrToolArg(
@@ -250,6 +291,13 @@ export const OrganizationBlock: BlockConfig = {
     startOffset: { type: 'number', description: 'Where to continue reading' },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search' },
+    historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
+    historyStartDate: {
+      type: 'string',
+      description: 'Chat history: inclusive start (ISO datetime)',
+    },
+    historyEndDate: { type: 'string', description: 'Chat history: exclusive end (ISO datetime)' },
+    includeAnswers: { type: 'boolean', description: 'Chat history: add the start of each answer' },
   },
   outputs: {
     results: { type: 'array', description: 'Search: matching documents with passages' },
@@ -267,7 +315,14 @@ export const OrganizationBlock: BlockConfig = {
     },
     people: { type: 'array', description: 'Search People: matching people' },
     person: { type: 'json', description: 'Search People: the one matching person' },
-    nextCursor: { type: 'string', description: 'Search People: cursor for the next page' },
+    nextCursor: {
+      type: 'string',
+      description: 'Search People or List My Chat History: cursor for the next page',
+    },
+    questions: {
+      type: 'array',
+      description: 'List My Chat History: the person’s own questions, oldest first',
+    },
     note: { type: 'string', description: 'Search People: guidance when no one matches' },
   },
 }

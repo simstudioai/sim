@@ -30,6 +30,15 @@ export interface OrganizationSearchPeopleParams {
   cursor?: string
 }
 
+/** `organization_list_my_chat_history` input: a window of the run's person's own questions. */
+export interface OrganizationListMyChatHistoryParams {
+  startDate: string
+  endDate?: string
+  topK?: number
+  cursor?: string
+  includeAnswers?: boolean
+}
+
 /** Every Organization Search tool returns its Search MCP tool's result as its output. */
 export interface OrganizationToolResponse extends ToolResponse {
   output: Record<string, unknown>

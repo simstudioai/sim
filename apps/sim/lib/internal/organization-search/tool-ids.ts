@@ -7,6 +7,7 @@ export const ORGANIZATION_SEARCH_TOOL_IDS = [
   'organization_search',
   'organization_read_document',
   'organization_search_people',
+  'organization_list_my_chat_history',
 ] as const
 
 export type OrganizationSearchToolId = (typeof ORGANIZATION_SEARCH_TOOL_IDS)[number]

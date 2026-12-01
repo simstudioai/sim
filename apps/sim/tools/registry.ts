@@ -4041,6 +4041,7 @@ import {
   oracleUpdateTool,
 } from '@/tools/oracledb'
 import {
+  organizationListMyChatHistoryTool,
   organizationReadDocumentTool,
   organizationSearchPeopleTool,
   organizationSearchTool,
@@ -11264,6 +11265,7 @@ export const tools: Record<string, ExecutableToolConfig> = {
   organization_search: organizationSearchTool,
   organization_read_document: organizationReadDocumentTool,
   organization_search_people: organizationSearchPeopleTool,
+  organization_list_my_chat_history: organizationListMyChatHistoryTool,
   knowledge_upload_chunk: knowledgeUploadChunkTool,
   knowledge_create_document: knowledgeCreateDocumentTool,
   knowledge_list_tags: knowledgeListTagsTool,

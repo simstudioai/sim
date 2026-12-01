@@ -1,6 +1,7 @@
 {
   "namespace": "organization",
   "methods": {
+    "list_my_chat_history": "listMyChatHistory",
     "read_document": "readDocument",
     "search": "search",
     "search_people": "searchPeople"
