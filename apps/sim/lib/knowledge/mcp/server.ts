@@ -209,7 +209,8 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
   // Only a person has a chat history; a workspace API key acts for no one.
   if (resolvePrincipalSubjectUserId(principal))
     registerListMyChatHistoryTool(server, { execute, principal, organizationId })
-  if (context.listMyActivity)
+  // Activity is always the caller's own; a workspace API key has no person to list.
+  if (context.listMyActivity && resolvePrincipalSubjectUserId(principal))
     registerListMyActivityTool(server, { execute, principal, organizationId, request })
 
   return server

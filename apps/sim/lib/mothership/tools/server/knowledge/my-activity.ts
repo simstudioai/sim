@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { z } from 'zod'
 import { listMyActivityInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
-import { liveCitationId } from '@/lib/knowledge/search/citation'
+import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
   executeCopilotOrganizationKnowledgeUseCase,
   messageForCopilotKnowledgeError,
@@ -54,7 +54,7 @@ export const listMyActivityServerTool: BaseServerTool = {
           ...data,
           items: data.items.map((item) => ({
             ...item,
-            citationId: liveCitationId(item.documentId),
+            citationId: activityCitationId(item.documentId, item.url),
             citationUrl: item.url,
           })),
         },
