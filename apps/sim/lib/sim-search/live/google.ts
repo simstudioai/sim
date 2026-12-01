@@ -34,26 +34,28 @@ const DRIVE_FIELDS =
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
 /**
- * A meeting's generated notes, transcript or recording, which Meet files under its organizer: they
- * record a meeting someone held, not a document anyone wrote.
+ * The names Google gives a meeting's generated files, which Meet files under its organizer: Gemini
+ * notes (`… - Notes by Gemini`), and a transcript or recording named for the meeting's start
+ * (`Weekly sync (2026-11-02 09:00 GMT-8) - Transcript`). They record a meeting someone held, not
+ * a document anyone wrote; a document merely titled `Interview Transcript` is not one.
  */
-const MEETING_ARTIFACT = /(?:Notes by Gemini|Transcript|Recording)\s*$/i
-/** The Google formats a person writes in Drive, as opposed to files they upload there. */
-const WRITTEN_IN_DRIVE = new Set(
-  ['document', 'spreadsheet', 'presentation'].map((kind) => `${GOOGLE_NATIVE_MIME}${kind}`)
-)
+const MEETING_ARTIFACT =
+  /(?:\bNotes by Gemini|\d{1,2}:\d{2}\b[^)]*\)\s*[-–]\s*(?:Transcript|Recording))\s*$/i
+/** Drive items that hold no work of their own. */
+const HOLDS_NO_WORK = new Set(['folder', 'shortcut'].map((kind) => `${GOOGLE_NATIVE_MIME}${kind}`))
 export const escapeDriveLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 
 /**
- * Who worked on a Drive file. A Google Doc, Sheet or Slide is written in Drive, so its owner and
- * last editor wrote it; a meeting's generated notes or transcript, and any other file, they only
- * shared. A folder or shortcut holds no work of its own.
+ * Who worked on a Drive file. A Google Doc, Sheet, Slide, Drawing or Form is written in Drive, so
+ * its owner and last editor wrote it; a meeting's generated notes or transcript, and any uploaded
+ * file, they only shared. A folder or shortcut holds no work of its own.
  */
 function driveContributors(row: Record<string, unknown>): LiveContributor[] {
   const mimeType = string(row.mimeType)
-  if (mimeType.startsWith(GOOGLE_NATIVE_MIME) && !WRITTEN_IN_DRIVE.has(mimeType)) return []
-  const written = WRITTEN_IN_DRIVE.has(mimeType) && !MEETING_ARTIFACT.test(string(row.name))
+  if (HOLDS_NO_WORK.has(mimeType)) return []
+  const written =
+    mimeType.startsWith(GOOGLE_NATIVE_MIME) && !MEETING_ARTIFACT.test(string(row.name))
   const person = (value: unknown) => ({
     name: string(object(value).displayName),
     email: string(object(value).emailAddress),

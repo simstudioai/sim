@@ -809,12 +809,38 @@ describe('who a source vouches for, for expert search', () => {
           mimeType: 'application/vnd.google-apps.document',
           owners: owner,
         },
+        {
+          id: 'transcript',
+          name: 'Audit sync (2026-11-02 09:00 GMT-8) - Transcript',
+          mimeType: 'application/vnd.google-apps.document',
+          owners: owner,
+        },
+        {
+          id: 'interview',
+          name: 'Interview Transcript',
+          mimeType: 'application/vnd.google-apps.document',
+          owners: owner,
+        },
+        {
+          id: 'drawing',
+          name: 'Audit flow',
+          mimeType: 'application/vnd.google-apps.drawing',
+          owners: owner,
+        },
       ],
     })
     const driveRoles = (await searchDrive(drive, input)).documents.map((document) =>
       (document.contributors ?? []).map((contributor) => contributor.role)
     )
-    expect(driveRoles).toEqual([['owner', 'editor'], ['sharer', 'sharer'], [], ['sharer']])
+    expect(driveRoles).toEqual([
+      ['owner', 'editor'],
+      ['sharer', 'sharer'],
+      [],
+      ['sharer'],
+      ['sharer'],
+      ['owner'],
+      ['owner'],
+    ])
     const slack = client()
     slack.json.mockResolvedValue({
       ok: true,
