@@ -263,8 +263,7 @@ export interface AutomGoogleAutocompleteResponse extends ToolResponse {
 export interface AutomBingSearchParams {
   apiKey: string
   query: string
-  market?: string
-  page?: number
+  country?: string
   numResults?: number
 }
 
