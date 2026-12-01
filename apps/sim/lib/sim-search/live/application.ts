@@ -417,7 +417,7 @@ function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean
 }
 
 /** The page where the caller connects their own accounts in this scope. */
-export function liveIntegrationsUrl(owner: ResourceOwner): string {
+function liveIntegrationsUrl(owner: ResourceOwner): string {
   const path = owner.organizationId
     ? organizationRoutes(owner.organizationId).integrations
     : `/workspace/${owner.workspaceId}/integrations`
