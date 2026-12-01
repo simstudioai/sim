@@ -2182,6 +2182,36 @@ describe('the code files an apply sends', () => {
     expect(sentCodeFiles()).toEqual(['functions/dropped.js', 'functions/used.js'])
   })
 
+  it('refuses a source whose files only the lock names push the request over the body limit', async () => {
+    writeFunctions('functions/used.js')
+    writeFileSync(join(dir, 'functions/dropped.js'), `//${'x'.repeat(10_000_000)}\n`)
+    writeFileSync(
+      join(dir, '.sim/lock.json'),
+      JSON.stringify({
+        ...LOCK,
+        blocks: {
+          dropped: {
+            id: 'b-dropped',
+            parent: null,
+            ident: 'dropped',
+            order: 0,
+            codeFile: 'functions/dropped.js',
+          },
+        },
+      })
+    )
+    writeFileSync(
+      join(dir, 'workflow.ts'),
+      entryWith("const used = fn('Used', { code: codeFile('./functions/used.js') })\n")
+    )
+    setTerminal(false)
+
+    const error = await apply(WORKFLOW_ID, '--dir', dir, '--dry').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ code: 'E_LIMIT_EXCEEDED', exitCode: 7 })
+    expect(request).not.toHaveBeenCalled()
+  })
+
   it('still refuses a source whose referenced function files are over the total size limit', async () => {
     mkdirSync(join(dir, 'functions'), { recursive: true })
     writeFileSync(join(dir, 'functions/big.js'), `//${'x'.repeat(4_000_000)}\n`)

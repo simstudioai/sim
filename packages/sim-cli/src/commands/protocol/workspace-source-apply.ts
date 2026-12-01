@@ -1416,10 +1416,12 @@ async function testRuns(
     }
   }
   // parseRuns compares names as written; the saved lock tells a const from its block key or id.
+  const triggerEntry = (key: string, trigger: string | undefined) =>
+    `${key}\0${trigger === undefined ? '' : lockTriggerId(locks.get(key), trigger)}`
   const entered = new Map<string, WorkspaceRun>()
   for (const target of targets) {
     if (target.request.trigger === undefined) continue
-    const entry = `${target.key}\0${lockTriggerId(locks.get(target.key), target.request.trigger)}`
+    const entry = triggerEntry(target.key, target.request.trigger)
     const earlier = entered.get(entry)
     if (earlier) {
       throw new SourceDirError(
@@ -1448,8 +1450,7 @@ async function testRuns(
     })
     const rewritten = outcome.next !== workspaceRunFlag(key, request)
     anyRewritten ||= rewritten
-    const { trigger } = parseRunValue(outcome.next).request
-    const entry = `${key}\0${trigger === undefined ? '' : lockTriggerId(locks.get(key), trigger)}`
+    const entry = triggerEntry(key, parseRunValue(outcome.next).request.trigger)
     const kept = next.get(entry)
     if (!kept || (kept.rewritten && !rewritten)) next.set(entry, { value: outcome.next, rewritten })
   }
