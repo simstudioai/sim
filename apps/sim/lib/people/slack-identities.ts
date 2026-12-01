@@ -9,7 +9,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray, sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
-import { and, desc, eq, notInArray, type SQL, sql } from 'drizzle-orm'
+import { and, eq, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { listSlackSearchMembers, type SlackSearchMember } from '@/lib/internal/slack/search-client'
 import { loadSlackSearchCredential } from '@/lib/knowledge/application/slack-search/repository'
@@ -27,6 +27,8 @@ const MAX_RATE_LIMIT_WAITS = 6
 /** The longest pause a rate limit may ask for before this refresh gives up until its retry. */
 const MAX_RATE_LIMIT_WAIT_MS = 60_000
 const UPSERT_CHUNK = 1000
+/** Slack Search bots, one per workspace, one refresh reads. */
+const MAX_WORKSPACES = 10
 /** Each leased organization gets its own budget, so a slow one cannot starve the next. */
 const ORGANIZATION_DEADLINE_MS = 100_000
 
@@ -106,11 +108,11 @@ async function readMembers(
 }
 
 /**
- * Brings one organization's Slack identities to its bot's current member list, writing only the
- * rows that changed. Without an enabled bot the identities go, and so does the refresh state, so
- * the organization is not visited again until a bot is enabled; without People they go too, and
- * the bot is checked again a day later. A list is written only while its bot is still the
- * organization's enabled one.
+ * Brings one organization's Slack identities to the current member lists of its enabled Slack
+ * Search bots, one workspace each, writing only the rows that changed. Without an enabled bot the
+ * identities go, and so does the refresh state, so the organization is not visited again until a
+ * bot is enabled; without People they go too, and the bots are checked again a day later. The
+ * lists are written only while every bot read is still enabled with the same credential.
  */
 async function refreshOrganization(
   lease: Lease,
@@ -118,7 +120,7 @@ async function refreshOrganization(
   signal: AbortSignal
 ): Promise<boolean> {
   const { organizationId } = lease
-  const [bot] = await db
+  const bots = await db
     .select({
       id: installation.id,
       credentialId: installation.credentialId,
@@ -127,11 +129,11 @@ async function refreshOrganization(
     })
     .from(installation)
     .where(and(eq(installation.organizationId, organizationId), eq(installation.enabled, true)))
-    .orderBy(desc(installation.updatedAt))
-    .limit(1)
-  if (!bot || !(await isPeopleEnabled(organizationId))) {
+    .orderBy(installation.teamId)
+    .limit(MAX_WORKSPACES)
+  if (!bots.length || !(await isPeopleEnabled(organizationId))) {
     return db.transaction(async (tx) => {
-      const [held] = bot
+      const [held] = bots.length
         ? await tx
             .update(refresh)
             .set({
@@ -146,32 +148,43 @@ async function refreshOrganization(
       return Boolean(held)
     })
   }
-  const { botToken } = await loadSlackSearchCredential(bot.credentialId, organizationId)
-  /** Slack is reached through the organization's own outbound route, like any of its requests. */
-  const members = await runWithOutboundOrganization(organizationId, () =>
-    readMembers(botToken, bot.teamId, deadline, signal)
-  )
-  const rows = [...new Map(members.map((member) => [member.email, member])).values()].map(
-    (member) => ({
-      organizationId,
-      email: member.email,
-      slackUserId: member.userId,
-      timezone: directoryTimeZone(member.timezone),
-    })
-  )
+  const rows: (typeof identity.$inferInsert)[] = []
+  for (const bot of bots) {
+    const { botToken } = await loadSlackSearchCredential(bot.credentialId, organizationId)
+    // Slack is reached through the organization's own outbound route, like any of its requests.
+    const members = await runWithOutboundOrganization(organizationId, () =>
+      readMembers(botToken, bot.teamId, deadline, signal)
+    )
+    for (const member of new Map(members.map((member) => [member.email, member])).values())
+      rows.push({
+        organizationId,
+        slackTeamId: bot.teamId,
+        email: member.email,
+        slackUserId: member.userId,
+        timezone: directoryTimeZone(member.timezone),
+      })
+  }
   return db.transaction(async (tx) => {
-    const [current] = await tx
+    const current = await tx
       .select({ id: installation.id })
       .from(installation)
       .where(
         and(
-          eq(installation.id, bot.id),
+          eq(installation.organizationId, organizationId),
           eq(installation.enabled, true),
-          eq(installation.credentialVersion, bot.credentialVersion)
+          or(
+            ...bots.map((bot) =>
+              and(
+                eq(installation.id, bot.id),
+                eq(installation.credentialVersion, bot.credentialVersion)
+              )
+            )
+          )
         )
       )
       .for('share')
-    if (!current) throw new SlackIdentityRefreshError('The Slack bot changed during the refresh')
+    if (current.length !== bots.length)
+      throw new SlackIdentityRefreshError('A Slack bot changed during the refresh')
     const [held] = await tx
       .update(refresh)
       .set({
@@ -188,21 +201,21 @@ async function refreshOrganization(
         .insert(identity)
         .values(chunk)
         .onConflictDoUpdate({
-          target: [identity.organizationId, identity.email],
+          target: [identity.organizationId, identity.slackTeamId, identity.email],
           set: { slackUserId: sql`excluded.slack_user_id`, timezone: sql`excluded.timezone` },
           setWhere: sql`(${identity.slackUserId}, ${identity.timezone}) IS DISTINCT FROM (excluded.slack_user_id, excluded.timezone)`,
         })
-    await tx.delete(identity).where(
-      and(
-        eq(identity.organizationId, organizationId),
-        rows.length
-          ? notInArray(
-              identity.email,
-              rows.map((row) => row.email)
-            )
-          : undefined
+    const kept = rows.map((row) => `${row.slackTeamId} ${row.email}`)
+    await tx
+      .delete(identity)
+      .where(
+        and(
+          eq(identity.organizationId, organizationId),
+          kept.length
+            ? notInArray(sql`${identity.slackTeamId} || ' ' || ${identity.email}`, kept)
+            : undefined
+        )
       )
-    )
     return true
   })
 }

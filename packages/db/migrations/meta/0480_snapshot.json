@@ -1,5 +1,5 @@
 {
-  "id": "fdef6823-891d-4d3c-b87a-2d4eb12c3986",
+  "id": "cb629741-d660-47a0-9ed2-f8fc23673347",
   "prevId": "4def9293-9888-48fc-bb87-4dfef84997da",
   "version": "7",
   "dialect": "postgresql",
@@ -18911,6 +18911,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "slack_team_id": {
+          "name": "slack_team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -18930,7 +18936,29 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "people_slack_identity_email_idx": {
+          "name": "people_slack_identity_email_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "people_slack_identity_organization_id_organization_id_fk": {
           "name": "people_slack_identity_organization_id_organization_id_fk",
@@ -18943,9 +18971,9 @@
         }
       },
       "compositePrimaryKeys": {
-        "people_slack_identity_organization_id_email_pk": {
-          "name": "people_slack_identity_organization_id_email_pk",
-          "columns": ["organization_id", "email"]
+        "people_slack_identity_organization_id_slack_team_id_email_pk": {
+          "name": "people_slack_identity_organization_id_slack_team_id_email_pk",
+          "columns": ["organization_id", "slack_team_id", "email"]
         }
       },
       "uniqueConstraints": {},

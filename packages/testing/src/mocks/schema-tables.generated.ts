@@ -613,7 +613,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'reportsCursor',
     'reportsComplete',
   ],
-  peopleSlackIdentity: ['organizationId', 'email', 'slackUserId', 'timezone'],
+  peopleSlackIdentity: ['organizationId', 'slackTeamId', 'email', 'slackUserId', 'timezone'],
   peopleSlackSync: ['organizationId', 'nextRefreshAt', 'leaseToken', 'refreshedAt', 'lastError'],
   peopleDirectoryPage: ['organizationId', 'runId', 'pageHash'],
   organizationMemberUsageLimit: [

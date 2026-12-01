@@ -2474,9 +2474,9 @@ export const peopleDirectoryStage = pgTable(
 )
 
 /**
- * Each person's Slack account in the organization's Slack Search workspace, by folded email, read
- * from Slack's member list with the installation's bot. A refresh replaces an organization's rows
- * whole, so a member who left Slack disappears with it.
+ * Each person's Slack account in each of the organization's Slack Search workspaces, by folded
+ * email, read from Slack's member list with that workspace's bot. A refresh brings an
+ * organization's rows to the current lists, so a member who left Slack disappears with them.
  */
 export const peopleSlackIdentity = pgTable(
   'people_slack_identity',
@@ -2484,12 +2484,17 @@ export const peopleSlackIdentity = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
+    /** The Slack workspace, one per Slack Search bot; a person may be in several. */
+    slackTeamId: text('slack_team_id').notNull(),
     email: text('email').notNull(),
     slackUserId: text('slack_user_id').notNull(),
     /** The IANA time zone the person set in Slack. */
     timezone: text('timezone'),
   },
-  (table) => [primaryKey({ columns: [table.organizationId, table.email] })]
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.slackTeamId, table.email] }),
+    index('people_slack_identity_email_idx').on(table.organizationId, table.email),
+  ]
 )
 
 /** When an organization's Slack identities were last refreshed, and why the last attempt failed. */

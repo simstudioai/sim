@@ -91,12 +91,14 @@ beforeAll(async () => {
   await db.insert(peopleSlackIdentity).values([
     {
       organizationId,
+      slackTeamId: 'T1',
       email: email(engineer),
       slackUserId: 'U-ENGINEER',
       timezone: 'Europe/Berlin',
     },
     {
       organizationId,
+      slackTeamId: 'T1',
       email: email(lead),
       slackUserId: 'U-LEAD',
       timezone: 'Asia/Tokyo',

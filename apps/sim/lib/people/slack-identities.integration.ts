@@ -167,6 +167,70 @@ it('discards a list read from a bot that was reconnected meanwhile', async () =>
   ])
 })
 
+it('reads every enabled workspace, keeping a person found in both under each', async () => {
+  const otherTeam = `T${generateId().slice(0, 8)}`
+  const otherCredential = generateId()
+  const otherInstallation = generateId()
+  await db.insert(credential).values({
+    id: otherCredential,
+    organizationId,
+    type: 'service_account',
+    providerId: 'slack',
+    displayName: 'Second Slack fixture',
+    createdBy: userId,
+    encryptedServiceAccountKey: 'fixture-only',
+  })
+  await db.insert(slackSearchInstallation).values({
+    id: otherInstallation,
+    organizationId,
+    credentialId: otherCredential,
+    appId: generateId(),
+    teamId: otherTeam,
+    teamName: 'Second fixture',
+    botUserId: 'UBOT2',
+    enabled: true,
+    revision: 'revision',
+    credentialVersion: 'version',
+  })
+  try {
+    listMembers.mockImplementation(async (_token: string, team: string) =>
+      team === otherTeam
+        ? page([
+            { userId: 'W3', email: 'three@example.test', timezone: null },
+            { userId: 'W9', email: 'nine@example.test', timezone: 'Asia/Tokyo' },
+          ])
+        : page([{ userId: 'U3', email: 'three@example.test', timezone: null }])
+    )
+    expect(await sweepNow()).toEqual({ refreshed: 1 })
+    const rows = await db
+      .select({
+        team: peopleSlackIdentity.slackTeamId,
+        email: peopleSlackIdentity.email,
+        slackUserId: peopleSlackIdentity.slackUserId,
+      })
+      .from(peopleSlackIdentity)
+      .where(eq(peopleSlackIdentity.organizationId, organizationId))
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { team: teamId, email: 'three@example.test', slackUserId: 'U3' },
+        { team: otherTeam, email: 'three@example.test', slackUserId: 'W3' },
+        { team: otherTeam, email: 'nine@example.test', slackUserId: 'W9' },
+      ])
+    )
+    expect(rows).toHaveLength(3)
+  } finally {
+    await db
+      .delete(slackSearchInstallation)
+      .where(eq(slackSearchInstallation.id, otherInstallation))
+    await db.delete(credential).where(eq(credential.id, otherCredential))
+    listMembers.mockReset()
+    listMembers.mockResolvedValueOnce(
+      page([{ userId: 'U3', email: 'three@example.test', timezone: null }])
+    )
+    await sweepNow()
+  }
+})
+
 it('keeps the last list and retries later when Slack fails', async () => {
   listMembers.mockRejectedValueOnce(new Error('Slack unavailable'))
   expect(await sweepNow()).toEqual({ refreshed: 0 })

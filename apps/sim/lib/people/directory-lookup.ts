@@ -65,7 +65,7 @@ function reportFacts(report: PersonSummary & { department: string | null; report
 }
 
 function personFacts(person: PersonRecord) {
-  const { department, location, startDate, timezone, slackUserId } = person
+  const { department, location, startDate, timezone, slackUserId, slackTeamId } = person
   return {
     ...summaryFacts(person),
     email: person.email,
@@ -73,7 +73,7 @@ function personFacts(person: PersonRecord) {
     ...(location ? { location } : {}),
     ...(startDate ? { startDate } : {}),
     ...(timezone ? { timezone } : {}),
-    ...(slackUserId ? { slackUserId } : {}),
+    ...(slackUserId ? { slackUserId, slackTeamId } : {}),
   }
 }
 

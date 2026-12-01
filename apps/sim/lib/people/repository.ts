@@ -160,16 +160,22 @@ const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
   coalesce(
     (SELECT tz.name FROM pg_timezone_names tz WHERE tz.name = p.timezone LIMIT 1), slack.timezone
   ) AS timezone,
-  slack.slack_user_id AS "slackUserId",
+  slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
   p.source AS "directorySource",
   p.manager_id AS "managerMemberId", to_jsonb(manager) AS manager,
   (extract(epoch from p.joined_at) * 1000)::float8 AS "joinedMs"`
 
-/** The joins {@link PERSON_FIELDS} reads, applied only to the rows a query returns. */
+/**
+ * The joins {@link PERSON_FIELDS} reads, applied only to the rows a query returns. A person in
+ * several Slack workspaces shows one of them, the same one each time.
+ */
 function personJoins(organizationId: string) {
   return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
-    LEFT JOIN ${peopleSlackIdentity} slack ON slack.organization_id = ${organizationId}
-      AND slack.email = ${foldedEmail(sql`p.email`)}`
+    LEFT JOIN LATERAL (
+      SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
+      WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
+      ORDER BY s.slack_team_id LIMIT 1
+    ) slack ON true`
 }
 
 const PEOPLE_KEYS = [
