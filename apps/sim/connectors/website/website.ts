@@ -267,6 +267,12 @@ async function readPage(
   }: { retryOptions?: SecureFetchRetryOptions; scope?: WebsiteScope; identify?: boolean } = {}
 ): Promise<PageRead> {
   const unlisted = (value: ExternalDocument): PageRead => ({ value, links: [] })
+  const excluded = (reason: string, read?: { links: string[]; base: string }): PageRead => ({
+    value: withdrawn(page, reason),
+    withdrawn: true,
+    links: read?.links ?? [],
+    ...(read ? { base: read.base } : {}),
+  })
   let resource: Awaited<ReturnType<typeof fetchSiteResource>>
   let finalUrl = page.url
   try {
@@ -288,14 +294,13 @@ async function readPage(
     )
   } catch (error) {
     if (error instanceof RedirectOutOfScopeError)
-      return unlisted(withdrawn(page, 'The page redirects outside this source'))
+      return excluded('The page redirects outside this source')
     if (!isPayloadSizeLimitError(error)) throw error
-    return unlisted(markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES)))
+    return excluded(sizeLimitSkipReason(PAGE_MAX_BYTES))
   }
   if (!resource) return unlisted(withdrawn(page, 'The page no longer exists on the site'))
   const contentType = resource.headers.get('content-type') ?? ''
-  if (!/html/i.test(contentType))
-    return unlisted(withdrawn(page, 'The URL serves a file, not an HTML page'))
+  if (!/html/i.test(contentType)) return excluded('The URL serves a file, not an HTML page')
   const header = robotsDirectives(resource.headers.get('x-robots-tag'))
   let extracted: ReturnType<typeof extractPageText>
   try {
@@ -303,7 +308,7 @@ async function readPage(
   } catch (error) {
     // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
     if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
-    return unlisted(withdrawn(page, 'The page is too complex to read'))
+    return excluded('The page is too complex to read')
   }
   const { title, text, noindex, baseHref, canonicalHref } = extracted
   const links = header.nofollow ? [] : extracted.links
@@ -312,9 +317,8 @@ async function readPage(
     if (baseHref) base = new URL(baseHref, finalUrl).toString()
   } catch {}
   // A page that opts out of indexing is not listed, but a crawl may still follow its links.
-  if (noindex || header.noindex)
-    return { value: withdrawn(page, 'The page asks not to be indexed'), links, base }
-  if (!text.trim()) return { value: withdrawn(page, 'The page has no text content'), links, base }
+  if (noindex || header.noindex) return excluded('The page asks not to be indexed', { links, base })
+  if (!text.trim()) return excluded('The page has no text content', { links, base })
   const identity = identify
     ? ((canonicalHref ? scopedPage(canonicalHref, scope, base) : null) ??
       scopedPage(finalUrl, scope) ??
@@ -344,7 +348,9 @@ const crawlCursorSchema = z.object({
   level: z.array(z.string()),
   next: z.array(z.string()),
   seen: z.array(z.string()),
+  admitted: z.number().int().min(0),
   listed: z.number().int().min(0),
+  capped: z.boolean(),
 })
 
 /** A crawl cursor's frontier, or a {@link CrawlCursorError} that restarts the listing. */
@@ -378,21 +384,29 @@ async function crawlListing(
     cursor ? parseCrawlCursor(cursor) : undefined
   )
   let nextCursor = slice.frontier && `${CRAWL_CURSOR_PREFIX}${JSON.stringify(slice.frontier)}`
-  const truncated = slice.truncated || (nextCursor?.length ?? 0) > CRAWL_CURSOR_MAX_CHARS
-  if (truncated) nextCursor = undefined
+  const overflow = (nextCursor?.length ?? 0) > CRAWL_CURSOR_MAX_CHARS
+  if (overflow) nextCursor = undefined
   // An empty listing would reconcile every stored page away, so fail instead.
   if (!nextCursor && slice.listedTotal === 0)
     throw new Error(
       'No pages found in the site’s sitemaps or by following its links within the configured scope'
     )
-  reportListing({ listed: slice.listedTotal, truncated, incomplete: slice.incomplete }, syncContext)
+  reportListing(
+    {
+      listed: slice.listedTotal,
+      truncated: slice.truncated || overflow,
+      incomplete: slice.incomplete,
+    },
+    syncContext
+  )
   let textBytes = 0
-  const documents = slice.listed.map(({ value: document }) => {
+  const listed = slice.listed.map(({ value: document }) => {
     textBytes += Buffer.byteLength(document.content)
     return textBytes <= CRAWL_SLICE_TEXT_BYTES
       ? document
       : { ...document, content: '', contentDeferred: true }
   })
+  const documents = [...listed, ...slice.withdrawn]
   return { documents, nextCursor, hasMore: Boolean(nextCursor) }
 }
 

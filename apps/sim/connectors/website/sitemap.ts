@@ -224,13 +224,15 @@ async function readSitemap(
     SITEMAP_MAX_BYTES
   )
   if (!resource) return null
-  const gzipped = resource.body[0] === 0x1f && resource.body[1] === 0x8b
-  return {
-    xml: (gzipped
-      ? gunzipSync(resource.body, { maxOutputLength: SITEMAP_MAX_DECOMPRESSED_BYTES })
-      : resource.body
-    ).toString('utf8'),
-    html: /html/i.test(resource.headers.get('content-type') ?? ''),
+  const html = /html/i.test(resource.headers.get('content-type') ?? '')
+  if (resource.body[0] !== 0x1f || resource.body[1] !== 0x8b)
+    return { xml: resource.body.toString('utf8'), html }
+  try {
+    const xml = gunzipSync(resource.body, { maxOutputLength: SITEMAP_MAX_DECOMPRESSED_BYTES })
+    return { xml: xml.toString('utf8'), html }
+  } catch {
+    // A corrupt or oversized gzip is a sitemap that cannot be read, as an invalid one is.
+    return { xml: '', html }
   }
 }
 

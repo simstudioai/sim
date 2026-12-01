@@ -19,6 +19,11 @@ export interface CrawledPage<T> {
   value: T
   /** The page as it belongs in the listing, absent when it does not. */
   listedAs?: WebsitePage
+  /**
+   * The page exists but is withdrawn (it opts out, or is permanently unreadable): `value` still
+   * reaches the sync, so a copy indexed before is replaced even when the crawl is incomplete.
+   */
+  withdrawn?: boolean
   links: string[]
   /** Where the page's relative links resolve: its final URL after redirects, or its `<base>`. */
   base?: string
@@ -26,15 +31,17 @@ export interface CrawledPage<T> {
 
 /**
  * Where a crawl stands between slices, small enough to carry in a listing cursor: the pages left
- * at the current depth, those found for the next, a short hash of every page queued or listed, and
- * how many pages the crawl has listed so far.
+ * at the current depth, those found for the next, a short hash of every page queued or listed, how
+ * many pages it has admitted against `maxPages` and listed, and whether the cap turned any away.
  */
 export interface CrawlFrontier {
   depth: number
   level: string[]
   next: string[]
   seen: string[]
+  admitted: number
   listed: number
+  capped: boolean
 }
 
 interface CrawlLimits {
@@ -51,8 +58,11 @@ interface CrawlLimits {
 /** One slice of a crawl: what it listed, and the frontier to resume from unless it finished. */
 export interface CrawlSlice<T> {
   listed: { page: WebsitePage; value: T }[]
+  /** Pages this slice read and withdrew, whose values replace any copy indexed before. */
+  withdrawn: T[]
   /** Pages the whole crawl has listed, this slice and those before it. */
   listedTotal: number
+  /** The page cap turned pages away, in this slice or one before it. */
   truncated: boolean
   incomplete: boolean
   frontier?: CrawlFrontier
@@ -66,11 +76,11 @@ function identityHash(url: string): string {
 /**
  * Discovers a site's pages by following links breadth-first from the configured URL, one slice at
  * a time: each in-scope page is read once across every slice, never deeper than `maxDepth` links
- * from the start, and no more pages are queued than `maxPages`. A slice ends at `endsAt` or
+ * from the start, and no more pages are admitted than `maxPages`. A slice ends at `endsAt` or
  * `maxListed` with a frontier the next slice resumes from, so a paced crawl reaches the whole site
- * over as many listing calls (and sync runs) as it needs. A crawl cut by the page cap is
+ * over as many listing calls (and sync runs) as it needs. A crawl whose cap turned pages away is
  * truncated, and one where a page could not be read is incomplete, so neither lets an unlisted
- * page read as removed. A configured URL outside the include paths is still read for its links,
+ * page read as removed; a capped crawl still reads every page it admitted. A configured URL outside the include paths is still read for its links,
  * but not listed: `read` receives the scope a page and its redirects must stay within.
  */
 export async function crawlSitePages<T>(
@@ -97,26 +107,43 @@ export async function crawlSitePages<T>(
   let level = resume ? rescope(resume.level, within()) : [start]
   let next = resume ? rescope(resume.next, scope) : []
   const seen = new Set(resume?.seen ?? [identityHash(start.url)])
+  let admitted = resume?.admitted ?? 1
   const listed: CrawlSlice<T>['listed'] = []
+  const withdrawn: T[] = []
   const listedTotal = () => (resume?.listed ?? 0) + listed.length
-  let truncated = false
+  let truncated = resume?.capped ?? false
   let incomplete = false
-  while (level.length) {
+  const slice = (frontier?: CrawlFrontier): CrawlSlice<T> => ({
+    listed,
+    withdrawn,
+    listedTotal: listedTotal(),
+    truncated,
+    incomplete,
+    ...(frontier ? { frontier } : {}),
+  })
+  while (level.length || next.length) {
+    // A level emptied by a narrower scope on resume still leads on to the next one.
+    if (!level.length) {
+      level = next
+      next = []
+      depth++
+      continue
+    }
     for (let offset = 0; offset < level.length; offset += CRAWL_CONCURRENCY) {
       if (
         limits.signal?.aborted ||
         (limits.endsAt !== undefined && Date.now() >= limits.endsAt) ||
         (limits.maxListed !== undefined && listed.length >= limits.maxListed)
-      ) {
-        const frontier = {
+      )
+        return slice({
           depth,
           level: level.slice(offset).map((page) => page.url),
           next: next.map((page) => page.url),
           seen: [...seen],
+          admitted,
           listed: listedTotal(),
-        }
-        return { listed, listedTotal: listedTotal(), truncated, incomplete, frontier }
-      }
+          capped: truncated,
+        })
       const batch = level.slice(offset, offset + CRAWL_CONCURRENCY)
       const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, (page) =>
         read(page, within(), limits.signal)
@@ -129,7 +156,9 @@ export async function crawlSitePages<T>(
           continue
         }
         const { value, listedAs, links, base } = result.value
-        if (listedAs && (depth > 0 || listedStart)) {
+        const inScope = depth > 0 || listedStart
+        if (inScope && result.value.withdrawn) withdrawn.push(value)
+        if (listedAs && inScope) {
           // A page served from, or canonical to, a URL the crawl has already met is that page.
           const identity = identityHash(listedAs.url)
           if (identity === identityHash(page.url) || !seen.has(identity)) {
@@ -144,11 +173,12 @@ export async function crawlSitePages<T>(
           if (!found) continue
           const identity = identityHash(found.url)
           if (seen.has(identity)) continue
-          if (seen.size >= limits.maxPages) {
+          if (admitted >= limits.maxPages) {
             truncated = true
             break
           }
           seen.add(identity)
+          admitted++
           next.push(found)
           queued++
         }
@@ -157,9 +187,7 @@ export async function crawlSitePages<T>(
         if (depth === 0 && queued === 0 && !truncated) incomplete = true
       }
     }
-    level = next
-    next = []
-    depth++
+    level = []
   }
-  return { listed, listedTotal: listedTotal(), truncated, incomplete }
+  return slice()
 }

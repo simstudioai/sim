@@ -32,6 +32,7 @@ let undeclared: 'html' | 'text' | undefined
 let crawlDelay = ''
 let lockedLink = false
 let extraLinks = ''
+let homeCanonical = false
 let flakyFailures = 0
 const pageRequests: { path: string; at: number }[] = []
 const sitemapRequests: number[] = []
@@ -69,8 +70,10 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'text/html',
-        `<html><head><title>Home</title></head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
+        `<html><head><title>Home</title>${homeCanonical ? `<link rel="canonical" href="${site}/home">` : ''}</head><body><nav><a href="/benefits">Benefits</a><a href="faq">FAQ</a><a href="/private/salaries">Pay</a><a href="${foreign}/elsewhere">Partner</a><a rel="nofollow" href="/secret">Secret</a></nav><main><p>Welcome.</p><a href="/hidden">Hidden</a><a href="/benefits#plans">Plans</a>${lockedLink ? '<a href="/locked">Locked</a>' : ''}${extraLinks}</main></body></html>`
       )
+    case '/corrupt.xml.gz':
+      return send(200, 'application/gzip', Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02]))
     case '/print-faq':
       return send(
         200,
@@ -322,6 +325,7 @@ beforeEach(() => {
   crawlDelay = ''
   lockedLink = false
   extraLinks = ''
+  homeCanonical = false
   flakyFailures = 0
   pageRequests.length = 0
   sitemapRequests.length = 0
@@ -350,7 +354,9 @@ async function listAll(
       cursor,
       syncContext
     )
-    urls.push(...page.documents.map((document) => document.externalId))
+    // Pages a crawl withdraws come along to replace stored copies; only indexed pages are listed.
+    for (const document of page.documents)
+      if (!document.skippedReason) urls.push(document.externalId)
     cursor = page.nextCursor
   } while (cursor)
   return urls
@@ -477,6 +483,7 @@ describe('website connector over real HTTP', () => {
     )
     expect(document?.skippedReason).toContain('size limit')
     expect(document?.content).toBe('')
+    expect(document?.skippedExistingDisposition).toBe('replace')
   })
 
   it('marks a listing cut by the page cap so absent pages are not reconciled away', async () => {
@@ -727,8 +734,9 @@ describe('website connector over real HTTP', () => {
     expect(context.listingCapped).toBe(true)
   })
 
-  it('keeps the pace robots.txt asks for between page requests', async () => {
+  it('keeps the pace robots.txt asks for between page requests and redirect hops', async () => {
     crawlDelay = '0.2'
+    extraLinks = '<a href="/old-faq">Old FAQ</a>'
     await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
     const times = pageRequests.map((request) => request.at)
     expect(times.length).toBeGreaterThanOrEqual(4)
@@ -806,11 +814,69 @@ describe('website connector over real HTTP', () => {
     expect(resumed.listingCapped).toBeUndefined()
   })
 
+  it('crawls the site in auto mode when its only sitemap is a corrupt gzip', async () => {
+    const urls = await listAll({ ...config(), sitemapUrl: `${site}/corrupt.xml.gz`, maxDepth: '1' })
+    expect(urls).toContain(`${site}/benefits`)
+  })
+
+  it('hands the sync a crawled page that opts out, so a copy indexed before is withdrawn', async () => {
+    const listed = await websiteConnector.listDocuments(
+      `X-Api-Key: ${KEY}`,
+      { ...config(), discovery: 'links', maxDepth: '1' },
+      undefined,
+      {}
+    )
+    expect(
+      listed.documents.find((document) => document.externalId === `${site}/hidden`)
+    ).toMatchObject({
+      skippedReason: 'The page asks not to be indexed',
+      skippedExistingDisposition: 'replace',
+    })
+  })
+
+  it('counts a page listed under its canonical URL once against the page cap', async () => {
+    homeCanonical = true
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1', maxPages: '2' })
+    expect(urls).toContain(`${site}/home`)
+    expect(urls.filter((url) => url !== `${site}/home`)).toHaveLength(1)
+  })
+
+  it('keeps reading the pages a capped crawl admitted, across slices', async () => {
+    extraLinks = Array.from({ length: 70 }, (_, index) => `<a href="/many-${index}">Page</a>`).join(
+      ''
+    )
+    const context: Record<string, unknown> = {}
+    const urls = await listAll(
+      { ...config(), discovery: 'links', maxDepth: '1', maxPages: '60' },
+      context
+    )
+    // The home page and the three pages it links first take four of the 60 admissions.
+    expect(urls).toContain(`${site}/many-55`)
+    expect(urls).not.toContain(`${site}/many-56`)
+    expect(context.listingCapped).toBe(true)
+  })
+
+  it('moves on to the next depth when a narrower robots.txt empties the level it resumes', async () => {
+    // A frontier saved before robots.txt began disallowing every page left at its depth.
+    const cursor = `crawl:${JSON.stringify({
+      depth: 1,
+      level: [`${site}/private/a`],
+      next: [`${site}/benefits`],
+      seen: [],
+      admitted: 3,
+      listed: 1,
+      capped: false,
+    })}`
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '3' }, {}, cursor)
+    expect(urls).toContain(`${site}/benefits`)
+  })
+
   it('charges a redirect hop to the Crawl-delay', async () => {
     crawlDelay = '0.2'
     await listAll({ siteUrl: `${site}/guide`, discovery: 'links' })
     const at = (path: string) => pageRequests.find((request) => request.path === path)?.at ?? 0
     expect(at('/guide')).toBeGreaterThan(0)
+    expect(at('/guide/') - at('/guide')).toBeGreaterThanOrEqual(150)
     expect(at('/guide/intro') - at('/guide')).toBeGreaterThanOrEqual(350)
   })
 

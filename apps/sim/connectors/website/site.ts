@@ -147,38 +147,33 @@ const REQUEST_DEADLINE_MS = 120_000
  */
 const ROBOTS_PARSE_BYTES = 500 * 1024
 
-/**
- * The pace robots.txt's Crawl-delay asks a sync's requests to keep. `wait` holds a request until
- * its turn; `charge` takes a turn for a request already on its way, a redirect hop, so the next
- * request waits for both.
- */
+/** The pace robots.txt's Crawl-delay asks a sync's requests to keep. */
 export interface SitePace {
   delayMs: number
+  /** Holds a request, or a redirect hop, until its turn. */
   wait: (signal?: AbortSignal) => Promise<void>
-  charge: () => void
 }
 
 /**
- * Spaces requests at least `delayMs` apart, in the order they ask, however many run at once: the
- * Crawl-delay a site requests, applied to every request of the sync.
+ * Spaces requests at least `delayMs` apart, one turn at a time in the order they ask, however
+ * many run at once: the Crawl-delay a site requests, applied to every request of the sync and to
+ * every redirect hop, which waits its turn like any other request.
  */
 export function sitePace(delayMs: number): SitePace {
-  let nextSlot = 0
-  const reserve = () => {
-    const slot = Math.max(Date.now(), nextSlot)
-    if (delayMs) nextSlot = slot + delayMs
-    return slot
-  }
+  let lastAt = Number.NEGATIVE_INFINITY
+  let turns: Promise<void> = Promise.resolve()
   return {
     delayMs,
-    charge: () => {
-      reserve()
-    },
-    wait: async (signal) => {
-      signal?.throwIfAborted()
-      const wait = reserve() - Date.now()
-      if (wait > 0) await interruptibleSleep(wait, signal)
-      signal?.throwIfAborted()
+    wait: (signal) => {
+      const turn = turns.then(async () => {
+        signal?.throwIfAborted()
+        const wait = lastAt + delayMs - Date.now()
+        if (wait > 0) await interruptibleSleep(wait, signal)
+        signal?.throwIfAborted()
+        lastAt = Date.now()
+      })
+      turns = turn.catch(() => {})
+      return turn
     },
   }
 }
@@ -188,7 +183,7 @@ interface SiteRequest {
   headers: Record<string, string>
   accept: string
   retryOptions?: SecureFetchRetryOptions
-  /** Paces the request, each redirect hop and every retry, which waits at least the delay. */
+  /** Paces the request and each redirect hop; a retry waits at least the delay. */
   pace?: SitePace
 }
 
@@ -235,10 +230,8 @@ async function siteGet(
       signal: deadline,
       headers: { ...headers, Accept: accept, 'User-Agent': `${WEBSITE_CRAWLER_TOKEN}/1.0` },
       redirectPolicy: redirect.policy,
-      assertRedirectTarget: (target) => {
-        redirect.assertTarget?.(new URL(target))
-        pace?.charge()
-      },
+      assertRedirectTarget: (target) => redirect.assertTarget?.(new URL(target)),
+      ...(pace ? { beforeRedirect: () => pace.wait(deadline) } : {}),
     },
     {
       timeout: ATTEMPT_TIMEOUT_MS,
