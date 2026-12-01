@@ -226,7 +226,8 @@ async function listGitLabPersonItems(
   path: string,
   kind: 'issues' | 'merge_requests',
   person: GitLabPerson,
-  cursor: string | undefined
+  cursor: string | undefined,
+  group: boolean
 ): Promise<NativePage> {
   const roles =
     kind === 'merge_requests'
@@ -245,6 +246,8 @@ async function listGitLabPersonItems(
       ...(dates.end ? { updated_before: dates.end } : {}),
       order_by: 'updated_at',
       sort: direction,
+      /** Group listings leave out archived projects by default; group search includes them. */
+      ...(group ? { non_archived: 'false' } : {}),
     },
     input.limit,
     cursor,
@@ -630,7 +633,8 @@ export async function searchGitLab(
         : `${gitLabProjectPath(project ?? '')}/${kind}`,
       kind,
       person,
-      merged
+      merged,
+      groupId !== undefined
     )
   const groupPageLimit = Math.floor(10_000 / input.limit)
   if (groupId !== undefined && Number(page) > groupPageLimit)
