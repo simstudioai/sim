@@ -170,6 +170,20 @@ describe('organization adoption', () => {
     ).toBe(true)
   })
 
+  it('reads a window starting tomorrow as empty, with headlines ending today', () => {
+    const now = new Date('2026-11-28T15:00:00Z')
+    const tomorrow = adoptionDays(
+      organizationId,
+      { start: new Date('2026-11-29T00:00:00Z'), end: new Date('2026-11-30T00:00:00Z') },
+      now
+    )
+    expect([tomorrow.from, tomorrow.to, tomorrow.asOf]).toEqual([
+      '2026-11-29',
+      '2026-11-29',
+      '2026-11-29',
+    ])
+  })
+
   it('keeps the day a short window inside one UTC day falls on', () => {
     const short = adoptionDays(
       organizationId,
