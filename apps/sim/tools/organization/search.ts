@@ -98,7 +98,9 @@ export const organizationSearchTool: InternalToolConfig<
     modelInput: {
       mode: 'private-provenance',
       inputPaths: () =>
-        (['query', 'source', 'involving', 'nativeQueries'] as const).map((field) => [field]),
+        (['query', 'source', 'involving', 'nativeQueries', 'documentIds'] as const).map((field) => [
+          field,
+        ]),
     },
     secretProvenance: { response: { incomplete: 'reject' } },
     input: (params) =>

@@ -10,8 +10,8 @@ export const searchOrganization: OrganizationSearchToolHandler = async (call) =>
   if (!parsed.success) return parsed.response
   const input = parsed.data.body
   // Every argument a run's secret could fill is projected out of what the sources return.
-  const { query, source, involving, nativeQueries } = input
-  const modelInput = [query, source, involving, nativeQueries].filter(Boolean)
+  const { query, source, involving, nativeQueries, documentIds } = input
+  const modelInput = [query, source, involving, nativeQueries, documentIds].filter(Boolean)
   return respondWithResultProvenance(call, modelInput, (registry) =>
     searchOrganizationSources({
       principal: call.principal,
