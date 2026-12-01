@@ -2,9 +2,9 @@ import { createLogger } from '@sim/logger'
 import { assertFolderMutable, FolderLockedError } from '@sim/platform-authz/workflow'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
-    createWorkflowContract,
-    listWorkflowsContract,
-    workflowListQuerySchema,
+  createWorkflowContract,
+  listWorkflowsContract,
+  workflowListQuerySchema,
 } from '@/lib/api/contracts/workflows'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import type { CursorKey } from '@/lib/api/list-query'
@@ -44,17 +44,17 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   // `OrchestrationError`, which is not an `HttpError`, so letting it bubble
   // would surface a bad cursor as a 500.
   const workflowCursorScope = cursorScopeKey(cursorRoute(listWorkflowsContract), {
-      workspaceId,
-      scope: scope === 'active' ? undefined : scope,
+    workspaceId,
+    scope: scope === 'active' ? undefined : scope,
   })
   let cursorKeys: CursorKey[] | undefined
   try {
-      cursorKeys = readSortedCursor(cursor, 'position', 'asc', workflowCursorScope)
+    cursorKeys = readSortedCursor(cursor, 'position', 'asc', workflowCursorScope)
   } catch (error) {
-      if (error instanceof OrchestrationError) {
-            return NextResponse.json({ error: error.message }, { status: 400 })
-      }
-      throw error
+    if (error instanceof OrchestrationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
+    throw error
   }
 
   try {
@@ -89,21 +89,33 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       }
     }
 
-        const page = await listWorkflowsPageForUser({
-                userId,
-                workspaceId,
-                scope,
-                limit,
-                cursorKeys,
-        })
+    // `resumeKeyset` throws an `OrchestrationError` for a cursor whose
+    // keys do not fit this sort, and that throw reaches here, not the
+    // decode step above — map it to a 400 the same way, so a bad cursor
+    // is never a 500. Anything else rethrows into the outer catch.
+    let page
+    try {
+      page = await listWorkflowsPageForUser({
+        userId,
+        workspaceId,
+        scope,
+        limit,
+        cursorKeys,
+      })
+    } catch (error) {
+      if (error instanceof OrchestrationError) {
+        return NextResponse.json({ error: error.message }, { status: 400 })
+      }
+      throw error
+    }
 
-        return NextResponse.json(
-          {
-                    data: page.data,
-                    nextCursor: writeSortedCursor(page.nextCursorKeys, 'position', 'asc', workflowCursorScope),
-          },
-          { status: 200 }
-              )
+    return NextResponse.json(
+      {
+        data: page.data,
+        nextCursor: writeSortedCursor(page.nextCursorKeys, 'position', 'asc', workflowCursorScope),
+      },
+      { status: 200 }
+    )
   } catch (error: any) {
     const elapsed = Date.now() - startTime
     logger.error(`Workflow fetch error after ${elapsed}ms`, error)

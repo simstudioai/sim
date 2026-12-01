@@ -239,9 +239,9 @@ export const workflowIdParamsSchema = z.object({
 export const workflowListQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
   scope: workflowScopeSchema.default('active'),
-    // Same page shape as the v2 workflow list: `limit` 1-100, default 50, and an
-    // opaque `cursor` minted by the previous page's `nextCursor`.
-    ...v2PaginationFields(),
+  // Same page shape as the v2 workflow list: `limit` 1-100, default 50, and an
+  // opaque `cursor` minted by the previous page's `nextCursor`.
+  ...v2PaginationFields(),
 })
 
 export type WorkflowListItem = z.output<typeof workflowListItemSchema>
@@ -723,12 +723,12 @@ export const listWorkflowsContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       data: z.array(workflowListItemSchema),
-            nextCursor: z
-              .string()
-              .nullable()
-              .describe(
-                          'Opaque cursor for the next page. Send it back as `cursor`; `null` means there are no more pages.'
-                        ),
+      nextCursor: z
+        .string()
+        .nullable()
+        .describe(
+          'Opaque cursor for the next page. Send it back as `cursor`; `null` means there are no more pages.'
+        ),
     }),
   },
 })

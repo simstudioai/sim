@@ -36,6 +36,9 @@ vi.mock('@/lib/workflows/defaults', () => ({
 
 vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
 
+import { listWorkflowsContract } from '@/lib/api/contracts/workflows'
+import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
+import { writeSortedCursor } from '@/app/api/v2/lib/response'
 import { GET, POST } from '@/app/api/workflows/route'
 
 describe('Workflows API Route - POST ordering', () => {
@@ -183,6 +186,26 @@ describe('Workflows API Route - GET pagination', () => {
 
   it('rejects a cursor that cannot be decoded', async () => {
     const response = await getWorkflows({ workspaceId: 'ws-1', cursor: 'not-a-cursor' })
+    expect(response.status).toBe(400)
+  })
+
+  /**
+   * A cursor that decodes under the request's scope but carries keys that do
+   * not fit the position sort (three keys: sortOrder, createdAt, id) is a
+   * 400, not a 500: `resumeKeyset` throws an `OrchestrationError` for it,
+   * and the route maps that to a 400 around the paged read, mirroring the
+   * decode step. Minted with `writeSortedCursor` so the stamps are valid
+   * and only the key count is wrong.
+   */
+  it('rejects a cursor whose keys do not fit the position sort', async () => {
+    const scope = cursorScopeKey(cursorRoute(listWorkflowsContract), {
+      workspaceId: 'ws-1',
+      scope: undefined,
+    })
+    const cursor = writeSortedCursor([1], 'position', 'asc', scope)
+    expect(cursor).toEqual(expect.any(String))
+
+    const response = await getWorkflows({ workspaceId: 'ws-1', cursor: cursor ?? '' })
     expect(response.status).toBe(400)
   })
 
