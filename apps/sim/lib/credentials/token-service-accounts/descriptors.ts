@@ -196,6 +196,7 @@ export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
 export const GAUGE_SERVICE_ACCOUNT_PROVIDER_ID = 'gauge-service-account' as const
 export const HIGGSFIELD_SERVICE_ACCOUNT_PROVIDER_ID = 'higgsfield-service-account' as const
+export const TAPLIO_SERVICE_ACCOUNT_PROVIDER_ID = 'taplio-service-account' as const
 export const THRIVE_SERVICE_ACCOUNT_PROVIDER_ID = 'thrive-service-account' as const
 export const PLANETSCALE_SERVICE_ACCOUNT_PROVIDER_ID = 'planetscale-service-account' as const
 export const GONG_SERVICE_ACCOUNT_PROVIDER_ID = 'gong-service-account' as const
@@ -343,6 +344,7 @@ export type TokenServiceAccountProviderId =
   | typeof CODA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GAUGE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HIGGSFIELD_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof TAPLIO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof THRIVE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof PLANETSCALE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GONG_SERVICE_ACCOUNT_PROVIDER_ID
@@ -853,6 +855,25 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'Create an API key in the Higgsfield Console (console.higgsfield.ai). Paste its key ID and secret joined by a colon.',
     invalidCredentialsHelp:
       'Higgsfield rejected this key. Paste both parts as KEY_ID:KEY_SECRET and check that the key has not been disabled or deleted.',
+  },
+  [TAPLIO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: TAPLIO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Taplio',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Taplio API key',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/taplio',
+    helpText:
+      'Create an API key in Taplio under Settings, Integrations. The Taplio API is available on paid plans.',
+    invalidCredentialsHelp:
+      'Taplio rejected this key. Check that it was copied in full and that it has not been revoked.',
   },
   [SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,

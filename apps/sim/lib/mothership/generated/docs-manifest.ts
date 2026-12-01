@@ -348,6 +348,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/supabase.mdx',
   'integrations/table.mdx',
   'integrations/tailscale.mdx',
+  'integrations/taplio.mdx',
   'integrations/tavily.mdx',
   'integrations/telegram.mdx',
   'integrations/temporal.mdx',

@@ -423,6 +423,7 @@ import { SupabaseBlock, SupabaseBlockMeta, SupabaseV2Block } from '@/blocks/bloc
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
 import { TailscaleBlock, TailscaleBlockMeta, TailscaleV2Block } from '@/blocks/blocks/tailscale'
+import { TaplioBlock, TaplioBlockMeta } from '@/blocks/blocks/taplio'
 import { TavilyBlock, TavilyBlockMeta, TavilyV2Block } from '@/blocks/blocks/tavily'
 import { TelegramBlock, TelegramBlockMeta, TelegramV2Block } from '@/blocks/blocks/telegram'
 import { TemporalBlock, TemporalBlockMeta } from '@/blocks/blocks/temporal'
@@ -939,6 +940,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   table_v2: TableV2Block,
   tailscale: TailscaleBlock,
   tailscale_v2: TailscaleV2Block,
+  taplio: TaplioBlock,
   tavily: TavilyBlock,
   tavily_v2: TavilyV2Block,
   telegram: TelegramBlock,
@@ -1289,6 +1291,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   sts: STSBlockMeta,
   supabase: SupabaseBlockMeta,
   tailscale: TailscaleBlockMeta,
+  taplio: TaplioBlockMeta,
   tavily: TavilyBlockMeta,
   telegram: TelegramBlockMeta,
   temporal: TemporalBlockMeta,

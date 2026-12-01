@@ -1,0 +1,982 @@
+---
+title: Taplio
+description: Write, schedule, and engage on LinkedIn with Taplio
+integration:
+  type: "taplio"
+  color: "#3556E6"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Taplio](https://taplio.com) is a LinkedIn growth platform for creators and B2B teams: it helps people write, schedule, and analyze LinkedIn posts, find inspiration in a library of high-performing posts, and engage with their network.
+
+With the Taplio block, you can:
+
+- **Write and schedule posts**: Create, update, and delete post drafts, attach an image, video, GIF, or PDF from a URL, then schedule a draft, publish it right away, or move a scheduled post back to drafts.
+- **Track performance**: Read daily account metrics (impressions, engagement, followers, profile views) and per-post analytics, and list scheduled and published posts.
+- **Find ideas**: Search the Taplio inspiration library by keyword, language, author, and engagement.
+- **Engage**: Find posts worth commenting on and comments worth a reply, prepare comment drafts, and queue comments, likes, and connection requests. Each queued action can be cancelled until Taplio sends it.
+
+Create an API key in Taplio under **Settings > Integrations**, then connect it as a saved Taplio account in Sim. The Taplio API is available on paid Taplio plans, and some actions need a higher plan.
+
+In Sim, the Taplio block lets your agents turn articles and notes into LinkedIn drafts for review, keep a content calendar on schedule, prepare comments for approval, and report on what performed.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Create and update LinkedIn post drafts, attach media, schedule or publish posts, read account and post analytics, search the Taplio inspiration library, find posts and comments worth engaging with, and queue comments, likes, and connection requests that stay cancellable until Taplio sends them.
+
+## Actions
+
+### Taplio Create Post Draft
+
+Create a LinkedIn post draft in Taplio. Nothing is published until the draft is scheduled or published.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `content` | string | Yes | Post text, up to 3,000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `draft` | json | Post draft |
+|   ↳ `id` | string | Post draft ID |
+|   ↳ `status` | string | Always draft |
+|   ↳ `content` | string | Post text |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Get Post Draft
+
+Get a Taplio post draft by its ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | Post draft ID, as returned by Create Post Draft or List Post Drafts |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `draft` | json | Post draft |
+|   ↳ `id` | string | Post draft ID |
+|   ↳ `status` | string | Always draft |
+|   ↳ `content` | string | Post text |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio List Post Drafts
+
+List the Taplio post drafts that are not scheduled yet, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `drafts` | array | Post drafts, newest first |
+|   ↳ `id` | string | Post draft ID |
+|   ↳ `status` | string | Always draft |
+|   ↳ `content` | string | Post text |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Update Post Draft
+
+Replace the text of a Taplio post draft.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | Post draft ID, as returned by Create Post Draft or List Post Drafts |
+| `content` | string | Yes | New post text, up to 3,000 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `draft` | json | Post draft |
+|   ↳ `id` | string | Post draft ID |
+|   ↳ `status` | string | Always draft |
+|   ↳ `content` | string | Post text |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Delete Post Draft
+
+Delete a Taplio post draft.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | Post draft ID, as returned by Create Post Draft or List Post Drafts |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `draftId` | string | ID of the deleted draft |
+| `deleted` | boolean | Whether the draft was deleted |
+
+</ReferenceDetails>
+
+### Taplio Attach Media
+
+Attach an image, video, GIF, or PDF from a public URL to a Taplio post draft.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | Post draft ID, as returned by Create Post Draft or List Post Drafts |
+| `mediaUrl` | string | Yes | Public URL of the image, video, GIF, or PDF |
+| `documentTitle` | string | No | Title LinkedIn shows for a PDF \(defaults to the file name\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `draft` | json | Post draft |
+|   ↳ `id` | string | Post draft ID |
+|   ↳ `status` | string | Always draft |
+|   ↳ `content` | string | Post text |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Schedule Post
+
+Schedule a Taplio post draft. Taplio publishes it on LinkedIn at the chosen time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | Post draft ID, as returned by Create Post Draft or List Post Drafts |
+| `scheduledFor` | string | Yes | When to publish, in ISO 8601 \(for example 2027-01-15T08:00:00Z\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `post` | json | Post |
+|   ↳ `id` | string | Post ID: the draft ID while scheduled, the LinkedIn urn once sent |
+|   ↳ `status` | string | Post status: scheduled, sending, or sent |
+|   ↳ `content` | string | Post text |
+|   ↳ `url` | string | LinkedIn URL of the published post |
+|   ↳ `mediaType` | string | Media type: text, image, video, document, or article |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `scheduledFor` | string | Scheduled publish time |
+|   ↳ `sentAt` | string | Time the post went live on LinkedIn |
+
+</ReferenceDetails>
+
+### Taplio Publish Post Now
+
+Publish a Taplio post draft on LinkedIn right away. Taplio sends it within minutes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | Post draft ID, as returned by Create Post Draft or List Post Drafts |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `post` | json | Post |
+|   ↳ `id` | string | Post ID: the draft ID while scheduled, the LinkedIn urn once sent |
+|   ↳ `status` | string | Post status: scheduled, sending, or sent |
+|   ↳ `content` | string | Post text |
+|   ↳ `url` | string | LinkedIn URL of the published post |
+|   ↳ `mediaType` | string | Media type: text, image, video, document, or article |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `scheduledFor` | string | Scheduled publish time |
+|   ↳ `sentAt` | string | Time the post went live on LinkedIn |
+
+</ReferenceDetails>
+
+### Taplio Unschedule Post
+
+Take a scheduled post out of the Taplio queue and turn it back into a draft.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postId` | string | Yes | ID of the scheduled post, as returned by Schedule Post or List Posts |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `draft` | json | Post draft |
+|   ↳ `id` | string | Post draft ID |
+|   ↳ `status` | string | Always draft |
+|   ↳ `content` | string | Post text |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Get Post
+
+Get a scheduled or published Taplio post. Use Get Post Analytics for its metrics.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postId` | string | Yes | ID of a scheduled post, or the urn of a published post |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `post` | json | Post |
+|   ↳ `id` | string | Post ID: the draft ID while scheduled, the LinkedIn urn once sent |
+|   ↳ `status` | string | Post status: scheduled, sending, or sent |
+|   ↳ `content` | string | Post text |
+|   ↳ `url` | string | LinkedIn URL of the published post |
+|   ↳ `mediaType` | string | Media type: text, image, video, document, or article |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `scheduledFor` | string | Scheduled publish time |
+|   ↳ `sentAt` | string | Time the post went live on LinkedIn |
+
+</ReferenceDetails>
+
+### Taplio List Posts
+
+List scheduled and published LinkedIn posts, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `status` | string | No | Filter by status: scheduled, sending, or sent |
+| `from` | string | No | Only posts from this date \(ISO 8601\) |
+| `to` | string | No | Only posts up to this date \(ISO 8601\) |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `posts` | array | Posts, newest first |
+|   ↳ `id` | string | Post ID: the draft ID while scheduled, the LinkedIn urn once sent |
+|   ↳ `status` | string | Post status: scheduled, sending, or sent |
+|   ↳ `content` | string | Post text |
+|   ↳ `url` | string | LinkedIn URL of the published post |
+|   ↳ `mediaType` | string | Media type: text, image, video, document, or article |
+|   ↳ `media` | array | Attached media |
+|     ↳ `id` | string | Media ID |
+|     ↳ `type` | string | Media type: image, video, document, or carousel |
+|     ↳ `url` | string | Media URL |
+|     ↳ `title` | string | Document title, for a PDF |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `scheduledFor` | string | Scheduled publish time |
+|   ↳ `sentAt` | string | Time the post went live on LinkedIn |
+
+</ReferenceDetails>
+
+### Taplio Get Analytics Overview
+
+Get daily LinkedIn account metrics (impressions, engagement, followers, profile views) for a date range.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `from` | string | No | Start date \(YYYY-MM-DD\) |
+| `to` | string | No | End date \(YYYY-MM-DD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `from` | string | Start of the range |
+| `to` | string | End of the range |
+| `days` | array | One entry per day with its metrics |
+|   ↳ `date` | string | Day \(YYYY-MM-DD\) |
+|   ↳ `impressions` | number | Impressions |
+|   ↳ `likes` | number | Likes |
+|   ↳ `comments` | number | Comments |
+|   ↳ `shares` | number | Reposts |
+|   ↳ `followers` | number | Follower count |
+|   ↳ `profileViews` | number | Profile views |
+|   ↳ `connections` | number | Connection count |
+
+</ReferenceDetails>
+
+### Taplio Get Post Analytics
+
+Get impressions, likes, comments, and reposts for each published LinkedIn post.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `from` | string | No | Start date \(YYYY-MM-DD\) |
+| `to` | string | No | End date \(YYYY-MM-DD\) |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `postAnalytics` | array | Published posts with their metrics |
+|   ↳ `id` | string | LinkedIn post urn |
+|   ↳ `content` | string | Post text |
+|   ↳ `createdAt` | string | Publication timestamp |
+|   ↳ `mediaType` | string | Media type |
+|   ↳ `mediaUrls` | array | Media URLs |
+|   ↳ `tags` | array | Taplio tags |
+|   ↳ `impressions` | number | Impressions |
+|   ↳ `likes` | number | Likes |
+|   ↳ `comments` | number | Comments |
+|   ↳ `shares` | number | Reposts |
+
+</ReferenceDetails>
+
+### Taplio Search Inspiration
+
+Search high-performing LinkedIn posts in the Taplio inspiration library. Each search counts toward the daily allowance of the Taplio plan.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | Keywords to search for |
+| `language` | string | No | Language code, such as en or fr |
+| `author` | string | No | Author name to filter by |
+| `minLikes` | number | No | Minimum number of likes \(up to 1000\) |
+| `minComments` | number | No | Minimum number of comments \(up to 1000\) |
+| `maxDaysOld` | number | No | Maximum post age in days \(up to 365\) |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `inspirations` | array | Matching high-performing LinkedIn posts |
+|   ↳ `url` | string | LinkedIn post URL |
+|   ↳ `content` | string | Post text |
+|   ↳ `language` | string | Language code |
+|   ↳ `publishedAt` | string | Publication timestamp |
+|   ↳ `authorName` | string | Author name |
+|   ↳ `authorHeadline` | string | Author headline |
+|   ↳ `authorProfileUrl` | string | Author profile URL |
+|   ↳ `authorFollowers` | number | Author follower count |
+|   ↳ `likes` | number | Likes |
+|   ↳ `comments` | number | Comments |
+|   ↳ `shares` | number | Reposts |
+
+</ReferenceDetails>
+
+### Taplio List Curated Feeds
+
+List the curated LinkedIn feeds that Find Posts to Comment On can read from, such as LinkedIn Growth.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `feeds` | array | Curated feeds |
+|   ↳ `id` | string | Feed ID |
+|   ↳ `name` | string | Feed name, to pass as Curated Feed |
+
+</ReferenceDetails>
+
+### Taplio Find Posts to Comment On
+
+Find LinkedIn posts worth engaging with: the user's own recent posts, a curated feed, or the For You selection.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `source` | string | No | my_posts \(default\), curated_feed, or for_you |
+| `feed` | string | No | Curated feed name, with source curated_feed \(see List Curated Feeds\) |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `engagementPosts` | array | Posts worth commenting on |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `url` | string | LinkedIn post URL |
+|   ↳ `text` | string | Post text |
+|   ↳ `contentType` | string | Content type |
+|   ↳ `postedAt` | string | Posting timestamp |
+|   ↳ `authorName` | string | Author name |
+|   ↳ `authorHeadline` | string | Author headline |
+|   ↳ `authorProfileUrl` | string | Author profile URL |
+|   ↳ `authorFollowers` | number | Author follower count |
+|   ↳ `likes` | number | Likes |
+|   ↳ `comments` | number | Comments |
+|   ↳ `shares` | number | Reposts |
+
+</ReferenceDetails>
+
+### Taplio Find Comments to Reply To
+
+Find comments on LinkedIn posts that still deserve a reply. The user's own comments and the ones already answered are left out.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postIds` | string | Yes | 1 to 10 LinkedIn post URLs or urns, separated by commas |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `engagementComments` | array | Comments worth a reply |
+|   ↳ `commentUrn` | string | LinkedIn comment urn |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `text` | string | Comment text |
+|   ↳ `postedAt` | string | Posting timestamp |
+|   ↳ `replyCount` | number | Replies |
+|   ↳ `pinned` | boolean | Whether the comment is pinned |
+|   ↳ `commenterName` | string | Commenter name |
+|   ↳ `commenterHeadline` | string | Commenter headline |
+|   ↳ `commenterProfileUrl` | string | Commenter profile URL |
+
+</ReferenceDetails>
+
+### Taplio Create Comment Draft
+
+Draft a comment on a LinkedIn post, or a reply to a comment. Nothing is posted until the draft is sent.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postUrn` | string | Yes | LinkedIn post urn or URL, such as urn:li:activity:7361375991576829952 |
+| `content` | string | Yes | Comment text, up to 1,250 characters |
+| `replyToCommentId` | string | No | Comment urn to reply to \(leave empty to comment on the post\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDraft` | json | Comment draft |
+|   ↳ `id` | string | Comment draft ID |
+|   ↳ `status` | string | Status: draft, pending, posted, failed, or cancelled |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `replyToCommentId` | string | Comment urn this draft replies to, if any |
+|   ↳ `commentUrn` | string | Urn of the posted comment |
+|   ↳ `content` | string | Comment text |
+|   ↳ `scheduledFor` | string | When Taplio will post it |
+|   ↳ `failureReason` | string | Why posting failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Get Comment Draft
+
+Get a Taplio comment draft with its status (draft, pending, posted, failed, or cancelled).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentDraftId` | string | Yes | Comment draft ID, as returned by Create Comment Draft |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDraft` | json | Comment draft |
+|   ↳ `id` | string | Comment draft ID |
+|   ↳ `status` | string | Status: draft, pending, posted, failed, or cancelled |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `replyToCommentId` | string | Comment urn this draft replies to, if any |
+|   ↳ `commentUrn` | string | Urn of the posted comment |
+|   ↳ `content` | string | Comment text |
+|   ↳ `scheduledFor` | string | When Taplio will post it |
+|   ↳ `failureReason` | string | Why posting failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio List Comment Drafts
+
+List Taplio comment drafts, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `status` | string | No | Filter by status: draft, pending, posted, failed, or cancelled |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDrafts` | array | Comment drafts, newest first |
+|   ↳ `id` | string | Comment draft ID |
+|   ↳ `status` | string | Status: draft, pending, posted, failed, or cancelled |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `replyToCommentId` | string | Comment urn this draft replies to, if any |
+|   ↳ `commentUrn` | string | Urn of the posted comment |
+|   ↳ `content` | string | Comment text |
+|   ↳ `scheduledFor` | string | When Taplio will post it |
+|   ↳ `failureReason` | string | Why posting failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Update Comment Draft
+
+Replace the text of a Taplio comment draft that has not been sent.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentDraftId` | string | Yes | Comment draft ID, as returned by Create Comment Draft |
+| `content` | string | Yes | New comment text, up to 1,250 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDraft` | json | Comment draft |
+|   ↳ `id` | string | Comment draft ID |
+|   ↳ `status` | string | Status: draft, pending, posted, failed, or cancelled |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `replyToCommentId` | string | Comment urn this draft replies to, if any |
+|   ↳ `commentUrn` | string | Urn of the posted comment |
+|   ↳ `content` | string | Comment text |
+|   ↳ `scheduledFor` | string | When Taplio will post it |
+|   ↳ `failureReason` | string | Why posting failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Delete Comment Draft
+
+Discard a Taplio comment draft that has not been sent.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentDraftId` | string | Yes | Comment draft ID, as returned by Create Comment Draft |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDraftId` | string | ID of the deleted draft |
+| `deleted` | boolean | Whether the draft was deleted |
+
+</ReferenceDetails>
+
+### Taplio Send Comment Draft
+
+Queue a comment draft for posting. Taplio posts it under the user's name minutes to hours later, and it can be cancelled until then.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentDraftId` | string | Yes | Comment draft ID, as returned by Create Comment Draft |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDraft` | json | Comment draft |
+|   ↳ `id` | string | Comment draft ID |
+|   ↳ `status` | string | Status: draft, pending, posted, failed, or cancelled |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `replyToCommentId` | string | Comment urn this draft replies to, if any |
+|   ↳ `commentUrn` | string | Urn of the posted comment |
+|   ↳ `content` | string | Comment text |
+|   ↳ `scheduledFor` | string | When Taplio will post it |
+|   ↳ `failureReason` | string | Why posting failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio Cancel Queued Comment
+
+Cancel a comment that Taplio has queued but not posted yet.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `commentDraftId` | string | Yes | Comment draft ID, as returned by Create Comment Draft |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `commentDraft` | json | Comment draft |
+|   ↳ `id` | string | Comment draft ID |
+|   ↳ `status` | string | Status: draft, pending, posted, failed, or cancelled |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `replyToCommentId` | string | Comment urn this draft replies to, if any |
+|   ↳ `commentUrn` | string | Urn of the posted comment |
+|   ↳ `content` | string | Comment text |
+|   ↳ `scheduledFor` | string | When Taplio will post it |
+|   ↳ `failureReason` | string | Why posting failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+|   ↳ `updatedAt` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### Taplio List Posted Comments
+
+List the comments the user has posted on LinkedIn through Taplio, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postUrn` | string | No | Only comments on this LinkedIn post urn |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comments` | array | Comments posted by the user, newest first |
+|   ↳ `commentUrn` | string | LinkedIn comment urn |
+|   ↳ `postUrn` | string | LinkedIn post urn |
+|   ↳ `content` | string | Comment text |
+|   ↳ `postedAt` | string | Posting timestamp |
+|   ↳ `impressions` | number | Impressions |
+|   ↳ `likes` | number | Likes |
+|   ↳ `replies` | number | Replies |
+
+</ReferenceDetails>
+
+### Taplio Like Post
+
+Queue a like on a LinkedIn post or comment. Taplio sends it shortly after, and it can be cancelled until then.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postUrn` | string | Yes | LinkedIn post or comment URL or urn |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `like` | json | Like |
+|   ↳ `postUrn` | string | LinkedIn post or comment urn |
+|   ↳ `url` | string | LinkedIn URL |
+|   ↳ `status` | string | Status: pending, liked, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### Taplio Get Like
+
+Get a like queued through Taplio with its status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postUrn` | string | Yes | Post urn returned by Like Post |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `like` | json | Like |
+|   ↳ `postUrn` | string | LinkedIn post or comment urn |
+|   ↳ `url` | string | LinkedIn URL |
+|   ↳ `status` | string | Status: pending, liked, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### Taplio Cancel Queued Like
+
+Cancel a like that Taplio has queued but not sent yet.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `postUrn` | string | Yes | Post urn returned by Like Post |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `like` | json | Like |
+|   ↳ `postUrn` | string | LinkedIn post or comment urn |
+|   ↳ `url` | string | LinkedIn URL |
+|   ↳ `status` | string | Status: pending, liked, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### Taplio Send Connection Request
+
+Queue a LinkedIn connection request without a note. Taplio sends it on the account's sending schedule, and it can be cancelled until then.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | LinkedIn username, the part after linkedin.com/in/ \(jane-doe for linkedin.com/in/jane-doe\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connection` | json | Connection request |
+|   ↳ `username` | string | LinkedIn username |
+|   ↳ `status` | string | Status: pending, sent, skipped, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `skippedReason` | string | Why it was skipped |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### Taplio Get Connection Request
+
+Get a connection request sent through Taplio with its status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | LinkedIn username, the part after linkedin.com/in/ \(jane-doe for linkedin.com/in/jane-doe\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connection` | json | Connection request |
+|   ↳ `username` | string | LinkedIn username |
+|   ↳ `status` | string | Status: pending, sent, skipped, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `skippedReason` | string | Why it was skipped |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### Taplio Cancel Connection Request
+
+Cancel a connection request that Taplio has queued but not sent yet.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | LinkedIn username, the part after linkedin.com/in/ \(jane-doe for linkedin.com/in/jane-doe\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connection` | json | Connection request |
+|   ↳ `username` | string | LinkedIn username |
+|   ↳ `status` | string | Status: pending, sent, skipped, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `skippedReason` | string | Why it was skipped |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### Taplio List Connection Requests
+
+List the connection requests sent through Taplio, newest first.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Maximum number of results to return \(1 to 50, default 20\) |
+| `cursor` | string | No | Cursor from a previous call \(nextCursor\) to get the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `connections` | array | Connection requests, newest first |
+|   ↳ `username` | string | LinkedIn username |
+|   ↳ `status` | string | Status: pending, sent, skipped, failed, or cancelled |
+|   ↳ `scheduledFor` | string | When Taplio will send it |
+|   ↳ `skippedReason` | string | Why it was skipped |
+|   ↳ `failureReason` | string | Why it failed |
+|   ↳ `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+
