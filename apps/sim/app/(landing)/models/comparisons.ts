@@ -70,7 +70,7 @@ const MODEL_COMPARISON_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['gpt-6-luna', 'gemini-3.8-flash'],
   ['gemini-3.8-flash', 'deepseek-flash'],
   ['gpt-5-mini', 'gemini-2.5-flash'],
-  ['gpt-5', 'claude-sonnet-4-5'],
+  ['gpt-5', 'claude-sonnet-4-6'],
   ['gpt-5', 'gemini-2.5-pro'],
 ]
 
