@@ -1,12 +1,6 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import {
-  copilotChats,
-  copilotMessages,
-  mothershipInboxTask,
-  permissions,
-  workspace,
-} from '@sim/db/schema'
+import { copilotChats, copilotMessages, permissions, workspace } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
@@ -25,6 +19,7 @@ import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-ope
 import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { organizationRoutes } from '@/lib/navigation/paths'
 
 const DAY_MS = 86_400_000
@@ -285,14 +280,9 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
       sql`${copilotMessages.content}->>'origin' IS NULL`,
       /**
        * Inbox email turns run for their sender as the workspace owner; neither they nor their
-       * forked copies (same message id and time) are the caller's own questions.
+       * forked copies are the caller's own questions, but what the caller types afterwards is.
        */
-      sql`NOT EXISTS (
-        SELECT 1 FROM ${copilotMessages} im
-        JOIN ${mothershipInboxTask} t ON t.chat_id = im.chat_id
-        WHERE im.role = 'user' AND im.deleted_at IS NULL
-          AND im.created_at = copilot_messages.created_at
-          AND im.message_id = copilot_messages.message_id)`,
+      sql`NOT ${isInboxTurn(sql`copilot_messages.created_at`, sql`copilot_messages.message_id`)}`,
       gte(copilotMessages.createdAt, from),
       lt(copilotMessages.createdAt, to),
     ]

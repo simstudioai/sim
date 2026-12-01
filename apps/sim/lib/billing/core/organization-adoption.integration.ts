@@ -130,6 +130,7 @@ describe('organization adoption', () => {
     expect(summary.members).toBe(3)
     expect(summary.activeMembers).toEqual({ day: 1, week: 1, month: 2 })
     expect(summary.windowActiveMembers).toBe(2)
+    expect(summary.historyStartsOn).toBe('2026-10-31')
     expect(summary.coverage).toBeCloseTo(2 / 3)
     expect(
       Object.fromEntries(summary.surfaces.map((s) => [s.surface, [s.activeMembers, s.uses]]))

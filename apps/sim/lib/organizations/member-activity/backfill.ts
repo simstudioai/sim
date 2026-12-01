@@ -3,12 +3,12 @@ import {
   copilotChats,
   copilotMessages,
   member,
-  mothershipInboxTask,
   organizationMemberActivityDaily,
   organizationSearchMcpInvocation,
   workspace,
 } from '@sim/db/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 
 const DAY_MS = 86_400_000
 
@@ -16,8 +16,8 @@ const DAY_MS = 86_400_000
  * One UTC day of people's own chat questions, as (organization, person, day, surface, count,
  * first, last). Counts what the live recorder counts: a forked chat's copies once, under the
  * mode each question was asked in; automated task and job turns, benchmark chats and inbox email
- * questions (run for an external sender as the workspace owner), including their forked copies,
- * never. Chats the person later
+ * turns (run for an external sender as the workspace owner), including their forked copies,
+ * never, though what a person types into an inbox chat afterwards is theirs. Chats the person later
  * deleted still count: the use happened.
  */
 function chatActivity(from: string, to: string): SQL {
@@ -42,11 +42,7 @@ function chatActivity(from: string, to: string): SQL {
       AND m.created_at >= ${from}::timestamp AND m.created_at < ${to}::timestamp
       AND m.content->>'origin' IS NULL
       AND c.config->'benchmark' IS NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM ${copilotMessages} im
-        JOIN ${mothershipInboxTask} t ON t.chat_id = im.chat_id
-        WHERE im.role = 'user' AND im.deleted_at IS NULL
-          AND im.created_at = m.created_at AND im.message_id = m.message_id)
+      AND NOT ${isInboxTurn(sql`m.created_at`, sql`m.message_id`)}
     GROUP BY 1, 2, 3, 4`
 }
 

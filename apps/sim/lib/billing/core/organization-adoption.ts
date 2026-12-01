@@ -99,10 +99,13 @@ export async function readAdoptionSummary(
       week: number
       month: number
       window_active: number
+      history_starts_on: string | null
     }>(sql`
     WITH a AS (${activity})
     SELECT
       (SELECT count(*)::int FROM ${member} WHERE organization_id = ${days.organizationId}) AS members,
+      (SELECT min(day)::text FROM ${organizationMemberActivityDaily}
+        WHERE organization_id = ${days.organizationId}) AS history_starts_on,
       count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.asOf, 1)}::date)::int AS day,
       count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.asOf, 7)}::date)::int AS week,
       count(DISTINCT user_id) FILTER (WHERE day >= ${monthFrom}::date)::int AS month,
@@ -134,6 +137,7 @@ export async function readAdoptionSummary(
     members,
     activeMembers: { day: counts?.day ?? 0, week: counts?.week ?? 0, month: counts?.month ?? 0 },
     windowActiveMembers: windowActive,
+    historyStartsOn: counts?.history_starts_on ?? null,
     coverage: ratio(windowActive, members),
     stickiness: seriesRows.length ? ratio(dailyTotal / seriesRows.length, windowActive) : null,
     surfaces: ADOPTION_SURFACES.map((surface) => ({

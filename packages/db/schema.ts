@@ -5422,6 +5422,13 @@ export const copilotMessages = pgTable(
     chatStreamIdx: index('copilot_messages_chat_stream_idx')
       .on(table.chatId, table.streamId)
       .where(sql`${table.streamId} IS NOT NULL`),
+    /**
+     * A chat's questions in transcript order, deleted ones included: where the next question
+     * starts, which bounds an answer to the one before it.
+     */
+    chatUserSeqIdx: index('copilot_messages_chat_user_seq_idx')
+      .on(table.chatId, table.seq)
+      .where(sql`${table.role} = 'user'`),
     /** A chat's questions over a time range, as a person's own chat history reads them. */
     chatUserCreatedAtIdx: index('copilot_messages_chat_user_created_at_idx')
       .on(table.chatId, table.createdAt, table.id)
