@@ -175,7 +175,8 @@ round-trip such a block but never introduce one; renaming the block retires the 
 | `env.X` | `{{X}}` |
 | `block(…)`, `edge(…)` | A generic block; a raw edge (see "Wiring") |
 
-Keys are the workspace's persisted resource keys; `.sim/sdk/workspace.d.ts` lists them. A key with
+Keys are the workspace's persisted resource keys, except `file()`, which takes the file's folder
+path and name; `.sim/sdk/workspace.d.ts` lists them. A key with
 no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.
 
 ### `stored()`

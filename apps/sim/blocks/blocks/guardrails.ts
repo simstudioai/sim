@@ -93,8 +93,11 @@ The regex should be:
 - Valid RE2 syntax: no lookahead ((?=...), (?!...)), no lookbehind ((?<=...), (?<!...)),
   no backreferences (\\1), and no \\uXXXX escapes (use \\x41 or the literal character).
   Patterns are matched by a linear-time engine that does not implement these, and one
-  that uses them fails every check. To express "must NOT contain X", match X and invert
-  the result downstream with a Condition block instead of using negative lookahead.
+  that uses them fails every check. For "must NOT contain X", return the pattern for X:
+  content without X then fails the check and leaves through the error port, so the allowed
+  path continues from the error port, never from a Condition after this block (a failed
+  check never reaches it). A Condition or Function block checking the content directly is
+  the other way.
 - Properly escaped for special characters
 - Optimized for the use case
 

@@ -128,7 +128,11 @@ A declaration in a workspace directory matches a resource Sim holds that the dir
 
 ### `E_KEY_RENAMED` [#e-key-renamed]
 
-A resource file or folder in a workspace directory was renamed. Keys never change: move it back to its key, and change the resource's `name` inside the file instead.
+A resource file or folder in a workspace directory was renamed. Only a workflow folder's key moves when you rename it; every other key stays: move the file or folder back to its key, and change the resource's `name` inside the file instead.
+
+### `E_WORKFLOW_RENAMED_IN_USE` [#e-workflow-renamed-in-use]
+
+Renaming `workflows/<key>/` moves the workflow's key, and its deployment's with it, but something in the directory still names the old key. The finding names the file and the rename to make: rename `deployments/<old key>.ts` to the new key, or change `childWorkflow('<old key>')` to the new key in the workflow that calls it. Then apply again.
 
 ### `E_APPLY_FORBIDDEN` [#e-apply-forbidden]
 
