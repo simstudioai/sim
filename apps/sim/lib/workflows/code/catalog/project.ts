@@ -661,6 +661,7 @@ export function projectBlock(block: BlockConfig): CatalogBlock {
     }
   }
   assign(projected, 'singleInstance', block.singleInstance)
+  // Hidden legacy versions too: an agent tool stored from one still prints through its builder.
   if (block.category !== 'tools' && isCoreAgentToolBlock(block)) projected.agentTool = true
   const dynamicOutputs = projectDynamicOutputs(block)
   if (dynamicOutputs) projected.dynamicOutputs = dynamicOutputs

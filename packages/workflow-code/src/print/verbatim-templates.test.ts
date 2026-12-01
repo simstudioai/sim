@@ -75,6 +75,13 @@ describe('a js template', () => {
     })
   })
 
+  it('still refuses a NUL escape in a cooked tag imported under a verbatim name', () => {
+    const result = compile(
+      "// @sim-sdk 1\nimport { fn, t as js, workflow } from '@sim/workflow-sdk'\n\nexport default workflow('Test', {}, () => {\n  const f = fn('F', { code: js`return '\\u0000'` })\n})\n"
+    )
+    expect(result.diagnostics.map((d) => d.code)).toContain('E_INVALID_CHARACTER')
+  })
+
   it('keeps a NUL escape as text rather than refusing an unstorable character', () => {
     const workflow = compiled("  const f = fn('F', { code: js`return '\\u0000'` })")
     expect(codeOf(workflow)).toEqual({ kind: 'value', value: "return '\\u0000'" })
