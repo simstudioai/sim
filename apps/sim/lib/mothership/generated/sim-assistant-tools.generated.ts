@@ -398,14 +398,18 @@ export const listMyActivityInputFieldsSchema = z
       .max(40_000)
       .optional()
       .describe(
-        'nextCursor from the previous page, with the same startDate, endDate, source and topK. Pages continue newest first without gaps.'
+        'nextCursor from the previous page, with the same startDate, endDate and source; topK may change. Pages continue newest first without gaps.'
       ),
   })
   .strict()
 
 /** Rules shared by every activity input schema built from {@link listMyActivityInputFieldsSchema}. */
 export function refineActivityWindow(
-  input: { startDate?: string; endDate?: string; cursor?: string },
+  input: {
+    startDate?: string | undefined
+    endDate?: string | undefined
+    cursor?: string | undefined
+  },
   context: z.RefinementCtx
 ) {
   /** A continuation reads the window its signed cursor fixed, however long ago that was. */
@@ -457,7 +461,6 @@ const activityActionSchema = z.enum([
   'replied',
   'attended',
   'assigned',
-  'mentioned',
 ])
 export type ActivityAction = z.output<typeof activityActionSchema>
 
@@ -466,15 +469,12 @@ const activityItemSchema = z.object({
   documentId: z.string(),
   timestamp: z.string(),
   source: liveSearchProviderSchema,
-  accountId: z.string(),
   action: activityActionSchema,
   title: z.string(),
   url: z.string().nullable(),
   container: z.string().optional(),
   collaborators: z.array(z.string()),
   snippet: z.string(),
-  /** The timestamp is the item's last update, possibly by someone else, not the person's action. */
-  approximateTime: z.literal(true).optional(),
 })
 
 const listMyActivityResultSchema = z.object({
@@ -493,6 +493,10 @@ export type ListMyActivityResult = z.output<typeof listMyActivityResultSchema>
  * Organization directory lookups. The bounds mirror the People page's search limits
  * (`lib/people/validation`) as literals, so the worker's generated copy stays standalone.
  */
+function peopleFieldFilter(description: string) {
+  return z.string().trim().min(1).max(200).optional().describe(description)
+}
+
 export const searchPeopleInputSchema = z
   .object({
     query: z
@@ -512,38 +516,64 @@ export const searchPeopleInputSchema = z
       .describe(
         'A personId from an earlier result, to show that person with their managers and direct reports. Used instead of query.'
       ),
+    name: peopleFieldFilter('Only people whose name contains this text.'),
+    email: z
+      .string()
+      .trim()
+      .min(3)
+      .max(320)
+      .optional()
+      .describe('Only the person with this exact email address.'),
+    title: peopleFieldFilter('Only people whose title contains this text.'),
+    department: peopleFieldFilter('Only people whose department contains this text.'),
+    location: peopleFieldFilter('Only people whose location contains this text.'),
+    managerPersonId: z
+      .string()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe('Only the direct reports of this personId.'),
     cursor: z
       .string()
       .min(1)
       .max(1024)
       .optional()
-      .describe('nextCursor from the previous page of the same query.'),
+      .describe('nextCursor from the previous page of the same query and filters.'),
   })
   .strict()
-  .refine((input) => !input.personId || (input.query === undefined && !input.cursor), {
-    path: ['personId'],
-    message: 'Pass either personId or a query with its cursor, not both.',
-  })
+  .refine(
+    ({ personId, ...listing }) =>
+      !personId || Object.values(listing).every((value) => value === undefined),
+    {
+      path: ['personId'],
+      message: 'Pass either personId or a query with its filters and cursor, not both.',
+    }
+  )
 
 /**
- * The caller's own questions to Sim over a window, oldest first. The 92-day window and the page
- * bounds are literals so the worker's generated copy stays standalone.
+ * The caller's own questions to Sim over a window, newest first by default. The 92-day window
+ * and the page bounds are literals so the worker's generated copy stays standalone.
  */
 export const listMyChatHistoryInputSchema = z
   .object({
     startDate: z
       .string()
       .datetime({ offset: true })
+      .optional()
       .describe(
-        'Inclusive lower bound on when you asked, as an ISO datetime with your timezone offset. For whole days, use local midnight on the first day.'
+        'Inclusive start of the window, an ISO datetime with your timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.'
       ),
     endDate: z
       .string()
       .datetime({ offset: true })
       .optional()
       .describe(
-        'Exclusive upper bound, at most 92 days after startDate; defaults to now. For whole days, use local midnight after the final day.'
+        'Exclusive end of the window, an ISO datetime with your timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.'
       ),
+    sortBy: z
+      .enum(['newest', 'oldest'])
+      .optional()
+      .describe('newest (the default) or oldest first.'),
     topK: z
       .number()
       .int()
@@ -556,7 +586,7 @@ export const listMyChatHistoryInputSchema = z
       .min(1)
       .max(1024)
       .optional()
-      .describe('nextCursor from the previous page of the same window.'),
+      .describe('nextCursor from the previous page of the same window and order.'),
     includeAnswers: z
       .boolean()
       .optional()
@@ -634,21 +664,21 @@ export const assistantToolContracts = [
     id: 'search_people',
     route: 'sim',
     description:
-      'Look up people in this organization’s directory by name, email, title, department, or location. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
+      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts.',
     inputSchema: searchPeopleInputSchema,
   },
   {
     id: 'list_my_chat_history',
     route: 'sim',
     description:
-      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, oldest first, each with a link to its conversation. Covers only your own conversations that still exist.',
+      'List the questions you asked Sim (the Assistant, agent chats, the Slack app and Search MCP chat) in a time window, newest first, each with a link to its conversation. Covers only your own conversations that still exist.',
     inputSchema: listMyChatHistoryInputSchema,
   },
   {
     id: 'list_my_activity',
     route: 'sim',
     description:
-      'List what you did across your connected sources in a date window, newest first: messages and mail you sent or replied to, meetings you attended, Jira issues you created or are assigned, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
+      'List what you did across your connected sources in a date window, newest first: Slack messages and Gmail mail you sent (replied when the message answers another), Google Calendar meetings you organized or accepted, Jira issues you created or that were assigned to you, Confluence pages you created or edited and comments you wrote. Each item has a documentId for read_document. Follow nextCursor for more; a source that failed and recovers on a later page can return entries older than that page. sources reports each source: not_connected and reconnect carry the provider to connect with oauth_get_auth_link.',
     inputSchema: listMyActivityInputSchema,
   },
   {

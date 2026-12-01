@@ -11,6 +11,8 @@ const MAX_ACTIVITY_COLLABORATORS = 10
  * them; an account with more than this many entries at one instant stops there.
  */
 const MAX_SEEN_AT_BOUND = 50
+/** Pages that retry a failed account before it is reported as not read. */
+const MAX_ACTIVITY_RETRIES = 1
 
 /** The distinct, nonempty names on one activity entry, at most {@link MAX_ACTIVITY_COLLABORATORS}. */
 export function collaboratorNames(names: readonly string[]): string[] {
@@ -39,6 +41,8 @@ export interface ActivityBound {
   seen: string[]
   /** The account's source, so a page can still name an account that is no longer connected. */
   source?: string
+  /** Pages that already retried this bound after the account failed; one retry is allowed. */
+  retries?: number
 }
 
 /** One activity entry ready to merge: when it happened and the key naming it within its account. */
@@ -59,13 +63,26 @@ export type AccountActivity<E extends ActivityEntry> = {
   bound: ActivityBound
 } & ({ read: true; streams: ActivityStreamRead<E>[] } | { read: false })
 
+/**
+ * Why an account stopped before reading all its activity: a listing could not page past items
+ * newer than its bound, more entries than a cursor can name sat at one instant, it held the
+ * others at a bound it could not move past, it failed again on its one retry, or it failed and
+ * the listing ended before it could be retried.
+ */
+export type ActivityStopReason =
+  | 'unreachable'
+  | 'crowded'
+  | 'no_progress'
+  | 'failed_again'
+  | 'not_retried'
+
 interface ActivityPageResult<E extends ActivityEntry> {
   /** Newest first. */
   entries: (E & { accountId: string })[]
   /** Each continuing account's bound, or undefined when no page follows. */
   next?: Record<string, ActivityBound>
-  /** Accounts that stopped without reading all their activity, for partial coverage. */
-  stalled: string[]
+  /** Accounts that stopped without reading all their activity, and why. */
+  stopped: { accountId: string; reason: ActivityStopReason }[]
 }
 
 function sameBound(left: ActivityBound, right: ActivityBound): boolean {
@@ -82,8 +99,8 @@ function sameBound(left: ActivityBound, right: ActivityBound): boolean {
  * before the oldest instant it scanned; past the latest such instant of any stream with more, an
  * entry might be preceded by one not yet read. Entries before that horizon wait for the next
  * page, which reads every account again up to where this page stopped. An account that failed
- * keeps its bound, so the next page retries it from there; its entries, newer than the others'
- * bounds, then arrive out of order on that page rather than being lost.
+ * keeps its bound, so the next page retries it once from there; its entries, newer than the
+ * others' bounds, then arrive out of order on that page rather than being lost.
  */
 export function mergeActivityPage<E extends ActivityEntry>(
   accounts: readonly AccountActivity<E>[],
@@ -94,15 +111,33 @@ export function mergeActivityPage<E extends ActivityEntry>(
   let horizon: number | undefined
   const pending: { entry: E & { accountId: string }; time: number }[] = []
   const unfinished = new Set<string>()
+  const stopped: ActivityPageResult<E>['stopped'] = []
+  /**
+   * A listing with more to read that scanned nothing at or before its bound cannot advance: the
+   * next page would read the same newer items. Only its account stops; holding every account at
+   * that bound would end the whole listing.
+   */
+  const unreachable = new Set(
+    accounts.flatMap((account) =>
+      account.read &&
+      account.streams.some((stream) => {
+        if (!stream.more) return false
+        const scanned = Date.parse(stream.scannedTo ?? '')
+        return !Number.isFinite(scanned) || scanned > Date.parse(account.bound.end)
+      })
+        ? [account.accountId]
+        : []
+    )
+  )
+  for (const accountId of unreachable) stopped.push({ accountId, reason: 'unreachable' })
   for (const account of accounts) {
     if (!account.read) continue
     const end = Date.parse(account.bound.end)
     const seen = new Set(account.bound.seen)
     const keys = new Set<string>()
     for (const stream of account.streams) {
-      if (stream.more) {
-        const scanned = stream.scannedTo ? Date.parse(stream.scannedTo) : end
-        const floor = Number.isFinite(scanned) ? Math.min(scanned, end) : end
+      if (stream.more && !unreachable.has(account.accountId)) {
+        const floor = Date.parse(stream.scannedTo ?? '')
         horizon = horizon === undefined ? floor : Math.max(horizon, floor)
         unfinished.add(account.accountId)
       }
@@ -132,15 +167,18 @@ export function mergeActivityPage<E extends ActivityEntry>(
     pending.filter((item) => !returnedItems.has(item)).map(({ entry }) => entry.accountId)
   )
   const next: Record<string, ActivityBound> = {}
-  const stalled: string[] = []
   const continuing: string[] = []
   let progressed = false
   for (const account of accounts) {
     if (!account.read) {
-      next[account.accountId] = account.bound
+      /** A failed account is retried once from its bound, then reported as not read. */
+      if ((account.bound.retries ?? 0) >= MAX_ACTIVITY_RETRIES)
+        stopped.push({ accountId: account.accountId, reason: 'failed_again' })
+      else next[account.accountId] = { ...account.bound, retries: (account.bound.retries ?? 0) + 1 }
       continue
     }
     if (
+      unreachable.has(account.accountId) ||
       resume === undefined ||
       (!unfinished.has(account.accountId) && !remaining.has(account.accountId))
     )
@@ -159,7 +197,7 @@ export function mergeActivityPage<E extends ActivityEntry>(
       seen: [...new Set([...(ownEnd === end ? account.bound.seen : []), ...returnedAtEnd])],
     }
     if (bound.seen.length > MAX_SEEN_AT_BOUND) {
-      stalled.push(account.accountId)
+      stopped.push({ accountId: account.accountId, reason: 'crowded' })
       continue
     }
     if (!sameBound(bound, account.bound)) progressed = true
@@ -168,28 +206,43 @@ export function mergeActivityPage<E extends ActivityEntry>(
   }
   const entries = returned.map(({ entry }) => entry)
   /**
-   * A page that returned nothing and moved no bound would be read again unchanged, so it ends
-   * here. Returning entries is progress even when the remaining bounds stay put, as when a
-   * recovered account catches up above the others.
+   * A page that returned nothing and moved no bound would be read again unchanged. The accounts
+   * whose listings pin the horizon are the ones that cannot advance, so only they stop; the
+   * others continue below it on the next page. Returning entries is progress even when the
+   * remaining bounds stay put, as when a recovered account catches up above the others.
    */
-  if (continuing.length && !progressed && !entries.length)
-    return { entries, stalled: [...stalled, ...continuing] }
+  if (continuing.length && !progressed && !entries.length) {
+    const pinning = continuing.filter((accountId) => {
+      const account = accounts.find((candidate) => candidate.accountId === accountId)
+      return (
+        account?.read &&
+        account.streams.some(
+          (stream) => stream.more && Date.parse(stream.scannedTo ?? '') === horizon
+        )
+      )
+    })
+    for (const accountId of pinning.length ? pinning : [...continuing]) {
+      stopped.push({ accountId, reason: 'no_progress' })
+      delete next[accountId]
+      continuing.splice(continuing.indexOf(accountId), 1)
+    }
+  }
   /**
    * An account that failed is retried on the next page while this one made progress; a page
    * where only failed accounts were left, and failed again, ends the listing.
    */
-  const retrying = accounts.some((account) => !account.read)
-  return {
-    entries,
-    ...(continuing.length || (retrying && entries.length) ? { next } : {}),
-    stalled,
-  }
+  const retrying = Object.keys(next).filter((accountId) => !continuing.includes(accountId))
+  if (continuing.length || (retrying.length && entries.length)) return { entries, next, stopped }
+  /** A listing that ends here leaves the failed accounts it would have retried unread. */
+  for (const accountId of retrying) stopped.push({ accountId, reason: 'not_retried' })
+  return { entries, stopped }
 }
 
 const boundSchema = z.object({
   end: z.string().datetime({ offset: true }),
   seen: z.array(z.string().max(32)).max(MAX_SEEN_AT_BOUND),
   source: z.string().max(64).optional(),
+  retries: z.number().int().min(0).max(MAX_ACTIVITY_RETRIES).optional(),
 })
 const cursorSchema = z
   .object({

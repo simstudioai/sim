@@ -10,6 +10,7 @@ import type { NativeActivityInput, NativeClient } from '@/lib/sim-search/live/ty
 const WINDOW: NativeActivityInput = {
   start: '2026-11-01T00:00:00.000Z',
   end: '2026-11-08T00:00:00.000Z',
+  windowEnd: '2026-11-08T00:00:00.000Z',
   limit: 20,
   scopes: ['search:read.public'],
 }
@@ -188,16 +189,59 @@ describe('Calendar activity paging', () => {
   })
 })
 
+describe('Calendar activity budget', () => {
+  it('resumes a busy older week on the next page instead of calling it too full', async () => {
+    const window = { ...WINDOW, start: '2026-10-25T00:00:00.000Z' }
+    const api = client((path, options) => {
+      if (path !== '/calendar/v3/calendars/primary/events') return undefined
+      const timeMin = String(options?.query?.timeMin)
+      /** The newest week holds one meeting; the older week pages on past the budget. */
+      if (timeMin === '2026-11-01T00:00:01.000Z')
+        return {
+          items: [
+            {
+              id: 'recent',
+              summary: 'recent',
+              start: { dateTime: '2026-11-05T15:00:00Z' },
+              organizer: { self: true },
+              attendees: [{ email: 'ann@x.com' }],
+            },
+          ],
+        }
+      return { items: [], nextPageToken: 'more' }
+    })
+    const page = await calendarActivity(api, window)
+    expect(page.partial).toBeUndefined()
+    expect(page.streams[0]).toMatchObject({ more: true, scannedTo: '2026-11-01T00:00:01.000Z' })
+  })
+})
+
 describe('Atlassian activity', () => {
   const site = { id: 'cloud', url: 'https://acme.atlassian.net' }
 
-  it('marks a page whose last edit is someone else’s approximate, and reads a comment’s page', async () => {
+  it('places a page at the member’s own edit, leaving out pages they did not edit in the window', async () => {
+    const page = (id: string, when: string, by: string, number: number) => ({
+      content: { id, type: 'page', title: id, version: { when, number, by: { accountId: by } } },
+    })
     const api = client((path, options) => {
       if (path === '/oauth/token/accessible-resources') return [site]
       if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path === '/ex/confluence/cloud/wiki/api/v2/pages/shared/versions')
+        return {
+          results: [
+            { number: 4, authorId: 'ann', createdAt: '2026-11-07T10:00:00.000Z' },
+            { number: 3, authorId: 'me', createdAt: '2026-11-05T09:00:00.000Z' },
+          ],
+        }
+      if (path === '/ex/confluence/cloud/wiki/api/v2/pages/old/versions')
+        return {
+          results: [
+            { number: 2, authorId: 'ann', createdAt: '2026-11-06T10:00:00.000Z' },
+            { number: 1, authorId: 'me', createdAt: '2026-10-01T09:00:00.000Z' },
+          ],
+        }
       if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
-      const cql = String(options?.query?.cql)
-      return cql.startsWith('type = comment')
+      return String(options?.query?.cql).startsWith('type = comment')
         ? {
             results: [
               {
@@ -205,7 +249,7 @@ describe('Atlassian activity', () => {
                   id: 'c1',
                   type: 'comment',
                   container: { id: '42', type: 'page', title: 'Runbook' },
-                  history: { createdDate: '2026-11-05T10:00:00.000Z' },
+                  history: { createdDate: '2026-11-04T10:00:00.000Z' },
                   _links: { webui: '/spaces/ENG/pages/42?focusedCommentId=c1' },
                 },
                 excerpt: 'Agreed',
@@ -215,102 +259,177 @@ describe('Atlassian activity', () => {
           }
         : {
             results: [
-              {
-                content: {
-                  id: '7',
-                  type: 'page',
-                  title: 'Plan',
-                  version: {
-                    when: '2026-11-06T10:00:00.000Z',
-                    number: 3,
-                    by: { accountId: 'ann', displayName: 'Ann' },
-                  },
-                },
-              },
-              {
-                content: {
-                  id: '8',
-                  type: 'page',
-                  title: 'Notes',
-                  version: {
-                    when: '2026-11-04T10:00:00.000Z',
-                    number: 1,
-                    by: { accountId: 'me', displayName: 'Me' },
-                  },
-                },
-              },
+              page('shared', '2026-11-07T10:00:00.000Z', 'ann', 4),
+              page('old', '2026-11-06T10:00:00.000Z', 'ann', 2),
+              page('mine', '2026-11-03T10:00:00.000Z', 'me', 1),
             ],
-            _links: { next: '/wiki/rest/api/search?cursor=abc' },
+            _links: {},
           }
     })
     const [pages, comments] = (await atlassianActivity(api, 'confluence', WINDOW)).streams
-    expect(
-      pages?.events.map((event) => [event.document.id, event.action, event.approximateTime])
-    ).toEqual([
-      ['7', 'edited', true],
-      ['8', 'created', undefined],
+    expect(pages?.events.map((event) => [event.document.id, event.action, event.at])).toEqual([
+      ['shared', 'edited', '2026-11-05T09:00:00.000Z'],
+      ['mine', 'created', '2026-11-03T10:00:00.000Z'],
     ])
-    expect(pages).toMatchObject({ more: true, scannedTo: '2026-11-04T10:00:00.000Z' })
     expect(comments?.events).toEqual([
       expect.objectContaining({
         action: 'commented',
-        document: expect.objectContaining({ id: '42', kind: 'page', title: 'Runbook' }),
+        document: expect.objectContaining({ id: '42', dedupeKey: 'comment:c1' }),
       }),
     ])
   })
 
-  it('reads past a page of issues newer than the bound instead of stopping on it', async () => {
-    const issue = (key: string, created: string) => ({
-      key,
-      fields: { summary: key, created, creator: { accountId: 'me' } },
-    })
+  it('places a page at its latest edit in the whole window, so a later page never repeats it', async () => {
     const api = client((path, options) => {
       if (path === '/oauth/token/accessible-resources') return [site]
-      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
-      const body = (options as { body?: { jql?: string; nextPageToken?: string } } | undefined)
-        ?.body
-      if (!body?.jql?.includes('creator = currentUser()')) return { issues: [] }
-      return body.nextPageToken
-        ? { issues: [issue('ENG-1', '2026-11-07T10:00:00.000Z')] }
-        : { issues: [issue('ENG-3', '2026-11-08T10:00:00.000Z')], nextPageToken: 'p2' }
-    })
-    const streams = (await atlassianActivity(api, 'jira', WINDOW)).streams
-    expect(streams.flatMap((stream) => stream.events.map((event) => event.document.id))).toEqual([
-      'ENG-3',
-      'ENG-1',
-    ])
-    expect(streams[0]).toMatchObject({ more: false, scannedTo: '2026-11-07T10:00:00.000Z' })
-  })
-
-  it('reports an assigned Jira issue at its last update, marked approximate', async () => {
-    const api = client((path, options) => {
-      if (path === '/oauth/token/accessible-resources') return [site]
-      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
-      const jql = String((options as { body?: { jql?: string } } | undefined)?.body?.jql)
-      return jql.includes('assignee = currentUser()')
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path === '/ex/confluence/cloud/wiki/api/v2/pages/twice/versions')
+        return {
+          results: [
+            { number: 3, authorId: 'ann', createdAt: '2026-11-07T10:00:00.000Z' },
+            { number: 2, authorId: 'me', createdAt: '2026-11-06T10:00:00.000Z' },
+            { number: 1, authorId: 'me', createdAt: '2026-11-04T10:00:00.000Z' },
+          ],
+        }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      return String(options?.query?.cql).startsWith('type = comment')
         ? {
-            issues: [
+            results: [
               {
-                key: 'ENG-2',
-                fields: {
-                  summary: 'Fix login',
-                  updated: '2026-11-06T09:00:00.000+0000',
-                  assignee: { accountId: 'me', displayName: 'Me' },
-                  reporter: { accountId: 'ann', displayName: 'Ann' },
+                content: {
+                  id: 'early',
+                  type: 'comment',
+                  container: { id: '42', type: 'page', title: 'Runbook' },
+                  history: { createdDate: '2026-10-31T20:00:00.000Z' },
                 },
               },
             ],
+            _links: {},
           }
-        : { issues: [] }
+        : {
+            results: [
+              {
+                content: {
+                  id: 'twice',
+                  type: 'page',
+                  title: 'twice',
+                  version: {
+                    when: '2026-11-07T10:00:00.000Z',
+                    number: 3,
+                    by: { accountId: 'ann' },
+                  },
+                },
+              },
+            ],
+            _links: {},
+          }
     })
-    const streams = (await atlassianActivity(api, 'jira', WINDOW)).streams
-    expect(streams.flatMap((stream) => stream.events)).toEqual([
+    const [pages, comments] = (
+      await atlassianActivity(api, 'confluence', { ...WINDOW, end: '2026-11-05T00:00:00.000Z' })
+    ).streams
+    expect(pages?.events).toEqual([])
+    expect(comments?.events).toEqual([])
+  })
+
+  it('reports partial coverage when a page history is longer than one read', async () => {
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/confluence/cloud/wiki/rest/api/user/current') return { accountId: 'me' }
+      if (path === '/ex/confluence/cloud/wiki/api/v2/pages/long/versions')
+        return {
+          results: [{ number: 90, authorId: 'ann', createdAt: '2026-11-07T10:00:00.000Z' }],
+          _links: { next: '/wiki/api/v2/pages/long/versions?cursor=x' },
+        }
+      if (path !== '/ex/confluence/cloud/wiki/rest/api/search') return undefined
+      return String(options?.query?.cql).startsWith('type = comment')
+        ? { results: [], _links: {} }
+        : {
+            results: [
+              {
+                content: {
+                  id: 'long',
+                  type: 'page',
+                  title: 'long',
+                  version: {
+                    when: '2026-11-07T10:00:00.000Z',
+                    number: 90,
+                    by: { accountId: 'ann' },
+                  },
+                },
+              },
+            ],
+            _links: {},
+          }
+    })
+    const page = await atlassianActivity(api, 'confluence', WINDOW)
+    expect(page).toMatchObject({ partial: true })
+  })
+
+  it('reads every assignment in the window whatever page size the caller asks for', async () => {
+    const assigned = ['ENG-1', 'ENG-2', 'ENG-3'].map((key, index) => ({
+      key,
+      fields: { summary: key, updated: '2026-11-07T09:00:00.000Z' },
+      changelog: {
+        histories: [
+          {
+            created: `2026-11-0${index + 2}T08:00:00.000Z`,
+            items: [{ field: 'assignee', to: 'me' }],
+          },
+        ],
+      },
+    }))
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/jira/cloud/rest/api/3/myself') return { accountId: 'me' }
+      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
+      const body = (options as { body?: { jql?: string; maxResults?: number } } | undefined)?.body
+      if (!body?.jql?.includes('assignee CHANGED TO currentUser()')) return { issues: [] }
+      return { issues: assigned.slice(0, body.maxResults) }
+    })
+    const page = await atlassianActivity(api, 'jira', { ...WINDOW, limit: 2 })
+    expect(
+      page.streams.flatMap((stream) => stream.events.map((event) => event.document.id))
+    ).toEqual(['ENG-3', 'ENG-2', 'ENG-1'])
+  })
+
+  it('reports a Jira issue at the moment it was assigned to the member, from its history', async () => {
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path === '/ex/jira/cloud/rest/api/3/myself') return { accountId: 'me' }
+      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
+      const jql = String((options as { body?: { jql?: string } } | undefined)?.body?.jql)
+      if (!jql.includes('assignee CHANGED TO currentUser()')) return { issues: [] }
+      return {
+        issues: [
+          {
+            key: 'ENG-2',
+            fields: { summary: 'Fix login', updated: '2026-11-07T09:00:00.000Z' },
+            changelog: {
+              histories: [
+                {
+                  created: '2026-11-03T08:00:00.000Z',
+                  items: [{ field: 'assignee', to: 'me' }],
+                },
+                { created: '2026-11-07T09:00:00.000Z', items: [{ field: 'status', to: '3' }] },
+              ],
+            },
+          },
+          {
+            key: 'ENG-3',
+            fields: { summary: 'No history', updated: '2026-11-06T09:00:00.000Z' },
+            changelog: { histories: [] },
+          },
+        ],
+      }
+    })
+    const page = await atlassianActivity(api, 'jira', WINDOW)
+    expect(page.streams.flatMap((stream) => stream.events)).toEqual([
       expect.objectContaining({
         action: 'assigned',
-        at: '2026-11-06T09:00:00.000Z',
-        approximateTime: true,
-        collaborators: ['Ann'],
+        at: '2026-11-03T08:00:00.000Z',
+        document: expect.objectContaining({ id: 'ENG-2' }),
       }),
     ])
+    expect(page).toMatchObject({ partial: true })
   })
 })

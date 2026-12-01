@@ -824,8 +824,8 @@ function attendedMeeting(event: Record<string, unknown>): boolean {
 /**
  * Meetings on the member's primary calendar that started in the window, newest first. Slices
  * of the window are read from its end backwards, each in full, until enough meetings are found;
- * the start of the last slice read bounds what remains. A slice too full to read in the request
- * budget yields nothing and reports partial coverage, since its newest meetings are the unread ones.
+ * the start of the last slice read bounds what remains. A slice too full to read on the whole
+ * budget reports partial coverage; one cut short by an earlier slice resumes on the next page.
  */
 export async function calendarActivity(
   client: NativeClient,
@@ -840,6 +840,8 @@ export async function calendarActivity(
   let overfull = false
   while (sliceEnd > start && requests < CALENDAR_ACTIVITY_REQUESTS && events.length < input.limit) {
     const sliceStart = Math.max(start, sliceEnd - CALENDAR_ACTIVITY_SLICE_MS)
+    /** A slice begun with the whole budget that still cannot be read is too full to page. */
+    const firstSlice = requests === 0
     const slice: Record<string, unknown>[] = []
     let timeZone = ''
     let pageToken: string | undefined
@@ -864,7 +866,7 @@ export async function calendarActivity(
       pageToken = string(data.nextPageToken) || undefined
     } while (pageToken && requests < CALENDAR_ACTIVITY_REQUESTS)
     if (pageToken) {
-      overfull = true
+      overfull = firstSlice
       break
     }
     for (const event of slice.filter(attendedMeeting)) {
