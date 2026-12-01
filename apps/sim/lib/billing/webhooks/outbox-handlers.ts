@@ -434,10 +434,13 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
         { idempotencyKey: payIdemKey }
       )
     } catch (payError) {
-      logger.warn('Auto-pay failed for threshold overage invoice — Stripe dunning will retry', {
-        invoiceId: finalized.id,
-        error: getErrorMessage(payError),
-      })
+      logger.warn(
+        'Auto-pay failed for threshold overage invoice; it stays open until the payer pays it',
+        {
+          invoiceId: finalized.id,
+          error: getErrorMessage(payError),
+        }
+      )
     }
   }
 
