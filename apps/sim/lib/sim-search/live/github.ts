@@ -176,17 +176,53 @@ function issueTypeQueries(query: string): string[] {
     : ['issue', 'pull-request'].map((type) => `${query} is:${type}`)
 }
 
+/** The most owners in one activity scope, so the qualifiers stay well inside GitHub's query limit. */
+const GITHUB_ACTIVITY_SCOPE_BYTES = 2000
+
 /**
- * The member's own account and organizations as `user:`/`org:` qualifiers. GitHub refuses some
+ * The accounts that own the member's repositories as `user:`/`org:` qualifiers: the member,
+ * their organizations, and the owners of repositories they collaborate on. GitHub refuses some
  * connections' unscoped searches, and owners cover the member's work without a repository cap.
+ * `partial` is set when a listing reached its page size or the scope reached its byte bound.
  */
-async function githubOwnerScope(client: NativeClient, login: string): Promise<string> {
-  const organizations = array(
-    await client.json('/user/orgs', { query: { per_page: '100' }, memo: true })
-  )
-    .map((row) => string(row.login))
-    .filter((name) => GITHUB_LOGIN.test(name))
-  return [`user:${login}`, ...organizations.map((name) => `org:${name}`)].join(' ')
+async function githubOwnerScope(
+  client: NativeClient,
+  login: string
+): Promise<{ scope: string; partial: boolean }> {
+  const [organizations, collaborations] = await Promise.all([
+    client.json('/user/orgs', { query: { per_page: '100' }, memo: true }).then(array),
+    client
+      .json('/user/repos', {
+        query: { affiliation: 'collaborator', per_page: '100', sort: 'pushed' },
+        memo: true,
+      })
+      .then(array),
+  ])
+  const owners = new Map<string, 'user' | 'org'>([[login.toLowerCase(), 'user']])
+  const add = (name: string, kind: 'user' | 'org') => {
+    if (GITHUB_LOGIN.test(name) && !owners.has(name.toLowerCase()))
+      owners.set(name.toLowerCase(), kind)
+  }
+  for (const row of organizations) add(string(row.login), 'org')
+  for (const row of collaborations) {
+    const owner = object(row.owner)
+    add(string(owner.login), string(owner.type) === 'Organization' ? 'org' : 'user')
+  }
+  const qualifiers: string[] = []
+  let bytes = 0
+  for (const [name, kind] of owners) {
+    const qualifier = `${kind}:${name}`
+    if (bytes + qualifier.length + 1 > GITHUB_ACTIVITY_SCOPE_BYTES) break
+    qualifiers.push(qualifier)
+    bytes += qualifier.length + 1
+  }
+  return {
+    scope: qualifiers.join(' '),
+    partial:
+      qualifiers.length < owners.size ||
+      organizations.length === 100 ||
+      collaborations.length === 100,
+  }
 }
 
 /** Whether a query already names a qualifier; GitHub ORs a repeated one rather than ANDing it. */
@@ -539,7 +575,7 @@ export async function githubActivity(
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
   const login = await githubPersonLogin(client, 'me')
-  const scope = await githubOwnerScope(client, login)
+  const { scope, partial: scopeCapped } = await githubOwnerScope(client, login)
   /** Issues and pull requests are separate streams, as GitHub's issue search requires. */
   const issueStreams = (
     person: string,
@@ -563,8 +599,18 @@ export async function githubActivity(
   ])
   return {
     streams: streams.map(({ incomplete: _, ...stream }) => stream),
-    ...(streams.some(({ incomplete }) => incomplete)
-      ? { partial: true, message: 'GitHub could not complete part of this search in time.' }
+    ...(streams.some(({ incomplete }) => incomplete) || scopeCapped
+      ? {
+          partial: true,
+          message: joinMessages([
+            streams.some(({ incomplete }) => incomplete)
+              ? 'GitHub could not complete part of this search in time.'
+              : undefined,
+            scopeCapped
+              ? 'Only some of the organizations and repository owners you work with were searched.'
+              : undefined,
+          ]),
+        }
       : {}),
   }
 }

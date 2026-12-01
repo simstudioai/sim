@@ -478,9 +478,11 @@ describe('GitHub activity', () => {
     const api = client((path, options) => {
       if (path === '/user') return { login: 'octo' }
       if (path === '/user/orgs') return [{ login: 'acme' }]
+      if (path === '/user/repos')
+        return [{ owner: { login: 'friend', type: 'User' } }, { owner: { login: 'acme' } }]
       const q = String(options?.query?.q)
       /** As GitHub answers some connections: an unscoped search, or an issue search naming no type, is a 422. */
-      if (!/ user:octo org:acme /.test(` ${q} `))
+      if (!/ user:octo org:acme user:friend /.test(` ${q} `))
         throw new NativeSearchError('unavailable', 'The provider rejected this query (422).')
       if (path === '/search/issues' && !/ is:(issue|pull-request)( |$)/.test(q))
         throw new NativeSearchError('unavailable', 'The provider rejected this query (422).')
@@ -518,6 +520,22 @@ describe('GitHub activity', () => {
       ['involved', '2026-11-06T10:00:00.000Z'],
     ])
     expect(page.streams.map((stream) => stream.more)).toEqual([false, false, false, false, true])
+    expect(page.partial).toBeUndefined()
+  })
+
+  it('reports a partial listing when the owners it scopes to were capped', async () => {
+    const api = client((path) => {
+      if (path === '/user') return { login: 'octo' }
+      if (path === '/user/orgs')
+        return Array.from({ length: 100 }, (_, index) => ({ login: `org-${index}` }))
+      if (path === '/user/repos') return []
+      return { total_count: 0, items: [] }
+    })
+    const page = await githubActivity(api, WINDOW)
+    expect(page).toMatchObject({
+      partial: true,
+      message: expect.stringContaining('Only some of the organizations'),
+    })
   })
 })
 
