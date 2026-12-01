@@ -1,6 +1,13 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { copilotChats, copilotMessages, mothershipInboxTask } from '@sim/db/schema'
+import {
+  copilotChats,
+  copilotMessages,
+  mothershipInboxTask,
+  permissions,
+  workspace,
+} from '@sim/db/schema'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -19,14 +26,14 @@ import { type ConversationMode, conversationModeSelection } from '@/lib/mothersh
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 
 const DAY_MS = 86_400_000
 const MAX_WINDOW_DAYS = 92
 const DEFAULT_WINDOW_DAYS = 7
 const DEFAULT_TOP_K = 50
-const QUESTION_MAX_CHARS = 2_000
-const ANSWER_EXCERPT_MAX_CHARS = 600
+/** Characters of each question and answer returned: a page stays small enough to read inline. */
+const QUESTION_MAX_CHARS = 400
+const ANSWER_EXCERPT_MAX_CHARS = 300
 /** Answer characters read for an excerpt: enough to strip cards and citation tags from. */
 const ANSWER_READ_CHARS = 4_000
 /** Orders a message without a transcript `seq` after every numbered one, as transcripts read. */
@@ -46,6 +53,8 @@ interface ChatHistoryQuestion {
 }
 
 type ChatHistoryPage = {
+  /** Every question in the window, returned on the first page only. */
+  total?: number
   questions: ChatHistoryQuestion[]
   nextCursor?: string
 }
@@ -161,11 +170,16 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     const after = input.cursor ? decodeCursor(input.cursor, sort) : undefined
     const { from, to } = after ?? resolveWindow(input)
 
-    const workspaceIds = (
-      await listAccessibleWorkspaceRowsForUser(userId, 'active', organizationId)
-    )
-      .filter(({ workspace }) => workspace.organizationId === organizationId)
-      .map(({ workspace }) => workspace.id)
+    /**
+     * The organization's active workspaces the caller can open, as ids in the chat read itself:
+     * every one for an organization admin or owner, otherwise those they hold a permission on.
+     */
+    const accessibleWorkspaceIds = isOrgAdminRole(context.role)
+      ? sql`SELECT ${workspace.id} FROM ${workspace}
+          WHERE ${workspace.organizationId} = ${organizationId} AND ${workspace.archivedAt} IS NULL`
+      : sql`SELECT w.id FROM ${permissions} p JOIN ${workspace} w ON w.id = p.entity_id
+          WHERE p.user_id = ${userId} AND p.entity_type = 'workspace'
+            AND w.organization_id = ${organizationId} AND w.archived_at IS NULL`
     /**
      * Only conversations the caller may open now, as chat reads decide it: agent and plan chats
      * in the organization need Build, plan chats need Plan mode, and Assistant chats need neither.
@@ -207,18 +221,16 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
               eq(copilotChats.organizationId, organizationId),
               inArray(conversationModeSelection, organizationModes)
             ),
-            workspaceIds.length
-              ? and(
-                  inArray(copilotChats.workspaceId, workspaceIds),
-                  inArray(conversationModeSelection, workspaceModes)
-                )
-              : undefined
+            and(
+              sql`${copilotChats.workspaceId} IN (${accessibleWorkspaceIds})`,
+              inArray(conversationModeSelection, workspaceModes)
+            )
           ),
           isNull(copilotChats.deletedAt),
           sql`${copilotChats.config}->'benchmark' IS NULL`
         )
       )
-    if (!chats.length) return { questions: [] }
+    if (!chats.length) return after ? { questions: [] } : { total: 0, questions: [] }
     const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
     /**
@@ -261,35 +273,47 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
       : sql<null>`NULL`
     const newest = sort === 'newest'
 
-    const rows = await db
+    /** The caller's own questions in the window: the page and, on the first page, its total. */
+    const questionFilter = [
+      inArray(copilotMessages.chatId, [...chatById.keys()]),
+      eq(copilotMessages.role, 'user'),
+      isNull(copilotMessages.deletedAt),
+      sql`${copilotMessages.content}->>'origin' IS NULL`,
+      /**
+       * Inbox email turns run for their sender as the workspace owner; neither they nor their
+       * forked copies (same message id and time) are the caller's own questions.
+       */
+      sql`NOT EXISTS (
+        SELECT 1 FROM ${copilotMessages} im
+        JOIN ${mothershipInboxTask} t ON t.chat_id = im.chat_id
+        WHERE im.role = 'user' AND im.deleted_at IS NULL
+          AND im.created_at = copilot_messages.created_at
+          AND im.message_id = copilot_messages.message_id)`,
+      gte(copilotMessages.createdAt, from),
+      lt(copilotMessages.createdAt, to),
+    ]
+    /** Counted once, on the first page, from the same index range the page reads. */
+    const totalQuery = after
+      ? undefined
+      : db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(copilotMessages)
+          .where(and(...questionFilter))
+
+    const rowsQuery = db
       .select({
         id: copilotMessages.id,
         chatId: copilotMessages.chatId,
         createdAt: preciseTimestampText(copilotMessages.createdAt),
         question: sql<
           string | null
-        >`left(${copilotMessages.content}->>'content', ${QUESTION_MAX_CHARS})`,
+        >`left(${copilotMessages.content}->>'content', ${QUESTION_MAX_CHARS + 1})`,
         answer,
       })
       .from(copilotMessages)
       .where(
         and(
-          inArray(copilotMessages.chatId, [...chatById.keys()]),
-          eq(copilotMessages.role, 'user'),
-          isNull(copilotMessages.deletedAt),
-          sql`${copilotMessages.content}->>'origin' IS NULL`,
-          /**
-           * Inbox email turns run for their sender as the workspace owner; neither they nor their
-           * forked copies (same message id and time) are the caller's own questions.
-           */
-          sql`NOT EXISTS (
-            SELECT 1 FROM ${copilotMessages} im
-            JOIN ${mothershipInboxTask} t ON t.chat_id = im.chat_id
-            WHERE im.role = 'user' AND im.deleted_at IS NULL
-              AND im.created_at = copilot_messages.created_at
-              AND im.message_id = copilot_messages.message_id)`,
-          gte(copilotMessages.createdAt, from),
-          lt(copilotMessages.createdAt, to),
+          ...questionFilter,
           after
             ? newest
               ? sql`(${copilotMessages.createdAt}, ${copilotMessages.id}) < (cast(${after.createdAt} as timestamp), ${after.id}::uuid)`
@@ -304,10 +328,13 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
       )
       .limit(topK + 1)
 
+    const [rows, counted] = await Promise.all([rowsQuery, totalQuery])
+    const total = counted?.[0]?.total
     const routes = organizationRoutes(organizationId)
     const page = rows.slice(0, topK)
     const last = page[page.length - 1]
     return {
+      ...(total === undefined ? {} : { total }),
       questions: page.flatMap((row) => {
         const chat = chatById.get(row.chatId)
         if (!chat) return []

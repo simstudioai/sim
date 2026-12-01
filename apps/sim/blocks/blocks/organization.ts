@@ -395,6 +395,10 @@ export const OrganizationBlock: BlockConfig = {
       type: 'array',
       description: 'List My Chat History: the person’s own questions, newest first by default',
     },
+    total: {
+      type: 'number',
+      description: 'List My Chat History: questions in the window, on the first page only',
+    },
     note: { type: 'string', description: 'Search People: guidance when no one matches' },
     window: { type: 'json', description: 'List My Activity: the window read' },
     items: { type: 'array', description: 'List My Activity: activity entries, newest first' },
