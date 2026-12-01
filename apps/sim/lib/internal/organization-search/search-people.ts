@@ -8,15 +8,15 @@ import { findDirectoryPeople, readDirectoryPerson } from '@/lib/people/directory
 export const searchOrganizationPeople: OrganizationSearchToolHandler = async (call) => {
   const parsed = parseInternalOperationInput({ body: searchPeopleInputSchema }, call.input)
   if (!parsed.success) return parsed.response
-  const { query, personId, cursor } = parsed.data.body
+  const { personId, ...listing } = parsed.data.body
   const scope = {
     principal: call.principal,
     organizationId: call.principal.organizationId,
     request: { headers: call.operation.headers },
   }
-  return respondWithResultProvenance(call, query, async () =>
+  return respondWithResultProvenance(call, listing.query, async () =>
     personId
       ? readDirectoryPerson({ ...scope, personId })
-      : findDirectoryPeople({ ...scope, query, cursor })
+      : findDirectoryPeople({ ...scope, ...listing })
   )
 }

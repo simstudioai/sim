@@ -13,7 +13,7 @@ export const organizationSearchPeopleTool: InternalToolConfig<
   id: 'organization_search_people',
   name: 'Organization Search People',
   description:
-    'Look up people in this organization’s directory by name, email, title, department, or location, as the person running the workflow. Returns each person’s title, department, location, email, and manager. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports.',
+    'Look up people in this organization’s directory by name, email, title, department, or location, as the person running the workflow, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports.',
   version: '1.0.0',
   effect: 'read',
 
@@ -24,6 +24,42 @@ export const organizationSearchPeopleTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description:
         'Up to 8 words from a name, email, title, department, or location; a person matches when every word appears in one of them.',
+    },
+    name: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only people whose name contains this text.',
+    },
+    email: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only the person with this exact email address.',
+    },
+    title: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only people whose title contains this text.',
+    },
+    department: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only people whose department contains this text.',
+    },
+    location: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only people whose location contains this text.',
+    },
+    managerPersonId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only the direct reports of this personId.',
     },
     personId: {
       type: 'string',
@@ -44,7 +80,17 @@ export const organizationSearchPeopleTool: InternalToolConfig<
     modelInput: { mode: 'private-provenance', inputPaths: () => [['query']] },
     secretProvenance: { response: { incomplete: 'reject' } },
     input: (params) =>
-      presentFields({ query: params.query, personId: params.personId, cursor: params.cursor }),
+      presentFields({
+        query: params.query,
+        name: params.name,
+        email: params.email,
+        title: params.title,
+        department: params.department,
+        location: params.location,
+        managerPersonId: params.managerPersonId,
+        personId: params.personId,
+        cursor: params.cursor,
+      }),
   },
 
   transformResponse: organizationToolOutput,
@@ -52,7 +98,8 @@ export const organizationSearchPeopleTool: InternalToolConfig<
   outputs: {
     people: {
       type: 'array',
-      description: 'Matching people: personId, name, title, email, department, location, manager',
+      description:
+        'Matching people: personId, name, title, email, department, location, startDate, timezone, slackUserId, manager, managerPersonId, managerEmail, totalDirectReports',
     },
     person: {
       type: 'json',

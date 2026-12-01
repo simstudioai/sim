@@ -211,6 +211,15 @@ describe('Organization Search tools in a workflow run', () => {
     expect(body.sources.map((source: { source: string }) => source.source)).toEqual(['slack'])
   })
 
+  it('applies the People field filters a workflow passes', async () => {
+    const response = await call(
+      runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      { email: `${colleagueUserId}@organization-search.test` }
+    )
+    expect(response.status).toBe(200)
+    expect((await response.json()).person).toMatchObject({ name: colleagueName })
+  })
+
   it('refuses a run in an organization without Search', async () => {
     searchAvailable.value = false
     try {
