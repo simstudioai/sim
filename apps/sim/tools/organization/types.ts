@@ -38,10 +38,11 @@ export interface OrganizationSearchPeopleParams {
 
 /** `organization_list_my_chat_history` input: a window of the run's person's own questions. */
 export interface OrganizationListMyChatHistoryParams {
-  startDate: string
+  startDate?: string
   endDate?: string
   topK?: number
   cursor?: string
+  sortBy?: 'newest' | 'oldest'
   includeAnswers?: boolean
 }
 

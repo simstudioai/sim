@@ -5422,6 +5422,10 @@ export const copilotMessages = pgTable(
     chatStreamIdx: index('copilot_messages_chat_stream_idx')
       .on(table.chatId, table.streamId)
       .where(sql`${table.streamId} IS NOT NULL`),
+    /** A chat's questions over a time range, as a person's own chat history reads them. */
+    chatUserCreatedAtIdx: index('copilot_messages_chat_user_created_at_idx')
+      .on(table.chatId, table.createdAt, table.id)
+      .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
     userCreatedAtIdx: index('copilot_messages_user_created_at_idx')
       .on(table.createdAt, table.chatId, table.messageId)
       .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),

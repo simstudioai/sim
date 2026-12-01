@@ -9,6 +9,7 @@ import {
   copilotChats,
   copilotMessages,
   member,
+  mothershipInboxTask,
   organization,
   permissions,
   project,
@@ -57,11 +58,20 @@ function session(userId: string): SessionPrincipal {
   return { kind: 'session', userId, sessionId: generateId() }
 }
 
+/** Oldest first unless a test asks otherwise, so fixtures read in the order they were written. */
 function list(input: Record<string, unknown> = {}, userId = callerId) {
   return listMyChatHistory.execute({
     principal: session(userId),
-    input: { ...WINDOW, organizationId, ...input },
+    input: { ...WINDOW, sortBy: 'oldest', organizationId, ...input },
   })
+}
+
+/** Each chat's transcript position, as `persistCopilotChatTurn` numbers saved messages. */
+const seqs = new Map<string, number>()
+function nextSeq(chatId: string): number {
+  const seq = (seqs.get(chatId) ?? 0) + 1
+  seqs.set(chatId, seq)
+  return seq
 }
 
 async function chat(values: Partial<typeof copilotChats.$inferInsert> = {}): Promise<string> {
@@ -87,6 +97,7 @@ async function ask(
     messageId: generateId(),
     role: 'user',
     content: { content },
+    seq: nextSeq(chatId),
     createdAt: new Date(createdAt),
     ...extra,
   })
@@ -309,6 +320,7 @@ describe('list_my_chat_history', () => {
       chatId: id,
       messageId: generateId(),
       role: 'assistant',
+      seq: nextSeq(id),
       content: {
         content: `Two releases shipped <source>{"id":"c1"}</source>.  ${'x'.repeat(900)}`,
       },
@@ -321,6 +333,22 @@ describe('list_my_chat_history', () => {
     expect((await list()).questions[0]?.answerExcerpt).toBeUndefined()
   })
 
+  it('never shows hidden thinking cut off by the answer prefix', async () => {
+    const id = await chat()
+    await ask(id, 'a long think', '2026-11-02T10:00:00Z')
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      seq: nextSeq(id),
+      content: { content: `<thinking>${'private reasoning '.repeat(400)}</thinking>The answer` },
+      createdAt: new Date('2026-11-02T10:00:30Z'),
+    })
+
+    const [question] = (await list({ includeAnswers: true })).questions
+    expect(question?.answerExcerpt).toBeUndefined()
+  })
+
   it("gives an unanswered question no answer, rather than the next question's", async () => {
     const id = await chat()
     await ask(id, 'stopped question', '2026-11-02T10:00:00Z')
@@ -329,6 +357,7 @@ describe('list_my_chat_history', () => {
       chatId: id,
       messageId: generateId(),
       role: 'assistant',
+      seq: nextSeq(id),
       content: { content: 'The answer to the deleted question' },
       createdAt: new Date('2026-11-02T10:00:30Z'),
     })
@@ -337,6 +366,7 @@ describe('list_my_chat_history', () => {
       chatId: id,
       messageId: generateId(),
       role: 'assistant',
+      seq: nextSeq(id),
       content: { content: 'The answer to the second question' },
       createdAt: new Date('2026-11-02T10:01:30Z'),
     })
@@ -398,6 +428,99 @@ describe('list_my_chat_history', () => {
       endDate: new Date(Date.now() + 30 * 86_400_000).toISOString(),
     })
     expect(futureEnd.questions.map((q) => q.question)).toContain('recent')
+  })
+
+  it('lists newest first by default, and a cursor only continues the order it came from', async () => {
+    const id = await chat()
+    await ask(id, 'earlier', '2026-11-02T10:00:00Z')
+    await ask(id, 'later', '2026-11-03T10:00:00Z')
+
+    const newest = await list({ sortBy: undefined, topK: 1 })
+    expect(newest.questions.map((q) => q.question)).toEqual(['later'])
+    expect(
+      (await list({ sortBy: undefined, cursor: newest.nextCursor })).questions.map(
+        (q) => q.question
+      )
+    ).toEqual(['earlier'])
+    await expect(list({ sortBy: 'oldest', cursor: newest.nextCursor })).rejects.toThrow(
+      /same sortBy/
+    )
+  })
+
+  it('continues a page in the window its cursor fixed, whatever dates come with it', async () => {
+    const id = await chat()
+    await ask(id, 'first', '2026-11-02T10:00:00Z')
+    await ask(id, 'second', '2026-11-03T10:00:00Z')
+
+    const page = await list({ topK: 1 })
+    const next = await list({
+      cursor: page.nextCursor,
+      startDate: '2026-11-03T12:00:00Z',
+      endDate: '2026-11-04T00:00:00Z',
+    })
+    expect(next.questions.map((q) => q.question)).toEqual(['second'])
+  })
+
+  it('refuses a cursor whose window is longer than a first page may read', async () => {
+    const forged = Buffer.from(
+      JSON.stringify([
+        'oldest',
+        '2020-01-01T00:00:00.000Z',
+        '2026-11-08T00:00:00.000Z',
+        '2026-11-02T10:00:00.000000Z',
+        generateId(),
+      ])
+    ).toString('base64url')
+    await expect(list({ cursor: forged })).rejects.toThrow(/nextCursor/)
+  })
+
+  it('finds the answer to a question saved without a transcript seq', async () => {
+    const id = await chat()
+    await ask(id, 'unnumbered question', '2026-11-02T10:00:00Z', { seq: null })
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      content: { content: 'Unnumbered answer' },
+      createdAt: new Date('2026-11-02T10:00:30Z'),
+    })
+
+    const { questions } = await list({ includeAnswers: true })
+    expect(questions.map((q) => [q.question, q.answerExcerpt])).toEqual([
+      ['unnumbered question', 'Unnumbered answer'],
+    ])
+  })
+
+  it('reads the 7 days before the end without a startDate, and refuses a startDate in the future', async () => {
+    const id = await chat()
+    await ask(id, 'three days ago', new Date(Date.now() - 3 * 86_400_000).toISOString())
+    await ask(id, 'ten days ago', new Date(Date.now() - 10 * 86_400_000).toISOString())
+
+    const lastWeek = await list({ startDate: undefined, endDate: undefined })
+    expect(lastWeek.questions.map((q) => q.question)).toEqual(['three days ago'])
+    await expect(
+      list({ startDate: new Date(Date.now() + 86_400_000).toISOString(), endDate: undefined })
+    ).rejects.toThrow(/startDate is in the future/)
+  })
+
+  it('never lists an inbox email turn run as the caller, nor a forked copy of it', async () => {
+    const inboxChat = await chat({ organizationId: null, workspaceId: openWorkspaceId })
+    const emailed = generateId()
+    await ask(inboxChat, 'an email from someone else', '2026-11-02T10:00:00Z', {
+      messageId: emailed,
+    })
+    await db.insert(mothershipInboxTask).values({
+      id: generateId(),
+      workspaceId: openWorkspaceId,
+      fromEmail: 'stranger@example.test',
+      subject: 'Request',
+      chatId: inboxChat,
+    })
+    const fork = await chat()
+    await ask(fork, 'an email from someone else', '2026-11-02T10:00:00Z', { messageId: emailed })
+    await ask(fork, 'my own follow-up', '2026-11-02T11:00:00Z')
+
+    expect((await list()).questions.map((q) => q.question)).toEqual(['my own follow-up'])
   })
 
   it('refuses a caller outside the organization and a principal that is not a person', async () => {
