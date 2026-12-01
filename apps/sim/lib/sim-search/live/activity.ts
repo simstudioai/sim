@@ -112,7 +112,7 @@ const STOP_MESSAGES: Record<ActivityStopReason, string> = {
 
 /** Why the uncovered sources are named, and how to include them. */
 const UNSUPPORTED_MESSAGE =
-  'This listing does not cover these connected sources, so it says nothing about your work there. Search them with involving "me" and the same dates to include them.'
+  'This listing does not cover these connected sources, so it says nothing about your work there. Search them for the same dates with the filters each one supports to include them.'
 
 const INVALID_CURSOR_MESSAGE =
   'Invalid cursor. Continue with the same startDate, endDate and source, or start again without a cursor.'

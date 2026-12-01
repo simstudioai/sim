@@ -476,7 +476,8 @@ async function githubActivityStream(
         q: `${query} ${githubRange(field, input.start, input.end)}`,
         sort: field,
         order: 'desc',
-        per_page: String(Math.min(input.limit, 100)),
+        /** GitHub's largest page, so many items at one second never fill it on every read. */
+        per_page: '100',
       },
       signal: input.signal,
     })
