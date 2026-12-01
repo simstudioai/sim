@@ -23,7 +23,7 @@ const CSV_HEADER = toCsvRow([
   'Department',
   'Days active',
   ...ADOPTION_SURFACES.map((surface) => ADOPTION_SURFACE_LABELS[surface]),
-  'Last active (UTC)',
+  'Last active in period (UTC)',
 ])
 
 /** `formatCsvValue` neutralizes formula injection: names and departments are user-controlled. */

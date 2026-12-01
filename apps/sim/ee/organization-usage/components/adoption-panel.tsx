@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useState } from 'react'
 import {
   Avatar,
   BarChart,
@@ -229,6 +229,11 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
               </Chip>
             </div>
           )}
+          {adoptionPage >= ADOPTION_MAX_PAGE && members.data?.hasMore && (
+            <span className='text-[var(--text-muted)] text-caption'>
+              The list ends here. Export the CSV for every member.
+            </span>
+          )}
         </div>
       </SettingsSection>
 
@@ -274,15 +279,12 @@ interface AdoptionMembersTableProps {
 }
 
 function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scrollRef, { axis: 'x' })
+  /** The table scrolls inside its own wrapper; the fades follow that wrapper. */
+  const [table, setTable] = useState<HTMLTableElement | null>(null)
+  const edges = useScrollEdges(table?.parentElement ?? null, { axis: 'x' })
   return (
-    <div
-      ref={scrollRef}
-      className={cn('-mx-2 overflow-x-auto', scrollFadeXClass)}
-      {...scrollFadeAttributes(edges)}
-    >
-      <Table variant='list'>
+    <div className={cn('-mx-2', scrollFadeXClass)} {...scrollFadeAttributes(edges)}>
+      <Table ref={setTable} variant='list'>
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>Member</TableHead>
@@ -296,7 +298,7 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
               </TableHead>
             ))}
             <TableHead scope='col' className='whitespace-nowrap text-right'>
-              Last active
+              Last active in period
             </TableHead>
           </TableRow>
         </TableHeader>
