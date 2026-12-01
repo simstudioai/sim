@@ -191,7 +191,7 @@ Get the Google Search autocomplete suggestions for a partial query.
 
 ### Autom Bing Search
 
-Search Bing and get the first page of organic results with their position, title, link and snippet.
+Search Bing and get organic results with their position, title, link and snippet.
 
 <ReferenceDetails>
 
@@ -201,6 +201,7 @@ Search Bing and get the first page of organic results with their position, title
 | --------- | ---- | -------- | ----------- |
 | `query` | string | Yes | Search query \(e.g., "best electric cars"\) |
 | `country` | string | No | Two-letter country code to search from \(e.g., "us"\) |
+| `page` | number | No | Page of results, starting at 1. Pages after the first are not limited to the country |
 | `numResults` | number | No | Number of results per page \(e.g., 10\) |
 | `apiKey` | string | Yes | Autom API key |
 

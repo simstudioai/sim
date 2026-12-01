@@ -264,6 +264,7 @@ export interface AutomBingSearchParams {
   apiKey: string
   query: string
   country?: string
+  page?: number
   numResults?: number
 }
 

@@ -2375,7 +2375,7 @@
         },
         {
           "name": "Bing Search",
-          "description": "Search Bing and get the first page of organic results with their position, title, link and snippet."
+          "description": "Search Bing and get organic results with their position, title, link and snippet."
         },
         {
           "name": "DuckDuckGo Search",

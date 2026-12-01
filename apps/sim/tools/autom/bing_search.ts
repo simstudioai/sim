@@ -12,8 +12,7 @@ import type { ToolConfig } from '@/tools/types'
 export const automBingSearchTool: ToolConfig<AutomBingSearchParams, AutomBingSearchResponse> = {
   id: 'autom_bing_search',
   name: 'Autom Bing Search',
-  description:
-    'Search Bing and get the first page of organic results with their position, title, link and snippet.',
+  description: 'Search Bing and get organic results with their position, title, link and snippet.',
   version: '1.0.0',
 
   params: {
@@ -28,6 +27,12 @@ export const automBingSearchTool: ToolConfig<AutomBingSearchParams, AutomBingSea
       required: false,
       visibility: 'user-or-llm',
       description: 'Two-letter country code to search from (e.g., "us")',
+    },
+    page: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Page of results, starting at 1. Pages after the first are not limited to the country',
     },
     numResults: {
       type: 'number',
@@ -47,8 +52,9 @@ export const automBingSearchTool: ToolConfig<AutomBingSearchParams, AutomBingSea
     url: (params) => {
       const url = new URL(`https://api.autom.dev/v1/bing/search`)
       url.searchParams.set('query', params.query.trim())
-      // Autom's Bing answers 500 when it gets page or mkt alone: the country goes as cc, first page only.
+      // The country goes as cc: Autom's Bing can answer 500 to mkt alone.
       if (params.country?.trim()) url.searchParams.set('cc', params.country.trim().toLowerCase())
+      if (params.page != null) url.searchParams.set('page', String(params.page))
       if (params.numResults != null) url.searchParams.set('num', String(params.numResults))
       return url.toString()
     },
