@@ -44,7 +44,11 @@ export function adoptionDays(
 ): AdoptionDays {
   const end = window.end < now ? window.end : now
   /** A window that starts after today is empty, not a window that runs backwards. */
-  const start = window.start < end ? window.start : end
+  if (window.start >= end) {
+    const today = utcDay(end)
+    return { organizationId, from: today, to: today, start: end, end }
+  }
+  const start = window.start
   return {
     organizationId,
     from: utcDay(start),

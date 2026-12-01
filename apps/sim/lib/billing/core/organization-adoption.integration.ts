@@ -159,9 +159,9 @@ describe('organization adoption', () => {
     const future = adoptionDays(
       organizationId,
       { start: new Date('2027-01-01T00:00:00Z'), end: new Date('2027-02-01T00:00:00Z') },
-      new Date('2026-11-29T00:00:00Z')
+      new Date('2026-11-28T12:00:00Z')
     )
-    expect(future.from <= future.to).toBe(true)
+    expect(future.from).toBe(future.to)
     const summary = await readAdoptionSummary(future)
     expect([summary.windowActiveMembers, summary.series.length]).toEqual([0, 0])
     expect(
