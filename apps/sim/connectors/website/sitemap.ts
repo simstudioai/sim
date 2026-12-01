@@ -47,6 +47,8 @@ export interface WebsitePage {
   path: string
   /** The sitemap's `<lastmod>`, as an ISO timestamp, when it gives a valid one. */
   lastModified?: string
+  /** The hash of the text a crawl read from the page, its change indicator when it has no date. */
+  contentHash?: string
 }
 
 /** The pages one discovery found, and why they may not be all the site has. */
@@ -166,9 +168,13 @@ function readSitemapEntries(
   return closed && !implied && isSitemap() ? 'complete' : 'invalid'
 }
 
-/** The page a sitemap location names, when it is a page within the configured scope. */
-export function scopedPage(location: string, scope: WebsiteScope): WebsitePage | null {
-  const url = siteUrl(location, `${scope.site.origin}/`, scope.site)
+/** The page a location names, resolved against `base`, when it is a page within the scope. */
+export function scopedPage(
+  location: string,
+  scope: WebsiteScope,
+  base = `${scope.site.origin}/`
+): WebsitePage | null {
+  const url = siteUrl(location, base, scope.site)
   if (!url) return null
   url.hash = ''
   const path = normalizePath(url.pathname).replace(/\/+$/, '') || '/'

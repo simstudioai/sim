@@ -7,11 +7,17 @@ export const WEBSITE_DEFAULT_MAX_PAGES = 500
 /** Hard ceiling on the configurable `maxPages` value. */
 export const WEBSITE_MAX_PAGES_LIMIT = 5000
 
+/** Links followed from the website URL when crawling, unless `maxDepth` says otherwise. */
+export const WEBSITE_DEFAULT_MAX_DEPTH = 3
+
+/** Hard ceiling on the configurable `maxDepth` value. */
+export const WEBSITE_MAX_DEPTH_LIMIT = 10
+
 /** Client-safe metadata for the website connector: its setup fields, auth and tags. */
 export const websiteConnectorMeta: ConnectorMeta = {
   id: 'website',
   name: 'Website',
-  description: 'Sync the pages of a website from its sitemap',
+  description: 'Sync the pages of a website from its sitemap or by following its links',
   version: '1.0.0',
   icon: WebsiteIcon,
 
@@ -36,7 +42,21 @@ export const websiteConnectorMeta: ConnectorMeta = {
       placeholder: 'https://www.example.com',
       required: true,
       description:
-        'Pages are discovered from the sitemaps the site lists in robots.txt, or its sitemap.xml. Only pages on this host and under this path are synced, and robots.txt rules are honored.',
+        'Only pages on this host and under this path are synced, and robots.txt rules (including Crawl-delay) are honored.',
+    },
+    {
+      id: 'discovery',
+      title: 'Page Discovery',
+      type: 'dropdown',
+      required: false,
+      options: [
+        { label: 'Sitemap, or follow links when there is none', id: 'auto' },
+        { label: 'Sitemap only', id: 'sitemap' },
+        { label: 'Follow links from the website URL', id: 'links' },
+      ],
+      placeholder: 'Sitemap, or follow links when there is none',
+      description:
+        'Sitemaps come from robots.txt or sitemap.xml. Following links starts at the website URL and reads each page once, up to the link depth.',
     },
     {
       id: 'sitemapUrl',
@@ -62,6 +82,14 @@ export const websiteConnectorMeta: ConnectorMeta = {
       placeholder: 'e.g. /blog, /archive',
       required: false,
       description: 'Comma-separated path prefixes never to sync; * matches any characters.',
+    },
+    {
+      id: 'maxDepth',
+      title: 'Max Link Depth',
+      type: 'short-input',
+      placeholder: `e.g. 2 (default: ${WEBSITE_DEFAULT_MAX_DEPTH}, max: ${WEBSITE_MAX_DEPTH_LIMIT})`,
+      required: false,
+      description: 'How many links away from the website URL a crawl reads pages',
     },
     {
       id: 'maxPages',

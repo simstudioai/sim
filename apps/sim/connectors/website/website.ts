@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { sleep } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { isHtmlComplexityError } from '@/lib/file-parsers/html-parser'
@@ -12,8 +13,11 @@ import {
   parseTagDate,
   sizeLimitSkipReason,
 } from '@/connectors/utils'
+import { type CrawledPage, crawlSitePages } from '@/connectors/website/crawl'
 import {
+  WEBSITE_DEFAULT_MAX_DEPTH,
   WEBSITE_DEFAULT_MAX_PAGES,
+  WEBSITE_MAX_DEPTH_LIMIT,
   WEBSITE_MAX_PAGES_LIMIT,
   websiteConnectorMeta,
 } from '@/connectors/website/meta'
@@ -46,10 +50,38 @@ const PAGE_MAX_BYTES = 2 * 1024 * 1024
 /** Whole-validation deadline: validation runs inside a request, which a slow site must not hold. */
 const VALIDATE_DEADLINE_MS = 20_000
 
-/** What one sync reads once and every page read reuses: the scope and its request headers. */
+/** Wall-clock one crawl may spend discovering pages; what it found by then still syncs. */
+const CRAWL_DEADLINE_MS = 120_000
+
+/**
+ * What one sync reads once and every page read reuses: the scope, its request headers, and the
+ * pace robots.txt asks page requests to keep.
+ */
 interface WebsiteSession {
   scope: WebsiteScope
   headers: Record<string, string>
+  pace: () => Promise<void>
+}
+
+/**
+ * Spaces calls at least `delayMs` apart, in the order they ask, however many run at once: the
+ * Crawl-delay a site requests, applied to every page request of the sync.
+ */
+function pacer(delayMs: number): () => Promise<void> {
+  let nextSlot = 0
+  return async () => {
+    if (!delayMs) return
+    const now = Date.now()
+    const slot = Math.max(now, nextSlot)
+    nextSlot = slot + delayMs
+    if (slot > now) await sleep(slot - now)
+  }
+}
+
+type DiscoveryMode = 'auto' | 'sitemap' | 'links'
+
+function discoveryMode(value: unknown): DiscoveryMode {
+  return value === 'sitemap' || value === 'links' ? value : 'auto'
 }
 
 interface WebsiteListing {
@@ -70,6 +102,15 @@ function parseMaxPages(value: unknown): number | null | undefined {
 
 function resolveMaxPages(value: unknown): number {
   return Math.min(parseMaxPages(value) ?? WEBSITE_DEFAULT_MAX_PAGES, WEBSITE_MAX_PAGES_LIMIT)
+}
+
+/** How many links from the website URL a crawl reads; `null` when the setting is invalid. */
+function parseMaxDepth(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return WEBSITE_DEFAULT_MAX_DEPTH
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) && parsed > 0
+    ? Math.min(parsed, WEBSITE_MAX_DEPTH_LIMIT)
+    : null
 }
 
 /**
@@ -96,11 +137,13 @@ async function openSession(
   const site = resolveSite(sourceConfig.siteUrl)
   const headers = parseRequestHeader(accessToken ?? '')
   const robots = await fetchRobotsText({ site, headers, retryOptions })
+  const policy = robots === null ? ALLOW_ALL_ROBOTS : parseRobots(robots)
   const session: WebsiteSession = {
     headers,
+    pace: pacer(policy.crawlDelayMs),
     scope: {
       site,
-      robots: robots === null ? ALLOW_ALL_ROBOTS : parseRobots(robots),
+      robots: policy,
       include: pathPatterns(sourceConfig.includePaths),
       exclude: pathPatterns(sourceConfig.excludePaths),
     },
@@ -134,7 +177,9 @@ function pageToStub(page: WebsitePage): ExternalDocument {
     sourceUrl: page.url,
     contentHash: page.lastModified
       ? `website:${page.url}:${page.lastModified}`
-      : `website:${page.url}`,
+      : page.contentHash
+        ? `website:${page.url}:${page.contentHash}`
+        : `website:${page.url}`,
     metadata: {
       section: page.path.split('/').filter(Boolean)[0],
       lastModified: page.lastModified,
@@ -182,7 +227,84 @@ function listingPage(listing: WebsiteListing, cursor?: string): ExternalDocument
   }
 }
 
-/** Discovers website pages from sitemaps and reads their text within the configured scope. */
+interface PageRead extends CrawledPage {
+  document: ExternalDocument
+}
+
+/**
+ * Reads one page: its document (with text, or recorded as withdrawn or skipped), whether it
+ * belongs in a crawl's listing, and the links a crawl may follow from it. A redirect may not leave
+ * the scope, and requests keep the pace the site's robots.txt asks for.
+ */
+async function readPage(session: WebsiteSession, page: WebsitePage): Promise<PageRead> {
+  const { scope, headers } = session
+  const unlisted = (document: ExternalDocument): PageRead => ({
+    document,
+    listed: false,
+    links: [],
+  })
+  let resource: Awaited<ReturnType<typeof fetchSiteResource>>
+  await session.pace()
+  try {
+    resource = await fetchSiteResource(
+      {
+        url: page.url,
+        site: scope.site,
+        headers,
+        accept: 'text/html, application/xhtml+xml;q=0.9',
+      },
+      PAGE_MAX_BYTES,
+      (target) => scopedPage(target.toString(), scope) !== null
+    )
+  } catch (error) {
+    if (!isPayloadSizeLimitError(error)) throw error
+    return unlisted(markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES)))
+  }
+  if (!resource) return unlisted(withdrawn(page, 'The page no longer exists on the site'))
+  const contentType = resource.headers.get('content-type') ?? ''
+  if (!/html/i.test(contentType))
+    return unlisted(withdrawn(page, 'The URL serves a file, not an HTML page'))
+  const headerNoindex = robotsHeaderNoindex(resource.headers.get('x-robots-tag'))
+  let extracted: ReturnType<typeof extractPageText>
+  try {
+    extracted = extractPageText(decodePage(resource.body, contentType))
+  } catch (error) {
+    // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
+    if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
+    return unlisted(withdrawn(page, 'The page is too complex to read'))
+  }
+  const { title, text, noindex, links } = extracted
+  // A page that opts out of indexing is not listed, but a crawl may still follow its links.
+  if (noindex || headerNoindex)
+    return { document: withdrawn(page, 'The page asks not to be indexed'), listed: false, links }
+  if (!text.trim())
+    return { document: withdrawn(page, 'The page has no text content'), listed: false, links }
+  const contentHash = await computeContentHash(text)
+  const stub = pageToStub(page)
+  return {
+    listed: true,
+    contentHash,
+    links,
+    document: {
+      ...stub,
+      title: title || stub.title,
+      content: text,
+      contentDeferred: false,
+      contentHash: page.lastModified ? stub.contentHash : `website:${page.url}:${contentHash}`,
+    },
+  }
+}
+
+/** Discovers a site's pages by following its links, each page read once and in scope. */
+function crawlDiscovery(session: WebsiteSession, sourceConfig: Record<string, unknown>) {
+  return crawlSitePages(session.scope, (page) => readPage(session, page), {
+    maxPages: resolveMaxPages(sourceConfig.maxPages),
+    maxDepth: parseMaxDepth(sourceConfig.maxDepth) ?? WEBSITE_DEFAULT_MAX_DEPTH,
+    deadline: Date.now() + CRAWL_DEADLINE_MS,
+  })
+}
+
+/** Discovers website pages and reads their text within the configured scope. */
 export const websiteConnector: ConnectorConfig = {
   ...websiteConnectorMeta,
 
@@ -194,14 +316,25 @@ export const websiteConnector: ConnectorConfig = {
   ): Promise<ExternalDocumentList> => {
     let listing = syncContext?.[LISTING_KEY] as WebsiteListing | undefined
     if (!listing) {
-      const { scope, headers } = await openSession(accessToken, sourceConfig, syncContext)
-      const discovery = await discoverSitemapPages(scope, headers, {
-        configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
-        limit: resolveMaxPages(sourceConfig.maxPages),
-      })
+      const session = await openSession(accessToken, sourceConfig, syncContext)
+      const { scope, headers } = session
+      const mode = discoveryMode(sourceConfig.discovery)
+      let discovery =
+        mode === 'links'
+          ? await crawlDiscovery(session, sourceConfig)
+          : await discoverSitemapPages(scope, headers, {
+              configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
+              limit: resolveMaxPages(sourceConfig.maxPages),
+            })
+      if (mode === 'auto' && discovery.pages.length === 0 && !discovery.incomplete)
+        discovery = await crawlDiscovery(session, sourceConfig)
       // An empty listing would reconcile every stored page away, so fail instead.
       if (discovery.pages.length === 0)
-        throw new Error('No pages found in the site’s sitemaps within the configured scope')
+        throw new Error(
+          mode === 'sitemap'
+            ? 'No pages found in the site’s sitemaps within the configured scope'
+            : 'No pages found in the site’s sitemaps or by following its links within the configured scope'
+        )
       listing = holdListing(discovery, syncContext)
     }
     return listingPage(listing, cursor)
@@ -213,54 +346,12 @@ export const websiteConnector: ConnectorConfig = {
     externalId: string,
     syncContext?: Record<string, unknown>
   ): Promise<ExternalDocument | null> => {
-    const { scope, headers } = await openSession(accessToken, sourceConfig, syncContext)
+    const session = await openSession(accessToken, sourceConfig, syncContext)
     const listed = (syncContext?.[LISTING_KEY] as WebsiteListing | undefined)?.byUrl.get(externalId)
     // A page this sync did not list must still pass the current scope before it is read.
-    const page = listed ?? scopedPage(externalId, scope)
+    const page = listed ?? scopedPage(externalId, session.scope)
     if (!page) return null
-    let resource: Awaited<ReturnType<typeof fetchSiteResource>>
-    try {
-      resource = await fetchSiteResource(
-        {
-          url: page.url,
-          site: scope.site,
-          headers,
-          accept: 'text/html, application/xhtml+xml;q=0.9',
-        },
-        PAGE_MAX_BYTES,
-        (target) => scopedPage(target.toString(), scope) !== null
-      )
-    } catch (error) {
-      if (!isPayloadSizeLimitError(error)) throw error
-      return markSkipped(pageToStub(page), sizeLimitSkipReason(PAGE_MAX_BYTES))
-    }
-    if (!resource) return withdrawn(page, 'The page no longer exists on the site')
-    const contentType = resource.headers.get('content-type') ?? ''
-    if (!/html/i.test(contentType))
-      return withdrawn(page, 'The URL serves a file, not an HTML page')
-    if (robotsHeaderNoindex(resource.headers.get('x-robots-tag')))
-      return withdrawn(page, 'The page asks not to be indexed')
-    let extracted: ReturnType<typeof extractPageText>
-    try {
-      extracted = extractPageText(decodePage(resource.body, contentType))
-    } catch (error) {
-      // Markup past the parser's limits, or nesting deep enough to exhaust the walk's stack.
-      if (!isHtmlComplexityError(error) && !(error instanceof RangeError)) throw error
-      return withdrawn(page, 'The page is too complex to read')
-    }
-    const { title, text, noindex } = extracted
-    if (noindex) return withdrawn(page, 'The page asks not to be indexed')
-    if (!text.trim()) return withdrawn(page, 'The page has no text content')
-    const stub = pageToStub(page)
-    return {
-      ...stub,
-      title: title || stub.title,
-      content: text,
-      contentDeferred: false,
-      contentHash: page.lastModified
-        ? stub.contentHash
-        : `website:${page.url}:${await computeContentHash(text)}`,
-    }
+    return (await readPage(session, page)).document
   },
 
   validateConfig: async (
@@ -269,22 +360,38 @@ export const websiteConnector: ConnectorConfig = {
   ): Promise<{ valid: boolean; error?: string }> => {
     if (parseMaxPages(sourceConfig.maxPages) === null)
       return { valid: false, error: 'Max Pages must be a positive whole number' }
+    if (parseMaxDepth(sourceConfig.maxDepth) === null)
+      return { valid: false, error: 'Max Link Depth must be a positive whole number' }
     const retryOptions = {
       ...VALIDATE_RETRY_OPTIONS,
       signal: AbortSignal.timeout(VALIDATE_DEADLINE_MS),
     }
     try {
-      const { scope, headers } = await openSession(
-        accessToken,
-        sourceConfig,
-        undefined,
-        retryOptions
-      )
-      const { pages } = await discoverSitemapPages(scope, headers, {
-        configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
-        limit: 1,
-        retryOptions,
-      })
+      const session = await openSession(accessToken, sourceConfig, undefined, retryOptions)
+      const { scope, headers } = session
+      const mode = discoveryMode(sourceConfig.discovery)
+      const { pages } =
+        mode === 'links'
+          ? { pages: [] }
+          : await discoverSitemapPages(scope, headers, {
+              configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
+              limit: 1,
+              retryOptions,
+            })
+      if (pages.length === 0 && mode !== 'sitemap') {
+        // The crawl reads its first page the way a sync does, and needs text or links to go on.
+        const crawl = await crawlSitePages(scope, (page) => readPage(session, page), {
+          maxPages: 2,
+          maxDepth: 1,
+          deadline: Date.now() + VALIDATE_DEADLINE_MS,
+        })
+        return crawl.pages.length
+          ? { valid: true }
+          : {
+              valid: false,
+              error: `${scope.site.baseUrl} has no sitemap, and its page offers no text or links to follow within the configured paths`,
+            }
+      }
       if (pages.length === 0)
         return {
           valid: false,

@@ -15,6 +15,11 @@ export interface WebsitePageText {
   title: string
   text: string
   /** The page asks not to be indexed (`noindex` or `none` in its robots meta tag). */
+  /**
+   * The links a crawl may follow from the page, as written (relative or absolute): none when the
+   * page asks not to be followed, and never a link marked `rel="nofollow"`.
+   */
+  links: string[]
   noindex: boolean
 }
 
@@ -34,12 +39,20 @@ export function extractPageText(html: string): WebsitePageText {
     $('meta[property="og:title"]').attr('content')?.trim() ||
     $('title').first().text().trim() ||
     $('h1').first().text().trim()
+  // Read before page chrome is dropped: navigation is where most of a site's links live.
+  const links = /\b(nofollow|none)\b/i.test(directives)
+    ? []
+    : $('a[href], area[href]')
+        .filter((_, element) => !/\bnofollow\b/i.test($(element).attr('rel') ?? ''))
+        .map((_, element) => $(element).attr('href') ?? '')
+        .get()
+        .filter(Boolean)
   $(CHROME_SELECTOR).remove()
   const region = ['main', 'article'].find((selector) => $(selector).length > 0) ?? 'body'
   const regionText = loadedHtmlToStructuredText($, region)
   // A client-rendered page leaves <main>/<article> empty; fall back to the body.
   const text = regionText || region === 'body' ? regionText : loadedHtmlToStructuredText($)
-  return { title, text, noindex: /\b(noindex|none)\b/i.test(directives) }
+  return { title, text, noindex: /\b(noindex|none)\b/i.test(directives), links }
 }
 
 const META_TAG = /<meta\s[^>]*>/gi

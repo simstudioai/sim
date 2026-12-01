@@ -77,4 +77,13 @@ describe('robots.txt rules for the website connector', () => {
     const rules = Array.from({ length: 1001 }, (_, index) => `Disallow: /p${index}`)
     expect(() => parseRobots(['User-agent: *', ...rules].join('\n'))).toThrow('more than')
   })
+
+  it('takes the Crawl-delay of the applied group, capped so a site cannot stall a sync', () => {
+    expect(parseRobots('User-agent: *\nCrawl-delay: 1.5\nDisallow: /x').crawlDelayMs).toBe(1500)
+    expect(parseRobots('User-agent: *\nCrawl-delay: 3600').crawlDelayMs).toBe(10_000)
+    expect(
+      parseRobots('User-agent: *\nCrawl-delay: 5\n\nUser-agent: SimBot\nDisallow: /x').crawlDelayMs
+    ).toBe(0)
+    expect(parseRobots('User-agent: *\nCrawl-delay: soon').crawlDelayMs).toBe(0)
+  })
 })

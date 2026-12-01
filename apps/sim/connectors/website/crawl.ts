@@ -1,0 +1,82 @@
+import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
+import {
+  scopedPage,
+  type WebsiteDiscovery,
+  type WebsitePage,
+  type WebsiteScope,
+} from '@/connectors/website/sitemap'
+
+/** Pages read at once while crawling, bounding the load a sync puts on one site. */
+const CRAWL_CONCURRENCY = 4
+
+/**
+ * What reading one page told the crawl: whether the page belongs in the listing (with the hash of
+ * its text, the listing's change indicator), and the links it offers. A page the site no longer
+ * serves, or that is not an HTML page, is not listed.
+ */
+export interface CrawledPage {
+  listed: boolean
+  contentHash?: string
+  links: string[]
+}
+
+interface CrawlLimits {
+  maxPages: number
+  maxDepth: number
+  /** The instant a crawl stops queueing reads; what it found by then is a truncated listing. */
+  deadline: number
+}
+
+/**
+ * Discovers a site's pages by following links breadth-first from the configured URL: each
+ * in-scope page is read once, never deeper than `maxDepth` links from the start, and no more pages
+ * are queued than `maxPages`. A crawl cut by the page cap or its deadline is truncated, and one
+ * where a page could not be read is incomplete, so neither lets an unlisted page read as removed.
+ */
+export async function crawlSitePages(
+  scope: WebsiteScope,
+  read: (page: WebsitePage) => Promise<CrawledPage>,
+  limits: CrawlLimits
+): Promise<WebsiteDiscovery> {
+  const start = scopedPage(scope.site.baseUrl, scope) ?? scopedPage(`${scope.site.baseUrl}/`, scope)
+  if (!start)
+    throw new Error('The website URL is outside the configured paths or disallowed by robots.txt')
+  const pages: WebsitePage[] = []
+  const seen = new Set([start.url])
+  let level = [start]
+  let truncated = false
+  let incomplete = false
+  for (let depth = 0; level.length; depth++) {
+    const next: WebsitePage[] = []
+    for (let offset = 0; offset < level.length; offset += CRAWL_CONCURRENCY) {
+      if (Date.now() >= limits.deadline) {
+        truncated = true
+        return { pages, truncated, incomplete }
+      }
+      const batch = level.slice(offset, offset + CRAWL_CONCURRENCY)
+      const results = await mapSettledWithConcurrency(batch, CRAWL_CONCURRENCY, read)
+      for (const [index, result] of results.entries()) {
+        const page = batch[index]
+        if (!page) continue
+        if (result.status === 'rejected') {
+          incomplete = true
+          continue
+        }
+        if (result.value.listed) pages.push({ ...page, contentHash: result.value.contentHash })
+        if (depth >= limits.maxDepth) continue
+        for (const link of result.value.links) {
+          const found = scopedPage(link, scope, page.url)
+          if (!found || seen.has(found.url)) continue
+          if (seen.size >= limits.maxPages) {
+            truncated = true
+            break
+          }
+          seen.add(found.url)
+          next.push(found)
+        }
+      }
+    }
+    level = next
+  }
+  return { pages, truncated, incomplete }
+}
