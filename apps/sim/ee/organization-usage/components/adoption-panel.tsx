@@ -18,6 +18,7 @@ import {
 } from '@sim/emcn'
 import {
   ADOPTION_MAX_PAGE,
+  ADOPTION_SURFACE_LABELS,
   ADOPTION_SURFACES,
   type AdoptionBreakdownDimension,
   type AdoptionMemberSort,
@@ -27,12 +28,8 @@ import {
 import { formatDateShort } from '@/lib/core/utils/date-display'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { formatFailureRate } from '@/ee/organization-usage/components/activity-summary'
-import {
-  ADOPTION_SURFACE_LABELS,
-  USAGE_CHAT_COLOR,
-  USAGE_PALETTE_CLASS,
-} from '@/ee/organization-usage/constants'
+import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
+import { USAGE_CHAT_COLOR, USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import {
   useOrganizationAdoptionBreakdown,
@@ -68,14 +65,8 @@ const UNLABELED: Record<AdoptionBreakdownDimension, string> = {
   mcp_client: 'Unnamed client',
 }
 
-const MCP_AUTH_LABELS: Record<string, string> = {
-  personal_api_key: 'Personal API key',
-  workspace_api_key: 'Workspace API key',
-}
-
 function breakdownLabel(dimension: AdoptionBreakdownDimension, label: string): string {
-  if (!label) return UNLABELED[dimension]
-  return dimension === 'mcp_client' ? (MCP_AUTH_LABELS[label] ?? label) : label
+  return label || UNLABELED[dimension]
 }
 
 function count(value: number | undefined): string | undefined {
@@ -99,12 +90,12 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
     { label: 'Active, 28 days', value: count(data?.activeMembers.month) },
     {
       label: 'Coverage',
-      value: data ? formatFailureRate(data.coverage) : undefined,
+      value: data ? formatPercent(data.coverage) : undefined,
       description: 'Members active in this period, as a share of all members.',
     },
     {
       label: 'Stickiness',
-      value: data ? formatFailureRate(data.stickiness) : undefined,
+      value: data ? formatPercent(data.stickiness) : undefined,
       description: 'Average daily active members, as a share of members active in this period.',
     },
   ]
@@ -357,7 +348,7 @@ function AdoptionBreakdownTable({
               </TableCell>
               {isMcp && (
                 <TableCell className='text-right tabular-nums'>
-                  {formatFailureRate(row.total ? (row.failed ?? 0) / row.total : null)}
+                  {formatPercent(row.total ? (row.failed ?? 0) / row.total : null)}
                 </TableCell>
               )}
             </TableRow>

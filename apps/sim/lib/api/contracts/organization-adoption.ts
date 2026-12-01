@@ -18,6 +18,16 @@ export const ADOPTION_SURFACES = [
 ] as const
 export type AdoptionSurface = (typeof ADOPTION_SURFACES)[number]
 
+/** Total over the surfaces, so a new surface cannot ship without a label in the view and the export. */
+export const ADOPTION_SURFACE_LABELS: Record<AdoptionSurface, string> = {
+  assistant: 'Assistant',
+  agent: 'Agent chats',
+  search: 'Search page',
+  search_mcp: 'Search MCP',
+  slack: 'Slack',
+  workflows: 'Workflow runs',
+}
+
 export const ADOPTION_MEMBER_SORTS = ['days', 'uses', 'recent', 'name'] as const
 export type AdoptionMemberSort = (typeof ADOPTION_MEMBER_SORTS)[number]
 

@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  ADOPTION_SURFACE_LABELS,
   ADOPTION_SURFACES,
   exportOrganizationAdoptionContract,
   type OrganizationAdoptionMember,
@@ -16,7 +17,6 @@ import {
 import { ForbiddenOperationError } from '@/lib/core/application'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { ADOPTION_SURFACE_LABELS } from '@/ee/organization-usage/constants'
 
 const logger = createLogger('OrganizationAdoptionExportAPI')
 

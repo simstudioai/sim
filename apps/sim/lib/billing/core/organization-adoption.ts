@@ -76,13 +76,14 @@ export async function readAdoptionSummary(
   const monthFrom = dayBefore(days.to, 28)
   const from = monthFrom < days.from ? monthFrom : days.from
   const activity = memberActivity({ ...days, from })
-  const [counts] = await dbReplica.execute<{
-    members: number
-    day: number
-    week: number
-    month: number
-    window_active: number
-  }>(sql`
+  const [[counts], surfaceRows, seriesRows] = await Promise.all([
+    dbReplica.execute<{
+      members: number
+      day: number
+      week: number
+      month: number
+      window_active: number
+    }>(sql`
     WITH a AS (${activity})
     SELECT
       (SELECT count(*)::int FROM ${member} WHERE organization_id = ${days.organizationId}) AS members,
@@ -90,21 +91,22 @@ export async function readAdoptionSummary(
       count(DISTINCT user_id) FILTER (WHERE day >= ${dayBefore(days.to, 7)}::date)::int AS week,
       count(DISTINCT user_id) FILTER (WHERE day >= ${monthFrom}::date)::int AS month,
       count(DISTINCT user_id) FILTER (WHERE day >= ${days.from}::date)::int AS window_active
-    FROM a`)
-  const surfaceRows = await dbReplica.execute<{
-    surface: AdoptionSurface
-    active_members: number
-    uses: number
-  }>(sql`
+    FROM a`),
+    dbReplica.execute<{
+      surface: AdoptionSurface
+      active_members: number
+      uses: number
+    }>(sql`
     SELECT surface, count(DISTINCT user_id)::int AS active_members, sum(event_count)::int AS uses
     FROM (${memberActivity(days)}) a
-    GROUP BY surface`)
-  const seriesRows = await dbReplica.execute<{ day: string; active_members: number }>(sql`
+    GROUP BY surface`),
+    dbReplica.execute<{ day: string; active_members: number }>(sql`
     SELECT g.day::date::text AS day, count(DISTINCT a.user_id)::int AS active_members
     FROM generate_series(${days.from}::date, ${days.to}::date - 1, interval '1 day') AS g(day)
     LEFT JOIN (${memberActivity(days)}) a ON a.day = g.day::date
     GROUP BY g.day
-    ORDER BY g.day`)
+    ORDER BY g.day`),
+  ])
 
   const members = counts?.members ?? 0
   const windowActive = counts?.window_active ?? 0
@@ -230,7 +232,10 @@ export async function readAdoptionBreakdown(
   const key =
     dimension === 'mcp_tool'
       ? sql`i.tool_name`
-      : sql`coalesce(i.client_name, CASE i.auth_kind WHEN 'oauth_access_token' THEN '' ELSE i.auth_kind END)`
+      : sql`coalesce(i.client_name, CASE i.auth_kind
+          WHEN 'personal_api_key' THEN 'Personal API key'
+          WHEN 'workspace_api_key' THEN 'Workspace API key'
+          ELSE '' END)`
   const rows = await dbReplica.execute<BreakdownRow & { failed: number }>(sql`
     SELECT ${key} AS id, ${key} AS label,
       count(DISTINCT i.user_id)::int AS active_members, count(*)::int AS total,

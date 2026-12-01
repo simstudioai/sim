@@ -15,6 +15,7 @@ import {
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { AdoptionSurface } from '@/lib/api/contracts/organization-adoption'
 import {
   adoptionDays,
   readAdoptionBreakdown,
@@ -26,6 +27,7 @@ const organizationId = generateId()
 const otherOrganizationId = generateId()
 const [ana, ben, cal, formerId, otherOrgUser] = Array.from({ length: 5 }, () => generateId())
 const users = [ana, ben, cal, formerId, otherOrgUser]
+const names = ['Ana', 'Ben', 'Cal', 'Former', 'Other']
 const anaMember = generateId()
 const benMember = generateId()
 
@@ -39,7 +41,7 @@ const days = adoptionDays(
 function activity(
   userId: string,
   day: string,
-  surface: 'assistant' | 'search' | 'search_mcp' | 'slack',
+  surface: AdoptionSurface,
   eventCount = 1,
   orgId = organizationId
 ) {
@@ -53,7 +55,7 @@ describe('organization adoption', () => {
     await db.insert(user).values(
       users.map((id, index) => ({
         id,
-        name: ['Ana', 'Ben', 'Cal', 'Former', 'Other'][index] ?? 'Member',
+        name: names[index] ?? '',
         email: `${id}@adoption.test`,
         emailVerified: true,
         createdAt: now,
@@ -173,6 +175,25 @@ describe('organization adoption', () => {
     expect(page.rows[2]?.lastActiveAt).toBeNull()
   })
 
+  it('orders members by uses and by most recent activity', async () => {
+    const byUses = await readAdoptionMemberPage(days, 'uses', 0)
+    expect(byUses.rows.map((row) => [row.name, row.daysActive])).toEqual([
+      ['Ana', 3],
+      ['Ben', 1],
+      ['Cal', 0],
+    ])
+    await db
+      .insert(organizationMemberActivityDaily)
+      .values(activity(ben, '2026-11-27', 'search_mcp', 2))
+    const byUsesAfter = await readAdoptionMemberPage(days, 'uses', 0)
+    expect(byUsesAfter.rows.map((row) => row.name)).toEqual(['Ben', 'Ana', 'Cal'])
+    const recent = await readAdoptionMemberPage(days, 'recent', 0)
+    expect(recent.rows.map((row) => row.name)).toEqual(['Ana', 'Ben', 'Cal'])
+    await db
+      .delete(organizationMemberActivityDaily)
+      .where(inArray(organizationMemberActivityDaily.day, ['2026-11-27']))
+  })
+
   it('breaks adoption down by department, with members who have none', async () => {
     const { rows } = await readAdoptionBreakdown(days, 'department')
     expect(rows.map((row) => [row.label, row.activeMembers, row.total])).toEqual([
@@ -189,7 +210,7 @@ describe('organization adoption', () => {
     ])
     const clients = await readAdoptionBreakdown(days, 'mcp_client')
     expect(clients.rows.map((row) => [row.label, row.total])).toEqual([
-      ['personal_api_key', 2],
+      ['Personal API key', 2],
       ['Claude', 1],
     ])
   })

@@ -168,6 +168,7 @@ export function UsageMonitoring({
       startDate: null,
       endDate: null,
       activityPage: 0,
+      adoptionPage: 0,
     })
   }
 
@@ -179,7 +180,13 @@ export function UsageMonitoring({
       toast.error(`Select a range of ${MAX_CUSTOM_RANGE_DAYS} days or fewer`)
       return
     }
-    void setState({ preset: 'custom', startDate: nextStart, endDate: nextEnd, activityPage: 0 })
+    void setState({
+      preset: 'custom',
+      startDate: nextStart,
+      endDate: nextEnd,
+      activityPage: 0,
+      adoptionPage: 0,
+    })
     setDatePickerOpen(false)
   }
 
@@ -309,6 +316,7 @@ export function UsageMonitoring({
                   workspace: null,
                   expanded: null,
                   activityPage: 0,
+                  adoptionPage: 0,
                 })
               }
             />
@@ -364,7 +372,13 @@ export function UsageMonitoring({
               isOverviewError={overview.isError}
               isOverviewPlaceholderData={overview.isPlaceholderData}
               onViewAll={(target) =>
-                void setState({ tab: target, workspace: null, expanded: null, activityPage: 0 })
+                void setState({
+                  tab: target,
+                  workspace: null,
+                  expanded: null,
+                  activityPage: 0,
+                  adoptionPage: 0,
+                })
               }
             />
             <OrganizationActivityOverview organizationId={organizationId} window={window} />

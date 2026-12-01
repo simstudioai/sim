@@ -1,5 +1,4 @@
 import type { ComboboxOption } from '@sim/emcn'
-import type { AdoptionSurface } from '@/lib/api/contracts/organization-adoption'
 import {
   ORGANIZATION_USAGE_BREAKDOWN_DEFAULT_LIMIT,
   ORGANIZATION_USAGE_BREAKDOWN_MAX_LIMIT,
@@ -144,14 +143,4 @@ export const USAGE_SOURCE_CATEGORY: Record<OrganizationUsageSource, UsageSourceC
   'voice-input': 'other',
   'voice-output': 'other',
   'api-tool': 'other',
-}
-
-/** Total over the adoption surfaces, so a new surface cannot ship without a label. */
-export const ADOPTION_SURFACE_LABELS: Record<AdoptionSurface, string> = {
-  assistant: 'Assistant',
-  agent: 'Agent chats',
-  search: 'Search page',
-  search_mcp: 'Search MCP',
-  slack: 'Slack',
-  workflows: 'Workflow runs',
 }
