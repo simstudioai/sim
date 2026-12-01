@@ -43,11 +43,13 @@ export function adoptionDays(
   now = new Date()
 ): AdoptionDays {
   const end = window.end < now ? window.end : now
+  /** A window that starts after today is empty, not a window that runs backwards. */
+  const start = window.start < end ? window.start : end
   return {
     organizationId,
-    from: utcDay(window.start),
+    from: utcDay(start),
     to: utcDay(new Date(end.getTime() - 1 + DAY_MS)),
-    start: window.start,
+    start,
     end,
   }
 }

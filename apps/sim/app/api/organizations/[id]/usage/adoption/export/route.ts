@@ -10,6 +10,7 @@ import {
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { exportOrganizationAdoption } from '@/lib/billing/application/organization-usage/get-organization-adoption'
+import { enforceUserRateLimit } from '@/lib/core/rate-limiter/route-helpers'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { organizationUsageErrorPolicy } from '@/app/api/organizations/[id]/usage/error-policy'
@@ -48,6 +49,8 @@ export const GET = withRouteHandler(async (request: NextRequest, context) => {
     if (!session?.user?.id || !sessionId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const limited = await enforceUserRateLimit('organization-adoption-export', session.user.id)
+    if (limited) return limited
 
     const parsed = await parseRequest(exportOrganizationAdoptionContract, request, context, {
       validationErrorResponse: (error) =>

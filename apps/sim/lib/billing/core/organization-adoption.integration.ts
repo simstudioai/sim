@@ -155,6 +155,20 @@ describe('organization adoption', () => {
     expect(summary.stickiness).toBeCloseTo(4 / 28 / 2)
   })
 
+  it('reads a window that starts after today as empty, never backwards', async () => {
+    const future = adoptionDays(
+      organizationId,
+      { start: new Date('2027-01-01T00:00:00Z'), end: new Date('2027-02-01T00:00:00Z') },
+      new Date('2026-11-29T00:00:00Z')
+    )
+    expect(future.from <= future.to).toBe(true)
+    const summary = await readAdoptionSummary(future)
+    expect([summary.windowActiveMembers, summary.series.length]).toEqual([0, 0])
+    expect(
+      (await readAdoptionMemberPage(future, 'days', 0)).rows.every((row) => !row.daysActive)
+    ).toBe(true)
+  })
+
   it('lists every current member, inactive ones included, most days active first', async () => {
     const page = await readAdoptionMemberPage(days, 'days', 0)
 
