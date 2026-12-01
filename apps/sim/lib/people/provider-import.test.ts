@@ -141,4 +141,18 @@ describe('directory imports', () => {
       ])
     }
   )
+
+  it('falls back to the Okta hire date when the start date attribute is not a date', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'okta-fallback',
+          status: 'ACTIVE',
+          profile: { email: 'fallback@example.test', startDate: 'soon', hireDate: '2021-05-06' },
+        },
+      ])
+    )
+    const { people } = await externalDirectoryUsers(okta).users(null)
+    expect(people[0]?.startDate).toBe('2021-05-06')
+  })
 })

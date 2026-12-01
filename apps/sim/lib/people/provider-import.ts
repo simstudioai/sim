@@ -165,7 +165,7 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
       department: profile.department || null,
       location:
         [profile.city, profile.state, profile.countryCode].filter(Boolean).join(', ') || null,
-      startDate: parseStartDate(profile.startDate || profile.hireDate),
+      startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
       timezone: directoryTimeZone(profile.timezone),
       managerExternalId: profile.managerId || null,
     }))
