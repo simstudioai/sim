@@ -3,7 +3,7 @@ import {
   ORGANIZATION_SEARCH_OPERATIONS,
   ORGANIZATION_SEARCH_TOOL_IDS,
   organizationSearchToolId,
-} from '@/lib/internal/organization-search/tool-ids'
+} from '@/lib/internal/organization-search/catalog'
 import type { BlockConfig } from '@/blocks/types'
 import {
   blockFieldOrToolArg,

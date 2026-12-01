@@ -4,29 +4,24 @@ import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { parseRetryAfter } from '@sim/utils/retry'
 import type { NextRequest } from 'next/server'
-import {
-  chatSearchMcpSchema,
-  liveSearchMcpSchema,
-  readLiveDocumentMcpSchema,
-} from '@/lib/api/contracts/knowledge/mcp'
+import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { afterResponse } from '@/lib/core/utils/after-response'
-import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
-import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
-  callerErrorMessage,
-  readOrganizationDocuments,
-  searchOrganizationSources,
-} from '@/lib/knowledge/application/organization-tools'
+  ORGANIZATION_TOOL_CATALOG,
+  ORGANIZATION_TOOL_NAMES,
+  type OrganizationToolEntry,
+  type OrganizationToolName,
+} from '@/lib/internal/organization-search/catalog'
+import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
+import { ORGANIZATION_TOOLS } from '@/lib/knowledge/application/organization-tool-registry'
+import { callerErrorMessage } from '@/lib/knowledge/application/organization-tools'
 import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
-import { registerListMyChatHistoryTool } from '@/lib/knowledge/mcp/chat-history'
-import { registerSearchExpertsTool } from '@/lib/knowledge/mcp/experts'
-import { registerListMyActivityTool } from '@/lib/knowledge/mcp/my-activity'
-import { registerSearchPeopleTool } from '@/lib/knowledge/mcp/people'
 import {
   KNOWLEDGE_MCP_READ_ONLY,
   type KnowledgeMcpToolRunner,
@@ -127,76 +122,60 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
 
   /** Only a person has a chat history, activity, or sources to rank experts from; a workspace API key acts for no one. */
   const personal = Boolean(resolvePrincipalSubjectUserId(principal))
-  const offersActivity = Boolean(context.listMyActivity) && personal
-  /** Points to the other tools for questions search answers poorly, naming only tools this caller has. */
-  const routes = [
-    offersActivity ? 'your own activity: list_my_activity' : '',
-    personal ? 'who knows a topic: search_experts' : '',
-    context.searchPeople ? 'colleagues by name/role: search_people' : '',
-  ].filter(Boolean)
+  const granted = {
+    person: personal,
+    people: Boolean(context.searchPeople),
+    activity: Boolean(context.listMyActivity) && personal,
+  }
+  /** Whether this caller has a tool, so the server lists only those and descriptions point only to them. */
+  const offers = (name: OrganizationToolName): boolean => {
+    const { requires }: OrganizationToolEntry = ORGANIZATION_TOOL_CATALOG[name]
+    return !requires || granted[requires]
+  }
 
-  server.registerTool(
-    'search',
-    {
-      title: 'Search',
-      description: `Search this organization’s sources through their live APIs, within your access and the admin’s source settings. Use source and date filters to narrow results, or nativeQueries for provider queries and pagination. Results carry a passage around their match where the source provides text. Inspect live.accounts for provider status and continuation cursors (a true flag on an account, such as moreBelow, means the live.notes sentence under that key applies to it), and live.guidance for query syntax. Results are candidates, not proof of complete coverage. When a passage does not answer the question, use read_document with the exact returned documentId, and cite citationUrl when available.${routes.length ? ` Other tools: ${routes.join('; ')}.` : ''}`,
-      inputSchema: liveSearchMcpSchema,
-      annotations: KNOWLEDGE_MCP_READ_ONLY,
-    },
-    async (input: unknown, extra: { signal: AbortSignal }) =>
-      execute('search', knowledgeOperations.search, extra.signal, async (registry, signal) =>
-        projectResult(
-          await searchOrganizationSources({
-            principal,
-            organizationId,
-            input: liveSearchMcpSchema.parse(input),
-            registry,
-            signal,
-            request,
-            surface: 'mcp',
-          }),
-          registry
+  const registerOrganizationTool = (name: OrganizationToolName) => {
+    if (!offers(name)) return
+    const { title, inputSchema, description } = ORGANIZATION_TOOL_CATALOG[name]
+    const tool = ORGANIZATION_TOOLS[name]
+    server.registerTool(
+      name,
+      {
+        title,
+        description: description({ surface: 'mcp', offers }),
+        inputSchema,
+        annotations: KNOWLEDGE_MCP_READ_ONLY,
+      },
+      async (input: unknown, extra: { signal: AbortSignal }) =>
+        execute(
+          name,
+          tool.operation(input),
+          extra.signal,
+          async (registry, signal, charge) =>
+            projectResult(
+              await tool.execute(input, {
+                principal,
+                organizationId,
+                registry,
+                signal,
+                request,
+                surface: 'mcp',
+                /** Each further account is a separate provider read, admitted before any is read. */
+                admitReads: async (reads) => {
+                  const rejected = await charge(reads - 1)
+                  if (rejected) throw new OrchestrationError('unavailable', rejected)
+                },
+              }),
+              registry
+            ),
+          tool.cost(input)
         )
-      )
-  )
-  server.registerTool(
-    'read_document',
-    {
-      title: 'Read document',
-      description:
-        'Read live documents using the exact document IDs returned by search: documentId for one, or documentIds to read several in one call rather than one call each. A link the user shares to a Google Drive, Gmail, Calendar, Slack, Jira, Confluence, GitHub, GitLab, Linear, Notion or Fireflies item reads the same way, without searching for it first. Access and the admin’s source settings are checked again on every read. When a document’s hasMore is true, pass its next.startChunkIndex and next.startOffset with the returned documentId to continue. Cite citationUrl when available.',
-      inputSchema: readLiveDocumentMcpSchema,
-      annotations: KNOWLEDGE_MCP_READ_ONLY,
-    },
-    async (raw: unknown, extra: { signal: AbortSignal }) => {
-      const parsed = readLiveDocumentMcpSchema.safeParse(raw)
-      /** Each document a batched read reads counts against the rate limit. */
-      const cost =
-        parsed.success && parsed.data.documentIds ? new Set(parsed.data.documentIds).size : 1
-      return execute(
-        'read_document',
-        knowledgeOperations.readDocument,
-        extra.signal,
-        async (registry, signal) => {
-          if (!parsed.success) throw parsed.error
-          return projectResult(
-            await readOrganizationDocuments({
-              principal,
-              organizationId,
-              input: parsed.data,
-              registry,
-              signal,
-              request,
-              surface: 'mcp',
-            }),
-            registry
-          )
-        },
-        cost
-      )
-    }
-  )
+    )
+  }
 
+  // Clients have always listed chat right after the two source tools.
+  const [search, readDocument, ...rest] = ORGANIZATION_TOOL_NAMES
+  registerOrganizationTool(search)
+  registerOrganizationTool(readDocument)
   server.registerTool(
     'chat',
     {
@@ -221,21 +200,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         return projectResult(result, registry)
       })
   )
-
-  if (context.searchPeople)
-    registerSearchPeopleTool(server, {
-      execute,
-      principal,
-      organizationId,
-      request,
-      offersExperts: personal,
-    })
-  if (personal) {
-    registerListMyChatHistoryTool(server, { execute, principal, organizationId })
-    registerSearchExpertsTool(server, { execute, principal, organizationId, request })
-  }
-  if (offersActivity)
-    registerListMyActivityTool(server, { execute, principal, organizationId, request })
+  for (const name of rest) registerOrganizationTool(name)
 
   return server
 }

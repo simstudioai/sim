@@ -1,8 +1,9 @@
 import { createLogger } from '@sim/logger'
-import { isRecordLike } from '@sim/utils/object'
+import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { searchExpertsInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { ORGANIZATION_TOOL_CATALOG } from '@/lib/internal/organization-search/catalog'
 import { searchExperts } from '@/lib/knowledge/application/experts'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
@@ -30,12 +31,15 @@ export const searchExpertsServerTool: BaseServerTool = {
     try {
       const registry = context.resolvedSecretTraceRegistry
       if (!registry) throw new Error('Knowledge result provenance is unavailable')
-      const { topK, ...text } = searchExpertsInputSchema.parse(raw)
-      /** Every text argument is projected; one a secret filled no longer parses and is refused. */
-      const projected = projectResolvedSecretModelContent(text, registry)
+      const parsed = searchExpertsInputSchema.parse(raw)
+      /** Every argument a secret could fill is projected; one a secret filled no longer parses and is refused. */
+      const fillable = Object.fromEntries(
+        ORGANIZATION_TOOL_CATALOG.search_experts.modelInputPaths.map((path) => [path, parsed[path]])
+      )
+      const projected = projectResolvedSecretModelContent(fillable, registry)
       const input =
         projected.safe && isRecordLike(projected.value)
-          ? searchExpertsInputSchema.safeParse({ ...projected.value, topK })
+          ? searchExpertsInputSchema.safeParse({ ...parsed, ...filterUndefined(projected.value) })
           : undefined
       if (!input?.success)
         return {

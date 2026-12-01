@@ -1,6 +1,7 @@
+import type { ExecutorOrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import { isPlainRecord } from '@sim/utils/object'
 import { AuthType } from '@/lib/auth/hybrid'
-import type { OrganizationSearchToolCall } from '@/lib/internal/organization-search/types'
+import type { InternalToolOperationCall } from '@/lib/internal/tool-operations/types'
 import { finalizeKnowledgeRegistryResponse } from '@/lib/knowledge/api/secret-provenance'
 import { prepareKnowledgeModelInputProvenance } from '@/lib/knowledge/model-input-provenance'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
@@ -12,9 +13,12 @@ import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-tr
  * provenance travels back to the executor beside the body.
  */
 export async function respondWithResultProvenance(
-  { principal, operation }: OrganizationSearchToolCall,
+  {
+    principal,
+    operation,
+  }: { principal: ExecutorOrganizationDelegatedPrincipal; operation: InternalToolOperationCall },
   modelInput: unknown,
-  run: (registry: ResolvedSecretTraceRegistry) => Promise<Record<string, unknown>>
+  run: (registry: ResolvedSecretTraceRegistry) => Promise<unknown>
 ): Promise<Response> {
   const owner = {
     userId: principal.subjectUserId,
