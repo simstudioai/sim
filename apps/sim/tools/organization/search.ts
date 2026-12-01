@@ -2,6 +2,7 @@ import type { OrganizationSearchParams, OrganizationToolResponse } from '@/tools
 import { documentIdList, organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
+/** Searches the organization's sources as the run's person, as the Search MCP `search` tool does. */
 export const organizationSearchTool: InternalToolConfig<
   OrganizationSearchParams,
   OrganizationToolResponse

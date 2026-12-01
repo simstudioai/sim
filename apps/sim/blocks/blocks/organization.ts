@@ -1,6 +1,11 @@
 import { OrganizationSearchIcon } from '@/components/icons'
 import type { BlockConfig } from '@/blocks/types'
-import { mapperOperation, parseOptionalJsonInput, parseOptionalNumberInput } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  parseOptionalJsonInput,
+  parseOptionalNumberInput,
+} from '@/blocks/utils'
 
 /** Operations, keyed by the Search MCP tool they run; each runs the tool `organization_<id>`. */
 const OPERATIONS = [
@@ -11,6 +16,7 @@ const OPERATIONS = [
 
 const OPERATION_IDS = new Set<string>(OPERATIONS.map((operation) => operation.id))
 
+/** Organization Search: the Search MCP tools as one workflow block, run as the run's person. */
 export const OrganizationBlock: BlockConfig = {
   type: 'organization',
   name: 'Organization Search',

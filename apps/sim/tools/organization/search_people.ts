@@ -5,6 +5,7 @@ import type {
 import { organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
+/** Looks people up in the organization's directory, as the Search MCP `search_people` tool does. */
 export const organizationSearchPeopleTool: InternalToolConfig<
   OrganizationSearchPeopleParams,
   OrganizationToolResponse

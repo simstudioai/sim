@@ -1,5 +1,6 @@
 import type { ToolResponse } from '@/tools/types'
 
+/** `organization_search` input: the Search MCP `search` arguments a block or agent may set. */
 export interface OrganizationSearchParams {
   query?: string
   source?: string
@@ -14,6 +15,7 @@ export interface OrganizationSearchParams {
   topK?: number
 }
 
+/** `organization_read_document` input: one document, or several read together. */
 export interface OrganizationReadDocumentParams {
   documentId?: string
   documentIds?: string[] | string
@@ -21,6 +23,7 @@ export interface OrganizationReadDocumentParams {
   startOffset?: number
 }
 
+/** `organization_search_people` input: a directory query or one personId. */
 export interface OrganizationSearchPeopleParams {
   query?: string
   personId?: string

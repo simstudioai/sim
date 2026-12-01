@@ -5,6 +5,7 @@ import type {
 import { documentIdList, organizationToolOutput, presentFields } from '@/tools/organization/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
+/** Reads documents a search returned, as the run's person, as the Search MCP `read_document` tool does. */
 export const organizationReadDocumentTool: InternalToolConfig<
   OrganizationReadDocumentParams,
   OrganizationToolResponse
