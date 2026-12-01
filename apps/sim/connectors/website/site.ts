@@ -248,7 +248,8 @@ async function readTextPrefix(
     await reader.cancel().catch(() => {})
   }
   const text = Buffer.concat(chunks).subarray(0, maxBytes).toString('utf8')
-  return length > maxBytes ? text.slice(0, text.lastIndexOf('\n') + 1) : text
+  if (length <= maxBytes) return text
+  return text.slice(0, Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1)
 }
 
 /**

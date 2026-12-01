@@ -45,15 +45,31 @@ export function extractPageText(html: string): WebsitePageText {
 /** A charset a page declares in a `<meta>` tag, which the HTML spec looks for in its first 1024 bytes. */
 const META_CHARSET = /<meta\s[^>]*?charset\s*=\s*["']?\s*([\w.:-]+)/i
 
+/** The charset a page's `<meta>` tag declares, outside comments, as the HTML spec's prescan reads it. */
+function metaCharset(body: Buffer): string | undefined {
+  const head = body
+    .subarray(0, 1024)
+    .toString('latin1')
+    .replace(/<!--[\s\S]*?(-->|$)/g, '')
+  const label = META_CHARSET.exec(head)?.[1]
+  // Bytes a parser can read a <meta> tag from are not UTF-16, so the spec reads that as UTF-8.
+  return label && /^utf-?16/i.test(label) ? 'utf-8' : label
+}
+
 /**
- * A page's bytes as text, in the charset its Content-Type or `<meta>` tag declares. Without a
- * declared charset the shared text decoder applies: UTF-8 when the bytes are valid UTF-8, else
- * Windows-1252, so a page is never read with replacement characters for every non-ASCII byte.
+ * A page's bytes as text. A byte order mark decides first, then the charset its Content-Type or
+ * `<meta>` tag declares. Without either the shared text decoder applies: UTF-8 when the bytes are
+ * valid UTF-8, else Windows-1252, so a page is never read with replacement characters for every
+ * non-ASCII byte.
  */
 export function decodePage(body: Buffer, contentType: string): string {
-  const label =
-    /;\s*charset\s*=\s*"?([^";\s]+)/i.exec(contentType)?.[1] ??
-    META_CHARSET.exec(body.subarray(0, 1024).toString('latin1'))?.[1]
+  const bom =
+    (body[0] === 0xef && body[1] === 0xbb && body[2] === 0xbf) ||
+    (body[0] === 0xff && body[1] === 0xfe) ||
+    (body[0] === 0xfe && body[1] === 0xff)
+  const label = bom
+    ? undefined
+    : (/;\s*charset\s*=\s*"?([^";\s]+)/i.exec(contentType)?.[1] ?? metaCharset(body))
   let encoding: string | undefined
   try {
     encoding = label ? new TextDecoder(label).encoding : undefined
@@ -74,21 +90,21 @@ const VALUED_DIRECTIVES = new Set([
 
 /**
  * Whether an `X-Robots-Tag` header asks this crawler not to index the page: `noindex` or `none`,
- * either unqualified or after this crawler's name (`SimBot: noindex`). A directive after another
- * crawler's name applies to that crawler only.
+ * either unqualified or after this crawler's name (`SimBot: noindex`). Only a directive right
+ * after another crawler's name is left to that crawler. Repeated headers arrive joined by commas,
+ * which hides where one ends, so a crawler name never carries over to the directives after it:
+ * an unqualified `noindex` is never mistaken for another crawler's.
  */
 export function robotsHeaderNoindex(value: string | null): boolean {
   if (!value) return false
   const token = WEBSITE_CRAWLER_TOKEN.toLowerCase()
-  let applies = true
-  for (const part of value.split(',')) {
+  return value.split(',').some((part) => {
     let directive = part.trim().toLowerCase()
     const named = /^([\w-]+)\s*:\s*(.*)$/.exec(directive)
     if (named && !VALUED_DIRECTIVES.has(named[1])) {
-      applies = named[1] === token
+      if (named[1] !== token) return false
       directive = named[2]
     }
-    if (applies && (directive === 'noindex' || directive === 'none')) return true
-  }
-  return false
+    return directive === 'noindex' || directive === 'none'
+  })
 }

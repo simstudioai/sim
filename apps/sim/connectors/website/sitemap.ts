@@ -49,12 +49,12 @@ export interface WebsitePage {
   lastModified?: string
 }
 
-/** The pages one sitemap discovery found, and why they may not be all the site lists. */
+/** The pages one discovery found, and why they may not be all the site has. */
 export interface WebsiteDiscovery {
   pages: WebsitePage[]
-  /** The sitemaps listed more pages, entries or child sitemaps than one discovery reads. */
+  /** The site offered more than one discovery reads (pages, sitemap entries or documents). */
   truncated: boolean
-  /** A sitemap the site lists could not be read, so pages it lists may be missing. */
+  /** A source the site points to could not be read, so pages it lists may be missing. */
   incomplete: boolean
 }
 

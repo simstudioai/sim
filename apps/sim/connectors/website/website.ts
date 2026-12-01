@@ -30,6 +30,7 @@ import {
 import {
   discoverSitemapPages,
   scopedPage,
+  type WebsiteDiscovery,
   type WebsitePage,
   type WebsiteScope,
 } from '@/connectors/website/sitemap'
@@ -141,6 +142,46 @@ function pageToStub(page: WebsitePage): ExternalDocument {
   }
 }
 
+/**
+ * Holds a discovery as this sync's listing, sorted by URL, and reports what it could not prove
+ * to the engine: a truncated discovery caps the listing, an incomplete one makes absence from it
+ * no evidence of deletion. Either way the pages it did find still sync.
+ */
+function holdListing(
+  { pages, truncated, incomplete }: WebsiteDiscovery,
+  syncContext?: Record<string, unknown>
+): WebsiteListing {
+  if (truncated && syncContext) {
+    syncContext.listingCapped = true
+    logger.info('Website page listing capped', { listed: pages.length })
+  }
+  if (incomplete && syncContext) {
+    syncContext.reconciliationUnsafe = true
+    logger.warn('Website listing is incomplete', { listed: pages.length })
+  }
+  pages.sort((left, right) => compareStrings(left.url, right.url))
+  const listing = { pages, byUrl: new Map(pages.map((page) => [page.url, page])) }
+  if (syncContext) syncContext[LISTING_KEY] = listing
+  return listing
+}
+
+/**
+ * The listing's next page after `cursor`, the last URL a previous page ended on. Keyed by URL
+ * rather than offset, a listing rebuilt to resume a sync picks up where the last one stopped even
+ * if pages were added or removed before it, so the resumed listing stays fit for reconciliation.
+ */
+function listingPage(listing: WebsiteListing, cursor?: string): ExternalDocumentList {
+  const start = cursor ? listing.pages.findIndex((page) => compareStrings(page.url, cursor) > 0) : 0
+  const offset = start === -1 ? listing.pages.length : start
+  const slice = listing.pages.slice(offset, offset + DOCS_PER_PAGE)
+  const hasMore = offset + slice.length < listing.pages.length
+  return {
+    documents: slice.map(pageToStub),
+    nextCursor: hasMore ? slice[slice.length - 1]?.url : undefined,
+    hasMore,
+  }
+}
+
 /** Discovers website pages from sitemaps and reads their text within the configured scope. */
 export const websiteConnector: ConnectorConfig = {
   ...websiteConnectorMeta,
@@ -154,37 +195,16 @@ export const websiteConnector: ConnectorConfig = {
     let listing = syncContext?.[LISTING_KEY] as WebsiteListing | undefined
     if (!listing) {
       const { scope, headers } = await openSession(accessToken, sourceConfig, syncContext)
-      const maxPages = resolveMaxPages(sourceConfig.maxPages)
-      const { pages, truncated, incomplete } = await discoverSitemapPages(scope, headers, {
+      const discovery = await discoverSitemapPages(scope, headers, {
         configuredSitemap: configuredSitemap(sourceConfig.sitemapUrl, scope),
-        limit: maxPages,
+        limit: resolveMaxPages(sourceConfig.maxPages),
       })
       // An empty listing would reconcile every stored page away, so fail instead.
-      if (pages.length === 0)
+      if (discovery.pages.length === 0)
         throw new Error('No pages found in the site’s sitemaps within the configured scope')
-      if (truncated && syncContext) {
-        syncContext.listingCapped = true
-        logger.info('Website page listing capped', { listed: pages.length, maxPages })
-      }
-      if (incomplete && syncContext) {
-        syncContext.reconciliationUnsafe = true
-        logger.warn('Website sitemap skipped; listing is incomplete', { listed: pages.length })
-      }
-      pages.sort((left, right) => compareStrings(left.url, right.url))
-      listing = { pages, byUrl: new Map(pages.map((page) => [page.url, page])) }
-      if (syncContext) syncContext[LISTING_KEY] = listing
+      listing = holdListing(discovery, syncContext)
     }
-    const start = cursor
-      ? listing.pages.findIndex((page) => compareStrings(page.url, cursor) > 0)
-      : 0
-    const offset = start === -1 ? listing.pages.length : start
-    const slice = listing.pages.slice(offset, offset + DOCS_PER_PAGE)
-    const hasMore = offset + slice.length < listing.pages.length
-    return {
-      documents: slice.map(pageToStub),
-      nextCursor: hasMore ? slice[slice.length - 1]?.url : undefined,
-      hasMore,
-    }
+    return listingPage(listing, cursor)
   },
 
   getDocument: async (

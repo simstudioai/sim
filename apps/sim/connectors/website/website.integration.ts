@@ -67,7 +67,10 @@ const siteServer = createServer((request, response) => {
       return send(
         200,
         'text/plain',
-        `User-agent: *\nDisallow: /private\n${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}${staleDeclared ? `Sitemap: ${site}/stale.xml\n` : ''}${robotsOversized ? `${'#'.repeat(600 * 1024)}\nDisallow: /benefits\n` : ''}`
+        robotsOversized
+          ? // Lines end in a bare CR, which robots.txt allows, so the cut must find one.
+            `User-agent: *\rDisallow: /private\rSitemap: ${site}/sitemap-index.xml\r${'#'.repeat(600 * 1024)}\rDisallow: /benefits\r`
+          : `User-agent: *\nDisallow: /private\n${undeclared ? '' : `Sitemap: ${site}/sitemap-index.xml\n`}${staleDeclared ? `Sitemap: ${site}/stale.xml\n` : ''}`
       )
     case '/sitemap.xml':
       if (undeclared === 'html') return send(200, 'text/html', page('Not found', '<p>Nothing</p>'))
