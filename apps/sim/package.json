@@ -340,6 +340,7 @@
     "@types/react-dom": "^19",
     "@types/ssh2": "^1.15.6",
     "@types/yauzl": "3.4.0",
+    "@useblacksmith/vitest": "0.7.0",
     "@vitejs/plugin-react": "^6.2.1",
     "@vitest/coverage-v8": "^5.1.0",
     "@vitest/expect": "5.1.0",
