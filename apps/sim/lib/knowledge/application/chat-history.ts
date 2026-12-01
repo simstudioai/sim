@@ -12,6 +12,7 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citations'
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
@@ -23,6 +24,8 @@ const MAX_WINDOW_DAYS = 92
 const DEFAULT_TOP_K = 50
 const QUESTION_MAX_CHARS = 2_000
 const ANSWER_EXCERPT_MAX_CHARS = 600
+/** Orders a message without a transcript `seq` after every numbered one, as transcripts read. */
+const LAST_SEQ = sql.raw('2147483647')
 
 type ChatHistorySurface = 'assistant' | 'agent' | 'slack'
 
@@ -100,6 +103,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
   >): Promise<ChatHistoryPage> {
     const userId = requirePrincipalSubjectUserId(principal)
     const { organizationId } = context
+    await requireOrganizationSearchAvailable(organizationId)
     const { from, to } = resolveWindow(input)
     const topK = input.topK ?? DEFAULT_TOP_K
     const after = input.cursor ? decodeCursor(input.cursor) : undefined
@@ -136,9 +140,10 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
     const chatById = new Map(chats.map((chat) => [chat.id, chat]))
 
     /**
-     * The first reply to this question, never one that answers a later question in the chat. The
-     * outer row is named in full: a single-table select leaves its own columns unqualified, which
-     * inside these subqueries would resolve to the inner rows.
+     * The first reply to this question, never one that answers a later question in the chat, in
+     * transcript order (`seq`, then time and id): a turn's question and reply can share a
+     * timestamp. The outer row is named in full: a single-table select leaves its own columns
+     * unqualified, which inside these subqueries would resolve to the inner rows.
      */
     const answer = input.includeAnswers
       ? sql<string | null>`(
@@ -146,13 +151,16 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           FROM ${copilotMessages} a
           WHERE a.chat_id = copilot_messages.chat_id AND a.role = 'assistant'
             AND a.deleted_at IS NULL
-            AND (a.created_at, a.id) > (copilot_messages.created_at, copilot_messages.id)
+            AND (coalesce(a.seq, ${LAST_SEQ}), a.created_at, a.id)
+              > (coalesce(copilot_messages.seq, ${LAST_SEQ}), copilot_messages.created_at, copilot_messages.id)
             AND NOT EXISTS (
               SELECT 1 FROM ${copilotMessages} u
               WHERE u.chat_id = a.chat_id AND u.role = 'user' AND u.deleted_at IS NULL
-                AND (u.created_at, u.id) > (copilot_messages.created_at, copilot_messages.id)
-                AND (u.created_at, u.id) < (a.created_at, a.id))
-          ORDER BY a.created_at, a.id
+                AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
+                  > (coalesce(copilot_messages.seq, ${LAST_SEQ}), copilot_messages.created_at, copilot_messages.id)
+                AND (coalesce(u.seq, ${LAST_SEQ}), u.created_at, u.id)
+                  < (coalesce(a.seq, ${LAST_SEQ}), a.created_at, a.id))
+          ORDER BY a.seq ASC NULLS LAST, a.created_at, a.id
           LIMIT 1)`
       : sql<null>`NULL`
 

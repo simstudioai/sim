@@ -292,6 +292,36 @@ describe('list_my_chat_history', () => {
     ])
   })
 
+  it("finds a reply that shares its question's timestamp, in transcript order", async () => {
+    const id = await chat()
+    const at = new Date('2026-11-02T10:00:00Z')
+    await db.insert(copilotMessages).values([
+      {
+        id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
+        chatId: id,
+        messageId: generateId(),
+        role: 'user',
+        content: { content: 'same instant' },
+        seq: 1,
+        createdAt: at,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000000',
+        chatId: id,
+        messageId: generateId(),
+        role: 'assistant',
+        content: { content: 'Saved reply' },
+        seq: 2,
+        createdAt: at,
+      },
+    ])
+
+    const { questions } = await list({ includeAnswers: true })
+    expect(questions.map((q) => [q.question, q.answerExcerpt])).toEqual([
+      ['same instant', 'Saved reply'],
+    ])
+  })
+
   it('reads bounds in their own offset and runs to now without an endDate', async () => {
     const id = await chat()
     await ask(id, 'late on the 1st in Los Angeles', '2026-11-02T07:30:00Z')
