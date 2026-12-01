@@ -6,6 +6,10 @@ import {
   parseAsStringLiteral,
 } from 'nuqs/server'
 import {
+  ADOPTION_BREAKDOWN_DIMENSIONS,
+  ADOPTION_MEMBER_SORTS,
+} from '@/lib/api/contracts/organization-adoption'
+import {
   USAGE_BREAKDOWN_DIMENSIONS,
   USAGE_WINDOW_PRESETS,
 } from '@/lib/api/contracts/organization-usage'
@@ -28,6 +32,9 @@ export const organizationUsageParsers = {
   activityDimension: parseAsStringLiteral(ACTIVITY_DIMENSIONS).withDefault('workspace'),
   activitySort: parseAsStringLiteral(ACTIVITY_SORTS).withDefault('runs'),
   activityPage: parseAsInteger.withDefault(0),
+  adoptionSort: parseAsStringLiteral(ADOPTION_MEMBER_SORTS).withDefault('days'),
+  adoptionPage: parseAsInteger.withDefault(0),
+  adoptionDimension: parseAsStringLiteral(ADOPTION_BREAKDOWN_DIMENSIONS).withDefault('department'),
   /** Track expanded dimensions separately because workspace detail contains multiple lists. */
   expanded: parseAsArrayOf(parseAsStringLiteral(USAGE_BREAKDOWN_DIMENSIONS)).withDefault([]),
 } as const
@@ -43,6 +50,9 @@ export const organizationUsageUrlKeys = {
     activityDimension: 'activity-group',
     activitySort: 'activity-sort',
     activityPage: 'activity-page',
+    adoptionSort: 'adoption-sort',
+    adoptionPage: 'adoption-page',
+    adoptionDimension: 'adoption-group',
   },
 } as const
 

@@ -58,6 +58,24 @@ export const organizationUsageOperations = {
     ...BASE,
   }),
   /**
+   * permission-group-exempt: organization adoption shows each member's use of Sim surfaces, governed by organization admin authority like the activity it sits beside
+   */
+  readAdoption: defineOrganizationOperation({
+    id: 'organization_usage.adoption.read',
+    contentDelivery: 'none',
+    capability: 'none',
+    ...BASE,
+  }),
+  /**
+   * permission-group-exempt: exports the same per-member adoption under the same organization admin authority
+   */
+  exportAdoption: defineOrganizationOperation({
+    id: 'organization_usage.adoption.export',
+    contentDelivery: 'none',
+    capability: 'none',
+    ...BASE,
+  }),
+  /**
    * permission-group-exempt: the Insights overview reads the same pooled ledger as the summary, governed by organization billing-admin authority
    */
   readOverview: defineOrganizationOperation({

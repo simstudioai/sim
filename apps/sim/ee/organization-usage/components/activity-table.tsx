@@ -14,7 +14,7 @@ import {
 import { formatDuration } from '@sim/utils/formatting'
 import type { OrganizationActivityBreakdown } from '@/lib/api/contracts/organization-activity'
 import type { ActivityDimension } from '@/lib/billing/core/organization-activity'
-import { formatFailureRate } from '@/ee/organization-usage/components/activity-summary'
+import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
 
 interface ActivityTableProps {
   rows: OrganizationActivityBreakdown['rows']
@@ -108,7 +108,7 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
                     </TableCell>
                   )}
                   <TableCell className='text-right tabular-nums'>
-                    {formatFailureRate(row.failureRate)}
+                    {formatPercent(row.failureRate)}
                   </TableCell>
                   <TableCell className='whitespace-nowrap text-right tabular-nums'>
                     {row.averageDurationMs === null
