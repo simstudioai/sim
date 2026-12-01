@@ -33,8 +33,33 @@ const DRIVE_FIELDS =
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
+/** The Google formats a person writes in Drive, as opposed to files they upload there. */
+const WRITTEN_IN_DRIVE = new Set(
+  ['document', 'spreadsheet', 'presentation'].map((kind) => `${GOOGLE_NATIVE_MIME}${kind}`)
+)
 export const escapeDriveLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+
+/**
+ * Who worked on a Drive file. A Google Doc, Sheet or Slide is written in Drive, so its owner and
+ * last editor wrote it; any other file was uploaded, so they only shared it. A folder or shortcut
+ * holds no work of its own.
+ */
+function driveContributors(row: Record<string, unknown>): LiveContributor[] {
+  const mimeType = string(row.mimeType)
+  if (mimeType.startsWith(GOOGLE_NATIVE_MIME) && !WRITTEN_IN_DRIVE.has(mimeType)) return []
+  const written = WRITTEN_IN_DRIVE.has(mimeType)
+  const person = (value: unknown) => ({
+    name: string(object(value).displayName),
+    email: string(object(value).emailAddress),
+  })
+  return [
+    ...array(row.owners).flatMap((owner) =>
+      liveContributor(written ? 'owner' : 'sharer', person(owner))
+    ),
+    ...liveContributor(written ? 'editor' : 'sharer', person(row.lastModifyingUser)),
+  ]
+}
 
 function driveDocument(row: Record<string, unknown>): NativeDocument {
   return {
@@ -48,19 +73,7 @@ function driveDocument(row: Record<string, unknown>): NativeDocument {
     author: array(row.owners)
       .map((owner) => string(owner.displayName) || string(owner.emailAddress))
       .join(', '),
-    contributors: [
-      ...array(row.owners).flatMap((owner) =>
-        // A Google Doc, Sheet or Slide is written in Drive; any other file was uploaded there.
-        liveContributor(string(row.mimeType).startsWith(GOOGLE_NATIVE_MIME) ? 'owner' : 'sharer', {
-          name: string(owner.displayName),
-          email: string(owner.emailAddress),
-        })
-      ),
-      ...liveContributor('editor', {
-        name: string(object(row.lastModifyingUser).displayName),
-        email: string(object(row.lastModifyingUser).emailAddress),
-      }),
-    ],
+    contributors: driveContributors(row),
   }
 }
 

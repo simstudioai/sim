@@ -405,3 +405,16 @@ it('ranks the person who wrote about a topic above one who only posted files abo
   const result = await search()
   expect(result.experts.map((expert) => expert.personId)).toEqual([billingDev, billingLead])
 })
+
+it('counts a chat message after shared files, which neither are chat nor fill its cap', async () => {
+  liveItems.value = [
+    ...[1, 2, 3, 4, 5, 6].map((rank) =>
+      item('slack', `file-${rank}`, [{ role: 'sharer', providerUserId: 'U-LEAD' }], rank)
+    ),
+    item('slack', 'message-1', [{ role: 'author', providerUserId: 'U-LEAD' }], 7),
+  ]
+  const result = await search()
+  expect(result.experts[0]?.contributions).toEqual(
+    expect.arrayContaining([{ source: 'slack', role: 'author', count: 1 }])
+  )
+})

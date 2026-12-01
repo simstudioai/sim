@@ -780,7 +780,7 @@ describe('who a source vouches for, for expert search', () => {
     ])
   })
 
-  it('counts a Drive upload or a posted Slack file as shared, and a Google Doc or canvas as written', async () => {
+  it('counts a Drive upload or a posted Slack file as shared, a Google Sheet or canvas as written, and a folder as nothing', async () => {
     const drive = client()
     const owner = [{ displayName: 'Ada', emailAddress: 'ada@example.com' }]
     drive.json.mockResolvedValue({
@@ -788,16 +788,24 @@ describe('who a source vouches for, for expert search', () => {
         {
           id: 'doc',
           name: 'Audit plan',
-          mimeType: 'application/vnd.google-apps.document',
+          mimeType: 'application/vnd.google-apps.spreadsheet',
           owners: owner,
+          lastModifyingUser: owner[0],
         },
-        { id: 'msa', name: 'MSA.pdf', mimeType: 'application/pdf', owners: owner },
+        {
+          id: 'msa',
+          name: 'MSA.pdf',
+          mimeType: 'application/pdf',
+          owners: owner,
+          lastModifyingUser: owner[0],
+        },
+        { id: 'dir', name: 'Audit', mimeType: 'application/vnd.google-apps.folder', owners: owner },
       ],
     })
-    const driveRoles = (await searchDrive(drive, input)).documents.map(
-      (document) => document.contributors?.[0]?.role
+    const driveRoles = (await searchDrive(drive, input)).documents.map((document) =>
+      (document.contributors ?? []).map((contributor) => contributor.role)
     )
-    expect(driveRoles).toEqual(['owner', 'sharer'])
+    expect(driveRoles).toEqual([['owner', 'editor'], ['sharer', 'sharer'], []])
     const slack = client()
     slack.json.mockResolvedValue({
       ok: true,

@@ -95,7 +95,8 @@ export function rankContributors(
         evidence: [],
       }
       people.set(key, person)
-      const sourceWeight = SOURCE_WEIGHT[item.provider]
+      // A shared file is weighted as one already, so it is neither a chat message nor capped as one.
+      const sourceWeight = role === 'sharer' ? undefined : SOURCE_WEIGHT[item.provider]
       if (sourceWeight !== undefined) {
         const counted = person.chatItems.get(item.provider) ?? 0
         if (counted >= CHAT_ITEMS_PER_SOURCE) continue
