@@ -167,7 +167,8 @@ export async function driveActivity(
           q: `trashed = false and modifiedTime >= '${new Date(start).toISOString()}'`,
           orderBy: 'modifiedByMeTime desc',
           fields: DRIVE_ACTIVITY_FIELDS,
-          pageSize: '100',
+          /** Drive's largest page, so edits after the window take as few requests as possible to pass. */
+          pageSize: '1000',
           /** Edits in shared drives count too, so every drive the member can reach is listed. */
           corpora: 'allDrives',
           supportsAllDrives: 'true',
@@ -208,18 +209,19 @@ export async function driveActivity(
     streams: [
       {
         events,
-        /** A read that stopped before the window's start continues from the oldest edit it saw. */
-        more: !reachedStart,
-        scannedTo: oldestInstant(files.map((row) => string(row.modifiedByMeTime))),
+        more: false,
       },
     ],
-    ...(incomplete
-      ? {
+    ...(reachedStart && !incomplete
+      ? {}
+      : {
           partial: true,
-          message:
-            'Drive could not search every drive you can reach, so some files may be missing.',
-        }
-      : {}),
+          message: incomplete
+            ? 'Drive could not search every drive you can reach, so some files may be missing.'
+            : pagesInWindow
+              ? 'You edited more Drive files in this window than one call reads. Narrow the dates.'
+              : 'You edited too many Drive files after this window for one call to reach it. Move the window’s end later or narrow the dates.',
+        }),
   }
 }
 

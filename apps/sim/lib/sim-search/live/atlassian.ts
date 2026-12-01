@@ -887,6 +887,9 @@ async function confluenceCommentStream(
   }
 }
 
+/** HTTP statuses with which Jira refuses a query it cannot run, as opposed to a passing outage. */
+const REFUSED_QUERY_STATUSES = new Set([400, 404, 422])
+
 /**
  * Listings that fail on their own: one the provider refuses leaves the others and notes what is
  * missing, unless every listing failed, when the first failure is the account's.
@@ -899,7 +902,15 @@ async function independentListings(
   if (failure && settled.every((result) => result.status === 'rejected')) throw failure.reason
   return settled.map((result, index) => {
     if (result.status === 'fulfilled') return result.value
-    if (!(result.reason instanceof NativeSearchError)) throw result.reason
+    /**
+     * Only a refused query stands alone: a timeout or rate limit fails the account, so the
+     * account-level retry reads both listings again rather than paging past the missing one.
+     */
+    if (
+      !(result.reason instanceof NativeSearchError) ||
+      !REFUSED_QUERY_STATUSES.has(result.reason.httpStatus ?? 0)
+    )
+      throw result.reason
     return {
       stream: { events: [], more: false },
       note: `Jira could not list the ${listings[index]?.[0]}: ${result.reason.message}`,

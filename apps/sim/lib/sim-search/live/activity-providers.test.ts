@@ -515,7 +515,12 @@ describe('Jira activity', () => {
         ?.body
       const jql = String(body?.jql)
       if (/\b(?:CHANGED|WAS)\b[^()]*\b\w+\(\)/i.test(jql))
-        throw new NativeSearchError('unavailable', 'The provider rejected this query (400).')
+        throw new NativeSearchError(
+          'unavailable',
+          'The provider rejected this query (400).',
+          undefined,
+          400
+        )
       return answer(jql, body?.nextPageToken)
     })
   }
@@ -556,7 +561,12 @@ describe('Jira activity', () => {
   it('keeps the issues the member created when the assignment listing is refused', async () => {
     const api = jira((jql) => {
       if (jql.includes('CHANGED'))
-        throw new NativeSearchError('unavailable', 'The provider rejected this query (400).')
+        throw new NativeSearchError(
+          'unavailable',
+          'The provider rejected this query (400).',
+          undefined,
+          400
+        )
       return { issues: [created('ENG-1', '2026-11-02T08:00:00.000Z')] }
     })
     const page = await atlassianActivity(api, 'jira', WINDOW)
@@ -567,6 +577,15 @@ describe('Jira activity', () => {
       partial: true,
       message: expect.stringContaining('issues assigned to you'),
     })
+  })
+
+  it('fails the account when a listing times out, so both listings are read again', async () => {
+    const api = jira((jql) => {
+      if (jql.includes('CHANGED'))
+        throw new NativeSearchError('timeout', 'Provider search timed out.')
+      return { issues: [created('ENG-1', '2026-11-02T08:00:00.000Z')] }
+    })
+    await expect(atlassianActivity(api, 'jira', WINDOW)).rejects.toThrow('timed out')
   })
 
   it('reads past a page of issues created in the minute after the bound', async () => {
@@ -763,20 +782,30 @@ describe('Drive activity paging', () => {
     expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
     expect(page.partial).toBeUndefined()
   })
-  it('continues from the oldest edit it read when the request cap stops it before the window', async () => {
-    const pages = Array.from({ length: 20 }, (_, index) => ({
-      files: [file(`after-${index}`, `2026-11-${String(28 - index).padStart(2, '0')}T00:00:00Z`)],
-      nextPageToken: String(index + 1),
-    }))
-    const api = client((path, options) =>
-      path === '/drive/v3/files' ? pages[Number(options?.query?.pageToken ?? 0)] : undefined
-    )
-    const page = await driveActivity(api, WINDOW)
-    expect(page.streams[0]).toEqual({
-      events: [],
-      more: true,
-      scannedTo: '2026-11-21T00:00:00.000Z',
+  it('reaches the window past more than a thousand later edits', async () => {
+    const edits = [
+      ...Array.from({ length: 1500 }, (_, index) =>
+        file(
+          `after-${index}`,
+          new Date(Date.parse('2026-11-30T00:00:00Z') - index * 60_000).toISOString()
+        )
+      ),
+      file('inside', '2026-11-04T00:00:00Z'),
+      file('before', '2026-10-01T00:00:00Z'),
+    ]
+    const api = client((path, options) => {
+      if (path !== '/drive/v3/files') return undefined
+      const offset = Number(options?.query?.pageToken ?? 0)
+      const size = Number(options?.query?.pageSize)
+      const next = offset + size
+      return {
+        files: edits.slice(offset, next),
+        ...(next < edits.length ? { nextPageToken: String(next) } : {}),
+      }
     })
+    const page = await driveActivity(api, WINDOW)
+    expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
+    expect(page.partial).toBeUndefined()
   })
 })
 
