@@ -14,9 +14,18 @@ export const searchOrganizationPeople: OrganizationSearchToolHandler = async (ca
     organizationId: call.principal.organizationId,
     request: { headers: call.operation.headers },
   }
-  const { query, name, email, title, department, location } = listing
-  /** Every filter a run's secret could fill is projected out of what the directory returns. */
-  const modelInput = [query, name, email, title, department, location].filter(Boolean)
+  const { query, name, email, title, department, location, managerPersonId } = listing
+  /** Every argument a run's secret could fill is projected out of what the directory returns. */
+  const modelInput = [
+    query,
+    name,
+    email,
+    title,
+    department,
+    location,
+    managerPersonId,
+    personId,
+  ].filter(Boolean)
   return respondWithResultProvenance(call, modelInput, async () =>
     personId
       ? readDirectoryPerson({ ...scope, personId })

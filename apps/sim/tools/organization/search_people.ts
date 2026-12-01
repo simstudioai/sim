@@ -80,9 +80,18 @@ export const organizationSearchPeopleTool: InternalToolConfig<
     modelInput: {
       mode: 'private-provenance',
       inputPaths: () =>
-        (['query', 'name', 'email', 'title', 'department', 'location'] as const).map((field) => [
-          field,
-        ]),
+        (
+          [
+            'query',
+            'name',
+            'email',
+            'title',
+            'department',
+            'location',
+            'managerPersonId',
+            'personId',
+          ] as const
+        ).map((field) => [field]),
     },
     secretProvenance: { response: { incomplete: 'reject' } },
     input: (params) =>
