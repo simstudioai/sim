@@ -41,6 +41,16 @@ const GITLAB_SCOPES = {
 /** Scopes GitLab searches on one branch when given a `ref`. */
 const GITLAB_REF_SCOPES = new Set(['blobs', 'wiki_blobs', 'commits'])
 
+/**
+ * What of a repository a read may show: the paths a source's code scope covers and, for a source
+ * limited to one ref, that ref. Merge request diffs and diff comments outside it are left out;
+ * `null` shows no repository content at all, for a source that does not serve code.
+ */
+export interface GitLabCodeScope {
+  allows: (path: string) => boolean
+  ref?: string
+}
+
 /** Where a search runs: a group, and the one branch a source is limited to. */
 export interface GitLabSearchScope {
   groupId?: number
@@ -56,9 +66,9 @@ const GITLAB_DISCUSSION_PAGE_SIZE = 50
 const GITLAB_DIFF_PAGE_SIZE = 50
 
 const GITLAB_COMMITS_NEED_ADVANCED_SEARCH =
-  "GitLab commit search requires advanced search on this instance. Set project to search a project's recent commits."
+  "GitLab searches commits across a group only with advanced search. Set project to search one project's commits."
 const GITLAB_COMMITS_LISTED =
-  'GitLab commit search needs advanced search (Premium) on this instance, so recent commits in this project were listed and matched against their messages.'
+  "GitLab could not search this project's commits, so its recent commits were listed and matched against their messages."
 
 /**
  * The API path of a project named by ID or full path. A dot segment would let URL parsing resolve
@@ -117,25 +127,35 @@ function document(row: Record<string, unknown>, kind: string): NativeDocument {
   }
 }
 
-/** A commit as a document: its message is the content and its author date the timeline. */
-function commitDocument(row: Record<string, unknown>, container: string): NativeDocument {
+/**
+ * A commit as a document: its message is the content and its commit date the timeline, the date
+ * GitLab's `since` and `until` filter on, so a rebased or cherry-picked commit dates where it
+ * landed.
+ */
+function commitDocument(
+  row: Record<string, unknown>,
+  container: string,
+  ref?: string
+): NativeDocument {
   const sha = string(row.id)
   const message = string(row.message) || string(row.title)
-  const authored = Date.parse(string(row.authored_date))
+  const committed = Date.parse(string(row.committed_date) || string(row.authored_date))
   return {
+    // A ref-scoped search or listing returns only commits in that ref's history.
+    ...(ref ? { accessMetadata: { ref } } : {}),
     id: sha,
     container,
     kind: 'commits',
     title: string(row.title) || message.split('\n')[0] || sha.slice(0, 8),
     url: string(row.web_url),
     content: message,
-    ...(Number.isFinite(authored) ? { modifiedAt: new Date(authored).toISOString() } : {}),
+    ...(Number.isFinite(committed) ? { modifiedAt: new Date(committed).toISOString() } : {}),
     author: string(row.author_name),
   }
 }
 
 /**
- * Whether the instance runs advanced search, which commit search requires. An administrator
+ * Whether the instance runs advanced search, which group commit search requires. An administrator
  * token reads it from the application settings; any other token cannot, so the search itself
  * decides.
  */
@@ -190,7 +210,7 @@ async function listGitLabCommits(
     const rows = array(response)
     for (const row of rows)
       if (termCoverage(string(row.message), terms) === terms.length)
-        documents.push(commitDocument(row, project))
+        documents.push(commitDocument(row, project, ref))
     capped = rows.length === input.limit && next >= 10_000
     next = rows.length === input.limit && !capped ? next + 1 : undefined
   }
@@ -203,24 +223,25 @@ async function listGitLabCommits(
 }
 
 /**
- * Whether a commit search lists its project's commits instead of searching: GitLab's commit
- * search needs advanced search and filters neither by date nor oldest first, while the listing
- * does dates. A search without a project that cannot be served throws with a 400 status, which
- * moves a group search on to its projects.
+ * The project whose commits a commit search lists instead of searching, if any. A project's
+ * commits are searchable under basic search, but GitLab's commit search filters neither by date
+ * nor oldest first, so dated searches list instead. Across a group, commit search needs advanced
+ * search: a group search that cannot run throws with a 400 status, which moves it on to its
+ * projects.
  */
-async function listsCommits(
+async function commitListingProject(
   client: NativeClient,
   input: NativeSearchInput,
   project: string | undefined
-): Promise<boolean> {
+): Promise<string | undefined> {
   if (dateSortDirection(input.filters) === 'asc')
     throw new NativeSearchError(
       'unavailable',
       'GitLab lists commits newest first; sort by newest or omit the sort.'
     )
   const dated = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
-  if (!dated && (await gitLabAdvancedSearch(client)) !== false) return false
-  if (project) return true
+  if (project) return dated ? project : undefined
+  if (!dated && (await gitLabAdvancedSearch(client)) !== false) return undefined
   throw new NativeSearchError(
     'unavailable',
     dated
@@ -313,8 +334,8 @@ export async function searchGitLab(
       'GitLab code/wiki search does not provide modification dates. Use issues or merge_requests for date-filtered search.'
     )
   const project = groupId === undefined ? input.native?.project : undefined
-  if (kind === 'commits' && (await listsCommits(client, input, project)) && project)
-    return listGitLabCommits(client, input, project, Number(page), ref)
+  const listed = kind === 'commits' ? await commitListingProject(client, input, project) : undefined
+  if (listed) return listGitLabCommits(client, input, listed, Number(page), ref)
   const groupPageLimit = Math.floor(10_000 / input.limit)
   if (groupId !== undefined && Number(page) > groupPageLimit)
     throw new NativeSearchError(
@@ -381,7 +402,13 @@ export async function searchGitLab(
     throw new NativeSearchError('unavailable', 'GitLab returned an invalid search response.')
   const data = array(response)
   const documents = data.map((row) =>
-    kind === 'commits' ? commitDocument(row, string(row.project_id)) : document(row, kind)
+    kind === 'commits'
+      ? commitDocument(
+          row,
+          string(row.project_id),
+          ref && GITLAB_REF_SCOPES.has(scope) ? ref : undefined
+        )
+      : document(row, kind)
   )
   const projects = new Map<string, string>()
   for (const item of documents) {
@@ -409,8 +436,16 @@ export async function searchGitLab(
 }
 
 /** One discussion thread: its first note, then each reply. System and internal notes are left out. */
-function gitLabDiscussionEntry(discussion: Record<string, unknown>): string {
-  return array(discussion.notes)
+function gitLabDiscussionEntry(
+  discussion: Record<string, unknown>,
+  codeScope?: GitLabCodeScope | null
+): string {
+  const notes = array(discussion.notes)
+  // A thread opened on a diff line discusses that code, so it follows the code's scope.
+  const anchor = object(notes[0]?.position)
+  const anchorPath = string(anchor.new_path) || string(anchor.old_path)
+  if (anchorPath && codeScope !== undefined && !codeScope?.allows(anchorPath)) return ''
+  return notes
     .filter((note) => note.system !== true && note.internal !== true && note.confidential !== true)
     .map((note, index) => {
       const position = object(note.position)
@@ -442,7 +477,12 @@ function gitLabDiscussionEntry(discussion: Record<string, unknown>): string {
     .join('\n\n')
 }
 
-function readGitLabDiscussion(client: NativeClient, path: string, label: string) {
+function readGitLabDiscussion(
+  client: NativeClient,
+  path: string,
+  label: string,
+  codeScope?: GitLabCodeScope | null
+) {
   return readDiscussionSection(label, async (cursor) => {
     const page = cursor ?? '1'
     const response = await client.json(path, {
@@ -452,7 +492,7 @@ function readGitLabDiscussion(client: NativeClient, path: string, label: string)
       throw new NativeSearchError('unavailable', 'returned an invalid discussion response')
     const rows = array(response)
     return {
-      entries: rows.map(gitLabDiscussionEntry),
+      entries: rows.map((row) => gitLabDiscussionEntry(row, codeScope)),
       ...(rows.length >= GITLAB_DISCUSSION_PAGE_SIZE
         ? { nextCursor: String(Number(page) + 1) }
         : {}),
@@ -491,7 +531,25 @@ function gitLabDiffEntry(row: Record<string, unknown>): string {
  * Instances without the paginated merge request diffs endpoint answer it with 404 and serve
  * `legacyPath`'s `changes` instead.
  */
-function readGitLabDiffs(client: NativeClient, path: string, legacyPath?: string) {
+function readGitLabDiffs(
+  client: NativeClient,
+  path: string,
+  legacyPath?: string,
+  codeScope?: GitLabCodeScope
+) {
+  /** A diff shows a file only when every path it names is in scope. */
+  const shown = (row: Record<string, unknown>) =>
+    !codeScope ||
+    [string(row.new_path), string(row.old_path)].filter(Boolean).every(codeScope.allows)
+  const seen = new Set<string>()
+  /** Files not listed before; an instance that ignores paging repeats them, ending the read. */
+  const fresh = (rows: Record<string, unknown>[]) =>
+    rows.filter((row) => {
+      const key = `${string(row.old_path)}\u0000${string(row.new_path)}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
   return readDiscussionSection('Changes', async (cursor) => {
     const page = cursor ?? '1'
     let rows: Record<string, unknown>[]
@@ -510,11 +568,18 @@ function readGitLabDiffs(client: NativeClient, path: string, legacyPath?: string
         error.httpStatus !== 404
       )
         throw error
-      return { entries: array(object(await client.json(legacyPath)).changes).map(gitLabDiffEntry) }
+      return {
+        entries: fresh(array(object(await client.json(legacyPath)).changes))
+          .filter(shown)
+          .map(gitLabDiffEntry),
+      }
     }
+    const added = fresh(rows)
     return {
-      entries: rows.map(gitLabDiffEntry),
-      ...(rows.length >= GITLAB_DIFF_PAGE_SIZE ? { nextCursor: String(Number(page) + 1) } : {}),
+      entries: added.filter(shown).map(gitLabDiffEntry),
+      ...(rows.length >= GITLAB_DIFF_PAGE_SIZE && added.length
+        ? { nextCursor: String(Number(page) + 1) }
+        : {}),
     }
   })
 }
@@ -524,7 +589,8 @@ export async function readGitLab(
   id: string,
   project?: string,
   kind?: string,
-  revision?: string
+  revision?: string,
+  codeScope?: GitLabCodeScope | null
 ): Promise<NativeDocument> {
   if (!project) throw new NativeSearchError('unavailable', 'Missing GitLab project reference.')
   const path = gitLabProjectPath(project)
@@ -570,7 +636,7 @@ export async function readGitLab(
     const commitPath = `${path}/repository/commits/${segment(id)}`
     const [row, changes] = await Promise.all([
       client.json(commitPath).then(object),
-      readGitLabDiffs(client, `${commitPath}/diff`),
+      readGitLabDiffs(client, `${commitPath}/diff`, undefined, codeScope ?? undefined),
     ])
     const commit = commitDocument(row, project)
     const stats = object(row.stats)
@@ -593,15 +659,23 @@ export async function readGitLab(
   const mergeRequest = kind === 'merge_requests'
   const collection = mergeRequest ? 'merge_requests' : 'issues'
   const itemPath = `${path}/${collection}/${id}`
-  const [row, discussion, changes] = await Promise.all([
+  const [row, discussion] = await Promise.all([
     client.json(itemPath).then(object),
     readGitLabDiscussion(
       client,
       `${itemPath}/discussions`,
-      mergeRequest ? 'Merge request discussion' : 'Issue discussion'
+      mergeRequest ? 'Merge request discussion' : 'Issue discussion',
+      codeScope
     ),
-    mergeRequest ? readGitLabDiffs(client, `${itemPath}/diffs`, `${itemPath}/changes`) : undefined,
   ])
+  /** A source limited to a ref shows only the diffs of merge requests into that ref. */
+  const showsChanges =
+    mergeRequest &&
+    codeScope !== null &&
+    (!codeScope?.ref || string(row.target_branch) === codeScope.ref)
+  const changes = showsChanges
+    ? await readGitLabDiffs(client, `${itemPath}/diffs`, `${itemPath}/changes`, codeScope)
+    : undefined
   return {
     ...document(row, collection),
     content: [
@@ -614,7 +688,8 @@ export async function readGitLab(
         : '',
       string(row.description),
       discussion.content,
-      changes?.content,
+      changes?.content ??
+        (mergeRequest ? 'Changes are not shown: they fall outside this source.' : ''),
     ]
       .filter(Boolean)
       .join('\n\n'),

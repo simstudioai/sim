@@ -45,19 +45,34 @@ const commitSearch = (
 })
 
 describe('GitLab commit search', () => {
-  it('lists and matches recent commits when the instance has no advanced search', async () => {
+  it('searches a project’s commits under basic search, whatever the instance’s advanced search', async () => {
     const { client, requests } = gitlab({
       '/api/v4/application/settings': () => ({ elasticsearch_search: false }),
-      '/api/v4/projects/42/repository/commits': () => [
-        commit('Fix the cache eviction race'),
-        commit('Bump version', 'aaaaaaa1'),
-      ],
+      '/api/v4/projects/42': () => PROJECT,
+      '/api/v4/projects/42/search': (query) =>
+        query?.scope === 'commits' ? [commit('Fix the cache eviction race')] : [],
     })
     const page = await searchGitLab(client, commitSearch('cache race'))
     expect(page.documents.map((document) => document.id)).toEqual([SHA])
-    expect(page.documents[0]?.kind).toBe('commits')
-    expect(page.message).toContain('advanced search')
-    expect(requests).not.toContain('/api/v4/projects/42/search')
+    expect(page.documents[0]?.url).toBe(`${PROJECT.web_url}/-/commit/${SHA}`)
+    expect(requests).not.toContain('/api/v4/application/settings')
+    expect(requests).not.toContain('/api/v4/projects/42/repository/commits')
+  })
+
+  it('lists a project’s commits for a dated search and dates them where they were committed', async () => {
+    const windows: unknown[] = []
+    const { client } = gitlab({
+      '/api/v4/projects/42/repository/commits': (query) => {
+        windows.push([query?.since, query?.until])
+        return [{ ...commit('Fix cache'), committed_date: '2026-11-20T09:00:00Z' }]
+      },
+    })
+    const page = await searchGitLab(
+      client,
+      commitSearch('cache', { filters: { startDate: '2026-11-15T00:00:00Z' } })
+    )
+    expect(windows).toEqual([['2026-11-15T00:00:00.000Z', undefined]])
+    expect(page.documents[0]?.modifiedAt).toBe('2026-11-20T09:00:00.000Z')
   })
 
   it('continues a commit listing without skipping matches beyond one result page', async () => {
@@ -75,7 +90,10 @@ describe('GitLab commit search', () => {
     const seen: string[] = []
     let cursor: string | undefined
     do {
-      const input = commitSearch('cache', { limit: 4 })
+      const input = commitSearch('cache', {
+        limit: 4,
+        filters: { startDate: '2026-01-01T00:00:00Z' },
+      })
       const page = await searchGitLab(client, {
         ...input,
         native: { provider: 'gitlab', query: 'cache', project: '42', kind: 'commits', cursor },
@@ -95,7 +113,10 @@ describe('GitLab commit search', () => {
       '/api/v4/projects/42/repository/commits': () =>
         Array.from({ length: 4 }, () => commit('Bump version')),
     })
-    const input = commitSearch('cache', { limit: 4 })
+    const input = commitSearch('cache', {
+      limit: 4,
+      filters: { startDate: '2026-01-01T00:00:00Z' },
+    })
     const page = await searchGitLab(client, {
       ...input,
       native: {
@@ -120,7 +141,7 @@ describe('GitLab commit search', () => {
         native: { provider: 'gitlab', query: 'cache', project: '..', kind: 'commits' },
       })
     ).rejects.toThrow('Invalid GitLab project reference')
-    expect(requests).toEqual(['/api/v4/application/settings'])
+    expect(requests).toEqual([])
   })
 
   it('falls back to the listing when GitLab rejects the commit search scope', async () => {
@@ -146,8 +167,9 @@ describe('GitLab commit search', () => {
         return [commit('Fix the cache eviction race')]
       },
     })
-    await searchGitLab(client, commitSearch('cache'), { ref: 'release' })
+    const page = await searchGitLab(client, commitSearch('cache'), { ref: 'release' })
     expect(branches).toEqual(['release', 'release'])
+    expect(page.documents[0]?.accessMetadata).toEqual({ ref: 'release' })
   })
 
   it('refuses commit search across a group without advanced search, so the group searches its projects', async () => {
@@ -209,6 +231,78 @@ describe('GitLab merge request reads', () => {
     },
   ]
   const base = `/api/v4/projects/42/merge_requests/9`
+
+  it('shows a merge request’s diff and diff threads only within the source’s code scope', async () => {
+    const routes = {
+      [base]: () => MR,
+      [`${base}/discussions`]: () => [
+        ...discussions,
+        {
+          id: 'd3',
+          notes: [
+            {
+              id: 4,
+              type: 'DiffNote',
+              body: 'Rotate this key',
+              author: { username: 'eve' },
+              position: { new_path: 'secrets/keys.ts', new_line: 3 },
+            },
+          ],
+        },
+      ],
+      [`${base}/diffs`]: () => [
+        { new_path: 'src/cache.ts', old_path: 'src/cache.ts', diff: '+cached' },
+        { new_path: 'secrets/keys.ts', old_path: 'secrets/keys.ts', diff: '+key' },
+        { new_path: 'src/moved.ts', old_path: 'secrets/old.ts', diff: '+moved' },
+      ],
+    }
+    const scoped = gitlab(routes)
+    const inSrc = await readGitLab(scoped.client, '9', '42', 'merge_requests', undefined, {
+      allows: (path) => path.startsWith('src/'),
+    })
+    expect(inSrc.content).toContain('+cached')
+    expect(inSrc.content).toContain('Use an LRU here')
+    for (const hidden of ['+key', '+moved', 'Rotate this key', 'secrets/'])
+      expect(inSrc.content).not.toContain(hidden)
+
+    const noCode = gitlab(routes)
+    const withoutCode = await readGitLab(
+      noCode.client,
+      '9',
+      '42',
+      'merge_requests',
+      undefined,
+      null
+    )
+    expect(withoutCode.content).not.toContain('+cached')
+    expect(withoutCode.content).not.toContain('Use an LRU here')
+    expect(noCode.requests).not.toContain(`${base}/diffs`)
+
+    const otherRef = gitlab(routes)
+    const release = await readGitLab(otherRef.client, '9', '42', 'merge_requests', undefined, {
+      allows: () => true,
+      ref: 'release',
+    })
+    expect(release.content).not.toContain('+cached')
+    expect(otherRef.requests).not.toContain(`${base}/diffs`)
+  })
+
+  it('stops reading diffs when an instance repeats a page instead of advancing', async () => {
+    const files = Array.from({ length: 50 }, (_, index) => ({
+      new_path: `src/file${index}.ts`,
+      old_path: `src/file${index}.ts`,
+      diff: `+line ${index}`,
+    }))
+    const { client, requests } = gitlab({
+      [base]: () => MR,
+      [`${base}/discussions`]: () => [],
+      [`${base}/diffs`]: () => files,
+    })
+    const document = await readGitLab(client, '9', '42', 'merge_requests')
+    expect(requests.filter((path) => path === `${base}/diffs`)).toHaveLength(2)
+    expect(document.content.split('### src/file0.ts')).toHaveLength(2)
+    expect(document.content).not.toContain('Coverage incomplete')
+  })
 
   it('returns the discussion and diff, leaving out internal and system notes', async () => {
     const { client } = gitlab({

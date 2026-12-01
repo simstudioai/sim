@@ -198,6 +198,36 @@ describe('administrator-managed live GitLab authorization', () => {
       expect.any(Object)
     )
   })
+  it('trusts a ref-scoped search for a commit’s ref and checks any other commit once', async () => {
+    const sha = '4109c2d872d5fdb1ed057400d103766aaea97f98'
+    const current = await session({ ...source.config, ref: 'main' })
+    client.json.mockResolvedValue({ id: sha })
+    expect(
+      await current.verify({ id: sha, container: '42', kind: 'commits' }, { ref: 'main' })
+    ).toBe(true)
+    expect(client.json).toHaveBeenCalledTimes(1)
+    expect(await current.verify({ id: sha.slice(0, 8), container: '42', kind: 'commits' })).toBe(
+      true
+    )
+    expect(await current.verify({ id: sha, container: '42', kind: 'commits' })).toBe(true)
+    expect(
+      client.json.mock.calls.filter(([path]) => String(path).endsWith('/merge_base'))
+    ).toHaveLength(1)
+  })
+  it('reads with no repository content from a source that does not serve code', async () => {
+    const current = await session({ ...source.config, contentTypes: 'merge_requests' })
+    client.json.mockResolvedValue({ project_id: 42, iid: 9, author: { id: 8 }, assignees: [] })
+    mocks.read.mockResolvedValue({
+      id: '9',
+      container: '42',
+      kind: 'merge_requests',
+      title: '',
+      url: '',
+      content: '',
+    })
+    await current.read({ id: '9', container: '42', kind: 'merge_requests' })
+    expect(mocks.read.mock.calls[0]?.[5]).toBeNull()
+  })
   it('leaves commits out of a source that limits code to a path, whose commits span other files', async () => {
     const current = await session({ ...source.config, pathPrefix: 'docs' })
     expect(await current.verify({ id: '4109c2d8', container: '42', kind: 'commits' })).toBe(false)
