@@ -12,6 +12,7 @@ import {
   runWorkflow,
   slack,
   t,
+  table,
   trigger,
   workflow,
 } from '@sim/workflow-sdk'
@@ -38,9 +39,9 @@ export default workflow(
       },
     })
 
-    // Agent tools: a workspace custom tool, one tool of an MCP server, an integration operation
-    // (<service>.tool.<operation>; the params given here are fixed, the model fills the rest) and
-    // another workflow.
+    // Agent tools: a workspace custom tool, one tool of an MCP server, an integration or built-in
+    // operation (<service>.tool.<operation>, also table.tool.*, knowledge.tool.*, file.tool.*; the
+    // params given here are fixed, the model fills the rest) and another workflow.
     const support = agent('Support Agent', {
       model: 'claude-sonnet-4-6',
       apiKey: env.ANTHROPIC_API_KEY,
@@ -52,6 +53,7 @@ export default workflow(
         customTool('lookup-order'),
         mcp('linear').tool('create_issue'),
         slack.tool.sendMessage({ credential: credential('ops-slack'), channel: 'support-urgent' }),
+        table.tool.queryRows({ tableId: table('orders') }),
         childWorkflow('enrich-lead').asTool(),
       ],
     })
