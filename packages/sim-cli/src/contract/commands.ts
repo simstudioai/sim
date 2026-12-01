@@ -174,6 +174,12 @@ const KNOWLEDGE_BASE_PATH_ARGUMENT = { knowledgeBaseId: 'knowledgeBaseId' } as c
  * workspace it already sends.
  */
 const TRANSFER_TOKEN_OMITTED = { 'upload-token': { omit: true } } as const
+/**
+ * A `workflowId` request field, spelled `--workflow` like every other flag naming a workflow.
+ * Commands that derived `--workflow-id` from the field name shipped that spelling, so it still
+ * works, with the rename warning.
+ */
+const WORKFLOW_FLAG = { name: 'workflow', renamedFrom: ['workflow-id'] } as const
 const WORKFLOW_RUN_SCOPE = {
   workflowId: {
     name: 'workflow',
@@ -194,12 +200,10 @@ const TARGET_FOLDER_PATH_FLAG = {
  * that the route splits on commas. They live on one constant because a flag
  * that means `--workflow` on one log command and `--workflow-ids` on the next
  * is the exact divergence `spells one concept with one flag name` exists to
- * catch, and nothing about that failure would point back here. `--workflow-id`
- * is the spelling commands deriving it from a `workflowId` field take
- * (`workflows source catalog`), so callers who learned it there type it here.
+ * catch, and nothing about that failure would point back here.
  */
 const LOG_LIST_FILTER_FLAGS = {
-  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids', 'workflow-id'] },
+  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids'] },
   folderPaths: FOLDER_PATHS_FLAG,
   triggers: { name: 'trigger', list: true },
 } as const
@@ -552,6 +556,9 @@ export const CLI_CONTRACT: CliContract = {
       { header: 'remaining columns', path: 'columns', format: 'count' },
     ],
   },
+  updateWorkflowGroup: {
+    flags: { workflowId: WORKFLOW_FLAG },
+  },
   // Fields whose type misdescribes their meaning
   // `z.string()` that the route splits on commas. No generator can infer this.
   listLogs: {
@@ -633,9 +640,8 @@ export const CLI_CONTRACT: CliContract = {
     command: 'meta status',
     describe: 'Show API availability and the calling credential’s type and expiry',
   },
-  // `--workflow` is how the other workflow filters (`logs list`, `workflows runs`) are spelled.
   listChatDeployments: {
-    flags: { workflowId: { hiddenAliases: ['workflow'] } },
+    flags: { workflowId: WORKFLOW_FLAG },
   },
   getWorkflowChatDeployment: {
     command: 'workflows chat status',
@@ -674,6 +680,7 @@ export const CLI_CONTRACT: CliContract = {
   },
   deployWorkflowMcpTool: {
     flags: {
+      workflowId: WORKFLOW_FLAG,
       parameterDescriptions: { json: true, describe: MCP_PARAMETER_DESCRIPTIONS_HELP },
     },
   },
@@ -743,9 +750,9 @@ export const CLI_CONTRACT: CliContract = {
     flags: {
       'if-none-match': { omit: true },
       workflowId: {
+        ...WORKFLOW_FLAG,
         describe:
           'Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`',
-        hiddenAliases: ['workflow'],
       },
     },
   },

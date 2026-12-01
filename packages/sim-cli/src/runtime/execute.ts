@@ -14,7 +14,7 @@ import { assertCursorAdvances, pageProgress, SimApiError, type V2Page } from '..
 import { safeOneLine } from '../output/render'
 import { connect } from './called-operations'
 import { camel } from './derive'
-import { DEFAULT_PAGE_SIZE, defaultListLimit } from './options'
+import { DEFAULT_PAGE_SIZE, defaultListLimit, OTHER_SPELLING_SOURCE } from './options'
 import { renameWarningOptions, warnRenamedFlag } from './renamed'
 import {
   type BuiltRequest,
@@ -396,7 +396,7 @@ function assertSelectorIsUsable(operation: V2OperationName, flags: Record<string
 
 /**
  * Moves a value supplied under a flag's former name or hidden alias onto its
- * documented one.
+ * documented one, and warns about a former name.
  *
  * Done here rather than in `buildRequest` because this is where the parsed
  * flags are assembled and still keyed by what the caller typed; by the time the
@@ -414,17 +414,22 @@ function foldOtherSpellings(
 ): void {
   for (const [field, flag] of Object.entries(commandSpec.flags ?? {})) {
     const current = flagNameFor(operation, field)
+    // A value flag's other spelling was copied onto it as it was parsed (`copyOntoCurrentSpelling`),
+    // and an action may since have rewritten the copy (a workflow name resolved to its id).
+    const copied = host.getOptionValueSource(camel(current)) === OTHER_SPELLING_SOURCE
+    let taken = flags[camel(current)] !== undefined && !copied
     for (const { name, renamed } of otherSpellings(flag)) {
       const supplied = flags[camel(name)]
       if (supplied === undefined) continue
-      if (flags[camel(current)] !== undefined) {
+      if (taken) {
         throw new SimApiError(
           `--${name} is ${renamed ? 'the former name' : 'another spelling'} of --${current}; pass one, not both`,
           0
         )
       }
       if (renamed) warnRenamedFlag(host, name, current)
-      flags[camel(current)] = supplied
+      if (!copied) flags[camel(current)] = supplied
+      taken = true
     }
   }
 }

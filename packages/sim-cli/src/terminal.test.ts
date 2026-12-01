@@ -330,7 +330,7 @@ describe('the workflow source reads', () => {
 
   it('reads the catalog for a workflow named by its exact name', async () => {
     const workflowId = '00000000-0000-4000-8000-00000000000c'
-    await runAgainst(['workflows', 'source', 'catalog', '--workflow-id', 'Triage'], (url) =>
+    await runAgainst(['workflows', 'source', 'catalog', '--workflow', 'Triage'], (url) =>
       url.includes('/source/catalog')
         ? notFound()
         : new Response(
@@ -351,7 +351,7 @@ describe('the workflow source reads', () => {
 
   it('names the -w flag a not-found answer can retry with, untouched by the wire-name rewording', async () => {
     const { stderr } = await runAgainst(
-      ['workflows', 'source', 'catalog', '--workflow-id', '00000000-0000-4000-8000-00000000000a'],
+      ['workflows', 'source', 'catalog', '--workflow', '00000000-0000-4000-8000-00000000000a'],
       notFound(),
       { workspace: '', profileWorkspace: 'ws_profile' }
     )

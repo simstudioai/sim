@@ -50,7 +50,7 @@ async function actInDirectory(command: Command): Promise<string> {
  * Teaches the generated `workflows source resources` and `catalog` leaves the `--dir <dir>` every
  * other `workflows source` command takes: each reads the workspace the directory names, and
  * `catalog` also the block types placed in the workflow the directory holds. `catalog
- * --workflow-id` takes a workflow's exact name as well as its id, as `get` does. Commander offers
+ * --workflow` takes a workflow's exact name as well as its id, as `get` does. Commander offers
  * no way to read the action a leaf holds, so it is captured and delegated to, as `get` does.
  */
 export function attachWorkflowSourceReads(source: Command): void {
@@ -64,18 +64,17 @@ export function attachWorkflowSourceReads(source: Command): void {
   const connectCatalog = callsOperations(catalog, ['getSourceCatalog', 'listWorkflows'])
   catalog.action(async (_options: unknown, command: Command): Promise<void> => {
     const dir = await actInDirectory(command)
-    // `--workflow` is a hidden spelling of `--workflow-id`; both together are refused downstream.
-    const typed =
-      command.getOptionValue('workflowId') === undefined &&
-      command.getOptionValue('workflow') !== undefined
-        ? 'workflow'
-        : 'workflowId'
-    const workflow: unknown = command.getOptionValue(typed)
+    const workflow: unknown = command.getOptionValue('workflow')
     if (typeof workflow === 'string') {
-      command.setOptionValue(typed, await resolveWorkflow(connectCatalog().client, workflow))
+      // Keeps the source, so `--workflow-id` still warns that it was renamed.
+      command.setOptionValueWithSource(
+        'workflow',
+        await resolveWorkflow(connectCatalog().client, workflow),
+        command.getOptionValueSource('workflow')
+      )
     } else {
       const held = await heldWorkflowId(dir)
-      if (held !== null) command.setOptionValue('workflowId', held)
+      if (held !== null) command.setOptionValue('workflow', held)
     }
     await readCatalog(command.processedArgs)
   })

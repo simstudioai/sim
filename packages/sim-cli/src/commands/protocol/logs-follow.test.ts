@@ -211,12 +211,4 @@ describe('sim logs follow', () => {
 
     expect(process.listenerCount('SIGINT')).toBe(before)
   })
-
-  it('filters by --workflow-id, the spelling workflows source catalog takes, as by --workflow', async () => {
-    respondWith([page([])])
-
-    await follow('--workflow', 'wf_1', '--workflow-id', 'wf_2', '-n', '0')
-
-    expect(mockRequest.mock.calls[0][1]).toMatchObject({ query: { workflowIds: 'wf_1,wf_2' } })
-  })
 })

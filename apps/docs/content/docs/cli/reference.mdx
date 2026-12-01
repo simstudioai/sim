@@ -487,7 +487,7 @@ sim chat-deployments list [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--workflow-id <value>` | No | Restrict to deployments of one workflow. |
+| `--workflow <value>` | No | Restrict to deployments of one workflow. |
 | `--is-active` | No | Restrict to active or inactive deployments. |
 | `--no-is-active` | No | Send --is-active as false. |
 | `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `identifier`, `createdAt`, `updatedAt`. |
@@ -6072,7 +6072,7 @@ sim tables groups update <tableId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--group-id <value>` | Yes | Workflow group to update. |
-| `--workflow-id <value>` | No | Replacement backing workflow identifier. |
+| `--workflow <value>` | No | Replacement backing workflow identifier. |
 | `--name <value>` | No | Replacement workflow-group display name. |
 | `--dependencies <json\|@file>` | No | Replacement input dependencies. (JSON, or @path / @- to read a file or stdin). |
 | `--outputs <json\|@file>` | No | Replacement producer outputs. (JSON, or @path / @- to read a file or stdin). |
@@ -7555,7 +7555,7 @@ sim workflow-mcp-servers tools create <serverId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--workflow-id <value>` | Yes | Workflow to expose as an MCP tool. It must already be deployed. |
+| `--workflow <value>` | Yes | Workflow to expose as an MCP tool. It must already be deployed. |
 | `--tool-name <value>` | No | Name MCP clients call. Normalized to the MCP tool-name grammar, and derived from the workflow name when omitted. |
 | `--tool-description <value>` | No | Description shown to MCP clients. Derived from the workflow name when omitted. |
 | `--parameter-descriptions <json\|@file>` | No | Per-field description overrides applied to the schema generated from the deployed workflow inputs, as [&#123;"name":"email","description":"Customer email address"&#125;]. A name matching no input field is ignored (JSON, or @path / @- to read a file or stdin). |
@@ -8596,7 +8596,7 @@ sim workflows source catalog [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--workflow-id <value>` | No | Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`. |
+| `--workflow <value>` | No | Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`. |
 | `--dir <dir>` | No | Source directory whose workspace and workflow to read. Defaults to `.`. |
 | `--json` | No | Print machine-readable JSON (same as --output json). |
 
