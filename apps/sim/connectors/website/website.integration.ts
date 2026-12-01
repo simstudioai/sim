@@ -80,6 +80,27 @@ const siteServer = createServer((request, response) => {
     homeForbiddenOnce = false
     return send(403, 'text/plain', 'forbidden')
   }
+  if (path === '/old-new') {
+    response.writeHead(301, { Location: '/new-old' }).end()
+    return
+  }
+  if (path === '/new-old')
+    return send(
+      200,
+      'text/html',
+      page('New', '<p>New home of the page</p>', `<link rel="canonical" href="${site}/old-new">`)
+    )
+  if (path === '/q-page')
+    return send(200, 'text/html', page('Q', '<p>Q</p><a href="/canon2">C</a>'))
+  if (path === '/print2')
+    return send(
+      200,
+      'text/html',
+      page('Print2', '<p>Print</p>', `<link rel="canonical" href="${site}/canon2">`)
+    )
+  if (path === '/canon2')
+    return send(200, 'text/html', page('Canon2', '<p>Canon</p><a href="/deep-leaf">Leaf</a>'))
+  if (path === '/deep-leaf') return send(200, 'text/html', page('Leaf', '<p>Leaf</p>'))
   if (/^\/link-[abc]$/.test(path))
     return send(
       200,
@@ -967,6 +988,27 @@ describe('website connector over real HTTP', () => {
     extraLinks = '<a href="/link-b">B</a><a href="/link-a">A</a>'
     const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
     expect(urls.filter((url) => /link-/.test(url))).toEqual([`${site}/link-c`])
+  })
+
+  it('lists a page whose canonical URL redirects back to it', async () => {
+    bareHome = true
+    extraLinks = '<a href="/old-new">Old</a><a href="/new-old">New</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1' })
+    expect(urls.filter((url) => /old|new/.test(url))).toEqual([`${site}/new-old`])
+  })
+
+  it('reads a canonical page already queued deeper at the depth of the page naming it', async () => {
+    bareHome = true
+    extraLinks = '<a href="/q-page">Q</a><a href="/print2">Print</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '2' })
+    expect(urls).toContain(`${site}/deep-leaf`)
+  })
+
+  it('lists a page under its own URL when the cap leaves no room for its canonical page', async () => {
+    bareHome = true
+    extraLinks = '<a href="/print-only">Print</a>'
+    const urls = await listAll({ ...config(), discovery: 'links', maxDepth: '1', maxPages: '2' })
+    expect(urls).toEqual([`${site}/`, `${site}/print-only`])
   })
 
   it('asks again whether the site redirects away after that check failed', async () => {

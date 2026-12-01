@@ -123,6 +123,7 @@ export async function crawlSitePages<T>(
   const handedOff = new Map(Object.entries(resume?.handedOff ?? {}))
   let admitted = resume?.admitted ?? 1
   const listed: CrawlSlice<T>['listed'] = []
+  const listedHere = new Set<string>()
   /** Admits a page the crawl has not met while `maxPages` allows; a full crawl is truncated. */
   const admit = (found: WebsitePage): 'admitted' | 'seen' | 'full' => {
     const identity = identityHash(found.url)
@@ -197,33 +198,38 @@ export async function crawlSitePages<T>(
         const inScope = depth > 0 || listedStart
         if (inScope && result.value.withdrawn) withdrawn.push(value)
         const { canonical } = result.value
+        const requested = identityHash(page.url)
+        const self = listedAs ? identityHash(listedAs.url) : requested
+        // A redirect makes the requested URL another name for the page it served.
+        if (self !== requested) handedOff.set(requested, self)
         let handOff = false
         if (canonical && inScope) {
-          const self = identityHash(page.url)
+          const canonicalId = identityHash(canonical.url)
           const admission = admit(canonical)
           if (admission === 'admitted') {
             level.push(canonical)
             handOff = true
           } else if (admission === 'seen') {
+            // A canonical page queued for the next depth is read at this one, as if linked here.
+            const queued = next.findIndex((found) => identityHash(found.url) === canonicalId)
+            if (queued !== -1) level.push(...next.splice(queued, 1))
             // Follow the chain of hand-offs from the canonical page; one leading back here is a cycle.
             const visited = new Set([self])
-            let target = identityHash(canonical.url)
-            for (let next = handedOff.get(target); next && !visited.has(target); ) {
+            let target = canonicalId
+            for (let after = handedOff.get(target); after && !visited.has(target); ) {
               visited.add(target)
-              target = next
-              next = handedOff.get(target)
+              target = after
+              after = handedOff.get(target)
             }
             handOff = target !== self
           }
-          if (handOff) handedOff.set(self, identityHash(canonical.url))
+          if (handOff) handedOff.set(self, canonicalId)
         }
-        if (listedAs && inScope && !handOff) {
-          // A page served from a URL the crawl has already met is that page.
-          const identity = identityHash(listedAs.url)
-          if (identity === identityHash(page.url) || !seen.has(identity)) {
-            seen.add(identity)
-            listed.push({ page: listedAs, value })
-          }
+        // A page another read of this slice already listed is that page.
+        if (listedAs && inScope && !handOff && !listedHere.has(self)) {
+          seen.add(self)
+          listedHere.add(self)
+          listed.push({ page: listedAs, value })
         }
         if (depth >= limits.maxDepth) continue
         let queued = 0
