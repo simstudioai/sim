@@ -34,13 +34,19 @@ const GEOMETRY_OPERATIONS: ReadonlySet<string> = new Set([
  * Remote edits arrive as store writes, not operations: a `workflow-updated` reloads the workflow
  * store, and a collaborator's field edit writes only the subblock store, so each store is watched.
  * It keeps running while the tab is hidden: invalidating a disabled query only marks it stale, so
- * the next open refetches.
+ * the next open refetches. A copy cached before it started (a "Download as code" read, or a read
+ * of this workflow before switching away) may predate an edit it never saw, so it is revalidated.
  */
 function useRefreshWhenDraftSettles(workflowId: string | null) {
   const queryClient = useQueryClient()
 
   useEffect(() => {
     if (!workflowId) return
+    const queryKey = workflowSourceKeys.detail(workflowId)
+    const cached = queryClient.getQueryState(queryKey)
+    if (cached?.data !== undefined && cached.fetchStatus === 'idle') {
+      queryClient.invalidateQueries({ queryKey })
+    }
     let timer: ReturnType<typeof setTimeout> | undefined
     const isPrintable = (operation: QueuedOperation) =>
       operation.workflowId === workflowId && !GEOMETRY_OPERATIONS.has(operation.operation.operation)
