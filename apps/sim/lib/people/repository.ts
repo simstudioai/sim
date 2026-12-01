@@ -317,6 +317,19 @@ export function foldDirectoryName(name: string): string {
   return name.trim().toLowerCase()
 }
 
+/** Each key held by exactly one person, mapped to that person. */
+function onlyHolders(
+  entries: [string, DirectoryIdentity & { foldedEmail: string; foldedName: string }][]
+): Map<string, DirectoryIdentity> {
+  const holders = new Map<string, DirectoryIdentity | null>()
+  for (const [key, { foldedEmail: _email, foldedName: _name, ...person }] of entries)
+    holders.set(
+      key,
+      !holders.has(key) || holders.get(key)?.memberId === person.memberId ? person : null
+    )
+  return new Map([...holders].flatMap(([key, person]) => (person ? [[key, person] as const] : [])))
+}
+
 /**
  * The directory people behind contributor identities: by folded email, by a folded name only one
  * person holds, and the email behind each Slack user ID. Each list is matched in one query.
@@ -370,17 +383,9 @@ export async function resolveDirectoryIdentities(
           )}
         `)
       : []
-  const byEmail = new Map<string, DirectoryIdentity>()
-  const byName = new Map<string, DirectoryIdentity>()
-  const sharedNames = new Set<string>()
-  for (const { foldedEmail: email, foldedName, ...person } of rows) {
-    byEmail.set(email, person)
-    if (sharedNames.has(foldedName)) continue
-    if (byName.has(foldedName)) {
-      byName.delete(foldedName)
-      sharedNames.add(foldedName)
-    } else byName.set(foldedName, person)
-  }
+  // An email or name two people share names neither of them.
+  const byEmail = onlyHolders(rows.map((row) => [row.foldedEmail, row]))
+  const byName = onlyHolders(rows.map((row) => [row.foldedName, row]))
   return { byEmail, byName, slackEmails }
 }
 

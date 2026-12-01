@@ -128,7 +128,9 @@ function document(row: Record<string, unknown>, kind: string): NativeDocument {
     author: string(object(row.author).name),
     contributors: [
       ...gitlabPerson('author', row.author),
-      ...array(row.assignees).flatMap((person) => gitlabPerson('assignee', person)),
+      ...(Array.isArray(row.assignees)
+        ? array(row.assignees).flatMap((person) => gitlabPerson('assignee', person))
+        : gitlabPerson('assignee', row.assignee)),
       ...array(row.reviewers).flatMap((person) => gitlabPerson('reviewer', person)),
     ],
   }

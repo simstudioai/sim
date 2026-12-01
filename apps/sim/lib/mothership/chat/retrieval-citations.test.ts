@@ -112,4 +112,13 @@ describe('persisted retrieval citations', () => {
     expect(cited(output)).toEqual(expected)
     expect(cited(compactRetrievalCitations('search_experts', output))).toEqual(expected)
   })
+
+  it('keeps the partial-coverage marker of an expert search', () => {
+    expect(
+      compactRetrievalCitations('search_experts', {
+        success: true,
+        data: { experts: [], retrieval: 'partial' },
+      })
+    ).toEqual({ success: true, data: { results: [], retrieval: { status: 'partial' } } })
+  })
 })
