@@ -468,7 +468,7 @@ async function githubActivityStream(
   query: string,
   field: 'created' | 'updated' | 'author-date',
   action: NativeActivityEvent['action']
-): Promise<NativeActivityStream> {
+): Promise<NativeActivityStream & { incomplete: boolean }> {
   const data = object(
     await client.json(`/search/${kind}`, {
       query: {
@@ -500,6 +500,8 @@ async function githubActivityStream(
     }),
     more: Number(data.total_count) > rows.length,
     scannedTo: oldestInstant(rows.map(sortedAt)),
+    /** GitHub timed out part of the search, so items may be missing. */
+    incomplete: data.incomplete_results === true,
   }
 }
 
@@ -519,7 +521,12 @@ export async function githubActivity(
     githubActivityStream(client, input, 'commits', `author:${login}`, 'author-date', 'committed'),
     githubActivityStream(client, input, 'issues', `involves:${login}`, 'updated', 'involved'),
   ])
-  return { streams }
+  return {
+    streams: streams.map(({ incomplete: _, ...stream }) => stream),
+    ...(streams.some(({ incomplete }) => incomplete)
+      ? { partial: true, message: 'GitHub could not complete part of this search in time.' }
+      : {}),
+  }
 }
 
 export async function readGitHub(

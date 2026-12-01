@@ -290,10 +290,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
           ),
         ]
       : []
-    /**
-     * Connected sources the listing does not cover, named once: one status each would repeat
-     * the same sentence for every such source on every page.
-     */
+    /** Named once, not as a status each, since every one would repeat the same sentence. */
     const unsupportedSources = approvals
       ? [
           ...new Set([

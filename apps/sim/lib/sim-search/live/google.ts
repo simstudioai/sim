@@ -28,7 +28,7 @@ import {
 } from '@/lib/sim-search/live/types'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me)'
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 export const escapeDriveLiteral = (value: string) =>
@@ -108,8 +108,7 @@ export async function searchDrive(
 
 /** Drive files one activity page reads at most, in pages of a hundred. */
 const DRIVE_ACTIVITY_PAGES = 3
-const DRIVE_ACTIVITY_FIELDS =
-  'nextPageToken,files(id,name,mimeType,webViewLink,description,modifiedTime,createdTime,modifiedByMeTime,owners(displayName,emailAddress,me))'
+const DRIVE_ACTIVITY_FIELDS = `nextPageToken,files(${DRIVE_FIELDS},createdTime,modifiedByMeTime)`
 
 /**
  * Files the member edited in the window, at their own latest edit. Drive orders files by the
@@ -134,7 +133,8 @@ export async function driveActivity(
           orderBy: 'modifiedByMeTime desc',
           fields: DRIVE_ACTIVITY_FIELDS,
           pageSize: '100',
-          spaces: 'drive',
+          /** Edits in shared drives count too, so every drive the member can reach is listed. */
+          corpora: 'allDrives',
           supportsAllDrives: 'true',
           includeItemsFromAllDrives: 'true',
           ...(pageToken ? { pageToken } : {}),
@@ -145,13 +145,9 @@ export async function driveActivity(
     const rows = array(data.files)
     files.push(...rows)
     pageToken = string(data.nextPageToken) || undefined
-    /** Files the member never edited sort last, so the first older or unedited file ends the read. */
+    /** The listing runs newest edit first, so the first edit before the window ends the read. */
     reachedStart =
-      !pageToken ||
-      rows.some((row) => {
-        const edited = Date.parse(string(row.modifiedByMeTime))
-        return !Number.isFinite(edited) || edited < start
-      })
+      !pageToken || rows.some((row) => Date.parse(string(row.modifiedByMeTime)) < start)
   }
   const events = files.flatMap((row): NativeActivityEvent[] => {
     const edited = Date.parse(string(row.modifiedByMeTime))
@@ -174,7 +170,7 @@ export async function driveActivity(
   return {
     streams: [
       {
-        events: events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at)),
+        events,
         more: false,
       },
     ],

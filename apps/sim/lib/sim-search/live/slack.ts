@@ -318,18 +318,12 @@ export async function slackActivity(
         events: messages.flatMap((document): NativeActivityEvent[] => {
           if (!document.modifiedAt) return []
           const people = document.container ? counterparts.get(document.container) : undefined
-          const named = people?.length
-            ? {
-                title: `${document.container?.startsWith('D') ? 'DM' : 'Group DM'} · ${people.join(', ')}`,
-              }
-            : {}
+          const title = people?.length
+            ? `${document.container?.startsWith('D') ? 'DM' : 'Group DM'} · ${people.join(', ')}`
+            : undefined
           return [
             {
-              document: {
-                ...document,
-                ...named,
-                ...(named.title ? { containerName: named.title } : {}),
-              },
+              document: title ? { ...document, title, containerName: title } : document,
               at: document.modifiedAt,
               action: document.threadId && document.threadId !== document.id ? 'replied' : 'sent',
               collaborators: people ?? [],
@@ -396,15 +390,7 @@ async function slackCounterparts(
   const names = new Map<string, string>()
   await Promise.all(
     people.map(async (user) => {
-      const data = object(
-        await client.json('/api/users.info', { query: { user }, memo: true }).catch(ignoreRefusal)
-      )
-      const profile = object(object(data.user).profile)
-      const name =
-        data.ok === true &&
-        (string(profile.real_name) ||
-          string(profile.display_name) ||
-          string(object(data.user).real_name))
+      const name = await slackUserName(client, user)
       if (name) names.set(user, name)
     })
   )
@@ -783,6 +769,29 @@ export async function readSlack(
  * so names come from an embedded profile when present, else users.info (users:read). A name
  * that cannot be looked up keeps the generic label rather than failing the read.
  */
+/**
+ * A Slack member's display name, or undefined when Slack refuses the lookup. Each member is read
+ * once per client.
+ */
+async function slackUserName(client: NativeClient, user: string): Promise<string | undefined> {
+  const data = object(
+    await client
+      .json('/api/users.info', { query: { user }, memo: true })
+      .catch((error: unknown) => {
+        if (error instanceof NativeSearchError) return undefined
+        throw error
+      })
+  )
+  if (data.ok !== true) return undefined
+  const profile = object(object(data.user).profile)
+  return (
+    string(profile.display_name) ||
+    string(profile.real_name) ||
+    string(object(data.user).real_name) ||
+    undefined
+  )
+}
+
 async function slackAuthorNames(
   client: NativeClient,
   messages: Record<string, unknown>[]
@@ -798,18 +807,7 @@ async function slackAuthorNames(
   ].filter((user) => !names.has(user))
   await Promise.all(
     unresolved.slice(0, MAX_AUTHOR_LOOKUPS).map(async (user) => {
-      const data = object(
-        await client.json('/api/users.info', { query: { user } }).catch((error: unknown) => {
-          if (error instanceof NativeSearchError) return undefined
-          throw error
-        })
-      )
-      const profile = object(object(data.user).profile)
-      const name =
-        data.ok === true &&
-        (string(profile.display_name) ||
-          string(profile.real_name) ||
-          string(object(data.user).real_name))
+      const name = await slackUserName(client, user)
       if (name) names.set(user, name)
     })
   )
