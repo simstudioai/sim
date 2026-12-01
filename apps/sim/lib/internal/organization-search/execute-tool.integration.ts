@@ -6,7 +6,15 @@
  */
 import type { ExecutorOrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { member, organization, user, workflow, workspace } from '@sim/db/schema'
+import {
+  copilotChats,
+  copilotMessages,
+  member,
+  organization,
+  user,
+  workflow,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { inArray } from 'drizzle-orm'
@@ -40,10 +48,11 @@ const users = [memberUserId, colleagueUserId, outsiderUserId]
 
 function call(
   context: Partial<InternalToolOperationContext> & { workflowId: string },
-  input: unknown
+  input: unknown,
+  toolId = 'organization_search_people'
 ) {
   return executeOrganizationSearchTool({
-    toolId: 'organization_search_people',
+    toolId,
     input,
     headers: new Headers(),
     context,
@@ -154,6 +163,34 @@ describe('Organization Search tools in a workflow run', () => {
       name: colleagueName,
       email: `${colleagueUserId}@organization-search.test`,
     })
+  })
+
+  it("lists the run's person's own chat history, never a colleague's", async () => {
+    for (const [userId, question] of [
+      [memberUserId, 'my question'],
+      [colleagueUserId, 'colleague question'],
+    ] as const) {
+      const chatId = generateId()
+      await db
+        .insert(copilotChats)
+        .values({ id: chatId, userId, organizationId, type: 'mothership' })
+      await db.insert(copilotMessages).values({
+        chatId,
+        messageId: generateId(),
+        role: 'user',
+        content: { content: question },
+        createdAt: new Date('2026-11-02T10:00:00Z'),
+      })
+    }
+
+    const response = await call(
+      runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-08T00:00:00Z' },
+      'organization_list_my_chat_history'
+    )
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.questions.map((q: { question: string }) => q.question)).toEqual(['my question'])
   })
 
   it('refuses a run in an organization without Search', async () => {

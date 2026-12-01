@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { isPlainRecord } from '@sim/utils/object'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
+import { listOrganizationChatHistory } from '@/lib/internal/organization-search/list-my-chat-history'
 import { readOrganizationDocument } from '@/lib/internal/organization-search/read-document'
 import { searchOrganization } from '@/lib/internal/organization-search/search'
 import { searchOrganizationPeople } from '@/lib/internal/organization-search/search-people'
@@ -25,6 +26,7 @@ const HANDLERS: Record<OrganizationSearchToolId, OrganizationSearchToolHandler> 
   organization_search: searchOrganization,
   organization_read_document: readOrganizationDocument,
   organization_search_people: searchOrganizationPeople,
+  organization_list_my_chat_history: listOrganizationChatHistory,
 }
 
 function failureResponse(toolId: string, error: unknown): Response {
