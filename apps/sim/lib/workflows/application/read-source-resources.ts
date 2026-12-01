@@ -31,7 +31,11 @@ import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/ca
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { isColumnType } from '@/lib/table/column-types'
 import { workflowOperations } from '@/lib/workflows/application/operations'
-import { loadEnvNames, loadVisibleCredentials } from '@/lib/workflows/code/resources'
+import {
+  loadEnvNames,
+  loadVisibleCredentials,
+  loadWorkspaceFilePaths,
+} from '@/lib/workflows/code/resources'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { INPUT_DEFINITION_TRIGGER_TYPES } from '@/lib/workflows/triggers/input-definition-triggers'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
@@ -162,9 +166,9 @@ async function loadWorkflowInputs(
  * Which manifest sections the caller may see, by the gates the editor's own pickers apply: env
  * names follow the env-var autocomplete (the workspace environment read, `secrets.manage`, and
  * like `secrets.list` never a workspace API key), credentials follow the credential selector
- * (`integrations.manage`), and skills, custom tools, MCP servers, tables and knowledge bases
- * follow their own lists (`skills.use`, `custom_tools.use`, `mcp_tools.use`, `tables.use`,
- * `knowledge.use`). A withheld section is listed empty rather than refusing the whole manifest,
+ * (`integrations.manage`), and skills, custom tools, MCP servers, tables, knowledge bases and
+ * files follow their own lists (`skills.use`, `custom_tools.use`, `mcp_tools.use`, `tables.use`,
+ * `knowledge.use`, `files.use`). A withheld section is listed empty rather than refusing the whole manifest,
  * so a member restricted from one still gets the workflows and the rest.
  */
 async function visibleSections(principal: Principal, context: WorkspaceAuthorizationContext) {
@@ -185,6 +189,7 @@ async function visibleSections(principal: Principal, context: WorkspaceAuthoriza
   // permission-group-enforced: mcp_tools.use — omits the MCP servers section, as the MCP server list refuses
   // permission-group-enforced: tables.use — omits the tables section, as the table list refuses
   // permission-group-enforced: knowledge.use — omits the knowledge bases section, as the knowledge base list refuses
+  // permission-group-enforced: files.use — omits the files section, as the file list refuses
   const [
     secretsWithheld,
     integrationsWithheld,
@@ -193,6 +198,7 @@ async function visibleSections(principal: Principal, context: WorkspaceAuthoriza
     mcpWithheld,
     tablesWithheld,
     knowledgeWithheld,
+    filesWithheld,
   ] = await Promise.all([
     withheld('secrets.manage'),
     withheld('integrations.manage'),
@@ -201,6 +207,7 @@ async function visibleSections(principal: Principal, context: WorkspaceAuthoriza
     withheld('mcp_tools.use'),
     withheld('tables.use'),
     withheld('knowledge.use'),
+    withheld('files.use'),
   ])
   return {
     tables: !tablesWithheld,
@@ -210,6 +217,7 @@ async function visibleSections(principal: Principal, context: WorkspaceAuthoriza
     skills: !skillsWithheld,
     customTools: !customToolsWithheld,
     mcpServers: !mcpWithheld,
+    files: !filesWithheld,
   }
 }
 
@@ -223,8 +231,8 @@ function capped<T>(rows: T[]): { rows: T[]; truncated: boolean } {
  * The workspace resources a workflow file can name, by the keys source uses for them: tables
  * with their columns, knowledge bases, saved credentials with their provider, workflows with
  * the inputs their start block declares, workspace skills and custom tools, MCP servers with the
- * tool names they list (best effort, see `loadMcpToolNames`), and env variable names (never
- * values). Credentials are the ones the caller's credential listing shows, and every section is
+ * tool names they list (best effort, see `loadMcpToolNames`), workspace files by path, and env
+ * variable names (never values). Credentials are the ones the caller's credential listing shows, and every section is
  * omitted where the editor's own pickers or the resource's own list would withhold it (see
  * `visibleSections`). The CLI writes it as
  * `workspace.d.ts`, so `table('tickets')`, `skill('triage')` and `env.X` type-check.
@@ -256,6 +264,7 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
       skillRows,
       customToolRows,
       mcpServerRows,
+      filePaths,
       env,
     ] = await Promise.all([
       visible.tables
@@ -316,6 +325,7 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
             .orderBy(asc(mcpServers.createdAt), asc(mcpServers.id))
             .limit(PAGE)
         : [],
+      visible.files ? loadWorkspaceFilePaths(workspaceId, PAGE) : [],
       visible.env ? loadEnvNames(workspaceId, userId, access) : [],
     ])
 
@@ -326,6 +336,7 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
     const skills = capped(skillRows)
     const tools = capped(customToolRows)
     const servers = capped(mcpServerRows)
+    const files = capped(filePaths)
 
     const refs: ResourceIdRef[] = [
       ...tables.rows.map((row) => ({ kind: 'table' as const, id: row.id })),
@@ -375,8 +386,9 @@ export const readSourceResources = defineAuthorizedWorkspaceUseCase({
         const names = mcpTools.get(server.id)
         return names ? { ...server, tools: names } : server
       }),
+      files: files.rows,
       env,
-      truncated: [tables, kbs, credentials, workflows, skills, tools, servers].some(
+      truncated: [tables, kbs, credentials, workflows, skills, tools, servers, files].some(
         (section) => section.truncated
       ),
     }

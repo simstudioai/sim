@@ -24,6 +24,7 @@ import {
   userTableDefinitions,
   workspace,
   workspaceEnvironment,
+  workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import {
@@ -204,6 +205,16 @@ describe('source resources manifest', () => {
         createdBy: tokenOwnerId,
       },
     ])
+    await db.insert(workspaceFiles).values({
+      id: generateId(),
+      key: `workspace/${workspaceId}/plan.md`,
+      userId: adminId,
+      workspaceId,
+      context: 'workspace',
+      originalName: 'plan.md',
+      contentType: 'text/markdown',
+      sizeBytes: 7,
+    })
     await db.insert(workspaceEnvironment).values({
       id: generateId(),
       workspaceId,
@@ -491,6 +502,21 @@ describe('source resources manifest', () => {
         input: { workspaceId },
       })
       expect(manifest.knowledgeBases).toEqual([])
+      expect(manifest.tables.map((table) => table.name)).toEqual(['leads'])
+    })
+
+    it('lists workspace files by path, and omits them when the caller’s group hides the Files tab', async () => {
+      const visible = await readSourceResources.execute({
+        principal: session(readerId),
+        input: { workspaceId },
+      })
+      expect(visible.files).toEqual(['plan.md'])
+      await withholdInGroup({ hideFilesTab: true })
+      const manifest = await readSourceResources.execute({
+        principal: session(readerId),
+        input: { workspaceId },
+      })
+      expect(manifest.files).toEqual([])
       expect(manifest.tables.map((table) => table.name)).toEqual(['leads'])
     })
 

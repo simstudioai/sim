@@ -264,6 +264,7 @@ function workspaceManifestFrom({
   skills,
   customTools,
   mcpServers,
+  files,
   env,
 }: GetSourceResourcesResponse['data']): WorkspaceManifest {
   return {
@@ -288,6 +289,7 @@ function workspaceManifestFrom({
     mcpServers: Object.fromEntries(
       mcpServers.map((server) => [server.key, server.tools ? { tools: server.tools } : {}])
     ),
+    files,
     env,
   }
 }
@@ -304,6 +306,7 @@ export type LocalDeclarations = Pick<
   | 'customTools'
   | 'mcpServerDeclarations'
   | 'workflows'
+  | 'files'
 >
 
 /** `workspace.d.ts`, and the stored manifest it was generated from (`null` when none was read). */
@@ -315,7 +318,7 @@ export interface WorkspaceTypes {
 /**
  * `workspace.d.ts` for the `stored` resources with what a workspace directory declares typed too:
  * its tables, secrets and credentials from their declarations, and its knowledge base, skill,
- * custom tool and workflow keys beside the stored ones. A workflow the directory declares only by
+ * custom tool, file and workflow keys beside the stored ones. A workflow the directory declares only by
  * its key (no `inputs`) keeps its stored inputs, so a parent's `inputMapping` stays checked; a
  * declared `inputs` wins. `null` without either.
  */
@@ -330,7 +333,7 @@ function workspaceTypesFrom(
     )
     return declared ? { text: generateWorkspaceTypes(local).text, stored: null } : null
   }
-  const both = (key: 'knowledgeBases' | 'skills' | 'customTools') => [
+  const both = (key: 'knowledgeBases' | 'skills' | 'customTools' | 'files') => [
     ...(stored[key] ?? []),
     ...(local[key] ?? []),
   ]
@@ -346,6 +349,7 @@ function workspaceTypesFrom(
     knowledgeBases: both('knowledgeBases'),
     skills: both('skills'),
     customTools: both('customTools'),
+    files: both('files'),
     workflows: Object.fromEntries([
       ...Object.entries(stored.workflows ?? {}),
       ...Object.entries(local.workflows ?? {}).filter(

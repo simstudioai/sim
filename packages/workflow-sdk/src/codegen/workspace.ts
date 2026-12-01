@@ -1,8 +1,8 @@
 /**
  * `generateWorkspaceTypes(manifest)`: one `workspace.d.ts` that narrows the SDK to a workspace's
  * resources. It fills the `Workspace*` interfaces `core.d.ts` declares, so `table('leads')` types
- * its rows, a misspelled `knowledgeBase('dosc')`, `skill('tirage')`, `mcp('github').tool('crate_issue')`
- * or `env.STRIPE_KYE` is an error, and so on.
+ * its rows, a misspelled `knowledgeBase('dosc')`, `skill('tirage')`, `mcp('github').tool('crate_issue')`,
+ * `file('docs/plna.md')` or `env.STRIPE_KYE` is an error, and so on.
  * Written by `sim workflows source get --dir` from the workspace source resources; without it
  * every key is a plain string.
  */
@@ -84,6 +84,8 @@ export interface WorkspaceManifest {
    * the stored ones; one not stored yet takes any tool name until it is applied and read again.
    */
   mcpServerDeclarations?: string[]
+  /** Workspace files by their folder path and name (`docs/report.pdf`), for `file('<path>')`. */
+  files?: string[]
   /** Environment variable names (never values). */
   env?: string[]
 }
@@ -248,6 +250,7 @@ export const generateWorkspaceTypes: GenerateWorkspaceTypesFn = (manifest) => {
     ...interfaceBlock('WorkspaceSkills', keyMembers(manifest.skills)),
     ...interfaceBlock('WorkspaceCustomTools', keyMembers(manifest.customTools)),
     ...interfaceBlock('WorkspaceMcpServers', mcpServers),
+    ...interfaceBlock('WorkspaceFiles', keyMembers(manifest.files)),
     ...interfaceBlock(
       'WorkspaceEnv',
       env,

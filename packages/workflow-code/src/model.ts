@@ -86,8 +86,11 @@ export interface VarNode {
  * A workspace resource lifted from its internal id to its stable key. Where an id sits inside a
  * larger stored shape, only the id is replaced and the shape is kept:
  * - scalar or array encoding: the string, or each array element, becomes a node;
- * - `files` encoding (file-upload objects carrying `key`): each object stays an object and its
- *   `key` field becomes `{ $sim: 'resource', kind: 'file', key }`;
+ * - `files` encoding (file-upload objects): a stored file whose `id` (or, stored without one,
+ *   storage `key`) names a live workspace file becomes the `file` node itself, keyed by the file's
+ *   folder path and name, so it prints `file('docs/a.pdf')` as the SDK types it. Materialize
+ *   writes a new one as {@link ResourceKeyResolver.uploadOf} gives it; any other file (one
+ *   uploaded in place) stays a verbatim object.
  * - `csv` encoding (several ids in one comma-joined string): see {@link CsvNode}.
  * - `skills` encoding (agent `skill-input` entries `{ skillId, name }`): an entry whose skill
  *   resolves becomes the `skill` node itself, so it prints `skill('key')` as the SDK types it.
@@ -127,6 +130,12 @@ export interface ResourceKeyResolver {
    * finding lists them with a did-you-mean. `undefined` when not loaded.
    */
   keysOf?(kind: ResourceKind): readonly string[] | undefined
+  /**
+   * The object a file-upload field stores for the workspace file at `path` (its folder path and
+   * name, the `file` key), as the editor stores a file picked from the workspace; `null` when the
+   * workspace holds no file there.
+   */
+  uploadOf?(path: string): Json | null
 }
 
 /**

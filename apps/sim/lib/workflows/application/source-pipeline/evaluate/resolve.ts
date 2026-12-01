@@ -38,19 +38,22 @@ import { loadAvailableResourceKeys, loadResourceKeyResolver } from '@/lib/workfl
  */
 export function withFallback(
   primary: ResourceKeyResolver,
-  fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf'>
+  fallback: Pick<ResourceKeyResolver, 'toKey' | 'toId' | 'nameOf' | 'uploadOf'>
 ): ResourceKeyResolver {
   return {
     toKey: (kind, id) => primary.toKey(kind, id) ?? fallback.toKey(kind, id),
     toId: (kind, key) => primary.toId(kind, key) ?? fallback.toId(kind, key),
     nameOf: (kind, id) => primary.nameOf?.(kind, id) ?? fallback.nameOf?.(kind, id) ?? null,
     isBuiltin: primary.isBuiltin,
+    uploadOf: (path) => primary.uploadOf?.(path) ?? fallback.uploadOf?.(path) ?? null,
   }
 }
 
 /**
  * `resources`, falling back to `pending` for a key, id or name it does not resolve; a resource the
- * apply moves to a new key (`moved`) is named by that key first.
+ * apply moves to a new key (`moved`) is named by that key first. A file the apply has yet to create
+ * uploads as its stand-in id, name and path: a plan resolving it is planned again once the file is
+ * written (`planForCommit`), so the stand-in is never stored.
  */
 function withPendingResources(
   resources: ResourceKeyResolver,
@@ -59,11 +62,16 @@ function withPendingResources(
   if (pending.length === 0) return resources
   const byId = (kind: ResourceKind, id: string) =>
     pending.find((entry) => entry.kind === kind && entry.id === id)
+  const byKey = (kind: ResourceKind, key: string) =>
+    pending.find((entry) => entry.kind === kind && entry.key === key)
   const resolver = withFallback(resources, {
     toKey: (kind, id) => byId(kind, id)?.key ?? null,
-    toId: (kind, key) =>
-      pending.find((entry) => entry.kind === kind && entry.key === key)?.id ?? null,
+    toId: (kind, key) => byKey(kind, key)?.id ?? null,
     nameOf: (kind, id) => byId(kind, id)?.name ?? null,
+    uploadOf: (path) => {
+      const file = byKey('file', path)
+      return file ? { name: file.name ?? path, path, id: file.id } : null
+    },
   })
   const moved = pending.filter((entry) => entry.moved)
   if (moved.length === 0) return resolver

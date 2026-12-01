@@ -161,7 +161,7 @@ round-trip such a block but never introduce one; renaming the block retires the 
 | `credential('key')` | A saved credential (`credential`) |
 | `table('key')` | A workspace table (`table`); the table block's operations live on `table.*` |
 | `knowledgeBase('key')` | A knowledge base (`knowledge-base`) |
-| `file('path')` | A workspace file (`file`); the file block's operations live on `file.*` |
+| `file('folder/name.pdf')` | A workspace file by folder path and name (`file`), as a file-upload field's value or list item; the file block's operations live on `file.*` |
 | `folder('key')` | A workspace folder (`file-folder`) |
 | `childWorkflow('key')` | A workflow, for `runWorkflow` and similar (`workflow`); `.asTool()` in a `tools` list |
 | `customTool('key', { usageControl?, usageControlExpression? })` | A custom tool; in a `tools` list, the picker's reference |

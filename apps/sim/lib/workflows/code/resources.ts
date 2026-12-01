@@ -1,12 +1,18 @@
 import { db } from '@sim/db'
 import { credential, credentialMember, skill } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
-import type { ResourceKeyResolver, ResourceKind } from '@sim/workflow-code'
+import type { Json, ResourceKeyResolver, ResourceKind } from '@sim/workflow-code'
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm'
 import { SHARED_CREDENTIAL_TYPES } from '@/lib/credentials/access'
 import { credentialAccessClause, credentialMembershipJoin } from '@/lib/credentials/queries'
 import { getWorkspaceEnvironmentVariableNames } from '@/lib/environment/utils'
+import {
+  lookupActiveWorkspaceFiles,
+  queryWorkspaceFiles,
+  type WorkspaceFileRecord,
+} from '@/lib/uploads/contexts/workspace/file-manager'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
+import { workspaceFileSourcePath } from '@/lib/workspace-files/folder-display-path'
 import { checkWorkspaceAccess, type WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import {
   listLiveKeys,
@@ -32,6 +38,10 @@ import {
  * see (see `loadVisibleCredentials`) resolves in neither direction for them: its id stays
  * `unresolved` (printed verbatim, so an unchanged re-apply keeps the binding), no key is allocated
  * from its name, and naming its key is an unknown resource, as for one that does not exist.
+ *
+ * A workspace file has no persisted key: `file('docs/a.pdf')` names it by its folder path and
+ * name, as the workspace directory's `files/` does, so the same source names the file at that path
+ * in whichever workspace it is applied to.
  */
 
 /** Env-secret credential types, which a `credential(...)` never names. */
@@ -127,6 +137,42 @@ async function loadSkillNames(workspaceId: string, ids: string[]): Promise<Map<s
 const credentialIdsOf = (refs: ResourceIdRef[]) =>
   refs.flatMap((ref) => (ref.kind === 'credential' ? [ref.id] : []))
 
+/**
+ * The live workspace files `references` name: by the id or storage key a stored file-upload
+ * object carries (`stored`) and by source path (`paths`), each file under its source path.
+ */
+async function loadReferencedFiles(
+  workspaceId: string,
+  stored: string[],
+  paths: string[]
+): Promise<Map<string, WorkspaceFileRecord>> {
+  const byPath = new Map<string, WorkspaceFileRecord>()
+  if (stored.length === 0 && paths.length === 0) return byPath
+  const { files } = await lookupActiveWorkspaceFiles(workspaceId, {
+    ids: stored,
+    keys: stored,
+    references: paths,
+  })
+  for (const file of files) {
+    const path = workspaceFileSourcePath(file)
+    if (path !== null) byPath.set(path, file)
+  }
+  return byPath
+}
+
+/** What a file-upload field stores for a workspace file, as the editor's workspace file picker writes it. */
+function uploadedFile(file: WorkspaceFileRecord): Json {
+  return {
+    name: file.name,
+    path: file.path,
+    key: file.key,
+    size: file.size,
+    type: file.type,
+    id: file.id,
+    ...(file.folderPath ? { folderPath: file.folderPath } : {}),
+  }
+}
+
 /** The `(kind, id)` and `(kind, key)` pairs a canonicalize pass asks a resolver about. */
 export interface ResourceReferences {
   ids: ResourceIdRef[]
@@ -157,11 +203,21 @@ export async function loadResourceKeyResolver(
   options: LoadResourceKeyResolverOptions
 ): Promise<ResourceKeyResolver> {
   const actorUserId = options.actorUserId ?? undefined
-  const idRefs = references.ids ?? []
-  const [hiddenRefIds, boundIdsByKey] = await Promise.all([
+  const idRefs = (references.ids ?? []).filter((ref) => ref.kind !== 'file')
+  const keyRefs = (references.keys ?? []).filter((ref) => ref.kind !== 'file')
+  const storedFiles = (references.ids ?? []).flatMap((ref) => (ref.kind === 'file' ? [ref.id] : []))
+  const filePaths = (references.keys ?? []).flatMap((ref) => (ref.kind === 'file' ? [ref.key] : []))
+  const [hiddenRefIds, boundIdsByKey, filesByPath] = await Promise.all([
     hiddenCredentialIds(workspaceId, actorUserId, credentialIdsOf(idRefs)),
-    resolveIds(workspaceId, references.keys ?? []),
+    resolveIds(workspaceId, keyRefs),
+    loadReferencedFiles(workspaceId, storedFiles, filePaths),
   ])
+  const filePathByStored = new Map(
+    [...filesByPath].flatMap(([path, file]) => [
+      [file.id, path],
+      [file.key, path],
+    ])
+  )
   const [keysById, idsByKey] = await Promise.all([
     resolveKeys(
       workspaceId,
@@ -182,10 +238,20 @@ export async function loadResourceKeyResolver(
   const lookup = (map: ResourceKeyMap, kind: ResourceKind, value: string) =>
     map.get(kind)?.get(value) ?? null
   return {
-    toKey: (kind, id) => lookup(keysById, kind, id) ?? lookup(keysByIdFromKeys, kind, id),
-    toId: (kind, key) => lookup(idsByKey, kind, key) ?? lookup(idsByKeyFromIds, kind, key),
+    toKey: (kind, id) =>
+      kind === 'file'
+        ? (filePathByStored.get(id) ?? null)
+        : (lookup(keysById, kind, id) ?? lookup(keysByIdFromKeys, kind, id)),
+    toId: (kind, key) =>
+      kind === 'file'
+        ? (filesByPath.get(key)?.id ?? null)
+        : (lookup(idsByKey, kind, key) ?? lookup(idsByKeyFromIds, kind, key)),
     nameOf: (kind, id) => (kind === 'skill' ? (skillNames.get(id) ?? null) : null),
     isBuiltin: (kind, id) => kind === 'skill' && isBuiltinSkillId(id),
+    uploadOf: (path) => {
+      const file = filesByPath.get(path)
+      return file ? uploadedFile(file) : null
+    },
   }
 }
 
@@ -204,6 +270,9 @@ export async function loadAvailableResourceKeys(
   const userId = actorUserId ?? undefined
   const entries = await Promise.all(
     [...new Set(kinds)].map(async (kind) => {
+      if (kind === 'file') {
+        return [kind, await loadWorkspaceFilePaths(workspaceId, AVAILABLE_KEYS_LIMIT)] as const
+      }
       const rows = await listLiveKeys(workspaceId, kind, { limit: AVAILABLE_KEYS_LIMIT })
       if (kind !== 'credential') return [kind, rows.map((row) => row.key)] as const
       const hidden = await hiddenCredentialIds(
@@ -215,6 +284,26 @@ export async function loadAvailableResourceKeys(
     })
   )
   return new Map(entries)
+}
+
+/**
+ * The source paths (`file('<path>')`) of up to `limit` of the workspace's live files, oldest upload
+ * first; a file no slash-separated path names is left out.
+ */
+export async function loadWorkspaceFilePaths(
+  workspaceId: string,
+  limit: number
+): Promise<string[]> {
+  const { files } = await queryWorkspaceFiles(workspaceId, {
+    scope: 'active',
+    sortBy: 'uploadedAt',
+    sortOrder: 'asc',
+    limit,
+  })
+  return files.flatMap((file) => {
+    const path = workspaceFileSourcePath(file)
+    return path === null ? [] : [path]
+  })
 }
 
 /** `idsByKey` without the credential keys bound to a credential `userId` cannot see. */

@@ -165,14 +165,14 @@ The optional third argument holds what belongs to the block, not to its settings
 
 ### Resource helpers
 
-A key is the resource's stable key in the workspace; `.sim/sdk/workspace.d.ts` lists them. A key with no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.
+A key is the resource's stable key in the workspace; `.sim/sdk/workspace.d.ts` lists them. A file's key is its folder path and name, so the same source names the file at that path in any workspace it is applied to. A key with no live resource is `E_MAT_UNKNOWN_RESOURCE` on apply.
 
 | Form | Stands for |
 | --- | --- |
 | `credential('key')` | A saved credential |
 | `table('key')` | A workspace table |
 | `knowledgeBase('key')` | A knowledge base |
-| `file('path')` | A workspace file |
+| `file('folder/name.pdf')` | A workspace file, by its folder path and name; a file field's value, or an item of a multi-file field's list |
 | `folder('key')` | A workspace folder |
 | `childWorkflow('key')` | A workflow, for `runWorkflow`; `.asTool()` in a `tools` list |
 | `customTool('key')` | A custom tool, in a `tools` list |

@@ -8,7 +8,7 @@ import { type BlockKey, type CanonicalTool, isUsageControl, type Json, type Valu
 import { setOwn } from '../records'
 import type { CanonContext } from './context'
 import { toolModes } from './modes'
-import { liftResourceId, liftResourceValue, toJson, toValue } from './values'
+import { liftResourceId, liftResourceValue, liftUploadValue, toJson, toValue } from './values'
 
 export type ToolParamShape = 'string' | 'number' | 'boolean' | 'json'
 
@@ -93,7 +93,9 @@ function liftTool(
     const lifted =
       subBlock?.valueKind === 'resource' && subBlock.resourceKind
         ? liftResourceValue(subBlock.resourceKind, decoded, context, location, subBlock.multiple)
-        : undefined
+        : subBlock?.valueKind === 'upload'
+          ? liftUploadValue(decoded, context)
+          : undefined
     setOwn(params, key, lifted ?? toValue(decoded, context))
   }
   const binding = mcpBinding(type, rawParams)

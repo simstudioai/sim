@@ -19,7 +19,6 @@ import {
   user,
   workspaceFiles,
   workspaceFileVersion,
-  workspaceResourceKey,
   workspaceSourceStagedBlob,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
@@ -61,7 +60,6 @@ import { findMissingSourceBlobs } from '@/lib/workspace-source/application/stage
 import {
   blobManifest,
   codes,
-  failKeyClaims,
   type ManifestBlob,
   refusal,
   sourceChecks,
@@ -70,7 +68,6 @@ import {
   stageBlobsAs,
 } from '@/lib/workspace-source/application/workspace-source.test-helpers'
 import { WorkspaceSourceBusyError } from '@/lib/workspace-source/lease/store'
-import { claimResourceKey } from '@/lib/workspaces/resource-keys'
 
 /** Local object storage the suite's uploads land in, under a temp directory. */
 let storageRoot = ''
@@ -211,6 +208,28 @@ async function setUp(workspaceId: string) {
   expect(created.failed).toBeUndefined()
   return get(workspaceId)
 }
+
+/** The file a workflow's file block reads, as its file picker (`readFile`) stores it. */
+async function storedFileInput(workflowId: string): Promise<unknown> {
+  const stored = await loadWorkflowFromNormalizedTables(workflowId)
+  const block = Object.values(stored?.blocks ?? {}).find((entry) => 'readFile' in entry.subBlocks)
+  return block?.subBlocks.readFile?.value
+}
+
+/** A workflow whose file block reads `reference` (source text, e.g. `file('a.txt')`). */
+function fileReader(reference: string): string {
+  return `// @sim-sdk 1
+import { file, trigger, workflow } from '@sim/workflow-sdk'
+
+export default workflow('Path reader', {}, () => {
+  const start = trigger.start('Start', { inputFormat: {} })
+  const read = file.read('Read', { readFileInput: ${reference}, folderIncludeSubfolders: true })
+  start.to(read)
+})
+`
+}
+
+const workflowsOnly = sourceRunner(['workflow'], owner)
 
 function fileId(base: WorkspaceBaseV1, key: string): string {
   const id = base.resources[`file:${key}`]?.id
@@ -935,7 +954,7 @@ import { file, trigger, workflow } from '@sim/workflow-sdk'
 export default workflow('Reader', {}, () => {
   const start = trigger.start('Start', { inputFormat: {${extra}} })
   const read = file.read('Read', {
-    readFileInput: { name: 'contract.pdf', path: 'contract.pdf', key: file('contract-pdf') },
+    readFileInput: file('contract.pdf'),
     folderIncludeSubfolders: true,
   })
   start.to(read)
@@ -966,8 +985,15 @@ export default workflow('Reader', {}, () => {
       const fileRow = second.base.resources['file:contract.pdf']?.id
       const workflowRow = second.base.resources['workflow:reader']?.id
       if (!fileRow || !workflowRow) throw new Error('The apply wrote nothing')
-      const stored = await loadWorkflowFromNormalizedTables(workflowRow)
-      expect(JSON.stringify(stored?.blocks)).toContain(fileRow)
+      const [created] = await db
+        .select({ key: workspaceFiles.key })
+        .from(workspaceFiles)
+        .where(eq(workspaceFiles.id, fileRow))
+      expect(await storedFileInput(workflowRow)).toMatchObject({
+        id: fileRow,
+        key: created?.key,
+        name: 'contract.pdf',
+      })
 
       // An edited workflow that still names the file refuses its delete.
       const read = await withFiles.get(workspaceId)
@@ -990,69 +1016,48 @@ export default workflow('Reader', {}, () => {
     }
   )
   check(
-    'nine creates of one name each claim a free key, past a key a live file already holds',
+    'a workflow names a workspace file by its folder path, prints it back so, and resolves it in another workspace by the same path',
     async () => {
       const workspaceId = await newWorkspace()
-      const holder = await uploadInUi(workspaceId, '', 'holder.txt', 'holds a key')
-      // The ninth key a plan would offer `data.csv`, held by a file the Files tab uploaded.
-      await claimResourceKey({
-        workspaceId,
-        kind: 'file',
-        key: 'data-csv-9',
-        resourceId: holder.id,
-        origin: 'adopted',
-        createdBy: ownerId,
+      const stored = await uploadInUi(workspaceId, 'moved', 'a.txt', 'first workspace')
+      const text = { 'workflows/path-reader/workflow.ts': fileReader("file('moved/a.txt')") }
+
+      const applied = await workflowsOnly.apply(workspaceId, { files: text })
+      expect(applied.failed).toBeUndefined()
+      const workflowId = applied.base.resources['workflow:path-reader']?.id
+      if (!workflowId) throw new Error('The apply wrote no workflow')
+      expect(await storedFileInput(workflowId)).toMatchObject({
+        id: stored.id,
+        key: stored.key,
+        name: 'a.txt',
+        size: stored.size,
       })
-      const files = Object.fromEntries(
-        'abcdefghi'
-          .split('')
-          .map((folder) => [`files/${folder}/data.csv`, Buffer.from(`rows of ${folder}`)])
+      const printed = (await workflowsOnly.get(workspaceId)).files[
+        'workflows/path-reader/workflow.ts'
+      ]
+      expect(printed).toContain("readFileInput: file('moved/a.txt')")
+
+      const unknown = await refusal(
+        workflowsOnly.apply(workspaceId, {
+          files: { 'workflows/lost/workflow.ts': fileReader("file('nowhere/a.txt')") },
+        })
       )
-
-      const created = await apply(workspaceId, files)
-
-      expect(created.failed).toBeUndefined()
-      const keys = await db
-        .select({ key: workspaceResourceKey.key, resourceId: workspaceResourceKey.resourceId })
-        .from(workspaceResourceKey)
-        .where(
-          and(
-            eq(workspaceResourceKey.workspaceId, workspaceId),
-            eq(workspaceResourceKey.kind, 'file')
-          )
-        )
-      const createdIds = Object.keys(files).map((blobPath) =>
-        fileId(created.base, blobPath.slice('files/'.length))
+      const missing = unknown.diagnostics.find(
+        (finding) => finding.code === 'E_MAT_UNKNOWN_RESOURCE'
       )
-      expect(keys.filter((row) => createdIds.includes(row.resourceId))).toHaveLength(9)
-      expect(keys.find((row) => row.key === 'data-csv-9')?.resourceId).toBe(holder.id)
-    }
-  )
+      expect(missing?.message).toContain('nowhere/a.txt')
+      expect(missing?.hint).toContain('moved/a.txt')
 
-  check(
-    'a file create whose key claim fails leaves no file behind, so applying again creates and keys it',
-    async () => {
-      const workspaceId = await newWorkspace()
-      const files = { 'files/claim-crash.pdf': Buffer.from('%PDF-1.4 a claim') }
-      const restore = await failKeyClaims('claim-crash-pdf')
-      const crashed = await apply(workspaceId, files).finally(restore)
-
-      expect(crashed.failed).toMatchObject({ kind: 'file', key: 'claim-crash.pdf' })
-      expect(await storedFiles(workspaceId)).toEqual([])
-
-      const again = await apply(workspaceId, files)
-      expect(again.failed).toBeUndefined()
-      const [binding] = await db
-        .select({ resourceId: workspaceResourceKey.resourceId })
-        .from(workspaceResourceKey)
-        .where(
-          and(
-            eq(workspaceResourceKey.workspaceId, workspaceId),
-            eq(workspaceResourceKey.kind, 'file'),
-            eq(workspaceResourceKey.key, 'claim-crash-pdf')
-          )
-        )
-      expect(binding?.resourceId).toBe(fileId(again.base, 'claim-crash.pdf'))
+      const target = await newWorkspace()
+      const own = await uploadInUi(target, 'moved', 'a.txt', 'second workspace')
+      if (printed === undefined) throw new Error('The get printed no workflow')
+      const promoted = await workflowsOnly.apply(target, {
+        files: { 'workflows/path-reader/workflow.ts': printed },
+      })
+      expect(promoted.failed).toBeUndefined()
+      const targetWorkflowId = promoted.base.resources['workflow:path-reader']?.id
+      if (!targetWorkflowId) throw new Error('The apply wrote no workflow')
+      expect(await storedFileInput(targetWorkflowId)).toMatchObject({ id: own.id, key: own.key })
     }
   )
 
