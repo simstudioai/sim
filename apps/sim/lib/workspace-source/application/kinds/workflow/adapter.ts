@@ -69,6 +69,7 @@ import {
   workflowSourceCreate,
   workflowSourceUpdate,
 } from '@/lib/workflows/application/source-pipeline'
+import { updateWorkflow } from '@/lib/workflows/application/update-workflow'
 import {
   countLiveWorkflows,
   LAST_WORKFLOW_MESSAGE,
@@ -88,6 +89,7 @@ import {
 import { bindStored, claimKey, listUpTo } from '@/lib/workspace-source/application/keys'
 import { liveTriggerCounts } from '@/lib/workspace-source/application/kinds/deployment/triggers'
 import type {
+  AppliedResource,
   KindAdapter,
   PlanContext,
   PlannedChange,
@@ -308,6 +310,40 @@ function readLock(
   }
 }
 
+/** The declared folders whose base names each workflow of this workspace, by workflow id. */
+function foldersByWorkflow(
+  desired: ReadonlyMap<string, WorkflowDecl>,
+  workspaceId: string
+): Map<string, string[]> {
+  const keysByWorkflow = new Map<string, string[]>()
+  for (const [key, decl] of desired) {
+    const base = workflowSourceBase(decl)
+    if (base?.workspaceId !== workspaceId) continue
+    keysByWorkflow.set(base.workflowId, [...(keysByWorkflow.get(base.workflowId) ?? []), key])
+  }
+  return keysByWorkflow
+}
+
+/**
+ * Declared folders renamed since the read, each mapped to the key its workflow is bound under:
+ * the only folder whose base names a workflow bound under a key the directory no longer declares.
+ * A folder copied beside its still-declared original, or one of several naming the same workflow,
+ * moves no key.
+ */
+function renamedFolders(
+  desired: ReadonlyMap<string, WorkflowDecl>,
+  stored: StoredSet<StoredWorkflowState>,
+  keysByWorkflow: ReadonlyMap<string, readonly string[]>
+): Map<string, string> {
+  const boundKeys = new Map([...stored.bound].map(([key, workflow]) => [workflow.id, key]))
+  const renamed = new Map<string, string>()
+  for (const [workflowId, keys] of keysByWorkflow) {
+    const from = boundKeys.get(workflowId)
+    if (keys.length === 1 && from !== undefined && !desired.has(from)) renamed.set(keys[0], from)
+  }
+  return renamed
+}
+
 /**
  * Declared folders sent with their files whose base names the same workflow as another declared
  * folder's, other than the folder bound to that workflow: copies (`cp -r`), each mapped to the
@@ -317,14 +353,8 @@ function readLock(
 function copiedFolders(
   desired: ReadonlyMap<string, WorkflowDecl>,
   stored: StoredSet<StoredWorkflowState>,
-  workspaceId: string
+  keysByWorkflow: ReadonlyMap<string, readonly string[]>
 ): Map<string, string> {
-  const keysByWorkflow = new Map<string, string[]>()
-  for (const [key, decl] of desired) {
-    const base = workflowSourceBase(decl)
-    if (base?.workspaceId !== workspaceId) continue
-    keysByWorkflow.set(base.workflowId, [...(keysByWorkflow.get(base.workflowId) ?? []), key])
-  }
   const copies = new Map<string, string>()
   for (const [workflowId, keys] of keysByWorkflow) {
     if (keys.length < 2) continue
@@ -366,7 +396,8 @@ function classifyFolder(
   decl: WorkflowDecl,
   stored: StoredSet<StoredWorkflowState>,
   workspaceId: string,
-  copiedFrom: string | undefined
+  copiedFrom: string | undefined,
+  renamedFrom: string | undefined
 ): FolderStep {
   const change: WorkflowChange = { kind: 'workflow', key, action: 'noop', decl, diagnostics: [] }
   const base = workflowSourceBase(decl)
@@ -396,8 +427,11 @@ function classifyFolder(
     )
     return { change }
   }
+  if (existing) change.storedId = existing.id
+  // A folder renamed since the read moves its workflow's key (see `markRenames`).
+  if (existing && renamedFrom !== undefined) change.renamedFrom = renamedFrom
   const unchanged = Object.keys(decl.files).length === 0
-  if (unchanged && existing) return { change: { ...change, storedId: existing.id } }
+  if (unchanged && existing) return { change }
   // The folder's base names a workflow of this workspace the server no longer holds.
   if (!existing && base?.workspaceId === workspaceId) {
     change.diagnostics.push(serverGoneFinding('workflow', key, !unchanged))
@@ -545,6 +579,19 @@ function orderCreates(changes: WorkflowChange[]): WorkflowChange[] {
   return changes.map((change) => (change.action === 'create' ? ordered[next++] : change))
 }
 
+/**
+ * `changes` with each renamed folder's change an update that moves its workflow's key: whatever
+ * else its folder changes (nothing, for a folder sent unchanged or found as stored), the write
+ * claims the new key and the apply moves the root base's entry to it.
+ */
+function markRenames(changes: WorkflowChange[]): WorkflowChange[] {
+  return changes.map((change) =>
+    change.renamedFrom === undefined
+      ? change
+      : { ...change, action: 'update', fields: [...(change.fields ?? []), 'key'] }
+  )
+}
+
 /** A folder sent with its files whose base names a stored workflow, planned as an update. */
 type UpdateStep = Extract<FolderStep, { update: unknown }>
 
@@ -682,6 +729,22 @@ export async function refuseDeletingEveryWorkflow(
   }
 }
 
+/**
+ * The write of a renamed folder that changes nothing else: the workflow stays as stored, and the
+ * claim after the write binds the new key. Its root base entry is the folder's own base.
+ */
+function moveKey(change: WorkflowChange): AppliedResource {
+  const base = change.decl ? workflowSourceBase(change.decl) : undefined
+  if (change.renamedFrom === undefined || !change.storedId || !base) {
+    throw new Error('A workflow write needs its plan')
+  }
+  return {
+    id: change.storedId,
+    base: { id: change.storedId, fingerprint: workflowFingerprint(base) },
+    text: {},
+  }
+}
+
 export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
   codec: workflowCodec,
   keys: 'every-write',
@@ -714,9 +777,11 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
 
   async plan(desired, stored, ctx) {
     const { workspaceId } = ctx.workspace
-    const copies = copiedFolders(desired, stored, workspaceId)
+    const keysByWorkflow = foldersByWorkflow(desired, workspaceId)
+    const copies = copiedFolders(desired, stored, keysByWorkflow)
+    const renames = renamedFolders(desired, stored, keysByWorkflow)
     const steps = [...desired].map(([key, decl]) =>
-      classifyFolder(key, decl, stored, workspaceId, copies.get(key))
+      classifyFolder(key, decl, stored, workspaceId, copies.get(key), renames.get(key))
     )
     const planned = new Map<string, WorkflowChange>()
     // Every create's id is minted first, so each folder resolves every workflow the apply creates.
@@ -725,7 +790,13 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
         ? [{ step, created: { kind: 'workflow' as const, key: step.change.key, id: generateId() } }]
         : []
     )
-    const pending = [...ctx.pending, ...creates.map(({ created }) => created)]
+    // A renamed folder's workflow resolves under its new key, which the apply claims for it.
+    const moved = steps.flatMap(({ change }) =>
+      change.renamedFrom !== undefined && change.storedId
+        ? [{ kind: 'workflow' as const, key: change.key, id: change.storedId, moved: true }]
+        : []
+    )
+    const pending = [...ctx.pending, ...creates.map(({ created }) => created), ...moved]
     ctx.loads.childSources = new Map(
       [...desired].flatMap(([key, decl]) =>
         Object.keys(decl.files).length > 0
@@ -776,7 +847,9 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
       planned.set(change.key, change)
     })
     refuseRenamesOntoOneName(updates, renamed, planned, stored, names)
-    const changes = orderCreates(steps.map((step) => planned.get(step.change.key) ?? step.change))
+    const changes = orderCreates(
+      markRenames(steps.map((step) => planned.get(step.change.key) ?? step.change))
+    )
     // A delete is stale when the workflow changed on the server since the base recorded it; one
     // that cannot be read now never matches, so it is refused rather than deleted unseen. A locked
     // one (or one in a locked folder) is refused here, as the delete would refuse it mid-apply.
@@ -842,6 +915,12 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
         principal,
         input: { workflowId: change.storedId, ...change.detail.update, files: change.decl.files },
       })
+      return
+    }
+    if (change.renamedFrom !== undefined) {
+      await updateWorkflow.authorize({ principal, input: { workflowId: change.storedId } })
+      // A key-only move runs no update, so it takes the update's lock check (its own or its folder's).
+      await requireMutableWorkflow(change.storedId)
     }
   },
 
@@ -859,9 +938,8 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
     }
     const update = change.detail?.update
     const planned = change.detail?.planned
-    if (!planned || (change.action !== 'create' && !update)) {
-      throw new Error('A workflow write needs its plan')
-    }
+    if (!planned) return moveKey(change)
+    if (change.action !== 'create' && !update) throw new Error('A workflow write needs its plan')
     const provenance = ctx.provenance ? { provenance: ctx.provenance } : {}
     // A new folder has no base, so no later apply could adopt a workflow whose create committed
     // without its key: the create claims it in its own transaction, and a failed claim undoes it.

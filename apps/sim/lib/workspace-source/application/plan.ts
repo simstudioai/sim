@@ -34,7 +34,7 @@ import {
   refHeldFinding,
   refUnavailableFinding,
 } from '@/lib/workspace-source/application/findings'
-import { checkDeletesInUse } from '@/lib/workspace-source/application/in-use'
+import { checkDeletesInUse, checkRenamesInUse } from '@/lib/workspace-source/application/in-use'
 import { warnDeployedDraftChanges } from '@/lib/workspace-source/application/kinds/deployment/adapter'
 import { refuseDeletingEveryWorkflow } from '@/lib/workspace-source/application/kinds/workflow/adapter'
 import { adapterOf } from '@/lib/workspace-source/application/registry'
@@ -377,6 +377,7 @@ export async function buildWorkspacePlan(
   await refuseDeletingEveryWorkflow(changes, workspaceId)
   await warnDeployedDraftChanges(changes, ctx)
   await checkDeletesInUse(changes, unchanged, workspaceId)
+  await checkRenamesInUse(changes, unchanged, workspaceId)
   for (const kind of APPLY_ORDER) {
     try {
       await adapterOf(kind).checkRefs?.(changes, planCtx)

@@ -73,7 +73,11 @@ resource, finishing what the write left.
 
 A key never changes: a declaration whose file was renamed (the base read the same resource under
 the old key, which the directory no longer declares) is `E_KEY_RENAMED`, and the resource is not
-deleted. A workflow still names a workspace file by its resource key (`file('report-pdf')`), not
+deleted. A workflow folder is the exception: its `.sim/base.json` names the workflow, so a renamed
+folder moves the workflow's key (`renamedFrom`, an update with `fields: ['key']` even when nothing
+else changed), and its deployment's with it. The plan refuses the rename while a deployment file or
+a declared workflow still names the old key (`E_WORKFLOW_RENAMED_IN_USE`), and the workflows it
+writes print the new key. A workflow still names a workspace file by its resource key (`file('report-pdf')`), not
 its path: a file an apply creates claims the key a get would first allocate it, so a workflow of
 the same apply resolves it.
 

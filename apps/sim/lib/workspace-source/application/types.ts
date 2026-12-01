@@ -132,6 +132,11 @@ interface ChangeFields {
   needsBlobs?: string[]
   storedId?: string
   /**
+   * The key the stored resource is bound under before this apply moves it to `key` (a renamed
+   * workflow folder, and the deployment of that workflow): the apply drops that key's base entry.
+   */
+  renamedFrom?: string
+  /**
    * How a later kind's dry run (a workflow naming this resource by key) sees the change before it
    * is written: set by the kind on a create (a placeholder id), an adopt (the stored id), or a
    * change whose written state a dry run checks against (a reshaped table's columns).

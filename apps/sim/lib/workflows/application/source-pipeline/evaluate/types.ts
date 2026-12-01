@@ -88,6 +88,11 @@ export interface PendingResource {
   id: string
   /** `id` stands in for a resource the apply has yet to create, not one it stores already. */
   placeholder?: boolean
+  /**
+   * The apply moves the stored resource `id` to `key` (a renamed workflow folder), so source
+   * names and prints it by `key`, not the key it is stored under.
+   */
+  moved?: boolean
   /** The name the apply writes it under, which a workflow's stored reference repeats (a skill). */
   name?: string
   /**

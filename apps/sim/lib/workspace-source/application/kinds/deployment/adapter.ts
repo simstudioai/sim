@@ -503,6 +503,15 @@ async function planLiveDraft(
   }
 }
 
+/**
+ * Whether this apply's write of a workflow changes its draft: a create, or an update that does
+ * more than move the workflow's key (a renamed folder).
+ */
+function editsDraft(change: PlannedChange<'workflow'> | undefined): boolean {
+  if (change?.action !== 'update') return change?.action === 'create'
+  return change.renamedFrom === undefined || (change.fields ?? []).some((field) => field !== 'key')
+}
+
 /** Plans one declared deployment against the workflow under the same key. */
 async function planDeployment(
   key: string,
@@ -540,7 +549,7 @@ async function planDeployment(
     )
     return change
   }
-  const draftEdited = workflowChange?.action === 'update' || creating
+  const draftEdited = editsDraft(workflowChange)
   const base = ctx.base?.resources[resourceAddress('deployment', key)]
   const basePasswordEnv = passwordEnvOf(base)
   const resolved = resolveDeclared({
@@ -863,7 +872,9 @@ export const deploymentAdapter: KindAdapter<'deployment', ListedDeployment> = {
     return bindStored<ListedDeployment>(ctx, 'workflow', records, { allocate })
   },
 
-  async plan(desired, listed, ctx) {
+  async plan(desired, listedAtLoad, planCtx) {
+    const renames = workflowRenames(planCtx.planned, desired)
+    const { listed, ctx } = underRenames(listedAtLoad, planCtx, renames)
     const stored = await readNeeded(listed, desired, ctx)
     const changes: DeploymentChange[] = []
     for (const [key, decl] of desired) changes.push(await planDeployment(key, decl, stored, ctx))
@@ -889,7 +900,8 @@ export const deploymentAdapter: KindAdapter<'deployment', ListedDeployment> = {
         refused.message = `${deploymentDeclarationPath(change.key)} is removed; undeploying "${record.name}" stops ${describeStops(counts)}, and needs --allow-delete.`
       }
     }
-    return [...changes, ...undeclared]
+    const movedFrom = new Map([...renames].map(([from, to]) => [to, from]))
+    return [...changes, ...undeclared].map((change) => movedWith(change, movedFrom, ctx))
   },
 
   async authorize(change, ctx) {
@@ -1036,6 +1048,78 @@ export const deploymentAdapter: KindAdapter<'deployment', ListedDeployment> = {
 }
 
 /**
+ * The workflow keys this apply moves (renamed folders), old key to new. A rename whose old key a
+ * deployment file still declares is refused for that file (`checkRenamesInUse`), so the
+ * deployments stay planned under the keys they hold.
+ */
+function workflowRenames(
+  planned: readonly PlannedChange[],
+  desired: ReadonlyMap<string, unknown>
+): Map<string, string> {
+  return new Map(
+    planned.flatMap((change) =>
+      change.kind === 'workflow' &&
+      change.renamedFrom !== undefined &&
+      !desired.has(change.renamedFrom)
+        ? [[change.renamedFrom, change.key] as const]
+        : []
+    )
+  )
+}
+
+/**
+ * The listed deployments and the plan context as they stand once this apply's workflow renames
+ * move their keys: a renamed workflow's deployment, and its root base entry, are planned under
+ * the new key. So `deployments/<new>.ts` keeps the deployment as it is, rather than deploying it
+ * anew while the deployment under the old key is undeployed.
+ */
+function underRenames(
+  listed: StoredSet<ListedDeployment>,
+  ctx: PlanContext,
+  renames: ReadonlyMap<string, string>
+): { listed: StoredSet<ListedDeployment>; ctx: PlanContext } {
+  if (renames.size === 0) return { listed, ctx }
+  const bound = new Map(
+    [...listed.bound].map(([key, record]) => {
+      const moved = renames.get(key) ?? key
+      return [moved, { ...record, key: moved }] as const
+    })
+  )
+  if (!ctx.base) return { listed: { bound, unbound: listed.unbound }, ctx }
+  const resources = { ...ctx.base.resources }
+  for (const [from, to] of renames) {
+    const entry = resources[resourceAddress('deployment', from)]
+    if (!entry) continue
+    delete resources[resourceAddress('deployment', from)]
+    resources[resourceAddress('deployment', to)] = entry
+  }
+  return {
+    listed: { bound, unbound: listed.unbound },
+    ctx: { ...ctx, base: { ...ctx.base, resources } },
+  }
+}
+
+/**
+ * A deployment change under a renamed workflow's new key (`movedFrom`: new key to old), moved with
+ * it: the apply drops the base entry under the old key, and a no-op records the entry under the
+ * new one.
+ */
+function movedWith(
+  change: DeploymentChange,
+  movedFrom: ReadonlyMap<string, string>,
+  ctx: PlanContext
+): DeploymentChange {
+  const from = movedFrom.get(change.key)
+  if (from === undefined) return change
+  const entry = ctx.base?.resources[resourceAddress('deployment', change.key)]
+  return {
+    ...change,
+    renamedFrom: from,
+    ...(change.action === 'noop' && !change.base && entry ? { base: entry } : {}),
+  }
+}
+
+/**
  * The listed deployments a plan reads the settings of: those the directory declares and those the
  * base records, which a plan may update, adopt or undeploy. The rest stay unread (`null`): the plan
  * only says they are kept. A workflow undeployed since the listing drops out, as if never listed.
@@ -1094,12 +1178,15 @@ export async function warnDeployedDraftChanges(
       .filter((change) => change.kind === 'deployment' && change.decl)
       .map((change) => change.key)
   )
+  // A renamed folder whose deployment file still has the old key is refused for that file.
   const edited = changes.filter(
     (change) =>
       change.kind === 'workflow' &&
       change.action === 'update' &&
+      editsDraft(change) &&
       change.storedId !== undefined &&
-      !declared.has(change.key)
+      !declared.has(change.key) &&
+      !(change.renamedFrom !== undefined && declared.has(change.renamedFrom))
   )
   if (edited.length === 0) return
   const deployedIds = new Set((await listDeployedWorkflows(ctx)).map((workflow) => workflow.id))

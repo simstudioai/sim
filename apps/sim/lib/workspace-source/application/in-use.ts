@@ -1,17 +1,24 @@
 /**
- * Stored workflows that still use a resource a plan deletes. The check reads the workflows as the
- * server stores them, by resource id, never the text the directory sent: a workflow folder sent
- * unchanged carries no files (its codec's `isUnchanged`), so its text names nothing. A deployed
- * workflow's live version runs apart from its draft, so the check reads it too.
+ * Stored workflows that still use a resource a plan deletes, or a workflow it renames. The check
+ * reads the workflows as the server stores them, by resource id, never the text the directory
+ * sent: a workflow folder sent unchanged carries no files (its codec's `isUnchanged`), so its text
+ * names nothing. A deployed workflow's live version runs apart from its draft, so the check reads
+ * it too.
  */
 import { db } from '@sim/db'
 import { workflow, workflowBlocks, workflowDeploymentVersion } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
+import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import type { WorkspaceKind } from '@sim/workspace-code'
+import { deploymentDeclarationPath } from '@sim/workspace-code/kinds/deployment'
+import { workflowFolder } from '@sim/workspace-code/kinds/workflow'
 import { sql } from 'drizzle-orm'
 import { kindFinding, refDeletedFinding, where } from '@/lib/workspace-source/application/findings'
-import type { PlannedChange } from '@/lib/workspace-source/application/types'
+import type {
+  PlannedChange,
+  WorkspaceSourceDiagnostic,
+} from '@/lib/workspace-source/application/types'
 
 const logger = createLogger('WorkspaceSourceInUse')
 
@@ -119,16 +126,21 @@ export async function workflowsUsing(
 }
 
 /**
- * `E_APPLY_REFUSED` for a delete of `change`'s resource whose users the scan could not confirm in
+ * `E_APPLY_REFUSED` for a delete (or a workflow folder rename) of `change`'s resource whose users the scan could not confirm in
  * time ({@link workflowsUsing} answered `null`): the delete is refused rather than made blind.
  */
-export function inUseUncheckedFinding(change: Pick<PlannedChange, 'kind' | 'key'>) {
+export function inUseUncheckedFinding(
+  change: Pick<PlannedChange, 'kind' | 'key'>,
+  action: 'deleted' | 'renamed' = 'deleted'
+) {
   return kindFinding(
     change.kind,
     change.key,
     'E_APPLY_REFUSED',
-    `Could not confirm in time that no stored workflow uses ${where(change.kind, change.key)}, so it is not deleted.`,
-    { hint: 'Apply again; if it keeps timing out, delete it from the workspace instead.' }
+    `Could not confirm in time that no stored workflow uses ${where(change.kind, change.key)}, so it is not ${action}.`,
+    {
+      hint: `Apply again; if it keeps timing out, ${action === 'deleted' ? 'delete' : 'rename'} it from the workspace instead.`,
+    }
   )
 }
 
@@ -145,6 +157,18 @@ export function liveVersionsReplaced(changes: readonly PlannedChange[]): Set<str
     if (change.action === 'delete' || change.detail?.deploy === true) replaced.add(workflowId)
   }
   return replaced
+}
+
+/**
+ * Whether declared folder `change` is judged by the references its source compiled to: it was
+ * evaluated and is written. One sent unchanged, found equal to its stored workflow without
+ * evaluating, or held back (not written) is judged by the stored workflow.
+ */
+function writesRefs(
+  change: PlannedChange,
+  unchanged: ReadonlyMap<WorkspaceKind, ReadonlySet<string>>
+): boolean {
+  return !change.held && !unchanged.get('workflow')?.has(change.key) && change.refs !== undefined
 }
 
 /**
@@ -192,12 +216,7 @@ export async function checkDeletesInUse(
     if (change.kind !== 'workflow' || change.storedId === undefined) continue
     if (change.action === 'delete') deletedWorkflows.add(change.storedId)
     else if (change.decl !== undefined) {
-      // A folder whose source was evaluated and is written is judged by the references it
-      // compiled to; one sent unchanged, found equal to its stored workflow without evaluating,
-      // or held back (not written), by the stored one.
-      const edited =
-        !change.held && !unchanged.get('workflow')?.has(change.key) && change.refs !== undefined
-      declared.set(change.storedId, { key: change.key, edited })
+      declared.set(change.storedId, { key: change.key, edited: writesRefs(change, unchanged) })
     }
   }
   const replacedLive = liveVersionsReplaced(changes)
@@ -230,5 +249,90 @@ export async function checkDeletesInUse(
         { hint: 'Remove it from those workflows, or keep its declaration.' }
       )
     )
+  }
+}
+
+/**
+ * `E_WORKFLOW_RENAMED_IN_USE` on `user` (a deployment file, or a workflow folder) for still naming
+ * workflow `renamed.renamedFrom`, whose folder this apply renames to `renamed.key`.
+ */
+function renamedInUseFinding(
+  user: Pick<PlannedChange, 'kind' | 'key'>,
+  renamed: { key: string; renamedFrom: string }
+): WorkspaceSourceDiagnostic {
+  const deployment = user.kind === 'deployment'
+  return kindFinding(
+    user.kind,
+    user.key,
+    'E_WORKFLOW_RENAMED_IN_USE',
+    `${where(user.kind, user.key)} names workflow "${renamed.renamedFrom}", whose folder this apply renames to ${where('workflow', renamed.key)}.`,
+    deployment
+      ? {
+          hint: `Rename ${deploymentDeclarationPath(renamed.renamedFrom)} to ${deploymentDeclarationPath(renamed.key)}.`,
+          file: deploymentDeclarationPath(user.key),
+        }
+      : {
+          hint: `Rename childWorkflow('${renamed.renamedFrom}') to childWorkflow('${renamed.key}') there.`,
+          file: `${workflowFolder(user.key)}/${SOURCE_ENTRY_FILE}`,
+        }
+  )
+}
+
+/** A planned workflow change whose folder this apply renames from `renamedFrom`. */
+type RenamedWorkflow = PlannedChange & { renamedFrom: string; storedId: string }
+
+/**
+ * Refuses each workflow folder rename (`renamedFrom`) while the directory still names the workflow
+ * by its old key: a deployment file or an evaluated folder by the references it compiled to, a
+ * folder sent unchanged (or found as stored) by its stored workflow, whose text named the workflow
+ * by that key when it was read. The apply would leave them naming no workflow. A rename whose
+ * users could not be checked in time is refused too.
+ */
+export async function checkRenamesInUse(
+  changes: PlannedChange[],
+  unchanged: ReadonlyMap<WorkspaceKind, ReadonlySet<string>>,
+  workspaceId: string
+): Promise<void> {
+  const renames = changes.filter(
+    (change): change is RenamedWorkflow =>
+      change.kind === 'workflow' && change.renamedFrom !== undefined && !!change.storedId
+  )
+  if (renames.length === 0) return
+  const byOldKey = new Map(renames.map((renamed) => [renamed.renamedFrom, renamed]))
+  // A held user is not written and its errors refuse nothing, so its rename carries the refusal.
+  // A held folder names the old key both in its refs and as stored: it is reported once.
+  const reported = new Set<string>()
+  const refuse = (user: PlannedChange, renamed: RenamedWorkflow) => {
+    const pair = `${user.kind}:${user.key}>${renamed.key}`
+    if (reported.has(pair)) return
+    reported.add(pair)
+    const carrier = user.held ? renamed : user
+    carrier.diagnostics.push(renamedInUseFinding(user, renamed))
+  }
+  // Declared folders judged by their stored workflow, whose text names the old key.
+  const stored = new Map<string, PlannedChange>()
+  for (const change of changes) {
+    for (const ref of change.refs ?? []) {
+      const renamed = ref.kind === 'workflow' ? byOldKey.get(ref.key) : undefined
+      if (renamed) refuse(change, renamed)
+    }
+    if (change.kind === 'workflow' && change.storedId && change.decl) {
+      if (!writesRefs(change, unchanged)) stored.set(change.storedId, change)
+    }
+  }
+  if (stored.size === 0) return
+  const using = await workflowsUsing(
+    workspaceId,
+    renames.map((renamed) => renamed.storedId)
+  )
+  if (using === null) {
+    for (const change of renames) change.diagnostics.push(inUseUncheckedFinding(change, 'renamed'))
+    return
+  }
+  for (const renamed of renames) {
+    for (const user of using.get(renamed.storedId) ?? []) {
+      const folder = stored.get(user.id)
+      if (user.draft && folder) refuse(folder, renamed)
+    }
   }
 }

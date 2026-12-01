@@ -48,7 +48,10 @@ export function withFallback(
   }
 }
 
-/** `resources`, falling back to `pending` for a key, id or name it does not resolve. */
+/**
+ * `resources`, falling back to `pending` for a key, id or name it does not resolve; a resource the
+ * apply moves to a new key (`moved`) is named by that key first.
+ */
 function withPendingResources(
   resources: ResourceKeyResolver,
   pending: readonly PendingResource[]
@@ -56,12 +59,20 @@ function withPendingResources(
   if (pending.length === 0) return resources
   const byId = (kind: ResourceKind, id: string) =>
     pending.find((entry) => entry.kind === kind && entry.id === id)
-  return withFallback(resources, {
+  const resolver = withFallback(resources, {
     toKey: (kind, id) => byId(kind, id)?.key ?? null,
     toId: (kind, key) =>
       pending.find((entry) => entry.kind === kind && entry.key === key)?.id ?? null,
     nameOf: (kind, id) => byId(kind, id)?.name ?? null,
   })
+  const moved = pending.filter((entry) => entry.moved)
+  if (moved.length === 0) return resolver
+  return {
+    ...resolver,
+    toKey: (kind, id) =>
+      moved.find((entry) => entry.kind === kind && entry.id === id)?.key ??
+      resolver.toKey(kind, id),
+  }
 }
 
 /**
