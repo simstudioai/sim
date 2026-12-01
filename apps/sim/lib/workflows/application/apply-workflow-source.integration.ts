@@ -3567,6 +3567,82 @@ describe('stored edges every save drops', () => {
     }
   )
 
+  check(
+    'moving a block out of a loop does not bring back its dropped edge into a locked block',
+    async () => {
+      const workflowId = generateId()
+      const ids = {
+        start: generateId(),
+        loop: generateId(),
+        child: generateId(),
+        target: generateId(),
+        dropped: generateId(),
+      }
+      const now = new Date()
+      await db.insert(workflow).values({
+        id: workflowId,
+        userId: ownerId,
+        workspaceId,
+        name: `Source apply ${workflowId}`,
+        lastSynced: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      const block = (id: string, type: string, name: string, extra: Partial<BlockState> = {}) =>
+        ({
+          id,
+          type,
+          name,
+          position: { x: 0, y: 0 },
+          subBlocks: {},
+          outputs: {},
+          enabled: true,
+          ...extra,
+        }) as BlockState
+      const saved = await saveWorkflowToNormalizedTables(workflowId, {
+        blocks: {
+          [ids.start]: block(ids.start, 'start_trigger', 'Start'),
+          [ids.loop]: block(ids.loop, 'loop', 'Repeat', { data: { loopType: 'for', count: 2 } }),
+          [ids.child]: block(ids.child, 'function', 'Child', {
+            subBlocks: { code: { id: 'code', type: 'code', value: 'return 1' } },
+            data: { parentId: ids.loop, extent: 'parent' },
+          }),
+          [ids.target]: block(ids.target, 'function', 'Target', {
+            subBlocks: { code: { id: 'code', type: 'code', value: 'return 2' } },
+            locked: true,
+          }),
+        },
+        edges: [
+          { id: generateId(), source: ids.start, target: ids.loop },
+          {
+            id: generateId(),
+            source: ids.loop,
+            target: ids.child,
+            sourceHandle: 'loop-start-source',
+          },
+          { id: ids.dropped, source: ids.child, target: ids.target },
+        ],
+        loops: {},
+        parallels: {},
+      })
+      if (!saved.success) throw new Error(`Seeding the workflow failed: ${saved.error}`)
+      const source = await getSource(workflowId)
+      expect(source.diagnostics.map((d) => d.code)).toContain('W_CANON_EDGE_DROPPED')
+      const entry = source.files['workflow.ts']
+      const child = entry.match(/^ +const (\w+) = fn\('Child'.*\n/m)
+      if (!child) throw new Error(`The source declares no Child block:\n${entry}`)
+      const moved = entry
+        .replace(child[0], '')
+        .replace(new RegExp(`^ +\\w+\\.to\\(${child[1]}\\)\\n`, 'm'), '')
+        .replace(/^}\)\s*$/m, `${child[0].trim()}\n})\n`)
+
+      const result = await apply(source, { ...source.files, 'workflow.ts': moved })
+
+      expect(result.applied).toBe(true)
+      expect(await storedEdgeIds(workflowId)).not.toContain(ids.dropped)
+    }
+  )
+
   check('an apply that writes removes such an edge and counts it as removed', async () => {
     const seeded = await seedEdgeIntoLockedTrigger()
     const source = await getSource(seeded.workflowId)
