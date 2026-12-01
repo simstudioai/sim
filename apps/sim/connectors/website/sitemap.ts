@@ -36,6 +36,7 @@ export interface WebsitePage {
   lastModified?: string
 }
 
+/** The pages one sitemap discovery found, and whether it stopped before the sitemaps ran out. */
 export interface WebsiteDiscovery {
   pages: WebsitePage[]
   /** The sitemaps listed more pages than one discovery reads. */
@@ -50,6 +51,7 @@ interface SitemapDiscoveryOptions {
   retryOptions?: SecureFetchRetryOptions
 }
 
+/** What a page must satisfy to be synced: the site, its robots.txt, and the configured paths. */
 export interface WebsiteScope {
   site: WebsiteSite
   robots: RobotsPolicy

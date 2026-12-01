@@ -9,6 +9,7 @@ import { WEBSITE_CRAWLER_TOKEN } from '@/connectors/website/robots'
 const CHROME_SELECTOR =
   'body > header, body > footer, nav, [role="navigation"], [role="banner"], [role="contentinfo"]'
 
+/** What a rendered page contributes to the index: its title, its text, and whether it opts out. */
 export interface WebsitePageText {
   title: string
   text: string
