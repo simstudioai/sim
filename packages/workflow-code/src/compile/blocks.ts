@@ -909,8 +909,13 @@ function compileField(
   if (compiled.kind === 'absent' || compiled.kind === 'todo') {
     for (const member of field.kind === 'pair' ? field.members : [field.sub]) {
       state.unset.add(member.id)
-      // Leaving out a field creation mints keeps the stored value; a written `null` clears it.
-      if (compiled.kind === 'absent' && mintsFreshValue(member)) {
+      // Leaving out a field creation mints keeps the stored value; a written `null` clears a
+      // stored one (nothing to clear when none is stored, so an unchanged apply stays a no-op).
+      if (
+        compiled.kind === 'absent' &&
+        mintsFreshValue(member) &&
+        storedParamOf(ctx, decl, member.id) !== undefined
+      ) {
         setOwn(params, member.id, { kind: 'value', value: null })
       }
     }

@@ -989,4 +989,25 @@ describe('a webhook token creation minted', () => {
     )
     expect(applied.materialized?.state.blocks[webhook.id]?.subBlocks.token?.value).toBeNull()
   })
+
+  it('re-applies an explicit null over a cleared token as a no-op', () => {
+    const [webhookCase] = generateReapplyCorpus()
+    if (!webhookCase) throw new Error('the registry has no generic_webhook block')
+    const state = structuredClone(webhookCase.state)
+    const [webhook] = Object.values(state.blocks)
+    const token = webhook?.subBlocks.token
+    if (!webhook || !token) throw new Error('the webhook fixture has no token subBlock')
+    token.value = null
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain('{ requireAuth: true }')
+    const withNull = entry.replace('{ requireAuth: true }', '{ requireAuth: true, token: null }')
+    const applied = applySource(
+      state,
+      got,
+      { ...got.files, [SOURCE_ENTRY_FILE]: withNull },
+      catalog
+    )
+    expect(applied.noop).toBe(true)
+  })
 })
