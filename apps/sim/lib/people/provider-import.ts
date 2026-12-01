@@ -239,14 +239,13 @@ export async function readProviderProfiles(input: ProviderInput & { organization
     if (person.title) row.title = person.title
     if (person.department) row.department = person.department
     if (person.location) row.location = person.location
-    if (person.startDate) row.startDate = person.startDate
     if (person.managerExternalId)
       row.managerEmail =
         profiles.get(person.managerExternalId)?.email || '(unavailable in this directory)'
     return row
   })
   return {
-    headers: ['email', 'title', 'department', 'location', 'startDate', 'managerEmail'],
+    headers: ['email', 'title', 'department', 'location', 'managerEmail'],
     rows,
     sourceId: reader.sourceId,
   }
