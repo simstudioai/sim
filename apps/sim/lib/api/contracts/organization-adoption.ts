@@ -49,7 +49,7 @@ const surfaceCountsSchema = z.object({
   workflows: useCount,
 }) satisfies z.ZodType<Record<AdoptionSurface, number>>
 
-export const organizationAdoptionSummarySchema = z.object({
+const organizationAdoptionSummarySchema = z.object({
   /** Current members of the organization. */
   members: z.number().int().nonnegative(),
   /** Distinct members active in the 1, 7 and 28 days ending at the window's end (or now). */
@@ -78,12 +78,12 @@ export const organizationAdoptionSummarySchema = z.object({
 })
 export type OrganizationAdoptionSummary = z.output<typeof organizationAdoptionSummarySchema>
 
-export const organizationAdoptionMembersQuerySchema = adoptionWindowQuerySchema.extend({
+const organizationAdoptionMembersQuerySchema = adoptionWindowQuerySchema.extend({
   sort: z.enum(ADOPTION_MEMBER_SORTS).default('days'),
   page: z.coerce.number().int().min(0).max(ADOPTION_MAX_PAGE).default(0),
 })
 
-export const organizationAdoptionMemberSchema = z.object({
+const organizationAdoptionMemberSchema = z.object({
   userId: z.string(),
   name: z.string(),
   email: z.string(),
@@ -95,17 +95,17 @@ export const organizationAdoptionMemberSchema = z.object({
 })
 export type OrganizationAdoptionMember = z.output<typeof organizationAdoptionMemberSchema>
 
-export const organizationAdoptionMembersSchema = z.object({
+const organizationAdoptionMembersSchema = z.object({
   rows: z.array(organizationAdoptionMemberSchema).max(ADOPTION_PAGE_SIZE),
   hasMore: z.boolean(),
 })
 export type OrganizationAdoptionMembers = z.output<typeof organizationAdoptionMembersSchema>
 
-export const organizationAdoptionBreakdownQuerySchema = adoptionWindowQuerySchema.extend({
+const organizationAdoptionBreakdownQuerySchema = adoptionWindowQuerySchema.extend({
   dimension: z.enum(ADOPTION_BREAKDOWN_DIMENSIONS).default('department'),
 })
 
-export const organizationAdoptionBreakdownSchema = z.object({
+const organizationAdoptionBreakdownSchema = z.object({
   rows: z
     .array(
       z.object({

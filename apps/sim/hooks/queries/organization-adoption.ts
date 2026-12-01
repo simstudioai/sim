@@ -14,7 +14,7 @@ import {
 
 const ORGANIZATION_ADOPTION_STALE_TIME = 60 * 1000
 
-export const organizationAdoptionKeys = {
+const organizationAdoptionKeys = {
   all: (organizationId: string) =>
     [...organizationUsageKeys.all(organizationId), 'adoption'] as const,
   summary: (organizationId: string, window: OrganizationUsageWindowKey) =>
