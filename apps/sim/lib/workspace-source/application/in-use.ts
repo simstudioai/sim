@@ -299,12 +299,22 @@ export async function checkRenamesInUse(
   )
   if (renames.length === 0) return
   const byOldKey = new Map(renames.map((renamed) => [renamed.renamedFrom, renamed]))
+  // A held user is not written and its errors refuse nothing, so its rename carries the refusal.
+  // A held folder names the old key both in its refs and as stored: it is reported once.
+  const reported = new Set<string>()
+  const refuse = (user: PlannedChange, renamed: RenamedWorkflow) => {
+    const pair = `${user.kind}:${user.key}>${renamed.key}`
+    if (reported.has(pair)) return
+    reported.add(pair)
+    const carrier = user.held ? renamed : user
+    carrier.diagnostics.push(renamedInUseFinding(user, renamed))
+  }
   // Declared folders judged by their stored workflow, whose text names the old key.
   const stored = new Map<string, PlannedChange>()
   for (const change of changes) {
     for (const ref of change.refs ?? []) {
       const renamed = ref.kind === 'workflow' ? byOldKey.get(ref.key) : undefined
-      if (renamed) change.diagnostics.push(renamedInUseFinding(change, renamed))
+      if (renamed) refuse(change, renamed)
     }
     if (change.kind === 'workflow' && change.storedId && change.decl) {
       if (!writesRefs(change, unchanged)) stored.set(change.storedId, change)
@@ -322,7 +332,7 @@ export async function checkRenamesInUse(
   for (const renamed of renames) {
     for (const user of using.get(renamed.storedId) ?? []) {
       const folder = stored.get(user.id)
-      if (user.draft && folder) folder.diagnostics.push(renamedInUseFinding(folder, renamed))
+      if (user.draft && folder) refuse(folder, renamed)
     }
   }
 }

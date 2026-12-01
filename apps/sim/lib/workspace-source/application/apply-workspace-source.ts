@@ -344,9 +344,8 @@ export const applyWorkspaceSource = defineAuthorizedWorkspaceUseCase({
       Object.assign(result.files, plan.reprint)
       const base: WorkspaceBaseV1 = { ...plan.base, resources: { ...plan.base.resources } }
       for (const change of plan.changes) {
-        if (change.action !== 'noop') continue
+        if (change.action !== 'noop' || change.renamedFrom !== undefined) continue
         if (change.base) base.resources[resourceAddress(change.kind, change.key)] = change.base
-        dropRenamedEntry(base, change)
       }
       const applyId = generateId()
       result.applyId = applyId
@@ -354,6 +353,7 @@ export const applyWorkspaceSource = defineAuthorizedWorkspaceUseCase({
         writeAll(plan.changes, ctx, plan.staged, lease, base, result)
       )
       await consumeStagedBlobs(stagingScopeOf(principal, context.workspaceId), consumed)
+      moveUnwrittenWithRenames(base, plan.changes)
       result.base = base
       recordWorkspaceSourceApplied(facts, plan.changes, result)
       logger.info('Applied workspace source', {
@@ -401,6 +401,23 @@ async function consumeStagedBlobs(target: StagingScope, consumed: StagedBlob[]):
       workspaceId: target.workspaceId,
       error: getErrorMessage(error),
     })
+  }
+}
+
+/**
+ * Moves the base entry of each no-op that follows a workflow rename (an unchanged deployment) to
+ * the new key, once that rename was written: the base then records the workflow under the new key
+ * and no longer under the old one. A rename held back or stopped by a failed write moves nothing.
+ */
+function moveUnwrittenWithRenames(base: WorkspaceBaseV1, changes: readonly PlannedChange[]): void {
+  for (const change of changes) {
+    if (change.action !== 'noop' || change.renamedFrom === undefined) continue
+    const moved =
+      base.resources[resourceAddress('workflow', change.key)] !== undefined &&
+      base.resources[resourceAddress('workflow', change.renamedFrom)] === undefined
+    if (!moved) continue
+    if (change.base) base.resources[resourceAddress(change.kind, change.key)] = change.base
+    dropRenamedEntry(base, change)
   }
 }
 

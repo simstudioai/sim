@@ -919,6 +919,8 @@ export const workflowAdapter: KindAdapter<'workflow', StoredWorkflowState> = {
     }
     if (change.renamedFrom !== undefined) {
       await updateWorkflow.authorize({ principal, input: { workflowId: change.storedId } })
+      // A key-only move runs no update, so it takes the update's lock check (its own or its folder's).
+      await requireMutableWorkflow(change.storedId)
     }
   },
 

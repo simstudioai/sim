@@ -1577,5 +1577,99 @@ export default workflow('Caller', {}, () => {
         })
       }
     )
+
+    /** Declares a secret the workspace has no value for, so a workflow reading it is held back. */
+    const MISSING_SECRET = {
+      'secrets.ts': `// @sim-sdk 1
+import { defineSecrets } from '@sim/workflow-sdk/workspace'
+
+export default defineSecrets({
+  OPENAI_API_KEY: { description: 'Model access' },
+})
+`,
+    }
+    const WITH_SECRETS: WorkspaceKind[] = ['secret', 'workflow', 'deployment']
+
+    /** `text` with its agent reading the missing secret. */
+    function readingSecret(text: string): string {
+      return text
+        .replace('import { agent, ', 'import { agent, env, ')
+        .replace(
+          "model: 'claude-sonnet-4-6',",
+          "model: 'claude-sonnet-4-6',\n    apiKey: env.OPENAI_API_KEY,"
+        )
+    }
+
+    check('refuses a key-only move of a locked workflow, writing nothing', async () => {
+      const workspaceId = await workspaces.create({ name: 'Workspace source locked', ownerId })
+      const created = await apply(workspaceId, { [WORKFLOW]: NIGHTLY })
+      expect(created.failed).toBeUndefined()
+      const id = await workflowId(workspaceId)
+      await db.update(workflow).set({ locked: true }).where(eq(workflow.id, id))
+      const sent = asUnchanged(moved(created.files, 'nightly', 'evening'), workspaceId)
+
+      const refused = await refusal(apply(workspaceId, sent, { base: created.base }))
+
+      expect(codes(refused.diagnostics)).toContain('E_APPLY_LOCKED')
+      expect(Object.keys((await getAll(workspaceId, ['workflow'])).files)).toContain(WORKFLOW)
+    })
+
+    check('refuses the rename while a held-back caller still names the old key', async () => {
+      const { workspaceId, files, base } = await withCaller()
+      const renamed = moved(files, 'nightly', 'evening')
+      delete renamed[DEPLOYMENT]
+      const caller = RUNS_NIGHTLY.replace(
+        'import { childWorkflow, runWorkflow, trigger, workflow }',
+        'import { agent, childWorkflow, env, runWorkflow, trigger, workflow }'
+      ).replace(
+        '  start.to(run)',
+        "  const ask = agent('Ask', {\n    model: 'claude-sonnet-4-6',\n    apiKey: env.OPENAI_API_KEY,\n    messages: [{ role: 'user', content: 'Hi' }],\n  })\n  start.to(run)\n  run.to(ask)"
+      )
+      const sent: Files = {
+        ...asUnchanged(renamed, workspaceId),
+        ...MISSING_SECRET,
+        'deployments/evening.ts': files[DEPLOYMENT],
+        [CALLER]: caller,
+      }
+
+      const refused = await refusal(apply(workspaceId, sent, { base, kinds: WITH_SECRETS }))
+
+      expect(
+        refused.diagnostics
+          .filter((finding) => finding.code === 'E_WORKFLOW_RENAMED_IN_USE')
+          .map((finding) => finding.file)
+      ).toEqual([CALLER])
+      expect(Object.keys((await getAll(workspaceId, ['workflow'])).files)).toContain(WORKFLOW)
+    })
+
+    check(
+      'keeps the deployment under the old key when the renamed folder is held back',
+      async () => {
+        const deployed = await deployedWorkspace(PINNED)
+        const { workspaceId, base } = deployed
+        const files: Files = deployed.files
+        const renamed = moved(
+          { ...files, [WORKFLOW]: readingSecret(files[WORKFLOW]) },
+          'nightly',
+          'evening'
+        )
+        delete renamed[DEPLOYMENT]
+        const sent: Files = {
+          ...renamed,
+          ...MISSING_SECRET,
+          'deployments/evening.ts': files[DEPLOYMENT],
+        }
+
+        const result = await apply(workspaceId, sent, { base, kinds: WITH_SECRETS })
+
+        expect(result.failed).toBeUndefined()
+        expect(result.plan.filter((change) => change.held).map(({ key }) => key)).toEqual([
+          'evening',
+        ])
+        expect(result.base.resources['workflow:nightly']).toBeDefined()
+        expect(result.base.resources['deployment:nightly']).toBeDefined()
+        expect(result.base.resources['deployment:evening']).toBeUndefined()
+      }
+    )
   })
 })
