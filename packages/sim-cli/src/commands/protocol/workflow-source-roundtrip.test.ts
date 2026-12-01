@@ -43,6 +43,7 @@ vi.mock('../../context', async () => {
     profileFrom: () => profile,
     actingProfileFrom: () => profile,
     clientFrom: () => ({ client: new SimClient(profile), profile }),
+    setWorkingDirectoryWorkspace: () => {},
   }
 })
 

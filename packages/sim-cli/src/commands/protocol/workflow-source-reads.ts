@@ -1,8 +1,8 @@
 import type { Command } from 'commander'
-import { setWorkingDirectoryWorkspace } from '../../context'
+import { profileFrom, setWorkingDirectoryWorkspace } from '../../context'
 import { heldAction } from '../../runtime/build'
 import { callsOperations } from '../../runtime/called-operations'
-import { absoluteDirOption, enclosingWorkspace } from './source-dir'
+import { absoluteDirOption, directoryWorkspace, enclosingWorkspace } from './source-dir'
 import { heldWorkflowId, resolveWorkflow } from './workflow-source-get'
 
 const DIR_FLAG = 'dir'
@@ -20,23 +20,29 @@ function generatedLeafWithDir(
       `workflows source ${name} must be registered before --dir can be attached to it`
     )
   }
-  leaf.option(
-    `--${DIR_FLAG} <dir>`,
-    `Source directory whose ${reads} to read (default: the one the command runs in)`
-  )
+  leaf.option(`--${DIR_FLAG} <dir>`, `Source directory whose ${reads} to read`, '.')
   absoluteDirOption(leaf)
   return [leaf, previous]
 }
 
 /**
- * The `--dir` the command was given, after making it the directory the command acts in: the
- * workspace it names is the one read, as for a command run inside it.
+ * Makes `--dir` the directory the command acts in, as if run inside it: the workspace it (or a
+ * directory above it) names is the one read, and none when it names none. A `--workspace` or
+ * `SIM_WORKSPACE` naming another one than its record is refused, as the directory's other
+ * commands refuse it ({@link directoryWorkspace}). Returns the directory.
  */
-async function actInDirectory(command: Command): Promise<string | undefined> {
-  const dir: unknown = command.getOptionValue(DIR_FLAG)
-  if (typeof dir !== 'string') return undefined
+async function actInDirectory(command: Command): Promise<string> {
+  const dir = String(command.getOptionValue(DIR_FLAG))
   const named = await enclosingWorkspace(dir)
-  if (named) setWorkingDirectoryWorkspace(command, named)
+  setWorkingDirectoryWorkspace(command, named)
+  if (named && !named.starter) {
+    directoryWorkspace(
+      dir,
+      named.workspaceId,
+      profileFrom(command),
+      (_from, _named, setting) => `Drop ${setting}, or pass --dir naming a directory of it.`
+    )
+  }
   return dir
 }
 
@@ -61,7 +67,7 @@ export function attachWorkflowSourceReads(source: Command): void {
     const workflow: unknown = command.getOptionValue('workflowId')
     if (typeof workflow === 'string') {
       command.setOptionValue('workflowId', await resolveWorkflow(connectCatalog().client, workflow))
-    } else if (dir !== undefined) {
+    } else {
       const held = await heldWorkflowId(dir)
       if (held !== null) command.setOptionValue('workflowId', held)
     }

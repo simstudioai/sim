@@ -8597,7 +8597,7 @@ sim workflows source catalog [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--workflow-id <value>` | No | Workflow id, or its exact name: adds every block type already placed in it, the ones the caller could not add marked `addable: false`. |
-| `--dir <dir>` | No | Source directory whose workspace and workflow to read (default: the one the command runs in). |
+| `--dir <dir>` | No | Source directory whose workspace and workflow to read. Defaults to `.`. |
 | `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>
@@ -8618,7 +8618,7 @@ sim workflows source resources [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--dir <dir>` | No | Source directory whose workspace to read (default: the one the command runs in). |
+| `--dir <dir>` | No | Source directory whose workspace to read. Defaults to `.`. |
 | `--json` | No | Print machine-readable JSON (same as --output json). |
 
 </CommandTable>

@@ -298,6 +298,36 @@ describe('the workflow source reads', () => {
     }
   })
 
+  it('reads the directory --dir names, not the one it runs in, and refuses a -w naming another', async () => {
+    const workflowId = '00000000-0000-4000-8000-00000000000a'
+    const recorded = directoryWith({ workflowId, workspaceId: 'ws_dir' })
+    const plain = mkdtempSync(join(tmpdir(), 'sim-cli-source-read-plain-'))
+    const previous = process.cwd()
+    process.chdir(recorded)
+    try {
+      const options = { workspace: '', profileWorkspace: 'ws_profile' }
+      await runAgainst(['workflows', 'source', 'catalog'], notFound(), options)
+      expect(requestedUrls()).toEqual([
+        `https://sim.example/api/v2/workspaces/ws_dir/workflows/source/catalog?workflowId=${workflowId}`,
+      ])
+
+      await runAgainst(['workflows', 'source', 'resources', '--dir', plain], notFound(), options)
+      expect(requestedUrls()).toEqual([
+        'https://sim.example/api/v2/workspaces/ws_profile/workflows/source/resources',
+      ])
+
+      const other = await runAgainst(['workflows', 'source', 'resources'], notFound(), {
+        workspace: 'ws_env',
+      })
+      expect(other.stderr).toContain('SOURCE_OTHER_WORKSPACE')
+      expect(requestedUrls()).toEqual([])
+    } finally {
+      process.chdir(previous)
+      rmSync(recorded, { recursive: true, force: true })
+      rmSync(plain, { recursive: true, force: true })
+    }
+  })
+
   it('reads the catalog for a workflow named by its exact name', async () => {
     const workflowId = '00000000-0000-4000-8000-00000000000c'
     await runAgainst(['workflows', 'source', 'catalog', '--workflow-id', 'Triage'], (url) =>

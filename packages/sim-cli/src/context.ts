@@ -51,12 +51,13 @@ function rootOf(command: Command): Command {
 }
 
 /**
- * Records the workspace the source directory `command`'s program runs in names: the terminal reads
- * the working directory's before each action, and a `--dir` read names its directory's.
+ * Records the workspace the source directory `command`'s program runs in names (`null`: none): the
+ * terminal reads the working directory's before each action, and a `--dir` read its directory's.
  * {@link actingProfileFrom} then gives it to every command the program runs.
  */
-export function setWorkingDirectoryWorkspace(command: Command, named: NamedWorkspace): void {
-  workingDirectoryWorkspaces.set(rootOf(command), named)
+export function setWorkingDirectoryWorkspace(command: Command, named: NamedWorkspace | null): void {
+  if (named) workingDirectoryWorkspaces.set(rootOf(command), named)
+  else workingDirectoryWorkspaces.delete(rootOf(command))
 }
 
 /**

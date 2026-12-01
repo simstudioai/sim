@@ -85,8 +85,7 @@ export async function runTerminalCli(suppliedProgram?: Command): Promise<void> {
   // because it is a terminal's alone: an embedded run has no working directory of its own.
   program.hook('preAction', async (_program, command) => {
     acting = command
-    const named = await enclosingWorkspace(process.cwd())
-    if (named) setWorkingDirectoryWorkspace(program, named)
+    setWorkingDirectoryWorkspace(program, await enclosingWorkspace(process.cwd()))
   })
   try {
     await program.parseAsync(process.argv)
