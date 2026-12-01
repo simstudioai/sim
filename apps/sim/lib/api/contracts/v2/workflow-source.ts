@@ -27,19 +27,33 @@ export const v2GetWorkflowSourceContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(workflowSourceSchema) },
 })
 
+const sourceWriteDrySchema = booleanQueryFlagSchema
+  .optional()
+  .describe(
+    'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.'
+  )
+
 const applyWorkflowSourceQuerySchema = foldDeprecatedName(
   z
     .object({
-      dry: booleanQueryFlagSchema
-        .optional()
-        .describe(
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.'
-        ),
+      dry: sourceWriteDrySchema,
       allowDelete: booleanQueryFlagSchema
         .optional()
         .describe(
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.'
+          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them.'
         ),
+      dryRun: deprecatedRequestName('dry', booleanQueryFlagSchema.optional()),
+    })
+    .strict(),
+  'dryRun',
+  'dry'
+)
+
+/** A create has no blocks to delete, so it takes only `dry` (and its deprecated `dryRun`). */
+const createWorkflowFromSourceQuerySchema = foldDeprecatedName(
+  z
+    .object({
+      dry: sourceWriteDrySchema,
       dryRun: deprecatedRequestName('dry', booleanQueryFlagSchema.optional()),
     })
     .strict(),
@@ -247,6 +261,11 @@ const applyWorkflowSourceDataSchema = z
       .describe(
         'True when the draft was written or the workflow renamed or redescribed; false on a dry run and on a no-op.'
       ),
+    wroteSourceMeta: z
+      .boolean()
+      .describe(
+        'True when the source’s block names, order and comments were saved. With `applied: false`, the source changed only those, so it was saved although the graph did not change; false on a dry run and on a true no-op.'
+      ),
     diff: sourceDiffSchema,
     diagnostics: z
       .array(sourceDiagnosticSchema)
@@ -358,7 +377,11 @@ export const v2CreateWorkflowFromSourceContract = defineRouteContract({
   method: 'POST',
   path: '/api/v2/workspaces/[workspaceId]/workflows/source',
   params: createWorkflowFromSourceParamsSchema,
-  query: applyWorkflowSourceQuerySchema,
+  query: createWorkflowFromSourceQuerySchema,
   body: createWorkflowFromSourceBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(applyWorkflowSourceDataSchema) },
+  response: {
+    mode: 'json',
+    status: [200, 201],
+    schema: v2DataResponse(applyWorkflowSourceDataSchema),
+  },
 })

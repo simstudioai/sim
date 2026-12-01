@@ -784,6 +784,7 @@ export type ApplyWorkflowSourceResponse = {
     dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -5246,7 +5247,6 @@ export type CreateWorkflowFromSourceParams = {
 
 export type CreateWorkflowFromSourceQuery = {
   dry?: boolean
-  allowDelete?: boolean
   dryRun?: boolean
 }
 
@@ -5271,6 +5271,7 @@ export type CreateWorkflowFromSourceResponse = {
     dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -14539,6 +14540,7 @@ export type PlanWorkflowSourceResponse = {
     dry: boolean
     dryRun: boolean
     applied: boolean
+    wroteSourceMeta: boolean
     diff: {
       noop: boolean
       meta?: Array<'name' | 'description'>
@@ -20864,12 +20866,12 @@ export const V2_OPERATIONS = {
       dry: {
         kind: 'boolean',
         describe:
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
+          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
       },
       allowDelete: {
         kind: 'boolean',
         describe:
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.',
+          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them.',
       },
     },
     body: {
@@ -22546,12 +22548,7 @@ export const V2_OPERATIONS = {
       dry: {
         kind: 'boolean',
         describe:
-          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed apply would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
-      },
-      allowDelete: {
-        kind: 'boolean',
-        describe:
-          'Allow the apply to delete blocks and variables the source no longer declares. Without it, an apply that would delete any block is refused with `E_APPLY_BLOCK_DELETE`, and one that would delete any variable with `E_APPLY_VARIABLE_DELETE`, naming them. Ignored when creating a workflow.',
+          'Run every check without writing, auditing, or notifying collaborators. Findings, errors included, come back in `diagnostics` with `applied: false` and a `200`, and the files, lock and fingerprint show what a committed write would store. A request refused before the source is evaluated (an invalid or oversized body, a locked workflow or folder) gets the same status as without `dry`, and a create under a taken name answers `409`.',
       },
     },
     body: {

@@ -1,5 +1,6 @@
 import { requirePrincipalSubjectUserId, type WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { mergeSubblockStateWithValues } from '@sim/workflow-persistence/subblocks'
+import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   inlinesRunFiles,
@@ -120,8 +121,29 @@ function resolveStopAfterBlock(
   return blockId
 }
 
-function listTriggers(options: ReturnType<typeof resolveTriggerRunOptions>): string {
+type TriggerRunOptions = ReturnType<typeof resolveTriggerRunOptions>
+
+function listTriggers(options: TriggerRunOptions): string {
   return options.map((option) => `${option.triggerBlockId} (${option.blockName})`).join(', ')
+}
+
+/**
+ * The runnable trigger `selector` names: its block id, else its display name or reference key
+ * ("Nightly" and `nightly`), as a block selector names any block. One naming no runnable trigger,
+ * or several, is refused with the triggers to choose from.
+ */
+function selectTrigger(options: TriggerRunOptions, selector: string): TriggerRunOptions[number] {
+  const byId = options.find((option) => option.triggerBlockId === selector)
+  if (byId) return byId
+  const key = normalizeWorkflowBlockName(selector)
+  const named = options.filter((option) => normalizeWorkflowBlockName(option.blockName) === key)
+  if (named.length === 1) return named[0]
+  throw new OrchestrationError(
+    'validation',
+    named.length > 1
+      ? `run.entry.blockId "${selector}" names ${named.length} runnable triggers: ${listTriggers(named)}. Pass one of their ids.`
+      : `run.entry.blockId "${selector}" is not a runnable trigger in the saved workflow. Valid triggers: ${listTriggers(options)}.`
+  )
 }
 
 async function executionServiceInput(params: {
@@ -189,18 +211,11 @@ export const executeManualWorkflowOperation = defineAuthorizedWorkflowUseCase({
 
     let selected = options[0]
     if (input.triggerBlockId) {
-      const explicit = options.find((option) => option.triggerBlockId === input.triggerBlockId)
-      if (!explicit) {
-        throw new OrchestrationError(
-          'validation',
-          `run.entry.blockId "${input.triggerBlockId}" is not a runnable trigger in the saved workflow. Valid triggers: ${listTriggers(options)}.`
-        )
-      }
-      selected = explicit
+      selected = selectTrigger(options, input.triggerBlockId)
     } else if (options.length > 1) {
       throw new OrchestrationError(
         'validation',
-        `This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: ${listTriggers(options)}.`
+        `This workflow has multiple runnable triggers. Choose one with run.entry.blockId, by its id or name: ${listTriggers(options)}.`
       )
     }
 

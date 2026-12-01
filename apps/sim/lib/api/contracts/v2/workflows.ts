@@ -1679,7 +1679,7 @@ export const v2WorkflowRunSelectionSchema = z.discriminatedUnion('source', [
                   .min(1, 'run.entry.blockId cannot be empty')
                   .optional()
                   .describe(
-                    'Runnable trigger block to enter through. Omit only when the saved workflow has exactly one runnable trigger.'
+                    'Runnable trigger block to enter through: its id, display name or reference key (the name lowercased, whitespace and dots removed). Omit only when the saved workflow has exactly one runnable trigger.'
                   ),
                 sample: z
                   .boolean()

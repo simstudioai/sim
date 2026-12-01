@@ -71,6 +71,7 @@ function outcome(overrides: { dry?: boolean; diagnostics?: unknown[]; notes?: st
       workspaceId: WORKSPACE_ID,
       dry,
       applied: !dry,
+      wroteSourceMeta: false,
       diff: {
         noop: false,
         blocks: {
@@ -1226,6 +1227,29 @@ describe('sim workflows source apply', () => {
         )
       })
 
+      it('says a source that changed only names, order or comments was saved, not that nothing changed', async () => {
+        setTerminal(false)
+        const renamed = outcome()
+        renamed.data.applied = false
+        renamed.data.wroteSourceMeta = true
+        renamed.data.diff.noop = true
+        request.mockResolvedValue(renamed)
+        contextMockFns.mockRequestRaw.mockResolvedValue(
+          runAnswer({ status: 'failed', error: { message: 'score is not a number' } })
+        )
+
+        await expect(apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', '{}')).rejects.toThrow(
+          /^The apply was saved into .*, but the test run failed: score is not a number\. Fix the source/
+        )
+        expect(stdoutJson()).toMatchObject({
+          summary: expect.stringMatching(
+            /^saved \(names, order or comments only\): no graph changes;/
+          ),
+          applied: false,
+          wroteSourceMeta: true,
+        })
+      })
+
       it("prints the run's side effects before the result, so the output still ends with it", async () => {
         setTerminal(false)
         contextMockState.output = 'table'
@@ -1277,7 +1301,7 @@ describe('sim workflows source apply', () => {
             path === DEPLOY_PATH ? deployed : path === STATUS_PATH ? liveStatus : twoTriggers()
           )
         const several =
-          'This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: b-api (API), b-hook (Shop Webhook).'
+          'This workflow has multiple runnable triggers. Choose one with run.entry.blockId, by its id or name: b-api (API), b-hook (Shop Webhook).'
 
         it('names each trigger and the corrected command when a --run names none', async () => {
           setTerminal(false)
@@ -1414,6 +1438,53 @@ describe('sim workflows source apply', () => {
           expect(stdoutJson()).toMatchObject({
             next: { command: `sim workflows source apply --dir ${dir} --run 'api={"x":1}' --yes` },
           })
+        })
+
+        it('resends a rate-limited --run, and reports one still limited as a failed run of the saved apply', async () => {
+          setTerminal(false)
+          serveTwoTriggers()
+          contextMockFns.mockRequestRaw
+            .mockResolvedValueOnce(runAnswer({ status: 'completed', output: { source: 'api' } }))
+            .mockRejectedValueOnce(
+              new SimApiError(
+                'API rate limit exceeded (still limited after 6 retries). Nothing more was sent; wait a minute, then run the command again.',
+                429,
+                'RATE_LIMITED',
+                undefined,
+                9
+              )
+            )
+
+          const error = await apply(
+            WORKFLOW_ID,
+            '--dir',
+            dir,
+            '--yes',
+            '--run',
+            'api={}',
+            '--run',
+            'shopWebhook={}',
+            '--deploy'
+          ).catch((caught: unknown) => caught)
+
+          expect(error).toBeInstanceOf(SimApiError)
+          expect((error as SimApiError).exitCode).toBe(1)
+          expect((error as Error).message).toMatch(
+            /^The apply was saved into .*, but the test run shopWebhook failed: the server rate limited it before it started \(HTTP 429\)\. Nothing was deployed\. Wait a minute, then run `sim workflows source apply --dir .* --run 'api=\{\}' --run 'shopWebhook=\{\}' --deploy --yes`\.$/
+          )
+          expect(
+            contextMockFns.mockRequestRaw.mock.calls.map(([, sent]) => sent.retryRateLimited)
+          ).toEqual([true, true])
+          expect(request.mock.calls.map((call) => call[0])).toEqual([APPLY_PATH])
+          const result = stdoutJson()
+          expect(result).toMatchObject({
+            runs: [
+              { trigger: 'api', status: 'completed' },
+              { trigger: 'shopWebhook', status: 'failed' },
+            ],
+            next: { reason: 'runs the tests again once the rate limit allows' },
+          })
+          expect(String(result.summary)).toContain('shopWebhook failed')
         })
 
         it('keeps the runs that finished when a later --run cannot be sent', async () => {
@@ -1725,6 +1796,31 @@ describe('sim workflows source apply', () => {
       expect(request).not.toHaveBeenCalled()
     })
 
+    it('after a deploy refused because the draft changed since, names the read of the change, not the same deploy', async () => {
+      setTerminal(false)
+      request.mockImplementation(async (path: string) => {
+        if (path === DEPLOY_PATH) {
+          throw new SimApiError(
+            'The workflow draft changed since it was applied, so it was not deployed. Read it again to review the change, then deploy.',
+            409,
+            'CONFLICT'
+          )
+        }
+        return outcome()
+      })
+
+      const error = await apply(WORKFLOW_ID, '--dir', dir, '--yes', '--deploy').catch(
+        (caught: unknown) => caught
+      )
+
+      expect(error).toMatchObject({ status: 409, code: 'CONFLICT' })
+      const message = (error as Error).message
+      expect(message).toContain(`The apply was saved into ${dir}`)
+      expect(message).toContain(`sim workflows source status --dir ${dir}`)
+      expect(message).toContain(`sim workflows source get ${WORKFLOW_ID} --dir <fresh dir>`)
+      expect(message).not.toContain('--expected-draft-fingerprint')
+    })
+
     it('says the apply was saved when the deploy after it fails', async () => {
       setTerminal(false)
       request.mockImplementation(async (path: string) => {
@@ -1745,6 +1841,40 @@ describe('sim workflows source apply', () => {
       // The saved write's result still prints, before the deploy's failure.
       expect(stdoutJson()).toMatchObject({ workflowId: WORKFLOW_ID, applied: true })
     })
+  })
+
+  it('names the fresh get to redo the edit in when the apply is refused as stale', async () => {
+    setTerminal(false)
+    request.mockRejectedValue(
+      new SimApiError(
+        'Workflow "W" changed since this source was read. Get the source again, reapply your edit and retry.',
+        409,
+        'CONFLICT',
+        { code: 'SOURCE_STALE', currentFingerprint: 'sf1:z' }
+      )
+    )
+
+    const error = await apply(WORKFLOW_ID, '--dir', dir, '--yes').catch((caught: unknown) => caught)
+
+    const command = `sim workflows source get ${WORKFLOW_ID} --dir <fresh dir>`
+    expect(error).toMatchObject({
+      exitCode: 5,
+      details: { code: 'SOURCE_STALE', next: { command } },
+    })
+    expect((error as Error).message).toContain(`Next: \`${command}\``)
+  })
+
+  it('refuses a source over the total size limit before sending it, naming its size', async () => {
+    setTerminal(false)
+    writeFileSync(join(dir, 'workflow.ts'), `${ENTRY}//${'x'.repeat(4_000_000)}\n`)
+
+    const error = await apply(WORKFLOW_ID, '--dir', dir, '--yes').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ code: 'E_LIMIT_EXCEEDED', exitCode: 7 })
+    expect((error as Error).message).toMatch(
+      /its files total 4000\d{3} bytes, over the 4000000-byte limit, so nothing was sent/
+    )
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('exits 5 when a dry run finds the directory stale', async () => {
