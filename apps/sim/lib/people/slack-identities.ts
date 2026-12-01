@@ -27,7 +27,8 @@ const MAX_RATE_LIMIT_WAITS = 6
 /** The longest pause a rate limit may ask for before this refresh gives up until its retry. */
 const MAX_RATE_LIMIT_WAIT_MS = 60_000
 const UPSERT_CHUNK = 1000
-const SWEEP_DEADLINE_MS = 120_000
+/** Each leased organization gets its own budget, so a slow one cannot starve the next. */
+const ORGANIZATION_DEADLINE_MS = 100_000
 
 /** A failure whose message tells an administrator what to change. */
 class SlackIdentityRefreshError extends Error {}
@@ -211,10 +212,10 @@ async function refreshOrganization(
  * the organization's Slack Search workspace, so People can show them.
  */
 export async function refreshDueSlackIdentities() {
-  const deadline = Date.now() + SWEEP_DEADLINE_MS
-  const signal = AbortSignal.timeout(SWEEP_DEADLINE_MS)
   let refreshed = 0
   for (const lease of await leaseDue(2)) {
+    const deadline = Date.now() + ORGANIZATION_DEADLINE_MS
+    const signal = AbortSignal.timeout(ORGANIZATION_DEADLINE_MS)
     try {
       if (await refreshOrganization(lease, deadline, signal)) refreshed++
     } catch (error) {
