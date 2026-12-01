@@ -396,13 +396,19 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
         displayName: person.label === 'manager' ? 'Director' : 'Legacy synthesized name',
         ...(person.label === 'manager' ? { displayNameSource: 'provider' as const } : {}),
         ...(person.label === 'manager'
-          ? { extra: { addresses: [{ type: 'home', formatted: 'Private address' }] } }
+          ? {
+              extra: {
+                addresses: [{ type: 'home', formatted: 'Private address' }],
+                timezone: 'Mars/Olympus_Mons',
+              },
+            }
           : {}),
         ...(person.label === 'worker'
           ? {
               enterprise: { manager: { value: manager.id }, department: 'Platform' },
               extra: {
                 Title: 'Engineer',
+                timezone: ' europe/berlin ',
                 addresses: [{ type: 'work', locality: 'Berlin', country: 'Germany' }],
               },
             }
@@ -418,12 +424,15 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
   const report = entries.find((person) => person.externalId === worker.id)
   if (!report || !lead) throw new Error('Missing active directory entries')
   expect(lead.location).toBeNull()
+  // A time zone Postgres does not know is dropped as it is staged; a known one is kept in its own spelling.
+  expect(lead.timezone).toBeNull()
   expect(report).toMatchObject({
     managerExternalId: manager.id,
     name: 'SCIM formatted report',
     title: 'Engineer',
     department: 'Platform',
     location: 'Berlin, Germany',
+    timezone: 'Europe/Berlin',
   })
   expect(await getPerson(db, organizationId, report.id)).toMatchObject({
     userId: null,

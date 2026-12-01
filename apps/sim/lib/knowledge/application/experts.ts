@@ -12,11 +12,7 @@ import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { type RankedContributor, rankContributors } from '@/lib/knowledge/experts/rank'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
-import {
-  type DirectoryIdentity,
-  foldDirectoryName,
-  resolveDirectoryIdentities,
-} from '@/lib/people/repository'
+import { type DirectoryIdentity, resolveDirectoryIdentities } from '@/lib/people/repository'
 import { listLiveAccounts } from '@/lib/sim-search/live/accounts'
 import {
   connectHint,
@@ -69,7 +65,11 @@ function sourceStatus(account: LiveSearchAccountStatus, organizationId: string):
   }
 }
 
-/** How a contributor is matched to the directory: a folded email, else a folded name. */
+/**
+ * Who a contributor is: a verified email, from the source's own account or the organization's
+ * Slack identity, else only the name the source shows. Only an email resolves to a directory
+ * person; a name is free text anyone can set, such as a commit's author, so it never does.
+ */
 type ContributorIdentity =
   | { email: string; name?: string | undefined }
   | { email?: undefined; name: string }
@@ -109,8 +109,9 @@ function contains(value: string | null | undefined, filter: string | undefined) 
 /**
  * `search_experts`: people ranked by what they did on items matching a topic, read live from the
  * caller's own sources, so only items the caller can open count and every expert carries links
- * to them. People resolve to the directory by email, Slack account, or an unambiguous name; a
- * caller who may not browse the directory gets the people named in the items, without profiles.
+ * to them. People resolve to the directory only by a verified email or the organization's own
+ * Slack identity; anyone named only by a name stays an outside contributor. A caller who may not
+ * browse the directory gets the people named in the items, without profiles.
  */
 export const searchExperts = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.search,
@@ -148,21 +149,17 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     ])
 
     const directoryOpen = await canBrowseDirectory
-    const named = { emails: new Set<string>(), names: new Set<string>(), slack: new Set<string>() }
+    const named = { emails: new Set<string>(), slack: new Set<string>() }
     for (const item of items)
       for (const contributor of item.contributors) {
         if (contributor.email) named.emails.add(contributor.email)
         else if (item.provider === 'slack' && contributor.providerUserId)
           named.slack.add(contributor.providerUserId)
-        // A Slack ID may not resolve to an email, so its name stays a fallback.
-        if (contributor.name && (!contributor.email || item.provider === 'slack'))
-          named.names.add(foldDirectoryName(contributor.name))
       }
     const cap = (values: Set<string>) => [...values].slice(0, MAX_RESOLVED_IDENTITIES)
     const directory = directoryOpen
       ? await resolveDirectoryIdentities(input.organizationId, {
           emails: cap(named.emails),
-          names: cap(named.names),
           slackUserIds: cap(named.slack),
         })
       : undefined
@@ -174,9 +171,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
       const identity = contributorIdentity(contributor, provider, slackEmails)
       if (!identity) return undefined
       const person =
-        identity.email !== undefined
-          ? directory?.byEmail.get(identity.email)
-          : directory?.byName.get(foldDirectoryName(identity.name))
+        identity.email !== undefined ? directory?.byEmail.get(identity.email) : undefined
       if (person) {
         const key = `person:${person.memberId}`
         people.set(key, person)
@@ -185,7 +180,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
       const key =
         identity.email !== undefined
           ? `email:${identity.email}`
-          : `name:${foldDirectoryName(identity.name)}`
+          : `name:${identity.name.trim().toLowerCase()}`
       if (!identities.has(key)) identities.set(key, identity)
       return key
     })
