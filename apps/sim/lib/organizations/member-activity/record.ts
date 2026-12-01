@@ -69,10 +69,11 @@ function ensureBackground(): void {
 }
 
 /**
- * Registered when the module loads, not at the first use, so a process that recorded nothing yet
- * still knows it is shutting down when a draining request records its use.
+ * Called when a process starts (server boot, each Trigger.dev attempt), before any use is recorded.
+ * Only the first call registers handlers, so a process that recorded nothing yet still knows it is
+ * shutting down when a draining request records its use.
  */
-function registerShutdownHandlers(): void {
+export function startMemberActivityRecorder(): void {
   if (handlersRegistered) return
   handlersRegistered = true
   const onExit = async () => {
@@ -83,8 +84,6 @@ function registerShutdownHandlers(): void {
   process.once('SIGINT', onExit)
   process.once('beforeExit', onExit)
 }
-
-registerShutdownHandlers()
 
 /**
  * Counts one use of a surface by a person, on the current UTC day, for the organization that owns

@@ -12,6 +12,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import {
   flushMemberActivity,
   recordMemberActivity,
+  startMemberActivityRecorder,
 } from '@/lib/organizations/member-activity/record'
 
 const organizationId = generateId()
@@ -34,6 +35,7 @@ async function slackUses() {
 }
 
 beforeAll(async () => {
+  startMemberActivityRecorder()
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const now = new Date()
   await db.insert(user).values({
