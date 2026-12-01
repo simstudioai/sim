@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { parseRobots } from '@/connectors/website/robots'
+
+describe('robots.txt rules for the website connector', () => {
+  it('lets the longest matching rule decide, with Allow winning a tie', () => {
+    const robots = parseRobots(
+      [
+        'User-agent: *',
+        'Disallow: /private',
+        'Allow: /private/handbook',
+        'Disallow: /tie',
+        'Allow: /tie',
+      ].join('\n')
+    )
+    expect(robots.allows('/private/salaries')).toBe(false)
+    expect(robots.allows('/private/handbook/leave')).toBe(true)
+    expect(robots.allows('/tie')).toBe(true)
+    expect(robots.allows('/public')).toBe(true)
+  })
+
+  it('applies only the group naming this crawler when one exists', () => {
+    const robots = parseRobots(
+      [
+        'User-agent: *',
+        'Disallow: /',
+        '',
+        'User-agent: OtherBot',
+        'User-agent: SimBot',
+        'Disallow: /drafts',
+      ].join('\n')
+    )
+    expect(robots.allows('/benefits')).toBe(true)
+    expect(robots.allows('/drafts/plan')).toBe(false)
+  })
+
+  it('matches wildcards and end anchors against the path and query', () => {
+    const robots = parseRobots(
+      ['User-agent: *', 'Disallow: /*?print=', 'Disallow: /*.pdf$'].join('\n')
+    )
+    expect(robots.allows('/plans?print=1')).toBe(false)
+    expect(robots.allows('/guide.pdf')).toBe(false)
+    expect(robots.allows('/guide.pdf.html')).toBe(true)
+  })
+
+  it('treats an empty Disallow as allowing everything and collects declared sitemaps', () => {
+    const robots = parseRobots(
+      ['Sitemap: https://example.com/a.xml', 'User-agent: *', 'Disallow:', '# Disallow: /x'].join(
+        '\n'
+      )
+    )
+    expect(robots.allows('/x')).toBe(true)
+    expect(robots.sitemaps).toEqual(['https://example.com/a.xml'])
+  })
+})
