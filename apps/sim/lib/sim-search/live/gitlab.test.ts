@@ -481,6 +481,21 @@ describe('GitLab person filters', () => {
     expect([...roles].sort()).toEqual(['assignee_id', 'author_id', 'reviewer_id'])
   })
 
+  it('finds the person’s issues in a group’s archived projects, as group search does', async () => {
+    const { client } = gitlab({
+      '/api/v4/groups/5/issues': (query) =>
+        query?.author_id === '7' && query?.non_archived === 'false'
+          ? [{ iid: 1, project_id: 42, title: 'Archived', updated_at: '2026-11-01T00:00:00Z' }]
+          : [],
+    })
+    const page = await searchGitLab(
+      client,
+      { ...search('issues'), native: { provider: 'gitlab', query: 'cache', kind: 'issues' } },
+      { person, groupId: 5 }
+    )
+    expect(page.documents.map((document) => document.title)).toEqual(['Archived'])
+  })
+
   it('searches only collections with an author, and refuses code under a person filter', async () => {
     const paths: string[] = []
     const { client } = gitlab({
