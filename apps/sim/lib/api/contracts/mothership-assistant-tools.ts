@@ -382,7 +382,11 @@ export const listMyActivityInputFieldsSchema = z
 
 /** Rules shared by every activity input schema built from {@link listMyActivityInputFieldsSchema}. */
 export function refineActivityWindow(
-  input: { startDate?: string; endDate?: string; cursor?: string },
+  input: {
+    startDate?: string | undefined
+    endDate?: string | undefined
+    cursor?: string | undefined
+  },
   context: z.RefinementCtx
 ) {
   /** A continuation reads the window its signed cursor fixed, however long ago that was. */
