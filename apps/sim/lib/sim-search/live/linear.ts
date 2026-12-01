@@ -227,6 +227,8 @@ async function linearActivityStream(
     }
   )
   const result = object(data.issues)
+  if (!Array.isArray(result.nodes) || typeof object(result.pageInfo).hasNextPage !== 'boolean')
+    throw new NativeSearchError('unavailable', 'Linear returned an unsupported result format.')
   const rows = array(result.nodes)
   return {
     events: rows.flatMap((row): NativeActivityEvent[] => {

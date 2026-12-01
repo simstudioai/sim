@@ -191,7 +191,7 @@ export const OrganizationBlock: BlockConfig = {
       id: 'topK',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: '20 for Search, 10 for experts, 25 for activity, 50 for chat history',
+      placeholder: '20 for Search, 10 for experts, 50 for activity and chat history',
       condition: {
         field: 'operation',
         value: ['search', 'list_my_chat_history', 'list_my_activity', 'search_experts'],

@@ -85,7 +85,7 @@ describe('Slack activity', () => {
       more: true,
       scannedTo: new Date(1762200000000).toISOString(),
     })
-    expect(page.message).toContain('rate-limited')
+    expect(page).toMatchObject({ partial: true, message: expect.stringContaining('rate-limited') })
   })
 
   it('names who a direct message was with', async () => {
@@ -593,5 +593,37 @@ describe('Drive activity', () => {
     ])
     expect(reads).toBe(1)
     expect(page.partial).toBeUndefined()
+  })
+})
+
+describe('Drive activity paging', () => {
+  it('skips pages of edits made after the window instead of counting them toward the read', async () => {
+    const file = (id: string, edited: string) => ({
+      id,
+      name: id,
+      createdTime: '2026-09-01T00:00:00Z',
+      modifiedByMeTime: edited,
+      owners: [{ me: true }],
+    })
+    const pages = [
+      ...Array.from({ length: 4 }, (_, index) => ({
+        files: [file(`after-${index}`, '2026-11-20T00:00:00Z')],
+        nextPageToken: String(index + 1),
+      })),
+      { files: [file('inside', '2026-11-04T00:00:00Z'), file('before', '2026-10-01T00:00:00Z')] },
+    ]
+    const api = client((path, options) =>
+      path === '/drive/v3/files' ? pages[Number(options?.query?.pageToken ?? 0)] : undefined
+    )
+    const page = await driveActivity(api, WINDOW)
+    expect(page.streams[0]?.events.map((event) => event.document.id)).toEqual(['inside'])
+    expect(page.partial).toBeUndefined()
+  })
+})
+
+describe('Linear activity format', () => {
+  it('fails the account on a response without issues rather than reporting no activity', async () => {
+    const api = client((path) => (path === '/graphql' ? { data: { issues: {} } } : undefined))
+    await expect(linearActivity(api, WINDOW)).rejects.toThrow('unsupported result format')
   })
 })

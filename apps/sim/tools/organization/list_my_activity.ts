@@ -13,7 +13,7 @@ export const organizationListMyActivityTool: InternalToolConfig<
   id: 'organization_list_my_activity',
   name: 'Organization List My Activity',
   description:
-    'List what the person running the workflow did across their connected sources in a date window, newest first: Slack messages and Gmail mail they sent or replied to, Google Calendar meetings they attended, Jira issues they created or that were assigned to them, Confluence pages they created or edited and comments they wrote, GitHub issues and pull requests they opened and commits they authored, Linear issues they created, Google Drive files they created or edited, and GitHub and Linear issues they are involved in (at their last update). Defaults to the last 7 days; the window spans at most 92 days. When truncated is true, pass nextCursor as cursor with the same other arguments for the next page. sources reports each source, including the ones the person has not connected. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
+    'List what the person running the workflow did across their connected sources in a date window, newest first: Slack messages and Gmail mail they sent or replied to, Google Calendar meetings they attended, Jira issues they created or that were assigned to them, Confluence pages they created or edited and comments they wrote, GitHub issues and pull requests they opened and commits they authored, Linear issues they created, Google Drive files they created or edited, and GitHub issues and pull requests and Linear issues they are involved in (involved, at their last update, which may be someone else’s). Defaults to the last 7 days; the window spans at most 92 days. When truncated is true, pass nextCursor as cursor with the same other arguments for the next page. sources reports each source, including the ones the person has not connected. Results are returned to the workflow and appear in its run logs, which other workspace members can read.',
   version: '1.0.0',
   effect: 'read',
 
@@ -43,7 +43,7 @@ export const organizationListMyActivityTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum entries on this page, 1 to 50; 25 by default.',
+      description: 'Maximum entries on this page, 1 to 50; 50 by default.',
     },
     cursor: {
       type: 'string',

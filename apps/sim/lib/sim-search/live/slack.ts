@@ -334,7 +334,7 @@ export async function slackActivity(
         scannedTo: oldestInstant(messages.map((document) => document.modifiedAt)),
       },
     ],
-    ...(message ? { message } : {}),
+    ...(message ? { partial: true, message } : {}),
   }
 }
 

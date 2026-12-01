@@ -454,7 +454,8 @@ export async function searchGitHub(
 /** GitHub search dates: whole seconds, inclusive at both ends. */
 function githubRange(field: string, start: string, end: string): string {
   const second = (instant: number) => new Date(instant).toISOString().replace(/\.\d{3}Z$/, 'Z')
-  return `${field}:${second(Math.floor(Date.parse(start) / 1000) * 1000)}..${second(Math.ceil(Date.parse(end) / 1000) * 1000)}`
+  /** GitHub dates are whole seconds, so the seconds inside [start, end] are exactly the range. */
+  return `${field}:${second(Math.ceil(Date.parse(start) / 1000) * 1000)}..${second(Math.floor(Date.parse(end) / 1000) * 1000)}`
 }
 
 /**

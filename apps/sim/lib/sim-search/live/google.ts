@@ -106,14 +106,16 @@ export async function searchDrive(
   }
 }
 
-/** Drive files one activity page reads at most, in pages of a hundred. */
+/** Drive pages holding in-window edits one activity call reads, in pages of a hundred. */
 const DRIVE_ACTIVITY_PAGES = 3
-const DRIVE_ACTIVITY_FIELDS = `nextPageToken,files(${DRIVE_FIELDS},createdTime,modifiedByMeTime)`
+/** Drive pages one call reads at most, including pages of edits made after the window. */
+const DRIVE_ACTIVITY_MAX_REQUESTS = 8
+const DRIVE_ACTIVITY_FIELDS = `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS},createdTime,modifiedByMeTime)`
 
 /**
  * Files the member edited in the window, at their own latest edit. Drive orders files by the
  * member's last modification, so the listing is read from the newest edit back to the window's
- * start; a file the member created at that edit is reported as created. Drive keeps only the
+ * start; a file whose creation is the member's last edit is reported as created. Drive keeps only the
  * latest edit per person, so a file edited again after the window is not listed for it.
  */
 export async function driveActivity(
@@ -125,7 +127,17 @@ export async function driveActivity(
   const files: Record<string, unknown>[] = []
   let pageToken: string | undefined
   let reachedStart = false
-  for (let page = 0; page < DRIVE_ACTIVITY_PAGES && !reachedStart; page++) {
+  let incomplete = false
+  let pagesInWindow = 0
+  /**
+   * Pages of edits made after the window, as when reading an older week, are skipped without
+   * counting toward the pages of in-window edits a call reads.
+   */
+  for (
+    let requests = 0;
+    requests < DRIVE_ACTIVITY_MAX_REQUESTS && pagesInWindow < DRIVE_ACTIVITY_PAGES && !reachedStart;
+    requests++
+  ) {
     const data = object(
       await client.json('/drive/v3/files', {
         query: {
@@ -144,6 +156,8 @@ export async function driveActivity(
     )
     const rows = array(data.files)
     files.push(...rows)
+    incomplete ||= data.incompleteSearch === true
+    if (rows.some((row) => Date.parse(string(row.modifiedByMeTime)) <= end)) pagesInWindow++
     pageToken = string(data.nextPageToken) || undefined
     /** The listing runs newest edit first, so the first edit before the window ends the read. */
     reachedStart =
@@ -158,7 +172,7 @@ export async function driveActivity(
       {
         document: driveDocument(row),
         at: new Date(edited).toISOString(),
-        action: ownedByMe && Math.abs(edited - created) < 60_000 ? 'created' : 'edited',
+        action: ownedByMe && edited === created ? 'created' : 'edited',
         collaborators: collaboratorNames(
           array(row.owners)
             .filter((owner) => owner.me !== true)
@@ -174,12 +188,13 @@ export async function driveActivity(
         more: false,
       },
     ],
-    ...(reachedStart
+    ...(reachedStart && !incomplete
       ? {}
       : {
           partial: true,
-          message:
-            'You edited more Drive files in this window than one call reads. Narrow the dates.',
+          message: incomplete
+            ? 'Drive could not search every drive you can reach, so some files may be missing.'
+            : 'You edited more Drive files in this window than one call reads. Narrow the dates.',
         }),
   }
 }
