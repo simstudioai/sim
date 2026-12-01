@@ -593,6 +593,38 @@ describe('authorized live retrieval', () => {
       expect(status.message).toBeUndefined()
     }
   })
+  it.each([
+    ['the member’s own connection', 'oauth', [true, false]],
+    ['a service account', 'service_account', [false, false]],
+  ] as const)(
+    'marks the contributor %s signs in as, and no one else',
+    async (_label, type, marked) => {
+      const github = { ...account, provider: 'github', providerId: 'github-repo', type }
+      mocks.accounts.mockResolvedValue([github])
+      mocks.resolveAccount.mockResolvedValue({ account: github, accessToken: 'secret' })
+      mocks.json.mockResolvedValue({ login: 'Octo' })
+      mocks.search.mockResolvedValue({
+        documents: [
+          {
+            ...document,
+            contributors: [
+              { role: 'author', providerUserId: 'octo' },
+              { role: 'author', providerUserId: 'someone' },
+            ],
+          },
+        ],
+      })
+      const found: { self?: true }[] = []
+      await searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          onContributions: (items) => found.push(...items.flatMap((item) => item.contributors)),
+        },
+      })
+      expect(found.map((contributor) => contributor.self === true)).toEqual(marked)
+    }
+  )
   it('admits one provider search per searched account before searching any', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
     mocks.accounts.mockResolvedValue([account, gmail])

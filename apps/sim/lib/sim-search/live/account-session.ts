@@ -33,9 +33,11 @@ import {
   searchNativeProvider,
 } from '@/lib/sim-search/live/providers'
 import { searchWithinPolicy } from '@/lib/sim-search/live/scoped-search'
+import { connectedUserId } from '@/lib/sim-search/live/self-identity'
 import { createLiveServiceSession } from '@/lib/sim-search/live/service-session'
 import { searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
 import type {
+  LiveAccount,
   NativeActivityInput,
   NativeActivityPage,
   NativeDocument,
@@ -63,6 +65,13 @@ function isProjectAnswer(error: unknown): boolean {
     (error.httpStatus === undefined || error.httpStatus < 500)
   )
 }
+
+/** Connections a member signs in to as themselves. */
+const MEMBER_ACCOUNT_TYPES = new Set<LiveAccount['type']>([
+  'oauth',
+  'managed_oauth',
+  'personal_token',
+])
 
 /** One member account's provider clients and the source boundary that bounds its results. */
 export interface LiveAccountSession {
@@ -270,9 +279,15 @@ export async function openLiveAccountSession(
       }
       /** Providers see the session's cancellation, whatever its reason, on every request. */
       const request = search.signal ? search : { ...search, signal }
-      const page = await (client && requiresEveryTerm(provider)
+      const found = await (client && requiresEveryTerm(provider)
         ? searchWithAnyTermFallback(searchOnce, request, signal)
         : searchOnce(request))
+      // Only the member's own connection, not a service account or an administrator's, is them.
+      const selfUserId =
+        search.contributors && client && !admin && MEMBER_ACCOUNT_TYPES.has(account.type)
+          ? await connectedUserId(provider, client)
+          : undefined
+      const page = selfUserId ? { ...found, selfUserId } : found
       return connectionBinding ? { ...page, documents: page.documents.map(bind) } : page
     },
     async activity(request) {

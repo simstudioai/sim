@@ -20,8 +20,10 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveContributionItem } from '@/lib/sim-search/live/application'
 
-const { liveItems, peopleOpen, directoryWithheld } = vi.hoisted(() => ({
+const { liveItems, peopleOpen, directoryWithheld, nothingSearched } = vi.hoisted(() => ({
   directoryWithheld: { value: false },
+  /** A search that reached no account, as live search reports one. */
+  nothingSearched: { value: false },
   liveItems: { value: [] as unknown[] },
   peopleOpen: { value: true },
 }))
@@ -35,6 +37,13 @@ vi.mock('@/lib/sim-search/live/application', async (importOriginal) => ({
       input: { onContributions?: (items: LiveContributionItem[]) => void }
     }) => {
       input.onContributions?.(liveItems.value as LiveContributionItem[])
+      if (nothingSearched.value)
+        return {
+          query: 'billing',
+          results: [],
+          retrieval: { status: 'partial', timedOutLegs: [] },
+          live: { backend: 'live', accounts: [], guidance: 'Nothing was searched.' },
+        }
       return {
         query: 'billing',
         results: [],
@@ -180,6 +189,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   peopleOpen.value = true
+  nothingSearched.value = false
   directoryWithheld.value = false
   liveItems.value = [
     item('jira', 'ENG-1', [
@@ -417,4 +427,33 @@ it('counts a chat message after shared files, which neither are chat nor fill it
   expect(result.experts[0]?.contributions).toEqual(
     expect.arrayContaining([{ source: 'slack', role: 'author', count: 1 }])
   )
+})
+
+it("credits the caller's own connected account to the caller's profile, and no one else's name", async () => {
+  liveItems.value = [
+    ...[1, 2].map((rank) =>
+      item(
+        'github',
+        `pr-${rank}`,
+        [{ role: 'author', providerUserId: 'octo', name: 'octo', self: true }],
+        rank
+      )
+    ),
+    item(
+      'github',
+      'pr-3',
+      [{ role: 'author', providerUserId: 'someone', name: 'Pat Developer' }],
+      3
+    ),
+  ]
+  const result = await search()
+  expect(result.experts.map((expert) => expert.email)).toEqual([email(adminId)])
+  expect(result.otherContributors?.map((other) => other.name)).toEqual(['Pat Developer'])
+})
+
+it('reports partial coverage when the search behind it reached no source', async () => {
+  nothingSearched.value = true
+  liveItems.value = []
+  const result = await search()
+  expect(result.coverage).toBe('partial')
 })

@@ -383,6 +383,13 @@ function streamPreviewReads(
 }
 
 /** Keeps the first of candidates a provider marked as the same item, such as a shared meeting. */
+/** Whether a contributor is the provider user the member's own connection signs in as; logins ignore case. */
+function isConnectedUser(providerUserId: string | undefined, selfUserId: string | undefined) {
+  return Boolean(
+    providerUserId && selfUserId && providerUserId.toLowerCase() === selfUserId.toLowerCase()
+  )
+}
+
 function firstOfEachDocument(candidates: LiveCandidate[]): LiveCandidate[] {
   const seen = new Set<string>()
   return candidates.filter(({ document }) => {
@@ -737,6 +744,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           result,
           contributors: (candidate.document.contributors ?? []).map((contributor) => ({
             ...contributor,
+            ...(isConnectedUser(contributor.providerUserId, page.selfUserId)
+              ? { self: true as const }
+              : {}),
             ...(contributor.name
               ? { name: safeContent(contributor.name, input.resultSecretRegistry) }
               : {}),

@@ -1,4 +1,5 @@
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { normalizeEmail } from '@sim/utils/string'
 import type { z } from 'zod'
 import type {
   LiveSearchAccountStatus,
@@ -22,6 +23,7 @@ import {
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'
 import { safeContent } from '@/lib/sim-search/live/candidates'
+import { getUserEmailById } from '@/lib/users/queries'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /** Items each account contributes to the ranking; the merge across accounts does not cut them. */
@@ -74,17 +76,22 @@ type ContributorIdentity =
   | { email: string; name?: string | undefined }
   | { email?: undefined; name: string }
 
-/** The person a contributor names: their email (directly or through their Slack ID), else their name. */
+/**
+ * The person a contributor names: the caller, when their own connected account names them; else
+ * their email, directly or through their Slack ID; else their name.
+ */
 function contributorIdentity(
   contributor: LiveContributionItem['contributors'][number],
   provider: string,
-  slackEmails: ReadonlyMap<string, string>
+  slackEmails: ReadonlyMap<string, string>,
+  callerEmail: string
 ): ContributorIdentity | undefined {
-  const email =
-    contributor.email ??
-    (provider === 'slack' && contributor.providerUserId
-      ? slackEmails.get(contributor.providerUserId)
-      : undefined)
+  const email = contributor.self
+    ? callerEmail
+    : (contributor.email ??
+      (provider === 'slack' && contributor.providerUserId
+        ? slackEmails.get(contributor.providerUserId)
+        : undefined))
   if (email) return { email, ...(contributor.name ? { name: contributor.name } : {}) }
   return contributor.name?.trim() ? { name: contributor.name } : undefined
 }
@@ -126,7 +133,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     await admitContent(principal, [])
     const items: LiveContributionItem[] = []
     const canBrowseDirectory = canLookUpPeople(principal, input.organizationId)
-    const [search, approvals, connected] = await Promise.all([
+    const [search, approvals, connected, callerEmail] = await Promise.all([
       searchLiveKnowledge.execute({
         principal,
         input: {
@@ -146,10 +153,11 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
       }),
       listOrganizationSearchApprovals(input.organizationId),
       listLiveAccounts({ organizationId: input.organizationId }, userId),
+      getUserEmailById(userId).then(normalizeEmail),
     ])
 
     const directoryOpen = await canBrowseDirectory
-    const named = { emails: new Set<string>(), slack: new Set<string>() }
+    const named = { emails: new Set([callerEmail]), slack: new Set<string>() }
     for (const item of items)
       for (const contributor of item.contributors) {
         if (contributor.email) named.emails.add(contributor.email)
@@ -168,7 +176,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     const identities = new Map<string, ContributorIdentity>()
     /** One key per directory person, however each source names them, so their work adds up. */
     const ranked = rankContributors(items, (contributor, provider) => {
-      const identity = contributorIdentity(contributor, provider, slackEmails)
+      const identity = contributorIdentity(contributor, provider, slackEmails, callerEmail)
       if (!identity) return undefined
       const person =
         identity.email !== undefined ? directory?.byEmail.get(identity.email) : undefined
@@ -239,7 +247,9 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
       experts,
       ...(others.length ? { otherContributors: others } : {}),
       sources,
-      coverage: liveCoverage(sources),
+      // Partial wherever the search behind it was, such as one that reached no account at all.
+      coverage:
+        search.retrieval.status === 'partial' ? ('partial' as const) : liveCoverage(sources),
       ...(notes.length ? { note: notes.join(' ') } : {}),
     }
   },

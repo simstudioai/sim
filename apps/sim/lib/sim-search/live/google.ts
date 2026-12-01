@@ -33,6 +33,11 @@ const DRIVE_FIELDS =
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
+/**
+ * A meeting's generated notes, transcript or recording, which Meet files under its organizer: they
+ * record a meeting someone held, not a document anyone wrote.
+ */
+const MEETING_ARTIFACT = /(?:Notes by Gemini|Transcript|Recording)\s*$/i
 /** The Google formats a person writes in Drive, as opposed to files they upload there. */
 const WRITTEN_IN_DRIVE = new Set(
   ['document', 'spreadsheet', 'presentation'].map((kind) => `${GOOGLE_NATIVE_MIME}${kind}`)
@@ -42,13 +47,13 @@ export const escapeDriveLiteral = (value: string) =>
 
 /**
  * Who worked on a Drive file. A Google Doc, Sheet or Slide is written in Drive, so its owner and
- * last editor wrote it; any other file was uploaded, so they only shared it. A folder or shortcut
- * holds no work of its own.
+ * last editor wrote it; a meeting's generated notes or transcript, and any other file, they only
+ * shared. A folder or shortcut holds no work of its own.
  */
 function driveContributors(row: Record<string, unknown>): LiveContributor[] {
   const mimeType = string(row.mimeType)
   if (mimeType.startsWith(GOOGLE_NATIVE_MIME) && !WRITTEN_IN_DRIVE.has(mimeType)) return []
-  const written = WRITTEN_IN_DRIVE.has(mimeType)
+  const written = WRITTEN_IN_DRIVE.has(mimeType) && !MEETING_ARTIFACT.test(string(row.name))
   const person = (value: unknown) => ({
     name: string(object(value).displayName),
     email: string(object(value).emailAddress),
