@@ -171,7 +171,12 @@ const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
  */
 function personJoins(organizationId: string) {
   return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
-    LEFT JOIN LATERAL (
+    ${slackJoin(organizationId)}`
+}
+
+/** The person's Slack identity, the same one each time when they are in several workspaces. */
+function slackJoin(organizationId: string) {
+  return sql`LEFT JOIN LATERAL (
       SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
       WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
       ORDER BY s.slack_team_id LIMIT 1
@@ -292,6 +297,82 @@ export async function listDepartments(
     data: rows.slice(0, PAGE_SIZE),
     nextOffset: rows.length > PAGE_SIZE ? offset + PAGE_SIZE : null,
   }
+}
+
+/** A directory person as an expert search names them. */
+export type DirectoryIdentity = Pick<
+  PersonRecord,
+  | 'memberId'
+  | 'name'
+  | 'email'
+  | 'title'
+  | 'department'
+  | 'location'
+  | 'slackUserId'
+  | 'slackTeamId'
+>
+
+/** A name as the directory matches it: trimmed and lowercased, as `lower(btrim(name))` in SQL. */
+export function foldDirectoryName(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+/**
+ * The directory people behind contributor identities: by folded email, by a folded name only one
+ * person holds, and the email behind each Slack user ID. Each list is matched in one query.
+ */
+export async function resolveDirectoryIdentities(
+  organizationId: string,
+  {
+    emails = [],
+    names = [],
+    slackUserIds = [],
+  }: {
+    emails?: readonly string[] | undefined
+    names?: readonly string[] | undefined
+    slackUserIds?: readonly string[] | undefined
+  }
+) {
+  const slackRows = slackUserIds.length
+    ? await db
+        .select({ slackUserId: peopleSlackIdentity.slackUserId, email: peopleSlackIdentity.email })
+        .from(peopleSlackIdentity)
+        .where(
+          and(
+            eq(peopleSlackIdentity.organizationId, organizationId),
+            inArray(peopleSlackIdentity.slackUserId, [...slackUserIds])
+          )
+        )
+    : []
+  const slackEmails = new Map(slackRows.map((row) => [row.slackUserId, row.email]))
+  const wantedEmails = [...new Set([...emails, ...slackEmails.values()].map(normalizeEmail))]
+  const wantedNames = [...new Set(names.map(foldDirectoryName))]
+  const rows =
+    wantedEmails.length || wantedNames.length
+      ? await db.execute<DirectoryIdentity & { foldedEmail: string; foldedName: string }>(sql`
+          WITH ${identityRelations(organizationId)}, ${profileRelations()}
+          SELECT p.id AS "memberId", p.name, p.email, p.title, p.department, p.location,
+            slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
+            ${foldedEmail(sql`p.email`)} AS "foldedEmail", lower(btrim(p.name)) AS "foldedName"
+          FROM people p ${slackJoin(organizationId)}
+          WHERE ${or(
+            wantedEmails.length ? inArray(foldedEmail(sql`p.email`), wantedEmails) : undefined,
+            wantedNames.length ? inArray(sql`lower(btrim(p.name))`, wantedNames) : undefined
+          )}
+        `)
+      : []
+  const byEmail = new Map<string, DirectoryIdentity>()
+  const byName = new Map<string, DirectoryIdentity>()
+  const sharedNames = new Set<string>()
+  for (const { foldedEmail: email, foldedName, ...person } of rows) {
+    byEmail.set(email, person)
+    if (sharedNames.has(foldedName)) continue
+    if (byName.has(foldedName)) {
+      byName.delete(foldedName)
+      sharedNames.add(foldedName)
+    } else byName.set(foldedName, person)
+  }
+  return { byEmail, byName, slackEmails }
 }
 
 export async function getPerson(

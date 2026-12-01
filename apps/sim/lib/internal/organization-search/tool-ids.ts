@@ -17,6 +17,7 @@ export const ORGANIZATION_SEARCH_OPERATIONS = [
   { id: 'search_people', label: 'Search People' },
   { id: 'list_my_chat_history', label: 'List My Chat History' },
   { id: 'list_my_activity', label: 'List My Activity' },
+  { id: 'search_experts', label: 'Search Experts' },
 ] as const
 
 /** An operation of the block, named as the Search MCP tool it runs. */

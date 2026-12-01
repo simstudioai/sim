@@ -136,7 +136,7 @@ function resolveWindow(input: { startDate?: string; endDate?: string }, now: num
 }
 
 /** The connection a source's status asks the caller to make. */
-function connectHint(provider: LiveSearchProvider, organizationId: string) {
+export function connectHint(provider: LiveSearchProvider, organizationId: string) {
   return {
     providerId: LIVE_SEARCH_PROVIDER_CATALOG[provider].credentialProviderIds[0] ?? provider,
     url: liveIntegrationsUrl({ organizationId }),

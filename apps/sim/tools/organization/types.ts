@@ -55,6 +55,17 @@ export interface OrganizationListMyActivityParams {
   cursor?: string
 }
 
+/** `organization_search_experts` input: a topic, and filters on where and who. */
+export interface OrganizationSearchExpertsParams {
+  query: string
+  source?: string | undefined
+  startDate?: string | undefined
+  endDate?: string | undefined
+  department?: string | undefined
+  location?: string | undefined
+  topK?: number | undefined
+}
+
 /** Every Organization Search tool returns its Search MCP tool's result as its output. */
 export interface OrganizationToolResponse extends ToolResponse {
   output: Record<string, unknown>

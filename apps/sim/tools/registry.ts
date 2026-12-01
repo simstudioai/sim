@@ -4044,6 +4044,7 @@ import {
   organizationListMyActivityTool,
   organizationListMyChatHistoryTool,
   organizationReadDocumentTool,
+  organizationSearchExpertsTool,
   organizationSearchPeopleTool,
   organizationSearchTool,
 } from '@/tools/organization'
@@ -11268,6 +11269,7 @@ export const tools: Record<string, ExecutableToolConfig> = {
   organization_search_people: organizationSearchPeopleTool,
   organization_list_my_chat_history: organizationListMyChatHistoryTool,
   organization_list_my_activity: organizationListMyActivityTool,
+  organization_search_experts: organizationSearchExpertsTool,
   knowledge_upload_chunk: knowledgeUploadChunkTool,
   knowledge_create_document: knowledgeCreateDocumentTool,
   knowledge_list_tags: knowledgeListTagsTool,

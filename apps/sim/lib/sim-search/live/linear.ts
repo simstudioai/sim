@@ -1,18 +1,19 @@
 import { dateSortDirection, nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { readDiscussionSection } from '@/lib/sim-search/live/discussion'
 import { array, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 const COMMENT_PAGE_SIZE = 50
 const ISSUE_FIELDS = `
   id identifier title description url updatedAt archivedAt
-  creator { name } assignee { name } state { name }
+  creator { name email } assignee { name email } state { name }
   team { id name } project { id name }
 `
 
@@ -82,6 +83,16 @@ function issueDocument(issue: Record<string, unknown>): NativeDocument | undefin
     containerName: string(team.name) || undefined,
     modifiedAt: string(issue.updatedAt) || undefined,
     author: string(object(issue.creator).name) || undefined,
+    contributors: [
+      ...liveContributor('author', {
+        name: string(object(issue.creator).name),
+        email: string(object(issue.creator).email),
+      }),
+      ...liveContributor('assignee', {
+        name: string(object(issue.assignee).name),
+        email: string(object(issue.assignee).email),
+      }),
+    ],
   }
 }
 

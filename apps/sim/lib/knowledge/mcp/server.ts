@@ -24,6 +24,7 @@ import {
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
 import { registerListMyChatHistoryTool } from '@/lib/knowledge/mcp/chat-history'
+import { registerSearchExpertsTool } from '@/lib/knowledge/mcp/experts'
 import { registerListMyActivityTool } from '@/lib/knowledge/mcp/my-activity'
 import { registerSearchPeopleTool } from '@/lib/knowledge/mcp/people'
 import {
@@ -220,6 +221,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
   // Activity is always the caller's own; a workspace API key has no person to list.
   if (context.listMyActivity && resolvePrincipalSubjectUserId(principal))
     registerListMyActivityTool(server, { execute, principal, organizationId, request })
+  registerSearchExpertsTool(server, { execute, principal, organizationId, request })
 
   return server
 }

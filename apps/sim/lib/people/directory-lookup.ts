@@ -9,7 +9,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import { getPerson, listPeople } from '@/lib/people/application/use-cases'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
-import type { PeopleFieldFilters, PersonRecord } from '@/lib/people/repository'
+import type { DirectoryIdentity, PeopleFieldFilters, PersonRecord } from '@/lib/people/repository'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 /** Said when a query matches no one, so a caller looks for people outside the organization in search. */
@@ -48,7 +48,7 @@ interface DirectoryLookupInput {
   request?: OrchestrationRequestContext
 }
 
-function summaryFacts(person: PersonSummary) {
+function summaryFacts(person: Pick<PersonSummary, 'memberId' | 'name' | 'title'>) {
   return {
     personId: person.memberId,
     name: person.name,
@@ -64,7 +64,10 @@ function reportFacts(report: PersonSummary & { department: string | null; report
   }
 }
 
-function personFacts(person: PersonRecord) {
+/** A person's directory profile, as `search_people` and `search_experts` describe them. */
+export function personFacts(
+  person: DirectoryIdentity & Partial<Pick<PersonRecord, 'startDate' | 'timezone'>>
+) {
   const { department, location, startDate, timezone, slackUserId, slackTeamId } = person
   return {
     ...summaryFacts(person),

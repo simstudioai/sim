@@ -244,6 +244,22 @@ describe('Organization Search tools in a workflow run', () => {
     expect((await response.json()).person).toMatchObject({ name: colleagueName })
   })
 
+  it('searches experts in a workflow run, pointing to integrations when no source is connected', async () => {
+    const response = await executeOrganizationSearchTool({
+      toolId: 'organization_search_experts',
+      input: { query: 'billing migration' },
+      headers: new Headers(),
+      context: runAs(memberUserId, organizationWorkflowId, organizationWorkspaceId),
+      requestId: generateId(),
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      experts: [],
+      sources: [],
+      note: expect.stringMatching(/no connected sources.*\/integrations/),
+    })
+  })
+
   it('refuses a run in an organization without Search', async () => {
     searchAvailable.value = false
     try {

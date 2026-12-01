@@ -14,11 +14,12 @@ import {
   string,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 /** A commit as a document: its message is the content and its author date the timeline. */
@@ -38,6 +39,11 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(authored) ? { modifiedAt: new Date(authored).toISOString() } : {}),
     author: string(object(row.author).login) || string(object(commit.author).name),
+    contributors: liveContributor('author', {
+      name: string(object(commit.author).name),
+      email: string(object(commit.author).email),
+      providerUserId: string(object(row.author).login),
+    }),
   }
 }
 
@@ -78,6 +84,12 @@ function githubDocument(row: Record<string, unknown>, kind: string): NativeDocum
       string(row.path),
     modifiedAt: string(row.updated_at),
     author: string(object(row.user).login) || string(object(row.owner).login),
+    contributors: [
+      ...liveContributor('author', { providerUserId: string(object(row.user).login) }),
+      ...array(row.assignees).flatMap((person) =>
+        liveContributor('assignee', { providerUserId: string(person.login) })
+      ),
+    ],
   }
 }
 

@@ -16,11 +16,13 @@ import {
 } from '@/lib/sim-search/live/http'
 import { collectNativePages } from '@/lib/sim-search/live/pages'
 import { significantTerms, termCoverage } from '@/lib/sim-search/live/text-match'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeSearchInput,
+import {
+  type LiveContributionRole,
+  liveContributor,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
 
@@ -124,6 +126,11 @@ function document(row: Record<string, unknown>, kind: string): NativeDocument {
     content: string(row.description) || string(row.data) || string(row.title),
     modifiedAt: string(row.updated_at),
     author: string(object(row.author).name),
+    contributors: [
+      ...gitlabPerson('author', row.author),
+      ...array(row.assignees).flatMap((person) => gitlabPerson('assignee', person)),
+      ...array(row.reviewers).flatMap((person) => gitlabPerson('reviewer', person)),
+    ],
   }
 }
 
@@ -151,7 +158,21 @@ function commitDocument(
     content: message,
     ...(Number.isFinite(committed) ? { modifiedAt: new Date(committed).toISOString() } : {}),
     author: string(row.author_name),
+    contributors: liveContributor('author', {
+      name: string(row.author_name),
+      email: string(row.author_email),
+    }),
   }
+}
+
+/** A GitLab user object: a name and username, and an email only where the user made it public. */
+function gitlabPerson(role: LiveContributionRole, value: unknown) {
+  const person = object(value)
+  return liveContributor(role, {
+    name: string(person.name),
+    email: string(person.public_email),
+    providerUserId: string(person.username),
+  })
 }
 
 /**

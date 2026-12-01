@@ -15,19 +15,20 @@ import { array, NativeSearchError, object, segment, string } from '@/lib/sim-sea
 import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
-import type {
-  NativeActivityEvent,
-  NativeActivityInput,
-  NativeActivityPage,
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeReadOptions,
-  NativeSearchInput,
+import {
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeReadOptions,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress),lastModifyingUser(displayName,emailAddress)'
 export const escapeDriveLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 
@@ -43,6 +44,18 @@ function driveDocument(row: Record<string, unknown>): NativeDocument {
     author: array(row.owners)
       .map((owner) => string(owner.displayName) || string(owner.emailAddress))
       .join(', '),
+    contributors: [
+      ...array(row.owners).flatMap((owner) =>
+        liveContributor('owner', {
+          name: string(owner.displayName),
+          email: string(owner.emailAddress),
+        })
+      ),
+      ...liveContributor('editor', {
+        name: string(object(row.lastModifyingUser).displayName),
+        email: string(object(row.lastModifyingUser).emailAddress),
+      }),
+    ],
   }
 }
 

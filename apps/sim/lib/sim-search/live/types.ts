@@ -1,3 +1,4 @@
+import { normalizeEmail } from '@sim/utils/string'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
   ActivityAction,
@@ -64,6 +65,55 @@ export interface NativeDocument {
   eventStartAt?: string
   modifiedAt?: string
   author?: string
+  /**
+   * The people the source names on the item and what each did, for expertise ranking. Server-only:
+   * never projected into a search or read result.
+   */
+  contributors?: readonly LiveContributor[] | undefined
+}
+
+/** What a person did on an item, as its source records it. */
+export type LiveContributionRole =
+  | 'author'
+  | 'assignee'
+  | 'reporter'
+  | 'editor'
+  | 'owner'
+  | 'reviewer'
+
+/** One person a source names on an item, by whatever identity the source gives. */
+export interface LiveContributor {
+  role: LiveContributionRole
+  name?: string | undefined
+  email?: string | undefined
+  /** The source's own ID for the person, such as a Slack user ID or an Atlassian account ID. */
+  providerUserId?: string | undefined
+}
+
+/**
+ * The contributor a provider's person object names, or nothing when it names no one. Fields are
+ * whatever the provider called them; blanks are dropped.
+ */
+export function liveContributor(
+  role: LiveContributionRole,
+  person: {
+    name?: string | undefined
+    email?: string | undefined
+    providerUserId?: string | undefined
+  }
+): LiveContributor[] {
+  const name = person.name?.trim()
+  const email = person.email?.includes('@') ? normalizeEmail(person.email) : undefined
+  const providerUserId = person.providerUserId?.trim()
+  if (!name && !email && !providerUserId) return []
+  return [
+    {
+      role,
+      ...(name ? { name } : {}),
+      ...(email ? { email } : {}),
+      ...(providerUserId ? { providerUserId } : {}),
+    },
+  ]
 }
 
 export interface NativePage {
@@ -128,6 +178,8 @@ export interface NativeSearchInput {
    * providers that run the any-term fallback, so its budget stops the request itself.
    */
   signal?: AbortSignal
+  /** Asks for who worked on each item, which some providers fetch only on request. */
+  contributors?: boolean | undefined
 }
 
 /**
