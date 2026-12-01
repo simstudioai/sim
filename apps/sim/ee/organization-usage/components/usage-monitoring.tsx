@@ -27,6 +27,7 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { serializeAuditLogFilters } from '@/ee/audit-logs/search-params'
 import { ActivityPanel } from '@/ee/organization-usage/components/activity-panel'
 import { OrganizationActivityOverview } from '@/ee/organization-usage/components/activity-summary'
+import { AdoptionPanel } from '@/ee/organization-usage/components/adoption-panel'
 import { UsageCalendar } from '@/ee/organization-usage/components/usage-calendar'
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import { UsageCredits } from '@/ee/organization-usage/components/usage-credits'
@@ -116,10 +117,11 @@ export function UsageMonitoring({
   const isWorkspaceDetail =
     isWorkspaceSelected && (workspaceList.isLoading || workspaceName !== undefined)
 
-  /** Overview and Activity draw no ranked list of their own; the value is never fetched. */
+  /** Overview, Activity and Adoption draw no ranked list of their own; the value is never fetched. */
+  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption'
   const dimension: UsageBreakdownDimension = isWorkspaceDetail
     ? 'workflow'
-    : isOverview || tab === 'activity'
+    : drawsOwnPanel
       ? 'member'
       : (tab as UsageBreakdownDimension)
 
@@ -137,7 +139,7 @@ export function UsageMonitoring({
       : undefined
 
   const breakdown = useOrganizationUsageBreakdown(organizationId, window, dimension, {
-    enabled: !isOverview && tab !== 'activity',
+    enabled: !drawsOwnPanel,
     limit: rowLimitFor(dimension),
     ...(isWorkspaceDetail && workspace ? { workspaceId: workspace } : {}),
   })
@@ -192,9 +194,10 @@ export function UsageMonitoring({
     if (window.endDate) params.set('endDate', window.endDate)
 
     try {
+      const isAdoption = tab === 'adoption'
       // boundary-raw-fetch: downloads a CSV blob and reads X-Export-Truncated before saving — a plain anchor navigation can do neither
       const response = await fetch(
-        `/api/organizations/${organizationId}/usage/export?${params.toString()}`
+        `/api/organizations/${organizationId}/usage/${isAdoption ? 'adoption/' : ''}export?${params.toString()}`
       )
       if (!response.ok) {
         toast.error('Failed to export usage')
@@ -208,7 +211,7 @@ export function UsageMonitoring({
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `organization-usage-${new Date().toISOString().slice(0, 10)}.csv`
+      link.download = `organization-${isAdoption ? 'adoption' : 'usage'}-${new Date().toISOString().slice(0, 10)}.csv`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -368,6 +371,8 @@ export function UsageMonitoring({
           </>
         ) : tab === 'activity' ? (
           <ActivityPanel organizationId={organizationId} />
+        ) : tab === 'adoption' ? (
+          <AdoptionPanel organizationId={organizationId} />
         ) : (
           <UsageSection dimension={dimension} unit={dimension === 'byok' ? 'tokens' : 'credits'}>
             <UsageConsumers

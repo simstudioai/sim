@@ -1,0 +1,196 @@
+/**
+ * Organization adoption reads against real PostgreSQL: whose activity they count, the 1/7/28-day
+ * bounds, coverage and stickiness, the member list (inactive members included), and the
+ * department and Search MCP breakdowns.
+ */
+import { db } from '@sim/db'
+import {
+  member,
+  memberProfile,
+  organization,
+  organizationMemberActivityDaily,
+  organizationSearchMcpInvocation,
+  user,
+} from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  adoptionDays,
+  readAdoptionBreakdown,
+  readAdoptionMemberPage,
+  readAdoptionSummary,
+} from '@/lib/billing/core/organization-adoption'
+
+const organizationId = generateId()
+const otherOrganizationId = generateId()
+const [ana, ben, cal, formerId, otherOrgUser] = Array.from({ length: 5 }, () => generateId())
+const users = [ana, ben, cal, formerId, otherOrgUser]
+const anaMember = generateId()
+const benMember = generateId()
+
+/** A 28-day window ending at the start of 2026-11-29 (UTC), so its last day is 2026-11-28. */
+const days = adoptionDays(
+  organizationId,
+  { start: new Date('2026-11-01T00:00:00Z'), end: new Date('2026-11-29T00:00:00Z') },
+  new Date('2026-12-15T00:00:00Z')
+)
+
+function activity(
+  userId: string,
+  day: string,
+  surface: 'assistant' | 'search' | 'search_mcp' | 'slack',
+  eventCount = 1,
+  orgId = organizationId
+) {
+  const at = new Date(`${day}T12:00:00Z`)
+  return { organizationId: orgId, userId, day, surface, eventCount, firstAt: at, lastAt: at }
+}
+
+describe('organization adoption', () => {
+  beforeAll(async () => {
+    const now = new Date()
+    await db.insert(user).values(
+      users.map((id, index) => ({
+        id,
+        name: ['Ana', 'Ben', 'Cal', 'Former', 'Other'][index] ?? 'Member',
+        email: `${id}@adoption.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await db.insert(organization).values(
+      [organizationId, otherOrganizationId].map((id) => ({
+        id,
+        name: 'Adoption fixture',
+        slug: `adoption-${id}`,
+      }))
+    )
+    await db.insert(member).values([
+      { id: anaMember, userId: ana, organizationId, role: 'member' },
+      { id: benMember, userId: ben, organizationId, role: 'member' },
+      { id: generateId(), userId: cal, organizationId, role: 'member' },
+      {
+        id: generateId(),
+        userId: otherOrgUser,
+        organizationId: otherOrganizationId,
+        role: 'member',
+      },
+    ])
+    await db.insert(memberProfile).values([
+      { memberId: anaMember, department: 'Engineering' },
+      { memberId: benMember, department: 'Engineering' },
+    ])
+    await db
+      .insert(organizationMemberActivityDaily)
+      .values([
+        activity(ana, '2026-11-28', 'assistant', 3),
+        activity(ana, '2026-11-25', 'search'),
+        activity(ana, '2026-11-02', 'slack'),
+        activity(ben, '2026-11-10', 'search_mcp', 4),
+        activity(ana, '2026-10-31', 'assistant'),
+        activity(formerId, '2026-11-28', 'assistant'),
+        activity(otherOrgUser, '2026-11-28', 'assistant', 1, otherOrganizationId),
+      ])
+    await db.insert(organizationSearchMcpInvocation).values(
+      [
+        ['search', 'success', '2026-11-10T09:00:00Z', null],
+        ['search', 'error', '2026-11-10T09:05:00Z', null],
+        ['chat', 'success', '2026-11-11T09:00:00Z', 'Claude'],
+        ['search', 'success', '2026-10-31T23:59:00Z', null],
+      ].map(([toolName, outcome, createdAt, clientName]) => ({
+        id: generateId(),
+        organizationId,
+        userId: ben,
+        authKind: clientName ? ('oauth_access_token' as const) : ('personal_api_key' as const),
+        oauthClientId: clientName ? 'client' : null,
+        clientName,
+        toolName: toolName as 'search' | 'chat',
+        outcome: outcome as 'success' | 'error',
+        durationMs: 5,
+        createdAt: new Date(createdAt as string),
+      }))
+    )
+  })
+
+  afterAll(async () => {
+    await db
+      .delete(organization)
+      .where(inArray(organization.id, [organizationId, otherOrganizationId]))
+    await db.delete(user).where(inArray(user.id, users))
+  })
+
+  it('counts current members only, over 1, 7 and 28 days ending at the window end', async () => {
+    const summary = await readAdoptionSummary(days)
+
+    expect(summary.members).toBe(3)
+    expect(summary.activeMembers).toEqual({ day: 1, week: 1, month: 2 })
+    expect(summary.windowActiveMembers).toBe(2)
+    expect(summary.coverage).toBeCloseTo(2 / 3)
+    expect(
+      Object.fromEntries(summary.surfaces.map((s) => [s.surface, [s.activeMembers, s.uses]]))
+    ).toEqual({
+      assistant: [1, 3],
+      agent: [0, 0],
+      search: [1, 1],
+      search_mcp: [1, 4],
+      slack: [1, 1],
+      workflows: [0, 0],
+    })
+  })
+
+  it('draws one point per day of the window and derives stickiness from it', async () => {
+    const summary = await readAdoptionSummary(days)
+
+    expect(summary.series).toHaveLength(28)
+    expect(summary.series[0]).toEqual({ timestamp: '2026-11-01T00:00:00.000Z', activeMembers: 0 })
+    expect(summary.series.at(-1)).toEqual({
+      timestamp: '2026-11-28T00:00:00.000Z',
+      activeMembers: 1,
+    })
+    expect(summary.stickiness).toBeCloseTo(4 / 28 / 2)
+  })
+
+  it('lists every current member, inactive ones included, most days active first', async () => {
+    const page = await readAdoptionMemberPage(days, 'days', 0)
+
+    expect(page.hasMore).toBe(false)
+    expect(page.rows.map((row) => [row.name, row.daysActive, row.department])).toEqual([
+      ['Ana', 3, 'Engineering'],
+      ['Ben', 1, 'Engineering'],
+      ['Cal', 0, null],
+    ])
+    expect(page.rows[0]?.uses).toEqual({
+      assistant: 3,
+      agent: 0,
+      search: 1,
+      search_mcp: 0,
+      slack: 1,
+      workflows: 0,
+    })
+    expect(page.rows[0]?.lastActiveAt).toBe('2026-11-28T12:00:00.000Z')
+    expect(page.rows[2]?.lastActiveAt).toBeNull()
+  })
+
+  it('breaks adoption down by department, with members who have none', async () => {
+    const { rows } = await readAdoptionBreakdown(days, 'department')
+    expect(rows.map((row) => [row.label, row.activeMembers, row.total])).toEqual([
+      ['Engineering', 2, 2],
+      ['', 0, 1],
+    ])
+  })
+
+  it('breaks Search MCP calls in the window down by tool and by client', async () => {
+    const tools = await readAdoptionBreakdown(days, 'mcp_tool')
+    expect(tools.rows.map((row) => [row.label, row.total, row.failed, row.activeMembers])).toEqual([
+      ['search', 2, 1, 1],
+      ['chat', 1, 0, 1],
+    ])
+    const clients = await readAdoptionBreakdown(days, 'mcp_client')
+    expect(clients.rows.map((row) => [row.label, row.total])).toEqual([
+      ['personal_api_key', 2],
+      ['Claude', 1],
+    ])
+  })
+})
