@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/contracts/knowledge/mcp'
 import { mcpToolCallParamsSchema } from '@/lib/api/contracts/mcp'
 import {
+  listMyChatHistoryInputSchema,
   liveSearchProviderSchema,
   searchPeopleInputSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -27,6 +28,7 @@ const TOOL_INPUT_SCHEMAS = new Map<string, z.ZodType>([
   ['read_document', readLiveDocumentMcpSchema],
   ['chat', chatSearchMcpSchema],
   ['search_people', searchPeopleInputSchema],
+  ['list_my_chat_history', listMyChatHistoryInputSchema],
 ])
 
 function readToolCall(message: Record<string, unknown>) {

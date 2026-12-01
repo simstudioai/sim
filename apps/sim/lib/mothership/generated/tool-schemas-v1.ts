@@ -7872,6 +7872,50 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
     },
     resultSchema: undefined,
   },
+  list_my_chat_history: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        startDate: {
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+          description:
+            'Inclusive lower bound on when you asked, as an ISO datetime with your timezone offset. For whole days, use local midnight on the first day.',
+        },
+        endDate: {
+          description:
+            'Exclusive upper bound, at most 92 days after startDate; defaults to now. For whole days, use local midnight after the final day.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        topK: {
+          description: 'Questions per page, 50 by default.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 100,
+        },
+        cursor: {
+          description: 'nextCursor from the previous page of the same window.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 1024,
+        },
+        includeAnswers: {
+          description:
+            "Adds the start of Sim's answer to each question. Answers reflect the sources as they were when asked.",
+          type: 'boolean',
+        },
+      },
+      required: ['startDate'],
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
   dashboards: {
     parameters: {
       $schema: 'http://json-schema.org/draft-07/schema#',

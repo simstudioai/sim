@@ -1,5 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { apiServerRoutesMock } from '@sim/testing/mocks/api-server-routes.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
@@ -500,9 +503,22 @@ describe('organization Search MCP tools', () => {
 })
 
 describe('organization chat', () => {
-  it('exposes only the three organization Search tools', () => {
+  it('exposes the organization Search tools and the chat history of the caller', () => {
     create()
-    expect([...mocks.tools.keys()]).toEqual(['search', 'read_document', 'chat'])
+    expect([...mocks.tools.keys()]).toEqual([
+      'search',
+      'read_document',
+      'chat',
+      'list_my_chat_history',
+    ])
+  })
+  it('offers no chat history to a workspace API key, which acts for no person', () => {
+    createKnowledgeMcpServer({
+      organizationId: 'org-1',
+      request,
+      auth: { ...auth, principal: createWorkspaceApiKeyPrincipal(), keyType: 'workspace' },
+    })
+    expect(mocks.tools.has('list_my_chat_history')).toBe(false)
   })
   it('does not run when rate limited', async () => {
     create()

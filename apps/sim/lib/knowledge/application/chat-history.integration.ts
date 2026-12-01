@@ -1,0 +1,291 @@
+/**
+ * `list_my_chat_history` against real PostgreSQL: whose questions it returns, which conversations
+ * and turns it leaves out, its window bounds, keyset paging across identical timestamps, answer
+ * excerpts, and the principals it refuses.
+ */
+import type { SessionPrincipal, WorkspaceApiKeyPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import {
+  copilotChats,
+  copilotMessages,
+  member,
+  organization,
+  permissions,
+  project,
+  user,
+  workspace,
+} from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
+
+const organizationId = generateId()
+const otherOrganizationId = generateId()
+const callerId = generateId()
+const colleagueId = generateId()
+const outsiderId = generateId()
+const users = [callerId, colleagueId, outsiderId]
+const organizationProjectId = generateId()
+const otherProjectId = generateId()
+const openWorkspaceId = generateId()
+const closedWorkspaceId = generateId()
+const otherOrganizationWorkspaceId = generateId()
+
+const WINDOW = { startDate: '2026-11-01T00:00:00Z', endDate: '2026-11-08T00:00:00Z' }
+
+function session(userId: string): SessionPrincipal {
+  return { kind: 'session', userId, sessionId: generateId() }
+}
+
+function list(input: Record<string, unknown> = {}, userId = callerId) {
+  return listMyChatHistory.execute({
+    principal: session(userId),
+    input: { ...WINDOW, organizationId, ...input },
+  })
+}
+
+async function chat(values: Partial<typeof copilotChats.$inferInsert> = {}): Promise<string> {
+  const id = generateId()
+  await db.insert(copilotChats).values({
+    id,
+    userId: callerId,
+    organizationId,
+    type: 'mothership',
+    ...values,
+  })
+  return id
+}
+
+async function ask(
+  chatId: string,
+  content: string,
+  createdAt: string,
+  extra: Partial<typeof copilotMessages.$inferInsert> = {}
+): Promise<void> {
+  await db.insert(copilotMessages).values({
+    chatId,
+    messageId: generateId(),
+    role: 'user',
+    content: { content },
+    createdAt: new Date(createdAt),
+    ...extra,
+  })
+}
+
+describe('list_my_chat_history', () => {
+  beforeAll(async () => {
+    const now = new Date()
+    await db.insert(user).values(
+      users.map((id) => ({
+        id,
+        name: 'History fixture',
+        email: `${id}@chat-history.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await db.insert(organization).values(
+      [organizationId, otherOrganizationId].map((id) => ({
+        id,
+        name: 'History fixture',
+        slug: `history-${id}`,
+      }))
+    )
+    await db.insert(member).values([
+      { id: generateId(), userId: callerId, organizationId, role: 'member' },
+      { id: generateId(), userId: colleagueId, organizationId, role: 'member' },
+      {
+        id: generateId(),
+        userId: outsiderId,
+        organizationId: otherOrganizationId,
+        role: 'member',
+      },
+    ])
+    await db.insert(project).values([
+      { id: organizationProjectId, name: 'History', ownerId: colleagueId, organizationId },
+      {
+        id: otherProjectId,
+        name: 'History',
+        ownerId: outsiderId,
+        organizationId: otherOrganizationId,
+      },
+    ])
+    await db.insert(workspace).values(
+      [
+        [openWorkspaceId, organizationProjectId, organizationId],
+        [closedWorkspaceId, organizationProjectId, organizationId],
+        [otherOrganizationWorkspaceId, otherProjectId, otherOrganizationId],
+      ].map(([id, projectId, orgId]) => ({
+        id,
+        projectId,
+        name: 'History workspace',
+        ownerId: orgId === organizationId ? colleagueId : outsiderId,
+        billedAccountUserId: orgId === organizationId ? colleagueId : outsiderId,
+        organizationId: orgId,
+        workspaceMode: 'organization' as const,
+      }))
+    )
+    await db.insert(permissions).values(
+      [openWorkspaceId, otherOrganizationWorkspaceId].map((entityId) => ({
+        id: generateId(),
+        userId: callerId,
+        entityType: 'workspace',
+        entityId,
+        permissionType: 'write' as const,
+      }))
+    )
+  })
+
+  beforeEach(async () => {
+    await db.delete(copilotChats).where(inArray(copilotChats.userId, users))
+  })
+
+  afterAll(async () => {
+    await db.delete(copilotChats).where(inArray(copilotChats.userId, users))
+    await db
+      .delete(workspace)
+      .where(
+        inArray(workspace.id, [openWorkspaceId, closedWorkspaceId, otherOrganizationWorkspaceId])
+      )
+    await db.delete(project).where(inArray(project.id, [organizationProjectId, otherProjectId]))
+    await db
+      .delete(organization)
+      .where(inArray(organization.id, [organizationId, otherOrganizationId]))
+    await db.delete(user).where(inArray(user.id, users))
+  })
+
+  it("returns only the caller's own questions, oldest first, with their surface and link", async () => {
+    const assistant = await chat()
+    const slack = await chat({ externalConversationKey: 'slack:["i","D1","t"]' })
+    const agent = await chat({ config: { conversationMode: 'agent' } })
+    await ask(assistant, 'second', '2026-11-02T10:00:00Z')
+    await ask(slack, 'first', '2026-11-01T09:00:00Z')
+    await ask(agent, 'third', '2026-11-03T08:00:00Z')
+    await ask(await chat({ userId: colleagueId }), 'colleague question', '2026-11-02T11:00:00Z')
+
+    const { questions, nextCursor } = await list()
+
+    expect(
+      questions.map(({ question, surface, timestamp }) => [question, surface, timestamp])
+    ).toEqual([
+      ['first', 'slack', '2026-11-01T09:00:00.000Z'],
+      ['second', 'assistant', '2026-11-02T10:00:00.000Z'],
+      ['third', 'agent', '2026-11-03T08:00:00.000Z'],
+    ])
+    expect(questions[1]?.conversationUrl).toMatch(
+      new RegExp(`/o/${organizationId}/chat/${assistant}$`)
+    )
+    expect(nextCursor).toBeUndefined()
+  })
+
+  it('leaves out deleted conversations and messages, automated turns, workflow copilot and benchmark chats', async () => {
+    const kept = await chat()
+    await ask(kept, 'kept', '2026-11-02T10:00:00Z')
+    await ask(kept, 'deleted message', '2026-11-02T10:01:00Z', { deletedAt: new Date() })
+    await ask(kept, 'scheduled job brief', '2026-11-02T10:02:00Z', {
+      content: { content: 'Job: brief', origin: 'job' },
+    })
+    await ask(await chat({ deletedAt: new Date() }), 'deleted chat', '2026-11-02T11:00:00Z')
+    await ask(
+      await chat({ config: { benchmark: { id: 'b' } } }),
+      'benchmark',
+      '2026-11-02T12:00:00Z'
+    )
+    await ask(
+      await chat({ type: 'copilot', organizationId: null, workspaceId: openWorkspaceId }),
+      'workflow copilot',
+      '2026-11-02T13:00:00Z'
+    )
+
+    expect((await list()).questions.map((q) => q.question)).toEqual(['kept'])
+  })
+
+  it("includes home chats only in the organization's workspaces the caller can open", async () => {
+    await ask(
+      await chat({ organizationId: null, workspaceId: openWorkspaceId }),
+      'open workspace',
+      '2026-11-02T10:00:00Z'
+    )
+    await ask(
+      await chat({ organizationId: null, workspaceId: closedWorkspaceId }),
+      'closed workspace',
+      '2026-11-02T11:00:00Z'
+    )
+    await ask(
+      await chat({ organizationId: null, workspaceId: otherOrganizationWorkspaceId }),
+      'other organization',
+      '2026-11-02T12:00:00Z'
+    )
+
+    const { questions } = await list()
+    expect(questions.map((q) => [q.question, q.surface])).toEqual([['open workspace', 'agent']])
+    expect(questions[0]?.conversationUrl).toMatch(new RegExp(`/workspace/${openWorkspaceId}/chat/`))
+  })
+
+  it('includes startDate and excludes endDate, and refuses a window over 92 days', async () => {
+    const id = await chat()
+    await ask(id, 'at start', WINDOW.startDate)
+    await ask(id, 'at end', WINDOW.endDate)
+
+    expect((await list()).questions.map((q) => q.question)).toEqual(['at start'])
+    await expect(
+      list({ startDate: '2026-01-01T00:00:00Z', endDate: '2026-04-04T00:00:00Z' })
+    ).rejects.toThrow(/at most 92 days/)
+    await expect(list({ endDate: WINDOW.startDate })).rejects.toThrow(/after startDate/)
+  })
+
+  it('pages through questions asked at the same instant without repeating or skipping one', async () => {
+    const id = await chat()
+    for (let index = 0; index < 5; index++) await ask(id, `q${index}`, '2026-11-02T10:00:00Z')
+
+    const seen: string[] = []
+    let cursor: string | undefined
+    do {
+      const page = await list({ topK: 2, ...(cursor ? { cursor } : {}) })
+      seen.push(...page.questions.map((q) => q.question))
+      cursor = page.nextCursor
+    } while (cursor)
+
+    expect(seen.sort()).toEqual(['q0', 'q1', 'q2', 'q3', 'q4'])
+    await expect(list({ cursor: 'not-a-cursor' })).rejects.toThrow(/nextCursor/)
+  })
+
+  it('adds the start of the next answer, without citation tags, only when asked', async () => {
+    const id = await chat()
+    await ask(id, 'what shipped?', '2026-11-02T10:00:00Z')
+    await db.insert(copilotMessages).values({
+      chatId: id,
+      messageId: generateId(),
+      role: 'assistant',
+      content: {
+        content: `Two releases shipped <source>{"id":"c1"}</source>.  ${'x'.repeat(900)}`,
+      },
+      createdAt: new Date('2026-11-02T10:00:30Z'),
+    })
+
+    const withAnswers = (await list({ includeAnswers: true })).questions[0]
+    expect(withAnswers?.answerExcerpt?.startsWith('Two releases shipped . x')).toBe(true)
+    expect(withAnswers?.answerExcerpt?.length).toBeLessThanOrEqual(603)
+    expect((await list()).questions[0]?.answerExcerpt).toBeUndefined()
+  })
+
+  it('refuses a caller outside the organization and a principal that is not a person', async () => {
+    await ask(await chat(), 'private', '2026-11-02T10:00:00Z')
+
+    await expect(list({}, outsiderId)).rejects.toThrow()
+    const workspaceKey: WorkspaceApiKeyPrincipal = {
+      kind: 'workspace_api_key',
+      workspaceId: openWorkspaceId,
+      keyId: generateId(),
+      access: 'read',
+    }
+    await expect(
+      listMyChatHistory.execute({
+        principal: workspaceKey,
+        input: { ...WINDOW, organizationId },
+      })
+    ).rejects.toThrow()
+  })
+})
