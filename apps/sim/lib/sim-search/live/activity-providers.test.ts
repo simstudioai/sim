@@ -122,6 +122,10 @@ describe('Calendar activity', () => {
               event('declined', 3, { attendees: [self('declined'), other] }),
               event('unanswered', 3, { attendees: [self('needsAction'), other] }),
               event('alone', 4, { organizer: { self: true }, attendees: [self('accepted')] }),
+              event('room', 4, {
+                organizer: { self: true },
+                attendees: [self('accepted'), { email: 'room@x.com', resource: true }],
+              }),
               event('focus', 4, {
                 eventType: 'focusTime',
                 organizer: { self: true },
@@ -210,6 +214,29 @@ describe('Atlassian activity', () => {
         document: expect.objectContaining({ id: '42', kind: 'page', title: 'Runbook' }),
       }),
     ])
+  })
+
+  it('reads past a page of issues newer than the bound instead of stopping on it', async () => {
+    const issue = (key: string, created: string) => ({
+      key,
+      fields: { summary: key, created, reporter: { accountId: 'me' } },
+    })
+    const api = client((path, options) => {
+      if (path === '/oauth/token/accessible-resources') return [site]
+      if (path !== '/ex/jira/cloud/rest/api/3/search/jql') return undefined
+      const body = (options as { body?: { jql?: string; nextPageToken?: string } } | undefined)
+        ?.body
+      if (!body?.jql?.includes('reporter = currentUser()')) return { issues: [] }
+      return body.nextPageToken
+        ? { issues: [issue('ENG-1', '2026-11-07T10:00:00.000Z')] }
+        : { issues: [issue('ENG-3', '2026-11-08T10:00:00.000Z')], nextPageToken: 'p2' }
+    })
+    const streams = (await atlassianActivity(api, 'jira', WINDOW)).streams
+    expect(streams.flatMap((stream) => stream.events.map((event) => event.document.id))).toEqual([
+      'ENG-3',
+      'ENG-1',
+    ])
+    expect(streams[0]).toMatchObject({ more: false, scannedTo: '2026-11-07T10:00:00.000Z' })
   })
 
   it('reports an assigned Jira issue at its last update, marked approximate', async () => {

@@ -87,7 +87,7 @@ const INVALID_CURSOR_MESSAGE =
   'Invalid cursor. Continue with the same startDate, endDate, source and topK, or start again without a cursor.'
 
 /** The window a first page reads: the requested bounds, defaulted and clamped to now. */
-function resolveWindow(input: ListMyActivityInput, now: number) {
+function resolveWindow(input: { startDate?: string; endDate?: string }, now: number) {
   const requestedEnd = input.endDate ? Date.parse(input.endDate) : now
   const end = Math.min(requestedEnd, now)
   const start = input.startDate ? Date.parse(input.startDate) : end - DEFAULT_WINDOW_DAYS * DAY_MS
@@ -263,18 +263,24 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
                 itemCount: 0,
               })
             ),
-          ...eligible.slice(MAX_ACTIVITY_ACCOUNTS).map((account) =>
-            accountStatus(account, {
-              status: 'failed',
-              reason: 'unavailable',
-              message: `One call reads at most ${MAX_ACTIVITY_ACCOUNTS} accounts. Pass source to read this one.`,
-              itemCount: 0,
-            })
-          ),
         ]
       : []
+    /** Every page reports the accounts no page reads, so its coverage never reads complete. */
+    for (const account of eligible.slice(MAX_ACTIVITY_ACCOUNTS))
+      statuses.push(
+        accountStatus(account, {
+          status: 'failed',
+          reason: 'unavailable',
+          message: `One call reads at most ${MAX_ACTIVITY_ACCOUNTS} accounts. Pass source to read this one.`,
+          itemCount: 0,
+        })
+      )
+    /** The window's end is exclusive; a continuation's bound is the inclusive instant it resumes at. */
     const boundOf = (account: LiveAccount): ActivityBound =>
-      cursor?.accounts[account.id] ?? { end: window.end, seen: [] }
+      cursor?.accounts[account.id] ?? {
+        end: new Date(Date.parse(window.end) - 1).toISOString(),
+        seen: [],
+      }
 
     const deadline = AbortSignal.timeout(ACTIVITY_DEADLINE_MS)
     const callSignal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline
@@ -340,7 +346,7 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
         if (!(error instanceof NativeSearchError))
           logger.warn('Activity listing failed for an account', {
             provider: account.provider,
-            error: error instanceof Error ? error.message : String(error),
+            error: 'unexpected_error',
           })
         return {
           accountId: account.id,

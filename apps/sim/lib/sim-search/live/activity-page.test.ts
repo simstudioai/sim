@@ -140,6 +140,49 @@ describe('mergeActivityPage', () => {
     expect(pages.flat()).toHaveLength(newestFirst(accounts).length)
   })
 
+  it('carries a failed account to the next page when the others finish on this one', () => {
+    const accounts: FakeAccount[] = [
+      { id: 'chat', limit: 50, items: [{ at: at(100), key: 'c1' }] },
+      { id: 'mail', limit: 50, items: [{ at: at(90), key: 'm1' }] },
+    ]
+    const { pages } = pageThrough(
+      accounts,
+      10,
+      (accountId, page) => accountId === 'mail' && page === 0
+    )
+    expect(pages.flat()).toEqual(['chat:c1', 'mail:m1'])
+  })
+
+  it('returns no entry twice when a recovered account resumes above the others', () => {
+    const accounts: FakeAccount[] = [
+      {
+        id: 'chat',
+        limit: 2,
+        items: [
+          { at: at(80), key: 'c1' },
+          { at: at(70), key: 'c2' },
+          { at: at(60), key: 'c3' },
+        ],
+      },
+      {
+        id: 'mail',
+        limit: 2,
+        items: [
+          { at: at(95), key: 'm1' },
+          { at: at(90), key: 'm2' },
+          { at: at(50), key: 'm3' },
+        ],
+      },
+    ]
+    const { pages } = pageThrough(
+      accounts,
+      1,
+      (accountId, page) => accountId === 'mail' && page === 0
+    )
+    expect(pages.flat()).toHaveLength(6)
+    expect(new Set(pages.flat()).size).toBe(6)
+  })
+
   it('ends without a continuation when only failed accounts would continue', () => {
     const result = mergeActivityPage(
       [{ accountId: 'mail', bound: { end: END, seen: [] }, read: false }],

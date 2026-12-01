@@ -147,7 +147,7 @@ export interface NativeActivityInput {
 /** One thing the connected person did, at the time of the provider order the stream reads in. */
 export interface NativeActivityEvent {
   document: NativeDocument
-  /** The instant this entry sorts by: never later than its stream's `scannedTo` when more remain. */
+  /** The instant this entry sorts by: never earlier than its stream's `scannedTo` when more remain. */
   at: string
   action: ActivityAction
   collaborators: string[]

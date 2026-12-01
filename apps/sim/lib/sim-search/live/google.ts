@@ -16,6 +16,7 @@ import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
 import type {
+  NativeActivityEvent,
   NativeActivityInput,
   NativeActivityPage,
   NativeClient,
@@ -785,20 +786,26 @@ export async function searchCalendar(
   }
 }
 
-/** Calendar event pages one activity call reads; the API lists a window oldest first. */
-const CALENDAR_ACTIVITY_PAGES = 4
+/**
+ * Calendar lists a range oldest first, so activity reads the window newest first in slices of
+ * this length, each read whole before the next older one.
+ */
+const CALENDAR_ACTIVITY_SLICE_MS = 7 * 86_400_000
+/** Calendar requests one activity call makes across its slices. */
+const CALENDAR_ACTIVITY_REQUESTS = 6
 /** Personal blocks Calendar records as events, which nobody attends. */
 const NON_MEETING_EVENT_TYPES = new Set(['focusTime', 'outOfOffice', 'workingLocation', 'birthday'])
 
 /**
  * Whether the connected member took part in a meeting: they organize it or accepted it, and
- * someone else was invited. Declined and unanswered invitations are not attendance.
+ * another person (not a room) was invited. Declined and unanswered invitations are not attendance.
  */
 function attendedMeeting(event: Record<string, unknown>): boolean {
   if (event.status === 'cancelled' || NON_MEETING_EVENT_TYPES.has(string(event.eventType)))
     return false
   const attendees = array(event.attendees)
-  if (!attendees.some((attendee) => attendee.self !== true)) return false
+  if (!attendees.some((attendee) => attendee.self !== true && attendee.resource !== true))
+    return false
   const self = attendees.find((attendee) => attendee.self === true)
   return (
     object(event.organizer).self === true ||
@@ -807,71 +814,88 @@ function attendedMeeting(event: Record<string, unknown>): boolean {
 }
 
 /**
- * Meetings on the member's primary calendar that started in the window. Calendar
- * lists a window oldest first, so the whole window is read (up to a bounded number of pages)
- * and ordered newest first here; a window with more meetings than that reports partial coverage.
+ * Meetings on the member's primary calendar that started in the window, newest first. Slices
+ * of the window are read from its end backwards, each in full, until enough meetings are found;
+ * the start of the last slice read bounds what remains. A slice too full to read in the request
+ * budget yields nothing and reports partial coverage, since its newest meetings are the unread ones.
  */
 export async function calendarActivity(
   client: NativeClient,
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
-  const events: Record<string, unknown>[] = []
-  let timeZone = ''
-  let pageToken: string | undefined
-  for (let page = 0; page < CALENDAR_ACTIVITY_PAGES; page++) {
-    const data = object(
-      await client.json('/calendar/v3/calendars/primary/events', {
-        query: {
-          timeMin: input.start,
-          timeMax: new Date(Date.parse(input.end) + 1).toISOString(),
-          singleEvents: 'true',
-          orderBy: 'startTime',
-          maxResults: '250',
-          showDeleted: 'false',
-          ...(pageToken ? { pageToken } : {}),
-        },
-      })
-    )
-    timeZone ||= string(data.timeZone)
-    events.push(...array(data.items))
-    pageToken = string(data.nextPageToken) || undefined
-    if (!pageToken) break
-  }
+  const start = Date.parse(input.start)
+  /** Calendar ignores milliseconds, so the inclusive end rounds up to the next whole second. */
+  let sliceEnd = (Math.floor(Date.parse(input.end) / 1000) + 1) * 1000
   const includeAttendees = input.policy?.includeAttendees !== false
+  const events: NativeActivityEvent[] = []
+  let requests = 0
+  let overfull = false
+  while (sliceEnd > start && requests < CALENDAR_ACTIVITY_REQUESTS && events.length < input.limit) {
+    const sliceStart = Math.max(start, sliceEnd - CALENDAR_ACTIVITY_SLICE_MS)
+    const slice: Record<string, unknown>[] = []
+    let timeZone = ''
+    let pageToken: string | undefined
+    do {
+      const data = object(
+        await client.json('/calendar/v3/calendars/primary/events', {
+          query: {
+            timeMin: new Date(sliceStart).toISOString(),
+            timeMax: new Date(sliceEnd).toISOString(),
+            singleEvents: 'true',
+            orderBy: 'startTime',
+            maxResults: '250',
+            showDeleted: 'false',
+            ...(pageToken ? { pageToken } : {}),
+          },
+          signal: input.signal,
+        })
+      )
+      requests++
+      timeZone ||= string(data.timeZone)
+      slice.push(...array(data.items))
+      pageToken = string(data.nextPageToken) || undefined
+    } while (pageToken && requests < CALENDAR_ACTIVITY_REQUESTS)
+    if (pageToken) {
+      overfull = true
+      break
+    }
+    for (const event of slice.filter(attendedMeeting)) {
+      const document = {
+        ...eventDocument(event, 'primary', includeAttendees, timeZone || undefined),
+        dedupeKey: calendarOccurrenceKey(event),
+      }
+      const startedAt = Date.parse(document.eventStartAt ?? '')
+      /** timeMin bounds an event's end, so a meeting already under way is left to its own slice. */
+      if (!document.eventStartAt || startedAt < sliceStart || startedAt >= sliceEnd) continue
+      events.push({
+        document,
+        at: new Date(startedAt).toISOString(),
+        action: 'attended',
+        collaborators: includeAttendees
+          ? collaboratorNames(
+              array(event.attendees)
+                .filter((attendee) => attendee.self !== true && attendee.resource !== true)
+                .map((attendee) => string(attendee.displayName) || string(attendee.email))
+            )
+          : [],
+      })
+    }
+    sliceEnd = sliceStart
+  }
+  const more = sliceEnd > start
   return {
     streams: [
       {
-        events: events
-          .filter(attendedMeeting)
-          .flatMap((event) => {
-            const document = {
-              ...eventDocument(event, 'primary', includeAttendees, timeZone || undefined),
-              dedupeKey: calendarOccurrenceKey(event),
-            }
-            if (!document.eventStartAt) return []
-            return [
-              {
-                document,
-                at: document.eventStartAt,
-                action: 'attended' as const,
-                collaborators: includeAttendees
-                  ? collaboratorNames(
-                      array(event.attendees)
-                        .filter((attendee) => attendee.self !== true && attendee.resource !== true)
-                        .map((attendee) => string(attendee.displayName) || string(attendee.email))
-                    )
-                  : [],
-              },
-            ]
-          })
-          .sort((left, right) => Date.parse(right.at) - Date.parse(left.at)),
-        more: false,
+        events: events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at)),
+        more,
+        ...(more ? { scannedTo: new Date(sliceEnd).toISOString() } : {}),
       },
     ],
-    ...(pageToken
+    ...(overfull
       ? {
           partial: true,
-          message: 'This window holds more meetings than one call reads. Narrow the dates.',
+          message:
+            'A week in this window holds more meetings than one call reads. Narrow the dates.',
         }
       : {}),
   }

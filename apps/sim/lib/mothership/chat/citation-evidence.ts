@@ -42,7 +42,7 @@ export function toCitationResult(
   toolName: string,
   result: Record<string, unknown>
 ): Record<string, unknown> {
-  if (toolName === 'list_my_activity')
+  if (toolName === 'list_my_activity' && typeof result.documentName !== 'string')
     return {
       citationId: result.citationId,
       citationUrl: result.citationUrl,
@@ -72,6 +72,15 @@ export function parseCitationRecord(value: unknown): Record<string, unknown> | n
   return toRecordOrNull(value)
 }
 
+/**
+ * The entries of one tool result that may each be a source. Activity lists its entries under
+ * `items`; a saved result, once compacted, keeps them under `results` like every other tool.
+ */
+export function citationResults(toolName: string, data: Record<string, unknown>): unknown[] {
+  if (toolName === 'list_my_activity' && Array.isArray(data.items)) return data.items
+  return Array.isArray(data.results) ? data.results : [data]
+}
+
 /** Only successful retrieval and web research results may supply source destinations. */
 export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitationBlock[]) {
   const evidence = new Map<string, RetrievalCitationSource>()
@@ -82,8 +91,7 @@ export function collectRetrievalCitationEvidence(blocks: readonly RetrievalCitat
     const output = parseCitationRecord(call.result.output)
     if (!output || output.success === false) continue
     const data = parseCitationRecord(output.data) ?? output
-    const list = call.name === 'list_my_activity' ? data.items : data.results
-    const results = Array.isArray(list) ? list : [data]
+    const results = citationResults(call.name, data)
     for (const raw of results) {
       const record = parseCitationRecord(raw)
       const result = record && toCitationResult(call.name, record)

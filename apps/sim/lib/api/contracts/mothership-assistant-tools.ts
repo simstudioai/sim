@@ -394,7 +394,10 @@ export function refineActivityWindow(
       path: ['endDate'],
       message: 'endDate must be after startDate.',
     })
-  else if (end - start > MAX_ACTIVITY_WINDOW_DAYS * 86_400_000)
+  /** A later endDate reads up to now, so the span counts only up to now. */ else if (
+    Math.min(end, Date.now()) - start >
+    MAX_ACTIVITY_WINDOW_DAYS * 86_400_000
+  )
     context.addIssue({
       code: 'custom',
       path: ['startDate'],
@@ -409,7 +412,7 @@ export const listMyActivityInputSchema =
  * How one source served a multi-source result. `not_connected` and `reconnect` carry `connect`:
  * the provider to connect and the page where the caller connects it.
  */
-export const liveSourceStatusSchema = z.object({
+const liveSourceStatusSchema = z.object({
   source: liveSearchProviderSchema,
   accountId: z.string().optional(),
   displayName: z.string().optional(),

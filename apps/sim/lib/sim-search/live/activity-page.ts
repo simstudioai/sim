@@ -80,8 +80,8 @@ function sameBound(left: ActivityBound, right: ActivityBound): boolean {
  * before the oldest instant it scanned; past the latest such instant of any stream with more, an
  * entry might be preceded by one not yet read. Entries before that horizon wait for the next
  * page, which reads every account again up to where this page stopped. An account that failed
- * keeps its bound, so the next page retries it from there; a page with only failed accounts left
- * has no continuation.
+ * keeps its bound, so the next page retries it from there; its entries, newer than the others'
+ * bounds, then arrive out of order on that page rather than being lost.
  */
 export function mergeActivityPage<E extends ActivityEntry>(
   accounts: readonly AccountActivity<E>[],
@@ -143,17 +143,18 @@ export function mergeActivityPage<E extends ActivityEntry>(
       (!unfinished.has(account.accountId) && !remaining.has(account.accountId))
     )
       continue
-    const returnedAtResume = returned
-      .filter(({ entry, time }) => entry.accountId === account.accountId && time === resume)
+    /**
+     * A bound never moves later: an account that recovers after a failure resumes above the
+     * others, and moving theirs up to it would return their entries again.
+     */
+    const ownEnd = Date.parse(account.bound.end)
+    const end = Math.min(resume, ownEnd)
+    const returnedAtEnd = returned
+      .filter(({ entry, time }) => entry.accountId === account.accountId && time === end)
       .map(({ entry }) => entry.key)
     const bound: ActivityBound = {
-      end: new Date(resume).toISOString(),
-      seen: [
-        ...new Set([
-          ...(Date.parse(account.bound.end) === resume ? account.bound.seen : []),
-          ...returnedAtResume,
-        ]),
-      ],
+      end: new Date(end).toISOString(),
+      seen: [...new Set([...(ownEnd === end ? account.bound.seen : []), ...returnedAtEnd])],
     }
     if (bound.seen.length > MAX_SEEN_AT_BOUND) {
       stalled.push(account.accountId)
@@ -166,7 +167,16 @@ export function mergeActivityPage<E extends ActivityEntry>(
   const entries = returned.map(({ entry }) => entry)
   /** A page that moves no account's bound would be read again unchanged, so it ends here. */
   if (continuing.length && !progressed) return { entries, stalled: [...stalled, ...continuing] }
-  return { entries, ...(continuing.length ? { next } : {}), stalled }
+  /**
+   * An account that failed is retried on the next page while this one made progress; a page
+   * where only failed accounts were left, and failed again, ends the listing.
+   */
+  const retrying = accounts.some((account) => !account.read)
+  return {
+    entries,
+    ...(continuing.length || (retrying && entries.length) ? { next } : {}),
+    stalled,
+  }
 }
 
 const boundSchema = z.object({

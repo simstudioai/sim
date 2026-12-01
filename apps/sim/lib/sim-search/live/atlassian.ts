@@ -402,6 +402,30 @@ function displayNames(people: unknown[], except?: string): string[] {
   )
 }
 
+/** Provider pages one listing may read to get past items newer than its end. */
+const MAX_ACTIVITY_PAGES = 3
+
+/**
+ * Reads a newest-first listing until a page reaches items at or before `end`. The widened date
+ * range returns items newer than `end` first, which a continuation has already returned, so
+ * stopping at the first page would leave a busy day's older items unreachable.
+ */
+async function readPastEnd(
+  readPage: (cursor?: string) => Promise<{ rows: Record<string, unknown>[]; next?: string }>,
+  sortKey: (row: Record<string, unknown>) => string,
+  end: string
+) {
+  const rows: Record<string, unknown>[] = []
+  let next: string | undefined
+  for (let page = 0; page < MAX_ACTIVITY_PAGES; page++) {
+    const result = await readPage(next)
+    rows.push(...result.rows)
+    next = result.next
+    if (!next || result.rows.some((row) => Date.parse(sortKey(row)) <= Date.parse(end))) break
+  }
+  return { rows, more: Boolean(next) }
+}
+
 /** The base URL of a site's pages, without a trailing slash. */
 function siteOrigin(site: Record<string, unknown>): string {
   return string(site.url).replace(/\/$/, '')
@@ -425,33 +449,41 @@ async function jiraActivityStream(
 ): Promise<NativeActivityStream> {
   const cloudId = string(site.id)
   const { field, self, other } = JIRA_ACTIVITY[kind]
-  const data = object(
-    await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
-      body: {
-        jql: activityQuery(
-          [
-            policyClause('jira', input.policy),
-            `${self} = currentUser()`,
-            ...atlassianDateClauses(field, input.start, input.end),
-          ],
-          field
-        ),
-        maxResults: input.limit,
-        fields: [
-          'summary',
-          'description',
-          'status',
-          'created',
-          'updated',
-          'creator',
-          'reporter',
-          'assignee',
-        ],
-      },
-      signal: input.signal,
-    })
+  const sortKey = (row: Record<string, unknown>) => string(object(row.fields)[field])
+  const { rows, more } = await readPastEnd(
+    async (cursor) => {
+      const data = object(
+        await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
+          body: {
+            jql: activityQuery(
+              [
+                policyClause('jira', input.policy),
+                `${self} = currentUser()`,
+                ...atlassianDateClauses(field, input.start, input.end),
+              ],
+              field
+            ),
+            maxResults: input.limit,
+            fields: [
+              'summary',
+              'description',
+              'status',
+              'created',
+              'updated',
+              'creator',
+              'reporter',
+              'assignee',
+            ],
+            ...(cursor ? { nextPageToken: cursor } : {}),
+          },
+          signal: input.signal,
+        })
+      )
+      return { rows: array(data.issues), next: string(data.nextPageToken) || undefined }
+    },
+    sortKey,
+    input.end
   )
-  const rows = array(data.issues)
   return {
     events: rows.flatMap((row): NativeActivityEvent[] => {
       const fields = object(row.fields)
@@ -467,8 +499,8 @@ async function jiraActivityStream(
         },
       ]
     }),
-    more: Boolean(string(data.nextPageToken)),
-    scannedTo: oldestInstant(rows.map((row) => string(object(row.fields)[field]))),
+    more,
+    scannedTo: oldestInstant(rows.map(sortKey)),
   }
 }
 
@@ -479,27 +511,37 @@ async function confluenceActivitySearch(
   input: NativeActivityInput,
   clauses: string[],
   field: string,
-  expand: string
+  expand: string,
+  sortKey: (row: Record<string, unknown>) => string
 ) {
-  const data = object(
-    await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/search`, {
-      query: {
-        cql: activityQuery(
-          [
-            clauses[0],
-            policyClause('confluence', input.policy),
-            ...clauses.slice(1),
-            ...atlassianDateClauses(field, input.start, input.end),
-          ],
-          field
-        ),
-        limit: String(input.limit),
-        expand,
-      },
-      signal: input.signal,
-    })
+  const cql = activityQuery(
+    [
+      clauses[0],
+      policyClause('confluence', input.policy),
+      ...clauses.slice(1),
+      ...atlassianDateClauses(field, input.start, input.end),
+    ],
+    field
   )
-  return { rows: array(data.results), more: Boolean(string(object(data._links).next)) }
+  return readPastEnd(
+    async (cursor) => {
+      const data = object(
+        await client.json(`/ex/confluence/${segment(string(site.id))}/wiki/rest/api/search`, {
+          query: { cql, limit: String(input.limit), expand, ...(cursor ? { cursor } : {}) },
+          signal: input.signal,
+        })
+      )
+      const next = string(object(data._links).next)
+      return {
+        rows: array(data.results),
+        next: next
+          ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
+          : undefined,
+      }
+    },
+    sortKey,
+    input.end
+  )
 }
 
 /**
@@ -513,13 +555,16 @@ async function confluencePageStream(
   input: NativeActivityInput,
   accountId: string
 ): Promise<NativeActivityStream> {
+  const modifiedAt = (row: Record<string, unknown>) =>
+    string(object(object(row.content).version).when) || string(row.lastModified)
   const { rows, more } = await confluenceActivitySearch(
     client,
     site,
     input,
     ['type IN (page, blogpost)', 'contributor = currentUser()'],
     'lastmodified',
-    'content.version,content.space,content.history'
+    'content.version,content.space,content.history',
+    modifiedAt
   )
   return {
     events: rows.flatMap((row): NativeActivityEvent[] => {
@@ -542,11 +587,7 @@ async function confluencePageStream(
       ]
     }),
     more,
-    scannedTo: oldestInstant(
-      rows.map(
-        (row) => string(object(object(row.content).version).when) || string(row.lastModified)
-      )
-    ),
+    scannedTo: oldestInstant(rows.map(modifiedAt)),
   }
 }
 
@@ -560,16 +601,17 @@ async function confluenceCommentStream(
   input: NativeActivityInput
 ): Promise<NativeActivityStream> {
   const cloudId = string(site.id)
+  const createdAt = (row: Record<string, unknown>) =>
+    string(object(object(row.content).history).createdDate)
   const { rows, more } = await confluenceActivitySearch(
     client,
     site,
     input,
     ['type = comment', 'creator = currentUser()'],
     'created',
-    'content.container,content.history,content.space'
+    'content.container,content.history,content.space',
+    createdAt
   )
-  const createdAt = (row: Record<string, unknown>) =>
-    string(object(object(row.content).history).createdDate)
   return {
     events: rows.flatMap((row): NativeActivityEvent[] => {
       const content = object(row.content)
@@ -583,6 +625,8 @@ async function confluenceCommentStream(
         {
           document: {
             id: string(container.id),
+            /** Each comment is its own entry, though several read the same page. */
+            dedupeKey: `comment:${string(content.id)}`,
             kind,
             ...(spaceKey ? { accessMetadata: { spaceKey } } : {}),
             container: cloudId,

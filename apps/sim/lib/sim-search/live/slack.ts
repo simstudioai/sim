@@ -280,7 +280,8 @@ export async function slackActivity(
     },
     undefined,
     Math.min(input.limit, SLACK_PAGE_SIZE),
-    'from:me'
+    'from:me',
+    false
   )
   const messages = page.documents.filter((document) => document.kind !== 'file')
   return {
@@ -313,7 +314,9 @@ async function searchSlackPage(
   input: NativeSearchInput,
   cursor: string | undefined,
   limit: number,
-  person: string | undefined
+  person: string | undefined,
+  /** Surrounding messages in each result's text; activity wants only the member's own words. */
+  context = true
 ): Promise<NativePage> {
   const channels = [
     ['public_channel', 'search:read.public'],
@@ -353,7 +356,7 @@ async function searchSlackPage(
           ...(input.scopes.includes('search:read.files') ? ['files'] : []),
           ...(listChannels ? ['channels'] : []),
         ],
-        include_context_messages: true,
+        include_context_messages: context,
         limit: Math.min(limit, SLACK_PAGE_SIZE),
         ...(dates.start ? { after: Math.floor(Date.parse(dates.start) / 1000) - 1 } : {}),
         ...(dates.end ? { before: Math.ceil(Date.parse(dates.end) / 1000) } : {}),
