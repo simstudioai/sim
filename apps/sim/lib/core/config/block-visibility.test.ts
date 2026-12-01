@@ -1,10 +1,16 @@
 import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
+import {
+  knowledgeAvailabilityMock,
+  knowledgeAvailabilityMockFns,
+} from '@sim/testing/mocks/knowledge-availability.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockFetch, mockIsPlatformAdmin } = vi.hoisted(() => ({
   mockFetch: vi.fn(),
   mockIsPlatformAdmin: vi.fn(),
 }))
+/** Organizations with Search on; every other owner lacks it. */
+const searchOrganizations = new Set<string>()
 
 beforeAll(() => {
   setEnv({ APPCONFIG_APPLICATION: 'sim-staging', APPCONFIG_ENVIRONMENT: 'staging' })
@@ -17,6 +23,8 @@ vi.mock('@/lib/core/config/appconfig', () => ({
 vi.mock('@/lib/permissions/super-user', () => ({
   isPlatformAdmin: mockIsPlatformAdmin,
 }))
+
+vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 
@@ -33,6 +41,12 @@ afterAll(() => {
 
 describe('getBlockVisibility', () => {
   beforeEach(() => {
+    searchOrganizations.clear()
+    searchOrganizations.add('search-org')
+    knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable.mockImplementation(
+      async ({ organizationId }) =>
+        Boolean(organizationId && searchOrganizations.has(organizationId))
+    )
     setEnvFlags({ isAppConfigEnabled: false })
     envFlagsMockFns.getPreviewBlocksFromEnv.mockReturnValue([])
   })
@@ -40,7 +54,7 @@ describe('getBlockVisibility', () => {
   describe('off-AppConfig (env fallback)', () => {
     it('reveals and preview-tags the PREVIEW_BLOCKS types without fetching', async () => {
       envFlagsMockFns.getPreviewBlocksFromEnv.mockReturnValue(['gmail_v2', 'notion_v3'])
-      const vis = await getBlockVisibility({ userId: 'u1' })
+      const vis = await getBlockVisibility({ userId: 'u1', orgId: 'search-org' })
       expect(vis.revealed).toEqual(new Set(['gmail_v2', 'notion_v3']))
       expect(vis.previewTagged).toEqual(new Set(['gmail_v2', 'notion_v3']))
       expect(vis.disabled.size).toBe(0)
@@ -101,7 +115,7 @@ describe('getBlockVisibility', () => {
         c: { enabled: false },
       })
       mockIsPlatformAdmin.mockResolvedValue(true)
-      const vis = await getBlockVisibility({ userId: 'u1' })
+      const vis = await getBlockVisibility({ userId: 'u1', orgId: 'search-org' })
       expect(mockIsPlatformAdmin).toHaveBeenCalledTimes(1)
       expect(vis.revealed).toEqual(new Set(['a', 'b']))
       expect(vis.previewTagged).toEqual(new Set(['a', 'b']))
@@ -125,5 +139,23 @@ describe('getBlockVisibility', () => {
       expect(vis.disabled.has('a')).toBe(true)
       expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
     })
+  })
+
+  it.each([
+    ['an organization without Search', { appConfig: true, orgId: 'other-org' }],
+    ['a workspace outside any organization', { appConfig: false, orgId: undefined }],
+  ])(
+    'hides the Organization Search block for %s, and only it',
+    async (_owner, { appConfig, orgId }) => {
+      if (appConfig) withAppConfig({})
+      const vis = await getBlockVisibility({ userId: 'u1', orgId })
+      expect(vis.disabled).toEqual(new Set(['organization']))
+    }
+  )
+
+  it('offers the Organization Search block where its organization has Search', async () => {
+    withAppConfig({})
+    const vis = await getBlockVisibility({ userId: 'u1', orgId: 'search-org' })
+    expect(vis.disabled.has('organization')).toBe(false)
   })
 })
