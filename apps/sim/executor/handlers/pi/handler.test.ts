@@ -22,7 +22,9 @@ const {
   mockResolveSearchKey,
   mockBuildSearchTool,
   mockBuildSimToolSpecs,
+  mockNotifyDeprecatedModelUsed,
 } = vi.hoisted(() => ({
+  mockNotifyDeprecatedModelUsed: vi.fn(),
   mockRunLocal: vi.fn(),
   mockRunCloud: vi.fn(),
   mockRunCloudBranch: vi.fn(),
@@ -76,6 +78,9 @@ vi.mock('@/providers/pi-providers', () => ({
   resolvePiModelId: mockResolvePiModelId,
 }))
 vi.mock('@/providers/utils', () => providersUtilsMock)
+vi.mock('@/lib/workflows/notifications/deprecated-model', () => ({
+  notifyDeprecatedModelUsed: mockNotifyDeprecatedModelUsed,
+}))
 vi.mock('@/blocks/utils', () => ({
   parseOptionalNumberInput: (
     value: unknown,
@@ -225,6 +230,17 @@ describe('PiBlockHandler', () => {
     expect(mockRunCloud).not.toHaveBeenCalled()
     expect(mockRunCloudPlan).not.toHaveBeenCalled()
     expect(mockRunCloudReview).not.toHaveBeenCalled()
+  })
+
+  it('notifies the workflow owner when Pi runs a deprecated model', async () => {
+    mockNotifyDeprecatedModelUsed.mockResolvedValue(undefined)
+
+    await handler.execute(ctx(), block, localInputs({ model: 'claude-sonnet-4-0' }))
+
+    expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
+      workflowId: 'wf',
+      model: 'claude-sonnet-4-0',
+    })
   })
 
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {

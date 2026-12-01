@@ -55,6 +55,7 @@ import type {
   NormalizedBlockOutput,
   StreamingExecution,
 } from '@/executor/types'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ModelCost } from '@/providers/cost-policy'
@@ -214,6 +215,7 @@ export class PiBlockHandler implements BlockHandler {
     }
     const task = taskProjection.value.task
     const model = asOptString(inputs.model) ?? DEFAULT_MODEL
+    noticeDeprecatedModel(ctx, model)
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
