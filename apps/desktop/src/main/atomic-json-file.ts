@@ -86,33 +86,6 @@ function temporaryPathFor(filePath: string): string {
 }
 
 /**
- * Makes a rename durable. Not every platform can open a directory for fsync
- * (Windows cannot), and the file's own contents are already synced, so a
- * failure here only loses the rename's durability, never the data's integrity.
- */
-async function syncDirectory(directory: string): Promise<void> {
-  try {
-    const handle = await open(directory, 'r')
-    try {
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-  } catch {}
-}
-
-function syncDirectorySync(directory: string): void {
-  try {
-    const descriptor = openSync(directory, 'r')
-    try {
-      fsyncSync(descriptor)
-    } finally {
-      closeSync(descriptor)
-    }
-  } catch {}
-}
-
-/**
  * Crash-safe JSON writes for the small encrypted stores in userData.
  *
  * The temp file is synced before the rename publishes it: without that, a
@@ -126,8 +99,7 @@ function syncDirectorySync(directory: string): void {
  * through a shared `.tmp` path. Owning the sequence once removes the class.
  */
 export async function writeJsonFileAtomically(filePath: string, value: unknown): Promise<void> {
-  const directory = dirname(filePath)
-  await mkdir(directory, { recursive: true })
+  await mkdir(dirname(filePath), { recursive: true })
   const temporaryPath = temporaryPathFor(filePath)
   const handle = await open(temporaryPath, 'w', FILE_MODE)
   try {
@@ -137,7 +109,6 @@ export async function writeJsonFileAtomically(filePath: string, value: unknown):
     await handle.close()
   }
   await rename(temporaryPath, filePath)
-  await syncDirectory(directory)
 }
 
 /**
@@ -152,8 +123,7 @@ export function writeJsonFileAtomicallySync(
   value: unknown,
   indent?: number
 ): void {
-  const directory = dirname(filePath)
-  mkdirSync(directory, { recursive: true })
+  mkdirSync(dirname(filePath), { recursive: true })
   const temporaryPath = temporaryPathFor(filePath)
   const descriptor = openSync(temporaryPath, 'w', FILE_MODE)
   try {
@@ -163,7 +133,6 @@ export function writeJsonFileAtomicallySync(
     closeSync(descriptor)
   }
   renameSync(temporaryPath, filePath)
-  syncDirectorySync(directory)
 }
 
 /**

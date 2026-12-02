@@ -1156,7 +1156,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         engine.setAutoDownload(pendingAutoDownload)
       }
       if (!capable) {
-        deps.events.record('update_manual_mode', { reason: detected })
+        deps.events.record('update_manual_mode', {})
       }
       if (pendingInteractiveCheck) {
         pendingInteractiveCheck = false
