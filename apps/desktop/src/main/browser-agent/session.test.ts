@@ -1657,6 +1657,22 @@ describe('browser-agent session', () => {
       expect(repeat).not.toHaveBeenCalledWith(true)
     })
 
+    it('never answers from a grant while or after the agent drives the tab', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      // A scripted select fires the page's change handler without any native input.
+      session.setAutomationActive(true)
+
+      const during = vi.fn()
+      page.request(page.contents, 'media', during, microphone)
+      session.setAutomationActive(false)
+      const after = vi.fn()
+      page.request(page.contents, 'media', after, microphone)
+
+      expect(during).not.toHaveBeenCalledWith(true)
+      expect(after).not.toHaveBeenCalledWith(true)
+    })
+
     it('keeps the user click across a same-document route change', () => {
       const page = onScreenTab()
       page.click()
@@ -1718,6 +1734,24 @@ describe('browser-agent session', () => {
       session.noteFindKeyFromPage(contents as unknown as WebContents, true)
 
       expect(openFindCalls()).toHaveLength(0)
+    })
+
+    it('drops a pending find key when the page loads another document', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = (session.ensureTab().view as unknown as MockView).webContents
+        pressFind(contents)
+        for (const [eventName, handler] of contents.on.mock.calls) {
+          if (eventName !== 'did-start-navigation') continue
+          handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/next' })
+        }
+        await vi.advanceTimersByTimeAsync(1_000)
+        session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+
+        expect(openFindCalls()).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('ignores a page report no user keypress asked for', () => {

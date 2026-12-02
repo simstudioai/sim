@@ -141,6 +141,11 @@ export interface AgentTab {
   documentCommittedAt?: number
   /** Last click or keypress the agent dispatched; activation belongs to whoever acted last. */
   lastAgentInputAt?: number
+  /**
+   * Last time an agent tool ran against this tab, including actions that reach the page without
+   * native input (a scripted select, a fill). Ends silent media re-grants.
+   */
+  lastAgentActionAt?: number
   /** The tab whose page opened this one; agent work returns there when this tab closes. */
   openerTabId?: string
   /** Closing this tab while active shows its opener, until the user switches tabs (as in Chrome). */
@@ -1721,17 +1726,21 @@ function endTabMediaPrompt(tab: AgentTab, publish = true): void {
  */
 function mediaAlreadyGranted(
   contents: WebContents,
+  scopeId: string,
   tab: AgentTab,
   origin: string,
   devices: readonly BrowserMediaDevice[]
 ): boolean {
   const grant = tab.mediaPermissionGrant
+  const scope = browserScopeStates.get(scopeId)
+  const agentDriving = scope?.automationActive === true && scope.automationTabId === tab.id
   return Boolean(
     grant &&
       grant.origin === origin &&
       devices.every((device) => grant.devices.has(device)) &&
+      !agentDriving &&
       !isDispatchingAgentInput(contents) &&
-      (tab.lastAgentInputAt ?? 0) < grant.grantedAt &&
+      Math.max(tab.lastAgentInputAt ?? 0, tab.lastAgentActionAt ?? 0) < grant.grantedAt &&
       (process.platform !== 'darwin' ||
         devices.every((device) => systemPreferences.getMediaAccessStatus(device) === 'granted'))
   )
@@ -1826,7 +1835,7 @@ const browserPermissions: BrowserPermissionHandlers = {
         callback(false)
         return
       }
-      if (mediaAlreadyGranted(contents, scoped.tab, requestingOrigin, devices)) {
+      if (mediaAlreadyGranted(contents, scoped.scopeId, scoped.tab, requestingOrigin, devices)) {
         callback(true)
         return
       }
@@ -3150,7 +3159,11 @@ function initializeTabView(
     bindToBrowserScope(scopeId, (details) => {
       if (!details.isMainFrame || details.isSameDocument) return
       const tab = tabs.find((entry) => entry.view === view)
-      if (tab) dismissFind(tab.id)
+      if (!tab) return
+      dismissFind(tab.id)
+      // The find key belonged to the page being left; it cannot open the bar on the next one.
+      clearTimeout(tab.pendingFindKey)
+      tab.pendingFindKey = undefined
     })
   )
   // A tab persists its latest top-level location, including user-driven
@@ -3276,6 +3289,8 @@ export function setAutomationNeedsAttention(needsAttention: boolean): void {
  * which tab the agent drives, so neither follows a stale tab.
  */
 function applyAutomationTabPolicy(): void {
+  const driven = currentScope.automationActive ? automationTab() : undefined
+  if (driven) driven.lastAgentActionAt = Date.now()
   for (const tab of tabs) {
     if (tab.view.webContents.isDestroyed()) continue
     const exempt = currentScope.automationActive && tab.id === currentScope.automationTabId
