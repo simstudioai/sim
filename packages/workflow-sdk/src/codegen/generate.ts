@@ -267,12 +267,19 @@ export function operationLabel(block: CatalogBlock, operation: string): string |
   return dropdown.options.find((option) => option.id === operation)?.label
 }
 
+/**
+ * The value an omitted gate runs as: its declared default, else its first option. A gate the
+ * builder requires has none (`requiredForBuilder`), since creation stores `null` for it and the
+ * compiler reports it missing.
+ */
 function defaultGateValue(
   candidates: readonly CatalogSubBlock[],
-  field: string
+  field: string,
+  pinned: VisibilityContext['pinned']
 ): Scalar | undefined {
-  const subBlock = candidates.find((candidate) => candidate.id === field)
-  if (!subBlock) return undefined
+  const declarations = candidates.filter((candidate) => candidate.id === field)
+  const [subBlock] = declarations
+  if (!subBlock || requiredForBuilder(declarations, pinned)) return undefined
   const { defaultValue } = subBlock
   if (
     typeof defaultValue === 'string' ||
@@ -330,7 +337,7 @@ function paramFacts(
     .filter((param) => !gated.has(param.name))
     .map((param) => fact(param, requiredForBuilder(param.members, pinned)))
   if (!gate) return { common, gate: null }
-  const fallback = defaultGateValue(candidates, gate.field)
+  const fallback = defaultGateValue(candidates, gate.field, pinned)
   return {
     common,
     gate: {
@@ -365,7 +372,7 @@ function renderParamsType(
   const commonType = commonLines.length > 0 ? `{\n${commonLines.join('\n')}\n}` : '{}'
   if (!gate) return commonType
   const gateParam = params.find((param) => param.name === gate.field)
-  const fallback = defaultGateValue(candidates, gate.field)
+  const fallback = defaultGateValue(candidates, gate.field, pinned)
   const nullable =
     gateParam?.members.some((member) => subBlockEditorDefault(member) !== undefined) === true
   const variants = gate.variants.map((variant) => {
