@@ -17,8 +17,16 @@ inputs:
     description: Target platforms, e.g. linux/amd64.
     required: true
   tags:
-    description: Comma-separated list of tags to push.
+    description: Comma-separated list of tags to push (or to load, when push is off).
     required: true
+  push:
+    description: Push the tags to their registries. 'false' builds without publishing, for validation.
+    required: false
+    default: 'true'
+  load:
+    description: Load the built image into the runner's Docker daemon, so later steps can run it.
+    required: false
+    default: 'false'
   build-args:
     description: Newline-separated Docker build arguments.
     required: false
@@ -78,7 +86,8 @@ runs:
         context: ${{ inputs.context }}
         file: ${{ inputs.file }}
         platforms: ${{ inputs.platforms }}
-        push: true
+        push: ${{ inputs.push }}
+        load: ${{ inputs.load }}
         tags: ${{ inputs.tags }}
         build-args: ${{ inputs.build-args }}
         target: ${{ inputs.target }}
@@ -185,7 +194,8 @@ runs:
         context: ${{ inputs.context }}
         file: ${{ inputs.file }}
         platforms: ${{ inputs.platforms }}
-        push: true
+        push: ${{ inputs.push }}
+        load: ${{ inputs.load }}
         tags: ${{ inputs.tags }}
         build-args: ${{ inputs.build-args }}
         target: ${{ inputs.target }}
