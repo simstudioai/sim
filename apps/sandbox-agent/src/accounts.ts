@@ -1,0 +1,129 @@
+import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { homedir, userInfo } from 'node:os'
+import path from 'node:path'
+import { createLogger } from '@sim/logger'
+import { SANDBOX_AGENT_USER } from '@sim/sandbox-agent-protocol'
+import { getErrorMessage } from '@sim/utils/errors'
+
+const logger = createLogger('SandboxAgentAccounts')
+
+/** Who a child runs as. `uid`/`gid` are present only when the agent switches identity. */
+export interface ProcessIdentity {
+  name: string
+  home: string
+  uid?: number
+  gid?: number
+}
+
+/** Maps a request's `user` to the identity its process runs as. */
+export interface Accounts {
+  /** True when the agent is root and so can run `user` processes as the sandbox user. */
+  readonly privileged: boolean
+  identityFor(user: 'root' | 'user'): ProcessIdentity
+}
+
+interface SandboxUserEntry {
+  uid: number
+  gid: number
+  home: string
+}
+
+function findPasswdEntry(passwd: string, name: string): SandboxUserEntry | null {
+  for (const line of passwd.split('\n')) {
+    const fields = line.split(':')
+    if (fields[0] !== name || fields.length < 7) continue
+    const uid = Number(fields[2])
+    const gid = Number(fields[3])
+    if (!Number.isInteger(uid) || !Number.isInteger(gid)) continue
+    return { uid, gid, home: fields[5] || SANDBOX_AGENT_USER.home }
+  }
+  return null
+}
+
+function hasEntry(contents: string, name: string): boolean {
+  return contents.split('\n').some((line) => line.split(':')[0] === name)
+}
+
+function appendLine(file: string, line: string): void {
+  const current = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  appendFileSync(file, `${current && !current.endsWith('\n') ? '\n' : ''}${line}\n`)
+}
+
+/**
+ * Makes sure the account database under `rootDir` names the sandbox user, adding it (uid/gid
+ * 1000, home `/home/user`, as in E2B's images) when absent. Idempotent: an existing `user` entry
+ * is used as it is, whatever its uid. Writes the files directly rather than running `useradd`,
+ * which arbitrary images need not ship.
+ */
+export function ensureSandboxUserEntry(rootDir: string): SandboxUserEntry {
+  const etc = path.join(rootDir, 'etc')
+  const passwdFile = path.join(etc, 'passwd')
+  const existing = existsSync(passwdFile)
+    ? findPasswdEntry(readFileSync(passwdFile, 'utf8'), SANDBOX_AGENT_USER.name)
+    : null
+  if (existing) return existing
+
+  const { name, uid, gid, home } = SANDBOX_AGENT_USER
+  mkdirSync(etc, { recursive: true })
+  appendLine(passwdFile, `${name}:x:${uid}:${gid}::${home}:/bin/bash`)
+  const groupFile = path.join(etc, 'group')
+  if (!existsSync(groupFile) || !hasEntry(readFileSync(groupFile, 'utf8'), name)) {
+    appendLine(groupFile, `${name}:x:${gid}:`)
+  }
+  const shadowFile = path.join(etc, 'shadow')
+  if (existsSync(shadowFile) && !hasEntry(readFileSync(shadowFile, 'utf8'), name)) {
+    appendLine(shadowFile, `${name}:!:1::::::`)
+  }
+  return { uid, gid, home }
+}
+
+/**
+ * Resolves the identities processes run as.
+ *
+ * As root (production), `user` is the sandbox user: its account entry and home directory are
+ * created if missing, and the agent drops its own supplementary groups so a child switched to
+ * uid 1000 cannot keep root's groups. Bun's spawn clears them too when it switches uid; dropping
+ * them here keeps that true whatever the runtime does. A read-only `/etc` is tolerated: the switch is by numeric
+ * id and `HOME` is set explicitly, so the entry is a convenience for tools like `whoami`.
+ *
+ * Unprivileged, the agent cannot switch identity, so both `root` and `user` run as the agent
+ * itself with its own home. That is never more privilege than requested: it is how the agent runs
+ * on a developer machine or in CI.
+ */
+export function resolveAccounts(): Accounts {
+  if (process.getuid?.() !== 0) {
+    const self: ProcessIdentity = {
+      name: userInfo().username,
+      home: process.env.HOME || homedir(),
+    }
+    logger.warn('Sandbox agent is unprivileged; every process runs as the agent user')
+    return { privileged: false, identityFor: () => self }
+  }
+
+  let entry: SandboxUserEntry = {
+    uid: SANDBOX_AGENT_USER.uid,
+    gid: SANDBOX_AGENT_USER.gid,
+    home: SANDBOX_AGENT_USER.home,
+  }
+  try {
+    entry = ensureSandboxUserEntry('/')
+  } catch (error) {
+    logger.warn('Could not record the sandbox user in /etc', { error: getErrorMessage(error) })
+  }
+  mkdirSync(entry.home, { recursive: true })
+  const homeStat = statSync(entry.home)
+  if (homeStat.uid !== entry.uid || homeStat.gid !== entry.gid) {
+    chownSync(entry.home, entry.uid, entry.gid)
+  }
+  if (!process.setgroups) throw new Error('Cannot drop the agent supplementary groups')
+  process.setgroups([])
+
+  const root: ProcessIdentity = { name: 'root', home: '/root' }
+  const user: ProcessIdentity = {
+    name: SANDBOX_AGENT_USER.name,
+    home: entry.home,
+    uid: entry.uid,
+    gid: entry.gid,
+  }
+  return { privileged: true, identityFor: (requested) => (requested === 'root' ? root : user) }
+}

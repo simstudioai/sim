@@ -1,0 +1,14 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+
+/**
+ * Checks an RFC 6750 `Authorization: Bearer <token>` header against the configured digest.
+ * Hashing first makes both operands 32 bytes, so `timingSafeEqual` never sees a length mismatch
+ * and the comparison time says nothing about the token.
+ */
+export function isAuthorized(header: string | null, expectedSha256: Buffer): boolean {
+  if (!header) return false
+  const match = /^Bearer ([\x21-\x7e]+)$/.exec(header)
+  if (!match) return false
+  const presented = createHash('sha256').update(match[1], 'utf8').digest()
+  return timingSafeEqual(presented, expectedSha256)
+}

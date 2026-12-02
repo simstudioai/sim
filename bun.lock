@@ -211,6 +211,23 @@
         "vitest": "^5.1.0",
       },
     },
+    "apps/sandbox-agent": {
+      "name": "@sim/sandbox-agent",
+      "version": "0.1.0",
+      "dependencies": {
+        "@sim/logger": "workspace:*",
+        "@sim/sandbox-agent-protocol": "workspace:*",
+        "@sim/utils": "workspace:*",
+        "zod": "4.3.6",
+      },
+      "devDependencies": {
+        "@sim/tsconfig": "workspace:*",
+        "@types/bun": "1.4.4",
+        "@types/node": "24.19.2",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.0",
+      },
+    },
     "apps/sim": {
       "name": "@sim/app",
       "version": "0.1.0",
@@ -734,6 +751,19 @@
         "@sim/utils": "workspace:*",
         "@smithy/fetch-http-handler": "5.8.0",
         "@smithy/node-http-handler": "4.14.1",
+      },
+      "devDependencies": {
+        "@sim/tsconfig": "workspace:*",
+        "@types/node": "24.19.2",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.0",
+      },
+    },
+    "packages/sandbox-agent-protocol": {
+      "name": "@sim/sandbox-agent-protocol",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "4.3.6",
       },
       "devDependencies": {
         "@sim/tsconfig": "workspace:*",
@@ -2140,6 +2170,10 @@
     "@sim/realtime-protocol": ["@sim/realtime-protocol@workspace:packages/realtime-protocol"],
 
     "@sim/runtime-secrets": ["@sim/runtime-secrets@workspace:packages/runtime-secrets"],
+
+    "@sim/sandbox-agent": ["@sim/sandbox-agent@workspace:apps/sandbox-agent"],
+
+    "@sim/sandbox-agent-protocol": ["@sim/sandbox-agent-protocol@workspace:packages/sandbox-agent-protocol"],
 
     "@sim/security": ["@sim/security@workspace:packages/security"],
 

@@ -1,0 +1,86 @@
+/** Port the agent listens on inside every sandbox (the same default as E2B's `envd`). */
+export const SANDBOX_AGENT_PORT = 49983
+
+/** Wire protocol version reported by `GET /healthz`; bumped on any incompatible change. */
+export const SANDBOX_AGENT_PROTOCOL_VERSION = 1
+
+/**
+ * Hex SHA-256 of the bearer token. The agent never sees the plaintext token, so a process that
+ * reads the agent's environment learns nothing it can authenticate with.
+ */
+export const SANDBOX_AGENT_TOKEN_SHA256_ENV = 'SIM_SANDBOX_AGENT_TOKEN_SHA256'
+
+/** Epoch milliseconds at which the agent kills every process and exits. Optional. */
+export const SANDBOX_AGENT_EXPIRES_AT_ENV = 'SIM_SANDBOX_EXPIRES_AT_MS'
+
+/** Listen port override, for running more than one agent on a host (tests). */
+export const SANDBOX_AGENT_PORT_ENV = 'SIM_SANDBOX_AGENT_PORT'
+
+/** Listen address override; the default binds every interface, as a pod IP requires. */
+export const SANDBOX_AGENT_HOST_ENV = 'SIM_SANDBOX_AGENT_HOST'
+
+/** Every agent-owned variable starts with this, so the agent can delete them all at startup. */
+export const SANDBOX_AGENT_ENV_PREFIX = 'SIM_SANDBOX_'
+
+export const NDJSON_CONTENT_TYPE = 'application/x-ndjson'
+
+/**
+ * Response header on `GET /v1/files` carrying the exact number of bytes the body will hold: the
+ * file's size when the agent opened it. A body that ends short of it was truncated in transit.
+ */
+export const SANDBOX_AGENT_FILE_SIZE_HEADER = 'X-Sim-File-Size'
+
+/** Ceiling on a process timeout; E2B's continuous-runtime cap, which a sandbox never outlives. */
+export const SANDBOX_AGENT_MAX_TIMEOUT_MS = 24 * 60 * 60 * 1000
+
+/** Ceiling on a process's retained stdout plus stderr. */
+export const SANDBOX_AGENT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+
+/**
+ * Largest `data` payload in one output event. Bounds every NDJSON line, so a decoder can refuse
+ * an oversized line as corruption instead of buffering it.
+ */
+export const SANDBOX_AGENT_MAX_EVENT_DATA_BYTES = 64 * 1024
+
+/** Upper bound for one NDJSON line, including JSON escaping of a maximal output event. */
+export const SANDBOX_AGENT_MAX_NDJSON_LINE_BYTES = 1024 * 1024
+
+/**
+ * How often an event stream carries a heartbeat while its process is silent. Keeps a quiet
+ * process's stream inside HTTP client body timeouts (undici's default is 300 s).
+ */
+export const SANDBOX_AGENT_HEARTBEAT_MS = 15_000
+
+/** Deepest `depth` a directory listing accepts; symlinked directories make deeper walks unbounded. */
+export const SANDBOX_AGENT_MAX_LIST_DEPTH = 32
+
+/** Most entries one listing returns before it refuses with `too_large`. */
+export const SANDBOX_AGENT_MAX_LIST_ENTRIES = 10_000
+
+/** Identity untrusted code runs as, matching E2B's sandbox user. */
+export const SANDBOX_AGENT_USER = {
+  name: 'user',
+  uid: 1000,
+  gid: 1000,
+  home: '/home/user',
+} as const
+
+/** Route paths, relative to the agent's base URL. */
+export const SANDBOX_AGENT_ROUTES = {
+  healthz: '/healthz',
+  processes: '/v1/processes',
+  files: '/v1/files',
+  fileStat: '/v1/files/stat',
+  fileList: '/v1/files/list',
+  lifetime: '/v1/lifetime',
+} as const
+
+/** `GET /v1/processes/{processKey}/events`. */
+export function sandboxAgentProcessEventsPath(processKey: string): string {
+  return `${SANDBOX_AGENT_ROUTES.processes}/${encodeURIComponent(processKey)}/events`
+}
+
+/** `POST /v1/processes/{processKey}/signal`. */
+export function sandboxAgentProcessSignalPath(processKey: string): string {
+  return `${SANDBOX_AGENT_ROUTES.processes}/${encodeURIComponent(processKey)}/signal`
+}

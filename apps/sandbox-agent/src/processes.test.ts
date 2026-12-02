@@ -1,0 +1,227 @@
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import {
+  NdjsonDecoder,
+  processEventSchema,
+  sandboxAgentProcessEventsPath,
+  sandboxAgentProcessSignalPath,
+} from '@sim/sandbox-agent-protocol'
+import { generateId } from '@sim/utils/id'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { isAlive, readEvents, startTestAgent, stdoutOf, type TestAgent } from '@/test-agent'
+
+let agent: TestAgent
+
+beforeAll(async () => {
+  agent = await startTestAgent({ env: { UNRELATED_AGENT_SECRET: 'must-not-leak' } })
+})
+
+afterAll(async () => {
+  await agent.stop()
+})
+
+describe('process launch', () => {
+  it('streams output and the exit code as numbered events', async () => {
+    const events = await readEvents(
+      await agent.startProcess({ shell: 'printf out; printf err >&2; exit 3' })
+    )
+    expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index))
+    expect(events[0]).toMatchObject({ type: 'started' })
+    expect(stdoutOf(events)).toBe('out')
+    expect(events.find((event) => event.type === 'stderr')).toMatchObject({ data: 'err' })
+    expect(events.at(-1)).toMatchObject({ type: 'exit', exitCode: 3 })
+  })
+
+  it('gives children only the fixed base environment plus the request envs', async () => {
+    const events = await readEvents(
+      await agent.startProcess({ argv: ['env'], envs: { MINE: '1' } })
+    )
+    const names = stdoutOf(events)
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.slice(0, line.indexOf('=')))
+    expect(names).toContain('MINE')
+    expect(names).toContain('HOME')
+    expect(names.filter((name) => name.startsWith('SIM_SANDBOX_'))).toEqual([])
+    expect(names).not.toContain('UNRELATED_AGENT_SECRET')
+  })
+
+  it('rejects a relative working directory', async () => {
+    const response = await agent.startProcess({ shell: 'true', cwd: 'relative/dir' })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: 'invalid_path' } })
+  })
+
+  it('reports a spawn failure as a rejection that ran nothing', async () => {
+    const events = await readEvents(await agent.startProcess({ argv: ['/nonexistent/binary'] }))
+    expect(events).toEqual([expect.objectContaining({ type: 'rejected', reason: 'spawn_failed' })])
+  })
+})
+
+describe('process budgets', () => {
+  it('stops a process whose output exceeds the byte budget and reports it', async () => {
+    const events = await readEvents(
+      await agent.startProcess({ shell: 'yes overflow', maxOutputBytes: 4096 })
+    )
+    const delivered = events.reduce(
+      (total, event) => total + (event.type === 'stdout' ? Buffer.byteLength(event.data) : 0),
+      0
+    )
+    expect(delivered).toBeLessThanOrEqual(4096)
+    expect(events.at(-1)).toMatchObject({ type: 'exit', outputLimitExceeded: true })
+  })
+
+  it('kills the whole process group on timeout, grandchildren included', async () => {
+    const pidFile = path.join(agent.root, `grandchild-${generateId()}`)
+    const events = await readEvents(
+      await agent.startProcess({
+        shell: `sleep 600 & echo $! > ${pidFile}; wait`,
+        timeoutMs: 1_000,
+      })
+    )
+    expect(events.at(-1)).toMatchObject({ type: 'exit', exitCode: 124, timedOut: true })
+    const grandchild = Number(readFileSync(pidFile, 'utf8').trim())
+    await vi.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 })
+  })
+
+  it('signals the whole group on request', async () => {
+    const processKey = generateId()
+    const response = await agent.startProcess({ processKey, shell: 'sleep 600' })
+    const signal = await agent.request(sandboxAgentProcessSignalPath(processKey), {
+      method: 'POST',
+      body: JSON.stringify({ signal: 'SIGKILL' }),
+    })
+    expect(await signal.json()).toEqual({ delivered: true })
+    expect((await readEvents(response)).at(-1)).toMatchObject({ type: 'exit', exitCode: 137 })
+  })
+})
+
+describe('idempotent launch and reattach', () => {
+  it('never launches a processKey twice, attaching the repeat to the first run', async () => {
+    const processKey = generateId()
+    const marker = path.join(agent.root, `runs-${processKey}`)
+    const body = { processKey, shell: `echo run >> ${marker}; sleep 0.3; echo done` }
+    const [first, second] = await Promise.all([
+      agent.startProcess(body).then(readEvents),
+      agent.startProcess(body).then(readEvents),
+    ])
+    const third = await readEvents(await agent.startProcess(body))
+    expect(readFileSync(marker, 'utf8')).toBe('run\n')
+    expect(second).toEqual(first)
+    expect(third).toEqual(first)
+  })
+
+  it('refuses a processKey reused for a different request', async () => {
+    const processKey = generateId()
+    await readEvents(await agent.startProcess({ processKey, shell: 'true' }))
+    const conflict = await agent.startProcess({ processKey, shell: 'false' })
+    expect(conflict.status).toBe(409)
+    expect(await conflict.json()).toMatchObject({ error: { code: 'process_key_conflict' } })
+  })
+
+  it('reattaches from a sequence number, replaying only later events', async () => {
+    const processKey = generateId()
+    const response = await agent.startProcess({
+      processKey,
+      shell: 'echo one; sleep 0.5; echo two; sleep 0.5; echo three',
+    })
+    const reader = response.body?.getReader()
+    const decoder = new NdjsonDecoder()
+    let firstOutput: number | undefined
+    while (firstOutput === undefined && reader) {
+      const { value, done } = await reader.read()
+      if (done) break
+      for (const raw of decoder.push(value)) {
+        const event = processEventSchema.parse(raw)
+        if (event.type === 'stdout') firstOutput = event.seq
+      }
+    }
+    await reader?.cancel()
+    expect(firstOutput).toBeDefined()
+
+    const resumed = await readEvents(
+      await agent.request(
+        `${sandboxAgentProcessEventsPath(processKey)}?from=${(firstOutput ?? 0) + 1}`
+      )
+    )
+    expect(resumed[0].seq).toBe((firstOutput ?? 0) + 1)
+    expect(stdoutOf(resumed)).toBe('two\nthree\n')
+    expect(resumed.at(-1)).toMatchObject({ type: 'exit', exitCode: 0 })
+  })
+
+  it('answers 404 for an unknown processKey', async () => {
+    const response = await agent.request(sandboxAgentProcessEventsPath(generateId()))
+    expect(response.status).toBe(404)
+  })
+})
+
+describe('CLI verification at launch', () => {
+  const sha256 = (content: string) => createHash('sha256').update(content).digest('hex')
+
+  it('runs nothing when an artifact no longer matches its digest', async () => {
+    const cli = path.join(agent.root, `cli-${generateId()}`)
+    const marker = path.join(agent.root, `ran-${generateId()}`)
+    writeFileSync(cli, 'current release')
+    const events = await readEvents(
+      await agent.startProcess({
+        shell: `touch ${marker}`,
+        verifyCli: { path: cli, artifacts: { [cli]: sha256('previous release') } },
+      })
+    )
+    expect(events).toEqual([expect.objectContaining({ type: 'rejected', reason: 'cli_stale' })])
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it('refuses a symlinked artifact even when its target matches', async () => {
+    const directory = path.join(agent.root, `cli-dir-${generateId()}`)
+    const real = path.join(agent.root, `real-${generateId()}`)
+    writeFileSync(real, 'release')
+    await readEvents(await agent.startProcess({ argv: ['mkdir', directory] }))
+    const link = path.join(directory, 'sim-cli')
+    await readEvents(await agent.startProcess({ argv: ['ln', '-s', real, link] }))
+    const events = await readEvents(
+      await agent.startProcess({
+        shell: 'true',
+        verifyCli: { path: link, artifacts: { [link]: sha256('release') } },
+      })
+    )
+    expect(events).toEqual([expect.objectContaining({ type: 'rejected', reason: 'cli_stale' })])
+  })
+
+  it('runs the command and repairs the launcher when every artifact matches', async () => {
+    const directory = path.join(agent.root, `release-${generateId()}`)
+    await readEvents(await agent.startProcess({ argv: ['mkdir', directory] }))
+    const cli = path.join(directory, 'sim-1.2.3')
+    writeFileSync(cli, '#!/bin/sh\necho cli\n', { mode: 0o600 })
+    const events = await readEvents(
+      await agent.startProcess({
+        shell: 'echo ran',
+        verifyCli: { path: cli, artifacts: { [cli]: sha256('#!/bin/sh\necho cli\n') } },
+      })
+    )
+    expect(stdoutOf(events)).toBe('ran\n')
+    expect(statSync(cli).mode & 0o7777).toBe(0o755)
+    expect(lstatSync(path.join(directory, 'sim')).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(path.join(directory, 'sim'))).toBe('sim-1.2.3')
+  })
+})
+
+describe('identity switch', () => {
+  const uid = process.getuid?.()
+  const canSwitch = uid === 0
+
+  it.skipIf(!canSwitch)(
+    `runs user processes as uid 1000 and root processes as root${canSwitch ? '' : ` [skipped: switching uid needs root; this run is uid ${uid}]`}`,
+    async () => {
+      const asUser = stdoutOf(await readEvents(await agent.startProcess({ argv: ['id', '-u'] })))
+      const asRoot = stdoutOf(
+        await readEvents(await agent.startProcess({ argv: ['id', '-u'], user: 'root' }))
+      )
+      const groups = stdoutOf(await readEvents(await agent.startProcess({ argv: ['id', '-G'] })))
+      expect(asUser.trim()).toBe('1000')
+      expect(asRoot.trim()).toBe('0')
+      expect(groups.trim()).toBe('1000')
+    }
+  )
+})

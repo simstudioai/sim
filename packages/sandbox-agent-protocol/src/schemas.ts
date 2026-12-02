@@ -1,0 +1,211 @@
+import { z } from 'zod'
+import {
+  SANDBOX_AGENT_MAX_LIST_DEPTH,
+  SANDBOX_AGENT_MAX_OUTPUT_BYTES,
+  SANDBOX_AGENT_MAX_TIMEOUT_MS,
+  SANDBOX_AGENT_PROTOCOL_VERSION,
+} from './constants'
+import { sandboxAgentPathError } from './paths'
+
+/** Closed set of error codes an agent response may carry. */
+const SANDBOX_AGENT_ERROR_CODES = [
+  'unauthorized',
+  'invalid_request',
+  'invalid_path',
+  'not_found',
+  'not_a_file',
+  'not_a_directory',
+  'permission_denied',
+  'too_large',
+  'process_key_conflict',
+  'too_many_processes',
+  'method_not_allowed',
+  'internal',
+] as const
+
+export type SandboxAgentErrorCode = (typeof SANDBOX_AGENT_ERROR_CODES)[number]
+
+/**
+ * Every non-2xx response body. `observedBytes` accompanies `too_large` on a file read, carrying
+ * the size the agent saw when it refused.
+ */
+export const sandboxAgentErrorBodySchema = z.object({
+  error: z.object({
+    code: z.enum(SANDBOX_AGENT_ERROR_CODES),
+    message: z.string(),
+    observedBytes: z.number().int().nonnegative().optional(),
+  }),
+})
+
+export type SandboxAgentErrorBody = z.infer<typeof sandboxAgentErrorBodySchema>
+
+/** An absolute sandbox path without NUL bytes or `..` segments. */
+const sandboxAgentPathSchema = z.string().superRefine((path, context) => {
+  const problem = sandboxAgentPathError(path)
+  if (problem) context.addIssue({ code: 'custom', message: problem })
+})
+
+/** Client-generated idempotency key; one key names at most one launched process. */
+export const sandboxAgentProcessKeySchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
+
+const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/** NUL cannot cross `execve`, so a name or value containing one is refused rather than truncated. */
+const sandboxAgentEnvironmentSchema = z.record(
+  z.string().regex(ENVIRONMENT_NAME),
+  z.string().refine((value) => !value.includes('\0'), 'Environment values cannot contain NUL')
+)
+
+const sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/)
+
+/** Same shape as the app's `SessionCliVerification`: expected SHA-256 per artifact path. */
+export const sandboxAgentCliVerificationSchema = z.object({
+  path: sandboxAgentPathSchema,
+  artifacts: z.record(sandboxAgentPathSchema, sha256HexSchema),
+})
+
+export type SandboxAgentCliVerification = z.infer<typeof sandboxAgentCliVerificationSchema>
+
+const sandboxAgentProcessUserSchema = z.enum(['root', 'user'])
+
+/**
+ * `POST /v1/processes`. Exactly one of `argv` (executed directly) or `shell` (run by
+ * `/bin/bash -c`) names the command.
+ */
+export const startProcessRequestSchema = z
+  .object({
+    processKey: sandboxAgentProcessKeySchema,
+    argv: z
+      .array(z.string().refine((value) => !value.includes('\0')))
+      .min(1)
+      .optional(),
+    shell: z
+      .string()
+      .refine((value) => !value.includes('\0'))
+      .optional(),
+    envs: sandboxAgentEnvironmentSchema,
+    cwd: sandboxAgentPathSchema.optional(),
+    user: sandboxAgentProcessUserSchema,
+    timeoutMs: z.number().int().positive().max(SANDBOX_AGENT_MAX_TIMEOUT_MS),
+    maxOutputBytes: z.number().int().positive().max(SANDBOX_AGENT_MAX_OUTPUT_BYTES),
+    verifyCli: sandboxAgentCliVerificationSchema.optional(),
+  })
+  .refine((request) => (request.argv === undefined) !== (request.shell === undefined), {
+    message: 'Exactly one of argv or shell is required',
+  })
+
+export type StartProcessRequest = z.infer<typeof startProcessRequestSchema>
+
+/**
+ * Why a process was refused before it started. A rejection is a receipt that nothing ran:
+ * `cli_stale` (an artifact no longer matches), `cli_check_failed` (the check could not finish),
+ * `cancelled` (a signal arrived before launch), `spawn_failed` (the OS refused the exec).
+ */
+const SANDBOX_AGENT_REJECTION_REASONS = [
+  'cli_stale',
+  'cli_check_failed',
+  'cancelled',
+  'spawn_failed',
+] as const
+
+export type SandboxAgentRejectionReason = (typeof SANDBOX_AGENT_REJECTION_REASONS)[number]
+
+const seqSchema = z.number().int().nonnegative()
+
+/**
+ * One NDJSON line of a process event stream. Every event but `heartbeat` carries a monotonic
+ * `seq` starting at 0, which `GET .../events?from=` resumes from. A stream ends after `exit` or
+ * `rejected`, which are mutually exclusive and final.
+ */
+export const processEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('started'), seq: seqSchema, pid: z.number().int().positive() }),
+  z.object({ type: z.literal('stdout'), seq: seqSchema, data: z.string() }),
+  z.object({ type: z.literal('stderr'), seq: seqSchema, data: z.string() }),
+  z.object({
+    type: z.literal('exit'),
+    seq: seqSchema,
+    exitCode: z.number().int(),
+    timedOut: z.boolean().optional(),
+    outputLimitExceeded: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('rejected'),
+    seq: seqSchema,
+    reason: z.enum(SANDBOX_AGENT_REJECTION_REASONS),
+    message: z.string().optional(),
+  }),
+  z.object({ type: z.literal('heartbeat') }),
+])
+
+export type ProcessEvent = z.infer<typeof processEventSchema>
+
+/**
+ * `POST /v1/processes/{processKey}/signal`. The signal reaches the whole process group, or
+ * cancels a launch still verifying its CLI. Answers `{ delivered }`, false once the process
+ * has finished.
+ */
+export const signalProcessRequestSchema = z.object({
+  signal: z.enum(['SIGTERM', 'SIGKILL']),
+})
+
+/** `POST /v1/lifetime`. A request never shortens an existing deadline. */
+export const lifetimeRequestSchema = z.object({
+  expiresAtMs: z.number().int().positive(),
+})
+
+/** The deadline in force after the request. */
+export const lifetimeResponseSchema = z.object({
+  expiresAtMs: z.number().int().positive(),
+})
+
+/** `GET /v1/files/stat`. Symlinks are followed; `other` is a FIFO, socket, or device. */
+export const fileStatResponseSchema = z.object({
+  size: z.number().int().nonnegative(),
+  kind: z.enum(['file', 'directory', 'other']),
+})
+
+export type FileStatResponse = z.infer<typeof fileStatResponseSchema>
+
+/** `depth` counts path segments below the listed directory: `a/b/leaf.txt` is depth 3. */
+export const listFilesQuerySchema = z.object({
+  path: sandboxAgentPathSchema,
+  depth: z.coerce.number().int().min(1).max(SANDBOX_AGENT_MAX_LIST_DEPTH).default(1),
+})
+
+/**
+ * One listed entry, with its absolute path. Symlinks are followed and reported as what they
+ * resolve to; dangling links and non-regular, non-directory entries are omitted.
+ */
+export const directoryEntrySchema = z.object({
+  path: z.string(),
+  kind: z.enum(['file', 'directory']),
+  size: z.number().int().nonnegative(),
+})
+
+export const listFilesResponseSchema = z.object({
+  entries: z.array(directoryEntrySchema),
+})
+
+export type ListFilesResponse = z.infer<typeof listFilesResponseSchema>
+
+/** `GET /v1/files`. Without `maxBytes` the read is unbounded (session snapshots stream it). */
+export const readFileQuerySchema = z.object({
+  path: sandboxAgentPathSchema,
+  maxBytes: z.coerce.number().int().nonnegative().optional(),
+})
+
+/** `PUT /v1/files`. New files and parents belong to the sandbox user unless `owner=root`. */
+export const writeFileQuerySchema = z.object({
+  path: sandboxAgentPathSchema,
+  owner: z.enum(['root', 'user']).default('user'),
+})
+
+export const pathQuerySchema = z.object({ path: sandboxAgentPathSchema })
+
+export const healthzResponseSchema = z.object({
+  ok: z.literal(true),
+  protocol: z.literal(SANDBOX_AGENT_PROTOCOL_VERSION),
+  agentVersion: z.string(),
+})
+
+export type HealthzResponse = z.infer<typeof healthzResponseSchema>
