@@ -1696,6 +1696,11 @@ copilot:
     # 30s above that value, or Kubernetes kills the pod mid-handoff.
     terminationGracePeriodSeconds: 120
 
+    # Pull Secrets for the copilot server and migrations pods only, added to
+    # global.imagePullSecrets. Put the Sim-issued Docker Hub registry token here so it
+    # reaches no other workload and no global list has to be repeated.
+    imagePullSecrets: []
+
     # Resource limits and requests
     resources:
       limits:

@@ -44,16 +44,15 @@
 # www.license.copilot.sim.ai for its license. Model and host settings are documented in
 # the Mothership release's ENTERPRISE.md.
 
-global:
-  imagePullSecrets:
-    - name: sim-copilot-registry
-
 # Enable the copilot service
 copilot:
   enabled: true
   
   # Server configuration
   server:
+    # The registry token reaches the copilot pods only (added to global.imagePullSecrets).
+    imagePullSecrets:
+      - name: sim-copilot-registry
     image:
       registry: docker.io
       repository: simstudioai/copilot

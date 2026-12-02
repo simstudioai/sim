@@ -20,7 +20,7 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: copilot-migrations
     spec:
-      {{- with .Values.global.imagePullSecrets }}
+      {{- with concat (.Values.global.imagePullSecrets | default list) (.Values.copilot.server.imagePullSecrets | default list) }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
