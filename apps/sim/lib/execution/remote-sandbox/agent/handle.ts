@@ -111,9 +111,10 @@ export interface AgentSandboxConnection {
    */
   maxExpiresAtMs?: number
   /**
-   * Runs before the agent is asked to live until `expiresAtMs`, so the control plane records the
-   * deadline first and a sweep that reads only the control plane never reaps a sandbox whose
-   * agent was told to stay up. A rejection fails the extension without contacting the agent.
+   * Runs before the agent is asked to live until `expiresAtMs` (by the caller's clock, already
+   * clamped to {@link maxExpiresAtMs}), so the control plane records the deadline first and a
+   * sweep that reads only the control plane never reaps a sandbox whose agent was told to stay
+   * up. A rejection fails the extension without contacting the agent.
    */
   beforeLifetimeExtended?(expiresAtMs: number): Promise<void>
   /**
@@ -222,21 +223,28 @@ class AgentSandboxHandle implements SandboxHandle {
   }
 
   /**
-   * Asks for `lifetimeMs` more by duration, never by instant, so the pod's clock need not agree
-   * with this one. The deadline recorded here counts from before the request was sent, which can
-   * only underestimate it.
+   * Asks for `lifetimeMs` more, clamped to {@link AgentSandboxConnection.maxExpiresAtMs}. The
+   * control plane hears the resulting deadline by this process's clock first; the agent is asked
+   * by duration, never by instant, so the pod's clock need not agree with this one. The deadline
+   * recorded here counts from before the request was sent, which can only underestimate it.
    */
   private async extendDeadline(lifetimeMs: number): Promise<void> {
     const sentAtMs = Date.now()
-    if (this.deadlineAtMs >= sentAtMs + lifetimeMs) return
+    const maxExpiresAtMs = this.connection.maxExpiresAtMs ?? Number.POSITIVE_INFINITY
+    const requestedAtMs = Math.min(sentAtMs + lifetimeMs, maxExpiresAtMs)
+    if (this.deadlineAtMs >= requestedAtMs) return
+    await this.connection.beforeLifetimeExtended?.(requestedAtMs)
     const granted = lifetimeResponseSchema.parse(
       await this.client.requestJson(SANDBOX_AGENT_ROUTES.lifetime, {
         method: 'POST',
-        json: { ttlMs: Math.max(1, Math.ceil(lifetimeMs)) },
+        json: { ttlMs: Math.max(1, Math.ceil(requestedAtMs - sentAtMs)) },
         retry: true,
       })
     )
-    this.deadlineAtMs = Math.max(this.deadlineAtMs, sentAtMs + granted.remainingMs)
+    this.deadlineAtMs = Math.max(
+      this.deadlineAtMs,
+      Math.min(sentAtMs + granted.remainingMs, maxExpiresAtMs)
+    )
   }
 
   /**

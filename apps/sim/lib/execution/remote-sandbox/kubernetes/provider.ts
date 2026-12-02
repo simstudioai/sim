@@ -1,10 +1,6 @@
 import type { CoreV1Event, V1Pod } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
-import {
-  healthzResponseSchema,
-  SANDBOX_AGENT_ROUTES,
-  sandboxAgentProcessSignalPath,
-} from '@sim/sandbox-agent-protocol'
+import { healthzResponseSchema, SANDBOX_AGENT_ROUTES } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep, sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
@@ -13,10 +9,7 @@ import { compareStrings } from '@sim/utils/string'
 import { env } from '@/lib/core/config/env'
 import { isInsideTriggerRun } from '@/lib/core/config/trigger-runtime'
 import type { CodeLanguage } from '@/lib/execution/languages'
-import {
-  SandboxAgentClient,
-  SandboxAgentRequestError,
-} from '@/lib/execution/remote-sandbox/agent/client'
+import { SandboxAgentClient } from '@/lib/execution/remote-sandbox/agent/client'
 import { createAgentSandboxHandle } from '@/lib/execution/remote-sandbox/agent/handle'
 import {
   KubernetesApiError,
@@ -455,7 +448,7 @@ function createKubernetesSandboxProvider(): SandboxProvider {
     pod: V1Pod,
     baseUrl: string,
     token: string,
-    options: { language?: CodeLanguage; session: boolean; fallbackExpiresAtMs: number }
+    options: { language?: CodeLanguage; sessionKey?: string; fallbackExpiresAtMs: number }
   ): SandboxHandle {
     const name = pod.metadata?.name ?? ''
     return createAgentSandboxHandle({
@@ -467,7 +460,7 @@ function createKubernetesSandboxProvider(): SandboxProvider {
       // Recorded on the pod before the agent hears of it, so the reaper, which reads only the
       // annotation, never deletes a pod whose agent was told to stay up.
       beforeLifetimeExtended: (expiresAtMs) => cluster.setExpiresAt(name, expiresAtMs),
-      session: options.session,
+      ...(options.sessionKey !== undefined ? { sessionKey: options.sessionKey } : {}),
       ...(options.language ? { language: options.language } : {}),
       kill: () => cluster.deletePod(name),
     })
@@ -513,7 +506,7 @@ function createKubernetesSandboxProvider(): SandboxProvider {
         const ready = await waitUntilReady(cluster, pod, kind, settings, deadline)
         return connect(cluster, ready.pod, ready.baseUrl, token, {
           ...(options?.language ? { language: options.language } : {}),
-          session: sessionLabel !== undefined,
+          ...(options?.sessionKey ? { sessionKey: options.sessionKey } : {}),
           fallbackExpiresAtMs: expiresAtMs,
         })
       } catch (error) {
@@ -561,7 +554,7 @@ function createKubernetesSandboxProvider(): SandboxProvider {
         deriveSandboxAgentToken(settings.tokenSecret, pod.metadata.name),
         {
           ...(options.language ? { language: options.language } : {}),
-          session: true,
+          sessionKey: key,
           fallbackExpiresAtMs: nowMs,
         }
       )
@@ -585,15 +578,14 @@ function createKubernetesSandboxProvider(): SandboxProvider {
       ) {
         return
       }
-      try {
-        await new SandboxAgentClient(baseUrl, token).request(
-          sandboxAgentProcessSignalPath(process.id),
-          { method: 'POST', json: { signal: 'SIGKILL' }, signal, retry: true }
-        )
-      } catch (error) {
-        if (error instanceof SandboxAgentRequestError && error.code === 'not_found') return
-        throw error
-      }
+      // The agent tombstones a key it has not seen, so a recorded command whose start never
+      // arrived is confirmed too; only an unanswered or unconfirmed stop leaves the receipt open.
+      const stopped = await new SandboxAgentClient(baseUrl, token).stopProcess(
+        process.id,
+        0,
+        signal
+      )
+      if (!stopped) throw new Error('Sandbox command exit is unconfirmed')
     },
 
     async reapExpiredSandboxes(deadline: AbortSignal) {

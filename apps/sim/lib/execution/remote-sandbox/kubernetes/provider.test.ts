@@ -372,11 +372,18 @@ class FakeKubernetes {
   }
 }
 
-/** Stand-in agent on the agent port: health checks, lifetime extensions, and signals. */
+/**
+ * Stand-in agent on the agent port: health checks, lifetime extensions, signals, and the event
+ * stream a stop waits on, which ends with the `rejected` tombstone of a key no start named.
+ */
 class FakeAgent {
   readonly log: string[] = []
   /** Token digests the agent accepts, as the pod env would hand them over. */
   readonly accepted = new Set<string>()
+  /** The `ttlMs` of every lifetime request, in arrival order. */
+  readonly lifetimeRequests: number[] = []
+  /** When false, an event stream ends without a terminal event, so no stop can be confirmed. */
+  confirmsStops = true
   private server: Server
 
   constructor() {
@@ -395,7 +402,21 @@ class FakeAgent {
       const body = await readBody(request)
       this.log.push(`${request.method} ${url.pathname}`)
       timeline.push(`agent ${request.method} ${url.pathname}`)
-      reply(200, url.pathname === '/v1/lifetime' ? body : {})
+      if (url.pathname === '/v1/lifetime') {
+        const { ttlMs } = body as { ttlMs: number }
+        this.lifetimeRequests.push(ttlMs)
+        return reply(200, { remainingMs: ttlMs })
+      }
+      if (url.pathname.endsWith('/events')) {
+        response.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
+        response.end(
+          this.confirmsStops
+            ? `${JSON.stringify({ type: 'rejected', seq: 0, reason: 'cancelled' })}\n`
+            : ''
+        )
+        return
+      }
+      reply(200, url.pathname.endsWith('/signal') ? { delivered: false } : {})
     })
   }
 
@@ -549,6 +570,8 @@ beforeEach(() => {
   cluster.reset()
   cluster.runtimeClasses.set('gvisor', 'runsc')
   agent.log.length = 0
+  agent.lifetimeRequests.length = 0
+  agent.confirmsStops = true
   agent.accepted.clear()
   timeline.length = 0
 })
@@ -881,6 +904,19 @@ describe('findSessionSandbox', () => {
     expect(agent.log).toEqual(['POST /v1/lifetime'])
   })
 
+  it("never extends a session past its pod's 24-hour cap", async () => {
+    seedPod({ name: 'old', createdAgoMs: 23 * HOUR_MS, expiresInMs: 60_000, sessionKey: 'chat' })
+    const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    await sandbox?.extendLifetime?.(2 * HOUR_MS)
+
+    const [ttlMs = 0] = agent.lifetimeRequests
+    expect(ttlMs).toBeLessThanOrEqual(HOUR_MS)
+    expect(ttlMs).toBeGreaterThan(HOUR_MS - 60_000)
+    const annotated = Number(cluster.pods.get('old')?.metadata?.annotations?.['sim.ai/expires-at'])
+    expect(annotated).toBeLessThanOrEqual(Date.now() + HOUR_MS)
+    expect(sandbox?.outlives?.(2 * HOUR_MS, Date.now())).toBe(false)
+  })
+
   it('retires a pod too close to its 24-hour cap, so later lookups cannot split the session', async () => {
     seedPod({
       name: 'near-cap',
@@ -914,7 +950,21 @@ describe('stopSessionProcess', () => {
       { id: 'process-1', sandboxId: 'workbench', sessionKey: 'chat' },
       AbortSignal.timeout(5_000)
     )
-    expect(agent.log).toEqual(['POST /v1/processes/process-1/signal'])
+    expect(agent.log).toEqual([
+      'POST /v1/processes/process-1/signal',
+      'GET /v1/processes/process-1/events',
+    ])
+  })
+
+  it('fails, leaving the receipt open, when the agent cannot confirm the process ended', async () => {
+    seedPod({ name: 'workbench', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    agent.confirmsStops = false
+    await expect(
+      configure().stopSessionProcess?.(
+        { id: 'process-1', sandboxId: 'workbench', sessionKey: 'chat' },
+        AbortSignal.timeout(5_000)
+      )
+    ).rejects.toThrow(/unconfirmed/)
   })
 
   it('never signals a pod of another session, not made by Sim, or started with another token', async () => {
