@@ -1671,6 +1671,18 @@ describe('browser-agent session', () => {
 
       expect(during).not.toHaveBeenCalledWith(true)
       expect(after).not.toHaveBeenCalledWith(true)
+      const check = page.contents.session.setPermissionCheckHandler.mock.calls[0][0] as (
+        wc: unknown,
+        permission: string,
+        origin?: string,
+        details?: unknown
+      ) => boolean
+      expect(
+        check(page.contents, 'media', 'https://example.com', {
+          isMainFrame: true,
+          mediaType: 'audio',
+        })
+      ).toBe(false)
     })
 
     it('keeps the user click across a same-document route change', () => {

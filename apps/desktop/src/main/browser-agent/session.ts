@@ -1880,7 +1880,6 @@ const browserPermissions: BrowserPermissionHandlers = {
     if (permission === 'media') {
       if (!contents || details.isMainFrame !== true) return false
       const scoped = scopedTabForContents(contents)
-      const grant = scoped?.tab.mediaPermissionGrant
       const checkedOrigins = [
         mediaOrigin(details.securityOrigin),
         mediaOrigin(requestingOrigin),
@@ -1895,14 +1894,11 @@ const browserPermissions: BrowserPermissionHandlers = {
             : null
       return Boolean(
         scoped &&
-          grant &&
           device &&
+          currentOrigin &&
           checkedOrigins.length > 0 &&
-          checkedOrigins.every((origin) => origin === grant.origin) &&
-          currentOrigin === grant.origin &&
-          grant.devices.has(device) &&
-          (process.platform !== 'darwin' ||
-            systemPreferences.getMediaAccessStatus(device) === 'granted')
+          checkedOrigins.every((origin) => origin === currentOrigin) &&
+          mediaAlreadyGranted(contents, scoped.scopeId, scoped.tab, currentOrigin, [device])
       )
     }
     return ALLOWED_SITE_PERMISSIONS.has(permission)
