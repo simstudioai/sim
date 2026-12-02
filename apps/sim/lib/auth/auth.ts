@@ -1270,6 +1270,16 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (
+        ctx.path === '/change-password' &&
+        ctx.body?.revokeOtherSessions === true &&
+        isRecordLike(ctx.context.returned) &&
+        typeof ctx.context.returned.token === 'string' &&
+        ctx.context.newSession?.user.id
+      ) {
+        await revokeUserOAuthGrants(ctx.context.newSession.user.id)
+      }
+
       if (ctx.path === '/oauth2/link' && ctx.body?.providerId === 'apollo') {
         const returned = ctx.context.returned
         if (isRecordLike(returned) && typeof returned.url === 'string') {
@@ -1480,16 +1490,6 @@ export const auth = betterAuth({
             from: getFromEmailAddress(),
             emailType: 'transactional',
           })
-
-          if (!result.success && result.message.includes('no email service configured')) {
-            logger.info('🔑 VERIFICATION CODE FOR LOGIN/SIGNUP', {
-              email: data.email,
-              otp: data.otp,
-              type: data.type,
-              validation: validation.checks,
-            })
-            return
-          }
 
           if (!result.success) {
             throw new Error(`Failed to send verification code: ${result.message}`)
