@@ -36,6 +36,7 @@ import {
   ZaiIcon,
 } from '@/components/icons'
 import { NebiusIcon } from '@/components/icons/nebius'
+import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
 import type { ModelPricing, ProviderId } from '@/providers/types'
@@ -485,6 +486,84 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2026-07-31',
+      },
+    ],
+  },
+  alibaba: {
+    id: 'alibaba',
+    name: 'Alibaba Cloud',
+    description: 'Qwen models via Alibaba Cloud Model Studio',
+    defaultModel: 'qwen4-max',
+    // No fallback pattern: a `/^qwen/` match would claim Qwen weights other providers host.
+    modelPatterns: [],
+    icon: QwenIcon,
+    color: '#082DFF',
+    capabilities: {
+      temperature: { min: 0, max: 1.5 },
+      toolUsageControl: true,
+    },
+    models: [
+      {
+        id: 'qwen4-max',
+        pricing: { input: 1.5, output: 4.5, updatedAt: '2026-12-01' },
+        capabilities: {
+          nativeStructuredOutputs: true,
+          reasoningEffort: { values: ['none', 'low', 'high', 'xhigh'] },
+          maxOutputTokens: 262144,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-11-16',
+        recommended: true,
+      },
+      {
+        id: 'qwen3.7-plus',
+        pricing: {
+          input: 0.4,
+          cachedInput: 0.08,
+          output: 1.6,
+          tiers: [{ aboveInputTokens: 256000, input: 1.2, cachedInput: 0.24, output: 4.8 }],
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          nativeStructuredOutputs: true,
+          thinking: { levels: ['enabled'], default: 'enabled' },
+          maxOutputTokens: 131072,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-06-01',
+      },
+      {
+        id: 'qwen3.8-flash',
+        pricing: { input: 0.15, cachedInput: 0.016, output: 0.47, updatedAt: '2026-12-01' },
+        capabilities: {
+          nativeStructuredOutputs: true,
+          reasoningEffort: { values: ['none', 'low', 'medium', 'xhigh'] },
+          maxOutputTokens: 131072,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-08-26',
+        speedOptimized: true,
+      },
+      {
+        id: 'qwen3.8-2.4t-a95b',
+        pricing: { input: 2.0, cachedInput: 0.25, output: 6.0, updatedAt: '2026-12-01' },
+        capabilities: {
+          forcedToolUse: false,
+          reasoningEffort: { values: ['low', 'medium', 'xhigh'] },
+          maxOutputTokens: 131072,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-08-12',
+      },
+      {
+        id: 'qwen3.8-27b',
+        pricing: { input: 0.5, cachedInput: 0.1, output: 3.0, updatedAt: '2026-12-01' },
+        capabilities: {
+          reasoningEffort: { values: ['none', 'low', 'medium', 'xhigh'] },
+          maxOutputTokens: 131072,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-08-17',
       },
     ],
   },

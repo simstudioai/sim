@@ -56,10 +56,25 @@ import {
 
 export type ChatCompletionPayload = ChatCompletionCreateParamsNonStreaming & {
   provider?: { require_parameters?: boolean }
+  /** Alibaba Model Studio: switches a hybrid Qwen model's thinking mode on or off. */
+  enable_thinking?: boolean
 }
 
+/** Vendor request fields sent on every model call of a request, the final ones included. */
+type ChatCompletionRequestFields = Pick<
+  ChatCompletionPayload,
+  'reasoning_effort' | 'enable_thinking'
+>
+
 interface ChatCompletionExecutionConfig {
-  providerId: 'baseten' | 'together' | 'fireworks' | 'openrouter' | 'nebius' | 'thinkingmachines'
+  providerId:
+    | 'baseten'
+    | 'together'
+    | 'fireworks'
+    | 'openrouter'
+    | 'nebius'
+    | 'thinkingmachines'
+    | 'alibaba'
   providerName: string
   client: OpenAI
   requestedModel: string
@@ -76,6 +91,7 @@ interface ChatCompletionExecutionConfig {
   preserveReasoningDetails?: boolean
   /** Together and OpenRouter account for the pending turn when their tool loop reaches its cap. */
   recordPendingUsage?: boolean
+  requestFields?: ChatCompletionRequestFields
 }
 
 /** Runs the shared Chat Completions request, tool loop and settled-stream lifecycle. */
@@ -117,6 +133,7 @@ export async function executeChatCompletionRequest(
   const payload: ChatCompletionPayload = {
     model: requestedModel,
     messages: formattedMessages,
+    ...config.requestFields,
   }
 
   if (request.temperature !== undefined) payload.temperature = request.temperature
@@ -548,6 +565,7 @@ export async function executeChatCompletionRequest(
       const finalPayload: ChatCompletionPayload = {
         model: payload.model,
         messages: [...currentMessages],
+        ...config.requestFields,
       }
       if (payload.temperature !== undefined) {
         finalPayload.temperature = payload.temperature

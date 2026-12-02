@@ -52,6 +52,12 @@ Select a model beginning with `thinkingmachines/` to run Inkling, Inkling-Small,
 
 Bring your own Thinking Machines Tinker API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Thinking Machines**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Tinker's serverless inference is in beta: file attachments are not sent, tools run with automatic tool choice only, and structured outputs are requested through the prompt.
 
+#### Alibaba Cloud (Qwen)
+
+Select `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, or the open-weight `qwen3.8-2.4t-a95b` and `qwen3.8-27b` to run Qwen through Alibaba Cloud Model Studio. Thinking is on by default: set **Reasoning Effort** to `none` (or **Thinking Level** to `none` on `qwen3.7-plus`) to turn it off. `qwen3.8-2.4t-a95b` always thinks.
+
+Bring your own Model Studio API key from the Singapore (International) region; keys from other regions don't work with this endpoint. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Alibaba Cloud**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Forcing a tool turns thinking off for that request, because Qwen can't force a tool while thinking. `qwen3.8-2.4t-a95b` runs forced tools with automatic tool choice. Images are sent to multimodal models; `qwen3.8-2.4t-a95b` accepts text only.
+
 #### Jev evaluation models
 
 Select `jev-latest` from TypeSafe in the Agent model selector. Hosted Sim supplies a key and bills model usage through the normal credit system; workspace or organization BYOK keys override the hosted key without model charges. Self-hosted users enter their TypeSafe key in the block. Use `jev-1.13.0` to pin a version or `jev-preview` to follow preview releases. These models use **State** and **Questions** in place of conversational messages. State accepts text or a reference to a JSON object or array. Questions is a JSON object keyed by the answer names you want:
@@ -188,6 +194,7 @@ Live tool-call chips stream for **OpenAI, Anthropic, Azure Anthropic, Google, Ve
 
 | Provider | Streamed thinking | Models |
 |----------|-------------------|--------|
+| Alibaba Cloud | Full thinking deltas | `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, `qwen3.8-2.4t-a95b`, `qwen3.8-27b` |
 | OpenAI | Summaries only — Requires OpenAI organization verification; falls back to no summaries. | `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5-pro`, `gpt-5.5`, `gpt-5.4-pro`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.3-codex`, `gpt-5.2-pro`, `gpt-5.2`, `gpt-5.1`, `gpt-5-pro`, `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `o3` |
 | Anthropic | Summaries only — These generations omit full thinking; Sim requests summarized thinking on streaming runs. | `claude-fable-5-2`, `claude-fable-5-1`, `claude-fable-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5`, `claude-haiku-5-5`, `claude-haiku-4-5` |
 | Azure OpenAI | Summaries only — Requires OpenAI organization verification; falls back to no summaries. | `azure/gpt-6.1-sol`, `azure/gpt-6.1-terra`, `azure/gpt-6-sol`, `azure/gpt-6-luna`, `azure/gpt-6-astra`, `azure/gpt-5.6-sol`, `azure/gpt-5.6-terra`, `azure/gpt-5.6-luna`, `azure/gpt-5.5`, `azure/gpt-5.4-pro`, `azure/gpt-5.4`, `azure/gpt-5.4-mini`, `azure/gpt-5.4-nano`, `azure/gpt-5.2`, `azure/gpt-5.1`, `azure/gpt-5.1-codex`, `azure/gpt-5`, `azure/gpt-5-mini`, `azure/gpt-5-nano` |
