@@ -142,8 +142,9 @@ export interface AgentTab {
   /** Last click or keypress the agent dispatched; activation belongs to whoever acted last. */
   lastAgentInputAt?: number
   /**
-   * Last time an agent tool ran against this tab, including actions that reach the page without
-   * native input (a scripted select, a fill). Ends silent media re-grants.
+   * Last time an agent tool drove this tab, including actions that reach the page without native
+   * input (a scripted select, a fill): stamped when a tool run starts driving the tab and again
+   * when it stops (the run ends or moves to another tab). Ends silent media re-grants.
    */
   lastAgentActionAt?: number
   /** The tab whose page opened this one; agent work returns there when this tab closes. */
@@ -381,6 +382,8 @@ interface BrowserScopeState {
   /** The renderer shows sign-in and app-launch prompts; until then the shell refuses them. */
   pagePromptsEnabled: boolean
   automationActive: boolean
+  /** The tab the last automation policy left unthrottled for the agent, to stamp when it stops. */
+  agentDrivenTabId: string | null
   automationNeedsAttention: boolean
   /**
    * Tab a find is currently running on. Tracked because the find outlives the
@@ -416,6 +419,7 @@ function createBrowserScopeState(): BrowserScopeState {
     pageDialogsEnabled: false,
     pagePromptsEnabled: false,
     automationActive: false,
+    agentDrivenTabId: null,
     automationNeedsAttention: false,
     findingTabId: null,
     findingRequestId: null,
@@ -1678,11 +1682,19 @@ function tabIsOnScreen(scopeId: string, tab: AgentTab): boolean {
   )
 }
 
-function mediaRequestIsUserInitiated(scopeId: string, tab: AgentTab): boolean {
+/** The user can see this tab: on screen, not hidden by a modal, in the focused Sim window. */
+function tabIsInFrontOfUser(scopeId: string, tab: AgentTab): boolean {
   const win = panelWindow()
   return (
     tabIsOnScreen(scopeId, tab) &&
-    Boolean(win && !win.isDestroyed() && win.isFocused()) &&
+    tab.view.getVisible() &&
+    Boolean(win && !win.isDestroyed() && win.isFocused())
+  )
+}
+
+function mediaRequestIsUserInitiated(scopeId: string, tab: AgentTab): boolean {
+  return (
+    tabIsInFrontOfUser(scopeId, tab) &&
     tab.view.webContents.isFocused() &&
     typeof tab.lastRealUserGestureAt === 'number' &&
     withinWindow(tab.lastRealUserGestureAt, MEDIA_PERMISSION_GESTURE_WINDOW_MS)
@@ -1721,8 +1733,10 @@ function endTabMediaPrompt(tab: AgentTab, publish = true): void {
 
 /**
  * Whether the user already allowed every requested device for this origin in this tab, as Chrome
- * answers a page that asks again mid-call (a device switch, a camera toggle). Never on the
- * agent's behalf: once the agent has acted in the tab, the user's grant no longer answers alone.
+ * answers a page that asks again mid-call (a device switch, a camera toggle). Only while the tab
+ * is in front of the user: Sim shows no capture indicator, so a background tab or hidden panel
+ * must not start capturing unseen. Never on the agent's behalf: once the agent has acted in the
+ * tab, the user's grant no longer answers alone.
  */
 function mediaAlreadyGranted(
   contents: WebContents,
@@ -1739,6 +1753,7 @@ function mediaAlreadyGranted(
       grant.origin === origin &&
       devices.every((device) => grant.devices.has(device)) &&
       !agentDriving &&
+      tabIsInFrontOfUser(scopeId, tab) &&
       !isDispatchingAgentInput(contents) &&
       Math.max(tab.lastAgentInputAt ?? 0, tab.lastAgentActionAt ?? 0) < grant.grantedAt &&
       (process.platform !== 'darwin' ||
@@ -1910,7 +1925,8 @@ const browserPermissions: BrowserPermissionHandlers = {
  * denied apart from ALLOWED_SITE_PERMISSIONS. Media is granted only after a
  * renderer-owned, document-scoped prompt validates the requesting origin,
  * active visible tab, recent native user input, and operating-system grant;
- * the tab keeps it for that document's origin until a document load.
+ * the tab keeps it for that document's origin until a document load, and a
+ * repeat request reuses it only while the tab is in front of the user.
  * Uploads use Chromium's native file chooser and downloads are saved into the
  * device-level browser download directory.
  */
@@ -3285,8 +3301,12 @@ export function setAutomationNeedsAttention(needsAttention: boolean): void {
  * which tab the agent drives, so neither follows a stale tab.
  */
 function applyAutomationTabPolicy(): void {
-  const driven = currentScope.automationActive ? automationTab() : undefined
-  if (driven) driven.lastAgentActionAt = Date.now()
+  const driven = currentScope.automationActive ? automationTab() : null
+  const now = Date.now()
+  const previouslyDriven = tabs.find((tab) => tab.id === currentScope.agentDrivenTabId)
+  if (previouslyDriven) previouslyDriven.lastAgentActionAt = now
+  if (driven) driven.lastAgentActionAt = now
+  currentScope.agentDrivenTabId = driven?.id ?? null
   for (const tab of tabs) {
     if (tab.view.webContents.isDestroyed()) continue
     const exempt = currentScope.automationActive && tab.id === currentScope.automationTabId

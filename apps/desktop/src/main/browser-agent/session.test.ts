@@ -1618,6 +1618,124 @@ describe('browser-agent session', () => {
       expect(repeat).toHaveBeenCalledWith(true)
     })
 
+    it('never answers from a grant while the tab is in the background', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      const other = session.addTab()
+      session.switchTab(other.id)
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(false)
+      const check = page.contents.session.setPermissionCheckHandler.mock.calls[0][0] as (
+        wc: unknown,
+        permission: string,
+        origin?: string,
+        details?: unknown
+      ) => boolean
+      expect(
+        check(page.contents, 'media', 'https://example.com', {
+          isMainFrame: true,
+          mediaType: 'audio',
+        })
+      ).toBe(false)
+    })
+
+    it('never answers from a grant while the panel is hidden', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      panel.setPanelBounds(null)
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(false)
+    })
+
+    it('never answers from a grant while a modal hides the page', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      panel.setPanelOccluded(true, undefined, undefined, true)
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(false)
+    })
+
+    it('never answers from a grant while the window is not focused', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      vi.mocked(win.isFocused).mockReturnValue(false)
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(false)
+    })
+
+    it('never answers from a grant made while the agent was still driving the tab', async () => {
+      vi.useFakeTimers()
+      try {
+        const page = onScreenTab()
+        session.setAutomationActive(true)
+        vi.advanceTimersByTime(1_000)
+        page.click()
+        const granted = vi.fn()
+        page.request(page.contents, 'media', granted, microphone)
+        const prompt = session.mediaPermissionRequestForContents(
+          page.contents as unknown as WebContents
+        )
+        vi.advanceTimersByTime(1_000)
+        await session.respondToMediaPermission(prompt?.requestId ?? '', true)
+        expect(granted).toHaveBeenCalledWith(true)
+        vi.advanceTimersByTime(1_000)
+        session.setAutomationActive(false)
+        // Past the click's media window: only the grant itself could answer now.
+        vi.advanceTimersByTime(11_000)
+        panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
+
+        const repeat = vi.fn()
+        page.request(page.contents, 'media', repeat, microphone)
+
+        expect(repeat).toHaveBeenCalledWith(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('never answers from a grant made in a tab the agent drove before moving on', async () => {
+      vi.useFakeTimers()
+      try {
+        const page = onScreenTab()
+        session.setAutomationActive(true)
+        vi.advanceTimersByTime(1_000)
+        page.click()
+        const granted = vi.fn()
+        page.request(page.contents, 'media', granted, microphone)
+        const prompt = session.mediaPermissionRequestForContents(
+          page.contents as unknown as WebContents
+        )
+        vi.advanceTimersByTime(1_000)
+        await session.respondToMediaPermission(prompt?.requestId ?? '', true)
+        expect(granted).toHaveBeenCalledWith(true)
+        vi.advanceTimersByTime(1_000)
+        session.addAutomationTab()
+        session.setAutomationActive(false)
+        // Past the click's media window: only the grant itself could answer now.
+        vi.advanceTimersByTime(11_000)
+        panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
+
+        const repeat = vi.fn()
+        page.request(page.contents, 'media', repeat, microphone)
+
+        expect(repeat).toHaveBeenCalledWith(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('prompts for a device kind the grant does not cover and keeps the old one', async () => {
       const page = onScreenTab()
       await grantMicrophone(page)
