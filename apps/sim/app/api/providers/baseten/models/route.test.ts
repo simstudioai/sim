@@ -16,6 +16,9 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 
 import { GET } from '@/app/api/providers/baseten/models/route'
+import { getStaticProviderModels } from '@/providers/models'
+
+const STATIC_MODELS = getStaticProviderModels('baseten').map((model) => model.id)
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
@@ -64,7 +67,7 @@ describe('GET /api/providers/baseten/models', () => {
     )
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['baseten/model-a'] })
+    expect(await res.json()).toEqual({ models: [...STATIC_MODELS, 'baseten/model-a'] })
 
     expect(mockGetBYOKKey).toHaveBeenCalledWith('ws-1', 'baseten')
     expect(authHeaderFromLastFetch(mockFetch)).toBe('Bearer byok-key')
@@ -81,7 +84,7 @@ describe('GET /api/providers/baseten/models', () => {
     )
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['baseten/model-a'] })
+    expect(await res.json()).toEqual({ models: [...STATIC_MODELS, 'baseten/model-a'] })
     expect(mockGetBYOKKey).not.toHaveBeenCalled()
     expect(authHeaderFromLastFetch(mockFetch)).toBe('Bearer env-key')
   })
@@ -98,7 +101,7 @@ describe('GET /api/providers/baseten/models', () => {
     )
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: [] })
+    expect(await res.json()).toEqual({ models: STATIC_MODELS })
     expect(mockFetch).not.toHaveBeenCalled()
   })
 })

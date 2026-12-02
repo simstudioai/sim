@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveFireworksWireModel } from '@/providers/fireworks/utils'
+import { resolveFireworksWireModel, toFireworksCatalogModelId } from '@/providers/fireworks/utils'
 import { getStaticProviderModels } from '@/providers/models'
 
 describe('resolveFireworksWireModel', () => {
@@ -22,6 +22,22 @@ describe('resolveFireworksWireModel', () => {
   it('passes user-configured dynamic ids through untouched', () => {
     expect(resolveFireworksWireModel('accounts/acme/models/custom')).toBe(
       'accounts/acme/models/custom'
+    )
+  })
+})
+
+describe('toFireworksCatalogModelId', () => {
+  it('lists a discovered serverless model under the catalog id that already covers it', () => {
+    for (const { id } of getStaticProviderModels('fireworks')) {
+      expect(
+        toFireworksCatalogModelId(resolveFireworksWireModel(id.replace(/^fireworks\//, '')))
+      ).toBe(id)
+    }
+  })
+
+  it('prefixes a model the catalog does not cover with its wire name', () => {
+    expect(toFireworksCatalogModelId('accounts/acme/models/custom')).toBe(
+      'fireworks/accounts/acme/models/custom'
     )
   })
 })

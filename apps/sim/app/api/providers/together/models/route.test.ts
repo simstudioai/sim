@@ -20,6 +20,9 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 
 import { GET } from '@/app/api/providers/together/models/route'
+import { getStaticProviderModels } from '@/providers/models'
+
+const STATIC_MODELS = getStaticProviderModels('together').map((model) => model.id)
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
@@ -72,7 +75,9 @@ describe('GET /api/providers/together/models', () => {
     const res = await GET(requestWithWorkspace('ws-1'))
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['together/moonshotai/Kimi-K2-Instruct'] })
+    expect(await res.json()).toEqual({
+      models: [...STATIC_MODELS, 'together/moonshotai/Kimi-K2-Instruct'],
+    })
 
     expect(mockGetBYOKKey).toHaveBeenCalledWith('ws-1', 'together')
     expect(fetchAuthHeader()).toBe('Bearer byok-together-key')
@@ -87,7 +92,9 @@ describe('GET /api/providers/together/models', () => {
     const res = await GET(requestWithWorkspace('ws-1'))
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['together/moonshotai/Kimi-K2-Instruct'] })
+    expect(await res.json()).toEqual({
+      models: [...STATIC_MODELS, 'together/moonshotai/Kimi-K2-Instruct'],
+    })
     expect(mockGetBYOKKey).not.toHaveBeenCalled()
     expect(fetchAuthHeader()).toBe('Bearer env-together-key')
   })
@@ -102,7 +109,16 @@ describe('GET /api/providers/together/models', () => {
     const res = await GET(requestWithWorkspace('ws-1'))
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: [] })
+    expect(await res.json()).toEqual({ models: STATIC_MODELS })
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('lists a discovered model the static catalog covers once, under its catalog id', async () => {
+    setEnv({ TOGETHER_API_KEY: 'env-together-key' })
+    mockFetch.mockResolvedValue(jsonResponse([{ id: 'zai-org/glm-5.3' }]))
+
+    const res = await GET(requestWithWorkspace())
+
+    expect(await res.json()).toEqual({ models: STATIC_MODELS })
   })
 })
