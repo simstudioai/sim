@@ -30,8 +30,12 @@ const mocks = vi.hoisted(() => ({
   destroyPool: vi.fn(),
   requiresEveryTerm: vi.fn(),
   preview: vi.fn(),
+  recordSearchActivity: vi.fn(async () => {}),
 }))
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
+vi.mock('@/lib/organizations/member-activity/record', () => ({
+  recordSearchActivity: mocks.recordSearchActivity,
+}))
 vi.mock('@/lib/sim-search/live/service-session', () => ({
   createLiveServiceSession: mocks.service,
 }))
@@ -1227,6 +1231,70 @@ describe('authorized live retrieval', () => {
         searchLiveKnowledge.execute({ principal, input: { ...input, involving: 'Jane Doe' } })
       ).rejects.toThrow()
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
+    })
+  })
+  describe('adoption counts', () => {
+    const teamDrive = { ...account, id: 'team-drive', displayName: 'Team Drive' }
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    const notion = {
+      ...account,
+      id: 'notion-account',
+      provider: 'notion' as const,
+      providerId: 'mcp:notion',
+      type: 'managed_mcp' as const,
+      displayName: 'Notion',
+    }
+    beforeEach(() => mocks.recordSearchActivity.mockClear())
+
+    it('reports each integration it searched once, by how it served the search, under the caller’s surface', async () => {
+      mocks.accounts.mockResolvedValue([account, teamDrive, gmail])
+      mocks.resolveAccount.mockImplementation(
+        async (_owner: unknown, _user: string, id: string) => {
+          if (id === 'mail') throw new NativeSearchError('rate_limited', 'Slow down')
+          return { account, accessToken: 'secret' }
+        }
+      )
+      await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, activitySurface: 'agent' },
+      })
+
+      expect(mocks.recordSearchActivity).toHaveBeenCalledTimes(1)
+      expect(mocks.recordSearchActivity).toHaveBeenCalledWith({
+        surface: 'agent',
+        userId: 'reader',
+        scope: { kind: 'workspace', workspaceId: 'workspace' },
+        search: ['launch', undefined, undefined, undefined],
+        integrations: new Map([
+          ['google_drive', 'ok'],
+          ['gmail', 'rate_limited'],
+        ]),
+      })
+    })
+
+    it('reports no integration it skipped, and no surface when the caller set none', async () => {
+      mocks.accounts.mockResolvedValue([account, notion])
+      await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, involving: 'jane@example.com' },
+      })
+
+      expect(mocks.recordSearchActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          surface: undefined,
+          integrations: new Map([['google_drive', 'ok']]),
+        })
+      )
+    })
+
+    it('reports nothing for a search that fails', async () => {
+      await expect(
+        searchLiveKnowledge.execute({
+          principal,
+          input: { ...input, query: '', activitySurface: 'agent' },
+        })
+      ).rejects.toThrow()
+      expect(mocks.recordSearchActivity).not.toHaveBeenCalled()
     })
   })
   it('rechecks revoked account access on every document read', async () => {

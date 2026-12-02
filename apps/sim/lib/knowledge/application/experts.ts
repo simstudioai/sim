@@ -12,6 +12,7 @@ import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { type RankedContributor, rankContributors } from '@/lib/knowledge/experts/rank'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
 import { type DirectoryIdentity, resolveDirectoryIdentities } from '@/lib/people/repository'
 import { listLiveAccounts } from '@/lib/sim-search/live/accounts'
@@ -41,6 +42,8 @@ type ExpertsInput = z.output<typeof searchExpertsInputSchema>
 export interface SearchExpertsInput extends ExpertsInput {
   organizationId: string
   surface: 'mcp' | 'copilot' | 'workflow'
+  /** The person's use its live search counts toward; see live search. */
+  activitySurface?: MemberActivitySurface | undefined
   resultSecretRegistry?: ResolvedSecretTraceRegistry | undefined
   signal?: AbortSignal | undefined
   /** Admits the provider searches about to be made, one per account; see live search. */
@@ -149,6 +152,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
         principal,
         input: {
           surface: input.surface,
+          activitySurface: input.activitySurface,
           organizationId: input.organizationId,
           query: input.query,
           topK: ITEMS_PER_ACCOUNT,

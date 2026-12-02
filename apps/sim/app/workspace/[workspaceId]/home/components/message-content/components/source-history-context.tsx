@@ -10,20 +10,27 @@ import {
 } from 'react'
 import { noop } from '@sim/utils/helpers'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import type { SearchOpenSurface } from '@/lib/api/contracts/knowledge/search-activity'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
+import { isLiveSearchProviderId } from '@/lib/sim-search/live/provider-catalog'
 import { handleExternalLinkClick } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
+import { useRecordSearchOpen } from '@/hooks/queries/search-activity'
 import { useRecordSearchHistory } from '@/hooks/queries/search-history'
 
 interface SourceHistoryContextValue {
   recordSource: (source: ViewedSearchSource) => void
   recordQuery: (query: string) => void
+  recordOpen: (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => void
 }
 const SourceHistoryContext = createContext<SourceHistoryContextValue>({
   recordSource: noop,
   recordQuery: noop,
+  recordOpen: noop,
 })
+/** Where the sources below it are opened from; none outside an organization's Search surfaces. */
+const SourceOpenSurfaceContext = createContext<SearchOpenSurface | undefined>(undefined)
 
 interface SourceHistoryProviderProps {
   organizationId?: string
@@ -38,6 +45,7 @@ export function SourceHistoryProvider({
   children,
 }: SourceHistoryProviderProps) {
   const { mutate } = useRecordSearchHistory(organizationId, userId)
+  const { mutate: countOpen } = useRecordSearchOpen(organizationId)
   const recordSource = useCallback(
     (source: ViewedSearchSource) => {
       if (
@@ -58,8 +66,32 @@ export function SourceHistoryProvider({
     },
     [organizationId, userId, mutate]
   )
-  const value = useMemo(() => ({ recordSource, recordQuery }), [recordSource, recordQuery])
+  const recordOpen = useCallback(
+    (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => {
+      if (organizationId && userId && surface && isLiveSearchProviderId(connectorType))
+        countOpen({ connectorType, surface })
+    },
+    [organizationId, userId, countOpen]
+  )
+  const value = useMemo(
+    () => ({ recordSource, recordQuery, recordOpen }),
+    [recordSource, recordQuery, recordOpen]
+  )
   return <SourceHistoryContext.Provider value={value}>{children}</SourceHistoryContext.Provider>
+}
+
+interface SourceOpenSurfaceProviderProps {
+  surface: SearchOpenSurface
+  children: ReactNode
+}
+
+/** Names the Search surface the sources below it are opened from, so each open counts there. */
+export function SourceOpenSurfaceProvider({ surface, children }: SourceOpenSurfaceProviderProps) {
+  return (
+    <SourceOpenSurfaceContext.Provider value={surface}>
+      {children}
+    </SourceOpenSurfaceContext.Provider>
+  )
 }
 
 export function useSearchHistoryActions() {
@@ -68,10 +100,12 @@ export function useSearchHistoryActions() {
 
 /** Native, keyboard and middle-click navigation share the same source-open boundary. */
 export function useSourceNavigation(source: SourceTagData) {
-  const { recordSource } = useSearchHistoryActions()
+  const { recordSource, recordOpen } = useSearchHistoryActions()
+  const surface = useContext(SourceOpenSurfaceContext)
   return useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return
+      recordOpen(source.connectorType, surface)
       recordSource({
         url: source.url,
         title: source.title?.trim() ? truncateAtCodePoint(source.title.trim(), 512, '') : undefined,
@@ -84,6 +118,14 @@ export function useSourceNavigation(source: SourceTagData) {
       })
       handleExternalLinkClick(event, source.url)
     },
-    [source.url, source.title, source.siteName, source.connectorType, recordSource]
+    [
+      source.url,
+      source.title,
+      source.siteName,
+      source.connectorType,
+      surface,
+      recordSource,
+      recordOpen,
+    ]
   )
 }

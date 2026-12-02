@@ -12,6 +12,7 @@ import { OrganizationLanding } from '@/app/o/[organizationId]/components/organiz
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
+import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import {
   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
   SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
@@ -61,12 +62,14 @@ export function SearchResultsView({
             {/* The rows carry their own `px-2`; this gutter brings each row's mark under the
                 field's own search glyph, so results read as a column hanging from the field. */}
             <div ref={scrollContentRef} className={cn(PAGE_COLUMN_CLASS, 'px-8')}>
-              <KnowledgeSearchResults
-                scope={scope}
-                query={query}
-                onSummarize={onSummarize}
-                onSearchChange={onSearchChange}
-              />
+              <SourceOpenSurfaceProvider surface='search'>
+                <KnowledgeSearchResults
+                  scope={scope}
+                  query={query}
+                  onSummarize={onSummarize}
+                  onSearchChange={onSearchChange}
+                />
+              </SourceOpenSurfaceProvider>
             </div>
           </div>
         </>

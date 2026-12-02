@@ -1266,6 +1266,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       const lease = actualChatId ? getLocalChatStreamLease(actualChatId, userMessageId) : undefined
       const runController = lease ? { id: runId, token: lease.value } : undefined
       let admittedRun: Awaited<ReturnType<typeof admitChatTurn.execute>> | undefined
+      /** What this turn counts as for its person; only an admitted turn on a chat counts. */
+      const turnActivitySurface = chatTurnSurface(branch.kind === 'organization', body.mode)
       if (actualChatId) {
         if (!lease || !sendClaim?.claimToken || sendClaim.storageMethod !== 'database') {
           throw new Error('Chat admission requires its controller and durable send claim')
@@ -1317,7 +1319,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
             : { kind: 'workspace', workspaceId: branch.workspaceId }
         recordMemberActivity({
           userId: authenticatedUserId,
-          surface: chatTurnSurface(branch.kind === 'organization', body.mode),
+          surface: turnActivitySurface,
           scope: activityScope,
         })
       }
@@ -1348,6 +1350,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           workerRoute: branch.workerRoute,
           autoExecuteTools: true,
           interactive: true,
+          ...(actualChatId ? { memberActivitySurface: turnActivitySurface } : {}),
           // Executor routing is decided HERE, once per turn, from the caller's declared
           // capabilities — dispatch never discovers client absence by burning a grace timer.
           clientToolPickupExpected,

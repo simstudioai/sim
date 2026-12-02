@@ -1,5 +1,5 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import { requirePrincipalSubjectUserId, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
 import { canonicalJson } from '@sim/utils/object'
@@ -55,7 +55,10 @@ import { RRF_K } from '@/lib/knowledge/search/recency'
 import { matchPassage } from '@/lib/knowledge/search/snippet'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { recordSearchPageActivity } from '@/lib/organizations/member-activity/record'
+import {
+  type MemberActivitySurface,
+  recordSearchActivity,
+} from '@/lib/organizations/member-activity/record'
 import { connectorDisplayName } from '@/lib/sim-search/connectors'
 import {
   type LiveAccountSession,
@@ -83,6 +86,7 @@ import {
   withImpliedListingBound,
 } from '@/lib/sim-search/live/dates'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
+import { integrationOutcomes } from '@/lib/sim-search/live/integration-outcomes'
 import {
   type DocumentLink,
   LINKABLE_SOURCES,
@@ -170,6 +174,12 @@ function writeBoundContinuation(provider: BoundProvider, value: BoundContinuatio
 
 interface LiveSearchOptions {
   surface?: SearchKnowledgeInput['surface']
+  /**
+   * Server-only: the person's use this search is part of, set by the adapter that knows it (the
+   * Search page, a Search MCP call, a chat or Slack turn). It counts the integrations the search
+   * reached toward adoption; unset, as for workflows and scheduled tasks, the search counts nothing.
+   */
+  activitySurface?: MemberActivitySurface | undefined
   query: string
   topK: number
   filters?: WorkspaceSearchFilters
@@ -1070,6 +1080,13 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       resultCount: Math.min(ranked.length, input.topK),
       retrievalStatus,
     })
+    void recordSearchActivity({
+      surface: input.activitySurface,
+      userId,
+      scope: resourceScopeFromOwner(input),
+      search: [input.query, input.filters, input.nativeQueries, input.involving],
+      integrations: integrationOutcomes(searched.map(({ status }) => status)),
+    })
     return {
       query: input.query,
       results: ranked.slice(0, input.topK).map(({ result, queries: matched }) => {
@@ -1093,14 +1110,6 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         guidance,
       },
     }
-  },
-  afterSuccess({ principal, input }) {
-    void recordSearchPageActivity({
-      surface: input.surface,
-      userId: resolvePrincipalSubjectUserId(principal),
-      scope: resourceScopeFromOwner(input),
-      search: [input.query, input.filters, input.nativeQueries, input.involving],
-    })
   },
 })
 export const searchLiveKnowledge = instrumentSearchUseCase(

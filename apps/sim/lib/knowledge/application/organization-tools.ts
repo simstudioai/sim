@@ -16,6 +16,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { shareReadBudget } from '@/lib/knowledge/search/read-budget'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import {
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
@@ -47,6 +48,16 @@ interface OrganizationToolCall<I> {
   request?: OrchestrationRequestContext
   /** Who is calling, for the use cases' diagnostics. */
   surface: 'mcp' | 'workflow'
+}
+
+/**
+ * The adoption a tool call's searches count toward: a Search MCP call is its person's use, and a
+ * workflow's search is the workflow's, so it counts nothing.
+ */
+export function organizationToolActivitySurface(
+  surface: OrganizationToolCall<unknown>['surface']
+): MemberActivitySurface | undefined {
+  return surface === 'mcp' ? 'search_mcp' : undefined
 }
 
 /**
@@ -170,6 +181,7 @@ export async function searchOrganizationSources({
     principal,
     input: {
       surface,
+      activitySurface: organizationToolActivitySurface(surface),
       organizationId,
       query,
       topK: topK ?? liveSearchMcpDefaultTopK(input),

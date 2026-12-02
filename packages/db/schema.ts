@@ -6772,6 +6772,67 @@ export const organizationMemberActivityDaily = pgTable(
   ]
 )
 
+/**
+ * How a member's Search use reached each integration on one UTC day: the searches that queried
+ * it, by that integration's outcome, and the results they opened from it. Counted as the action
+ * happens, and only for a use that `organization_member_activity_daily` counts for the same
+ * surface. Content-free: no query, link, title or document. `connector_type` is the live Search
+ * provider ID, the same ID `organization_search_integration.connector_type` and Search's service
+ * sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization
+ * and are swept with the rest of adoption history.
+ */
+export const organizationSearchIntegrationDaily = pgTable(
+  'organization_search_integration_daily',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    surface: text('surface')
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .notNull(),
+    connectorType: text('connector_type').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Searches this integration served completely. */
+    searchesOk: integer('searches_ok').notNull().default(0),
+    /** Searches it served in part: some of its accounts or queries, or incomplete coverage. */
+    searchesPartial: integer('searches_partial').notNull().default(0),
+    /** Searches it could not serve until the member reconnects or the source is reconfigured. */
+    searchesReconnect: integer('searches_reconnect').notNull().default(0),
+    searchesRateLimited: integer('searches_rate_limited').notNull().default(0),
+    searchesUnavailable: integer('searches_unavailable').notNull().default(0),
+    searchesTimeout: integer('searches_timeout').notNull().default(0),
+    /** Results from this integration the member opened from a Search result or a chat citation. */
+    opens: integer('opens').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      name: 'organization_search_integration_daily_pk',
+      columns: [table.organizationId, table.day, table.surface, table.connectorType, table.userId],
+    }),
+    index('organization_search_integration_daily_day_idx').on(table.day),
+    index('organization_search_integration_daily_user_idx').on(table.userId),
+    check(
+      'organization_search_integration_daily_surface_check',
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+    ),
+    check(
+      'organization_search_integration_daily_connector_type_check',
+      sql`${table.connectorType} ~ '^[a-z][a-z0-9_]{0,63}$'`
+    ),
+    check(
+      'organization_search_integration_daily_counts_check',
+      sql`LEAST(${table.searchesOk}, ${table.searchesPartial}, ${table.searchesReconnect}, ${table.searchesRateLimited}, ${table.searchesUnavailable}, ${table.searchesTimeout}, ${table.opens}) >= 0`
+    ),
+    check(
+      'organization_search_integration_daily_total_check',
+      sql`${table.searchesOk} + ${table.searchesPartial} + ${table.searchesReconnect} + ${table.searchesRateLimited} + ${table.searchesUnavailable} + ${table.searchesTimeout} + ${table.opens} > 0`
+    ),
+  ]
+)
+
 export const usageLog = pgTable(
   'usage_log',
   {
