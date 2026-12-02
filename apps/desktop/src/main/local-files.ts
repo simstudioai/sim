@@ -89,6 +89,18 @@ async function startsInsideUtf8Character(
   return false
 }
 
+/** How many trailing bytes start a UTF-8 character that the buffer ends before completing. */
+function incompleteUtf8Tail(bytes: Buffer): number {
+  for (let index = bytes.length - 1; index >= Math.max(0, bytes.length - 3); index--) {
+    const byte = bytes[index]
+    if ((byte & 0xc0) === 0x80) continue
+    if (byte < 0xc2 || byte > 0xf4) return 0
+    const length = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : 2
+    return bytes.length - index < length ? bytes.length - index : 0
+  }
+  return 0
+}
+
 /** Text the read tool returns, decoded so `nextOffset` always lands on a character boundary. */
 async function decodeTextRead(
   file: OpenedFile,
@@ -124,9 +136,11 @@ async function decodeTextRead(
       throw new Error(
         'This offset falls inside a UTF-8 character. Continue from a nextOffset this tool returned.'
       )
+    // End before a UTF-8 character the page cut short, so the next page never starts inside it.
+    const page = more ? bytes.subarray(0, bytes.length - incompleteUtf8Tail(bytes)) : bytes
     return {
-      text: new TextDecoder('windows-1252').decode(bytes),
-      byteLength: bytes.length,
+      text: new TextDecoder('windows-1252').decode(page),
+      byteLength: page.length,
       note: WINDOWS_1252_NOTE,
     }
   }

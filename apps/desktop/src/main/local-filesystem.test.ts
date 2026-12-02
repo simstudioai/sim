@@ -1,5 +1,6 @@
 import {
   type FileHandle,
+  lstat,
   mkdir,
   mkdtemp,
   open,
@@ -12,7 +13,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
@@ -20,9 +21,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...actual,
+    lstat: vi.fn(actual.lstat),
     open: vi.fn(actual.open),
     realpath: vi.fn(actual.realpath),
     readFile: vi.fn(actual.readFile),
+    stat: vi.fn(actual.stat),
   }
 })
 
@@ -531,6 +534,80 @@ describe('LocalFilesystemService', () => {
     await expect(
       offline.handle({ operation: 'read', uri: `${granted.uri}README.md` })
     ).resolves.toMatchObject({ ok: true })
+  })
+
+  it('refuses a read whose folder is forgotten while a remount is being confirmed', async () => {
+    const granted = await mount(service)
+    const canonicalRoot = await realpath(root)
+    const realLstat = vi.mocked(lstat).getMockImplementation()
+    const realStat = vi.mocked(stat).getMockImplementation()
+    const realReadFile = vi.mocked(readFile).getMockImplementation()
+    if (!realLstat || !realStat || !realReadFile) throw new Error('Missing real filesystem')
+    // Every look at the root sees a new device number, as a volume remounted mid-read would.
+    let remounts = 0n
+    let readDone = false
+    vi.mocked(lstat).mockImplementation((async (path: string, options?: { bigint?: boolean }) => {
+      const metadata = await realLstat(path, options as never)
+      if (path === canonicalRoot && typeof metadata.dev === 'bigint') {
+        remounts++
+        metadata.dev += remounts
+      }
+      return metadata
+    }) as never)
+    vi.mocked(stat).mockImplementation((async (path: string, options?: { bigint?: boolean }) => {
+      const metadata = await realStat(path, options as never)
+      if (path === dirname(canonicalRoot) && typeof metadata.dev === 'bigint') {
+        metadata.dev += remounts
+        if (readDone) void service.handle({ operation: 'forget_mount', uri: granted.uri })
+      }
+      return metadata
+    }) as never)
+    vi.mocked(readFile).mockImplementationOnce(async (...args) => {
+      const content = await realReadFile(...args)
+      readDone = true
+      return content
+    })
+
+    try {
+      await expect(
+        service.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+      ).resolves.toMatchObject({ ok: false, code: 'MOUNT_NOT_FOUND' })
+    } finally {
+      vi.mocked(lstat).mockImplementation(realLstat)
+      vi.mocked(stat).mockImplementation(realStat)
+    }
+  })
+
+  it('answers reads from available folders while a remembered share stops responding', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const share = `${await realpath(root)}-share`
+    grantStore.grants.push({
+      id: 'stalled-share',
+      name: 'Share',
+      rootPath: share,
+      dev: '1',
+      ino: '2',
+    })
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    const realRealpath = vi.mocked(realpath).getMockImplementation()
+    if (!realRealpath) throw new Error('Missing real filesystem')
+    vi.mocked(realpath).mockImplementation(((path: string, options?: never) =>
+      path === share ? new Promise(() => {}) : realRealpath(path, options)) as never)
+
+    try {
+      await expect(
+        restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+      ).resolves.toMatchObject({ ok: true })
+      expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
+        mounts: [granted],
+      })
+    } finally {
+      vi.mocked(realpath).mockImplementation(realRealpath)
+    }
   })
 
   it('forgets a remembered grant whose folder was replaced on the same volume', async () => {

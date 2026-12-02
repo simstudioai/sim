@@ -17,6 +17,7 @@ import {
   MAX_GREP_RESULTS,
   MAX_READ_LINES,
 } from '@sim/desktop-bridge/local-filesystem-limits'
+import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
@@ -66,6 +67,9 @@ const MAX_TEXT_FILE_BYTES = 5 * 1024 * 1024
 const MAX_GREP_SCAN_BYTES = 100 * 1024 * 1024
 const MAX_GREP_LINE_LENGTH = 500
 const REQUEST_ID_PATTERN = /^[^\x00-\x1f\x7f]{1,256}$/
+/** How long a request waits for a remembered folder that was unavailable to come back. */
+const REVIVE_WAIT_MS = 1000
+const logger = createLogger('LocalFilesystem')
 
 type LocalFilesystemErrorCode = Extract<LocalFilesystemResponse, { ok: false }>['code']
 
@@ -455,7 +459,7 @@ export class LocalFilesystemService {
   private readonly mounts = new Map<string, GrantedMount>()
   /** Remembered grants whose folder can't be confirmed yet; kept and retried on use. */
   private readonly unavailable = new Map<string, PersistedLocalFilesystemGrant>()
-  private revivePromise?: Promise<void>
+  private readonly reviving = new Map<string, Promise<void>>()
   private readonly activeRequests = new Map<string, AbortController>()
   private readonly chooseDirectory: () => Promise<string | SelectedDirectory | null>
   private readonly grantStore?: LocalFilesystemGrantStore
@@ -551,11 +555,12 @@ export class LocalFilesystemService {
       // they ran must not hand back what they found in it.
       let grant: GrantedMount | null = null
       try {
-        if (
-          this.unavailable.size > 0 &&
-          (request.operation === 'list_mounts' || GRANT_SCOPED_OPERATIONS.has(request.operation))
-        ) {
-          await this.reviveUnavailableGrants()
+        if (this.unavailable.size > 0 && request.operation === 'list_mounts') {
+          await this.reviveWaitingGrants(() => true)
+        } else if (this.unavailable.size > 0 && GRANT_SCOPED_OPERATIONS.has(request.operation)) {
+          const uri = this.requiredUri(request)
+          const id = URL.canParse(uri) ? new URL(uri).hostname : ''
+          await this.reviveWaitingGrants((waiting) => waiting.id === id)
         }
         if (GRANT_SCOPED_OPERATIONS.has(request.operation)) {
           grant = this.parseUri(this.requiredUri(request)).mount
@@ -844,7 +849,8 @@ export class LocalFilesystemService {
 
   /** Resolves native tool paths through the same remembered grants as VFS reads. */
   async nativeAccess(candidate: string): Promise<LocalFileAccess | null> {
-    if (this.unavailable.size > 0) await this.reviveUnavailableGrants()
+    const lexical = resolve(candidate)
+    await this.reviveWaitingGrants((waiting) => isWithinRoot(waiting.rootPath, lexical))
     const path = await realpath(candidate)
     for (const mount of this.mounts.values()) {
       if (!isWithinRoot(mount.rootPath, path)) continue
@@ -902,10 +908,8 @@ export class LocalFilesystemService {
     } catch (error) {
       throw isAccessDeniedError(error) ? error : folderUnavailable()
     }
-    const current = this.mounts.get(mount.id)
-    if (!current || current.rootPath !== mount.rootPath) throw mountNotFound()
     if (
-      current === mount &&
+      this.mounts.get(mount.id) === mount &&
       root.isDirectory() &&
       root.ino === mount.ino &&
       root.dev !== mount.dev &&
@@ -913,6 +917,9 @@ export class LocalFilesystemService {
     ) {
       mount.dev = root.dev
     }
+    // Read after the wait above: the folder may have been forgotten during it.
+    const current = this.mounts.get(mount.id)
+    if (!current || current.rootPath !== mount.rootPath) throw mountNotFound()
     if (
       current.dev !== mount.dev ||
       current.ino !== mount.ino ||
@@ -992,24 +999,51 @@ export class LocalFilesystemService {
       }
       this.unavailable.set(grant.id, grant)
     }
-    await this.reviveGrants(generation, dropped)
-  }
-
-  /** Retries remembered grants whose folders were unavailable; concurrent callers share one pass. */
-  private reviveUnavailableGrants(): Promise<void> {
-    this.revivePromise ??= this.reviveGrants(captureAccountDataGeneration(), false).finally(() => {
-      this.revivePromise = undefined
-    })
-    return this.revivePromise
-  }
-
-  private async reviveGrants(generation: number, alreadyChanged: boolean): Promise<void> {
-    const outcomes = await Promise.all(
-      [...this.unavailable.values()].map((grant) => this.reviveGrant(grant, generation))
-    )
-    if ((alreadyChanged || outcomes.includes(true)) && isAccountDataGenerationCurrent(generation)) {
+    await Promise.all([...this.unavailable.values()].map((grant) => this.reviveOnce(grant)))
+    if (dropped && isAccountDataGenerationCurrent(generation)) {
       await runAccountDataMutation(generation, () => this.persistMounts())
     }
+  }
+
+  /**
+   * Retries the waiting grants `select` picks. A share that stops answering keeps retrying in the
+   * background, but callers wait at most {@link REVIVE_WAIT_MS} for it, so it cannot hold up
+   * reads from folders that are available.
+   */
+  private async reviveWaitingGrants(
+    select: (grant: PersistedLocalFilesystemGrant) => boolean
+  ): Promise<void> {
+    const attempts = [...this.unavailable.values()]
+      .filter(select)
+      .map((grant) => this.reviveOnce(grant))
+    if (attempts.length === 0) return
+    let timer: NodeJS.Timeout | undefined
+    await Promise.race([
+      Promise.all(attempts),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, REVIVE_WAIT_MS)
+      }),
+    ])
+    clearTimeout(timer)
+  }
+
+  /** One retry per waiting grant at a time; the stored grant set is rewritten when it changes. */
+  private reviveOnce(grant: PersistedLocalFilesystemGrant): Promise<void> {
+    const inFlight = this.reviving.get(grant.id)
+    if (inFlight) return inFlight
+    const generation = captureAccountDataGeneration()
+    const attempt = this.reviveGrant(grant, generation)
+      .then(async (changed) => {
+        if (changed && isAccountDataGenerationCurrent(generation)) {
+          await runAccountDataMutation(generation, () => this.persistMounts())
+        }
+      })
+      .catch((error) =>
+        logger.warn('Could not restore a remembered folder', { error: getErrorMessage(error) })
+      )
+      .finally(() => this.reviving.delete(grant.id))
+    this.reviving.set(grant.id, attempt)
+    return attempt
   }
 
   /** Activates, keeps, or drops one waiting grant; returns whether the stored grant set changed. */

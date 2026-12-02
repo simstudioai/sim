@@ -253,3 +253,20 @@ it.skipIf(process.getuid?.() === 0)(
     ).toEqual({ ok: false, error: osAccessDeniedMessage() })
   }
 )
+
+it('pages through mixed-encoding text without stopping inside a UTF-8 character', async () => {
+  const path = join(root, 'mixed.txt')
+  await writeFile(path, Buffer.from([0xe9, 0x61, 0xc3, 0xa9, 0x62]))
+  expect(
+    await executeLocalFileRequest(
+      { operation: 'read' },
+      { toolName: 'read_local_file', args: { path, limit: 3 } }
+    )
+  ).toMatchObject({ ok: true, data: { text: 'éa', nextOffset: 2 } })
+  expect(
+    await executeLocalFileRequest(
+      { operation: 'read' },
+      { toolName: 'read_local_file', args: { path, offset: 2 } }
+    )
+  ).toMatchObject({ ok: true, data: { text: 'éb', nextOffset: 5, truncated: false } })
+})

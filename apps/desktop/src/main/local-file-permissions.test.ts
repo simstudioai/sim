@@ -21,8 +21,11 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-it('shows the folder path as typed, with only direction and control characters escaped', async () => {
-  const folder = join(root, 'Q"uote ‮txt.exe\n')
+it('shows the folder path as typed, with only control and format characters escaped', async () => {
+  const folder = join(
+    root,
+    `Q"uote ${String.fromCodePoint(0x202e)}txt${String.fromCodePoint(0x200b)}.exe${String.fromCodePoint(0x0a)}`
+  )
   await mkdir(folder)
   const permissions = new LocalFilePermissions(new LocalFilesystemService())
 
@@ -40,6 +43,6 @@ it('shows the folder path as typed, with only direction and control characters e
     )
   ).rejects.toThrow('did not allow')
   expect(vi.mocked(showShellDialog)).toHaveBeenCalledWith(
-    expect.objectContaining({ message: `${root}/Q"uote \\u202etxt.exe\\u000a` })
+    expect.objectContaining({ message: `${root}/Q"uote \\u202etxt\\u200b.exe\\u000a` })
   )
 })

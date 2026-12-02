@@ -318,6 +318,7 @@ export function createDesktopToolRunner(deps: DesktopToolRunnerDeps): DesktopToo
         workspaceId: manifest.targetWorkspaceId,
         files,
         folders,
+        ...(manifest.skipped ? { skipped: manifest.skipped } : {}),
       })
     } catch (error) {
       return localFileImportCompletion(

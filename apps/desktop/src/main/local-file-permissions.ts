@@ -35,14 +35,15 @@ function nativePath(value: unknown): string {
 }
 
 /**
- * The folder path as the consent prompt shows it: verbatim, except that direction and other
- * control characters appear as `\uXXXX` so a name cannot reorder or hide part of the path.
+ * The folder path as the consent prompt shows it: verbatim, except that control and format
+ * characters (direction marks, zero-width characters) appear as `\uXXXX` so a name cannot
+ * reorder or hide part of the path.
  */
 function displayPath(path: string): string {
-  return path.replace(
-    /[\p{Bidi_Control}\p{Cc}]/gu,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
-  )
+  return path.replace(/[\p{Cc}\p{Cf}]/gu, (character) => {
+    const hex = (character.codePointAt(0) ?? 0).toString(16)
+    return hex.length > 4 ? `\\u{${hex}}` : `\\u${hex.padStart(4, '0')}`
+  })
 }
 
 function assertCurrent(context: LocalFilePermissionContext): void {
