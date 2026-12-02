@@ -11,7 +11,7 @@ import { ImportModal } from '@/components/browser-import/import-modal'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 
-export const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
+const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'unsupported-platform': 'Importing from another browser is only supported on macOS.',
   'chrome-not-found': 'Could not find that browser profile.',
   'keychain-unavailable':
@@ -25,6 +25,13 @@ export const IMPORT_ERROR_MESSAGES: Record<BrowserImportError, string> = {
   'vault-unavailable':
     'This device cannot store passwords securely, so saved passwords were not imported.',
   unknown: 'Could not import from that browser.',
+}
+
+/** A newer desktop shell can report an error this page does not know yet; it reads as unknown. */
+export function importErrorMessage(error: BrowserImportError): string {
+  return Object.hasOwn(IMPORT_ERROR_MESSAGES, error)
+    ? IMPORT_ERROR_MESSAGES[error]
+    : IMPORT_ERROR_MESSAGES.unknown
 }
 
 /** Counts only what landed; importing a cookie does not guarantee a signed-in session. */
@@ -67,10 +74,10 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
       const summary = importSummary(result)
       const failures: string[] = []
       if (result.cookies.error) {
-        failures.push(`Cookies: ${IMPORT_ERROR_MESSAGES[result.cookies.error]}`)
+        failures.push(`Cookies: ${importErrorMessage(result.cookies.error)}`)
       }
       if (result.passwords.error) {
-        failures.push(`Passwords: ${IMPORT_ERROR_MESSAGES[result.passwords.error]}`)
+        failures.push(`Passwords: ${importErrorMessage(result.passwords.error)}`)
       }
       if (failures.length > 0) {
         const message = [summary && `${summary} from ${profile.label}.`, ...failures]

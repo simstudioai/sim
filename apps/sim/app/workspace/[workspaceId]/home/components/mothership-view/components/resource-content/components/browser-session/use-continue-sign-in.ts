@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { BrowserContinueSignInError, BrowserImportProfile } from '@sim/desktop-bridge'
 import { toast } from '@sim/emcn'
-import { IMPORT_ERROR_MESSAGES } from '@/components/browser-import/browser-import-dialog'
+import { importErrorMessage } from '@/components/browser-import/browser-import-dialog'
 import {
   continuablePage,
   signInHintHost,
@@ -18,10 +18,17 @@ import {
 } from '@/hooks/queries/browser-import'
 
 const CONTINUE_ERROR_MESSAGES: Record<BrowserContinueSignInError, string> = {
-  'chrome-not-found': IMPORT_ERROR_MESSAGES['chrome-not-found'],
+  'chrome-not-found': importErrorMessage('chrome-not-found'),
   'unsupported-page': 'This page can’t be continued in another browser.',
   'launch-failed': 'Could not open that browser.',
   unknown: 'Could not open this page in another browser.',
+}
+
+/** As with import errors, a value from a newer shell reads as unknown. */
+function continueErrorMessage(error: BrowserContinueSignInError): string {
+  return Object.hasOwn(CONTINUE_ERROR_MESSAGES, error)
+    ? CONTINUE_ERROR_MESSAGES[error]
+    : CONTINUE_ERROR_MESSAGES.unknown
 }
 
 /** Hosts whose hint the user dismissed, for as long as the app stays open. */
@@ -76,7 +83,7 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
     async (profile: BrowserImportProfile) => {
       try {
         const result = await startHandoff(profile.id)
-        if (result.error) toast.error(CONTINUE_ERROR_MESSAGES[result.error])
+        if (result.error) toast.error(continueErrorMessage(result.error))
       } catch {
         toast.error(CONTINUE_ERROR_MESSAGES.unknown)
       }
@@ -90,7 +97,7 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
     try {
       const result = await importBack()
       if (result.error) {
-        toast.error(IMPORT_ERROR_MESSAGES[result.error])
+        toast.error(importErrorMessage(result.error))
       } else if (result.cookiesImported === 0 && result.cookiesSkipped > 0) {
         toast.error(`Could not import a usable ${site} sign-in from ${browserLabel}.`)
       } else if (result.cookiesImported === 0) {
@@ -101,7 +108,7 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
         toast.success(`Brought back your ${site} session from ${browserLabel}`)
       }
     } catch {
-      toast.error(IMPORT_ERROR_MESSAGES.unknown)
+      toast.error(importErrorMessage('unknown'))
     }
   }, [importBack, pending])
 
