@@ -206,7 +206,7 @@ if (amountsReadable) {
 const vendor = String(inv.vendorName ?? '').trim().toLowerCase();
 const invoiceKey = inv.invoiceNumber
   ? vendor + '|' + String(inv.invoiceNumber).trim().toLowerCase()
-  : vendor + '|no-number|' + <gmail.email.id> + '|' + <loop.currentItem.name>;
+  : vendor + '|no-number|' + <gmail.email.id> + '|' + <loop.index> + '|' + <loop.currentItem.name>;
 
 return {
   invoiceKey,
@@ -223,7 +223,7 @@ The checks never skip silently. A missing or non-numeric total or line amount is
 
 Set the confidence cutoff and the value threshold (`5000` here) to match your own approval policy. The threshold compares raw amounts and ignores currency, so set one per currency if you receive invoices in several. Working in whole cents avoids floating-point rounding errors, and the one-cent tolerance absorbs rounding on the invoice itself.
 
-An invoice without an invoice number always goes to review, and its key is built from the email ID and attachment name instead, because `vendor|null` would match every other numberless invoice from that vendor. That key cannot catch a resend of the same numberless invoice in a new email, so the reviewer is the duplicate check for those. With Outlook, use `<outlook.email.id>`.
+An invoice without an invoice number always goes to review, and its key is built from the email ID, the attachment's position in the email, and its name instead, because `vendor|null` would match every other numberless invoice from that vendor. That key cannot catch a resend of the same numberless invoice in a new email, so the reviewer is the duplicate check for those. With Outlook, use `<outlook.email.id>`.
 
 A Function block's return value is read through `result`, so later blocks use `<validate.result.needsReview>`, `<validate.result.problems>`, and `<validate.result.invoiceKey>`. The invoice key (vendor plus invoice number) is what the duplicate check in the next step uses.
 
