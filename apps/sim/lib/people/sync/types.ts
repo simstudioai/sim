@@ -1,17 +1,11 @@
 import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 
-/** A field the source returned as the wrong type, which the reader left empty. */
-export interface DirectoryFieldIssue {
-  kind: 'field_cleared'
-  field: DirectoryIssueField
-}
-
 /** Source identities and reporting references, independent of Sim accounts and memberships. */
 export interface DirectoryPerson {
   externalId: string
   managerExternalId: string | null
   name: string
-  /** Normalized; empty when the source gives no address. */
+  /** Normalized; empty when the source gives no usable address. */
   email: string
   /** The source's sign-in name: Okta `login`, Entra `userPrincipalName`, SCIM `userName`. */
   login: string | null
@@ -22,7 +16,8 @@ export interface DirectoryPerson {
   startDate: string | null
   /** IANA time zone, when the source records one. */
   timezone: string | null
-  issues: DirectoryFieldIssue[]
+  /** Fields the source returned unusable, which the reader left empty. */
+  clearedFields: DirectoryIssueField[]
 }
 
 export interface DirectoryReportRequest {

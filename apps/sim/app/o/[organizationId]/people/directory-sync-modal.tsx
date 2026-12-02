@@ -13,6 +13,7 @@ import {
 } from '@sim/emcn'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-sync-form'
 import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory-sync-warnings'
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
@@ -51,17 +52,20 @@ interface DirectorySyncModalProps {
   onClose: () => void
 }
 
-/** "Synced 1,204 people", then what the last publish skipped or kept from before. */
+/** "Synced 1,204 people", then what the last publish kept from before or skipped, as the warnings list them. */
 function syncSummary({ peopleCount, issueCounts }: PeopleSyncStatus) {
-  const count = (value: number, one: string, many: string) =>
-    `${value.toLocaleString()} ${value === 1 ? one : many}`
   const issues = [
-    issueCounts.skipped > 0 && count(issueCounts.skipped, 'account skipped', 'accounts skipped'),
     issueCounts.kept > 0 &&
-      count(issueCounts.kept, 'account frozen since last sync', 'accounts frozen since last sync'),
+      countLabel(
+        issueCounts.kept,
+        'account frozen since last sync',
+        'accounts frozen since last sync'
+      ),
+    issueCounts.skipped > 0 &&
+      countLabel(issueCounts.skipped, 'account skipped', 'accounts skipped'),
   ].filter((part): part is string => Boolean(part))
   return {
-    title: `Synced ${count(peopleCount, 'person', 'people')}`,
+    title: `Synced ${countLabel(peopleCount, 'person', 'people')}`,
     issues:
       issues.length || !(issueCounts.resolved || issueCounts.changed)
         ? issues
@@ -114,7 +118,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
             summary.issues.length ? (
               <SettingsResourceRow
                 title={summary.title}
-                description={`${summary.issues.join('. ')}.`}
+                description={summary.issues.join(' · ')}
                 onClick={onOpenWarnings}
                 clickLabel='Review sync warnings'
                 navigable

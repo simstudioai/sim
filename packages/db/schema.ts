@@ -2459,11 +2459,13 @@ export const peopleDirectoryStage = pgTable(
     login: text('login'),
     /**
      * `invalid_email` cannot be published as read; `field_cleared` is published without the
-     * fields in `issueField`; publication marks accounts that share an email `duplicate_email`.
+     * fields in `issueFields`; publication marks accounts that share an email `duplicate_email`.
      */
     issue: text('issue').$type<'invalid_email' | 'field_cleared' | 'duplicate_email'>(),
-    /** Comma-separated fields a `field_cleared` row lost: title, department, location, manager. */
-    issueField: text('issue_field'),
+    /** The fields a `field_cleared` row lost. */
+    issueFields: text('issue_fields')
+      .array()
+      .$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
     name: text('name').notNull(),
     title: text('title'),
     department: text('department'),
@@ -2511,8 +2513,8 @@ export const peopleDirectoryIssue = pgTable(
     login: text('login'),
     name: text('name').notNull(),
     title: text('title'),
-    /** Comma-separated fields a `field_cleared` account lost. */
-    field: text('field'),
+    /** The fields a `field_cleared` account lost. */
+    fields: text('fields').array().$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
     /** How a shared email was settled; null for every other kind. */
     resolution: text('resolution').$type<'auto' | 'needs_review'>(),
     /** The chart still shows this account's last published details. */

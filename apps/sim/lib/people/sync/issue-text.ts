@@ -4,6 +4,7 @@ import type {
   PeopleSyncIssueCategory,
   PeopleSyncStatus,
 } from '@/lib/api/contracts/people-sync'
+import { OKTA_DOMAIN_PATTERN } from '@/lib/core/security/input-validation'
 
 type DirectorySource = PeopleSyncStatus['source']
 
@@ -31,7 +32,10 @@ const FIELD_LABELS: Record<DirectoryIssueField, string> = {
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** Why the sync could not publish an account by its email. */
-export function emailProblem(issue: PeopleSyncIssue, sourceText: string): string {
+export function emailProblem(
+  issue: Pick<PeopleSyncIssue, 'kind' | 'email'>,
+  sourceText: string
+): string {
   if (issue.kind === 'duplicate_email')
     return `Shares ${issue.email ?? 'an email'} with another account`
   return issue.email ? `Email not valid: ${issue.email}` : `No email in ${sourceText}`
@@ -67,10 +71,6 @@ export function describeIssue(
   }
 }
 
-/** Every Okta-hosted suffix `validateOktaDomain` accepts; each serves its admin console at `<org>-admin`. */
-const OKTA_HOST =
-  /^([a-z0-9-]+)\.(okta\.com|okta-gov\.com|okta-emea\.com|oktapreview\.com|trexcloud\.com)$/
-
 /**
  * The account's page in the source's admin console, or null when the source has none Sim can
  * address: SCIM, or an Okta organization reached through a custom domain.
@@ -83,6 +83,6 @@ export function adminConsoleUrl(
   const id = encodeURIComponent(externalId)
   if (source === 'entra')
     return `https://entra.microsoft.com/#view/Microsoft_AAD_UsersAndTenants/UserProfileMenuBlade/~/overview/userId/${id}`
-  const host = source === 'okta' && target ? OKTA_HOST.exec(target) : null
-  return host ? `https://${host[1]}-admin.${host[2]}/admin/user/profile/view/${id}` : null
+  if (source !== 'okta' || !target || !OKTA_DOMAIN_PATTERN.test(target)) return null
+  return `https://${target.replace(/^([^.]+)\./, '$1-admin.')}/admin/user/profile/view/${id}`
 }

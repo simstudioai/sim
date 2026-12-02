@@ -6,7 +6,7 @@
 -- nullable columns and the check accept. Without the unique email index it no longer fails a run on
 -- a shared email; entries have no unique email constraint, and the next publish by the new code
 -- settles the shared email. Every statement is replay-safe.
--- migration-safe: additive only; new nullable columns, a new table, and a relaxed NOT NULL the deployed app always satisfies.
+-- migration-safe: additive for the deployed app; new nullable columns, a new table, a relaxed NOT NULL and a check it always satisfies, and the unique run/email index swapped for a non-unique one it never relies on.
 CREATE TABLE IF NOT EXISTS "people_directory_issue" (
 	"organization_id" text NOT NULL,
 	"external_id" text NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS "people_directory_issue" (
 	"login" text,
 	"name" text NOT NULL,
 	"title" text,
-	"field" text,
+	"fields" text[],
 	"resolution" text,
 	"kept_previous" boolean DEFAULT false NOT NULL,
 	"since" timestamp DEFAULT now() NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS "people_directory_issue" (
 ALTER TABLE "people_directory_stage" ALTER COLUMN "email" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "people_directory_stage" ADD COLUMN IF NOT EXISTS "login" text;--> statement-breakpoint
 ALTER TABLE "people_directory_stage" ADD COLUMN IF NOT EXISTS "issue" text;--> statement-breakpoint
-ALTER TABLE "people_directory_stage" ADD COLUMN IF NOT EXISTS "issue_field" text;--> statement-breakpoint
+ALTER TABLE "people_directory_stage" ADD COLUMN IF NOT EXISTS "issue_fields" text[];--> statement-breakpoint
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'people_directory_issue_organization_id_people_directory_sync_organization_id_fk' AND conrelid = 'people_directory_issue'::regclass) THEN
     ALTER TABLE "people_directory_issue" ADD CONSTRAINT "people_directory_issue_organization_id_people_directory_sync_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."people_directory_sync"("organization_id") ON DELETE cascade ON UPDATE no action;

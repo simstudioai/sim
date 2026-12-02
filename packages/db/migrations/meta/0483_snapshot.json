@@ -1,5 +1,5 @@
 {
-  "id": "1c7b3ec6-560f-4aaa-a48e-5371c49321aa",
+  "id": "694aefa9-6a8b-4b43-9caf-c47d32902d53",
   "prevId": "c96d0cb1-cd64-4410-9f63-3115ce9921f8",
   "version": "7",
   "dialect": "postgresql",
@@ -18559,9 +18559,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "field": {
-          "name": "field",
-          "type": "text",
+        "fields": {
+          "name": "fields",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },
@@ -18759,9 +18759,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "issue_field": {
-          "name": "issue_field",
-          "type": "text",
+        "issue_fields": {
+          "name": "issue_fields",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },

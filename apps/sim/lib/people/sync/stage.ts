@@ -68,7 +68,7 @@ export async function stageUsers(
       )
     const email = normalizeEmail(person.email)
     const usable = emailSchema.safeParse(email).success
-    const cleared = [...new Set(person.issues.map((issue) => issue.field))].sort()
+    const cleared = [...person.clearedFields].sort()
     return {
       organizationId: run.organizationId,
       runId: run.runId,
@@ -81,7 +81,7 @@ export async function stageUsers(
         : cleared.length
           ? ('field_cleared' as const)
           : null,
-      issueField: usable && cleared.length ? cleared.join(',') : null,
+      issueFields: usable && cleared.length ? cleared : null,
       name: person.name.trim() || email || person.externalId,
       title: person.title,
       department: person.department,

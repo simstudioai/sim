@@ -6,25 +6,18 @@ import {
   scimConnection,
   peopleDirectorySync as sync,
 } from '@sim/db/schema'
+import { omit } from '@sim/utils/object'
 import { and, eq, sql } from 'drizzle-orm'
 import {
   type DirectoryIssueField,
-  directoryIssueFieldSchema,
   PEOPLE_SYNC_ISSUE_CATEGORIES,
   PEOPLE_SYNC_ISSUE_PREVIEW_SIZE,
   type PeopleSyncConfig,
   type PeopleSyncIssue,
   type PeopleSyncIssueCategory,
+  type PeopleSyncIssuePreview,
   type PeopleSyncStatus,
 } from '@/lib/api/contracts/people-sync'
-import {
-  type CursorKey,
-  keysetOrderBy,
-  keysetPage,
-  numberKey,
-  resumeKeyset,
-  textKey,
-} from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { oktaDirectoryHost } from '@/lib/people/provider-import'
@@ -51,27 +44,50 @@ const statusColumns = {
   leaseExpiresAt: sync.leaseExpiresAt,
 }
 
-/** Accounts the publish could not take by their email: no usable one, or one no login settles. */
-const UNPUBLISHED = sql`(kind = 'invalid_email' OR resolution = 'needs_review')`
+/**
+ * Which list an issue belongs to, the one rule the counts, the preview and the export share: an
+ * email a login settled is resolved; an account the publish could not take by its email is kept
+ * when the chart still shows it and skipped when it doesn't; any other issue changed the account.
+ */
+const ISSUE_CATEGORY = sql`CASE WHEN resolution = 'auto' THEN 'resolved'
+  WHEN kind = 'invalid_email' OR resolution = 'needs_review'
+    THEN CASE WHEN kept_previous THEN 'kept' ELSE 'skipped' END
+  ELSE 'changed' END`
+
+/** The organization's issues, each with its category. */
+function categorizedIssues(organizationId: string) {
+  return sql`SELECT t.*, ${ISSUE_CATEGORY} AS category FROM ${issue} t
+    WHERE t.organization_id = ${organizationId}`
+}
+
+/** Categories in the order the dialog and the export list them, then by email within each. */
+const ISSUE_ORDER = sql`array_position(ARRAY[${sql.join(
+  PEOPLE_SYNC_ISSUE_CATEGORIES.map((category) => sql`${category}`),
+  sql`, `
+)}]::text[], i.category), coalesce(i.email, ''), i.external_id, i.kind`
+
+const ISSUE_SINCE = sql`to_char(i.since, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
 
 /** The organization's published people and its issue counts; the dialog polls these with the status. */
-function issueSummary(organizationId: string) {
-  return db.execute<PeopleSyncStatus['issueCounts'] & { peopleCount: number }>(sql`
+async function issueSummary(organizationId: string) {
+  const [summary] = await db.execute<PeopleSyncStatus['issueCounts'] & { peopleCount: number }>(sql`
     SELECT (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}) AS "peopleCount",
-      count(DISTINCT email) FILTER (WHERE resolution = 'auto')::int AS resolved,
-      count(*) FILTER (WHERE ${UNPUBLISHED} AND kept_previous)::int AS kept,
-      count(*) FILTER (WHERE ${UNPUBLISHED} AND NOT kept_previous)::int AS skipped,
-      count(DISTINCT external_id) FILTER (WHERE kind IN ('field_cleared', 'manager_cleared'))::int AS changed
-    FROM ${issue} WHERE organization_id = ${organizationId}
+      count(DISTINCT email) FILTER (WHERE category = 'resolved')::int AS resolved,
+      count(*) FILTER (WHERE category = 'kept')::int AS kept,
+      count(*) FILTER (WHERE category = 'skipped')::int AS skipped,
+      count(DISTINCT external_id) FILTER (WHERE category = 'changed')::int AS changed
+    FROM (${categorizedIssues(organizationId)}) i
   `)
+  return summary
 }
 
 export async function getDirectorySync(organizationId: string): Promise<PeopleSyncStatus | null> {
-  const [[row], [summary]] = await Promise.all([
-    db.select(statusColumns).from(sync).where(eq(sync.organizationId, organizationId)),
-    issueSummary(organizationId),
-  ])
+  const [row] = await db
+    .select(statusColumns)
+    .from(sync)
+    .where(eq(sync.organizationId, organizationId))
   if (!row) return null
+  const summary = await issueSummary(organizationId)
   const now = Date.now()
   const nextSyncAt =
     row.changedAt && row.changedAt < row.nextSyncAt ? row.changedAt : row.nextSyncAt
@@ -109,123 +125,50 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
   }
 }
 
-type IssueRow = Omit<PeopleSyncIssue, 'fields'> & {
-  field: string | null
-  section: number
-  sortEmail: string
-}
-
-/** Automatically settled emails first, then kept, skipped and changed accounts. */
-const ISSUE_KEYS = [
-  numberKey<IssueRow>(sql`i.section`, (row) => row.section),
-  textKey<IssueRow>(sql`i.sort_email`, (row) => row.sortEmail),
-  textKey<IssueRow>(sql`i.external_id`, (row) => row.externalId),
-  textKey<IssueRow>(sql`i.kind`, (row) => row.kind),
-]
-
-function issueFields(field: string | null): DirectoryIssueField[] {
-  return (field?.split(',') ?? []).flatMap((value) => {
-    const parsed = directoryIssueFieldSchema.safeParse(value)
-    return parsed.success ? [parsed.data] : []
-  })
-}
-
-const KEPT_SECTION = PEOPLE_SYNC_ISSUE_CATEGORIES.indexOf('kept')
-const SKIPPED_SECTION = PEOPLE_SYNC_ISSUE_CATEGORIES.indexOf('skipped')
-
-/**
- * Every issue the organization's last publish recorded, with its sort email and its section: the
- * index of its category in `PEOPLE_SYNC_ISSUE_CATEGORIES`.
- */
-function issueRows(organizationId: string) {
-  return sql`
-    SELECT t.*, coalesce(t.email, '') AS sort_email,
-      CASE WHEN t.resolution = 'auto' THEN 0
-        WHEN t.kind = 'invalid_email' OR t.resolution = 'needs_review'
-          THEN CASE WHEN t.kept_previous THEN 1 ELSE 2 END
-        ELSE 3 END AS section
-    FROM ${issue} t WHERE t.organization_id = ${organizationId}
-  `
-}
-
-function issueColumns(organizationId: string) {
-  return sql`
-    i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title, i.field,
-    i.resolution, i.kept_previous AS "keptPrevious", i.section, i.sort_email AS "sortEmail",
-    to_char(i.since, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS since,
-    CASE WHEN i.kind = 'duplicate_email' AND i.resolution = 'auto' THEN (
-      SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email
-      ORDER BY e.external_id LIMIT 1
-    ) END AS "chosenName"
-  `
-}
-
-const issueOrder = sql.join(keysetOrderBy(ISSUE_KEYS, 'asc'), sql`, `)
-
-function toIssue(row: IssueRow): PeopleSyncIssue {
-  return {
-    kind: row.kind,
-    externalId: row.externalId,
-    email: row.email,
-    login: row.login,
-    name: row.name,
-    title: row.title,
-    fields: issueFields(row.field),
-    resolution: row.resolution,
-    keptPrevious: row.keptPrevious,
-    since: row.since,
-    chosenName: row.chosenName,
-  }
-}
-
-/**
- * The first kept and skipped accounts, the warnings the dialog lists; automatically settled emails
- * and changed accounts appear only in the export.
- */
+/** The first kept and skipped accounts, the warnings the dialog lists; the rest are in the export. */
 export async function previewDirectorySyncIssues(organizationId: string) {
-  const rows = await db.execute<IssueRow>(sql`
-    WITH i AS (${issueRows(organizationId)}), ranked AS (
-      SELECT i.*, row_number() OVER (PARTITION BY i.section ORDER BY ${issueOrder}) AS section_rank
-      FROM i WHERE i.section IN (${KEPT_SECTION}, ${SKIPPED_SECTION})
+  const rows = await db.execute<PeopleSyncIssuePreview & { category: 'kept' | 'skipped' }>(sql`
+    WITH ranked AS (
+      SELECT i.*, row_number() OVER (PARTITION BY i.category ORDER BY ${ISSUE_ORDER}) AS rank
+      FROM (${categorizedIssues(organizationId)}) i WHERE i.category IN ('kept', 'skipped')
     )
-    SELECT ${issueColumns(organizationId)}
-    FROM ranked i WHERE i.section_rank <= ${PEOPLE_SYNC_ISSUE_PREVIEW_SIZE}
-    ORDER BY ${issueOrder}
+    SELECT i.category, i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title,
+      ${ISSUE_SINCE} AS since
+    FROM ranked i WHERE i.rank <= ${PEOPLE_SYNC_ISSUE_PREVIEW_SIZE}
+    ORDER BY ${ISSUE_ORDER}
   `)
-  return rows.map(toIssue)
+  const section = (category: 'kept' | 'skipped') =>
+    rows.filter((row) => row.category === category).map((row) => omit(row, ['category']))
+  return { kept: section('kept'), skipped: section('skipped') }
 }
 
-const EXPORT_PAGE_SIZE = 1_000
 const EXPORT_MAX_ISSUES = 100_000
 
 /** Every issue in list order, up to a bound, with the source that holds them. */
 export async function readDirectorySyncIssues(organizationId: string) {
-  // One snapshot for every page, so a publish between pages can't skip or repeat an account.
-  return db.transaction(
-    async (tx) => {
-      const [config] = await tx
-        .select({ source: sync.source, sourceTarget: sync.sourceTarget })
-        .from(sync)
-        .where(eq(sync.organizationId, organizationId))
-      const issues: Array<PeopleSyncIssue & { category: PeopleSyncIssueCategory }> = []
-      let cursorKeys: CursorKey[] | undefined
-      do {
-        const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
-        const rows = await tx.execute<IssueRow>(sql`
-          WITH i AS (${issueRows(organizationId)})
-          SELECT ${issueColumns(organizationId)}
-          FROM i ${after ? sql`WHERE ${after}` : sql``}
-          ORDER BY ${issueOrder} LIMIT ${EXPORT_PAGE_SIZE + 1}
-        `)
-        const page = keysetPage(ISSUE_KEYS, [...rows], EXPORT_PAGE_SIZE)
-        for (const row of page.data)
-          issues.push({ category: PEOPLE_SYNC_ISSUE_CATEGORIES[row.section], ...toIssue(row) })
-        cursorKeys = page.nextCursorKeys ?? undefined
-      } while (cursorKeys && issues.length < EXPORT_MAX_ISSUES)
-      return { source: config ?? null, issues, truncated: cursorKeys !== undefined }
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  )
+  const [[config], rows] = await Promise.all([
+    db
+      .select({ source: sync.source, sourceTarget: sync.sourceTarget })
+      .from(sync)
+      .where(eq(sync.organizationId, organizationId)),
+    db.execute<
+      PeopleSyncIssue & { category: PeopleSyncIssueCategory; fields: DirectoryIssueField[] | null }
+    >(sql`
+      SELECT i.category, i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title,
+        to_jsonb(i.fields) AS fields, i.resolution, i.kept_previous AS "keptPrevious", ${ISSUE_SINCE} AS since,
+        CASE WHEN i.category = 'resolved' THEN (
+          SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email
+          ORDER BY e.external_id LIMIT 1
+        ) END AS "chosenName"
+      FROM (${categorizedIssues(organizationId)}) i
+      ORDER BY ${ISSUE_ORDER} LIMIT ${EXPORT_MAX_ISSUES + 1}
+    `),
+  ])
+  return {
+    source: config ?? null,
+    issues: rows.slice(0, EXPORT_MAX_ISSUES).map((row) => ({ ...row, fields: row.fields ?? [] })),
+    truncated: rows.length > EXPORT_MAX_ISSUES,
+  }
 }
 
 async function storedConfig(organizationId: string, config: PeopleSyncConfig) {

@@ -166,13 +166,13 @@ export async function stageScimDirectory(
       FROM source
     ),
     staged AS (
-      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,issue,issue_field,
+      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,issue,issue_fields,
         name,title,department,location,timezone,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
              nullif(btrim(login),''),
              CASE WHEN NOT usable THEN 'invalid_email' WHEN title_unreadable THEN 'field_cleared' END,
-             CASE WHEN usable AND title_unreadable THEN 'title' END,
+             CASE WHEN usable AND title_unreadable THEN ARRAY['title'] END,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
              nullif(department,''),nullif(location,''),
              zones.zone_name,nullif(manager_external_id,''),true

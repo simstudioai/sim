@@ -8,102 +8,96 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  InfoCard,
+  cn,
 } from '@sim/emcn'
 import { SquareArrowUpRight } from '@sim/emcn/icons'
 import { SIM_DOCS_URL } from '@sim/utils/site'
-import type { PeopleSyncIssue, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
-import { adminConsoleUrl, DIRECTORY_SOURCE_TEXT, emailProblem } from '@/lib/people/sync/issue-text'
+import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
+import {
+  adminConsoleUrl,
+  DIRECTORY_SOURCE_TEXT,
+  emailProblem,
+  ISSUE_CATEGORY_LABELS,
+} from '@/lib/people/sync/issue-text'
+import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const listFormat = new Intl.ListFormat(undefined, { type: 'conjunction' })
 /** How the sync treats each kind of warning and how to fix it at the source. */
 const WARNINGS_DOCS_URL = `${SIM_DOCS_URL}/search/people#review-sync-warnings`
-const LIST_CLASS = 'flex flex-col divide-y divide-[var(--border)]'
 const ROW_CLASS = 'flex flex-col gap-0.5 px-3 py-2'
-
-/** The source sign-in name and title that tell two accounts with the same name apart. */
-function accountDetail(issue: PeopleSyncIssue) {
-  return [issue.login, issue.title].filter(Boolean).join(' · ')
-}
-
-function sectionTitle(label: string, count: number) {
-  return (
-    <span className='flex items-center gap-1.5'>
-      {label}
-      <span className='text-[var(--text-muted)]'>{count.toLocaleString()}</span>
-    </span>
-  )
-}
-
-/** "6 more accounts not shown", or nothing when the preview holds every one. */
-interface MoreNotShownProps {
-  shown: number
-  total: number
-}
-
-function MoreNotShown({ shown, total }: MoreNotShownProps) {
-  const more = total - shown
-  if (more <= 0) return null
-  return (
-    <p className='px-1 text-[var(--text-muted)] text-caption'>
-      {`${more.toLocaleString()} more ${more === 1 ? 'account' : 'accounts'} not shown`}
-    </p>
-  )
-}
-
-function plural(count: number, one: string, many: string) {
-  return `${count.toLocaleString()} ${count === 1 ? one : many}`
-}
 
 /** The warnings the dialog leaves to the export: emails settled by username, and changed accounts. */
 function exportOnlyText({ resolved, changed }: PeopleSyncStatus['issueCounts']) {
   const parts = [
-    resolved > 0 && `${plural(resolved, 'shared email', 'shared emails')} resolved automatically`,
-    changed > 0 &&
-      `${plural(changed, 'account', 'accounts')} published with a field or manager left out`,
+    resolved > 0 && `${countLabel(resolved, 'shared email')} resolved automatically`,
+    changed > 0 && `${countLabel(changed, 'account')} published with a field or manager left out`,
   ].filter((part): part is string => Boolean(part))
   return parts.length ? `The CSV export also lists ${listFormat.format(parts)}.` : null
 }
 
-interface WarningRowProps {
-  name: string
-  detail?: string
-  reason?: ReactNode
-  badge?: ReactNode
-  /** The account's page in the source's admin console, when Sim can address it. */
-  href?: string | null
-  sourceName?: string
+interface WarningSectionProps {
+  title: string
+  total: number
+  issues: readonly PeopleSyncIssuePreview[]
+  sync: PeopleSyncStatus
+  /** Text after the problem, such as when the account was frozen. */
+  note?: (issue: PeopleSyncIssuePreview) => ReactNode
 }
 
-/** One account: its name, what identifies it in the source, and what the sync did with it. */
-function WarningRow({ name, detail, reason, badge, href, sourceName }: WarningRowProps) {
+/** One category's first accounts: name, what identifies it in the source, and its problem. */
+function WarningSection({ title, total, issues, sync, note }: WarningSectionProps) {
+  const sourceName = DIRECTORY_SOURCE_TEXT[sync.source]
+  const more = total - issues.length
   return (
-    <li className={ROW_CLASS}>
-      <div className='flex items-center gap-2'>
-        <span className='min-w-0 break-words text-[var(--text-body)] text-small'>{name}</span>
-        {badge}
-        {href && (
-          <a
-            href={href}
-            target='_blank'
-            rel='noopener noreferrer'
-            aria-label={`Open ${name} in ${sourceName}`}
-            className='ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap text-[var(--text-muted)] text-caption transition-colors hover:text-[var(--text-body)]'
-          >
-            {sourceName}
-            <SquareArrowUpRight className='size-[12px]' />
-          </a>
-        )}
-      </div>
-      {detail && <span className='break-all text-[var(--text-muted)] text-caption'>{detail}</span>}
-      {reason && <span className='text-[var(--text-secondary)] text-caption'>{reason}</span>}
-    </li>
+    <ChipModalField type='custom' title={`${title} (${total.toLocaleString()})`}>
+      {() => (
+        <ul className='flex flex-col divide-y divide-[var(--border)] rounded-sm border border-[var(--border)]'>
+          {issues.map((issue) => {
+            const href = adminConsoleUrl(
+              sync.source,
+              sync.domain ?? sync.tenantId,
+              issue.externalId
+            )
+            const detail = [issue.login, issue.title].filter(Boolean).join(' · ')
+            return (
+              <li key={issue.externalId} className={ROW_CLASS}>
+                <div className='flex items-center gap-2'>
+                  <span className='min-w-0 break-words text-[var(--text-body)] text-small'>
+                    {issue.name}
+                  </span>
+                  {href && (
+                    <ChipLink
+                      href={href}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      leftIcon={SquareArrowUpRight}
+                      aria-label={`Open ${issue.name} in ${sourceName}`}
+                      className='ml-auto shrink-0'
+                    />
+                  )}
+                </div>
+                {detail && (
+                  <span className='break-all text-[var(--text-muted)] text-caption'>{detail}</span>
+                )}
+                <span className='text-[var(--text-body)] text-caption'>
+                  {emailProblem(issue, sourceName)}
+                  {note?.(issue)}
+                </span>
+              </li>
+            )
+          })}
+          {more > 0 && (
+            <li className={cn(ROW_CLASS, 'text-[var(--text-muted)] text-caption')}>
+              and {countLabel(more, 'more account')}
+            </li>
+          )}
+        </ul>
+      )}
+    </ChipModalField>
   )
 }
-
-const SOURCE_LINK_LABELS = { okta: 'Okta', entra: 'Entra', scim: 'Source' } as const
 
 interface DirectorySyncWarningsProps {
   organizationId: string
@@ -113,8 +107,8 @@ interface DirectorySyncWarningsProps {
 }
 
 /**
- * The accounts the last sync skipped or froze at their last synced details, the first few of each, and
- * a CSV export of every warning, including emails settled by username and changed accounts.
+ * The accounts the last sync froze at their last synced details or skipped, the first few of each,
+ * and a CSV export of every warning, including emails settled by username and changed accounts.
  */
 export function DirectorySyncWarnings({
   organizationId,
@@ -124,15 +118,7 @@ export function DirectorySyncWarnings({
 }: DirectorySyncWarningsProps) {
   const query = usePeopleSyncIssues(organizationId)
   const exportIssues = useExportPeopleSyncIssues(organizationId)
-  const issues = query.data ?? []
-  const kept = issues.filter((issue) => issue.keptPrevious)
-  const skipped = issues.filter((issue) => !issue.keptPrevious)
   const counts = sync.issueCounts
-  const sourceText = DIRECTORY_SOURCE_TEXT[sync.source]
-  const linkLabel = SOURCE_LINK_LABELS[sync.source]
-  const target = sync.domain ?? sync.tenantId
-  const consoleUrl = (issue: PeopleSyncIssue) =>
-    adminConsoleUrl(sync.source, target, issue.externalId)
   const total = counts.resolved + counts.kept + counts.skipped + counts.changed
   const exportOnly = exportOnlyText(counts)
   const title = 'Sync warnings'
@@ -146,66 +132,30 @@ export function DirectorySyncWarnings({
         ) : query.isError ? (
           <ChipModalError>{query.error.message}</ChipModalError>
         ) : total === 0 ? (
-          <ChipModalDescription>
-            The last sync published every account as read.
-          </ChipModalDescription>
+          <ChipModalDescription>The last sync had no warnings.</ChipModalDescription>
         ) : (
           <>
             {counts.kept > 0 && (
-              <ChipModalField
-                type='custom'
-                title={sectionTitle('Frozen since last sync', counts.kept)}
-              >
-                {() => (
-                  <div className='flex flex-col gap-2'>
-                    <InfoCard>
-                      <ul className={LIST_CLASS}>
-                        {kept.map((issue) => (
-                          <WarningRow
-                            key={issue.externalId}
-                            name={issue.name}
-                            detail={accountDetail(issue)}
-                            href={consoleUrl(issue)}
-                            sourceName={linkLabel}
-                            reason={
-                              <>
-                                {emailProblem(issue, sourceText)}. Since{' '}
-                                <time dateTime={issue.since}>
-                                  {dateFormat.format(new Date(issue.since))}
-                                </time>
-                              </>
-                            }
-                          />
-                        ))}
-                      </ul>
-                    </InfoCard>
-                    <MoreNotShown shown={kept.length} total={counts.kept} />
-                  </div>
+              <WarningSection
+                title={ISSUE_CATEGORY_LABELS.kept}
+                total={counts.kept}
+                issues={query.data.kept}
+                sync={sync}
+                note={(issue) => (
+                  <>
+                    . Since{' '}
+                    <time dateTime={issue.since}>{dateFormat.format(new Date(issue.since))}</time>
+                  </>
                 )}
-              </ChipModalField>
+              />
             )}
             {counts.skipped > 0 && (
-              <ChipModalField type='custom' title={sectionTitle('Skipped', counts.skipped)}>
-                {() => (
-                  <div className='flex flex-col gap-2'>
-                    <InfoCard>
-                      <ul className={LIST_CLASS}>
-                        {skipped.map((issue) => (
-                          <WarningRow
-                            key={issue.externalId}
-                            name={issue.name}
-                            detail={accountDetail(issue)}
-                            href={consoleUrl(issue)}
-                            sourceName={linkLabel}
-                            reason={emailProblem(issue, sourceText)}
-                          />
-                        ))}
-                      </ul>
-                    </InfoCard>
-                    <MoreNotShown shown={skipped.length} total={counts.skipped} />
-                  </div>
-                )}
-              </ChipModalField>
+              <WarningSection
+                title={ISSUE_CATEGORY_LABELS.skipped}
+                total={counts.skipped}
+                issues={query.data.skipped}
+                sync={sync}
+              />
             )}
             {exportOnly && <ChipModalDescription>{exportOnly}</ChipModalDescription>}
           </>
@@ -224,7 +174,7 @@ export function DirectorySyncWarnings({
         onCancel={onBack}
         cancelLabel='Back'
         primaryAction={{
-          label: 'Export CSV',
+          label: exportIssues.isPending ? 'Exporting…' : 'Export CSV',
           onClick: () => exportIssues.mutate(),
           disabled: exportIssues.isPending || total === 0,
         }}

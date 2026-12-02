@@ -32,7 +32,7 @@ export const peopleSyncConfigSchema = z.discriminatedUnion('source', [
 export type PeopleSyncConfig = z.infer<typeof peopleSyncConfigSchema>
 
 /** Directory fields a sync clears, instead of failing, when the source returns them too long or as the wrong type. */
-export const directoryIssueFieldSchema = z.enum(['title', 'department', 'location', 'manager'])
+const directoryIssueFieldSchema = z.enum(['title', 'department', 'location', 'manager'])
 export type DirectoryIssueField = z.infer<typeof directoryIssueFieldSchema>
 
 const status = z.object({
@@ -77,7 +77,7 @@ export type PeopleSyncStatus = z.infer<typeof status>
 export const PEOPLE_SYNC_ISSUE_CATEGORIES = ['resolved', 'kept', 'skipped', 'changed'] as const
 export type PeopleSyncIssueCategory = (typeof PEOPLE_SYNC_ISSUE_CATEGORIES)[number]
 
-/** How many shared emails or accounts the preview shows from each category. */
+/** How many kept and skipped accounts the preview shows from each section. */
 export const PEOPLE_SYNC_ISSUE_PREVIEW_SIZE = 3
 
 /** One account the last publish skipped, kept or changed, and why. */
@@ -102,6 +102,18 @@ const syncIssue = z.object({
 })
 export type PeopleSyncIssue = z.infer<typeof syncIssue>
 
+/** What the dialog shows of a kept or skipped account. */
+const syncIssuePreview = syncIssue.pick({
+  kind: true,
+  externalId: true,
+  email: true,
+  login: true,
+  name: true,
+  title: true,
+  since: true,
+})
+export type PeopleSyncIssuePreview = z.infer<typeof syncIssuePreview>
+
 export const getPeopleSyncContract = defineRouteContract({
   method: 'GET',
   path,
@@ -121,15 +133,15 @@ export const runPeopleSyncContract = defineRouteContract({
   params,
   response: { mode: 'json', schema: z.object({ sync: status }) },
 })
-/**
- * The first few shared emails or accounts of each category; the status's `issueCounts` says how
- * many each has in all.
- */
+/** The first few kept and skipped accounts; the status's `issueCounts` holds every category's total. */
 export const previewPeopleSyncIssuesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/people/sync/issues',
   params,
-  response: { mode: 'json', schema: z.object({ issues: z.array(syncIssue) }) },
+  response: {
+    mode: 'json',
+    schema: z.object({ kept: z.array(syncIssuePreview), skipped: z.array(syncIssuePreview) }),
+  },
 })
 /** Every issue as CSV, for working through at the source. */
 export const exportPeopleSyncIssuesContract = defineRouteContract({

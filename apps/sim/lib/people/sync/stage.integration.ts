@@ -24,7 +24,7 @@ const person = (id: string, managerExternalId: string | null = null): DirectoryP
   email: `${id}@example.test`,
   login: `${id}@example.test`,
   name: id,
-  issues: [],
+  clearedFields: [],
   managerExternalId,
   title: null,
   location: null,

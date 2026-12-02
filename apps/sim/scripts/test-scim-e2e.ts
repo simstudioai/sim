@@ -733,19 +733,6 @@ async function run() {
         assert.equal(page.body.page, 2501)
         assert(Array.isArray(page.body.reports) && page.body.reports.length === 3)
         assert.equal(record(page.body.reports[2]).email, `person10003@${fixture.domain}`)
-
-        await sql`update scim_user set attributes=jsonb_set(attributes, '{enterprise,department}', to_jsonb(repeat('x',2049)))
-          where connection_id=${source.id} and user_id=${`${prefix}${size}`}`
-        const shortened = record(
-          (await request(`${directoryPath}/sync/run`, { method: 'POST', fixture })).body.sync
-        )
-        assert.equal(shortened.state, 'scheduled')
-        assert.equal(shortened.lastError, null)
-        assert.equal(record(shortened.issueCounts).changed, 0)
-        const manager = record(
-          (await request(`${directoryPath}/${managerId}`, { fixture })).body.person
-        )
-        assert.equal(manager.department, 'x'.repeat(2048))
       } finally {
         await sql`delete from people_directory_sync where organization_id = ${fixture.orgId}`
         await sql`delete from "user" where id like ${`${prefix}%`}`

@@ -10,7 +10,7 @@ import {
   MAX_NEXT_LINK_LENGTH,
   readDirectoryResponse,
 } from '@/lib/people/sync/provider-request'
-import type { DirectoryFieldIssue, DirectoryPerson } from '@/lib/people/sync/types'
+import type { DirectoryPerson } from '@/lib/people/sync/types'
 import {
   DIRECTORY_TEXT_MAX_LENGTH,
   directoryTimeZone,
@@ -29,29 +29,26 @@ const optionalText = z.string().trim().max(DIRECTORY_TEXT_MAX_LENGTH).nullish()
 /** Display text (names, titles, departments, places): a long value is shortened, not dropped. */
 const displayText = z.string().transform(truncateDirectoryText).nullish()
 const id = z.string().min(1).max(512)
-/** Marks a value the page kept but the reader must clear and report, so one account can't fail its page. */
-const CLEARED = Symbol('cleared')
-const clearable = <T extends z.ZodType>(schema: T) =>
-  z.union([schema, z.unknown().transform((): typeof CLEARED => CLEARED)])
-const clearableText = clearable(optionalText)
-const clearableDisplay = clearable(displayText)
+const managerRef = z.object({ id }).nullish()
 const oktaPage = z
   .array(
     z.object({
       id,
       status: z.string(),
+      // A clearable field is read per account after the page parses, so one unusable value
+      // clears that field instead of failing the whole page.
       profile: z.object({
         displayName: displayText.catch(null),
         firstName: displayText.catch(null),
         lastName: displayText.catch(null),
-        email: clearableText,
+        email: z.unknown(),
         login: optionalText.catch(null),
-        title: clearableDisplay,
-        department: clearableDisplay,
-        city: clearableDisplay,
-        state: clearableDisplay,
-        countryCode: clearableDisplay,
-        managerId: clearableText,
+        title: z.unknown(),
+        department: z.unknown(),
+        city: z.unknown(),
+        state: z.unknown(),
+        countryCode: z.unknown(),
+        managerId: z.unknown(),
         timezone: optionalText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
         startDate: optionalText.catch(null),
@@ -67,13 +64,13 @@ const entraPage = z.object({
         id,
         accountEnabled: z.boolean(),
         displayName: displayText.catch(null),
-        mail: clearableText,
+        mail: z.unknown(),
         userPrincipalName: optionalText.catch(null),
-        jobTitle: clearableDisplay,
-        department: clearableDisplay,
-        officeLocation: clearableDisplay,
+        jobTitle: z.unknown(),
+        department: z.unknown(),
+        officeLocation: z.unknown(),
         employeeHireDate: optionalText.catch(null),
-        manager: clearable(z.object({ id }).nullish()),
+        manager: z.unknown(),
       })
     )
     .max(PAGE_SIZE),
@@ -84,20 +81,25 @@ const entraPage = z.object({
  * The address an account is keyed by: its email, or its login when it has none. An unreadable
  * email is not replaced by the login; it stays empty, so publication treats it as invalid.
  */
-function accountEmail(email: string | null | undefined | typeof CLEARED, login?: string | null) {
-  return email === CLEARED ? '' : normalizeEmail(email || login || '')
+function accountEmail(email: unknown, login: string | null | undefined) {
+  const parsed = optionalText.safeParse(email)
+  return parsed.success ? normalizeEmail(parsed.data || login || '') : ''
 }
 
 /** Reads one account's clearable fields, recording each field the source returned unusable once. */
 function fieldReader() {
-  const issues: DirectoryFieldIssue[] = []
-  const read = <T>(value: T | typeof CLEARED, field: DirectoryIssueField): T | null => {
-    if (value !== CLEARED) return value
-    if (!issues.some((issue) => issue.field === field))
-      issues.push({ kind: 'field_cleared', field })
+  const cleared: DirectoryIssueField[] = []
+  const read = <S extends z.ZodType>(
+    value: unknown,
+    schema: S,
+    field: DirectoryIssueField
+  ): NonNullable<z.output<S>> | null => {
+    const parsed = schema.safeParse(value)
+    if (parsed.success) return parsed.data ?? null
+    if (!cleared.includes(field)) cleared.push(field)
     return null
   }
-  return { issues, read }
+  return { cleared, read }
 }
 
 type DirectoryAccess =
@@ -155,7 +157,16 @@ function oktaNextLink(header: string | null): string | undefined {
   return next
 }
 
-function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link: string | null) {
+/**
+ * One page of active accounts. App-only Entra reads take reporting lines from each manager's
+ * direct reports instead, so they leave each account's own manager unread.
+ */
+function parseDirectoryPage(
+  source: ProviderInput['source'],
+  data: unknown,
+  link: string | null,
+  appOnly: boolean
+) {
   if (source === 'entra') {
     const page = entraPage.safeParse(data)
     if (!page.success)
@@ -166,20 +177,22 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
     const profiles: DirectoryPerson[] = page.data.value
       .filter((person) => person.accountEnabled)
       .map((person) => {
-        const { issues, read } = fieldReader()
-        const mail = person.mail === CLEARED ? null : person.mail
+        const { cleared, read } = fieldReader()
+        const mail = optionalText.safeParse(person.mail).data
         return {
           externalId: person.id,
           name: person.displayName || mail || person.userPrincipalName || person.id,
           email: accountEmail(person.mail, person.userPrincipalName),
           login: person.userPrincipalName || null,
-          title: read(person.jobTitle, 'title') || null,
-          department: read(person.department, 'department') || null,
-          location: read(person.officeLocation, 'location') || null,
+          title: read(person.jobTitle, displayText, 'title') || null,
+          department: read(person.department, displayText, 'department') || null,
+          location: read(person.officeLocation, displayText, 'location') || null,
           startDate: parseStartDate(person.employeeHireDate),
           timezone: null,
-          managerExternalId: read(person.manager, 'manager')?.id ?? null,
-          issues,
+          managerExternalId: appOnly
+            ? null
+            : (read(person.manager, managerRef, 'manager')?.id ?? null),
+          clearedFields: cleared,
         }
       })
     return { profiles, next: page.data['@odata.nextLink'] }
@@ -190,30 +203,31 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
   const profiles: DirectoryPerson[] = page.data
     .filter((person) => person.status === 'ACTIVE')
     .map(({ id, profile }) => {
-      const { issues, read } = fieldReader()
+      const { cleared, read } = fieldReader()
       const place = [profile.city, profile.state, profile.countryCode].map((part) =>
-        read(part, 'location')
+        read(part, displayText, 'location')
       )
-      const email = profile.email === CLEARED ? null : profile.email
       return {
         externalId: id,
         name:
           profile.displayName ||
           [profile.firstName, profile.lastName].filter(Boolean).join(' ') ||
-          email ||
+          optionalText.safeParse(profile.email).data ||
           profile.login ||
           id,
         email: accountEmail(profile.email, profile.login),
         login: profile.login || null,
-        title: read(profile.title, 'title') || null,
-        department: read(profile.department, 'department') || null,
-        location: issues.some((issue) => issue.field === 'location')
+        title: read(profile.title, displayText, 'title') || null,
+        department: read(profile.department, displayText, 'department') || null,
+        location: cleared.includes('location')
           ? null
           : truncateDirectoryText(place.filter(Boolean).join(', ')) || null,
         startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
         timezone: directoryTimeZone(profile.timezone),
-        managerExternalId: read(profile.managerId, 'manager') || null,
-        issues,
+        managerExternalId: appOnly
+          ? null
+          : read(profile.managerId, optionalText, 'manager') || null,
+        clearedFields: cleared,
       }
     })
   return { profiles, next: oktaNextLink(link) }
@@ -231,16 +245,10 @@ export function externalDirectoryUsers(input: DirectoryAccess, appOnly = false) 
         signal,
         headers: { Authorization: authorization, Accept: 'application/json' },
       })
-      const page = parseDirectoryPage(input.source, data, link)
+      const page = parseDirectoryPage(input.source, data, link, appOnly)
       const next = page.next ? checkedDirectoryNextLink(page.next, endpoint).href : null
       if (next === url.href)
         throw new OrchestrationError('validation', 'The directory repeated its pagination link.')
-      // App-only reads take reporting lines from each manager's direct reports instead.
-      if (appOnly)
-        for (const person of page.profiles) {
-          person.managerExternalId = null
-          person.issues = person.issues.filter((issue) => issue.field !== 'manager')
-        }
       return { people: page.profiles, next }
     },
   }

@@ -102,7 +102,6 @@ async function chart() {
   return new Map(rows.map((row) => [row.externalId, row]))
 }
 
-/** Every category, in the order the dialog and the export list them. */
 async function issues() {
   return (await readDirectorySyncIssues(organizationId)).issues
 }
@@ -343,12 +342,10 @@ it('previews at most three skipped accounts and no settled emails, and exports e
   expect(status.issueCounts).toMatchObject({ resolved: 4, skipped: 4 })
 
   const preview = await previewDirectorySyncIssues(organizationId)
-  expect(preview.map((row) => row.externalId)).toEqual(['u1', 'u2', 'u3'])
+  expect(preview.kept).toEqual([])
+  expect(preview.skipped.map((row) => row.externalId)).toEqual(['u1', 'u2', 'u3'])
 
   const exported = await readDirectorySyncIssues(organizationId)
   expect(exported.issues).toHaveLength(12)
-  expect(exported).toMatchObject({
-    source: { source: 'okta', sourceTarget: 'issues.okta.com' },
-    truncated: false,
-  })
+  expect(exported.source).toEqual({ source: 'okta', sourceTarget: 'issues.okta.com' })
 })

@@ -20,7 +20,7 @@ import {
   previewPeopleSyncIssuesContract,
   runPeopleSyncContract,
 } from '@/lib/api/contracts/people-sync'
-import { saveBlob } from '@/lib/uploads/client/download'
+import { fileNameFromDisposition, saveBlob } from '@/lib/uploads/client/download'
 import { peopleKeys } from '@/hooks/queries/people'
 
 const SYNC_STATUS_STALE_TIME = 5_000
@@ -45,6 +45,8 @@ export function isDirectorySyncAccessError(error: unknown) {
 function refreshPublishedPeople(client: QueryClient, organizationId: string, result: SyncResult) {
   const previous = client.getQueryData<SyncResult>(syncKeys.status(organizationId))
   if ((previous?.sync?.lastSuccessAt ?? null) !== (result.sync?.lastSuccessAt ?? null)) {
+    // A closed warnings view would reopen on the last publish's accounts; an open one refetches.
+    client.removeQueries({ queryKey: syncKeys.issues(organizationId), type: 'inactive' })
     return Promise.all([
       client.invalidateQueries({ queryKey: peopleKeys.organization(organizationId) }),
       client.invalidateQueries({ queryKey: syncKeys.issues(organizationId) }),
@@ -79,14 +81,12 @@ export function usePeopleSyncStatus(organizationId: string, enabled = true) {
   })
 }
 
-/** The first few accounts of each kind of sync warning; the status holds the full counts. */
-export function usePeopleSyncIssues(organizationId: string, enabled = true) {
+/** The first few kept and skipped accounts; the status holds the full counts. */
+export function usePeopleSyncIssues(organizationId: string) {
   return useQuery({
-    enabled,
     queryKey: syncKeys.issues(organizationId),
     queryFn: ({ signal }) =>
       requestJson(previewPeopleSyncIssuesContract, { params: { id: organizationId }, signal }),
-    select: (data) => data.issues,
     staleTime: SYNC_ISSUES_STALE_TIME,
   })
 }
@@ -103,12 +103,13 @@ export function useExportPeopleSyncIssues(organizationId: string) {
       })
       return {
         blob: await response.blob(),
+        fileName: fileNameFromDisposition(response, 'directory-sync-warnings.csv'),
         truncated: response.headers.get('X-Export-Truncated') === '1',
       }
     },
-    onSuccess: ({ blob, truncated }) => {
+    onSuccess: ({ blob, fileName, truncated }) => {
       if (truncated) toast.info('The export holds the first 100,000 warnings.')
-      saveBlob(blob, `directory-sync-warnings-${new Date().toISOString().slice(0, 10)}.csv`)
+      saveBlob(blob, fileName)
     },
     onError: () => toast.error('Could not export sync warnings.'),
   })
@@ -141,6 +142,9 @@ export function usePeopleSyncActions(organizationId: string) {
       await client.cancelQueries({ queryKey })
       // A sync can publish while the disconnect is in flight, so its last-success time can't say
       // whether the cached people still exist.
+      // The disconnect also deleted the connection's warnings.
+      if (action === 'disconnect')
+        client.removeQueries({ queryKey: syncKeys.issues(organizationId) })
       const refreshed =
         action === 'disconnect'
           ? client.invalidateQueries({ queryKey: peopleKeys.organization(organizationId) })

@@ -39,7 +39,7 @@ export const getPeopleSync = defineAuthorizedOrganizationUseCase({
   },
 })
 
-/** A few accounts from each kind of sync warning, for administrators to see what the counts mean. */
+/** A few kept and skipped accounts, for administrators to see what the counts mean. */
 export const previewPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
   // permission-group-exempt: administrators manage directory sources independently of member-directory visibility.
   operation: defineOrganizationOperation({
@@ -49,7 +49,7 @@ export const previewPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
   }),
   authorizeResource: authorizePeople,
   async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
-    return { issues: await previewDirectorySyncIssues(input.organizationId) }
+    return previewDirectorySyncIssues(input.organizationId)
   },
 })
 

@@ -166,6 +166,30 @@ describe('directory imports', () => {
     ])
   })
 
+  it('imports an Entra account whose mail is unreadable without its sign-in name, clearing a non-text title', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse({
+        value: [
+          {
+            id: 'entra-readable',
+            accountEnabled: true,
+            mail: 'readable@example.test',
+            jobTitle: 42,
+            department: 'Ops',
+          },
+          {
+            id: 'entra-unreadable-mail',
+            accountEnabled: true,
+            mail: ['not text'],
+            userPrincipalName: 'upn@example.test',
+          },
+        ],
+      })
+    )
+    const { rows } = await readProviderProfiles(entra)
+    expect(rows).toEqual([{ email: '' }, { email: 'readable@example.test', department: 'Ops' }])
+  })
+
   it('falls back to the Okta hire date when the start date attribute is not a date', async () => {
     fetchPage.mockResolvedValueOnce(
       jsonResponse([
