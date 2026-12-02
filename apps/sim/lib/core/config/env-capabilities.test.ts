@@ -715,6 +715,12 @@ describe('sandbox kind availability', () => {
     MOTHERSHIP_E2B_TEMPLATE_ID: 'mothership-shell',
     MOTHERSHIP_E2B_DOC_TEMPLATE_ID: 'mothership-docs',
   }
+  const KUBERNETES_FULL = {
+    SANDBOX_PROVIDER: 'kubernetes',
+    SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+    SANDBOX_K8S_MOTHERSHIP_IMAGE: 'registry/mothership-shell:1',
+    SANDBOX_K8S_DOC_IMAGE: 'registry/mothership-docs:1',
+  }
   const DAYTONA_WITHOUT_PI = {
     SANDBOX_PROVIDER: 'daytona',
     DAYTONA_API_KEY: 'daytona-key',
@@ -767,6 +773,34 @@ describe('sandbox kind availability', () => {
         DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
       },
       expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'E2B on a Trigger.dev deployment, as hosted runs it',
+      values: { ...E2B_FULL, TRIGGER_DEV_ENABLED: 'true' },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with an isolating RuntimeClass and every image',
+      values: KUBERNETES_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes on a Trigger.dev deployment, whose workers cannot reach pods',
+      values: { ...KUBERNETES_FULL, TRIGGER_DEV_ENABLED: 'true' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with tolerations that are not an array of objects',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_TOLERATIONS: '{"key":"sandbox"}' },
+      expected: { function: false, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with an array of tolerations',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_TOLERATIONS: '[{"key":"sandbox","operator":"Exists"}]',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
     },
   ])('$name', ({ values, expected }) => {
     expect({

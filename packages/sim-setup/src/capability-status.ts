@@ -23,7 +23,9 @@ import {
   type ProviderInspection,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
+  selectedProviderInspection,
 } from '@sim/deployment-config/env-capabilities'
+import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'
 
 export type SetupStatusFeatureId = Exclude<SetupFeatureId, 'chat' | 'integration'>
@@ -65,12 +67,8 @@ export interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
 
 type SandboxProviderId = ProviderId<typeof SANDBOX_CAPABILITY>
 
-const SANDBOX_CAPABILITY_PROVIDER_IDS: readonly string[] = SANDBOX_CAPABILITY.providers.map(
-  (provider) => provider.id
-)
-
 function isSandboxProviderId(value: string): value is SandboxProviderId {
-  return SANDBOX_CAPABILITY_PROVIDER_IDS.includes(value)
+  return SANDBOX_PROVIDER_IDS.some((id) => id === value)
 }
 
 export interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
@@ -246,10 +244,8 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
   const requestedProvider =
     readConfiguredString(values, SANDBOX_CAPABILITY.selectorKey) ??
     SANDBOX_CAPABILITY.defaultProvider.id
-  const selectedProvider = inspection.providers.find(
-    (provider) => provider.id === inspection.providerId
-  )
-  const providerId = selectedProvider?.state === 'absent' ? 'disabled' : inspection.providerId
+  const providerId =
+    selectedProviderInspection(inspection)?.state === 'absent' ? 'disabled' : inspection.providerId
 
   if (!inspection.error) {
     return {
@@ -272,7 +268,7 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
       inspection.error,
       knownProvider
         ? inspection.error.message
-        : `Unknown SANDBOX_PROVIDER. Expected one of: ${SANDBOX_CAPABILITY_PROVIDER_IDS.join(', ')}`
+        : `Unknown SANDBOX_PROVIDER. Expected one of: ${SANDBOX_PROVIDER_IDS.join(', ')}`
     ),
   }
 }

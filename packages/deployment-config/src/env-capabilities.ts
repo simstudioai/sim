@@ -4,7 +4,6 @@
  *
  * @packageDocumentation
  */
-import { isRecordLike } from '@sim/utils/object'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -40,11 +39,9 @@ type EnvValueValidation =
     }
   | {
       kind: 'json-object'
+      /** `object-array` accepts a JSON array whose every entry is such an object. */
+      shape?: 'object' | 'object-array'
       requiredStringFields?: readonly string[]
-      message: string
-    }
-  | {
-      kind: 'json-object-array'
       message: string
     }
   | {
@@ -381,21 +378,17 @@ function isValidEnvCapabilityFieldValue(
   if (validation.kind === 'json-object') {
     try {
       const parsed: unknown = JSON.parse(serialized)
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false
-      return (validation.requiredStringFields ?? []).every(
-        (field) =>
-          field in parsed &&
-          typeof (parsed as Record<string, unknown>)[field] === 'string' &&
-          ((parsed as Record<string, unknown>)[field] as string).length > 0
-      )
-    } catch {
-      return false
-    }
-  }
-  if (validation.kind === 'json-object-array') {
-    try {
-      const parsed: unknown = JSON.parse(serialized)
-      return Array.isArray(parsed) && parsed.every((entry) => isRecordLike(entry))
+      const entries = validation.shape === 'object-array' ? parsed : [parsed]
+      if (!Array.isArray(entries)) return false
+      return entries.every((entry: unknown) => {
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return false
+        return (validation.requiredStringFields ?? []).every(
+          (field) =>
+            field in entry &&
+            typeof (entry as Record<string, unknown>)[field] === 'string' &&
+            ((entry as Record<string, unknown>)[field] as string).length > 0
+        )
+      })
     } catch {
       return false
     }
@@ -1086,6 +1079,25 @@ export const STORAGE_CAPABILITY = defineCapability({
   ],
 } as const)
 
+/**
+ * Kubernetes sandboxes run only in the Sim app: Trigger.dev workers cannot reach sandbox pods or
+ * the cluster API. The provider also refuses at runtime inside a worker; this reports the
+ * conflict before any sandbox is requested.
+ */
+function kubernetesSandboxConflicts(
+  values: EnvCapabilityValues
+): readonly EnvProviderValidationIssue[] {
+  if (!isTruthyValue(values, 'TRIGGER_DEV_ENABLED')) return []
+  return [
+    {
+      kind: 'invalid',
+      fields: ['TRIGGER_DEV_ENABLED'],
+      message:
+        'Kubernetes sandboxes run only in the Sim app, which Trigger.dev workers cannot reach them from; unset TRIGGER_DEV_ENABLED so executions run on the database-backed job queue',
+    },
+  ]
+}
+
 export const SANDBOX_CAPABILITY = defineCapability({
   strategy: 'selected',
   id: 'sandbox',
@@ -1146,6 +1158,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
         envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
           validation: {
             kind: 'pattern',
+            // The values `isTruthy` accepts, which the provider's own settings parse with.
             pattern: /^(?:true|1)$/i,
             message: 'must be true to run sandboxes without SANDBOX_K8S_RUNTIME_CLASS',
           },
@@ -1167,16 +1180,25 @@ export const SANDBOX_CAPABILITY = defineCapability({
         }),
         envField('SANDBOX_K8S_TOLERATIONS', {
           validation: {
-            kind: 'json-object-array',
+            kind: 'json-object',
+            shape: 'object-array',
             message: 'must be a JSON array of toleration objects',
           },
         }),
         envField('SANDBOX_K8S_IMAGE_PULL_SECRET'),
         envField('SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS'),
       ],
+      validate: kubernetesSandboxConflicts,
     },
   ],
 } as const)
+
+/** The inspection of the provider a selected capability resolved to, if it declares one. */
+export function selectedProviderInspection<TDeclaredId extends string>(
+  inspection: SelectedCapabilityInspection<string, TDeclaredId>
+): ProviderInspection<TDeclaredId> | undefined {
+  return inspection.providers.find((provider) => provider.id === inspection.providerId)
+}
 
 /**
  * Sandbox kinds that run on a dedicated image beyond the Function base. Each is
@@ -1185,18 +1207,6 @@ export const SANDBOX_CAPABILITY = defineCapability({
  */
 type DedicatedSandboxImageKind = 'mothership' | 'doc' | 'pi'
 
-/**
- * What each provider needs, on top of its own activation, to serve each
- * dedicated image kind. Keyed by every declared {@link SANDBOX_CAPABILITY}
- * provider, so a new provider does not type-check until it states what it
- * can run.
- *
- * E2B's Pi entry is empty on purpose: Pi cloud has always shown whenever E2B is
- * enabled, and the adapter reports a missing `E2B_PI_TEMPLATE_ID` when the
- * sandbox is created. Kubernetes's is empty because its Pi image defaults to the
- * release's published ref; Mothership and doc images are private, so they have
- * no default.
- */
 /**
  * `unknown` when `SANDBOX_PROVIDER_IDS` (which validates `SANDBOX_PROVIDER` and types the
  * adapters) and {@link SANDBOX_CAPABILITY} declare the same providers; otherwise a type with
@@ -1210,6 +1220,18 @@ type SandboxProviderListsMatch = [(typeof SANDBOX_PROVIDER_IDS)[number]] extends
     : { sandboxCapabilityProviderMissingFromSandboxProviderIds: never }
   : { sandboxProviderIdMissingFromSandboxCapability: never }
 
+/**
+ * What each provider needs, on top of its own activation, to serve each
+ * dedicated image kind. Keyed by every declared {@link SANDBOX_CAPABILITY}
+ * provider, so a new provider does not type-check until it states what it
+ * can run.
+ *
+ * E2B's Pi entry is empty on purpose: Pi cloud has always shown whenever E2B is
+ * enabled, and the adapter reports a missing `E2B_PI_TEMPLATE_ID` when the
+ * sandbox is created. Kubernetes's is empty because its Pi image defaults to the
+ * release's published ref; Mothership and doc images are private, so they have
+ * no default.
+ */
 const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
   e2b: {
     mothership: allOf(envField('E2B_API_KEY'), envField('MOTHERSHIP_E2B_TEMPLATE_ID')),
@@ -1244,12 +1266,12 @@ export function isSandboxKindAvailable(
   values: EnvCapabilityValues,
   kind: 'function' | DedicatedSandboxImageKind
 ): boolean {
-  const inspection = inspectCapability(SANDBOX_CAPABILITY, values)
-  const selected = inspection.providers.find((provider) => provider.id === inspection.providerId)
+  const selected = selectedProviderInspection(inspectCapability(SANDBOX_CAPABILITY, values))
   if (!selected) return false
   if (kind === 'function') return selected.state === 'ready'
   return (
     selected.active &&
+    (selected.id !== 'kubernetes' || kubernetesSandboxConflicts(values).length === 0) &&
     inspectRequirement(SANDBOX_IMAGE_KIND_REQUIREMENTS[selected.id][kind], values).ready
   )
 }

@@ -661,7 +661,7 @@ export const env = createEnv({
     // Kubernetes Remote Code Execution (used when SANDBOX_PROVIDER=kubernetes)
     SANDBOX_K8S_NAMESPACE:                 z.string().optional(),                  // Namespace sandbox pods run in (default sim-sandboxes)
     SANDBOX_K8S_RUNTIME_CLASS:             z.string().optional(),                  // Isolating RuntimeClass for sandbox pods (gVisor, Kata, microVM); required unless SANDBOX_K8S_ALLOW_UNISOLATED=true
-    SANDBOX_K8S_ALLOW_UNISOLATED:          z.string().optional(),                  // Run sandbox pods without an isolating RuntimeClass: untrusted code shares the node kernel
+    SANDBOX_K8S_ALLOW_UNISOLATED:          z.boolean().optional(),                 // Run sandbox pods without an isolating RuntimeClass: untrusted code shares the node kernel
     SANDBOX_K8S_AGENT_IMAGE:               z.string().optional(),                  // sim-sandbox-agent carrier image (defaults to this release's published ref)
     SANDBOX_K8S_FUNCTION_IMAGE:            z.string().optional(),                  // Function code/shell image (defaults to this release's published ref)
     SANDBOX_K8S_PI_IMAGE:                  z.string().optional(),                  // Pi image (defaults to this release's published ref)
