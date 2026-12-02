@@ -38,7 +38,12 @@ function sectionTitle(label: string, count: number) {
 }
 
 /** "6 more accounts in the CSV export", or nothing when the preview holds every one. */
-function MoreInExport({ shown, total }: { shown: number; total: number }) {
+interface MoreInExportProps {
+  shown: number
+  total: number
+}
+
+function MoreInExport({ shown, total }: MoreInExportProps) {
   const more = total - shown
   if (more <= 0) return null
   return (
