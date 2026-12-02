@@ -34,14 +34,14 @@ describe('attachWindowOpenPolicy', () => {
     vi.mocked(shell.openExternal).mockClear()
   })
 
-  function setup(isCommittedRelaunchPending: () => boolean = () => false) {
+  function setup({ allowHttpLocalhost = false } = {}) {
     const contents = makeContents()
     const openAppWindow = vi.fn()
     attachWindowOpenPolicy(contents as unknown as WebContents, {
       appOrigin: () => APP,
       openAppWindow,
-      allowHttpLocalhost: false,
-      isCommittedRelaunchPending,
+      allowHttpLocalhost,
+      isCommittedRelaunchPending: () => false,
     })
     return { contents, openAppWindow }
   }
@@ -99,6 +99,76 @@ describe('attachWindowOpenPolicy', () => {
       contents
     )
     expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  describe('window.open from inside a popup', () => {
+    /**
+     * Mirrors real popup creation: the app window allows the MCP OAuth popup,
+     * Electron fires did-create-window, and the policy re-attaches itself to the
+     * child, so a third-party page in the popup hits the child's handler. Runs
+     * with the dev/self-host loopback allowance on, the most permissive config.
+     */
+    function openPopupChild() {
+      const ctx = setup({ allowHttpLocalhost: true })
+      expect(
+        ctx.contents.handler?.({ url: 'https://mcp.example/authorize', frameName: 'mcp-oauth-s1' })
+      ).toMatchObject({ action: 'allow' })
+      const childContents = makeContents()
+      const didCreateWindow = ctx.contents.on.mock.calls.find(
+        ([event]) => event === 'did-create-window'
+      )?.[1] as (child: unknown, details: { url: string; frameName: string }) => void
+      didCreateWindow(
+        { webContents: childContents },
+        { url: 'https://mcp.example/authorize', frameName: 'mcp-oauth-s1' }
+      )
+      return { ...ctx, childContents }
+    }
+
+    it('refuses a link to another app without prompting', () => {
+      mockOpenAppLinkWithConsent.mockClear()
+      const { childContents } = openPopupChild()
+      const result = childContents.handler?.({
+        url: 'zoommtg://zoom.us/join?confno=1',
+        frameName: '',
+      })
+      expect(result).toEqual({ action: 'deny' })
+      expect(mockOpenAppLinkWithConsent).not.toHaveBeenCalled()
+      expect(shell.openExternal).not.toHaveBeenCalled()
+    })
+
+    it('keeps plain http out of the system browser but still opens https', () => {
+      const { childContents } = openPopupChild()
+      for (const url of ['http://evil.example/x', 'http://127.0.0.1:8080/x']) {
+        expect(childContents.handler?.({ url, frameName: '' })).toEqual({ action: 'deny' })
+      }
+      expect(shell.openExternal).not.toHaveBeenCalled()
+      childContents.handler?.({ url: 'https://mcp.example/help', frameName: '' })
+      expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://mcp.example/help')
+    })
+
+    it('keeps plain http out of the system browser from a blank child it opens', () => {
+      const { childContents } = openPopupChild()
+      expect(childContents.handler?.({ url: 'about:blank', frameName: '' })).toMatchObject({
+        action: 'allow',
+      })
+      const listeners = new Map<string, (event: { preventDefault(): void }, url: string) => void>()
+      const grandchild = {
+        isDestroyed: vi.fn(() => false),
+        close: vi.fn(),
+        webContents: {
+          on: vi.fn((event: string, listener: never) => listeners.set(event, listener)),
+          off: vi.fn(),
+          setWindowOpenHandler: vi.fn(),
+        },
+      }
+      const didCreateWindow = childContents.on.mock.calls.find(
+        ([event]) => event === 'did-create-window'
+      )?.[1] as (child: unknown, details: { url: string; frameName: string }) => void
+      didCreateWindow(grandchild, { url: 'about:blank', frameName: '' })
+      listeners.get('will-navigate')?.({ preventDefault: vi.fn() }, 'http://127.0.0.1:8080/x')
+      expect(shell.openExternal).not.toHaveBeenCalled()
+      expect(grandchild.close).toHaveBeenCalled()
+    })
   })
 
   describe('blank-then-assign children', () => {

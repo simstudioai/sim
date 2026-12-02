@@ -35,8 +35,10 @@ interface DesktopDonePageProps {
  *
  * Purely informational — by the time it renders, the handoff has already
  * completed in the app, and the app has focused itself. `stale` is the one
- * exception: the app had moved on (a newer sign-in or connect, a restart), so
- * this tab's handoff was not taken and the user starts again from the app.
+ * exception: the app's listener answered but was not waiting for this tab's
+ * state (an outdated or altered link, or a flow past its expiry), so nothing
+ * was taken and the user starts again from the app. A newer flow or a restart
+ * closes the old listener, so those tabs never reach this page.
  */
 export default async function DesktopDonePage({ searchParams }: DesktopDonePageProps) {
   const params = await searchParams

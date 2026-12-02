@@ -102,6 +102,12 @@ describe('classifyWindowOpen', () => {
     expect(classifyWindowOpen('file:///etc/passwd', '_blank', APP)).toBe('deny')
   })
 
+  it('refuses a link to another app opened from inside a popup', () => {
+    for (const url of ['tel:+15555550100', 'zoommtg://zoom.us/join?confno=1', 'slack://open']) {
+      expect(classifyWindowOpen(url, '_blank', APP, true)).toBe('deny')
+    }
+  })
+
   it('does not let a cross-origin http URL ride the mcp-oauth frame name in-app', () => {
     expect(classifyWindowOpen('http://mcp.example/authorize', 'mcp-oauth-srv1', APP)).toBe(
       'external'

@@ -214,12 +214,14 @@ export function classifyNavigation(rawUrl: string, ctx: NavigationContext): Main
  * Classifies a window.open request (setWindowOpenHandler). Internal requests
  * become full Sim application windows; the MCP OAuth popup and the
  * blank-then-assign pattern (Stripe portal, deployed-chat tabs) are allowed as
- * guarded children in the same partition.
+ * guarded children in the same partition. A popup's third-party page never
+ * hands the OS a link to another app, as with {@link classifyNavigation}.
  */
 export function classifyWindowOpen(
   rawUrl: string,
   frameName: string,
-  appOrigin: string
+  appOrigin: string,
+  isPopup = false
 ): WindowOpenAction {
   if (isBlankPopupUrl(rawUrl)) {
     return 'popup-blank'
@@ -229,7 +231,7 @@ export function classifyWindowOpen(
   }
   const url = parseHttpUrl(rawUrl)
   if (!url) {
-    return appLinkTarget(rawUrl) ? 'app-link' : 'deny'
+    return !isPopup && appLinkTarget(rawUrl) ? 'app-link' : 'deny'
   }
   if (url.origin === appOrigin) {
     if (frameName.startsWith(MCP_POPUP_NAME_PREFIX)) {
@@ -448,7 +450,8 @@ export function appLinkTarget(raw: unknown): { url: string; scheme: string } | n
 /**
  * Opens a URL in the system browser, a `mailto:` in the system mail client, or, with
  * `appLink`, a validated link to another app, after validation. `allowHttp` admits plain
- * http for a link the user clicked; URLs the app builds itself stay https-only. Every
+ * http for a link the user clicked in a Sim window; URLs the app builds itself, redirects,
+ * and opens from a popup stay https-only. Every
  * openExternal in the app goes through here — menu items, IPC, navigation policy, and
  * browser-tab app links.
  */
