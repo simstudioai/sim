@@ -23,6 +23,10 @@ spec:
           Rotated values inside the external store still can't be detected at
           render time — ESO's own reconciliation handles those. */}}
         checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-app.yaml") .) (include (print $.Template.BasePath "/external-secret-app.yaml") .) | sha256sum }}
+        {{- if has "COPILOT_API_KEY" (splitList "," (include "sim.app.copilotWiredKeys" .)) }}
+        {{- /* The app reads COPILOT_API_KEY from the copilot Secret only at start: roll it when that Secret changes. */}}
+        checksum/copilot-secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-copilot.yaml") .) (include (print $.Template.BasePath "/external-secret-copilot.yaml") .) | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -126,25 +130,22 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-app,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
-            {{- if .Values.copilot.enabled }}
-            {{- /*
-              Point the app at the in-cluster Mothership. Each key is skipped when app.env sets
-              it, since an inline env entry would mask the value the app Secret supplies.
-            */}}
-            {{- $wiring := dict "SIM_AGENT_API_URL" (printf "http://%s-copilot:%v" (include "sim.fullname" .) .Values.copilot.server.service.port) "MOTHERSHIP_SIM_TRANSPORT" "direct" }}
-            {{- range $key, $value := $wiring }}
-            {{- if not (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
+            {{- /* Point the app at the in-cluster Mothership (sim.app.copilotWiredKeys says which keys). */}}
+            {{- $wired := splitList "," (include "sim.app.copilotWiredKeys" .) }}
+            {{- if has "SIM_AGENT_API_URL" $wired }}
+            - name: SIM_AGENT_API_URL
+              value: "http://{{ include "sim.fullname" . }}-copilot:{{ .Values.copilot.server.service.port }}"
             {{- end }}
+            {{- if has "MOTHERSHIP_SIM_TRANSPORT" $wired }}
+            - name: MOTHERSHIP_SIM_TRANSPORT
+              value: direct
             {{- end }}
-            {{- if not (include "sim.nonEmptyEnv" (list .Values.app.env "COPILOT_API_KEY")) }}
+            {{- if has "COPILOT_API_KEY" $wired }}
             - name: COPILOT_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ include "sim.copilot.envSecretName" . }}
                   key: COPILOT_INBOUND_API_KEY
-            {{- end }}
             {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
             {{- include "sim.appEnvOverrides" . | trim | nindent 12 }}

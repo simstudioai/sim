@@ -239,6 +239,7 @@ export const env = createEnv({
     EMAIL_DOMAIN:                          z.string().min(1).optional(),           // Domain for sending emails (fallback when FROM_EMAIL_ADDRESS not set)
     AZURE_ACS_CONNECTION_STRING:           z.string().optional(),                  // Azure Communication Services connection string
     AWS_SES_REGION:                        z.string().min(1).optional(),           // AWS region for SES (credentials resolved via default SDK provider chain)
+    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock agent blocks that name none (us-east-1 when unset)
     SMTP_HOST:                             z.string().min(1).optional(),           // SMTP server hostname
     SMTP_PORT:                             z.coerce.number().int().min(1).max(65535).optional(),
     SMTP_USER:                             z.string().min(1).optional(),           // SMTP username

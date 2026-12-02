@@ -143,8 +143,6 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
   credentials: BedrockRuntimeClientConfig['credentials']
   credentialKey: string | null
   createRequestHandler: () => BedrockRuntimeClientConfig['requestHandler']
-  /** The deployment's Region, set only for its own credentials (a GovCloud role cannot sign for us-east-1). */
-  defaultRegion?: string
 } {
   const session = request.bedrockSession
   if (session) {
@@ -193,7 +191,6 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
     credentials: getAwsCredentials(),
     credentialKey: 'default-chain',
     createRequestHandler: awsRequestHandler,
-    defaultRegion: env.AWS_REGION,
   }
 }
 
@@ -208,9 +205,9 @@ export const bedrockProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
-    const { credentials, credentialKey, createRequestHandler, defaultRegion } =
+    const { credentials, credentialKey, createRequestHandler } =
       resolveBedrockClientCredentials(request)
-    const region = request.bedrockRegion || defaultRegion || 'us-east-1'
+    const region = request.bedrockRegion || env.AWS_BEDROCK_REGION || 'us-east-1'
 
     // The AWS SDK interpolates the region into the Bedrock endpoint hostname, so an
     // unvalidated value can redirect the signed request to an attacker-chosen host.

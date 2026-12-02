@@ -200,6 +200,10 @@
               "type": "string",
               "description": "AWS region for SES (e.g., 'us-east-1'). Credentials are resolved via the standard AWS provider chain (env vars, IRSA, EC2/ECS task role, SSO)."
             },
+            "AWS_BEDROCK_REGION": {
+              "type": "string",
+              "description": "Region for Agent blocks on Bedrock that name none (default 'us-east-1'; e.g. 'us-gov-west-1' in AWS GovCloud)."
+            },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",
               "description": "Azure Communication Services connection string (email provider — used when Resend/SES/SMTP are not configured)."

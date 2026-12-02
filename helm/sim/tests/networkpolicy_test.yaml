@@ -213,3 +213,41 @@ tests:
                     - "169.254.169.254/32"
                     - "169.254.170.2/32"
 
+  - it: lets the app and the in-cluster copilot reach each other
+    set:
+      <<: *defaults
+      copilot.enabled: true
+      copilot.postgresql.enabled: false
+      copilot.database.url: "postgresql://x:x@x:5432/x"
+      copilot.server.env.INTERNAL_API_SECRET: x
+      copilot.server.env.LICENSE_KEY: x
+      copilot.server.env.COPILOT_INBOUND_API_KEY: x
+      copilot.server.env.SIM_ENDPOINT: https://sim.example.com
+      copilot.server.env.REDIS_URL: redis://redis:6379
+      copilot.server.image.tag: main-test
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: sim
+                    app.kubernetes.io/instance: t
+                    app.kubernetes.io/component: copilot
+            ports:
+              - protocol: TCP
+                port: 8080
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: sim
+                    app.kubernetes.io/instance: t
+                    app.kubernetes.io/component: copilot
+            ports:
+              - protocol: TCP
+                port: 3000

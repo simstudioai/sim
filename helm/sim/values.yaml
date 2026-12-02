@@ -268,6 +268,7 @@ app:
     # profiles, ECS task roles, IRSA, etc.) instead of explicit access key/secret per workflow.
     # When enabled, the AWS Access Key ID and Secret fields are hidden in the Agent block UI.
     NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: ""           # Set to "true" to hide Bedrock credential fields
+    AWS_BEDROCK_REGION: ""                                # Region for Agent blocks on Bedrock that name none (default "us-east-1"; e.g. "us-gov-west-1")
 
     # Azure Provider Credential Mode
     # Set to "true" when AZURE_OPENAI_ENDPOINT/API_KEY (and/or AZURE_ANTHROPIC_*) are configured

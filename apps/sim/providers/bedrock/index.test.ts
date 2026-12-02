@@ -162,24 +162,17 @@ describe('bedrockProvider credential handling', () => {
     })
   })
 
-  it("sends the deployment's own credentials to its AWS_REGION when the block names none", async () => {
-    setEnv({ AWS_REGION: 'us-gov-west-1' })
+  it('calls Bedrock in AWS_BEDROCK_REGION when the block names no region', async () => {
+    setEnv({ AWS_REGION: 'eu-west-1', AWS_BEDROCK_REGION: 'us-gov-west-1' })
     try {
       await bedrockProvider.executeRequest(baseRequest)
       expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          region: 'us-gov-west-1',
-          credentials: 'deployment-credential-chain',
-        })
+        expect.objectContaining({ region: 'us-gov-west-1' })
       )
 
-      await bedrockProvider.executeRequest({
-        ...baseRequest,
-        bedrockAccessKeyId: 'AKIAINLINEKEY0000001',
-        bedrockSecretKey: 'inline-secret',
-      })
+      await bedrockProvider.executeRequest({ ...baseRequest, bedrockRegion: 'us-gov-east-1' })
       expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
-        expect.objectContaining({ region: 'us-east-1' })
+        expect.objectContaining({ region: 'us-gov-east-1' })
       )
     } finally {
       resetEnvMock()

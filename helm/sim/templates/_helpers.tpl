@@ -369,6 +369,27 @@ true
 {{- end }}
 
 {{/*
+The app env keys the chart wires to the in-cluster Mothership, comma-joined, or empty. They are
+chart-computed defaults, so they follow the envDefaults rules: none in existingSecret mode (the
+pre-created Secret is the source of truth), and a key is skipped when app.env sets it or, under
+ESO, externalSecrets.remoteRefs.app maps it, since an inline env entry would mask that value.
+*/}}
+{{- define "sim.app.copilotWiredKeys" -}}
+{{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
+{{- if and .Values.copilot.enabled (not $useExistingSecret) -}}
+{{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).app -}}
+{{- $keys := list -}}
+{{- range $key := list "SIM_AGENT_API_URL" "MOTHERSHIP_SIM_TRANSPORT" "COPILOT_API_KEY" -}}
+{{- $mapped := and $.Values.externalSecrets.enabled (index $remoteRefs $key) -}}
+{{- if not (or (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) $mapped) -}}
+{{- $keys = append $keys $key -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $keys -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 "true" when an image root pins a tag or a digest, else empty.
 */}}
 {{- define "sim.imagePinned" -}}

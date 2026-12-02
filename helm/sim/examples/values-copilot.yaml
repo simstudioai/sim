@@ -10,6 +10,7 @@
 # the image tag from the Mothership release notes, and a registry token for the private
 # docker.io/simstudioai/copilot repository. Create the pull Secret first:
 #
+#   kubectl create namespace sim --dry-run=client -o yaml | kubectl apply -f -
 #   kubectl create secret docker-registry sim-copilot-registry --namespace sim \
 #     --docker-server=docker.io --docker-username=simstudioai \
 #     --docker-password="$COPILOT_REGISTRY_TOKEN"
