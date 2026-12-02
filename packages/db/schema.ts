@@ -8964,6 +8964,7 @@ export const dataDrainDestinationEnum = pgEnum('data_drain_destination', [
   'azure_blob',
   'sentinel',
   'datadog',
+  'splunk',
   'bigquery',
   'snowflake',
   'webhook',

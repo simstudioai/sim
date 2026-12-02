@@ -4,6 +4,10 @@ import {
   sentinelConfigSchema,
   sentinelCredentialsSchema,
 } from '@/lib/data-drains/destinations/sentinel-config'
+import {
+  splunkConfigSchema,
+  splunkCredentialsSchema,
+} from '@/lib/data-drains/destinations/splunk-config'
 import { CADENCE_TYPES, DESTINATION_TYPES, SOURCE_TYPES } from '@/lib/data-drains/types'
 
 /** AWS S3 bucket: 3-63 chars, lowercase alnum + . / -, see s3.ts for full rules. */
@@ -369,6 +373,11 @@ export const dataDrainDestinationBodySchema = z.discriminatedUnion('destinationT
     destinationType: z.literal('datadog'),
     destinationConfig: datadogConfigBodySchema,
     destinationCredentials: datadogCredentialsBodySchema.optional(),
+  }),
+  z.object({
+    destinationType: z.literal('splunk'),
+    destinationConfig: splunkConfigSchema,
+    destinationCredentials: splunkCredentialsSchema.optional(),
   }),
   z.object({
     destinationType: z.literal('bigquery'),
