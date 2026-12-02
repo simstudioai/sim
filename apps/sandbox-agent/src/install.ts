@@ -1,11 +1,7 @@
 import { chmod, copyFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { generateShortId } from '@sim/utils/id'
-
-/** True when running as a `bun build --compile` binary rather than from source. */
-export function isCompiledBinary(): boolean {
-  return Bun.main.startsWith('/$bunfs/')
-}
+import { isCompiledBinary } from '@/self'
 
 /**
  * Copies this binary to `destination` (staged beside it, then renamed) with mode 0755. The agent

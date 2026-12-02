@@ -8,11 +8,7 @@ import {
   sandboxAgentCliVerificationSchema,
 } from '@sim/sandbox-agent-protocol'
 import type { ProcessIdentity } from '@/accounts'
-import { isCompiledBinary } from '@/install'
-
-/** Environment variable that starts the agent binary in verifier mode instead of serving. */
-export const VERIFY_CLI_MODE_ENV = 'SIM_SANDBOX_AGENT_MODE'
-export const VERIFY_CLI_MODE = 'verify-cli'
+import { AGENT_MODE_ENV, AGENT_MODES, isCompiledBinary } from '@/self'
 
 /** Exit status for a mismatched, missing, or non-regular artifact (the same as the app's check). */
 const STALE_EXIT_CODE = 10
@@ -84,7 +80,7 @@ export function verifyCliAsUser(
     try {
       child = spawn(process.execPath, [...selfInvocation()], {
         cwd: '/',
-        env: { ...baseEnvironment, HOME: identity.home, [VERIFY_CLI_MODE_ENV]: VERIFY_CLI_MODE },
+        env: { ...baseEnvironment, HOME: identity.home, [AGENT_MODE_ENV]: AGENT_MODES.verifyCli },
         stdio: ['pipe', 'ignore', 'ignore'],
         ...(identity.uid !== undefined ? { uid: identity.uid, gid: identity.gid } : {}),
       })

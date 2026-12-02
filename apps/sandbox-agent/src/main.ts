@@ -2,11 +2,13 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { resolveAccounts } from '@/accounts'
 import { readAgentConfig } from '@/config'
+import { FileWorker, runFileWorker } from '@/file-worker'
 import { installSelf } from '@/install'
 import { Lifetime } from '@/lifetime'
 import { ProcessTable } from '@/processes'
+import { AGENT_MODE_ENV, AGENT_MODES } from '@/self'
 import { SANDBOX_AGENT_VERSION, startAgentServer } from '@/server'
-import { runCliVerifier, VERIFY_CLI_MODE, VERIFY_CLI_MODE_ENV } from '@/verify-cli'
+import { runCliVerifier } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgent')
 
@@ -28,7 +30,7 @@ async function serve(): Promise<void> {
     tokenSha256: config.tokenSha256,
     host: config.host,
     port: config.port,
-    accounts,
+    userFiles: new FileWorker(accounts.identityFor('user'), config.baseEnvironment),
     processes,
     lifetime,
   })
@@ -58,12 +60,15 @@ async function install(): Promise<void> {
   logger.info('Installed sandbox agent', { destination })
 }
 
+const helperMode = process.env[AGENT_MODE_ENV]
 const mode =
-  process.env[VERIFY_CLI_MODE_ENV] === VERIFY_CLI_MODE
+  helperMode === AGENT_MODES.verifyCli
     ? verify
-    : process.argv[2] === 'install'
-      ? install
-      : serve
+    : helperMode === AGENT_MODES.fileWorker
+      ? runFileWorker
+      : process.argv[2] === 'install'
+        ? install
+        : serve
 mode().catch((error: unknown) => {
   logger.error('Sandbox agent failed', { error: getErrorMessage(error) })
   process.exit(1)

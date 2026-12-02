@@ -56,6 +56,7 @@ describe('file reads', () => {
     const writer = await agent.startProcess({
       processKey: writerKey,
       shell: `while true; do head -c 1048576 /dev/zero >> ${target}; done`,
+      user: 'root',
       timeoutMs: 20_000,
     })
     try {
@@ -150,4 +151,39 @@ describe('directory listing', () => {
     const { entries } = (await response.json()) as { entries: Array<{ path: string }> }
     expect(entries.map((entry) => path.relative(listed, entry.path))).toEqual(['a'])
   })
+})
+
+describe('file identity', () => {
+  const uid = process.getuid?.()
+  const isRoot = uid === 0
+
+  it('runs a user=root write in the daemon itself', async () => {
+    const target = path.join(agent.root, `as-root-${generateId()}`)
+    const response = await agent.request(
+      fileRoute(SANDBOX_AGENT_ROUTES.files, { path: target, user: 'root' }),
+      { method: 'PUT', body: 'root write' }
+    )
+    expect(response.status).toBe(204)
+    expect(readFileSync(target, 'utf8')).toBe('root write')
+  })
+
+  it.skipIf(!isRoot)(
+    `refuses a user write steered through a symlinked parent into a root-owned directory${isRoot ? '' : ` [skipped: needs root to run the file worker as uid 1000; this run is uid ${uid}]`}`,
+    async () => {
+      const protectedDir = path.join(agent.root, `protected-${generateId()}`)
+      mkdirSync(protectedDir, { mode: 0o755 })
+      writeFileSync(path.join(protectedDir, 'passwd'), 'original')
+      const link = path.join(agent.root, `inputs-${generateId()}`)
+      symlinkSync(protectedDir, link)
+
+      const response = await agent.request(
+        fileRoute(SANDBOX_AGENT_ROUTES.files, { path: path.join(link, 'passwd') }),
+        { method: 'PUT', body: 'replaced' }
+      )
+      expect(response.status).toBe(403)
+      expect(await response.json()).toMatchObject({ error: { code: 'permission_denied' } })
+      expect(readFileSync(path.join(protectedDir, 'passwd'), 'utf8')).toBe('original')
+      expect(statSync(path.join(protectedDir, 'passwd')).uid).toBe(0)
+    }
+  )
 })

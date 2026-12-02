@@ -166,10 +166,19 @@ export const fileStatResponseSchema = z.object({
 
 export type FileStatResponse = z.infer<typeof fileStatResponseSchema>
 
+/**
+ * Identity a file operation runs as, on every file route. `user` (the default, matching E2B's
+ * files API) runs it in the agent's file worker as the sandbox user, so the kernel's permission
+ * checks apply to every path component; `root` runs it in the daemon. New files and parents are
+ * owned by that identity.
+ */
+const fileUserSchema = z.enum(['root', 'user']).default('user')
+
 /** `depth` counts path segments below the listed directory: `a/b/leaf.txt` is depth 3. */
 export const listFilesQuerySchema = z.object({
   path: sandboxAgentPathSchema,
   depth: z.coerce.number().int().min(1).max(SANDBOX_AGENT_MAX_LIST_DEPTH).default(1),
+  user: fileUserSchema,
 })
 
 /**
@@ -192,15 +201,11 @@ export type ListFilesResponse = z.infer<typeof listFilesResponseSchema>
 export const readFileQuerySchema = z.object({
   path: sandboxAgentPathSchema,
   maxBytes: z.coerce.number().int().nonnegative().optional(),
+  user: fileUserSchema,
 })
 
-/** `PUT /v1/files`. New files and parents belong to the sandbox user unless `owner=root`. */
-export const writeFileQuerySchema = z.object({
-  path: sandboxAgentPathSchema,
-  owner: z.enum(['root', 'user']).default('user'),
-})
-
-export const pathQuerySchema = z.object({ path: sandboxAgentPathSchema })
+/** `PUT /v1/files`, `DELETE /v1/files`, and `GET /v1/files/stat`. */
+export const pathQuerySchema = z.object({ path: sandboxAgentPathSchema, user: fileUserSchema })
 
 export const healthzResponseSchema = z.object({
   ok: z.literal(true),

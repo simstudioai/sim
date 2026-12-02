@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
   NdjsonDecoder,
   processEventSchema,
+  SANDBOX_AGENT_ROUTES,
   sandboxAgentProcessEventsPath,
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
@@ -214,7 +215,11 @@ describe('CLI verification at launch', () => {
     const directory = path.join(agent.root, `release-${generateId()}`)
     await readEvents(await agent.startProcess({ argv: ['mkdir', directory] }))
     const cli = path.join(directory, 'sim-1.2.3')
-    writeFileSync(cli, '#!/bin/sh\necho cli\n', { mode: 0o600 })
+    const upload = await agent.request(
+      `${SANDBOX_AGENT_ROUTES.files}?${new URLSearchParams({ path: cli }).toString()}`,
+      { method: 'PUT', body: '#!/bin/sh\necho cli\n' }
+    )
+    expect(upload.status).toBe(204)
     const events = await readEvents(
       await agent.startProcess({
         shell: 'echo ran',

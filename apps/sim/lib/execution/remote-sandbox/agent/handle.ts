@@ -546,7 +546,9 @@ class AgentSandboxHandle implements SandboxHandle {
  * A {@link SandboxHandle} over `sim-sandbox-agent`'s protocol, independent of the control plane
  * that created the sandbox. `runCode` runs exactly as the E2B adapter's does (the same files,
  * preload, and failure parsing, via {@link runCodeAsProcess}); commands and file operations go to
- * the agent over HTTP. File streaming is always available, as workbench uploads require.
+ * the agent over HTTP. File streaming is always available, as workbench uploads require. Every
+ * file operation uses the agent's default `user` identity, as E2B's files API acts as the sandbox
+ * user: the agent runs it in its unprivileged file worker, so the kernel's permission checks apply.
  */
 export function createAgentSandboxHandle(
   connection: AgentSandboxConnection

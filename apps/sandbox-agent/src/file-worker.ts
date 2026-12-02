@@ -1,0 +1,322 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { createLogger } from '@sim/logger'
+import {
+  type FileStatResponse,
+  fileStatResponseSchema,
+  type ListFilesResponse,
+  listFilesResponseSchema,
+  sandboxAgentErrorBodySchema,
+} from '@sim/sandbox-agent-protocol'
+import { getErrorMessage } from '@sim/utils/errors'
+import { z } from 'zod'
+import type { ProcessIdentity } from '@/accounts'
+import {
+  FileOperationError,
+  listDirectory,
+  openFileForRead,
+  removePath,
+  statFile,
+  writeFileAtomically,
+} from '@/files'
+import {
+  CreditGate,
+  decodeCredit,
+  decodeJson,
+  encodeCreditFrame,
+  encodeFrame,
+  encodeJsonFrame,
+  FRAME_KIND,
+  type Frame,
+  FrameDecoder,
+  InboundStream,
+  pumpData,
+} from '@/ipc'
+import { AGENT_MODE_ENV, AGENT_MODES, selfCommand } from '@/self'
+
+const logger = createLogger('SandboxAgentFileWorker')
+
+const fileCallSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('stat'), path: z.string() }),
+  z.object({ op: z.literal('list'), path: z.string(), depth: z.number().int().positive() }),
+  z.object({ op: z.literal('remove'), path: z.string() }),
+  z.object({ op: z.literal('read'), path: z.string(), maxBytes: z.number().int().optional() }),
+  z.object({ op: z.literal('write'), path: z.string() }),
+])
+
+type FileCall = z.infer<typeof fileCallSchema>
+
+const readResultSchema = z.object({ size: z.number().int().nonnegative() })
+
+function errorPayload(error: unknown) {
+  if (error instanceof FileOperationError) {
+    return {
+      error: {
+        code: error.code,
+        message: error.message,
+        ...(error.observedBytes !== undefined ? { observedBytes: error.observedBytes } : {}),
+      },
+    }
+  }
+  return { error: { code: 'internal', message: getErrorMessage(error) } }
+}
+
+/**
+ * The worker side: serves file operations over stdin/stdout until stdin closes. It runs as the
+ * sandbox user, so the kernel checks every path component (a symlinked parent pointing at `/etc`
+ * is just a directory the user cannot write). It never logs: stdout carries frames.
+ */
+export async function runFileWorker(): Promise<void> {
+  const decoder = new FrameDecoder()
+  const send = (frame: Uint8Array) => process.stdout.write(frame)
+  const uploads = new Map<number, InboundStream>()
+  const downloads = new Map<number, CreditGate>()
+
+  const settle = (id: number, value: unknown): void => {
+    send(encodeJsonFrame(FRAME_KIND.result, id, value))
+  }
+  const fail = (id: number, error: unknown): void => {
+    send(encodeJsonFrame(FRAME_KIND.error, id, errorPayload(error)))
+  }
+
+  const handle = async (id: number, call: FileCall): Promise<void> => {
+    switch (call.op) {
+      case 'stat':
+        return settle(id, await statFile(call.path))
+      case 'list':
+        return settle(id, await listDirectory(call.path, call.depth))
+      case 'remove':
+        await removePath(call.path)
+        return settle(id, {})
+      case 'read': {
+        const { size, body } = await openFileForRead(call.path, call.maxBytes)
+        const gate = new CreditGate()
+        downloads.set(id, gate)
+        settle(id, { size })
+        try {
+          await pumpData(body, gate, send, id)
+        } finally {
+          downloads.delete(id)
+        }
+        return
+      }
+      case 'write': {
+        const inbound = new InboundStream(
+          (bytes) => send(encodeCreditFrame(id, bytes)),
+          () => {}
+        )
+        uploads.set(id, inbound)
+        try {
+          await writeFileAtomically(call.path, inbound.stream)
+        } finally {
+          uploads.delete(id)
+        }
+        return settle(id, {})
+      }
+    }
+  }
+
+  const dispatch = (frame: Frame) => {
+    switch (frame.kind) {
+      case FRAME_KIND.call: {
+        const parsed = fileCallSchema.safeParse(decodeJson(frame.payload))
+        if (!parsed.success) return fail(frame.id, new Error('Malformed file call'))
+        void handle(frame.id, parsed.data).catch((error: unknown) => fail(frame.id, error))
+        return
+      }
+      case FRAME_KIND.data:
+        if (!uploads.get(frame.id)?.push(frame.payload)) {
+          uploads.get(frame.id)?.fail(new Error('Upload overran its credit'))
+        }
+        return
+      case FRAME_KIND.end:
+        uploads.get(frame.id)?.end()
+        return
+      case FRAME_KIND.credit:
+        downloads.get(frame.id)?.grant(decodeCredit(frame.payload))
+        return
+      case FRAME_KIND.cancel:
+        uploads.get(frame.id)?.fail(new Error('Upload cancelled'))
+        downloads.get(frame.id)?.close()
+        return
+    }
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    process.stdin.on('data', (chunk: Buffer) => {
+      try {
+        for (const frame of decoder.push(chunk)) dispatch(frame)
+      } catch (error) {
+        reject(error)
+      }
+    })
+    process.stdin.on('end', resolve)
+  })
+}
+
+interface PendingCall {
+  resolve: (value: unknown) => void
+  reject: (error: Error) => void
+  /** Present on a read once the worker has answered; fed by its `data` frames. */
+  download?: InboundStream
+  /** Present on a write; gates the upload's `data` frames. */
+  upload?: CreditGate
+}
+
+/**
+ * The daemon side: one long-lived worker process running as `identity`, restarted on demand if
+ * it dies. Every reply is validated, since the worker's uid is one sandbox code can also hold.
+ */
+export class FileWorker {
+  private child?: ChildProcess
+  private decoder = new FrameDecoder()
+  private nextId = 1
+  private readonly pending = new Map<number, PendingCall>()
+
+  constructor(
+    private readonly identity: ProcessIdentity,
+    private readonly baseEnvironment: Record<string, string>
+  ) {}
+
+  async stat(path: string): Promise<FileStatResponse> {
+    return fileStatResponseSchema.parse(await this.call({ op: 'stat', path }))
+  }
+
+  async list(path: string, depth: number): Promise<ListFilesResponse> {
+    return listFilesResponseSchema.parse(await this.call({ op: 'list', path, depth }))
+  }
+
+  async remove(path: string): Promise<void> {
+    await this.call({ op: 'remove', path })
+  }
+
+  async read(
+    path: string,
+    maxBytes: number | undefined
+  ): Promise<{ size: number; body: ReadableStream<Uint8Array> }> {
+    const id = this.nextId++
+    const download = new InboundStream(
+      (bytes) => this.send(encodeCreditFrame(id, bytes)),
+      () => {
+        this.pending.delete(id)
+        this.send(encodeFrame(FRAME_KIND.cancel, id))
+      }
+    )
+    const result = readResultSchema.parse(
+      await this.call({ op: 'read', path, ...(maxBytes !== undefined ? { maxBytes } : {}) }, id, {
+        download,
+      })
+    )
+    return { size: result.size, body: download.stream }
+  }
+
+  async write(path: string, body: ReadableStream<Uint8Array> | null): Promise<void> {
+    const id = this.nextId++
+    const upload = new CreditGate()
+    const settled = this.call({ op: 'write', path }, id, { upload })
+    const source = body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() })
+    const pumped = pumpData(source, upload, (frame) => this.send(frame), id).catch(
+      (error: unknown) => {
+        this.send(encodeFrame(FRAME_KIND.cancel, id))
+        throw error
+      }
+    )
+    const [, sent] = await Promise.all([settled, pumped])
+    if (!sent) throw new FileOperationError('internal', 'Upload was refused mid-stream')
+  }
+
+  private call(
+    call: FileCall,
+    id = this.nextId++,
+    streams: Pick<PendingCall, 'download' | 'upload'> = {}
+  ): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject, ...streams })
+      this.send(encodeJsonFrame(FRAME_KIND.call, id, call))
+    })
+  }
+
+  private send(frame: Uint8Array): void {
+    this.ensureStarted().stdin?.write(frame)
+  }
+
+  private ensureStarted(): ChildProcess {
+    if (this.child) return this.child
+    const { file, args } = selfCommand()
+    const child = spawn(file, args, {
+      cwd: this.identity.home,
+      env: {
+        ...this.baseEnvironment,
+        HOME: this.identity.home,
+        [AGENT_MODE_ENV]: AGENT_MODES.fileWorker,
+      },
+      stdio: ['pipe', 'pipe', 'inherit'],
+      ...(this.identity.uid !== undefined
+        ? { uid: this.identity.uid, gid: this.identity.gid }
+        : {}),
+    })
+    this.child = child
+    this.decoder = new FrameDecoder()
+    child.stdin?.on('error', () => {})
+    child.stdout?.on('data', (chunk: Buffer) => {
+      try {
+        for (const frame of this.decoder.push(chunk)) this.receive(frame)
+      } catch (error) {
+        logger.error('File worker sent a malformed frame; restarting it', {
+          error: getErrorMessage(error),
+        })
+        child.kill('SIGKILL')
+      }
+    })
+    child.on('exit', () => {
+      if (this.child === child) this.child = undefined
+      const failure = new FileOperationError('internal', 'The file worker exited')
+      for (const pending of this.pending.values()) {
+        pending.reject(failure)
+        pending.download?.fail(failure)
+        pending.upload?.close()
+      }
+      this.pending.clear()
+    })
+    return child
+  }
+
+  private receive(frame: Frame): void {
+    const pending = this.pending.get(frame.id)
+    if (!pending) return
+    switch (frame.kind) {
+      case FRAME_KIND.result:
+        if (!pending.download) this.pending.delete(frame.id)
+        pending.resolve(decodeJson(frame.payload))
+        return
+      case FRAME_KIND.error: {
+        this.pending.delete(frame.id)
+        const parsed = sandboxAgentErrorBodySchema.safeParse(decodeJson(frame.payload))
+        const failure = parsed.success
+          ? new FileOperationError(
+              parsed.data.error.code,
+              parsed.data.error.message,
+              parsed.data.error.observedBytes
+            )
+          : new FileOperationError('internal', 'The file worker failed')
+        pending.reject(failure)
+        pending.download?.fail(failure)
+        pending.upload?.close()
+        return
+      }
+      case FRAME_KIND.data:
+        if (!pending.download?.push(frame.payload)) {
+          throw new Error('File worker overran its credit')
+        }
+        return
+      case FRAME_KIND.end:
+        this.pending.delete(frame.id)
+        pending.download?.end()
+        return
+      case FRAME_KIND.credit:
+        pending.upload?.grant(decodeCredit(frame.payload))
+        return
+      default:
+        throw new Error('Unexpected frame from the file worker')
+    }
+  }
+}

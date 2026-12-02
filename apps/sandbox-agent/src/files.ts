@@ -8,7 +8,6 @@ import {
   type SandboxAgentErrorCode,
 } from '@sim/sandbox-agent-protocol'
 import { generateShortId } from '@sim/utils/id'
-import type { ProcessIdentity } from '@/accounts'
 
 const READ_CHUNK_BYTES = 64 * 1024
 
@@ -128,39 +127,18 @@ function sizedFileStream(handle: FileHandle, size: number): ReadableStream<Uint8
   })
 }
 
-/** Creates `directory` and any missing parents, handing each new one to `owner`. */
-async function makeParents(directory: string, owner: ProcessIdentity): Promise<void> {
-  const first = await mkdir(directory, { recursive: true }).catch((error: unknown) =>
-    translate(error, directory)
-  )
-  if (first === undefined || owner.uid === undefined || owner.gid === undefined) return
-  const created: string[] = []
-  for (let current = directory; ; current = path.dirname(current)) {
-    created.push(current)
-    if (current === first || current === path.dirname(current)) break
-  }
-  for (const entry of created.reverse()) {
-    const handle = await open(entry, constants.O_RDONLY | constants.O_DIRECTORY)
-    try {
-      await handle.chown(owner.uid, owner.gid)
-    } finally {
-      await handle.close()
-    }
-  }
-}
-
 /**
  * Streams `body` into a sibling temp file and renames it over `target`, so a reader never sees
  * a partial file and a failed upload leaves the previous content. Missing parents are created.
- * The file is mode 0644 and, when the agent switches identities, owned by `owner`.
+ * The file is mode 0644, owned by whoever runs this: the file worker (the sandbox user) or, for
+ * an explicit `user=root` request, the daemon.
  */
 export async function writeFileAtomically(
   target: string,
-  body: ReadableStream<Uint8Array> | null,
-  owner: ProcessIdentity
+  body: ReadableStream<Uint8Array> | null
 ): Promise<void> {
   const directory = path.dirname(target)
-  await makeParents(directory, owner)
+  await mkdir(directory, { recursive: true }).catch((error: unknown) => translate(error, directory))
   const staged = path.join(directory, `.${path.basename(target)}.sim-upload-${generateShortId(12)}`)
   const handle = await open(staged, 'wx', 0o644).catch((error: unknown) => translate(error, target))
   let committed = false
@@ -169,9 +147,6 @@ export async function writeFileAtomically(
       for await (const chunk of body) await handle.write(chunk)
     }
     await handle.chmod(0o644)
-    if (owner.uid !== undefined && owner.gid !== undefined) {
-      await handle.chown(owner.uid, owner.gid)
-    }
     await handle.close()
     await rename(staged, target).catch((error: unknown) => translate(error, target))
     committed = true
