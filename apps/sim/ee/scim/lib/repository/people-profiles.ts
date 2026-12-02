@@ -24,6 +24,14 @@ function extraAttribute(name: string, max: number) {
       where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`
 }
 
+/** Whether `extra` holds the attribute only as a value that isn't text, which a read leaves empty. */
+function extraAttributeUnreadable(name: string) {
+  return sql<boolean>`(exists(select 1 from jsonb_each(${scimUser.attributes}->'extra') entry
+      where lower(entry.key)=${name} and jsonb_typeof(entry.value) not in ('string','null'))
+    and not exists(select 1 from jsonb_each(${scimUser.attributes}->'extra') entry
+      where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string'))`
+}
+
 function projectedPeople(
   tx: DbTransaction,
   organizationId: string,
@@ -55,6 +63,7 @@ function projectedPeople(
         string | null
       >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
       login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
+      titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -118,7 +127,7 @@ export async function readProvisionedProfiles(
  * SCIM records a time zone as free text, so it is staged only when Postgres knows it, in the
  * catalog's own spelling whatever its case; person reads then take stored zones as they are. An
  * account without a valid email is staged with its issue for publication to settle, as a provider
- * read stages it.
+ * read stages it, and a title sent as something other than text is staged as a cleared field.
  */
 export async function stageScimDirectory(
   tx: DbTransaction,
@@ -149,7 +158,7 @@ export async function stageScimDirectory(
     )
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
   const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
-    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login) AS (${source}),
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable) AS (${source}),
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
     checked AS (
       SELECT source.*,
@@ -162,8 +171,8 @@ export async function stageScimDirectory(
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
              nullif(btrim(login),''),
-             CASE WHEN NOT usable THEN 'invalid_email' END,
-             NULL,
+             CASE WHEN NOT usable THEN 'invalid_email' WHEN title_unreadable THEN 'field_cleared' END,
+             CASE WHEN usable AND title_unreadable THEN 'title' END,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
              nullif(department,''),nullif(location,''),
              zones.zone_name,nullif(manager_external_id,''),true

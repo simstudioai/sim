@@ -18,6 +18,7 @@ type AccountDetails = {
   email: string | null
   login: string | null
   name: string
+  title: string | null
 }
 
 /**
@@ -94,9 +95,7 @@ export async function publishStagedSnapshot(
 
   // Shared emails: the one account whose login is the email keeps it and the others drop out;
   // with no such account, or several, every account in the group waits for review.
-  const shared = await tx.execute<
-    AccountDetails & { title: string | null; resolution: 'auto' | 'needs_review' }
-  >(sql`
+  const shared = await tx.execute<AccountDetails & { resolution: 'auto' | 'needs_review' }>(sql`
     WITH readable AS (
       SELECT external_id, email, coalesce(lower(login) = email, false) AS login_matches FROM ${stage}
       WHERE ${inRun} AND email IS NOT NULL AND issue IS DISTINCT FROM 'invalid_email'
@@ -123,9 +122,10 @@ export async function publishStagedSnapshot(
   `)
 
   // An unpublishable account already in the chart keeps its last published version, unless a
-  // freshly read account now has its email, so chart emails stay unique.
+  // freshly read account now has its email, so chart emails stay unique. Entries an earlier release
+  // published with one email keep only the longest-standing of them.
   const unreadable = await tx.execute<AccountDetails>(sql`
-    SELECT external_id AS "externalId", email, login, name FROM ${stage}
+    SELECT external_id AS "externalId", email, login, name, title FROM ${stage}
     WHERE ${inRun} AND issue = 'invalid_email'
   `)
   const kept = await tx.execute<{ externalId: string }>(sql`
@@ -141,6 +141,13 @@ export async function publishStagedSnapshot(
         WHERE fresh.organization_id = s.organization_id AND fresh.run_id = s.run_id
           AND fresh.email = e.email AND (fresh.issue IS NULL OR fresh.issue = 'field_cleared')
       )
+      AND NOT EXISTS (
+        SELECT 1 FROM ${stage} other JOIN ${entry} oe
+          ON oe.organization_id = other.organization_id AND oe.external_id = other.external_id
+        WHERE other.organization_id = s.organization_id AND other.run_id = s.run_id
+          AND other.issue IN ('invalid_email', 'duplicate_email') AND oe.email = e.email
+          AND (oe.created_at, oe.id) < (e.created_at, e.id)
+      )
     RETURNING s.external_id AS "externalId"
   `)
   const keptIds = new Set(kept.map((row) => row.externalId))
@@ -155,7 +162,6 @@ export async function publishStagedSnapshot(
     issues.push({
       ...row,
       kind: 'invalid_email',
-      title: null,
       field: null,
       resolution: null,
       keptPrevious: keptIds.has(row.externalId),
@@ -201,13 +207,12 @@ export async function publishStagedSnapshot(
       UPDATE ${stage} s SET manager_external_id = NULL
       FROM jsonb_array_elements_text(${JSON.stringify(looped)}::text::jsonb) AS l(id)
       WHERE s.organization_id = ${run.organizationId} AND s.run_id = ${run.runId} AND s.external_id = l.id
-      RETURNING s.external_id AS "externalId", s.email, s.login, s.name
+      RETURNING s.external_id AS "externalId", s.email, s.login, s.name, s.title
     `)
     for (const row of cleared)
       issues.push({
         ...row,
         kind: 'manager_cleared',
-        title: null,
         field: null,
         resolution: null,
         keptPrevious: false,
@@ -238,14 +243,13 @@ export async function publishStagedSnapshot(
     )
 
   const changed = await tx.execute<AccountDetails & { field: string }>(sql`
-    SELECT external_id AS "externalId", email, login, name, issue_field AS field FROM ${stage}
+    SELECT external_id AS "externalId", email, login, name, title, issue_field AS field FROM ${stage}
     WHERE ${inRun} AND issue = 'field_cleared'
   `)
   for (const row of changed)
     issues.push({
       ...row,
       kind: 'field_cleared',
-      title: null,
       resolution: null,
       keptPrevious: restoredIds.has(row.externalId),
     })

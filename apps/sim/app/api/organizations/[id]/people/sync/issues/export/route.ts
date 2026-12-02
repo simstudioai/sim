@@ -12,6 +12,7 @@ export const GET = defineInternalBinaryRoute({
   operation: exportPeopleSyncIssues.operation,
   useCase: exportPeopleSyncIssues,
   auth: internalSessionAuth,
+  headSafe: false,
   errorPolicy: internalOrchestrationErrorPolicy,
   rateLimit: internalRateLimits.user({ bucketName: 'people-sync-issues-export' }),
   mapInput: ({ params }) => ({ organizationId: params.id }),

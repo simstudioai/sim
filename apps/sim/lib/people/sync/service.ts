@@ -200,26 +200,32 @@ const EXPORT_MAX_ISSUES = 100_000
 
 /** Every issue in list order, up to a bound, with the source that holds them. */
 export async function readDirectorySyncIssues(organizationId: string) {
-  const [config] = await db
-    .select({ source: sync.source, sourceTarget: sync.sourceTarget })
-    .from(sync)
-    .where(eq(sync.organizationId, organizationId))
-  const issues: Array<PeopleSyncIssue & { category: PeopleSyncIssueCategory }> = []
-  let cursorKeys: CursorKey[] | undefined
-  do {
-    const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
-    const rows = await db.execute<IssueRow>(sql`
-      WITH i AS (${issueRows(organizationId)})
-      SELECT ${issueColumns(organizationId)}
-      FROM i ${after ? sql`WHERE ${after}` : sql``}
-      ORDER BY ${issueOrder} LIMIT ${EXPORT_PAGE_SIZE + 1}
-    `)
-    const page = keysetPage(ISSUE_KEYS, [...rows], EXPORT_PAGE_SIZE)
-    for (const row of page.data)
-      issues.push({ category: PEOPLE_SYNC_ISSUE_CATEGORIES[row.section], ...toIssue(row) })
-    cursorKeys = page.nextCursorKeys ?? undefined
-  } while (cursorKeys && issues.length < EXPORT_MAX_ISSUES)
-  return { source: config ?? null, issues, truncated: cursorKeys !== undefined }
+  // One snapshot for every page, so a publish between pages can't skip or repeat an account.
+  return db.transaction(
+    async (tx) => {
+      const [config] = await tx
+        .select({ source: sync.source, sourceTarget: sync.sourceTarget })
+        .from(sync)
+        .where(eq(sync.organizationId, organizationId))
+      const issues: Array<PeopleSyncIssue & { category: PeopleSyncIssueCategory }> = []
+      let cursorKeys: CursorKey[] | undefined
+      do {
+        const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
+        const rows = await tx.execute<IssueRow>(sql`
+          WITH i AS (${issueRows(organizationId)})
+          SELECT ${issueColumns(organizationId)}
+          FROM i ${after ? sql`WHERE ${after}` : sql``}
+          ORDER BY ${issueOrder} LIMIT ${EXPORT_PAGE_SIZE + 1}
+        `)
+        const page = keysetPage(ISSUE_KEYS, [...rows], EXPORT_PAGE_SIZE)
+        for (const row of page.data)
+          issues.push({ category: PEOPLE_SYNC_ISSUE_CATEGORIES[row.section], ...toIssue(row) })
+        cursorKeys = page.nextCursorKeys ?? undefined
+      } while (cursorKeys && issues.length < EXPORT_MAX_ISSUES)
+      return { source: config ?? null, issues, truncated: cursorKeys !== undefined }
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  )
 }
 
 async function storedConfig(organizationId: string, config: PeopleSyncConfig) {

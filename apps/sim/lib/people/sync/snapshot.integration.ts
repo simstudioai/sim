@@ -473,6 +473,24 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     }),
   ])
 
+  // A title SCIM stores as something other than text keeps the last published title, with a warning.
+  await db
+    .update(scimUser)
+    .set({ attributes: sql`jsonb_set(${scimUser.attributes}, '{extra,Title}', '42')` })
+    .where(eq(scimUser.id, worker.id))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })
+  expect((await publishedDirectory()).find((entry) => entry.id === report.id)?.title).toBe(
+    'Engineer'
+  )
+  expect((await readDirectorySyncIssues(organizationId)).issues).toContainEqual(
+    expect.objectContaining({
+      kind: 'field_cleared',
+      externalId: worker.id,
+      fields: ['title'],
+      keptPrevious: true,
+    })
+  )
+
   const locked = createDeferred<void>()
   const release = createDeferred<void>()
   const publisher = db.transaction(async (tx) => {

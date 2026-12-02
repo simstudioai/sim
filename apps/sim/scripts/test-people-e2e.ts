@@ -232,7 +232,7 @@ async function run() {
       }
       await api(owner, '/sync', { method: 'PUT', body: credentials, expected: 400 })
       assert.equal((await api(owner, '/sync', {})).sync, null)
-      assert.deepEqual(await api(owner, '/sync/issues', {}), { issues: [], nextCursor: null })
+      assert.deepEqual(await api(owner, '/sync/issues', {}), { issues: [] })
     }
   )
 

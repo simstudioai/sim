@@ -67,7 +67,9 @@ export function describeIssue(
   }
 }
 
-const OKTA_HOST = /^([a-z0-9-]+)\.(okta\.com|oktapreview\.com|okta-emea\.com)$/
+/** Every Okta-hosted suffix `validateOktaDomain` accepts; each serves its admin console at `<org>-admin`. */
+const OKTA_HOST =
+  /^([a-z0-9-]+)\.(okta\.com|okta-gov\.com|okta-emea\.com|oktapreview\.com|trexcloud\.com)$/
 
 /**
  * The account's page in the source's admin console, or null when the source has none Sim can

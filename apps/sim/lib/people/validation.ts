@@ -10,8 +10,8 @@ export const PROFILE_TEXT_MAX_LENGTH = 200
 export const DIRECTORY_TEXT_MAX_LENGTH = 2048
 
 /**
- * Directory display text cut to {@link DIRECTORY_TEXT_MAX_LENGTH} characters, counted as Postgres
- * `left` counts them so a provider read and a SCIM read shorten the same value alike.
+ * Directory display text cut to {@link DIRECTORY_TEXT_MAX_LENGTH} characters, counted in code points
+ * as Postgres `left` counts them for SCIM.
  */
 export function truncateDirectoryText(value: string): string {
   const trimmed = value.trim()

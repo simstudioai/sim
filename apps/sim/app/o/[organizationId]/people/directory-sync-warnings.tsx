@@ -9,13 +9,11 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   InfoCard,
-  toast,
 } from '@sim/emcn'
 import { SquareArrowUpRight } from '@sim/emcn/icons'
 import { SIM_DOCS_URL } from '@sim/utils/site'
 import type { PeopleSyncIssue, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { adminConsoleUrl, DIRECTORY_SOURCE_TEXT, emailProblem } from '@/lib/people/sync/issue-text'
-import { saveBlob } from '@/lib/uploads/client/download'
 import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
@@ -134,15 +132,6 @@ export function DirectorySyncWarnings({
   const exportOnly = exportOnlyText(counts)
   const title = 'Sync warnings'
 
-  const exportWarnings = () =>
-    exportIssues.mutate(undefined, {
-      onSuccess: ({ blob, truncated }) => {
-        if (truncated) toast.info('The export holds the first 100,000 warnings.')
-        saveBlob(blob, `directory-sync-warnings-${new Date().toISOString().slice(0, 10)}.csv`)
-      },
-      onError: () => toast.error('Could not export sync warnings.'),
-    })
-
   return (
     <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle={title}>
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
@@ -231,7 +220,7 @@ export function DirectorySyncWarnings({
         cancelLabel='Back'
         primaryAction={{
           label: 'Export CSV',
-          onClick: exportWarnings,
+          onClick: () => exportIssues.mutate(),
           disabled: exportIssues.isPending || total === 0,
         }}
       />

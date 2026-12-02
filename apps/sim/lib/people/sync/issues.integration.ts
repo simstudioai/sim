@@ -175,7 +175,7 @@ it('keeps an account already in the chart that becomes unreadable, with its publ
   const status = await sync([
     { id: 'kim', login: 'kim', title: 'Changed' },
     { id: 'lee', email: email('lee'), managerId: 'kim' },
-    { id: 'new', login: 'not an email' },
+    { id: 'new', login: 'not an email', title: 'Contractor' },
   ])
   const published = await chart()
   expect([...published.keys()].sort()).toEqual(['kim', 'lee'])
@@ -186,12 +186,18 @@ it('keeps an account already in the chart that becomes unreadable, with its publ
   })
   expect(published.get('lee')?.managerExternalId).toBe('kim')
   expect(await issues()).toEqual([
-    expect.objectContaining({ kind: 'invalid_email', externalId: 'kim', keptPrevious: true }),
+    expect.objectContaining({
+      kind: 'invalid_email',
+      externalId: 'kim',
+      keptPrevious: true,
+      title: 'Changed',
+    }),
     expect.objectContaining({
       kind: 'invalid_email',
       externalId: 'new',
       keptPrevious: false,
       email: 'not an email',
+      title: 'Contractor',
     }),
   ])
   expect(status.issueCounts).toEqual({
@@ -214,6 +220,31 @@ it('removes a kept account whose previous email now belongs to a freshly read ac
   expect(published.get('fresh')?.email).toBe(email('sam'))
   expect(await issues()).toEqual([
     expect.objectContaining({ kind: 'invalid_email', externalId: 'old', keptPrevious: false }),
+  ])
+})
+
+it('keeps only the longest-standing of entries an earlier release published with one email', async () => {
+  await sync([
+    { id: 'first', email: email('first') },
+    { id: 'second', email: email('second') },
+  ])
+  await db
+    .update(entry)
+    .set({ email: email('shared'), createdAt: new Date('2026-01-01T00:00:00.000Z') })
+    .where(and(eq(entry.organizationId, organizationId), eq(entry.externalId, 'first')))
+  await db
+    .update(entry)
+    .set({ email: email('shared') })
+    .where(and(eq(entry.organizationId, organizationId), eq(entry.externalId, 'second')))
+
+  await sync([
+    { id: 'first', email: email('shared'), login: 'first-login@example.test' },
+    { id: 'second', email: email('shared'), login: 'second-login@example.test' },
+  ])
+  expect([...(await chart()).keys()]).toEqual(['first'])
+  expect(await issues()).toEqual([
+    expect.objectContaining({ kind: 'duplicate_email', externalId: 'first', keptPrevious: true }),
+    expect.objectContaining({ kind: 'duplicate_email', externalId: 'second', keptPrevious: false }),
   ])
 })
 

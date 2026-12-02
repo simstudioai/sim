@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { toast } from '@sim/emcn'
 import {
   type QueryClient,
   useIsMutating,
@@ -19,6 +20,7 @@ import {
   previewPeopleSyncIssuesContract,
   runPeopleSyncContract,
 } from '@/lib/api/contracts/people-sync'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { peopleKeys } from '@/hooks/queries/people'
 
 const SYNC_STATUS_STALE_TIME = 5_000
@@ -89,7 +91,10 @@ export function usePeopleSyncIssues(organizationId: string, enabled = true) {
   })
 }
 
-/** Downloads every sync warning as CSV, noting when the export hit its row cap. */
+/**
+ * Downloads every sync warning as CSV, noting when the export hit its row cap. The download is
+ * handled at the mutation level so it still completes if the warnings view closes first.
+ */
 export function useExportPeopleSyncIssues(organizationId: string) {
   return useMutation({
     mutationFn: async () => {
@@ -101,6 +106,11 @@ export function useExportPeopleSyncIssues(organizationId: string) {
         truncated: response.headers.get('X-Export-Truncated') === '1',
       }
     },
+    onSuccess: ({ blob, truncated }) => {
+      if (truncated) toast.info('The export holds the first 100,000 warnings.')
+      saveBlob(blob, `directory-sync-warnings-${new Date().toISOString().slice(0, 10)}.csv`)
+    },
+    onError: () => toast.error('Could not export sync warnings.'),
   })
 }
 
