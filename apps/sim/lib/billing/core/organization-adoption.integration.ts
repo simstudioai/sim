@@ -99,6 +99,8 @@ describe('organization adoption', () => {
       [
         ['search', 'success', '2026-11-10T09:00:00Z', null],
         ['search', 'error', '2026-11-10T09:05:00Z', null],
+        ['search', 'rate_limited', '2026-11-10T09:06:00Z', null],
+        ['search', 'rate_limited', '2026-11-13T09:00:00Z', null, cal],
         ['chat', 'success', '2026-11-11T09:00:00Z', 'Claude'],
         ['search', 'success', '2026-10-31T23:59:00Z', null],
         ['search', 'success', '2026-11-12T09:00:00Z', null, formerId],
@@ -110,7 +112,7 @@ describe('organization adoption', () => {
         oauthClientId: clientName ? 'client' : null,
         clientName,
         toolName: toolName as 'search' | 'chat',
-        outcome: outcome as 'success' | 'error',
+        outcome: outcome as 'success' | 'error' | 'rate_limited',
         durationMs: 5,
         createdAt: new Date(createdAt as string),
       }))
@@ -290,7 +292,7 @@ describe('organization adoption', () => {
     ])
   })
 
-  it('breaks Search MCP calls by current members in the window down by tool and by client', async () => {
+  it('breaks admitted Search MCP calls by current members in the window down by tool and by client', async () => {
     const tools = await readAdoptionBreakdown(days, 'mcp_tool')
     expect(tools.rows.map((row) => [row.label, row.total, row.failed, row.activeMembers])).toEqual([
       ['search', 2, 1, 1],

@@ -294,14 +294,14 @@ type PageRead = CrawledPage<ExternalDocument>
  * the site's robots.txt asks for, and `retryOptions.signal`, when given, bounds that wait too.
  *
  * What a page itself says is permanent until the page changes, so it withdraws the page rather
- * than leaving the listing incomplete: a redirect out of the scope, a size or markup past what is
- * read, no text, or a request not to be indexed. A crawl does not reach pages linked only from
- * such a page, as it does not reach pages past its depth. A redirect out of the scope throws instead
- * when the site URL redirects away too ({@link siteRedirectsAway}); otherwise only a fetch failure
- * (network, 5xx, deadline) throws, leaving a crawl incomplete. With `identify`, a crawl's page is
- * listed under the URL a redirect finally served it from, and a page naming another in-scope page
- * as `rel="canonical"` hands the crawl that page instead of being listed; a read by external ID
- * keeps that ID.
+ * than leaving the listing incomplete: gone from the site (404 or 410), a redirect out of the
+ * scope, a size or markup past what is read, no text, or a request not to be indexed. A crawl does
+ * not reach pages linked only from such a page, as it does not reach pages past its depth. A
+ * redirect out of the scope throws instead when the site URL redirects away too
+ * ({@link siteRedirectsAway}); otherwise only a fetch failure (network, 5xx, deadline) throws,
+ * leaving a crawl incomplete. With `identify`, a crawl's page is listed under the URL a redirect
+ * finally served it from, and a page naming another in-scope page as `rel="canonical"` hands the
+ * crawl that page instead of being listed; a read by external ID keeps that ID.
  */
 async function readPage(
   session: WebsiteSession,
@@ -312,7 +312,6 @@ async function readPage(
     identify = false,
   }: { retryOptions?: SecureFetchRetryOptions; scope?: WebsiteScope; identify?: boolean } = {}
 ): Promise<PageRead> {
-  const unlisted = (value: ExternalDocument): PageRead => ({ value, links: [] })
   const excluded = (reason: string, read?: { links: string[]; base: string }): PageRead => ({
     value: withdrawn(page, reason),
     withdrawn: true,
@@ -346,7 +345,7 @@ async function readPage(
     if (!isPayloadSizeLimitError(error)) throw error
     return excluded(sizeLimitSkipReason(PAGE_MAX_BYTES))
   }
-  if (!resource) return unlisted(withdrawn(page, 'The page no longer exists on the site'))
+  if (!resource) return excluded('The page no longer exists on the site')
   const contentType = resource.headers.get('content-type') ?? ''
   if (!/html/i.test(contentType)) return excluded('The URL serves a file, not an HTML page')
   const header = robotsDirectives(resource.headers.get('x-robots-tag'))

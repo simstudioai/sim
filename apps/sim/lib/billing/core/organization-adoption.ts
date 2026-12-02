@@ -17,6 +17,7 @@ import {
   type OrganizationAdoptionMember,
   type OrganizationAdoptionSummary,
 } from '@/lib/api/contracts/organization-adoption'
+import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
 
 const DAY_MS = 86_400_000
 /** Groups per breakdown; past this the response says it is truncated. */
@@ -266,6 +267,7 @@ export async function readAdoptionBreakdown(
     FROM ${organizationSearchMcpInvocation} i
     JOIN ${member} m ON m.user_id = i.user_id AND m.organization_id = i.organization_id
     WHERE i.organization_id = ${days.organizationId}
+      AND ${countedSearchMcpCall(sql`i.outcome`)}
       AND i.created_at >= (${days.from}::timestamp AT TIME ZONE 'UTC')
       AND i.created_at < (${days.to}::timestamp AT TIME ZONE 'UTC')
     GROUP BY 1
