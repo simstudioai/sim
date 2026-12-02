@@ -138,8 +138,8 @@ function tabButtonClass(isActive: boolean): string {
  *
  * This ensures server and client render identical HTML, preventing hydration errors and visual flash.
  *
- * Note: All tabs are kept mounted but hidden to preserve component state during tab switches.
- * This prevents unnecessary remounting which would trigger data reloads and reset state.
+ * Tabs stay mounted once shown, hidden while inactive. Code mounts on first open (hasOpenedCode);
+ * Copilot only when isCopilotTabAvailable.
  *
  * @returns Panel on the right side of the workflow
  */
@@ -1056,7 +1056,10 @@ export const Panel = memo(function Panel() {
             </div>
           </div>
 
-          {/* Tab Content - Keep all tabs mounted but hidden to preserve state */}
+          {/*
+            Tabs stay mounted once shown, hidden while inactive. Code mounts on first open
+            (hasOpenedCode); Copilot only when isCopilotTabAvailable.
+          */}
           <div className={cn('flex-1 overflow-hidden pt-3', isSearchingEditor && 'max-md:pt-0')}>
             {isCopilotTabAvailable && (
               <div
