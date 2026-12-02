@@ -362,9 +362,7 @@ test('folder consent is asked once per folder, shared across chats, and bound to
     symlinkSync(join(outside, 'private.txt'), join(source, 'linked.txt'))
     calls.escape = { toolName: 'read_local_file', args: { path: join(source, 'linked.txt') } }
     const escaped = await requestPermission({ operation: 'read', toolCallId: 'escape' })
-    await expect(escaped.prompt.getByRole('dialog')).toContainText(
-      JSON.stringify(realpathSync(outside))
-    )
+    await expect(escaped.prompt.getByRole('dialog')).toContainText(realpathSync(outside))
     await answerShellDialog(escaped.prompt, "Don't allow")
     expect(await escaped.result).toMatchObject({ ok: false })
     rmSync(join(source, 'linked.txt'))

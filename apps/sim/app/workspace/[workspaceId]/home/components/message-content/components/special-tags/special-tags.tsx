@@ -2363,7 +2363,9 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
     setPicking(true)
     try {
       const response = await bridge.localFilesystem({ operation: 'mount_directory' })
-      if (response.ok && 'mount' in response.data && response.data.mount) {
+      if (!response.ok) {
+        toast.error(response.error)
+      } else if ('mount' in response.data && response.data.mount) {
         setGrantedName(response.data.mount.name)
         toast.success(`Granted access to ${response.data.mount.name}`)
       }

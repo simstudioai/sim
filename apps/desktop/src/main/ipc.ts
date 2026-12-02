@@ -101,7 +101,7 @@ import type { DesktopSettingsService } from '@/main/desktop-settings'
 import { isDesktopPreferenceKey } from '@/main/desktop-settings'
 import { hasRecentDeliberateInput, hasRecentDiscreteInput } from '@/main/input-activity'
 import type { LocalFilePermissions } from '@/main/local-file-permissions'
-import { executeLocalFileRequest } from '@/main/local-files'
+import { executeLocalFileRequest, localFileErrorMessage } from '@/main/local-files'
 import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
@@ -2479,7 +2479,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
             })
             return await spec.handler(event.sender, request, authorization, access)
           } catch (error) {
-            return { ok: false, error: getErrorMessage(error) }
+            return { ok: false, error: localFileErrorMessage(error) }
           } finally {
             controllers.delete(controller)
             if (controllers.size === 0) activeLocalFiles.delete(key)
