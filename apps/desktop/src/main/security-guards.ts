@@ -64,7 +64,7 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
         return
       case 'external':
         event.preventDefault()
-        void openExternalSafe(url, deps.allowHttpLocalhost(), {
+        void openExternalSafe(url, deps.allowHttpLocalhost() && !isPopup, {
           allowHttp: !isRedirect && !isPopup,
         })
         return

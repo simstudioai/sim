@@ -55,8 +55,8 @@ export interface WindowPolicyDeps {
  * open as full, independently navigable Sim windows; MCP OAuth popups and
  * blank-then-assign children are allowed in the same partition so
  * window.opener/postMessage keep working; everything else goes to the system
- * browser. Plain http and links to other apps are honoured only from Sim's own
- * windows, never from a popup's third-party page.
+ * browser. Plain http (loopback included) and links to other apps are honoured
+ * only from Sim's own windows, never from a popup's third-party page.
  */
 export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicyDeps): void {
   contents.setWindowOpenHandler((details) => {
@@ -76,7 +76,9 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
         return { action: 'deny' }
       }
       case 'external':
-        void openExternalSafe(details.url, deps.allowHttpLocalhost, { allowHttp: !isPopup })
+        void openExternalSafe(details.url, deps.allowHttpLocalhost && !isPopup, {
+          allowHttp: !isPopup,
+        })
         return { action: 'deny' }
       case 'app-link':
         void openAppLinkWithConsent(details.url, contents)
@@ -126,7 +128,9 @@ function attachBlankChildGuards(
     if (action === 'internal') {
       deps.openAppWindow(url)
     } else if (action === 'external') {
-      void openExternalSafe(url, deps.allowHttpLocalhost, { allowHttp: !openedFromPopup })
+      void openExternalSafe(url, deps.allowHttpLocalhost && !openedFromPopup, {
+        allowHttp: !openedFromPopup,
+      })
     }
     if (!child.isDestroyed()) {
       child.close()

@@ -34,14 +34,14 @@ describe('attachWindowOpenPolicy', () => {
     vi.mocked(shell.openExternal).mockClear()
   })
 
-  function setup(isCommittedRelaunchPending: () => boolean = () => false) {
+  function setup({ allowHttpLocalhost = false } = {}) {
     const contents = makeContents()
     const openAppWindow = vi.fn()
     attachWindowOpenPolicy(contents as unknown as WebContents, {
       appOrigin: () => APP,
       openAppWindow,
-      allowHttpLocalhost: false,
-      isCommittedRelaunchPending,
+      allowHttpLocalhost,
+      isCommittedRelaunchPending: () => false,
     })
     return { contents, openAppWindow }
   }
@@ -105,10 +105,11 @@ describe('attachWindowOpenPolicy', () => {
     /**
      * Mirrors real popup creation: the app window allows the MCP OAuth popup,
      * Electron fires did-create-window, and the policy re-attaches itself to the
-     * child, so a third-party page in the popup hits the child's handler.
+     * child, so a third-party page in the popup hits the child's handler. Runs
+     * with the dev/self-host loopback allowance on, the most permissive config.
      */
     function openPopupChild() {
-      const ctx = setup()
+      const ctx = setup({ allowHttpLocalhost: true })
       expect(
         ctx.contents.handler?.({ url: 'https://mcp.example/authorize', frameName: 'mcp-oauth-s1' })
       ).toMatchObject({ action: 'allow' })
@@ -137,9 +138,9 @@ describe('attachWindowOpenPolicy', () => {
 
     it('keeps plain http out of the system browser but still opens https', () => {
       const { childContents } = openPopupChild()
-      expect(childContents.handler?.({ url: 'http://evil.example/x', frameName: '' })).toEqual({
-        action: 'deny',
-      })
+      for (const url of ['http://evil.example/x', 'http://127.0.0.1:8080/x']) {
+        expect(childContents.handler?.({ url, frameName: '' })).toEqual({ action: 'deny' })
+      }
       expect(shell.openExternal).not.toHaveBeenCalled()
       childContents.handler?.({ url: 'https://mcp.example/help', frameName: '' })
       expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://mcp.example/help')
@@ -164,7 +165,7 @@ describe('attachWindowOpenPolicy', () => {
         ([event]) => event === 'did-create-window'
       )?.[1] as (child: unknown, details: { url: string; frameName: string }) => void
       didCreateWindow(grandchild, { url: 'about:blank', frameName: '' })
-      listeners.get('will-navigate')?.({ preventDefault: vi.fn() }, 'http://evil.example/x')
+      listeners.get('will-navigate')?.({ preventDefault: vi.fn() }, 'http://127.0.0.1:8080/x')
       expect(shell.openExternal).not.toHaveBeenCalled()
       expect(grandchild.close).toHaveBeenCalled()
     })
