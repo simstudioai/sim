@@ -140,16 +140,19 @@ interface FolderIdentity {
  * Checks that a remembered folder path still names the folder the user granted.
  *
  * Identity is the canonical path plus its device, inode, and volume UUID:
- * - same device, volume, and inode: the granted folder, restored without asking.
+ * - same device, volume, and inode: the granted folder, restored without asking. A grant saved
+ *   before volumes were recorded is matched on device and inode alone, as it always was, and its
+ *   current volume is recorded so every later check compares it.
  * - same device and volume, different inode or no longer a directory: the folder was replaced, so
  *   the grant is dropped.
- * - a different device or volume, or a grant saved before these were recorded: unconfirmed. Device
- *   and inode numbers alone cannot tell drives apart: FAT and exFAT derive inodes from a file's
- *   position, and macOS hands the next drive the same device number, so a different drive with the
- *   same name and layout matches both. Its volume UUID (from the FAT/exFAT serial number) does not.
- *   A remounted drive or share can also get a new device number. The grant is kept but stays
- *   inactive until the user allows the folder again, which records its new identity. A volume with
- *   no UUID (and every Linux volume) falls back to the device and inode alone.
+ * - a different device or volume, or a grant saved before device and inode were recorded:
+ *   unconfirmed. Device and inode numbers alone cannot tell drives apart: FAT and exFAT derive
+ *   inodes from a file's position, and macOS hands the next drive the same device number, so a
+ *   different drive with the same name and layout matches both. Its volume UUID (from the
+ *   FAT/exFAT serial number) does not. A remounted drive or share can also get a new device
+ *   number. The grant is kept but stays inactive until the user allows the folder again, which
+ *   records its new identity. A volume with no UUID (and every Linux volume) falls back to the
+ *   device and inode alone.
  * - missing, unreadable, or now reached through a link: unavailable. The grant is kept and
  *   retried on use.
  */
@@ -168,7 +171,11 @@ async function confirmGrantIdentity(
     return 'unavailable'
   }
   if (resolved !== rootPath) return 'unavailable'
-  if (!expected || metadata.dev !== expected.dev || volume !== (expected.volume ?? null)) {
+  if (
+    !expected ||
+    metadata.dev !== expected.dev ||
+    (expected.volume !== undefined && volume !== expected.volume)
+  ) {
     return metadata.isDirectory() ? 'unconfirmed' : 'unavailable'
   }
   return metadata.isDirectory() && metadata.ino === expected.ino
@@ -1126,7 +1133,7 @@ export class LocalFilesystemService {
     await earlier
   }
 
-  /** Activates, keeps, or drops one waiting grant; returns whether the stored grant set changed. */
+  /** Activates, keeps, or drops one waiting grant; returns whether the stored grants changed. */
   private async reviveGrant(
     grant: PersistedLocalFilesystemGrant,
     generation: number
@@ -1163,7 +1170,7 @@ export class LocalFilesystemService {
       ...(grant.bookmark ? { bookmark: grant.bookmark } : {}),
       ...(stopAccessing ? { stopAccessing } : {}),
     })
-    return false
+    return grant.volume === undefined
   }
 
   private persistedGrant(mount: GrantedMount): PersistedLocalFilesystemGrant {

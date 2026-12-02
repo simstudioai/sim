@@ -773,10 +773,6 @@ describe('LocalFilesystemService', () => {
       'saved without a device and inode',
       ({ dev, ino, volume, ...legacy }: PersistedLocalFilesystemGrant) => legacy,
     ],
-    [
-      'saved before volumes were recorded',
-      ({ volume, ...legacy }: PersistedLocalFilesystemGrant) => legacy,
-    ],
   ])('keeps a grant %s inactive until the user selects the folder again', async (_, change) => {
     const grantStore = new MemoryGrantStore()
     const granted = await mount(
@@ -868,5 +864,27 @@ describe('LocalFilesystemService', () => {
     expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
       mounts: [granted],
     })
+  })
+
+  it('restores a grant saved before volumes were recorded by device and inode, then records its volume', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const [stored] = grantStore.grants
+    const { volume, ...legacy } = stored
+    grantStore.grants = [legacy]
+
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
+      mounts: [granted],
+    })
+    expect(grantStore.grants).toEqual([stored])
+
+    vi.mocked(readVolumeId).mockResolvedValue(DRIVE_B)
+    const lookAlike = new LocalFilesystemService({ grantStore })
+    await lookAlike.initialize()
+    expect(dataOf(await lookAlike.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
   })
 })
