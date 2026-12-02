@@ -58,8 +58,12 @@ export function SearchActivityResults({ sources, label }: SearchActivityResultsP
   )
 }
 
+interface SearchActivityResultLinkProps {
+  source: SourceTagData
+}
+
 /** Opens through the shared source-open boundary, so a result opened here is counted like any other. */
-function SearchActivityResultLink({ source }: { source: SourceTagData }) {
+function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
   const navigate = useSourceNavigation(source)
   const hostname = externalLinkHostname(source.url)
   return (
