@@ -6,7 +6,7 @@
  */
 import { Readable } from 'node:stream'
 import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
 import { SANDBOX_OUTPUT_DIR_SENTINEL } from '@/lib/execution/remote-sandbox/paths'
 
@@ -125,9 +125,457 @@ import {
   resolvePiSandboxLifetimeMs,
 } from '@/lib/execution/remote-sandbox/pi-lifetime'
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
+import type { SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
 
-type Provider = 'e2b' | 'daytona'
-const PROVIDERS: Provider[] = ['e2b', 'daytona']
+interface CapturedSandboxWrite {
+  path: string
+  content: unknown
+  order: number
+}
+
+interface OutputDirListingEntry {
+  path: string
+  size: number
+  kind?: 'file' | 'dir'
+}
+
+/**
+ * Everything a shared conformance scenario needs to drive or observe one provider. Adding a
+ * provider is one entry in {@link CONFORMANCE_PROVIDERS}; a scenario never branches on the id.
+ */
+interface ConformanceProviderFixture {
+  /** Images the env configures for each kind, as the provider's create call names them. */
+  images: { function: string; mothership: string; doc: string }
+  /** A failed command's stderr also reaches stdout. */
+  mergesStderrIntoStdout: boolean
+  createMock: Mock
+  killMock: Mock
+  writeMock: Mock
+  readMock: Mock
+  inspectMock: Mock
+  listMock: Mock
+  removeMock: Mock
+  /** Starts a process inside the sandbox. */
+  launchMock: Mock
+  /** Settles a started process: its output callbacks and its outcome. */
+  processMock: Mock
+  timeoutError(): Error
+  stubCodeRun(stdout: string): void
+  stubShellCommand(stdout: string, stderr: string, exitCode: number): void
+  /** Streams one chunk from the next started process after the stream handshake. */
+  stubStreamedStdoutOnce(chunk: string): void
+  /** Streams one chunk to a Pi runner's stdout and completes it successfully. */
+  stubPiStdoutOnce(chunk: string): void
+  stubPiStderrOnce(chunk: string): void
+  /** Runs `effect` inside the next process, which then ends as timed out. */
+  stubTimedOutProcessAfterOnce(effect: () => void): void
+  stubMountFetchFailure(): void
+  stubOutputFileSizes(...sizes: number[]): void
+  stubNonRegularOutputFile(): void
+  stubOutputFileRead(content: string | Uint8Array, onRead?: () => void): void
+  stubOutputDirListing(entries: OutputDirListingEntry[]): void
+  /** The object a stalled create resolves with after the caller gave up. */
+  lateSandbox(): unknown
+  /** Every file write in call order, including the runtime's own files. */
+  writes(): CapturedSandboxWrite[]
+  launchedCommands(): string[]
+  /**
+   * Asserts the first command's environment holds `expected` and never `secret`, and reports
+   * when that environment was delivered and when the command launched.
+   */
+  expectCommandEnvironment(
+    expected: Record<string, string | undefined>,
+    secret?: string
+  ): { deliveredAt: number; launchedAt: number }
+  expectCommandEnvironmentLacks(name: string): void
+  expectCreatedWithImage(image: string, nth?: number): void
+  expectLifetimeBudget(budgetMs: number): void
+  expectCommandBudget(budgetMs: number, exclusiveFloorMs: number): void
+  expectJavaScriptPreloadLaunch(): void
+}
+
+function daytonaEnvironmentFile(fixture: ConformanceProviderFixture): string | undefined {
+  const environmentWrite = fixture.writes().find((write) => write.path.startsWith('/tmp/.sim-env-'))
+  return environmentWrite ? sandboxWriteBuffer(environmentWrite.content).toString() : undefined
+}
+
+const e2bFixture: ConformanceProviderFixture = {
+  images: {
+    function: 'sim-function:f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    mothership: 'mothership-shell',
+    doc: 'mothership-docs',
+  },
+  mergesStderrIntoStdout: false,
+  createMock: mockE2BCreate,
+  killMock: mockE2BKill,
+  writeMock: mockE2BFilesWrite,
+  readMock: mockE2BFilesRead,
+  inspectMock: mockE2BFilesGetInfo,
+  listMock: mockE2BFilesList,
+  removeMock: mockE2BFilesRemove,
+  launchMock: mockE2BCommandsRun,
+  processMock: mockE2BCommandsRun,
+  timeoutError() {
+    const error = new Error('Execution timed out — the timeoutMs option was reached')
+    error.name = 'TimeoutError'
+    return error
+  },
+  stubCodeRun(stdout) {
+    mockE2BCommandsRun.mockResolvedValue({ stdout, stderr: '', exitCode: 0 })
+  },
+  stubShellCommand(stdout, stderr, exitCode) {
+    mockE2BCommandsRun.mockResolvedValueOnce({ stdout, stderr, exitCode })
+  },
+  stubStreamedStdoutOnce(chunk) {
+    mockE2BCommandsRun.mockImplementationOnce(async (_command, options) => {
+      options.onStdout(chunk)
+    })
+  },
+  stubPiStdoutOnce(chunk) {
+    mockE2BCommandsRun.mockImplementationOnce(async (_command, options) => {
+      options.onStdout?.(chunk)
+      return { stdout: chunk, stderr: '', exitCode: 0 }
+    })
+  },
+  stubPiStderrOnce(chunk) {
+    mockE2BCommandsRun.mockImplementationOnce(async (_command, options) => {
+      options.onStderr(chunk)
+    })
+  },
+  stubTimedOutProcessAfterOnce(effect) {
+    mockE2BCommandsRun.mockImplementationOnce(async () => {
+      effect()
+      throw e2bFixture.timeoutError()
+    })
+  },
+  stubMountFetchFailure() {
+    mockE2BCommandsRun.mockRejectedValue(new Error('curl: (22) 404'))
+  },
+  stubOutputFileSizes(...sizes) {
+    for (const size of sizes) {
+      mockE2BFilesGetInfo.mockResolvedValueOnce({ size, type: 'file' })
+    }
+  },
+  stubNonRegularOutputFile() {
+    mockE2BFilesGetInfo.mockResolvedValueOnce({ size: 1, type: 'symlink' })
+  },
+  stubOutputFileRead(content, onRead) {
+    mockE2BFilesRead.mockImplementationOnce(async () => {
+      onRead?.()
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(typeof content === 'string' ? Buffer.from(content) : content)
+          controller.close()
+        },
+      })
+    })
+  },
+  stubOutputDirListing(entries) {
+    mockE2BFilesList.mockResolvedValueOnce(
+      entries.map((entry) => ({
+        name: entry.path.split('/').pop(),
+        path: entry.path,
+        size: entry.size,
+        type: entry.kind === 'dir' ? 'dir' : 'file',
+      }))
+    )
+  },
+  lateSandbox() {
+    return {
+      sandboxId: 'late-sandbox',
+      commands: { run: mockE2BCommandsRun },
+      files: {
+        getInfo: mockE2BFilesGetInfo,
+        read: mockE2BFilesRead,
+        remove: mockE2BFilesRemove,
+        write: mockE2BFilesWrite,
+      },
+      kill: mockE2BKill,
+    }
+  },
+  writes() {
+    return mockE2BFilesWrite.mock.calls.map((call, index) => ({
+      path: String(call[0]),
+      content: call[1],
+      order: mockE2BFilesWrite.mock.invocationCallOrder[index],
+    }))
+  },
+  launchedCommands() {
+    return mockE2BCommandsRun.mock.calls.map((call) => call[0])
+  },
+  expectCommandEnvironment(expected, secret) {
+    const [, options] = mockE2BCommandsRun.mock.calls[0]
+    expect(options.envs).toMatchObject(expected)
+    if (secret !== undefined) expect(JSON.stringify(options.envs)).not.toContain(secret)
+    const launchedAt = mockE2BCommandsRun.mock.invocationCallOrder[0]
+    return { deliveredAt: launchedAt, launchedAt }
+  },
+  expectCommandEnvironmentLacks(name) {
+    expect(mockE2BCommandsRun.mock.calls[0][1].envs?.[name]).toBe(undefined)
+  },
+  expectCreatedWithImage(image, nth) {
+    if (nth === undefined) {
+      expect(mockE2BCreate).toHaveBeenCalledWith(image, expect.anything())
+    } else {
+      expect(mockE2BCreate).toHaveBeenNthCalledWith(nth, image, expect.anything())
+    }
+  },
+  expectLifetimeBudget(budgetMs) {
+    const sandboxTimeoutMs = mockE2BCreate.mock.calls[0][1].timeoutMs
+    expect(sandboxTimeoutMs).toBeGreaterThan(budgetMs - 1000)
+    expect(sandboxTimeoutMs).toBeLessThanOrEqual(budgetMs)
+  },
+  expectCommandBudget(budgetMs, exclusiveFloorMs) {
+    const commandTimeoutMs = mockE2BCommandsRun.mock.calls.at(-1)?.[1].timeoutMs
+    expect(commandTimeoutMs).toBeGreaterThan(exclusiveFloorMs)
+    expect(commandTimeoutMs).toBeLessThanOrEqual(budgetMs)
+  },
+  expectJavaScriptPreloadLaunch() {
+    expect(mockE2BCommandsRun.mock.calls.at(-1)?.[1].envs.SIM_PRELOAD_PATH).toMatch(
+      /^\.\/\.sim-function-[A-Za-z0-9_-]+\.cjs$/
+    )
+  },
+}
+
+const daytonaFixture: ConformanceProviderFixture = {
+  images: {
+    function: '7d9d12d6-5f2a-44df-9cc2-a20203f3813b',
+    mothership: 'mothership-shell:v1',
+    doc: 'mothership-docs:v1',
+  },
+  mergesStderrIntoStdout: true,
+  createMock: mockDaytonaCreate,
+  killMock: mockDelete,
+  writeMock: mockUploadFile,
+  readMock: mockDownloadFileStream,
+  inspectMock: mockGetFileDetails,
+  listMock: mockListFiles,
+  removeMock: mockDeleteFile,
+  launchMock: mockExecuteSessionCommand,
+  processMock: mockGetSessionCommandLogs,
+  timeoutError() {
+    const error = new Error('Execution timed out: operation exceeded the configured timeout')
+    error.name = 'DaytonaTimeoutError'
+    return error
+  },
+  stubCodeRun(stdout) {
+    mockGetSessionCommandLogs.mockImplementation(
+      async (_sessionId: string, _commandId: string, onStdout: (chunk: string) => void) => {
+        emitDaytonaStreamReady(onStdout)
+        if (stdout) onStdout(stdout)
+      }
+    )
+    mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
+  },
+  stubShellCommand(stdout, stderr, exitCode) {
+    mockGetSessionCommandLogs.mockImplementationOnce(
+      async (
+        _sessionId: string,
+        _commandId: string,
+        onStdout: (chunk: string) => void,
+        onStderr: (chunk: string) => void
+      ) => {
+        emitDaytonaStreamReady(onStdout)
+        if (stdout) onStdout(stdout)
+        if (stderr) onStderr(stderr)
+      }
+    )
+    mockGetSessionCommand.mockResolvedValueOnce({ exitCode })
+  },
+  stubStreamedStdoutOnce(chunk) {
+    mockGetSessionCommandLogs.mockImplementationOnce(async (_sessionId, _commandId, onStdout) => {
+      emitDaytonaStreamReady(onStdout)
+      onStdout(chunk)
+    })
+  },
+  stubPiStdoutOnce(chunk) {
+    mockGetSessionCommandLogs.mockImplementationOnce(
+      async (_sessionId: string, _commandId: string, onStdout: (chunk: string) => void) => {
+        onStdout(chunk)
+      }
+    )
+    mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
+  },
+  stubPiStderrOnce(chunk) {
+    mockGetSessionCommandLogs.mockImplementationOnce(
+      async (
+        _sessionId: string,
+        _commandId: string,
+        _onStdout: (chunk: string) => void,
+        onStderr: (chunk: string) => void
+      ) => {
+        onStderr(chunk)
+      }
+    )
+  },
+  stubTimedOutProcessAfterOnce(effect) {
+    mockGetSessionCommandLogs.mockImplementationOnce(async () => {
+      effect()
+    })
+    mockGetSessionCommand.mockResolvedValueOnce({ exitCode: 124 })
+  },
+  stubMountFetchFailure() {
+    daytonaFixture.stubShellCommand('', 'curl: (22) 404', 22)
+  },
+  stubOutputFileSizes(...sizes) {
+    for (const size of sizes) {
+      mockGetFileDetails.mockResolvedValueOnce({ size, isDir: false, mode: '-rw-r--r--' })
+    }
+  },
+  stubNonRegularOutputFile() {
+    mockGetFileDetails.mockResolvedValueOnce({ size: 1, isDir: false, mode: 'prw-r--r--' })
+  },
+  stubOutputFileRead(content, onRead) {
+    mockDownloadFileStream.mockImplementationOnce(async () => {
+      onRead?.()
+      return Readable.from([typeof content === 'string' ? Buffer.from(content) : content])
+    })
+  },
+  stubOutputDirListing(entries) {
+    mockListFiles.mockResolvedValueOnce(
+      entries.map((entry) => ({
+        name: entry.path.split('/').pop(),
+        path: entry.path,
+        size: entry.size,
+        isDir: entry.kind === 'dir',
+        mode: entry.kind === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--',
+      }))
+    )
+  },
+  lateSandbox() {
+    return {
+      id: 'late-sandbox',
+      process: {
+        createSession: mockCreateSession,
+        executeSessionCommand: mockExecuteSessionCommand,
+        getSessionCommandLogs: mockGetSessionCommandLogs,
+        getSessionCommand: mockGetSessionCommand,
+        deleteSession: mockDeleteSession,
+      },
+      fs: {
+        deleteFile: mockDeleteFile,
+        uploadFile: mockUploadFile,
+        downloadFileStream: mockDownloadFileStream,
+        getFileDetails: mockGetFileDetails,
+      },
+      delete: mockDelete,
+    }
+  },
+  writes() {
+    return mockUploadFile.mock.calls.map((call, index) => ({
+      path: String(call[1]),
+      content: call[0],
+      order: mockUploadFile.mock.invocationCallOrder[index],
+    }))
+  },
+  launchedCommands() {
+    return mockExecuteSessionCommand.mock.calls.map((call) => call[1].command)
+  },
+  expectCommandEnvironment(expected, secret) {
+    const environmentWrite = daytonaFixture
+      .writes()
+      .find((write) => write.path.startsWith('/tmp/.sim-env-'))
+    expect(environmentWrite).toBeDefined()
+    const environmentFile = sandboxWriteBuffer(environmentWrite?.content).toString()
+    for (const [name, value] of Object.entries(expected)) {
+      expect(environmentFile).toContain(`${name}='${value ?? ''}'`)
+    }
+    if (secret !== undefined) expect(environmentFile).not.toContain(secret)
+    return {
+      deliveredAt: environmentWrite?.order ?? 0,
+      launchedAt: mockExecuteSessionCommand.mock.invocationCallOrder[0],
+    }
+  },
+  expectCommandEnvironmentLacks(name) {
+    expect(daytonaEnvironmentFile(daytonaFixture) ?? '').not.toContain(`${name}=`)
+  },
+  expectCreatedWithImage(image, nth) {
+    if (nth === undefined) {
+      expect(mockDaytonaCreate).toHaveBeenCalledWith(expect.objectContaining({ snapshot: image }))
+    } else {
+      expect(mockDaytonaCreate).toHaveBeenNthCalledWith(
+        nth,
+        expect.objectContaining({ snapshot: image })
+      )
+    }
+  },
+  expectLifetimeBudget(budgetMs) {
+    expect(mockDaytonaCreate.mock.calls[0][0]).toMatchObject({
+      ephemeral: true,
+      ttlMinutes: Math.ceil(budgetMs / 60_000),
+    })
+  },
+  expectCommandBudget(budgetMs) {
+    expect(mockExecuteSessionCommand.mock.calls.at(-1)?.[2]).toBe(Math.ceil(budgetMs / 1000))
+  },
+  expectJavaScriptPreloadLaunch() {
+    const uploadedFunctionPaths = mockUploadFile.mock.calls
+      .map(([, path]) => String(path))
+      .filter((path) => path.includes('.sim-function-'))
+    expect(uploadedFunctionPaths).toHaveLength(3)
+    expect(uploadedFunctionPaths).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.mjs$/),
+        expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.cjs$/),
+        expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.sh$/),
+      ])
+    )
+    const environmentWrite = mockUploadFile.mock.calls.find(([, path]) =>
+      String(path).startsWith('/tmp/.sim-env-')
+    )?.[0]
+    const environment = sandboxWriteBuffer(environmentWrite).toString('utf8')
+    expect(environment).toMatch(/SIM_CODE_PATH='\.sim-function-[A-Za-z0-9_-]+\.mjs'/)
+    expect(environment).toMatch(/SIM_PRELOAD_PATH='\.\/\.sim-function-[A-Za-z0-9_-]+\.cjs'/)
+    const launcher = mockUploadFile.mock.calls.find(([, path]) => String(path).endsWith('.sh'))?.[0]
+    expect(sandboxWriteBuffer(launcher).toString('utf8')).toContain(
+      'ln -s "$SIM_NODE_MODULES_PATH" node_modules'
+    )
+  },
+}
+
+const CONFORMANCE_PROVIDERS = {
+  e2b: e2bFixture,
+  daytona: daytonaFixture,
+} satisfies Record<SandboxProviderId, ConformanceProviderFixture>
+
+const PROVIDERS = Object.keys(CONFORMANCE_PROVIDERS) as SandboxProviderId[]
+
+/** Points the shared layer at one provider via the SANDBOX_PROVIDER env var. */
+function useProvider(provider: SandboxProviderId) {
+  mockEnv.SANDBOX_PROVIDER = provider
+}
+
+function emitDaytonaStreamReady(onStdout: (chunk: string) => void): void {
+  const command = mockExecuteSessionCommand.mock.calls.at(-1)?.[1]?.command
+  if (typeof command === 'string' && command.includes('__SIM_DAYTONA_STREAM_READY__')) {
+    onStdout('__SIM_DAYTONA_STREAM_READY__\n')
+  }
+}
+
+/** Writes the code under test asked for, excluding the runtime's own function files. */
+function capturedSandboxWrites(fixture: ConformanceProviderFixture): CapturedSandboxWrite[] {
+  return fixture.writes().filter((write) => !write.path.includes('.sim-function-'))
+}
+
+function sandboxWriteBuffer(content: unknown): Buffer {
+  if (typeof content === 'string') return Buffer.from(content)
+  if (content instanceof ArrayBuffer) return Buffer.from(content)
+  if (ArrayBuffer.isView(content)) {
+    return Buffer.from(content.buffer, content.byteOffset, content.byteLength)
+  }
+  throw new Error('Unexpected sandbox write content')
+}
+
+function expectPrivateInputsUseSandboxTeardown(fixture: ConformanceProviderFixture): void {
+  const writes = capturedSandboxWrites(fixture).filter((write) =>
+    write.path.startsWith('/tmp/.sim-private-input-')
+  )
+  expect(writes.length).toBeGreaterThan(0)
+  const removed = fixture.removeMock.mock.calls.filter(([path]) =>
+    String(path).startsWith('/tmp/.sim-private-input-')
+  )
+  expect(removed).toEqual([])
+}
 
 describe('provider-effective sandbox lifetimes', () => {
   it('matches E2B second and Daytona minute rounding', () => {
@@ -137,15 +585,15 @@ describe('provider-effective sandbox lifetimes', () => {
 
   it.each(PROVIDERS)('reports the %s SDK create dispatch time', async (provider) => {
     useProvider(provider)
+    const fixture = CONFORMANCE_PROVIDERS[provider]
     const onProviderRequestStarted = vi.fn()
-    const createMock = provider === 'e2b' ? mockE2BCreate : mockDaytonaCreate
 
     await resolveProvider().create('code', { lifetimeMs: 1000, onProviderRequestStarted })
 
     expect(onProviderRequestStarted).toHaveBeenCalledOnce()
     expect(onProviderRequestStarted).toHaveBeenCalledWith(expect.any(Number))
     expect(onProviderRequestStarted.mock.invocationCallOrder[0]).toBeLessThan(
-      createMock.mock.invocationCallOrder[0]
+      fixture.createMock.mock.invocationCallOrder[0]
     )
   })
 })
@@ -167,138 +615,6 @@ setEnv({
   DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
 })
 const mockEnv = envMock.env
-
-/** Points the shared layer at one provider via the SANDBOX_PROVIDER env var. */
-function useProvider(provider: Provider) {
-  mockEnv.SANDBOX_PROVIDER = provider
-}
-
-function providerTimeoutError(provider: Provider): Error {
-  const error = new Error(
-    provider === 'e2b'
-      ? 'Execution timed out — the timeoutMs option was reached'
-      : 'Execution timed out: operation exceeded the configured timeout'
-  )
-  error.name = provider === 'e2b' ? 'TimeoutError' : 'DaytonaTimeoutError'
-  return error
-}
-
-function emitDaytonaStreamReady(onStdout: (chunk: string) => void): void {
-  const command = mockExecuteSessionCommand.mock.calls.at(-1)?.[1]?.command
-  if (typeof command === 'string' && command.includes('__SIM_DAYTONA_STREAM_READY__')) {
-    onStdout('__SIM_DAYTONA_STREAM_READY__\n')
-  }
-}
-
-/** Stubs a code execution that prints `stdout` and emits `result` via the marker. */
-function stubCodeRun(provider: Provider, stdout: string) {
-  if (provider === 'e2b') {
-    mockE2BCommandsRun.mockResolvedValue({ stdout, stderr: '', exitCode: 0 })
-  } else {
-    mockGetSessionCommandLogs.mockImplementation(
-      async (_sessionId: string, _commandId: string, onStdout: (chunk: string) => void) => {
-        emitDaytonaStreamReady(onStdout)
-        if (stdout) onStdout(stdout)
-      }
-    )
-    mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
-  }
-}
-
-function stubOutputFileSizes(provider: Provider, ...sizes: number[]) {
-  for (const size of sizes) {
-    if (provider === 'e2b') {
-      mockE2BFilesGetInfo.mockResolvedValueOnce({ size, type: 'file' })
-    } else {
-      mockGetFileDetails.mockResolvedValueOnce({ size, isDir: false, mode: '-rw-r--r--' })
-    }
-  }
-}
-
-function stubOutputFileRead(provider: Provider, content: string | Uint8Array, onRead?: () => void) {
-  if (provider === 'e2b') {
-    mockE2BFilesRead.mockImplementationOnce(async () => {
-      onRead?.()
-      return new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(typeof content === 'string' ? Buffer.from(content) : content)
-          controller.close()
-        },
-      })
-    })
-  } else {
-    mockDownloadFileStream.mockImplementationOnce(async () => {
-      onRead?.()
-      return Readable.from([typeof content === 'string' ? Buffer.from(content) : content])
-    })
-  }
-}
-
-function stubShellCommand(provider: Provider, stdout: string, stderr: string, exitCode: number) {
-  if (provider === 'e2b') {
-    mockE2BCommandsRun.mockResolvedValueOnce({ stdout, stderr, exitCode })
-    return
-  }
-  mockGetSessionCommandLogs.mockImplementationOnce(
-    async (
-      _sessionId: string,
-      _commandId: string,
-      onStdout: (chunk: string) => void,
-      onStderr: (chunk: string) => void
-    ) => {
-      emitDaytonaStreamReady(onStdout)
-      if (stdout) onStdout(stdout)
-      if (stderr) onStderr(stderr)
-    }
-  )
-  mockGetSessionCommand.mockResolvedValueOnce({ exitCode })
-}
-
-interface CapturedSandboxWrite {
-  path: string
-  content: unknown
-  order: number
-}
-
-function capturedSandboxWrites(provider: Provider): CapturedSandboxWrite[] {
-  if (provider === 'e2b') {
-    return mockE2BFilesWrite.mock.calls
-      .map((call, index) => ({
-        path: String(call[0]),
-        content: call[1],
-        order: mockE2BFilesWrite.mock.invocationCallOrder[index],
-      }))
-      .filter((write) => !write.path.includes('.sim-function-'))
-  }
-  return mockUploadFile.mock.calls
-    .map((call, index) => ({
-      path: String(call[1]),
-      content: call[0],
-      order: mockUploadFile.mock.invocationCallOrder[index],
-    }))
-    .filter((write) => !write.path.includes('.sim-function-'))
-}
-
-function sandboxWriteBuffer(content: unknown): Buffer {
-  if (typeof content === 'string') return Buffer.from(content)
-  if (content instanceof ArrayBuffer) return Buffer.from(content)
-  if (ArrayBuffer.isView(content)) {
-    return Buffer.from(content.buffer, content.byteOffset, content.byteLength)
-  }
-  throw new Error('Unexpected sandbox write content')
-}
-
-function expectPrivateInputsUseSandboxTeardown(provider: Provider): void {
-  const writes = capturedSandboxWrites(provider).filter((write) =>
-    write.path.startsWith('/tmp/.sim-private-input-')
-  )
-  expect(writes.length).toBeGreaterThan(0)
-  const remove = provider === 'e2b' ? mockE2BFilesRemove : mockDeleteFile
-  const removed = remove.mock.calls.filter(([path]) =>
-    String(path).startsWith('/tmp/.sim-private-input-')
-  )
-  expect(removed).toEqual([])
-}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -369,10 +685,11 @@ beforeEach(() => {
 const TRUNCATION_NOTE_ALLOWANCE_BYTES = 256
 
 describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
+  const fixture = CONFORMANCE_PROVIDERS[provider]
   beforeEach(() => useProvider(provider))
 
   it('parses the __SIM_RESULT__ marker and strips it from stdout', async () => {
-    stubCodeRun(provider, `hello\n${SIM_RESULT_PREFIX}{"ok":true}`)
+    fixture.stubCodeRun(`hello\n${SIM_RESULT_PREFIX}{"ok":true}`)
 
     const res = await executeInSandbox({
       code: 'x',
@@ -387,7 +704,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('adds provider cost to a metered successful code result', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}{"ok":true}`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}{"ok":true}`)
     let now = 1_800_000_000_000
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => ++now)
 
@@ -412,7 +729,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('adds provider cost to a metered successful shell result', async () => {
-    stubShellCommand(provider, 'ok', '', 0)
+    fixture.stubShellCommand('ok', '', 0)
     let now = 1_800_000_000_000
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => ++now)
 
@@ -437,8 +754,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('takes the LAST marker so user output cannot shadow the real result', async () => {
-    stubCodeRun(
-      provider,
+    fixture.stubCodeRun(
       `${SIM_RESULT_PREFIX}{"decoy":true}\nnoise\n${SIM_RESULT_PREFIX}{"real":true}`
     )
 
@@ -452,7 +768,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('refuses to return a corrupted marker payload', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}{"truncated":`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}{"truncated":`)
 
     const res = await executeInSandbox({
       code: 'x',
@@ -468,7 +784,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('survives a large single-line payload without chunk corruption', async () => {
     const blob = 'x'.repeat(200_000)
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}${JSON.stringify({ blob })}`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}${JSON.stringify({ blob })}`)
 
     const res = await executeInSandbox({
       code: 'x',
@@ -481,16 +797,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('terminates code execution when streamed process output exceeds the byte budget', async () => {
     const oversized = 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1)
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(async (_code, options) => {
-        options.onStdout(oversized)
-      })
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(async (_sessionId, _commandId, onStdout) => {
-        emitDaytonaStreamReady(onStdout)
-        onStdout(oversized)
-      })
-    }
+    fixture.stubStreamedStdoutOnce(oversized)
 
     const error = await executeInSandbox({
       code: 'x',
@@ -505,24 +812,12 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       limitBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
     })
     expect(readTrustedSandboxOutputCost(error)).toBeUndefined()
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('keeps only a diagnostic tail from a caller-consumed stream', async () => {
     const streamedOutput = 'x'.repeat(MAX_SANDBOX_STREAMED_OUTPUT_TAIL_BYTES + 1024)
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(async (_cmd, options) => {
-        options.onStdout(`${streamedOutput}TAIL_MARKER`)
-        return { stdout: `${streamedOutput}TAIL_MARKER`, stderr: '', exitCode: 0 }
-      })
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(
-        async (_sessionId: string, _commandId: string, onStdout: (chunk: string) => void) => {
-          onStdout(`${streamedOutput}TAIL_MARKER`)
-        }
-      )
-      mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
-    }
+    fixture.stubPiStdoutOnce(`${streamedOutput}TAIL_MARKER`)
 
     let streamedBytes = 0
     const result = await withPiSandbox({}, (runner) =>
@@ -551,19 +846,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     // The Daytona appender only collapses once the accumulator passes twice the tail, so a stream
     // finishing inside that band is the case where the two providers can disagree.
     const midBand = 'y'.repeat(Math.floor(MAX_SANDBOX_STREAMED_OUTPUT_TAIL_BYTES * 1.5))
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(async (_cmd, options) => {
-        options.onStdout?.(midBand)
-        return { stdout: midBand, stderr: '', exitCode: 0 }
-      })
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(
-        async (_sessionId: string, _commandId: string, onStdout: (chunk: string) => void) => {
-          onStdout(midBand)
-        }
-      )
-      mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
-    }
+    fixture.stubPiStdoutOnce(midBand)
 
     const result = await withPiSandbox({}, (runner) =>
       runner.run('pi run', { timeoutMs: 1000, onStdout: () => {} })
@@ -577,22 +860,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('still bounds a stream the caller does not consume', async () => {
     const oversized = 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1)
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(async (_cmd, options) => {
-        options.onStderr(oversized)
-      })
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(
-        async (
-          _sessionId: string,
-          _commandId: string,
-          _onStdout: (chunk: string) => void,
-          onStderr: (chunk: string) => void
-        ) => {
-          onStderr(oversized)
-        }
-      )
-    }
+    fixture.stubPiStderrOnce(oversized)
 
     /** A stdout callback must not exempt unconsumed stderr from the process-output budget. */
     await expect(
@@ -601,7 +869,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('normalizes execution errors to the same shape', async () => {
-    stubShellCommand(provider, '', 'Traceback...\nValueError: boom', 1)
+    fixture.stubShellCommand('', 'Traceback...\nValueError: boom', 1)
 
     const res = await executeInSandbox({
       code: 'raise ValueError("boom")',
@@ -622,11 +890,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('normalizes Python code budget expiry to a typed timeout abort', async () => {
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockRejectedValueOnce(providerTimeoutError(provider))
-    } else {
-      mockGetSessionCommandLogs.mockRejectedValueOnce(providerTimeoutError(provider))
-    }
+    fixture.processMock.mockRejectedValueOnce(fixture.timeoutError())
 
     await expect(
       executeInSandbox({ code: 'sleep()', language: CodeLanguage.Python, timeoutMs: 1000 })
@@ -634,11 +898,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('normalizes JavaScript code budget expiry to a typed timeout abort', async () => {
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockRejectedValueOnce(providerTimeoutError(provider))
-    } else {
-      mockGetSessionCommandLogs.mockRejectedValueOnce(providerTimeoutError(provider))
-    }
+    fixture.processMock.mockRejectedValueOnce(fixture.timeoutError())
 
     await expect(
       executeInSandbox({
@@ -655,11 +915,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       controller.abort(new DOMException('user', 'AbortError'))
       throw new Error('sandbox deleted')
     }
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(rejectAfterCancellation)
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(rejectAfterCancellation)
-    }
+    fixture.processMock.mockImplementationOnce(rejectAfterCancellation)
 
     await expect(
       executeInSandbox({
@@ -672,7 +928,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('fetches url-mounted files inside the sandbox and never inlines the url', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({
       code: 'x',
@@ -683,31 +939,18 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       ],
     })
 
-    const [command, options] =
-      provider === 'e2b'
-        ? mockE2BCommandsRun.mock.calls[0]
-        : [mockExecuteSessionCommand.mock.calls[0][1].command, undefined]
+    const [command] = fixture.launchedCommands()
     expect(command).toContain('curl')
     // The presigned URL must travel as an env var, never interpolated into the shell.
     expect(command).not.toContain('presigned')
-    if (provider === 'e2b') {
-      expect(options.envs).toMatchObject({
-        URL: 'https://example/presigned?x=1',
-        DST: '/mnt/data/in.csv',
-      })
-    } else {
-      const envFile = mockUploadFile.mock.calls[0][0].toString('utf8')
-      expect(envFile).toContain("URL='https://example/presigned?x=1'")
-      expect(envFile).toContain("DST='/mnt/data/in.csv'")
-    }
+    fixture.expectCommandEnvironment({
+      URL: 'https://example/presigned?x=1',
+      DST: '/mnt/data/in.csv',
+    })
   })
 
   it('throws rather than running user code against a missing mount', async () => {
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockRejectedValue(new Error('curl: (22) 404'))
-    } else {
-      stubShellCommand(provider, '', 'curl: (22) 404', 22)
-    }
+    fixture.stubMountFetchFailure()
 
     await expect(
       executeInSandbox({
@@ -719,38 +962,12 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     ).rejects.toThrow(/Failed to fetch mounted file/)
   })
 
-  /** Stubs one directory listing in whichever shape the provider returns. */
-  function stubOutputDirListing(
-    entries: Array<{ path: string; size: number; kind?: 'file' | 'dir' }>
-  ) {
-    if (provider === 'e2b') {
-      mockE2BFilesList.mockResolvedValueOnce(
-        entries.map((entry) => ({
-          name: entry.path.split('/').pop(),
-          path: entry.path,
-          size: entry.size,
-          type: entry.kind === 'dir' ? 'dir' : 'file',
-        }))
-      )
-    } else {
-      mockListFiles.mockResolvedValueOnce(
-        entries.map((entry) => ({
-          name: entry.path.split('/').pop(),
-          path: entry.path,
-          size: entry.size,
-          isDir: entry.kind === 'dir',
-          mode: entry.kind === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--',
-        }))
-      )
-    }
-  }
-
   it('bills a completed run whose harvest produced more files than it can export', async () => {
     // The sandbox executed and was paid for; the refusal is about what the code
     // wrote, so it belongs with the post-completion export failures rather than
     // the provider failures the policy absorbs.
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    stubOutputDirListing(
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputDirListing(
       Array.from({ length: MAX_SANDBOX_OUTPUT_FILES + 1 }, (_, index) => ({
         path: `/tmp/sim/outputs/file-${index}.txt`,
         size: 1,
@@ -775,8 +992,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('creates the output directory before user code runs', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
-    stubOutputDirListing([])
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubOutputDirListing([])
 
     await executeInSandbox({
       code: 'x',
@@ -790,10 +1007,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     // runtime prologue instead, calling executeInSandbox directly left user
     // code writing into a directory that did not exist, and every write was
     // ENOENT. The sentinel must be written before the code file that runs.
-    const writeMock = provider === 'e2b' ? mockE2BFilesWrite : mockUploadFile
-    const writtenPaths = writeMock.mock.calls.map((call) =>
-      provider === 'e2b' ? call[0] : call[1]
-    )
+    const writtenPaths = fixture.writes().map((write) => write.path)
     const sentinelIndex = writtenPaths.findIndex((path: string) =>
       path?.includes('/tmp/sim/outputs/.sim-keep')
     )
@@ -804,13 +1018,13 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('keeps the directory sentinel out of the harvest', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
-    stubOutputDirListing([
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubOutputDirListing([
       { path: `/tmp/sim/outputs/${SANDBOX_OUTPUT_DIR_SENTINEL}`, size: 0 },
       { path: '/tmp/sim/outputs/real.txt', size: 4 },
     ])
-    stubOutputFileSizes(provider, 4)
-    stubOutputFileRead(provider, 'real')
+    fixture.stubOutputFileSizes(4)
+    fixture.stubOutputFileRead('real')
 
     const result = await executeInSandbox({
       code: 'x',
@@ -823,10 +1037,10 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('harvests files written to the output directory', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
-    stubOutputDirListing([{ path: '/tmp/sim/outputs/report.csv', size: 5 }])
-    stubOutputFileSizes(provider, 5)
-    stubOutputFileRead(provider, 'a,b\n1')
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubOutputDirListing([{ path: '/tmp/sim/outputs/report.csv', size: 5 }])
+    fixture.stubOutputFileSizes(5)
+    fixture.stubOutputFileRead('a,b\n1')
 
     const result = await executeInSandbox({
       code: 'x',
@@ -848,8 +1062,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('excludes directories from the harvest', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
-    stubOutputDirListing([{ path: '/tmp/sim/outputs/nested', size: 0, kind: 'dir' }])
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubOutputDirListing([{ path: '/tmp/sim/outputs/nested', size: 0, kind: 'dir' }])
 
     const result = await executeInSandbox({
       code: 'x',
@@ -862,11 +1076,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('refuses a harvest whose nesting outran the listing depth', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
     // A directory reported at the traversal limit still holds unlisted files.
     // Returning the shallow ones would drop the rest without a word.
     const deep = Array.from({ length: 12 }, (_, index) => `l${index + 1}`).join('/')
-    stubOutputDirListing([
+    fixture.stubOutputDirListing([
       { path: '/tmp/sim/outputs/shallow.txt', size: 4 },
       { path: `/tmp/sim/outputs/${deep}`, size: 0, kind: 'dir' },
     ])
@@ -882,8 +1096,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('refuses a harvest over the output file count rather than truncating it', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
-    stubOutputDirListing(
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubOutputDirListing(
       Array.from({ length: 21 }, (_, index) => ({
         path: `/tmp/sim/outputs/file-${index}.txt`,
         size: 1,
@@ -903,9 +1117,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   it('spends one file ceiling across declared and harvested outputs', async () => {
     // The limit is what an execution exports, not what one directory holds, so a
     // request that both declares and harvests cannot take 20 of each.
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
-    stubOutputFileSizes(provider, 1, 1)
-    stubOutputDirListing(
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubOutputFileSizes(1, 1)
+    fixture.stubOutputDirListing(
       Array.from({ length: MAX_SANDBOX_OUTPUT_FILES - 1 }, (_, index) => ({
         path: `/tmp/sim/outputs/file-${index}.txt`,
         size: 1,
@@ -926,17 +1140,17 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   it('does not charge a declared path inside the harvest directory to the ceiling twice', async () => {
     // The directory holds exactly the limit and the request names one of those
     // files. Charging it on both sides would refuse a run exporting 20 files.
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
     // One inspection for the declared path, then one per file actually read.
-    stubOutputFileSizes(provider, ...Array.from({ length: MAX_SANDBOX_OUTPUT_FILES + 1 }, () => 1))
-    stubOutputDirListing(
+    fixture.stubOutputFileSizes(...Array.from({ length: MAX_SANDBOX_OUTPUT_FILES + 1 }, () => 1))
+    fixture.stubOutputDirListing(
       Array.from({ length: MAX_SANDBOX_OUTPUT_FILES }, (_, index) => ({
         path: `/tmp/sim/outputs/file-${index}.txt`,
         size: 1,
       }))
     )
     for (let index = 0; index < MAX_SANDBOX_OUTPUT_FILES; index += 1) {
-      stubOutputFileRead(provider, 'x')
+      fixture.stubOutputFileRead('x')
     }
 
     const result = await executeInSandbox({
@@ -954,7 +1168,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('does not list the output directory when no harvest was requested', async () => {
-    stubCodeRun(provider, `__SIM_RESULT__=${JSON.stringify('done')}`)
+    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
 
     const result = await executeInSandbox({
       code: 'x',
@@ -963,7 +1177,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     })
 
     expect(result.collectedFiles).toBeUndefined()
-    expect(provider === 'e2b' ? mockE2BFilesList : mockListFiles).not.toHaveBeenCalled()
+    expect(fixture.listMock).not.toHaveBeenCalled()
   })
 
   it('materializes private code inputs after dependencies and user files', async () => {
@@ -981,7 +1195,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         SELECTED_ONLY: 'selected-value',
       },
     })
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({
       code: 'x',
@@ -994,7 +1208,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       ],
     })
 
-    const writes = capturedSandboxWrites(provider)
+    const writes = capturedSandboxWrites(fixture)
     const userWrite = writes.find((write) => write.path === '/mnt/user-input.txt')
     const privateWrites = writes.filter((write) =>
       /^\/tmp\/\.sim-private-input-[A-Za-z0-9_-]+-[01]$/.test(write.path)
@@ -1015,27 +1229,15 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       PRIVATE_BYTES_PATH: privateBytesWrite?.path,
       SELECTED_ONLY: 'selected-value',
     }
-    let executionOrder: number
-    if (provider === 'e2b') {
-      const [, runOptions] = mockE2BCommandsRun.mock.calls[0]
-      expect(runOptions.envs).toMatchObject(expectedEnvironment)
-      expect(JSON.stringify(runOptions.envs)).not.toContain(privateText)
-      executionOrder = mockE2BCommandsRun.mock.invocationCallOrder[0]
-    } else {
-      const environmentWrite = writes.find((write) => write.path.startsWith('/tmp/.sim-env-'))
-      expect(environmentWrite).toBeDefined()
-      const environmentFile = sandboxWriteBuffer(environmentWrite?.content).toString()
-      expect(environmentFile).toContain(`PRIVATE_TEXT_PATH='${privateTextWrite?.path ?? ''}'`)
-      expect(environmentFile).toContain(`PRIVATE_BYTES_PATH='${privateBytesWrite?.path ?? ''}'`)
-      expect(environmentFile).toContain("SELECTED_ONLY='selected-value'")
-      expect(environmentFile).not.toContain(privateText)
-      executionOrder = mockExecuteSessionCommand.mock.invocationCallOrder[0]
-    }
+    const { launchedAt: executionOrder } = fixture.expectCommandEnvironment(
+      expectedEnvironment,
+      privateText
+    )
     expect(mockProvisionRuntime.mock.invocationCallOrder[0]).toBeLessThan(userWrite?.order ?? 0)
     expect(userWrite?.order).toBeLessThan(privateTextWrite?.order ?? 0)
     expect(privateBytesWrite?.order).toBeLessThan(executionOrder)
-    expectPrivateInputsUseSandboxTeardown(provider)
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expectPrivateInputsUseSandboxTeardown(fixture)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('passes private shell input paths after selected and caller environment values', async () => {
@@ -1051,7 +1253,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         SELECTED_ONLY: 'selected-value',
       },
     })
-    stubShellCommand(provider, '', '', 0)
+    fixture.stubShellCommand('', '', 0)
 
     await executeShellInSandbox({
       code: 'cat "$PRIVATE_HEREDOC_PATH"',
@@ -1064,7 +1266,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       privateInputs: [{ environmentVariable: 'PRIVATE_HEREDOC_PATH', content: privateContent }],
     })
 
-    const writes = capturedSandboxWrites(provider)
+    const writes = capturedSandboxWrites(fixture)
     const userWrite = writes.find((write) => write.path === '/mnt/shell-user-input.txt')
     const privateWrite = writes.find((write) =>
       /^\/tmp\/\.sim-private-input-[A-Za-z0-9_-]+-0$/.test(write.path)
@@ -1076,30 +1278,18 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     expect(mockProvisionRuntime.mock.invocationCallOrder[0]).toBeLessThan(userWrite?.order ?? 0)
     expect(userWrite?.order).toBeLessThan(privateWrite?.order ?? 0)
 
-    if (provider === 'e2b') {
-      const [, options] = mockE2BCommandsRun.mock.calls[0]
-      expect(options.envs).toMatchObject({
+    const { deliveredAt, launchedAt } = fixture.expectCommandEnvironment(
+      {
         PRIVATE_HEREDOC_PATH: privateWrite?.path,
         SELECTED_ONLY: 'selected-value',
         CALLER_ONLY: 'caller-value',
-      })
-      expect(JSON.stringify(options.envs)).not.toContain(privateContent)
-      expect(privateWrite?.order).toBeLessThan(mockE2BCommandsRun.mock.invocationCallOrder[0])
-    } else {
-      const environmentWrite = writes.find((write) => write.path.startsWith('/tmp/.sim-env-'))
-      expect(environmentWrite).toBeDefined()
-      const environmentFile = sandboxWriteBuffer(environmentWrite?.content).toString()
-      expect(environmentFile).toContain(`PRIVATE_HEREDOC_PATH='${privateWrite?.path ?? ''}'`)
-      expect(environmentFile).toContain("SELECTED_ONLY='selected-value'")
-      expect(environmentFile).toContain("CALLER_ONLY='caller-value'")
-      expect(environmentFile).not.toContain(privateContent)
-      expect(privateWrite?.order).toBeLessThan(environmentWrite?.order ?? 0)
-      expect(environmentWrite?.order).toBeLessThan(
-        mockExecuteSessionCommand.mock.invocationCallOrder[0]
-      )
-    }
-    expectPrivateInputsUseSandboxTeardown(provider)
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+      },
+      privateContent
+    )
+    expect(privateWrite?.order).toBeLessThan(deliveredAt)
+    expect(deliveredAt).toBeLessThanOrEqual(launchedAt)
+    expectPrivateInputsUseSandboxTeardown(fixture)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('tears down without running code when private input materialization is aborted', async () => {
@@ -1107,11 +1297,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const abortWrite = async () => {
       controller.abort(new DOMException('private input cancelled', 'AbortError'))
     }
-    if (provider === 'e2b') {
-      mockE2BFilesWrite.mockImplementationOnce(abortWrite)
-    } else {
-      mockUploadFile.mockImplementationOnce(abortWrite)
-    }
+    fixture.writeMock.mockImplementationOnce(abortWrite)
 
     await expect(
       executeInSandbox({
@@ -1123,21 +1309,15 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'private input cancelled' })
 
-    expectPrivateInputsUseSandboxTeardown(provider)
+    expectPrivateInputsUseSandboxTeardown(fixture)
 
-    expect(
-      provider === 'e2b' ? mockE2BCommandsRun : mockExecuteSessionCommand
-    ).not.toHaveBeenCalled()
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.launchMock).not.toHaveBeenCalled()
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('tears down without running code when a private input write fails', async () => {
     const writeError = new Error('private input write failed')
-    if (provider === 'e2b') {
-      mockE2BFilesWrite.mockRejectedValueOnce(writeError)
-    } else {
-      mockUploadFile.mockRejectedValueOnce(writeError)
-    }
+    fixture.writeMock.mockRejectedValueOnce(writeError)
 
     await expect(
       executeInSandbox({
@@ -1148,19 +1328,16 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       })
     ).rejects.toBe(writeError)
 
-    expectPrivateInputsUseSandboxTeardown(provider)
+    expectPrivateInputsUseSandboxTeardown(fixture)
 
-    expect(
-      provider === 'e2b' ? mockE2BCommandsRun : mockExecuteSessionCommand
-    ).not.toHaveBeenCalled()
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.launchMock).not.toHaveBeenCalled()
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it.each(['code', 'shell'])(
     'uses one-shot sandbox teardown for failed private uploads before %s can start',
     async (kind) => {
-      const upload = provider === 'e2b' ? mockE2BFilesWrite : mockUploadFile
-      upload
+      fixture.writeMock
         .mockResolvedValueOnce(undefined)
         .mockRejectedValueOnce(new Error('Upload acknowledgement lost'))
       const request = {
@@ -1176,11 +1353,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
           ? executeInSandbox({ ...request, language: CodeLanguage.Python })
           : executeShellInSandbox({ ...request, envs: {} })
       ).rejects.toThrow('Upload acknowledgement lost')
-      expectPrivateInputsUseSandboxTeardown(provider)
-      expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
-      expect(
-        provider === 'e2b' ? mockE2BCommandsRun : mockExecuteSessionCommand
-      ).not.toHaveBeenCalled()
+      expectPrivateInputsUseSandboxTeardown(fixture)
+      expect(fixture.killMock).toHaveBeenCalledTimes(1)
+      expect(fixture.launchMock).not.toHaveBeenCalled()
     }
   )
 
@@ -1188,32 +1363,23 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     'preserves the one-shot %s environment when collecting exported files',
     async (kind) => {
       const outputSandboxDir = '/tmp/sim/outputs/call-specific'
-      if (kind === 'code') stubCodeRun(provider, `${SIM_RESULT_PREFIX}true`)
-      else stubShellCommand(provider, '', '', 0)
-      stubOutputDirListing([])
+      if (kind === 'code') fixture.stubCodeRun(`${SIM_RESULT_PREFIX}true`)
+      else fixture.stubShellCommand('', '', 0)
+      fixture.stubOutputDirListing([])
       const request = { code: 'export', outputSandboxDir, timeoutMs: 10_000 }
       if (kind === 'code') await executeInSandbox({ ...request, language: CodeLanguage.Python })
       else await executeShellInSandbox({ ...request, envs: { SIM_OUTPUT_DIR: 'caller-override' } })
-      if (provider === 'e2b') {
-        expect(mockE2BCommandsRun.mock.calls[0][1].envs?.SIM_OUTPUT_DIR).toBe(
-          kind === 'shell' ? 'caller-override' : undefined
-        )
+      if (kind === 'shell') {
+        fixture.expectCommandEnvironment({ SIM_OUTPUT_DIR: 'caller-override' })
       } else {
-        const environmentWrite = capturedSandboxWrites(provider).find(({ path }) =>
-          path.startsWith('/tmp/.sim-env-')
-        )
-        const environment = environmentWrite
-          ? sandboxWriteBuffer(environmentWrite.content).toString()
-          : ''
-        if (kind === 'shell') expect(environment).toContain("SIM_OUTPUT_DIR='caller-override'")
-        else expect(environment).not.toContain('SIM_OUTPUT_DIR=')
+        fixture.expectCommandEnvironmentLacks('SIM_OUTPUT_DIR')
       }
     }
   )
 
   it('treats a non-JSON shell marker as a plain string, not corruption', async () => {
     const stdout = `${SIM_RESULT_PREFIX}PLAIN_STATUS`
-    stubShellCommand(provider, stdout, '', 0)
+    fixture.stubShellCommand(stdout, '', 0)
 
     const res = await executeShellInSandbox({ code: 'echo hi', envs: {}, timeoutMs: 1000 })
 
@@ -1223,7 +1389,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('returns ordinary successful shell output through stdout', async () => {
     const stdout = 'Client Version: v1.36.3\nKustomize Version: v5.7.1'
-    stubShellCommand(provider, stdout, '', 0)
+    fixture.stubShellCommand(stdout, '', 0)
 
     const res = await executeShellInSandbox({
       code: 'kubectl version --client',
@@ -1241,7 +1407,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
      * E2B populates stderr. Daytona merges both streams into stdout, so failures
      * must fall back to stdout instead of displaying only a generic exit code.
      */
-    stubShellCommand(provider, provider === 'daytona' ? 'boom detail' : '', 'boom detail', 3)
+    fixture.stubShellCommand(fixture.mergesStderrIntoStdout ? 'boom detail' : '', 'boom detail', 3)
 
     const res = await executeShellInSandbox({
       code: 'false',
@@ -1263,7 +1429,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it("leads a failed command's error with its exit code and the signal it stands for", async () => {
     const warning = 'Warning: You are sending unauthenticated requests to the HF Hub.'
-    stubShellCommand(provider, provider === 'daytona' ? warning : '', warning, 137)
+    fixture.stubShellCommand(fixture.mergesStderrIntoStdout ? warning : '', warning, 137)
 
     const res = await executeShellInSandbox({ code: 'python train.py', envs: {}, timeoutMs: 1000 })
 
@@ -1275,16 +1441,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('terminates shell execution when streamed process output exceeds the byte budget', async () => {
     const oversized = 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1)
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(async (_command, options) => {
-        options.onStdout(oversized)
-      })
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(async (_sessionId, _commandId, onStdout) => {
-        emitDaytonaStreamReady(onStdout)
-        onStdout(oversized)
-      })
-    }
+    fixture.stubStreamedStdoutOnce(oversized)
 
     await expect(
       executeShellInSandbox({ code: 'echo forever', timeoutMs: 1000 })
@@ -1293,15 +1450,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       outputKind: 'process',
       limitBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
     })
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('normalizes shell command budget expiry to a typed timeout abort', async () => {
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockRejectedValueOnce(providerTimeoutError(provider))
-    } else {
-      mockGetSessionCommandLogs.mockRejectedValueOnce(providerTimeoutError(provider))
-    }
+    fixture.processMock.mockRejectedValueOnce(fixture.timeoutError())
 
     await expect(
       executeShellInSandbox({ code: 'sleep infinity', timeoutMs: 1000 })
@@ -1309,7 +1462,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('preserves a user process exit code 124 as an ordinary failure', async () => {
-    stubShellCommand(provider, 'user selected exit 124', '', 124)
+    fixture.stubShellCommand('user selected exit 124', '', 124)
 
     const result = await executeShellInSandbox({
       code: 'exit 124',
@@ -1321,7 +1474,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('preserves code-runner exit 124 as an ordinary execution error', async () => {
-    stubShellCommand(provider, '', 'IntentionalError: user exit 124', 124)
+    fixture.stubShellCommand('', 'IntentionalError: user exit 124', 124)
 
     const result = await executeInSandbox({
       code: 'raise SystemExit(124)',
@@ -1335,17 +1488,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('classifies an abort observed after a shell command instead of returning a provider error', async () => {
     const controller = new AbortController()
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockImplementationOnce(async () => {
-        controller.abort(new DOMException('user', 'AbortError'))
-        throw providerTimeoutError(provider)
-      })
-    } else {
-      mockGetSessionCommandLogs.mockImplementationOnce(async () => {
-        controller.abort(new DOMException('user', 'AbortError'))
-      })
-      mockGetSessionCommand.mockResolvedValueOnce({ exitCode: 124 })
-    }
+    fixture.stubTimedOutProcessAfterOnce(() => {
+      controller.abort(new DOMException('user', 'AbortError'))
+    })
 
     await expect(
       executeShellInSandbox({ code: 'sleep 10', timeoutMs: 10_000, signal: controller.signal })
@@ -1353,9 +1498,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('exports binary output files as base64', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    stubOutputFileSizes(provider, 6, 6)
-    stubOutputFileRead(provider, 'BASE64')
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputFileSizes(6, 6)
+    fixture.stubOutputFileRead('BASE64')
 
     const res = await executeInSandbox({
       code: 'x',
@@ -1369,8 +1514,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('rejects an oversized output before reading provider file bytes', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    stubOutputFileSizes(provider, MAX_SANDBOX_OUTPUT_BYTES + 1)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputFileSizes(MAX_SANDBOX_OUTPUT_BYTES + 1)
 
     const error = await executeInSandbox({
       code: 'x',
@@ -1392,13 +1537,13 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       raw: expect.any(Number),
     })
 
-    expect(provider === 'e2b' ? mockE2BFilesRead : mockDownloadFileStream).not.toHaveBeenCalled()
+    expect(fixture.readMock).not.toHaveBeenCalled()
   })
 
   it('rejects cumulative output size before reading any provider file bytes', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     const fileSize = MAX_SANDBOX_OUTPUT_BYTES / 2 + 1
-    stubOutputFileSizes(provider, fileSize, fileSize)
+    fixture.stubOutputFileSizes(fileSize, fileSize)
 
     await expect(
       executeInSandbox({
@@ -1413,13 +1558,13 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       limitBytes: MAX_SANDBOX_OUTPUT_BYTES,
     })
 
-    expect(provider === 'e2b' ? mockE2BFilesRead : mockDownloadFileStream).not.toHaveBeenCalled()
+    expect(fixture.readMock).not.toHaveBeenCalled()
   })
 
   it('enforces the file limit while reading when a file grows after inspection', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    stubOutputFileSizes(provider, 1, 1)
-    stubOutputFileRead(provider, Buffer.alloc(MAX_SANDBOX_OUTPUT_BYTES + 1, 97))
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputFileSizes(1, 1)
+    fixture.stubOutputFileRead(Buffer.alloc(MAX_SANDBOX_OUTPUT_BYTES + 1, 97))
 
     await expect(
       executeInSandbox({
@@ -1436,12 +1581,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('rejects symlinks and other non-regular output paths', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    if (provider === 'e2b') {
-      mockE2BFilesGetInfo.mockResolvedValueOnce({ size: 1, type: 'symlink' })
-    } else {
-      mockGetFileDetails.mockResolvedValueOnce({ size: 1, isDir: false, mode: 'prw-r--r--' })
-    }
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubNonRegularOutputFile()
 
     const error = await executeInSandbox({
       code: 'x',
@@ -1458,19 +1599,17 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       total: expect.any(Number),
       raw: expect.any(Number),
     })
-    expect(provider === 'e2b' ? mockE2BFilesRead : mockDownloadFileStream).not.toHaveBeenCalled()
+    expect(fixture.readMock).not.toHaveBeenCalled()
   })
 
   it.each(['oversized', 'non-regular'] as const)(
     'retains metered shell cost for a completed execution with %s output',
     async (failure) => {
-      stubShellCommand(provider, '', '', 0)
+      fixture.stubShellCommand('', '', 0)
       if (failure === 'oversized') {
-        stubOutputFileSizes(provider, MAX_SANDBOX_OUTPUT_BYTES + 1)
-      } else if (provider === 'e2b') {
-        mockE2BFilesGetInfo.mockResolvedValueOnce({ size: 1, type: 'symlink' })
+        fixture.stubOutputFileSizes(MAX_SANDBOX_OUTPUT_BYTES + 1)
       } else {
-        mockGetFileDetails.mockResolvedValueOnce({ size: 1, isDir: false, mode: 'prw-r--r--' })
+        fixture.stubNonRegularOutputFile()
       }
 
       const error = await executeShellInSandbox({
@@ -1495,14 +1634,10 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   )
 
   it('does not attach cost to a generic provider failure during output collection', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    stubOutputFileSizes(provider, 1, 1)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputFileSizes(1, 1)
     const failure = new Error('provider file read failed')
-    if (provider === 'e2b') {
-      mockE2BFilesRead.mockRejectedValueOnce(failure)
-    } else {
-      mockDownloadFileStream.mockRejectedValueOnce(failure)
-    }
+    fixture.readMock.mockRejectedValueOnce(failure)
 
     const error = await executeInSandbox({
       code: 'x',
@@ -1517,13 +1652,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('does not attach cost to a generic provider failure during output inspection', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     const failure = new Error('provider file metadata failed')
-    if (provider === 'e2b') {
-      mockE2BFilesGetInfo.mockRejectedValueOnce(failure)
-    } else {
-      mockGetFileDetails.mockRejectedValueOnce(failure)
-    }
+    fixture.inspectMock.mockRejectedValueOnce(failure)
 
     const error = await executeInSandbox({
       code: 'x',
@@ -1539,9 +1670,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('does not return code results when cancellation arrives during output collection', async () => {
     const controller = new AbortController()
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    stubOutputFileSizes(provider, 6, 6)
-    stubOutputFileRead(provider, 'report', () => {
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputFileSizes(6, 6)
+    fixture.stubOutputFileRead('report', () => {
       controller.abort(new DOMException('user', 'AbortError'))
     })
 
@@ -1558,9 +1689,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('does not return shell results when cancellation arrives during output collection', async () => {
     const controller = new AbortController()
-    stubShellCommand(provider, '', '', 0)
-    stubOutputFileSizes(provider, 6, 6)
-    stubOutputFileRead(provider, 'report', () => {
+    fixture.stubShellCommand('', '', 0)
+    fixture.stubOutputFileSizes(6, 6)
+    fixture.stubOutputFileRead('report', () => {
       controller.abort(new DOMException('user', 'AbortError'))
     })
 
@@ -1579,53 +1710,21 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const stalledCreate = new Promise<unknown>((resolve) => {
       resolveCreate = resolve
     })
-    if (provider === 'e2b') mockE2BCreate.mockReturnValueOnce(stalledCreate)
-    else mockDaytonaCreate.mockReturnValueOnce(stalledCreate)
+    fixture.createMock.mockReturnValueOnce(stalledCreate)
 
     await expect(
       executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
 
-    resolveCreate(
-      provider === 'e2b'
-        ? {
-            sandboxId: 'late-sandbox',
-            commands: { run: mockE2BCommandsRun },
-            files: {
-              getInfo: mockE2BFilesGetInfo,
-              read: mockE2BFilesRead,
-              remove: mockE2BFilesRemove,
-              write: mockE2BFilesWrite,
-            },
-            kill: mockE2BKill,
-          }
-        : {
-            id: 'late-sandbox',
-            process: {
-              createSession: mockCreateSession,
-              executeSessionCommand: mockExecuteSessionCommand,
-              getSessionCommandLogs: mockGetSessionCommandLogs,
-              getSessionCommand: mockGetSessionCommand,
-              deleteSession: mockDeleteSession,
-            },
-            fs: {
-              deleteFile: mockDeleteFile,
-              uploadFile: mockUploadFile,
-              downloadFileStream: mockDownloadFileStream,
-              getFileDetails: mockGetFileDetails,
-            },
-            delete: mockDelete,
-          }
-    )
+    resolveCreate(fixture.lateSandbox())
     await vi.waitFor(() => {
-      expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+      expect(fixture.killMock).toHaveBeenCalledTimes(1)
     })
   })
 
   it('enforces the wall-clock budget while materializing mounted files', async () => {
     const stalledWrite = () => new Promise<void>(() => {})
-    if (provider === 'e2b') mockE2BFilesWrite.mockImplementationOnce(stalledWrite)
-    else mockUploadFile.mockImplementationOnce(stalledWrite)
+    fixture.writeMock.mockImplementationOnce(stalledWrite)
 
     await expect(
       executeInSandbox({
@@ -1635,18 +1734,17 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         sandboxFiles: [{ path: '/mnt/input.txt', content: 'input' }],
       })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('enforces the wall-clock budget while writing provider runtime files', async () => {
     const stalledWrite = () => new Promise<void>(() => {})
-    if (provider === 'e2b') mockE2BFilesWrite.mockImplementationOnce(stalledWrite)
-    else mockUploadFile.mockImplementationOnce(stalledWrite)
+    fixture.writeMock.mockImplementationOnce(stalledWrite)
 
     await expect(
       executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('enforces the wall-clock budget while provisioning dependencies', async () => {
@@ -1662,14 +1760,13 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     await expect(
       executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('enforces the wall-clock budget while collecting output files', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     const stalledInspection = () => new Promise<unknown>(() => {})
-    if (provider === 'e2b') mockE2BFilesGetInfo.mockImplementationOnce(stalledInspection)
-    else mockGetFileDetails.mockImplementationOnce(stalledInspection)
+    fixture.inspectMock.mockImplementationOnce(stalledInspection)
 
     await expect(
       executeInSandbox({
@@ -1679,30 +1776,22 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         outputSandboxPath: '/out/report.txt',
       })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('always kills the sandbox, even when execution throws', async () => {
-    if (provider === 'e2b') {
-      mockE2BCommandsRun.mockRejectedValue(new Error('kaboom'))
-    } else {
-      mockGetSessionCommandLogs.mockRejectedValue(new Error('kaboom'))
-    }
+    fixture.processMock.mockRejectedValue(new Error('kaboom'))
 
     await expect(
       executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
     ).rejects.toThrow('kaboom')
 
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(1)
+    expect(fixture.killMock).toHaveBeenCalledTimes(1)
   })
 
   it('records a bounded metric when best-effort teardown fails', async () => {
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
-    if (provider === 'e2b') {
-      mockE2BKill.mockRejectedValueOnce(new Error('kill failed'))
-    } else {
-      mockDelete.mockRejectedValueOnce(new Error('delete failed'))
-    }
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.killMock.mockRejectedValueOnce(new Error('teardown failed'))
 
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
 
@@ -1710,7 +1799,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       provider,
       reason: 'cleanup',
     })
-    expect(provider === 'e2b' ? mockE2BKill : mockDelete).toHaveBeenCalledTimes(2)
+    expect(fixture.killMock).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -2020,7 +2109,8 @@ describe('provider stream recovery', () => {
 describe('custom dependency sets', () => {
   it.each(PROVIDERS)('honors imageRef for code executions [%s]', async (provider) => {
     useProvider(provider)
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    const fixture = CONFORMANCE_PROVIDERS[provider]
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     mockResolveSandbox.mockResolvedValue({
       id: 'sbx-1',
       name: 'etl',
@@ -2038,18 +2128,13 @@ describe('custom dependency sets', () => {
       sandboxId: 'sbx-1',
     })
 
-    if (provider === 'e2b') {
-      expect(mockE2BCreate).toHaveBeenCalledWith('sim-sbx-abc', expect.anything())
-    } else {
-      expect(mockDaytonaCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ snapshot: 'sim-sbx-abc' })
-      )
-    }
+    fixture.expectCreatedWithImage('sim-sbx-abc')
   })
 
   it.each(PROVIDERS)('refuses to let a sandbox displace the doc image [%s]', async (provider) => {
     useProvider(provider)
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    const fixture = CONFORMANCE_PROVIDERS[provider]
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     // Even if resolution somehow yields a ref, the provider gates on the kind.
     mockResolveSandbox.mockResolvedValue({
       id: 'sbx-1',
@@ -2069,20 +2154,15 @@ describe('custom dependency sets', () => {
       sandboxId: 'sbx-1',
     })
 
-    if (provider === 'e2b') {
-      expect(mockE2BCreate).toHaveBeenCalledWith('mothership-docs', expect.anything())
-    } else {
-      expect(mockDaytonaCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ snapshot: 'mothership-docs:v1' })
-      )
-    }
+    fixture.expectCreatedWithImage(fixture.images.doc)
   })
 
   it.each(PROVIDERS)(
     'spends the runtime install out of the caller budget, not on top of it [%s]',
     async (provider) => {
       useProvider(provider)
-      stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+      const fixture = CONFORMANCE_PROVIDERS[provider]
+      fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
       mockResolveSandbox.mockResolvedValue({
         id: 'sbx-1',
         name: 'etl',
@@ -2118,7 +2198,8 @@ describe('custom dependency sets', () => {
     'caps the install at its own ceiling when the budget is generous [%s]',
     async (provider) => {
       useProvider(provider)
-      stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+      const fixture = CONFORMANCE_PROVIDERS[provider]
+      fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
       mockResolveSandbox.mockResolvedValue({
         id: 'sbx-1',
         name: 'etl',
@@ -2145,20 +2226,12 @@ describe('custom dependency sets', () => {
 
   it.each(PROVIDERS)('uses the env template when nothing is selected [%s]', async (provider) => {
     useProvider(provider)
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    const fixture = CONFORMANCE_PROVIDERS[provider]
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
 
-    if (provider === 'e2b') {
-      expect(mockE2BCreate).toHaveBeenCalledWith(
-        'sim-function:f47ac10b-58cc-4372-a567-0e02b2c3d479',
-        expect.anything()
-      )
-    } else {
-      expect(mockDaytonaCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ snapshot: '7d9d12d6-5f2a-44df-9cc2-a20203f3813b' })
-      )
-    }
+    fixture.expectCreatedWithImage(fixture.images.function)
     // No selection means no install step, on either strategy. Code itself now
     // deliberately runs through the bounded process stream.
     expect(mockProvisionRuntime).not.toHaveBeenCalled()
@@ -2169,7 +2242,8 @@ describe('custom dependency sets', () => {
     'uses the Mothership image for trusted code and shell executions [%s]',
     async (provider) => {
       useProvider(provider)
-      stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+      const fixture = CONFORMANCE_PROVIDERS[provider]
+      fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
       await executeInSandbox({
         code: 'x',
@@ -2183,19 +2257,8 @@ describe('custom dependency sets', () => {
         sandboxKind: 'mothership',
       })
 
-      if (provider === 'e2b') {
-        expect(mockE2BCreate).toHaveBeenNthCalledWith(1, 'mothership-shell', expect.anything())
-        expect(mockE2BCreate).toHaveBeenNthCalledWith(2, 'mothership-shell', expect.anything())
-      } else {
-        expect(mockDaytonaCreate).toHaveBeenNthCalledWith(
-          1,
-          expect.objectContaining({ snapshot: 'mothership-shell:v1' })
-        )
-        expect(mockDaytonaCreate).toHaveBeenNthCalledWith(
-          2,
-          expect.objectContaining({ snapshot: 'mothership-shell:v1' })
-        )
-      }
+      fixture.expectCreatedWithImage(fixture.images.mothership, 1)
+      fixture.expectCreatedWithImage(fixture.images.mothership, 2)
       expect(mockResolveSandbox).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({ kind: 'mothership' })
@@ -2211,17 +2274,12 @@ describe('custom dependency sets', () => {
     'does not let a workspace image displace the Mothership image [%s]',
     async (provider) => {
       useProvider(provider)
+      const fixture = CONFORMANCE_PROVIDERS[provider]
       const sandbox = await resolveProvider().create('mothership', {
         imageRef: 'workspace-controlled-image',
       })
 
-      if (provider === 'e2b') {
-        expect(mockE2BCreate).toHaveBeenCalledWith('mothership-shell', expect.anything())
-      } else {
-        expect(mockDaytonaCreate).toHaveBeenCalledWith(
-          expect.objectContaining({ snapshot: 'mothership-shell:v1' })
-        )
-      }
+      fixture.expectCreatedWithImage(fixture.images.mothership)
       await sandbox.kill()
     }
   )
@@ -2380,7 +2438,8 @@ describe('custom dependency sets', () => {
     'propagates the execution budget to sandbox lifetime and code timeout [%s]',
     async (provider) => {
       useProvider(provider)
-      stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+      const fixture = CONFORMANCE_PROVIDERS[provider]
+      fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
       await executeInSandbox({
         code: 'x',
@@ -2388,26 +2447,15 @@ describe('custom dependency sets', () => {
         timeoutMs: 46_000,
       })
 
-      if (provider === 'e2b') {
-        const sandboxTimeoutMs = mockE2BCreate.mock.calls[0][1].timeoutMs
-        expect(sandboxTimeoutMs).toBeGreaterThan(45_000)
-        expect(sandboxTimeoutMs).toBeLessThanOrEqual(46_000)
-        const commandTimeoutMs = mockE2BCommandsRun.mock.calls.at(-1)?.[1].timeoutMs
-        expect(commandTimeoutMs).toBeGreaterThan(45_000)
-        expect(commandTimeoutMs).toBeLessThanOrEqual(46_000)
-      } else {
-        expect(mockDaytonaCreate.mock.calls[0][0]).toMatchObject({
-          ephemeral: true,
-          ttlMinutes: 1,
-        })
-        expect(mockExecuteSessionCommand.mock.calls.at(-1)?.[2]).toBe(46)
-      }
+      fixture.expectLifetimeBudget(46_000)
+      fixture.expectCommandBudget(46_000, 45_000)
     }
   )
 
   it.each(PROVIDERS)('does not raise a sub-15s caller budget [%s]', async (provider) => {
     useProvider(provider)
-    stubCodeRun(provider, `${SIM_RESULT_PREFIX}null`)
+    const fixture = CONFORMANCE_PROVIDERS[provider]
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({
       code: 'x',
@@ -2415,20 +2463,14 @@ describe('custom dependency sets', () => {
       timeoutMs: 1000,
     })
 
-    if (provider === 'e2b') {
-      const commandTimeoutMs = mockE2BCommandsRun.mock.calls.at(-1)?.[1].timeoutMs
-      expect(commandTimeoutMs).toBeGreaterThan(0)
-      expect(commandTimeoutMs).toBeLessThanOrEqual(1000)
-    } else {
-      expect(mockExecuteSessionCommand.mock.calls.at(-1)?.[2]).toBe(1)
-    }
+    fixture.expectCommandBudget(1000, 0)
   })
 })
 
 describe('provider selection', () => {
   it('routes by SANDBOX_PROVIDER, defaulting to E2B when unset', async () => {
-    stubCodeRun('e2b', `${SIM_RESULT_PREFIX}null`)
-    stubCodeRun('daytona', `${SIM_RESULT_PREFIX}null`)
+    e2bFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    daytonaFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     mockEnv.SANDBOX_PROVIDER = undefined
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
@@ -2481,7 +2523,7 @@ describe('provider selection', () => {
 
   it('resolves SANDBOX_PROVIDER case-insensitively', async () => {
     mockEnv.SANDBOX_PROVIDER = 'Daytona'
-    stubCodeRun('daytona', `${SIM_RESULT_PREFIX}null`)
+    daytonaFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
 
@@ -2491,7 +2533,7 @@ describe('provider selection', () => {
 
   it('binds language at create time so JS never runs through the Python toolbox', async () => {
     useProvider('daytona')
-    stubShellCommand('daytona', `${SIM_RESULT_PREFIX}null`, '', 0)
+    daytonaFixture.stubShellCommand(`${SIM_RESULT_PREFIX}null`, '', 0)
 
     await executeInSandbox({ code: 'x', language: CodeLanguage.JavaScript, timeoutMs: 1000 })
 
@@ -2507,7 +2549,8 @@ describe('provider selection', () => {
 
   it.each(PROVIDERS)('runs the trusted JavaScript preload on %s', async (provider) => {
     useProvider(provider)
-    stubShellCommand(provider, `${SIM_RESULT_PREFIX}null`, '', 0)
+    const fixture = CONFORMANCE_PROVIDERS[provider]
+    fixture.stubShellCommand(`${SIM_RESULT_PREFIX}null`, '', 0)
 
     await executeInSandbox({
       code: 'return null',
@@ -2516,43 +2559,12 @@ describe('provider selection', () => {
       runtimeBindings: [{ name: '__opaque_intrinsic', kind: 'javascript-runtime' }],
     })
 
-    const preloadContent =
-      provider === 'e2b'
-        ? mockE2BFilesWrite.mock.calls.find(([path]) => String(path).endsWith('.cjs'))?.[1]
-        : mockUploadFile.mock.calls.find(([, path]) => String(path).endsWith('.cjs'))?.[0]
+    const preloadContent = fixture.writes().find(({ path }) => path.endsWith('.cjs'))?.content
     expect(sandboxWriteBuffer(preloadContent).toString('utf8')).toContain(
       'objectConstructor.defineProperty(globalThis, "__opaque_intrinsic"'
     )
 
-    if (provider === 'e2b') {
-      expect(mockE2BCommandsRun.mock.calls.at(-1)?.[1].envs.SIM_PRELOAD_PATH).toMatch(
-        /^\.\/\.sim-function-[A-Za-z0-9_-]+\.cjs$/
-      )
-    } else {
-      const uploadedFunctionPaths = mockUploadFile.mock.calls
-        .map(([, path]) => String(path))
-        .filter((path) => path.includes('.sim-function-'))
-      expect(uploadedFunctionPaths).toHaveLength(3)
-      expect(uploadedFunctionPaths).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.mjs$/),
-          expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.cjs$/),
-          expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.sh$/),
-        ])
-      )
-      const environmentWrite = mockUploadFile.mock.calls.find(([, path]) =>
-        String(path).startsWith('/tmp/.sim-env-')
-      )?.[0]
-      const environment = sandboxWriteBuffer(environmentWrite).toString('utf8')
-      expect(environment).toMatch(/SIM_CODE_PATH='\.sim-function-[A-Za-z0-9_-]+\.mjs'/)
-      expect(environment).toMatch(/SIM_PRELOAD_PATH='\.\/\.sim-function-[A-Za-z0-9_-]+\.cjs'/)
-      const launcher = mockUploadFile.mock.calls.find(([, path]) =>
-        String(path).endsWith('.sh')
-      )?.[0]
-      expect(sandboxWriteBuffer(launcher).toString('utf8')).toContain(
-        'ln -s "$SIM_NODE_MODULES_PATH" node_modules'
-      )
-    }
+    fixture.expectJavaScriptPreloadLaunch()
   })
 
   it('hard-stops Daytona JavaScript output through the streamed module runner', async () => {
@@ -2754,7 +2766,7 @@ describe('Pi sandbox lifetime', () => {
 
   it('propagates short-lived execution budgets to E2B', async () => {
     useProvider('e2b')
-    stubCodeRun('e2b', `${SIM_RESULT_PREFIX}null`)
+    e2bFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
 
@@ -2765,7 +2777,7 @@ describe('Pi sandbox lifetime', () => {
 
   it('caps a long workflow call to E2B continuous lifetime without rejecting it', async () => {
     useProvider('e2b')
-    stubCodeRun('e2b', `${SIM_RESULT_PREFIX}null`)
+    e2bFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({
       code: 'x',
@@ -2791,7 +2803,7 @@ describe('Pi sandbox lifetime', () => {
 
   it('does not call an early timeout the 24-hour provider limit', async () => {
     useProvider('e2b')
-    mockE2BCommandsRun.mockRejectedValueOnce(providerTimeoutError('e2b'))
+    mockE2BCommandsRun.mockRejectedValueOnce(e2bFixture.timeoutError())
 
     await expect(
       executeInSandbox({
@@ -2806,7 +2818,7 @@ describe('Pi sandbox lifetime', () => {
   it('does not call cancellation near 24 hours a provider-limit event', async () => {
     useProvider('e2b')
     const controller = new AbortController()
-    const timeoutError = providerTimeoutError('e2b')
+    const timeoutError = e2bFixture.timeoutError()
     mockE2BCommandsRun.mockImplementationOnce(async () => {
       controller.abort(new DOMException('user', 'AbortError'))
       throw timeoutError
