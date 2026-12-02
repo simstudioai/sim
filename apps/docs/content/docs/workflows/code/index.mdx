@@ -16,7 +16,7 @@ The file states what the workflow runs: its blocks, their settings, the connecti
 
 ## The loop
 
-Both commands follow the same five steps:
+Both commands follow the same loop (shown for a workflow):
 
 ```bash
 sim workflows source get <workflowId> --dir ./support-triage
@@ -40,7 +40,7 @@ sim workflows source apply --dir ./support-triage --yes
 
 ## For coding agents [#for-coding-agents]
 
-Claude Code, Cursor, Codex and other coding agents work from a directory that `get` writes. `get` prints a summary with the edit loop and writes the primer and full guide to `.sim/AGENTS.md`. See [Use with coding agents](/workflows/code/coding-agents).
+Claude Code, Cursor, Codex and other coding agents work from a directory that `get` writes. `get` prints a summary with the edit loop and writes the primer and a reference to `.sim/AGENTS.md`; the rest of the guide to `.sim/GUIDE-advanced.md`. See [Use with coding agents](/workflows/code/coding-agents).
 
 ## Related docs
 

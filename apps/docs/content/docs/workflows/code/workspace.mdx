@@ -42,7 +42,7 @@ sim workspaces source apply --dir ./my-workspace --yes
 
 `check` compiles every workflow on your machine against what the directory declares: an unknown table, credential, knowledge base, skill, custom tool, MCP server or workflow key, a table row write naming a column the table does not declare, and a child workflow call whose `inputMapping` names an input the child's Start trigger does not declare, are reported, and an env name `secrets.ts` lacks is a warning. It checks each `tables/<key>.rows.jsonl` line against its table the way an apply writes it (a required cell, a unique value, a column's type and select options), so the dry run's `E_TABLE_ROWS` shows up offline at its line. It exits 1 on errors and, as `sim workflows source check` does, on a broken block you added.
 
-Unlike a workflow directory's `check`, it needs the block catalog but fetches it for you: on a fresh clone with none cached it downloads the catalog once with the profile's credentials, and without credentials it exits `1` and tells you to run `get`. It also regenerates `.sim/sdk/workspace.d.ts` from the declarations and then type-checks every file, so a table, workflow or other key the directory declares since the get is typed in the same check. Run in a `workflows/<key>` folder, `sim workflows source check --dir .` checks that one workflow the same way.
+Unlike a workflow directory's `check`, it needs the block catalog but fetches it for you: on a fresh clone with none cached it downloads the catalog once with the profile's credentials. With no login it exits `13` (`AUTH_REQUIRED`) and names `sim login`; when the server cannot be reached it exits `1` and tells you to run `get` once it can. It also regenerates `.sim/sdk/workspace.d.ts` from the declarations and then type-checks every file, so a table, workflow or other key the directory declares since the get is typed in the same check. Run in a `workflows/<key>` folder, `sim workflows source check --dir .` checks that one workflow the same way.
 
 The dry run prints the plan (`+` create, `~` update, `=` adopt an existing resource with the same name, `-` delete) and every error with its file and line. `--only tables,workflows` limits a get or an apply to some kinds.
 
@@ -84,6 +84,7 @@ To apply the rest with a workspace key, such as in CI, narrow the apply to the k
 - A knowledge base's `embeddingModel` is fixed when it is created. An apply that changes it is refused.
 - An apply that stops part-way exits `8`, prints the plan again with each change marked written or not written (`notWritten` in JSON), and saves what it wrote into the directory. Run the same apply again until it exits `0`. The dry run checks an MCP server's URL as the write does, so an unresolvable host is refused before anything is written.
 - An apply exits `5` when a resource changed in Sim after you read it. Run `get` into a new directory and reapply your edit.
+- Comments in `secrets.ts`, `credentials.ts` and the declarations under `tables/`, `tools/`, `skills/` and `knowledge/` are not kept: an apply reprints those files from what it saved. Put a note in a declaration's `description` where it has one.
 - Size caps, and what is left out of a get, are in [Limits](/workflows/code/limits).
 
 ## Related docs

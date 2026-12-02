@@ -76,9 +76,10 @@ const EVALUATORS: Record<Entitlement, EntitlementEvaluator> = {
     organization: ({ organizationId }) => isChangelogEnabled(organizationId),
   },
   /**
-   * The `workflows source` and `workspaces source` commands, generally available. Granted while
-   * the Mothership worker still gates those commands and the workflow-source skill on it; removed
-   * once the worker no longer declares the entitlement.
+   * The `workflows source` and `workspaces source` commands, generally available. Vestigial: the
+   * Mothership worker stopped gating them and the workflow-source skill on it in Mothership #1043.
+   * Delete this evaluator only after prod Mothership runs #1043, via the `contracts:sync` that
+   * drops the name.
    */
   [ENTITLEMENTS.workflowCode]: {
     workspace: () => Promise.resolve(true),
