@@ -1,11 +1,27 @@
-import type { CoreV1Api, KubeConfig, NodeV1Api, V1Pod, Watch } from '@kubernetes/client-node'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import type {
+  ConfigurationOptions,
+  CoreV1Api,
+  CoreV1Event,
+  KubeConfig,
+  NodeV1Api,
+  Observable,
+  ObservableMiddleware,
+  V1Pod,
+  Watch,
+} from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
+import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import {
   describeKubernetesApiFailure,
   isRetryableKubernetesFailure,
   type KubernetesApiFailure,
+  KubernetesSandboxConfigError,
 } from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import { EXPIRES_AT_ANNOTATION } from '@/lib/execution/remote-sandbox/kubernetes/pod'
 
@@ -13,10 +29,15 @@ const logger = createLogger('KubernetesSandboxCluster')
 
 const MAX_ATTEMPTS = 3
 const RETRY_BACKOFF = { baseMs: 250, maxMs: 4_000 }
+/** Bound on one non-watch API request; a healthy API server answers well within it. */
+const REQUEST_TIMEOUT_MS = 10_000
 /** One page of a pod listing; sessions and the reaper page through larger sets. */
 const LIST_PAGE_SIZE = 500
 /** Server-side bound on one watch request; the waiter re-reads and re-watches after it. */
 const WATCH_TIMEOUT_SECONDS = 30
+const MERGE_PATCH = 'application/merge-patch+json'
+/** Where Kubernetes mounts a pod's service-account token; its presence means in-cluster. */
+const SERVICE_ACCOUNT_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token'
 
 /** A failed Kubernetes API call, carrying the parsed status for callers to map. */
 export class KubernetesApiError extends Error {
@@ -36,58 +57,60 @@ export function isKubernetesStatus(error: unknown, status: number): boolean {
 }
 
 /**
- * Runs one API call, retrying a throttled, unavailable, or unanswered request a bounded number of
- * times. Only idempotent operations are passed in with retries on; a create handles its own.
+ * How a pod watch ended:
+ * - `matched`: the caller's predicate accepted an update.
+ * - `deleted`: the pod was deleted.
+ * - `ended`: the stream closed, failed, or reported an error (a 410 Gone for a resourceVersion too
+ *   old included); the caller backs off, re-reads the pod, and watches again from there.
  */
-async function callApi<T>(operation: string, call: () => Promise<T>, retry: boolean): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await call()
-    } catch (error) {
-      const failure = describeKubernetesApiFailure(error)
-      if (!retry || attempt >= MAX_ATTEMPTS || !isRetryableKubernetesFailure(failure)) {
-        throw new KubernetesApiError(operation, failure, { cause: error })
-      }
-      logger.warn('Kubernetes API request failed; retrying', {
-        operation,
-        attempt,
-        status: failure.status,
-      })
-      await sleep(
-        backoffWithJitter(attempt, parseRetryAfter(failure.retryAfter ?? null), RETRY_BACKOFF)
-      )
-    }
-  }
+type PodWatchEnd = 'matched' | 'deleted' | 'ended'
+
+/** Per-call options: aborts with the caller's deadline as well as the per-request timeout. */
+interface CallOptions {
+  signal?: AbortSignal
 }
 
 /**
  * The cluster operations the sandbox provider performs, scoped to one namespace. Every method
- * maps to one API verb the sandbox Role grants: pods create/get/list/watch/delete/patch, plus
- * runtimeclasses get.
+ * maps to one API verb the sandbox Role grants: pods create/get/list/watch/delete/patch, events
+ * list, and runtimeclasses get. Every request other than a watch is bounded by
+ * {@link REQUEST_TIMEOUT_MS} and by the caller's signal.
  */
 export interface SandboxCluster {
   readonly namespace: string
   /** The RuntimeClass's handler, or null when no such RuntimeClass exists. */
-  readRuntimeClassHandler(name: string): Promise<string | null>
+  readRuntimeClassHandler(name: string, options?: CallOptions): Promise<string | null>
   /** Creates the pod once, without retrying; the caller decides what a failure means. */
-  createPod(pod: V1Pod): Promise<V1Pod>
+  createPod(pod: V1Pod, options?: CallOptions): Promise<V1Pod>
   /** Null when the pod does not exist. */
-  readPod(name: string): Promise<V1Pod | null>
+  readPod(name: string, options?: CallOptions): Promise<V1Pod | null>
   /** Every pod matching the label selector, across pages. */
-  listPods(labelSelector: string): Promise<V1Pod[]>
+  listPods(labelSelector: string, options?: CallOptions): Promise<V1Pod[]>
+  /** The pod's events, or null when the service account may not list events. */
+  listPodEvents(name: string, options?: CallOptions): Promise<CoreV1Event[] | null>
   /**
-   * Streams the pod's updates from `resourceVersion` until `onUpdate` returns true, the watch
-   * ends (resolving false), or `signal` aborts.
+   * Streams the pod's updates from `resourceVersion` until `onUpdate` returns true or the watch
+   * ends. Rejects when `signal` aborts, even while connecting.
    */
   watchPod(
     name: string,
     resourceVersion: string | undefined,
     onUpdate: (pod: V1Pod) => boolean,
     signal: AbortSignal
-  ): Promise<boolean>
-  setExpiresAt(name: string, expiresAtMs: number): Promise<void>
-  /** Resolves when the pod is gone or was never there. */
-  deletePod(name: string): Promise<void>
+  ): Promise<PodWatchEnd>
+  setExpiresAt(name: string, expiresAtMs: number, options?: CallOptions): Promise<void>
+  /**
+   * Deletes the pod with its own termination grace period. Resolves when the pod is gone or was
+   * never there.
+   */
+  deletePod(name: string, options?: CallOptions): Promise<void>
+}
+
+type ObservableConstructor = new <T>(promise: Promise<T>) => Observable<T>
+
+/** HTTP status the watch carried on a failed connect, from client-node's `statusCode`. */
+function watchStatus(error: unknown): number | undefined {
+  return isRecordLike(error) && typeof error.statusCode === 'number' ? error.statusCode : undefined
 }
 
 class ClientSandboxCluster implements SandboxCluster {
@@ -96,15 +119,69 @@ class ClientSandboxCluster implements SandboxCluster {
     private readonly core: CoreV1Api,
     private readonly node: NodeV1Api,
     private readonly watcher: Watch,
-    private readonly mergePatch: Awaited<ReturnType<typeof loadPatchOptions>>
+    private readonly ObservableClass: ObservableConstructor
   ) {}
 
-  async readRuntimeClassHandler(name: string): Promise<string | null> {
+  /**
+   * Request options carrying an abort signal (and optionally a Content-Type) into client-node's
+   * fetch: a request middleware sets them on the `RequestContext`, which client-node passes to
+   * `fetch` as its `signal`. Appended, so the client's own middleware (its User-Agent) still runs.
+   */
+  private requestOptions(signal: AbortSignal, contentType?: string): ConfigurationOptions {
+    const ObservableClass = this.ObservableClass
+    const middleware: ObservableMiddleware = {
+      pre: (context) => {
+        context.setSignal(signal)
+        if (contentType) context.setHeaderParam('Content-Type', contentType)
+        return new ObservableClass(Promise.resolve(context))
+      },
+      post: (response) => new ObservableClass(Promise.resolve(response)),
+    }
+    return { middleware: [middleware], middlewareMergeStrategy: 'append' }
+  }
+
+  /**
+   * Runs one API call under a fresh per-request timeout, retrying a throttled, unavailable, or
+   * unanswered request a bounded number of times when `retry` is set. Only idempotent operations
+   * retry here; a create handles its own.
+   */
+  private async call<T>(
+    operation: string,
+    request: (options: ConfigurationOptions) => Promise<T>,
+    settings: { retry: boolean; signal?: AbortSignal; contentType?: string }
+  ): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      settings.signal?.throwIfAborted()
+      const signal = AbortSignal.any([
+        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        ...(settings.signal ? [settings.signal] : []),
+      ])
+      try {
+        return await request(this.requestOptions(signal, settings.contentType))
+      } catch (error) {
+        settings.signal?.throwIfAborted()
+        const failure = describeKubernetesApiFailure(error)
+        if (!settings.retry || attempt >= MAX_ATTEMPTS || !isRetryableKubernetesFailure(failure)) {
+          throw new KubernetesApiError(operation, failure, { cause: error })
+        }
+        logger.warn('Kubernetes API request failed; retrying', {
+          operation,
+          attempt,
+          status: failure.status,
+        })
+        await sleep(
+          backoffWithJitter(attempt, parseRetryAfter(failure.retryAfter ?? null), RETRY_BACKOFF)
+        )
+      }
+    }
+  }
+
+  async readRuntimeClassHandler(name: string, options: CallOptions = {}): Promise<string | null> {
     try {
-      const runtimeClass = await callApi(
+      const runtimeClass = await this.call(
         'RuntimeClass read',
-        () => this.node.readRuntimeClass({ name }),
-        true
+        (request) => this.node.readRuntimeClass({ name }, request),
+        { retry: true, ...options }
       )
       return runtimeClass.handler
     } catch (error) {
@@ -113,20 +190,20 @@ class ClientSandboxCluster implements SandboxCluster {
     }
   }
 
-  createPod(pod: V1Pod): Promise<V1Pod> {
-    return callApi(
+  createPod(pod: V1Pod, options: CallOptions = {}): Promise<V1Pod> {
+    return this.call(
       'pod create',
-      () => this.core.createNamespacedPod({ namespace: this.namespace, body: pod }),
-      false
+      (request) => this.core.createNamespacedPod({ namespace: this.namespace, body: pod }, request),
+      { retry: false, ...options }
     )
   }
 
-  async readPod(name: string): Promise<V1Pod | null> {
+  async readPod(name: string, options: CallOptions = {}): Promise<V1Pod | null> {
     try {
-      return await callApi(
+      return await this.call(
         'pod read',
-        () => this.core.readNamespacedPod({ name, namespace: this.namespace }),
-        true
+        (request) => this.core.readNamespacedPod({ name, namespace: this.namespace }, request),
+        { retry: true, ...options }
       )
     } catch (error) {
       if (isKubernetesStatus(error, 404)) return null
@@ -134,20 +211,23 @@ class ClientSandboxCluster implements SandboxCluster {
     }
   }
 
-  async listPods(labelSelector: string): Promise<V1Pod[]> {
+  async listPods(labelSelector: string, options: CallOptions = {}): Promise<V1Pod[]> {
     const pods: V1Pod[] = []
     let continueToken: string | undefined
     do {
-      const page = await callApi(
+      const page = await this.call(
         'pod list',
-        () =>
-          this.core.listNamespacedPod({
-            namespace: this.namespace,
-            labelSelector,
-            limit: LIST_PAGE_SIZE,
-            ...(continueToken ? { _continue: continueToken } : {}),
-          }),
-        true
+        (request) =>
+          this.core.listNamespacedPod(
+            {
+              namespace: this.namespace,
+              labelSelector,
+              limit: LIST_PAGE_SIZE,
+              ...(continueToken ? { _continue: continueToken } : {}),
+            },
+            request
+          ),
+        { retry: true, ...options }
       )
       pods.push(...page.items)
       continueToken = page.metadata?._continue || undefined
@@ -155,89 +235,113 @@ class ClientSandboxCluster implements SandboxCluster {
     return pods
   }
 
+  async listPodEvents(name: string, options: CallOptions = {}): Promise<CoreV1Event[] | null> {
+    try {
+      const events = await this.call(
+        'event list',
+        (request) =>
+          this.core.listNamespacedEvent(
+            { namespace: this.namespace, fieldSelector: `involvedObject.name=${name}` },
+            request
+          ),
+        { retry: true, ...options }
+      )
+      return events.items
+    } catch (error) {
+      if (isKubernetesStatus(error, 403)) return null
+      throw error
+    }
+  }
+
   async watchPod(
     name: string,
     resourceVersion: string | undefined,
     onUpdate: (pod: V1Pod) => boolean,
     signal: AbortSignal
-  ): Promise<boolean> {
+  ): Promise<PodWatchEnd> {
     signal.throwIfAborted()
     let settled = false
-    let finish: (matched: boolean) => void = () => {}
+    let finish: (end: PodWatchEnd) => void = () => {}
     let fail: (error: unknown) => void = () => {}
-    const outcome = new Promise<boolean>((resolve, reject) => {
-      finish = (matched) => {
+    const outcome = new Promise<PodWatchEnd>((resolve, reject) => {
+      finish = (end) => {
+        if (settled) return
         settled = true
-        resolve(matched)
+        resolve(end)
       }
       fail = (error) => {
+        if (settled) return
         settled = true
         reject(error)
       }
     })
-    // Observed by the `await` below; this only keeps an abort during connect from reporting as
-    // an unhandled rejection before that.
-    outcome.catch(() => {})
-    let controller: AbortController | undefined
-    const onAbort = () => {
-      controller?.abort()
-      fail(signal.reason)
-    }
+    const onAbort = () => fail(signal.reason)
     signal.addEventListener('abort', onAbort, { once: true })
-    try {
-      controller = await this.watcher.watch(
-        `/api/v1/namespaces/${encodeURIComponent(this.namespace)}/pods`,
-        {
-          fieldSelector: `metadata.name=${name}`,
-          timeoutSeconds: WATCH_TIMEOUT_SECONDS,
-          ...(resourceVersion ? { resourceVersion } : {}),
-        },
-        (type: string, object: V1Pod) => {
-          if (settled || (type !== 'ADDED' && type !== 'MODIFIED')) return
-          if (onUpdate(object)) finish(true)
-        },
-        (error: unknown) => {
-          if (settled) return
-          // A watch that times out, is closed by the server, or expired its resourceVersion (410)
-          // just ends; the caller re-reads the pod and watches again.
-          if (error) logger.debug('Sandbox pod watch ended', { name, error: String(error) })
-          finish(false)
+    // Not awaited: client-node resolves it only once the response headers arrive, and the
+    // deadline must be able to end a connect that hangs.
+    const connecting = this.watcher.watch(
+      `/api/v1/namespaces/${encodeURIComponent(this.namespace)}/pods`,
+      {
+        fieldSelector: `metadata.name=${name}`,
+        timeoutSeconds: WATCH_TIMEOUT_SECONDS,
+        allowWatchBookmarks: false,
+        ...(resourceVersion ? { resourceVersion } : {}),
+      },
+      (type: string, object: unknown) => {
+        if (type === 'DELETED') return finish('deleted')
+        if (type === 'ERROR') return finish('ended')
+        if ((type === 'ADDED' || type === 'MODIFIED') && onUpdate(object as V1Pod)) {
+          finish('matched')
         }
-      )
+      },
+      (error: unknown) => {
+        if (!error) return finish('ended')
+        const status = watchStatus(error)
+        if (status === 403) {
+          return fail(
+            new KubernetesSandboxConfigError(
+              `Sim's service account may not watch pods in namespace "${this.namespace}" (SANDBOX_K8S_NAMESPACE). Grant it the watch verb on pods in the sandbox Role.`
+            )
+          )
+        }
+        logger.debug('Sandbox pod watch ended', { name, status, error: getErrorMessage(error) })
+        finish('ended')
+      }
+    )
+    connecting.catch(fail)
+    try {
       return await outcome
     } finally {
       signal.removeEventListener('abort', onAbort)
-      controller?.abort()
+      void connecting.then(
+        (controller) => controller.abort(),
+        () => {}
+      )
     }
   }
 
-  async setExpiresAt(name: string, expiresAtMs: number): Promise<void> {
-    await callApi(
+  async setExpiresAt(name: string, expiresAtMs: number, options: CallOptions = {}): Promise<void> {
+    await this.call(
       'pod patch',
-      () =>
+      (request) =>
         this.core.patchNamespacedPod(
           {
             name,
             namespace: this.namespace,
             body: { metadata: { annotations: { [EXPIRES_AT_ANNOTATION]: String(expiresAtMs) } } },
           },
-          this.mergePatch
+          request
         ),
-      true
+      { retry: true, contentType: MERGE_PATCH, ...options }
     )
   }
 
-  async deletePod(name: string): Promise<void> {
+  async deletePod(name: string, options: CallOptions = {}): Promise<void> {
     try {
-      await callApi(
+      await this.call(
         'pod delete',
-        () =>
-          this.core.deleteNamespacedPod({
-            name,
-            namespace: this.namespace,
-            gracePeriodSeconds: 0,
-          }),
-        true
+        (request) => this.core.deleteNamespacedPod({ name, namespace: this.namespace }, request),
+        { retry: true, ...options }
       )
     } catch (error) {
       if (isKubernetesStatus(error, 404)) return
@@ -246,16 +350,19 @@ class ClientSandboxCluster implements SandboxCluster {
   }
 }
 
-async function loadPatchOptions() {
-  const { PatchStrategy, setHeaderOptions } = await import('@kubernetes/client-node')
-  return setHeaderOptions('Content-Type', PatchStrategy.MergePatch)
-}
-
 /**
- * Loads cluster credentials the standard way: `KUBECONFIG` (or `~/.kube/config`) when present,
- * otherwise the pod's in-cluster service account.
+ * Loads cluster credentials: the file `KUBECONFIG` names (or `~/.kube/config`) when out of the
+ * cluster, otherwise the pod's in-cluster service account. Throws when there is neither, instead
+ * of client-node's silent fallback to an unauthenticated `http://localhost:8080`.
  */
 export async function loadDefaultKubeConfig(): Promise<KubeConfig> {
+  const kubeconfigFile = process.env.KUBECONFIG?.trim()
+  const homeConfig = path.join(process.env.HOME || homedir(), '.kube', 'config')
+  if (!kubeconfigFile && !existsSync(homeConfig) && !existsSync(SERVICE_ACCOUNT_TOKEN_PATH)) {
+    throw new KubernetesSandboxConfigError(
+      'Sim found no Kubernetes credentials: no KUBECONFIG, no ~/.kube/config, and no in-cluster service-account token. Run Sim in the cluster with a service account bound to the sandbox Role (and its token mounted), or set KUBECONFIG.'
+    )
+  }
   const { KubeConfig } = await import('@kubernetes/client-node')
   const config = new KubeConfig()
   config.loadFromDefault()
@@ -267,12 +374,17 @@ export async function openSandboxCluster(
   config: KubeConfig,
   namespace: string
 ): Promise<SandboxCluster> {
-  const { CoreV1Api, NodeV1Api, Watch } = await import('@kubernetes/client-node')
+  const {
+    CoreV1Api,
+    NodeV1Api,
+    Observable: ObservableClass,
+    Watch,
+  } = await import('@kubernetes/client-node')
   return new ClientSandboxCluster(
     namespace,
     config.makeApiClient(CoreV1Api),
     config.makeApiClient(NodeV1Api),
     new Watch(config),
-    await loadPatchOptions()
+    ObservableClass
   )
 }

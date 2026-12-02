@@ -106,6 +106,17 @@ export interface AgentSandboxConnection {
   /** The agent's self-termination deadline when the handle was made, by the caller's clock. */
   expiresAtMs: number
   /**
+   * Latest deadline the control plane allows (for Kubernetes, the pod's `activeDeadlineSeconds`).
+   * {@link SandboxHandle.extendLifetime} never asks the agent for more. Unbounded when omitted.
+   */
+  maxExpiresAtMs?: number
+  /**
+   * Runs before the agent is asked to live until `expiresAtMs`, so the control plane records the
+   * deadline first and a sweep that reads only the control plane never reaps a sandbox whose
+   * agent was told to stay up. A rejection fails the extension without contacting the agent.
+   */
+  beforeLifetimeExtended?(expiresAtMs: number): Promise<void>
+  /**
    * Home directory of the identity code runs as; relative file paths resolve against it, as on
    * E2B. Only an unprivileged agent (a developer machine or CI) has one other than `/home/user`.
    */

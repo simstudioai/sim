@@ -180,9 +180,19 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
   }
 }
 
+/** True for a pod this provider created, by its managed-by label. */
+export function isSimManagedPod(pod: V1Pod): boolean {
+  return pod.metadata?.labels?.[MANAGED_BY_LABEL] === MANAGED_BY_VALUE
+}
+
 /**
  * The agent's base URL, read from the pod itself: its IP and the port its sandbox container
  * declares. Null until the pod has an IP.
+ *
+ * The transport is plain HTTP on the pod network: the agent's bearer token and every command and
+ * file cross it unencrypted. That is why the sandbox namespace must admit only Sim's pods on the
+ * agent port (a NetworkPolicy), and why each token is derived per pod, so one pod's token cannot
+ * open another's agent.
  */
 export function agentBaseUrl(pod: V1Pod): string | null {
   const ip = pod.status?.podIP

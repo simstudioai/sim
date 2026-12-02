@@ -1,4 +1,4 @@
-import type { KubeConfig, V1Pod } from '@kubernetes/client-node'
+import type { CoreV1Event, V1Pod } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
 import {
   healthzResponseSchema,
@@ -6,11 +6,12 @@ import {
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
+import { interruptibleSleep, sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { compareStrings } from '@sim/utils/string'
 import { env } from '@/lib/core/config/env'
+import { isInsideTriggerRun } from '@/lib/core/config/trigger-runtime'
 import type { CodeLanguage } from '@/lib/execution/languages'
 import {
   SandboxAgentClient,
@@ -29,11 +30,11 @@ import {
   KubernetesSandboxConfigError,
   toPodCreateError,
 } from '@/lib/execution/remote-sandbox/kubernetes/errors'
-import { bindSandboxPod } from '@/lib/execution/remote-sandbox/kubernetes/handle'
 import { IsolationGuard } from '@/lib/execution/remote-sandbox/kubernetes/isolation'
 import {
   agentBaseUrl,
   buildSandboxPod,
+  isSimManagedPod,
   MANAGED_SELECTOR,
   podExpiresAtMs,
   podHardDeadlineMs,
@@ -75,6 +76,8 @@ const CREATE_TIMEOUT_MS = 3 * 60_000
 
 const MAX_CREATE_ATTEMPTS = 3
 const CREATE_BACKOFF = { baseMs: 500, maxMs: 5_000 }
+/** Pause before re-watching a pod whose watch ended without news; an API outage must not spin. */
+const WATCH_BACKOFF = { baseMs: 250, maxMs: 5_000 }
 const HEALTH_BACKOFF = { baseMs: 100, maxMs: 1_000 }
 const HEALTH_REQUEST_TIMEOUT_MS = 2_000
 
@@ -82,14 +85,37 @@ const HEALTH_REQUEST_TIMEOUT_MS = 2_000
 const POD_NAME_PREFIX = 'sim-sbx-'
 const POD_NAME_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
 
-/** Container waiting reasons that will not clear without an operator: fail the create now. */
-const FATAL_WAITING_REASONS = new Set([
-  'ErrImagePull',
-  'ImagePullBackOff',
+/** Container waiting reasons the kubelet never retries past: the create fails at once. */
+const PERMANENT_WAITING_REASONS = new Set([
   'InvalidImageName',
   'ErrImageNeverPull',
   'CreateContainerConfigError',
 ])
+
+/** Waiting reasons for an image pull the kubelet keeps retrying with back-off. */
+const PULL_WAITING_REASONS = new Set(['ErrImagePull', 'ImagePullBackOff'])
+
+/**
+ * Pull errors that no retry fixes: the image or tag does not exist, or the registry refused the
+ * credentials. The kubelet reports `Failed to pull image "<image>": <runtime error>` for
+ * ErrImagePull and `Back-off pulling image "<image>": <previous error>` for ImagePullBackOff
+ * (kubernetes `pkg/kubelet/images/image_manager.go`). containerd's resolver phrases a missing
+ * reference as `<ref>: not found` (gRPC `code = NotFound`) and a refused credential as
+ * `pull access denied, repository does not exist or may require authorization` or `failed to
+ * authorize` (containerd `core/remotes/docker/resolver.go`); the registry's own `manifest unknown`,
+ * `401 Unauthorized`, and `403 Forbidden` pass through. Anything else (timeouts, 5xx, rate limits)
+ * is treated as transient and waited out until the create deadline.
+ */
+const PERMANENT_PULL_ERROR =
+  /code = NotFound|: not found\b|manifest unknown|pull access denied|failed to authorize|authorization failed|401 Unauthorized|403 Forbidden/i
+
+/**
+ * The node has no runtime for the pod's RuntimeClass handler: containerd reports
+ * `no runtime for "<handler>" is configured`, and older runtimes `RuntimeHandler "<handler>" not
+ * supported`, in the kubelet's FailedCreatePodSandBox event.
+ */
+const MISSING_RUNTIME_HANDLER =
+  /no runtime for "[^"]*" is configured|RuntimeHandler "[^"]*" not supported/
 
 /** Rounds to whole seconds (the pod deadline's unit) and caps at the pod's hard lifetime. */
 function resolveKubernetesSandboxLifetimeMs(lifetimeMs: number): number {
@@ -102,14 +128,14 @@ function newPodName(): string {
 
 type PodProgress =
   | { state: 'ready'; baseUrl: string }
-  | { state: 'pending'; detail?: string }
+  | { state: 'pending'; detail?: string; pullError?: string }
   | { state: 'failed'; error: Error }
 
 /**
  * Where a starting pod stands. `failed` when it can no longer become ready: it finished, is being
- * deleted, or one of its containers is stuck on an image or configuration problem. Returned rather
- * than thrown, because it is also evaluated inside the watch callback, whose errors the client
- * discards.
+ * deleted, or a container is stuck on a problem no retry fixes. A transient pull failure stays
+ * `pending`, carrying its message for the deadline error. Returned rather than thrown, because it
+ * is also evaluated inside the watch callback, whose errors the client discards.
  */
 function podProgress(pod: V1Pod, kind: SandboxKind): PodProgress {
   const name = pod.metadata?.name ?? 'sandbox pod'
@@ -129,15 +155,25 @@ function podProgress(pod: V1Pod, kind: SandboxKind): PodProgress {
     ...(pod.status?.initContainerStatuses ?? []).map((status) => ({ status, init: true })),
     ...(pod.status?.containerStatuses ?? []).map((status) => ({ status, init: false })),
   ]
+  let pullError: string | undefined
   for (const { status, init } of statuses) {
     const waiting = status.state?.waiting
-    if (!waiting?.reason || !FATAL_WAITING_REASONS.has(waiting.reason)) continue
+    if (!waiting?.reason) continue
     const variable = init ? 'SANDBOX_K8S_AGENT_IMAGE' : imageVariableFor(kind)
-    return {
-      state: 'failed',
-      error: new KubernetesSandboxConfigError(
-        `Sandbox pod ${name} cannot start its ${init ? 'agent installer' : 'sandbox'} container (${waiting.reason}): ${waiting.message ?? status.image}. Check that ${variable} names an image the cluster can pull, and set SANDBOX_K8S_IMAGE_PULL_SECRET for a private registry.`
-      ),
+    const message = waiting.message ?? status.image
+    const permanent =
+      PERMANENT_WAITING_REASONS.has(waiting.reason) ||
+      (PULL_WAITING_REASONS.has(waiting.reason) && PERMANENT_PULL_ERROR.test(message))
+    if (permanent) {
+      return {
+        state: 'failed',
+        error: new KubernetesSandboxConfigError(
+          `Sandbox pod ${name} cannot start its ${init ? 'agent installer' : 'sandbox'} container (${waiting.reason}): ${message}. Check that ${variable} names an image that exists, and set SANDBOX_K8S_IMAGE_PULL_SECRET for a private registry.`
+        ),
+      }
+    }
+    if (PULL_WAITING_REASONS.has(waiting.reason)) {
+      pullError = `${waiting.reason} for ${variable}: ${message}`
     }
   }
   const sandboxRunning = pod.status?.containerStatuses?.some(
@@ -148,8 +184,16 @@ function podProgress(pod: V1Pod, kind: SandboxKind): PodProgress {
   const unscheduled = pod.status?.conditions?.find(
     (condition) => condition.type === 'PodScheduled' && condition.status === 'False'
   )
-  const detail = unscheduled?.message ?? pod.status?.message ?? phase
-  return { state: 'pending', ...(detail ? { detail } : {}) }
+  const detail = pullError ?? unscheduled?.message ?? pod.status?.message ?? phase
+  return { state: 'pending', ...(detail ? { detail } : {}), ...(pullError ? { pullError } : {}) }
+}
+
+/** A sandbox-creation failure the node will repeat forever: no runtime for the RuntimeClass. */
+function missingRuntimeHandler(events: readonly CoreV1Event[]): CoreV1Event | undefined {
+  return events.find(
+    (event) =>
+      event.reason === 'FailedCreatePodSandBox' && MISSING_RUNTIME_HANDLER.test(event.message ?? '')
+  )
 }
 
 /** Polls the agent's `/healthz` until it answers as a compatible agent or `signal` aborts. */
@@ -172,7 +216,7 @@ async function waitForAgent(baseUrl: string, signal: AbortSignal): Promise<void>
         "The sandbox agent does not speak this Sim release's protocol. Set SANDBOX_K8S_AGENT_IMAGE to the agent image of this release (or unset it to use the default)."
       )
     }
-    await sleep(backoffWithJitter(attempt, null, HEALTH_BACKOFF))
+    await interruptibleSleep(backoffWithJitter(attempt, null, HEALTH_BACKOFF), signal)
   }
 }
 
@@ -180,11 +224,69 @@ function readSettings(): KubernetesSandboxSettings {
   return readKubernetesSandboxSettings(env)
 }
 
+/** The live, unexpired session pods a lookup may consider, before the lease is applied. */
+interface SessionCandidates {
+  /** Oldest pod that can serve the requested lease, if any. */
+  pod: V1Pod | null
+  /** Live pods that cannot serve the lease before their hard deadline. */
+  exhausted: V1Pod[]
+}
+
 /**
- * The Kubernetes sandbox provider: one pod per sandbox, reached over its agent's HTTP API. It
- * keeps no per-sandbox state in memory. A pod's labels, its `sim.ai/expires-at` annotation, and a
- * token derived from its name are everything a replica needs, so any app replica can reconnect to
- * a session, stop its commands, or reap it.
+ * Sorts a session's pods into the one to reconnect to and the ones near their 24-hour cap. A pod
+ * qualifies when it is running, reachable, before its `sim.ai/expires-at`, started with the
+ * token this deployment derives for it (a pod from before a secret rotation can never
+ * authenticate), and running under the configured RuntimeClass (unless the operator accepted a
+ * shared kernel), so a pod from an older, weaker configuration is never reused. Of the pods that
+ * can also serve the lease, the oldest wins, so concurrent creates that raced converge on one.
+ */
+function selectSessionPods(
+  pods: readonly V1Pod[],
+  options: {
+    nowMs: number
+    leaseMs: number
+    settings: KubernetesSandboxSettings
+    tokenDigest: (podName: string) => string
+  }
+): SessionCandidates {
+  const live = pods.filter((pod) => {
+    const name = pod.metadata?.name
+    if (!name || pod.metadata?.deletionTimestamp || pod.status?.phase !== 'Running') return false
+    if (!agentBaseUrl(pod)) return false
+    const expiresAtMs = podExpiresAtMs(pod)
+    if (expiresAtMs === null || expiresAtMs <= options.nowMs) return false
+    if (
+      !options.settings.allowUnisolated &&
+      pod.spec?.runtimeClassName !== options.settings.runtimeClassName
+    ) {
+      return false
+    }
+    return podTokenDigest(pod) === options.tokenDigest(name)
+  })
+  const servesLease = (pod: V1Pod) => {
+    const hardDeadlineMs = podHardDeadlineMs(pod)
+    return hardDeadlineMs !== null && hardDeadlineMs >= options.nowMs + options.leaseMs
+  }
+  const usable = live.filter(servesLease)
+  usable.sort(
+    (a, b) =>
+      new Date(a.metadata?.creationTimestamp ?? 0).getTime() -
+        new Date(b.metadata?.creationTimestamp ?? 0).getTime() ||
+      compareStrings(a.metadata?.name ?? '', b.metadata?.name ?? '')
+  )
+  return { pod: usable[0] ?? null, exhausted: live.filter((pod) => !servesLease(pod)) }
+}
+
+/**
+ * The Kubernetes sandbox provider: one pod per sandbox, reached over its agent's HTTP API on the
+ * pod network (see {@link agentBaseUrl} for that transport's trust model). It keeps no
+ * per-sandbox state in memory. A pod's labels, its `sim.ai/expires-at` annotation, and a token
+ * derived from its name are everything a replica needs, so any app replica can reconnect to a
+ * session, stop its commands, or reap it.
+ *
+ * It runs only in the Sim app process. Trigger.dev workers cannot reach pod IPs or the cluster
+ * API, and a self-hosted deployment without `TRIGGER_DEV_ENABLED` already runs executions in the
+ * app, on the database-backed job queue.
  */
 function createKubernetesSandboxProvider(): SandboxProvider {
   let opened: {
@@ -193,18 +295,14 @@ function createKubernetesSandboxProvider(): SandboxProvider {
   } | null = null
 
   function open(settings: KubernetesSandboxSettings) {
+    if (isInsideTriggerRun()) {
+      throw new KubernetesSandboxConfigError(
+        'Kubernetes sandboxes run only from the Sim app, not from Trigger.dev workers, which cannot reach sandbox pods. Leave TRIGGER_DEV_ENABLED unset so executions run in the app on the database-backed job queue.'
+      )
+    }
     if (opened?.namespace === settings.namespace) return opened.access
     const access = (async () => {
-      let config: KubeConfig
-      try {
-        config = await loadDefaultKubeConfig()
-      } catch (error) {
-        throw new KubernetesSandboxConfigError(
-          `Could not load Kubernetes API credentials (${getErrorMessage(error)}). Run Sim in the cluster with a service account, or set KUBECONFIG.`,
-          { cause: error }
-        )
-      }
-      const cluster = await openSandboxCluster(config, settings.namespace)
+      const cluster = await openSandboxCluster(await loadDefaultKubeConfig(), settings.namespace)
       return { cluster, guard: new IsolationGuard(cluster) }
     })()
     const entry = { namespace: settings.namespace, access }
@@ -215,80 +313,127 @@ function createKubernetesSandboxProvider(): SandboxProvider {
     return access
   }
 
+  /** Deletes pods a failed create may have left behind; the reaper catches any this misses. */
+  async function discardPods(cluster: SandboxCluster, names: Iterable<string>): Promise<void> {
+    for (const name of names) {
+      await cluster.deletePod(name).catch((error: unknown) => {
+        logger.warn('Failed to delete a sandbox pod that did not start; the reaper retries', {
+          name,
+          error: getErrorMessage(error),
+        })
+      })
+    }
+  }
+
   /**
    * Creates the pod, retrying throttling and unanswered requests. A retry after a request that may
    * have reached the API server reuses the pod name, so a 409 then is our own pod, recognised by
-   * its token digest; a 409 on a fresh name is a collision and takes a new one.
+   * its token digest; a 409 on a fresh name is a collision and takes a new one. When the create
+   * fails for good, any pod an unanswered attempt may have made is deleted.
    */
   async function createPod(
     cluster: SandboxCluster,
     settings: KubernetesSandboxSettings,
-    build: (name: string, tokenDigest: string) => V1Pod
+    build: (name: string, tokenDigest: string) => V1Pod,
+    signal: AbortSignal
   ): Promise<{ pod: V1Pod; token: string }> {
     let name = newPodName()
-    let maybeCreated = false
-    for (let attempt = 1; ; attempt++) {
-      const token = deriveSandboxAgentToken(settings.tokenSecret, name)
-      const digest = sandboxAgentTokenDigest(token)
-      try {
-        return { pod: await cluster.createPod(build(name, digest)), token }
-      } catch (error) {
-        if (!(error instanceof KubernetesApiError)) throw error
-        const { failure } = error
-        if (failure.status === 409) {
-          if (maybeCreated) {
-            const existing = await cluster.readPod(name)
-            if (existing && podTokenDigest(existing) === digest) return { pod: existing, token }
+    const maybeCreated = new Set<string>()
+    try {
+      for (let attempt = 1; ; attempt++) {
+        const token = deriveSandboxAgentToken(settings.tokenSecret, name)
+        const digest = sandboxAgentTokenDigest(token)
+        try {
+          return { pod: await cluster.createPod(build(name, digest), { signal }), token }
+        } catch (error) {
+          if (!(error instanceof KubernetesApiError)) throw error
+          const { failure } = error
+          if (failure.status === 409) {
+            if (maybeCreated.has(name)) {
+              const existing = await cluster.readPod(name, { signal })
+              if (existing && podTokenDigest(existing) === digest) return { pod: existing, token }
+              maybeCreated.delete(name)
+            }
+            if (attempt >= MAX_CREATE_ATTEMPTS) throw toPodCreateError(failure, settings.namespace)
+            name = newPodName()
+            continue
           }
-          if (attempt >= MAX_CREATE_ATTEMPTS) throw toPodCreateError(failure, settings.namespace)
-          name = newPodName()
-          maybeCreated = false
-          continue
+          if (attempt >= MAX_CREATE_ATTEMPTS || !isRetryableKubernetesFailure(failure)) {
+            throw toPodCreateError(failure, settings.namespace)
+          }
+          if (failure.status !== 429) maybeCreated.add(name)
+          logger.warn('Sandbox pod create failed; retrying', { attempt, status: failure.status })
+          await sleep(
+            backoffWithJitter(attempt, parseRetryAfter(failure.retryAfter ?? null), CREATE_BACKOFF)
+          )
         }
-        if (attempt >= MAX_CREATE_ATTEMPTS || !isRetryableKubernetesFailure(failure)) {
-          throw toPodCreateError(failure, settings.namespace)
-        }
-        maybeCreated = maybeCreated || failure.status !== 429
-        logger.warn('Sandbox pod create failed; retrying', { attempt, status: failure.status })
-        await sleep(
-          backoffWithJitter(attempt, parseRetryAfter(failure.retryAfter ?? null), CREATE_BACKOFF)
-        )
       }
+    } catch (error) {
+      await discardPods(cluster, maybeCreated)
+      throw error
     }
   }
 
-  /** Follows the pod with a watch until it runs, then waits for its agent; bounded by `signal`. */
+  /**
+   * Follows the pod with a watch until it runs, then waits for its agent; bounded by `signal`.
+   * A watch that ends without news is re-read and re-watched after a back-off, so an API server
+   * that refuses or drops watches is never hammered. After each re-read of a scheduled pod, its
+   * events are checked for a node that has no runtime for the RuntimeClass, which never clears.
+   */
   async function waitUntilReady(
     cluster: SandboxCluster,
     created: V1Pod,
     kind: SandboxKind,
+    settings: KubernetesSandboxSettings,
     signal: AbortSignal
   ): Promise<{ pod: V1Pod; baseUrl: string }> {
     const name = created.metadata?.name ?? ''
     let pod = created
     let detail: string | undefined
+    let pullError: string | undefined
+    const observe = (update: V1Pod): PodProgress => {
+      pod = update
+      const progress = podProgress(update, kind)
+      if (progress.state === 'pending') {
+        detail = progress.detail
+        pullError = progress.pullError ?? pullError
+      }
+      return progress
+    }
     try {
-      for (;;) {
-        const progress = podProgress(pod, kind)
+      for (let quietEnds = 0; ; ) {
+        const progress = observe(pod)
         if (progress.state === 'failed') throw progress.error
         if (progress.state === 'ready') {
           await waitForAgent(progress.baseUrl, signal)
           return { pod, baseUrl: progress.baseUrl }
         }
-        detail = progress.detail
-        const changed = await cluster.watchPod(
+        const end = await cluster.watchPod(
           name,
           pod.metadata?.resourceVersion,
-          (update) => {
-            pod = update
-            return podProgress(update, kind).state !== 'pending'
-          },
+          (update) => observe(update).state !== 'pending',
           signal
         )
-        if (!changed) {
-          const latest = await cluster.readPod(name)
-          if (!latest) throw new Error(`Sandbox pod ${name} was deleted while starting`)
-          pod = latest
+        if (end === 'deleted') throw new Error(`Sandbox pod ${name} was deleted while starting`)
+        if (end === 'matched') {
+          quietEnds = 0
+          continue
+        }
+        quietEnds++
+        await interruptibleSleep(backoffWithJitter(quietEnds, null, WATCH_BACKOFF), signal)
+        signal.throwIfAborted()
+        const latest = await cluster.readPod(name, { signal })
+        if (!latest) throw new Error(`Sandbox pod ${name} was deleted while starting`)
+        pod = latest
+        if (latest.spec?.nodeName && latest.status?.phase === 'Pending') {
+          const failure = missingRuntimeHandler(
+            (await cluster.listPodEvents(name, { signal })) ?? []
+          )
+          if (failure) {
+            throw new KubernetesSandboxConfigError(
+              `Node ${latest.spec.nodeName} cannot run RuntimeClass "${settings.runtimeClassName ?? ''}" (SANDBOX_K8S_RUNTIME_CLASS): ${failure.message}. Install the runtime on every node the class schedules to, or give the RuntimeClass a nodeSelector for the nodes that have it.`
+            )
+          }
         }
       }
     } catch (error) {
@@ -297,7 +442,9 @@ function createKubernetesSandboxProvider(): SandboxProvider {
       throw new KubernetesSandboxCapacityError(
         reached
           ? `Sandbox pod ${name} is running but Sim could not reach its agent at ${reached}. Check that a NetworkPolicy lets Sim's pods reach the sandbox namespace on the agent port.`
-          : `Sandbox pod ${name} did not start before its create deadline${detail ? ` (${detail})` : ''}. The cluster may be out of capacity for sandboxes.`,
+          : pullError
+            ? `Sandbox pod ${name} could not pull its image before its create deadline (${pullError}). Check the registry is reachable from the nodes.`
+            : `Sandbox pod ${name} did not start before its create deadline${detail ? ` (${detail})` : ''}. The cluster may be out of capacity for sandboxes.`,
         { cause: error }
       )
     }
@@ -311,25 +458,19 @@ function createKubernetesSandboxProvider(): SandboxProvider {
     options: { language?: CodeLanguage; session: boolean; fallbackExpiresAtMs: number }
   ): SandboxHandle {
     const name = pod.metadata?.name ?? ''
-    const expiresAtMs = podExpiresAtMs(pod) ?? options.fallbackExpiresAtMs
-    const agent = createAgentSandboxHandle({
+    return createAgentSandboxHandle({
       sandboxId: name,
       baseUrl,
       token,
-      expiresAtMs,
+      expiresAtMs: podExpiresAtMs(pod) ?? options.fallbackExpiresAtMs,
+      maxExpiresAtMs: podHardDeadlineMs(pod) ?? Date.now() + SANDBOX_POD_MAX_LIFETIME_MS,
+      // Recorded on the pod before the agent hears of it, so the reaper, which reads only the
+      // annotation, never deletes a pod whose agent was told to stay up.
+      beforeLifetimeExtended: (expiresAtMs) => cluster.setExpiresAt(name, expiresAtMs),
       session: options.session,
       ...(options.language ? { language: options.language } : {}),
       kill: () => cluster.deletePod(name),
     })
-    return bindSandboxPod(
-      agent,
-      {
-        name,
-        expiresAtMs,
-        hardDeadlineMs: podHardDeadlineMs(pod) ?? Date.now() + SANDBOX_POD_MAX_LIFETIME_MS,
-      },
-      cluster
-    )
   }
 
   return {
@@ -340,48 +481,43 @@ function createKubernetesSandboxProvider(): SandboxProvider {
     async create(kind: SandboxKind, options?: CreateSandboxOptions): Promise<SandboxHandle> {
       const settings = readSettings()
       const image = imageFor(kind, settings, options?.imageRef)
-      const { cluster, guard } = await open(settings)
-      await guard.assertIsolated(settings)
-
       const lifetimeMs = resolveKubernetesSandboxLifetimeMs(
         options?.lifetimeMs ?? DEFAULT_SANDBOX_LIFETIME_MS
       )
       const requestedAtMs = Date.now()
       const expiresAtMs = requestedAtMs + lifetimeMs
+      const deadline = AbortSignal.timeout(Math.max(1, Math.min(CREATE_TIMEOUT_MS, lifetimeMs)))
+      const { cluster, guard } = await open(settings)
+      await guard.assertIsolated(settings, deadline)
+
       const sessionLabel = options?.sessionKey ? sessionLabelValue(options.sessionKey) : undefined
       logger.info('Creating Kubernetes sandbox pod', { kind, image, namespace: settings.namespace })
       options?.onProviderRequestStarted?.(requestedAtMs)
-      const { pod, token } = await createPod(cluster, settings, (name, tokenDigest) =>
-        buildSandboxPod({
-          name,
-          kind,
-          image,
-          settings,
-          tokenDigest,
-          expiresAtMs,
-          ...(sessionLabel ? { sessionLabel } : {}),
-        })
+      const { pod, token } = await createPod(
+        cluster,
+        settings,
+        (name, tokenDigest) =>
+          buildSandboxPod({
+            name,
+            kind,
+            image,
+            settings,
+            tokenDigest,
+            expiresAtMs,
+            ...(sessionLabel ? { sessionLabel } : {}),
+          }),
+        deadline
       )
       const name = pod.metadata?.name ?? ''
       try {
-        const ready = await waitUntilReady(
-          cluster,
-          pod,
-          kind,
-          AbortSignal.timeout(Math.max(1, Math.min(CREATE_TIMEOUT_MS, expiresAtMs - Date.now())))
-        )
+        const ready = await waitUntilReady(cluster, pod, kind, settings, deadline)
         return connect(cluster, ready.pod, ready.baseUrl, token, {
           ...(options?.language ? { language: options.language } : {}),
           session: sessionLabel !== undefined,
           fallbackExpiresAtMs: expiresAtMs,
         })
       } catch (error) {
-        await cluster.deletePod(name).catch((deleteError: unknown) => {
-          logger.warn('Failed to delete a sandbox pod that did not start; the reaper retries', {
-            name,
-            error: getErrorMessage(deleteError),
-          })
-        })
+        await discardPods(cluster, [name])
         throw error
       }
     },
@@ -392,15 +528,30 @@ function createKubernetesSandboxProvider(): SandboxProvider {
     ): Promise<SandboxHandle | null> {
       const settings = readSettings()
       const { cluster } = await open(settings)
-      const pods = await cluster.listPods(
-        `${MANAGED_SELECTOR},${SESSION_LABEL}=${sessionLabelValue(key)}`
+      const nowMs = Date.now()
+      const { pod, exhausted } = selectSessionPods(
+        await cluster.listPods(`${MANAGED_SELECTOR},${SESSION_LABEL}=${sessionLabelValue(key)}`),
+        {
+          nowMs,
+          leaseMs: options.lifetimeMs ?? 0,
+          settings,
+          tokenDigest: (name) =>
+            sandboxAgentTokenDigest(deriveSandboxAgentToken(settings.tokenSecret, name)),
+        }
       )
-      const pod = selectSessionPod(pods, {
-        nowMs: Date.now(),
-        leaseMs: options.lifetimeMs ?? 0,
-        tokenDigest: (name) =>
-          sandboxAgentTokenDigest(deriveSandboxAgentToken(settings.tokenSecret, name)),
-      })
+      // A pod too close to its cap for this lease is retired rather than left eligible for
+      // shorter leases, so the session's files never split across two pods. Its agent keeps
+      // running until its own deadline; the reaper deletes it after the grace period.
+      for (const retired of exhausted) {
+        const retiredName = retired.metadata?.name
+        if (!retiredName) continue
+        await cluster.setExpiresAt(retiredName, nowMs).catch((error: unknown) => {
+          logger.warn('Failed to retire a session pod near its lifetime cap', {
+            name: retiredName,
+            error: getErrorMessage(error),
+          })
+        })
+      }
       const baseUrl = pod ? agentBaseUrl(pod) : null
       if (!pod?.metadata?.name || !baseUrl) return null
       return connect(
@@ -411,7 +562,7 @@ function createKubernetesSandboxProvider(): SandboxProvider {
         {
           ...(options.language ? { language: options.language } : {}),
           session: true,
-          fallbackExpiresAtMs: Date.now(),
+          fallbackExpiresAtMs: nowMs,
         }
       )
     },
@@ -419,28 +570,26 @@ function createKubernetesSandboxProvider(): SandboxProvider {
     async stopSessionProcess(process: SessionProcessIdentity, signal: AbortSignal): Promise<void> {
       const settings = readSettings()
       const { cluster } = await open(settings)
-      const pod = await cluster.readPod(process.sandboxId)
+      const pod = await cluster.readPod(process.sandboxId, { signal })
       const baseUrl = pod ? agentBaseUrl(pod) : null
-      // Only the session's own running pod can still hold the process; anything else is gone.
+      const token = deriveSandboxAgentToken(settings.tokenSecret, process.sandboxId)
+      // Only the session's own running, Sim-made pod, started with this deployment's token, can
+      // still hold the process; anything else means the recorded sandbox is gone.
       if (
         !pod ||
         !baseUrl ||
         pod.status?.phase !== 'Running' ||
-        pod.metadata?.labels?.[SESSION_LABEL] !== sessionLabelValue(process.sessionKey)
+        !isSimManagedPod(pod) ||
+        pod.metadata?.labels?.[SESSION_LABEL] !== sessionLabelValue(process.sessionKey) ||
+        podTokenDigest(pod) !== sandboxAgentTokenDigest(token)
       ) {
         return
       }
-      const client = new SandboxAgentClient(
-        baseUrl,
-        deriveSandboxAgentToken(settings.tokenSecret, process.sandboxId)
-      )
       try {
-        await client.request(sandboxAgentProcessSignalPath(process.id), {
-          method: 'POST',
-          json: { signal: 'SIGKILL' },
-          signal,
-          retry: true,
-        })
+        await new SandboxAgentClient(baseUrl, token).request(
+          sandboxAgentProcessSignalPath(process.id),
+          { method: 'POST', json: { signal: 'SIGKILL' }, signal, retry: true }
+        )
       } catch (error) {
         if (error instanceof SandboxAgentRequestError && error.code === 'not_found') return
         throw error
@@ -452,35 +601,6 @@ function createKubernetesSandboxProvider(): SandboxProvider {
       return reapSandboxPods(cluster, deadline)
     },
   }
-}
-
-/**
- * The session pod to reconnect to: running, reachable, not past its `sim.ai/expires-at`, able to
- * stay up for the requested lease before its hard deadline, and started with the token this
- * deployment derives for it (a pod from before a secret rotation can never authenticate). The
- * oldest wins, so concurrent creates that raced converge on one pod.
- */
-function selectSessionPod(
-  pods: readonly V1Pod[],
-  options: { nowMs: number; leaseMs: number; tokenDigest: (podName: string) => string }
-): V1Pod | null {
-  const usable = pods.filter((pod) => {
-    const name = pod.metadata?.name
-    if (!name || pod.metadata?.deletionTimestamp || pod.status?.phase !== 'Running') return false
-    if (!agentBaseUrl(pod)) return false
-    const expiresAtMs = podExpiresAtMs(pod)
-    const hardDeadlineMs = podHardDeadlineMs(pod)
-    if (expiresAtMs === null || expiresAtMs <= options.nowMs) return false
-    if (hardDeadlineMs === null || hardDeadlineMs < options.nowMs + options.leaseMs) return false
-    return podTokenDigest(pod) === options.tokenDigest(name)
-  })
-  usable.sort(
-    (a, b) =>
-      new Date(a.metadata?.creationTimestamp ?? 0).getTime() -
-        new Date(b.metadata?.creationTimestamp ?? 0).getTime() ||
-      compareStrings(a.metadata?.name ?? '', b.metadata?.name ?? '')
-  )
-  return usable[0] ?? null
 }
 
 /** The provider selected by `SANDBOX_PROVIDER=kubernetes`. Inert until a sandbox is requested. */

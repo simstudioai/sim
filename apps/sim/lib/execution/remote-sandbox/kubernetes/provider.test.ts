@@ -7,11 +7,15 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { V1Pod } from '@kubernetes/client-node'
-import { SANDBOX_AGENT_TOKEN_SHA256_ENV } from '@sim/sandbox-agent-protocol'
+import type { CoreV1Event, V1Pod } from '@kubernetes/client-node'
+import { SANDBOX_AGENT_PORT, SANDBOX_AGENT_TOKEN_SHA256_ENV } from '@sim/sandbox-agent-protocol'
 import { setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
+import {
+  markInsideTriggerRun,
+  resetInsideTriggerRunForTests,
+} from '@/lib/core/config/trigger-runtime'
 import {
   KubernetesSandboxCapacityError,
   KubernetesSandboxConfigError,
@@ -25,16 +29,23 @@ import {
 
 /**
  * Drives the production provider, configured through its env vars and a real `KUBECONFIG` file,
- * through the real `@kubernetes/client-node` against an in-process API server speaking the REST
- * shapes the client uses (pods create/get/list/watch/patch/delete, RuntimeClass get), plus a
- * stand-in agent that checks bearer tokens against the pod's digest. The fake kubelet moves a pod
- * to Running at the stand-in agent's loopback address and port.
+ * through the real `@kubernetes/client-node` against an in-process API server, plus a stand-in
+ * agent on the agent port that checks bearer tokens against the pod's digest.
+ *
+ * The fake API server speaks the REST shapes the client uses: pods create/get/list (honouring
+ * `limit` and `continue`, and free to return short pages as the API allows), watch (replaying
+ * from a resourceVersion, and scriptable to fail or end early), merge-patch (refusing any other
+ * Content-Type), delete (marking `deletionTimestamp` before removal), events list, and
+ * RuntimeClass get. Its kubelet stand-in only ever writes pod status; its scheduler stand-in only
+ * binds `spec.nodeName`, as the real binding subresource does.
  *
  * Each test gets its own namespace: the provider opens one cluster client, with its own
  * RuntimeClass verdict, per namespace, so a test never sees another's cached verdict.
  */
 
 const HOUR_MS = 60 * 60 * 1000
+const MERGE_PATCH = 'application/merge-patch+json'
+const OTHER_SECRET = 'a-different-internal-secret-0123456789'
 let namespace = ''
 let namespaceCount = 0
 let kubeconfigDirectory = ''
@@ -47,6 +58,15 @@ interface StoredEvent {
   type: 'ADDED' | 'MODIFIED' | 'DELETED'
   pod: V1Pod
 }
+
+/** How the next watch request is answered; unscripted watches stream normally. */
+type WatchStep =
+  | { kind: 'status'; code: number }
+  | { kind: 'close' }
+  | { kind: 'error-event'; code: number }
+
+/** How the next pod create is answered; unscripted creates succeed. */
+type CreateStep = 'store-then-drop' | 'conflict' | 'quota' | 'forbidden'
 
 interface Watcher {
   name: string
@@ -75,11 +95,20 @@ function matchesSelector(pod: V1Pod, selector: string | null): boolean {
 class FakeKubernetes {
   readonly pods = new Map<string, V1Pod>()
   readonly runtimeClasses = new Map<string, string>()
-  readonly log: string[] = []
-  quotaExceeded = false
+  readonly events: CoreV1Event[] = []
+  readonly watchScript: WatchStep[] = []
+  readonly createScript: CreateStep[] = []
+  readonly watchStartedAt: number[] = []
+  /** Query strings of every pod DELETE, to check how a delete was asked for. */
+  readonly deleteQueries: string[] = []
+  /** When set, RuntimeClass reads are accepted but never answered. */
+  hangRuntimeClassReads = false
+  private hung: ServerResponse[] = []
+  /** The API may return fewer items than `limit`; a small page exercises `continue`. */
+  maxPageSize = Number.POSITIVE_INFINITY
   /** Runs after a pod is stored, standing in for the scheduler and kubelet. */
   onCreate: (name: string) => void = () => {}
-  private events: StoredEvent[] = []
+  private log: StoredEvent[] = []
   private watchers = new Set<Watcher>()
   private resourceVersion = 1
   private server: Server
@@ -105,11 +134,20 @@ class FakeKubernetes {
   }
 
   reset(): void {
+    for (const watcher of this.watchers) watcher.response.end()
+    this.watchers.clear()
     this.pods.clear()
     this.runtimeClasses.clear()
-    this.log.length = 0
-    this.events = []
-    this.quotaExceeded = false
+    this.events.length = 0
+    this.watchScript.length = 0
+    this.createScript.length = 0
+    this.watchStartedAt.length = 0
+    this.deleteQueries.length = 0
+    this.hangRuntimeClassReads = false
+    for (const response of this.hung) response.destroy()
+    this.hung = []
+    this.log = []
+    this.maxPageSize = Number.POSITIVE_INFINITY
     this.onCreate = () => {}
   }
 
@@ -138,24 +176,48 @@ class FakeKubernetes {
     }
     if (type === 'DELETED') this.pods.delete(name)
     else this.pods.set(name, stored)
-    const event = { resourceVersion: this.resourceVersion, type, pod: stored }
-    this.events.push(event)
+    this.log.push({ resourceVersion: this.resourceVersion, type, pod: stored })
     for (const watcher of this.watchers) {
-      if (watcher.name === name)
+      if (watcher.name === name) {
         watcher.response.write(`${JSON.stringify({ type, object: stored })}\n`)
+      }
     }
     return stored
   }
 
-  update(name: string, mutate: (pod: V1Pod) => V1Pod): void {
+  /** The kubelet stand-in: replaces a pod's status, never its spec. */
+  setStatus(name: string, status: V1Pod['status']): void {
     const pod = this.pods.get(name)
-    if (pod) this.put(mutate(pod))
+    if (pod) this.put({ ...pod, status })
+  }
+
+  /** The scheduler stand-in: binds the pod to a node, as the binding subresource does. */
+  bind(name: string, nodeName: string): void {
+    const pod = this.pods.get(name)
+    if (pod?.spec) this.put({ ...pod, spec: { ...pod.spec, nodeName } })
+  }
+
+  /**
+   * Deletes as the API server does: marked terminating first, removed once it has stopped. A force
+   * delete (grace period zero, as another actor may issue) skips straight to removal.
+   */
+  remove(name: string, force = false): void {
+    const pod = this.pods.get(name)
+    if (!pod) return
+    if (force) {
+      this.put(pod, 'DELETED')
+      return
+    }
+    this.put({ ...pod, metadata: { ...pod.metadata, deletionTimestamp: new Date() } })
+    setTimeout(() => {
+      const terminating = this.pods.get(name)
+      if (terminating) this.put(terminating, 'DELETED')
+    }, 20)
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://fake')
     const method = request.method ?? 'GET'
-    this.log.push(`${method} ${url.pathname}`)
     timeline.push(`api ${method} ${url.pathname}`)
     const json = (code: number, body: unknown) => {
       response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
@@ -163,6 +225,10 @@ class FakeKubernetes {
 
     const runtimeClass = /^\/apis\/node\.k8s\.io\/v1\/runtimeclasses\/([^/]+)$/.exec(url.pathname)
     if (runtimeClass && method === 'GET') {
+      if (this.hangRuntimeClassReads) {
+        this.hung.push(response)
+        return
+      }
       const handler = this.runtimeClasses.get(runtimeClass[1])
       if (handler === undefined) return json(404, statusBody(404, 'NotFound', 'not found'))
       return json(200, {
@@ -173,11 +239,25 @@ class FakeKubernetes {
       })
     }
 
+    if (url.pathname === `/api/v1/namespaces/${namespace}/events` && method === 'GET') {
+      const involved = (url.searchParams.get('fieldSelector') ?? '').replace(
+        'involvedObject.name=',
+        ''
+      )
+      return json(200, {
+        apiVersion: 'v1',
+        kind: 'EventList',
+        metadata: {},
+        items: this.events.filter((event) => event.involvedObject.name === involved),
+      })
+    }
+
     const collection = `/api/v1/namespaces/${namespace}/pods`
     if (url.pathname === collection && method === 'POST') {
       const pod = (await readBody(request)) as V1Pod
       const name = pod.metadata?.name ?? ''
-      if (this.quotaExceeded) {
+      const step = this.createScript.shift()
+      if (step === 'quota') {
         return json(
           403,
           statusBody(
@@ -187,44 +267,51 @@ class FakeKubernetes {
           )
         )
       }
-      if (this.pods.has(name)) return json(409, statusBody(409, 'AlreadyExists', 'exists'))
+      if (step === 'forbidden') {
+        return json(
+          403,
+          statusBody(
+            403,
+            'Forbidden',
+            'pods is forbidden: User "sim" cannot create resource "pods"'
+          )
+        )
+      }
+      if (step === 'conflict' || this.pods.has(name)) {
+        return json(409, statusBody(409, 'AlreadyExists', `pods "${name}" already exists`))
+      }
       const stored = this.put(
         {
           ...pod,
-          metadata: {
-            ...pod.metadata,
-            uid: `uid-${name}`,
-            creationTimestamp: new Date(),
-          },
+          metadata: { ...pod.metadata, uid: `uid-${name}`, creationTimestamp: new Date() },
           status: { phase: 'Pending' },
         },
         'ADDED'
       )
-      json(201, stored)
       this.onCreate(name)
-      return
+      // The pod exists, but the client never hears so: the create's outcome is ambiguous.
+      if (step === 'store-then-drop') return void request.socket.destroy()
+      return json(201, stored)
     }
     if (url.pathname === collection && method === 'GET') {
-      if (url.searchParams.get('watch') === 'true') {
-        const name = (url.searchParams.get('fieldSelector') ?? '').replace('metadata.name=', '')
-        const from = Number(url.searchParams.get('resourceVersion') ?? '0')
-        response.writeHead(200, { 'Content-Type': 'application/json' })
-        for (const event of this.events) {
-          if (event.resourceVersion > from && event.pod.metadata?.name === name) {
-            response.write(`${JSON.stringify({ type: event.type, object: event.pod })}\n`)
-          }
-        }
-        const watcher = { name, response }
-        this.watchers.add(watcher)
-        request.on('close', () => this.watchers.delete(watcher))
-        return
-      }
+      if (url.searchParams.get('watch') === 'true') return this.watch(url, request, response)
       const selector = url.searchParams.get('labelSelector')
+      const matching = [...this.pods.values()].filter((pod) => matchesSelector(pod, selector))
+      const offset = Number(url.searchParams.get('continue') ?? '0')
+      const pageSize = Math.min(
+        Number(url.searchParams.get('limit') ?? Number.POSITIVE_INFINITY),
+        this.maxPageSize
+      )
+      const items = matching.slice(offset, offset + pageSize)
+      const next = offset + items.length
       return json(200, {
         apiVersion: 'v1',
         kind: 'PodList',
-        metadata: { resourceVersion: String(this.resourceVersion) },
-        items: [...this.pods.values()].filter((pod) => matchesSelector(pod, selector)),
+        metadata: {
+          resourceVersion: String(this.resourceVersion),
+          ...(next < matching.length ? { continue: String(next) } : {}),
+        },
+        items,
       })
     }
 
@@ -234,62 +321,93 @@ class FakeKubernetes {
       if (!pod) return json(404, statusBody(404, 'NotFound', `pods "${item[1]}" not found`))
       if (method === 'GET') return json(200, pod)
       if (method === 'DELETE') {
-        this.put(pod, 'DELETED')
-        return json(200, pod)
+        this.deleteQueries.push(url.search)
+        this.remove(item[1])
+        return json(200, this.pods.get(item[1]))
       }
       if (method === 'PATCH') {
+        if (request.headers['content-type'] !== MERGE_PATCH) {
+          return json(415, statusBody(415, 'UnsupportedMediaType', 'unsupported patch type'))
+        }
         const patch = (await readBody(request)) as V1Pod
-        const patched = this.put({
-          ...pod,
-          metadata: {
-            ...pod.metadata,
-            annotations: { ...pod.metadata?.annotations, ...patch.metadata?.annotations },
-          },
-        })
-        return json(200, patched)
+        return json(
+          200,
+          this.put({
+            ...pod,
+            metadata: {
+              ...pod.metadata,
+              annotations: { ...pod.metadata?.annotations, ...patch.metadata?.annotations },
+            },
+          })
+        )
       }
     }
     json(404, statusBody(404, 'NotFound', 'no route'))
   }
+
+  private watch(url: URL, request: IncomingMessage, response: ServerResponse): void {
+    this.watchStartedAt.push(Date.now())
+    const step = this.watchScript.shift()
+    if (step?.kind === 'status') {
+      response.writeHead(step.code, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify(statusBody(step.code, 'Scripted', 'scripted watch failure')))
+      return
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' })
+    if (step?.kind === 'close') return void response.end()
+    if (step?.kind === 'error-event') {
+      const status = statusBody(step.code, 'Expired', 'too old resource version')
+      return void response.end(`${JSON.stringify({ type: 'ERROR', object: status })}\n`)
+    }
+    const name = (url.searchParams.get('fieldSelector') ?? '').replace('metadata.name=', '')
+    const from = Number(url.searchParams.get('resourceVersion') ?? '0')
+    for (const event of this.log) {
+      if (event.resourceVersion > from && event.pod.metadata?.name === name) {
+        response.write(`${JSON.stringify({ type: event.type, object: event.pod })}\n`)
+      }
+    }
+    const watcher = { name, response }
+    this.watchers.add(watcher)
+    request.on('close', () => this.watchers.delete(watcher))
+  }
 }
 
-/** Stand-in agent: answers health checks and accepts lifetime extensions under the pod's token. */
+/** Stand-in agent on the agent port: health checks, lifetime extensions, and signals. */
 class FakeAgent {
   readonly log: string[] = []
   /** Token digests the agent accepts, as the pod env would hand them over. */
   readonly accepted = new Set<string>()
   private server: Server
-  port = 0
 
   constructor() {
     this.server = createServer(async (request, response) => {
       const url = new URL(request.url ?? '/', 'http://agent')
+      const reply = (code: number, body: unknown) => {
+        response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
+      }
       if (url.pathname === '/healthz') {
-        response.writeHead(200, { 'Content-Type': 'application/json' })
-        response.end(JSON.stringify({ ok: true, protocol: 1, agentVersion: 'fake' }))
-        return
+        return reply(200, { ok: true, protocol: 1, agentVersion: 'fake' })
       }
       const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1] ?? ''
       if (!this.accepted.has(createHash('sha256').update(token).digest('hex'))) {
-        response.writeHead(401, { 'Content-Type': 'application/json' })
-        response.end(JSON.stringify({ error: { code: 'unauthorized', message: 'no' } }))
-        return
+        return reply(401, { error: { code: 'unauthorized', message: 'no' } })
       }
       const body = await readBody(request)
       this.log.push(`${request.method} ${url.pathname}`)
       timeline.push(`agent ${request.method} ${url.pathname}`)
-      if (url.pathname === '/v1/lifetime') {
-        response.writeHead(200, { 'Content-Type': 'application/json' })
-        response.end(JSON.stringify(body))
-        return
-      }
-      response.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
+      reply(200, url.pathname === '/v1/lifetime' ? body : {})
     })
   }
 
+  /**
+   * Binds the agent port on loopback, where the kubelet stand-in places every pod. The provider
+   * reads the port from the pod spec, which only the real scheduler and kubelet may change.
+   */
   async start(): Promise<void> {
-    await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve))
-    this.port = (this.server.address() as AddressInfo).port
+    await new Promise<void>((resolve, reject) => {
+      this.server.once('error', reject)
+      this.server.listen(SANDBOX_AGENT_PORT, '127.0.0.1', resolve)
+    })
   }
 
   async stop(): Promise<void> {
@@ -302,44 +420,64 @@ const cluster = new FakeKubernetes()
 const agent = new FakeAgent()
 
 /** Selects the provider's isolation settings for this test, as an operator would in env. */
-function configure(isolation: { runtimeClass?: string; allowUnisolated?: boolean } = {}) {
+function configure(
+  isolation: { runtimeClass?: string; allowUnisolated?: boolean; trustedHandlers?: string } = {}
+) {
   setEnv({
     SANDBOX_K8S_NAMESPACE: namespace,
     SANDBOX_K8S_RUNTIME_CLASS: isolation.runtimeClass ?? 'gvisor',
     SANDBOX_K8S_ALLOW_UNISOLATED: isolation.allowUnisolated ? 'true' : undefined,
+    SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: isolation.trustedHandlers,
   })
   return kubernetesProvider
 }
 
-/** The fake kubelet: starts the pod at the stand-in agent, accepting the digest the pod carries. */
-function runPod(pod: V1Pod): V1Pod {
-  const container = pod.spec?.containers[0]
-  const digest = container?.env?.find(({ name }) => name === SANDBOX_AGENT_TOKEN_SHA256_ENV)?.value
-  if (digest) agent.accepted.add(digest)
+function digestFor(name: string, secret = env.INTERNAL_API_SECRET): string {
+  return sandboxAgentTokenDigest(deriveSandboxAgentToken(secret, name))
+}
+
+function runningStatus(startTime = new Date()): V1Pod['status'] {
   return {
-    ...pod,
-    spec: pod.spec && {
-      ...pod.spec,
-      containers: pod.spec.containers.map((entry) => ({
-        ...entry,
-        ports: [{ name: 'agent', containerPort: agent.port }],
-      })),
-    },
-    status: {
-      phase: 'Running',
-      podIP: '127.0.0.1',
-      startTime: new Date(),
-      containerStatuses: [
-        {
-          name: 'sandbox',
-          image: container?.image ?? '',
-          imageID: '',
-          ready: true,
-          restartCount: 0,
-          state: { running: {} },
-        },
-      ],
-    },
+    phase: 'Running',
+    podIP: '127.0.0.1',
+    startTime,
+    containerStatuses: [
+      {
+        name: 'sandbox',
+        image: 'registry/function:1',
+        imageID: '',
+        ready: true,
+        restartCount: 0,
+        state: { running: {} },
+      },
+    ],
+  }
+}
+
+/** The kubelet stand-in starting a pod: the agent accepts the digest the pod was created with. */
+function startPod(name: string): void {
+  const digest = cluster.pods
+    .get(name)
+    ?.spec?.containers[0]?.env?.find(
+      ({ name: variable }) => variable === SANDBOX_AGENT_TOKEN_SHA256_ENV
+    )?.value
+  if (digest) agent.accepted.add(digest)
+  cluster.setStatus(name, runningStatus())
+}
+
+function waitingStatus(reason: string, message: string): V1Pod['status'] {
+  return {
+    phase: 'Pending',
+    containerStatuses: [
+      {
+        name: 'sandbox',
+        image: 'registry/function:1',
+        imageID: '',
+        ready: false,
+        restartCount: 0,
+        state: { waiting: { reason, message } },
+      },
+    ],
   }
 }
 
@@ -352,12 +490,12 @@ function seedPod(options: {
   sessionKey?: string
   secret?: string
   managed?: boolean
+  runtimeClassName?: string
 }): void {
   const now = Date.now()
   const created = new Date(now - options.createdAgoMs)
-  const digest = sandboxAgentTokenDigest(
-    deriveSandboxAgentToken(options.secret ?? env.INTERNAL_API_SECRET, options.name)
-  )
+  const digest = digestFor(options.name, options.secret)
+  const phase = options.phase ?? 'Running'
   cluster.put(
     {
       metadata: {
@@ -377,20 +515,17 @@ function seedPod(options: {
             : { 'sim.ai/expires-at': String(now + options.expiresInMs) },
       },
       spec: {
+        runtimeClassName: options.runtimeClassName ?? 'gvisor',
         containers: [
           {
             name: 'sandbox',
             image: 'registry/function:1',
             env: [{ name: SANDBOX_AGENT_TOKEN_SHA256_ENV, value: digest }],
-            ports: [{ name: 'agent', containerPort: agent.port }],
+            ports: [{ name: 'agent', containerPort: SANDBOX_AGENT_PORT }],
           },
         ],
       },
-      status: {
-        phase: options.phase ?? 'Running',
-        podIP: '127.0.0.1',
-        startTime: created,
-      },
+      status: phase === 'Running' ? runningStatus(created) : { phase },
     },
     'ADDED'
   )
@@ -419,20 +554,17 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  cluster.onCreate = () => {}
+  vi.useRealTimers()
+  resetInsideTriggerRunForTests()
 })
 
 describe('create', () => {
-  it('watches a new pod to Running, then hands back a handle its agent authenticates', async () => {
-    cluster.onCreate = (name) => {
-      setTimeout(() => cluster.update(name, runPod), 50)
-    }
+  it('watches a new pod to Running and hands back a handle its agent authenticates', async () => {
+    cluster.onCreate = (name) => setTimeout(() => startPod(name), 50)
     const sandbox = await configure().create('code', { lifetimeMs: 60_000, sessionKey: 'chat-1' })
 
-    const pod = cluster.pods.get(sandbox.sandboxId)
-    expect(pod?.spec?.runtimeClassName).toBe('gvisor')
-    expect(pod?.metadata?.labels?.['sim.ai/session']).toBe(sessionLabelValue('chat-1'))
-    expect(cluster.log).toContain(`GET /api/v1/namespaces/${namespace}/pods`)
+    expect(cluster.pods.get(sandbox.sandboxId)?.spec?.runtimeClassName).toBe('gvisor')
+    expect(cluster.watchStartedAt.length).toBeGreaterThan(0)
 
     await sandbox.extendLifetime?.(10 * 60_000)
     expect(agent.log).toEqual(['POST /v1/lifetime'])
@@ -440,8 +572,8 @@ describe('create', () => {
       cluster.pods.get(sandbox.sandboxId)?.metadata?.annotations?.['sim.ai/expires-at']
     )
     expect(annotated).toBeGreaterThan(Date.now() + 9 * 60_000)
-    // The pod's annotation is moved before the agent is asked, so the reaper never sees a pod
-    // whose agent outlives its recorded deadline.
+    // The pod's annotation moves before the agent is asked, so the reaper never sees a pod whose
+    // agent outlives its recorded deadline.
     const patched = timeline.indexOf(
       `api PATCH /api/v1/namespaces/${namespace}/pods/${sandbox.sandboxId}`
     )
@@ -449,11 +581,13 @@ describe('create', () => {
     expect(patched).toBeLessThan(timeline.indexOf('agent POST /v1/lifetime'))
 
     await sandbox.kill()
-    expect(cluster.pods.has(sandbox.sandboxId)).toBe(false)
+    await vi.waitFor(() => expect(cluster.pods.has(sandbox.sandboxId)).toBe(false))
+    // Deleted with the pod's own termination grace period, never forced.
+    expect(cluster.deleteQueries).toEqual([''])
   })
 
-  it('reports an exhausted ResourceQuota as a capacity limit and creates nothing', async () => {
-    cluster.quotaExceeded = true
+  it('reports an exhausted ResourceQuota as a capacity limit and leaves no pod', async () => {
+    cluster.createScript.push('quota')
     const error = await configure()
       .create('code', { lifetimeMs: 60_000 })
       .catch((caught: unknown) => caught)
@@ -462,33 +596,184 @@ describe('create', () => {
     expect(cluster.pods.size).toBe(0)
   })
 
-  it('fails fast on an image the cluster cannot pull, naming the variable, and deletes the pod', async () => {
-    cluster.onCreate = (name) => {
+  it('reports a create the service account may not make as configuration, naming the namespace', async () => {
+    cluster.createScript.push('forbidden')
+    const error = await configure()
+      .create('code', { lifetimeMs: 60_000 })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+    expect(String(error)).toMatch(/SANDBOX_K8S_NAMESPACE/)
+  })
+
+  it('adopts its own pod when the create it retries had already succeeded', async () => {
+    cluster.createScript.push('store-then-drop')
+    cluster.onCreate = (name) => startPod(name)
+    const created = await configure().create('code', { lifetimeMs: 60_000 })
+    expect([...cluster.pods.keys()]).toEqual([created.sandboxId])
+    expect(timeline.filter((entry) => entry.startsWith('api POST'))).toHaveLength(2)
+  })
+
+  it('takes a fresh name when its first name collides with a pod it did not make', async () => {
+    cluster.createScript.push('conflict')
+    cluster.onCreate = (name) => startPod(name)
+    const created = await configure().create('code', { lifetimeMs: 60_000 })
+    expect(timeline.filter((entry) => entry.startsWith('api POST'))).toHaveLength(2)
+    expect([...cluster.pods.keys()]).toEqual([created.sandboxId])
+  })
+
+  it('deletes a pod an unanswered create may have made when the create then fails', async () => {
+    cluster.createScript.push('store-then-drop', 'quota')
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /ResourceQuota/
+    )
+    await vi.waitFor(() => expect(cluster.pods.size).toBe(0))
+  })
+
+  it('fails at once on an image that does not exist, naming the variable, and deletes the pod', async () => {
+    cluster.onCreate = (name) =>
       setTimeout(
         () =>
-          cluster.update(name, (pod) => ({
-            ...pod,
-            status: {
-              phase: 'Pending',
-              containerStatuses: [
-                {
-                  name: 'sandbox',
-                  image: 'registry/function:1',
-                  imageID: '',
-                  ready: false,
-                  restartCount: 0,
-                  state: { waiting: { reason: 'ImagePullBackOff', message: 'pull denied' } },
-                },
-              ],
-            },
-          })),
+          cluster.setStatus(
+            name,
+            waitingStatus(
+              'ErrImagePull',
+              'Failed to pull image "registry/function:1": rpc error: code = NotFound desc = failed to pull and unpack image "registry/function:1": failed to resolve reference "registry/function:1": registry/function:1: not found'
+            )
+          ),
         20
       )
-    }
+    const startedAt = Date.now()
     await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
       /SANDBOX_K8S_FUNCTION_IMAGE/
     )
-    expect(cluster.pods.size).toBe(0)
+    expect(Date.now() - startedAt).toBeLessThan(10_000)
+    await vi.waitFor(() => expect(cluster.pods.size).toBe(0))
+  })
+
+  it('waits out a transient pull failure instead of failing the create', async () => {
+    cluster.onCreate = (name) => {
+      setTimeout(
+        () =>
+          cluster.setStatus(
+            name,
+            waitingStatus(
+              'ImagePullBackOff',
+              'Back-off pulling image "registry/function:1": failed to do request: dial tcp: i/o timeout'
+            )
+          ),
+        20
+      )
+      setTimeout(() => startPod(name), 200)
+    }
+    const created = await configure().create('code', { lifetimeMs: 60_000 })
+    expect(cluster.pods.get(created.sandboxId)?.status?.phase).toBe('Running')
+  })
+
+  it('deletes a pod that does not start before its create deadline, reporting the pull error', async () => {
+    cluster.onCreate = (name) =>
+      cluster.setStatus(
+        name,
+        waitingStatus(
+          'ErrImagePull',
+          'Failed to pull image "registry/function:1": unexpected status: 503 Service Unavailable'
+        )
+      )
+    const error = await configure()
+      .create('code', { lifetimeMs: 1_500 })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(KubernetesSandboxCapacityError)
+    expect(String(error)).toMatch(/503 Service Unavailable/)
+    await vi.waitFor(() => expect(cluster.pods.size).toBe(0))
+  })
+
+  it('fails at once when the node has no runtime for the RuntimeClass', async () => {
+    cluster.watchScript.push({ kind: 'close' })
+    cluster.onCreate = (name) => {
+      cluster.bind(name, 'node-a')
+      cluster.events.push({
+        metadata: { name: `${name}.1` },
+        involvedObject: { name, kind: 'Pod' },
+        reason: 'FailedCreatePodSandBox',
+        type: 'Warning',
+        message:
+          'Failed to create pod sandbox: rpc error: code = Unknown desc = failed to get sandbox runtime: no runtime for "runsc" is configured',
+      })
+    }
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /node-a cannot run RuntimeClass/
+    )
+  })
+
+  it('refuses to run inside a Trigger.dev worker, which cannot reach sandbox pods', async () => {
+    markInsideTriggerRun()
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /TRIGGER_DEV_ENABLED/
+    )
+    expect(timeline).toEqual([])
+  })
+
+  it('refuses to guess credentials when there is no kubeconfig and no service account', async () => {
+    vi.stubEnv('KUBECONFIG', '')
+    vi.stubEnv('HOME', kubeconfigDirectory)
+    const error = await configure()
+      .create('code', { lifetimeMs: 60_000 })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+    expect(String(error)).toMatch(/KUBECONFIG/)
+    expect(timeline).toEqual([])
+  })
+})
+
+describe('waiting for a pod', () => {
+  it('backs off between watches that end early or fail, instead of reconnecting at once', async () => {
+    cluster.watchScript.push(
+      { kind: 'close' },
+      { kind: 'status', code: 429 },
+      { kind: 'status', code: 500 }
+    )
+    // Starts only after every scripted watch has been made, so each failure is followed by one.
+    cluster.onCreate = (name) => setTimeout(() => startPod(name), 2_500)
+    await configure().create('code', { lifetimeMs: 60_000 })
+    const starts = cluster.watchStartedAt
+    const gaps = starts.slice(1, 4).map((at, index) => at - starts[index])
+    expect(gaps).toHaveLength(3)
+    expect(gaps.every((gap) => gap >= 150)).toBe(true)
+  })
+
+  it('re-reads and keeps watching after its resourceVersion expires', async () => {
+    cluster.watchScript.push({ kind: 'status', code: 410 }, { kind: 'error-event', code: 410 })
+    cluster.onCreate = (name) => setTimeout(() => startPod(name), 1_500)
+    const created = await configure().create('code', { lifetimeMs: 60_000 })
+    expect(cluster.pods.get(created.sandboxId)?.status?.phase).toBe('Running')
+    expect(cluster.watchStartedAt.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('reports a watch the service account may not make as configuration', async () => {
+    cluster.watchScript.push({ kind: 'status', code: 403 })
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /watch verb on pods/
+    )
+  })
+
+  it('fails as soon as the pod is force-deleted while starting', async () => {
+    cluster.onCreate = (name) => setTimeout(() => cluster.remove(name, true), 50)
+    const startedAt = Date.now()
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(/deleted/)
+    expect(Date.now() - startedAt).toBeLessThan(5_000)
+  })
+
+  it('cannot be held past its create deadline by an API request that never answers', async () => {
+    cluster.hangRuntimeClassReads = true
+    const startedAt = Date.now()
+    await expect(configure().create('code', { lifetimeMs: 1_500 })).rejects.toThrow()
+    expect(Date.now() - startedAt).toBeLessThan(5_000)
+  })
+
+  it('fails as soon as the pod is deleted while starting', async () => {
+    cluster.onCreate = (name) => setTimeout(() => cluster.remove(name), 50)
+    const startedAt = Date.now()
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(/deleted/)
+    expect(Date.now() - startedAt).toBeLessThan(5_000)
   })
 })
 
@@ -498,36 +783,62 @@ describe('isolation guard', () => {
     await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
       KubernetesSandboxConfigError
     )
-    expect(cluster.log.some((entry) => entry.startsWith('POST'))).toBe(false)
+    expect(timeline.some((entry) => entry.startsWith('api POST'))).toBe(false)
   })
 
-  it('refuses a RuntimeClass whose handler shares the node kernel', async () => {
+  it('refuses a handler it does not recognise as isolating', async () => {
     cluster.runtimeClasses.set('gvisor', 'runc')
-    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(/runc/)
-    expect(cluster.log.some((entry) => entry.startsWith('POST'))).toBe(false)
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(/"runc"/)
+    expect(timeline.some((entry) => entry.startsWith('api POST'))).toBe(false)
+  })
+
+  it('accepts a custom handler only when the operator lists it as trusted', async () => {
+    cluster.runtimeClasses.set('gvisor', 'acme-microvm')
+    cluster.onCreate = (name) => startPod(name)
+    await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS/
+    )
+    namespace = `sandboxes-${++namespaceCount}`
+    await expect(
+      configure({ trustedHandlers: 'acme-microvm' }).create('code', { lifetimeMs: 60_000 })
+    ).resolves.toBeDefined()
   })
 
   it('reads the RuntimeClass once per provider, not per create', async () => {
-    cluster.onCreate = (name) => cluster.update(name, runPod)
+    cluster.onCreate = (name) => startPod(name)
     const sandboxes = configure()
     await sandboxes.create('code', { lifetimeMs: 60_000 })
     await sandboxes.create('code', { lifetimeMs: 60_000 })
-    expect(cluster.log.filter((entry) => entry.includes('runtimeclasses'))).toHaveLength(1)
+    expect(timeline.filter((entry) => entry.includes('runtimeclasses'))).toHaveLength(1)
+  })
+
+  it('keeps a refusal for thirty seconds, then reads the RuntimeClass again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    cluster.runtimeClasses.set('gvisor', 'runc')
+    cluster.onCreate = (name) => startPod(name)
+    const sandboxes = configure()
+    await expect(sandboxes.create('code', { lifetimeMs: 60_000 })).rejects.toThrow(/"runc"/)
+
+    cluster.runtimeClasses.set('gvisor', 'runsc')
+    await expect(sandboxes.create('code', { lifetimeMs: 60_000 })).rejects.toThrow(/"runc"/)
+    vi.setSystemTime(Date.now() + 31_000)
+    await expect(sandboxes.create('code', { lifetimeMs: 60_000 })).resolves.toBeDefined()
+    expect(timeline.filter((entry) => entry.includes('runtimeclasses'))).toHaveLength(2)
   })
 
   it('runs without a RuntimeClass only when the operator opted into a shared kernel', async () => {
     cluster.runtimeClasses.clear()
-    cluster.onCreate = (name) => cluster.update(name, runPod)
+    cluster.onCreate = (name) => startPod(name)
     const sandbox = await configure({ runtimeClass: '', allowUnisolated: true }).create('code', {
       lifetimeMs: 60_000,
     })
     expect(cluster.pods.get(sandbox.sandboxId)?.spec).not.toHaveProperty('runtimeClassName')
-    expect(cluster.log.some((entry) => entry.includes('runtimeclasses'))).toBe(false)
+    expect(timeline.some((entry) => entry.includes('runtimeclasses'))).toBe(false)
   })
 })
 
 describe('findSessionSandbox', () => {
-  it('reconnects to the oldest live pod this deployment can authenticate to', async () => {
+  it('reconnects to the oldest live pod this deployment can authenticate to and trusts', async () => {
     seedPod({ name: 'expired', createdAgoMs: 3 * HOUR_MS, expiresInMs: -1_000, sessionKey: 'chat' })
     seedPod({
       name: 'oldest-live',
@@ -541,30 +852,36 @@ describe('findSessionSandbox', () => {
       createdAgoMs: 4 * HOUR_MS,
       expiresInMs: HOUR_MS,
       sessionKey: 'chat',
-      secret: 'a-different-internal-secret-0123456789',
+      secret: OTHER_SECRET,
+    })
+    seedPod({
+      name: 'shared-kernel',
+      createdAgoMs: 5 * HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+      runtimeClassName: 'runc-class',
     })
     seedPod({
       name: 'pending',
       phase: 'Pending',
-      createdAgoMs: 5 * HOUR_MS,
+      createdAgoMs: 6 * HOUR_MS,
       expiresInMs: HOUR_MS,
       sessionKey: 'chat',
     })
     seedPod({
       name: 'other-chat',
-      createdAgoMs: 6 * HOUR_MS,
+      createdAgoMs: 7 * HOUR_MS,
       expiresInMs: HOUR_MS,
       sessionKey: 'x',
     })
 
     const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
     expect(sandbox?.sandboxId).toBe('oldest-live')
-    // The reconnected handle authenticates with the token derived for that pod.
     await sandbox?.extendLifetime?.(2 * HOUR_MS)
     expect(agent.log).toEqual(['POST /v1/lifetime'])
   })
 
-  it('skips a pod whose 24-hour cap falls inside the requested lease', async () => {
+  it('retires a pod too close to its 24-hour cap, so later lookups cannot split the session', async () => {
     seedPod({
       name: 'near-cap',
       createdAgoMs: 23.9 * HOUR_MS,
@@ -572,8 +889,16 @@ describe('findSessionSandbox', () => {
       sessionKey: 'chat',
     })
     seedPod({ name: 'fresh', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
-    const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
-    expect(sandbox?.sandboxId).toBe('fresh')
+    const sandboxes = configure()
+    const long = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
+    expect(long?.sandboxId).toBe('fresh')
+    const retiredAt = Number(
+      cluster.pods.get('near-cap')?.metadata?.annotations?.['sim.ai/expires-at']
+    )
+    expect(retiredAt).toBeLessThanOrEqual(Date.now())
+    // A shorter lease no longer brings the retired pod back.
+    const short = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    expect(short?.sandboxId).toBe('fresh')
   })
 
   it('resolves null when the session has no live pod', async () => {
@@ -582,16 +907,51 @@ describe('findSessionSandbox', () => {
   })
 })
 
+describe('stopSessionProcess', () => {
+  it("signals the process on the session's own pod", async () => {
+    seedPod({ name: 'workbench', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    await configure().stopSessionProcess?.(
+      { id: 'process-1', sandboxId: 'workbench', sessionKey: 'chat' },
+      AbortSignal.timeout(5_000)
+    )
+    expect(agent.log).toEqual(['POST /v1/processes/process-1/signal'])
+  })
+
+  it('never signals a pod of another session, not made by Sim, or started with another token', async () => {
+    seedPod({ name: 'other-session', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'x' })
+    seedPod({
+      name: 'not-ours',
+      createdAgoMs: HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+      managed: false,
+    })
+    seedPod({
+      name: 'foreign-token',
+      createdAgoMs: HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+      secret: OTHER_SECRET,
+    })
+    // The stand-in agent would accept every token here, so only the provider's checks stop a call.
+    agent.accepted.add(digestFor('foreign-token'))
+    const sandboxes = configure()
+    for (const sandboxId of ['other-session', 'not-ours', 'foreign-token', 'missing']) {
+      await sandboxes.stopSessionProcess?.(
+        { id: 'process-1', sandboxId, sessionKey: 'chat' },
+        AbortSignal.timeout(5_000)
+      )
+    }
+    expect(agent.log).toEqual([])
+  })
+})
+
 describe('reapExpiredSandboxes', () => {
   it('deletes finished pods and pods past their deadline plus grace, and nothing else', async () => {
     seedPod({ name: 'succeeded', phase: 'Succeeded', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS })
     seedPod({ name: 'failed', phase: 'Failed', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS })
-    seedPod({
-      name: 'orphaned',
-      createdAgoMs: HOUR_MS,
-      // Past the five-minute grace.
-      expiresInMs: -6 * 60_000,
-    })
+    // Past the five-minute grace.
+    seedPod({ name: 'orphaned', createdAgoMs: HOUR_MS, expiresInMs: -6 * 60_000 })
     seedPod({ name: 'in-grace', createdAgoMs: HOUR_MS, expiresInMs: -60_000 })
     seedPod({ name: 'live', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS })
     seedPod({ name: 'unannotated-past-cap', createdAgoMs: 25 * HOUR_MS })
@@ -607,11 +967,22 @@ describe('reapExpiredSandboxes', () => {
     const result = await configure().reapExpiredSandboxes?.(AbortSignal.timeout(10_000))
 
     expect(result).toEqual({ deleted: 4, deferred: 0, failed: 0 })
-    expect([...cluster.pods.keys()].sort()).toEqual([
-      'in-grace',
-      'live',
-      'not-ours',
-      'unannotated-young',
-    ])
+    await vi.waitFor(() =>
+      expect([...cluster.pods.keys()].sort()).toEqual([
+        'in-grace',
+        'live',
+        'not-ours',
+        'unannotated-young',
+      ])
+    )
+  })
+
+  it('pages through a namespace larger than one API page', async () => {
+    cluster.maxPageSize = 2
+    for (const name of ['a', 'b', 'c', 'd', 'e']) {
+      seedPod({ name, phase: 'Succeeded', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS })
+    }
+    const result = await configure().reapExpiredSandboxes?.(AbortSignal.timeout(10_000))
+    expect(result?.deleted).toBe(5)
   })
 })
