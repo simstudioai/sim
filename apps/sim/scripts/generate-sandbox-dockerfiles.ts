@@ -39,17 +39,18 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createLogger } from '@sim/logger'
+import { SANDBOX_AGENT_USER } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
 import {
   FUNCTION_APT_PACKAGES,
+  FUNCTION_BASE_IMAGE,
+  FUNCTION_BASE_NODE_VERSION,
+  FUNCTION_BASE_NODE_VERSION_ASSERT,
+  FUNCTION_BASE_PYTHON_VERSION,
   FUNCTION_COMMAND_ALIASES_ASSERT,
   FUNCTION_COMMAND_ALIASES_SETUP,
   FUNCTION_COMMANDS_ASSERT,
-  FUNCTION_DAYTONA_BASE_IMAGE,
-  FUNCTION_DAYTONA_NODE_VERSION,
-  FUNCTION_DAYTONA_NODE_VERSION_ASSERT,
-  FUNCTION_DAYTONA_PYTHON_VERSION,
   FUNCTION_NODE_ARCHIVE_SHA256,
   FUNCTION_NODE_VERSION_ASSERT,
   FUNCTION_NPM_CLI_PACKAGES,
@@ -122,12 +123,14 @@ const SANDBOX_IMAGES = [
 const APT_INSTALL = 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends'
 const CONTINUATION = ' \\\n    '
 
+const { name: USER, uid: USER_ID, gid: GROUP_ID, home: USER_HOME } = SANDBOX_AGENT_USER
+
 /** The E2B sandbox user, which the agent switches to for user code. */
 const CREATE_SANDBOX_USER = [
-  'groupadd --gid 1000 user',
-  'useradd --uid 1000 --gid 1000 --create-home --home-dir /home/user --shell /bin/bash user',
+  `groupadd --gid ${GROUP_ID} ${USER}`,
+  `useradd --uid ${USER_ID} --gid ${GROUP_ID} --create-home --home-dir ${USER_HOME} --shell /bin/bash ${USER}`,
   'mkdir -p /workspace /opt/sim-deps',
-  'chown user:user /workspace',
+  `chown ${USER}:${USER} /workspace`,
 ].join(' && ')
 
 interface NodeArchiveChecksums {
@@ -167,8 +170,8 @@ function header(sources: string, purpose: string): string {
     '#',
     `# ${purpose}`,
     '# Root stays the default user: the in-sandbox agent, injected by the pod',
-    '# initContainer rather than baked in, runs as root and drops to `user`',
-    '# (uid/gid 1000, home /home/user) for user code.',
+    `# initContainer rather than baked in, runs as root and drops to \`${USER}\``,
+    `# (uid/gid ${USER_ID}, home ${USER_HOME}) for user code.`,
   ].join('\n')
 }
 
@@ -176,7 +179,7 @@ function renderFunctionDockerfile(manifest: FunctionSandboxParityManifest): stri
   const pipPackages = [...getPinnedFunctionPythonPackages(manifest), ...FUNCTION_PIP_CLI_PACKAGES]
   const asserts = [
     FUNCTION_NODE_VERSION_ASSERT,
-    FUNCTION_DAYTONA_NODE_VERSION_ASSERT,
+    FUNCTION_BASE_NODE_VERSION_ASSERT,
     FUNCTION_PYTHON_VERSION_ASSERT,
     FUNCTION_COMMANDS_ASSERT,
     FUNCTION_COMMAND_ALIASES_ASSERT,
@@ -190,16 +193,16 @@ function renderFunctionDockerfile(manifest: FunctionSandboxParityManifest): stri
       'apps/sim/scripts/function-sandbox-packages.ts, apps/sim/scripts/function-sandbox-manifest.json',
       'Function sandbox (JavaScript, Python, Shell) for the Kubernetes sandbox provider.'
     ),
-    `FROM ${FUNCTION_DAYTONA_BASE_IMAGE}`,
+    `FROM ${FUNCTION_BASE_IMAGE}`,
     'ARG TARGETARCH',
     run(aptInstall(FUNCTION_APT_PACKAGES)),
-    run(nodeArchiveInstall(FUNCTION_DAYTONA_NODE_VERSION, FUNCTION_NODE_ARCHIVE_SHA256)),
+    run(nodeArchiveInstall(FUNCTION_BASE_NODE_VERSION, FUNCTION_NODE_ARCHIVE_SHA256)),
     run(`python3 -m pip install --no-cache-dir${CONTINUATION}${pipPackages.join(CONTINUATION)}`),
     run(`npm install -g ${FUNCTION_NPM_CLI_PACKAGES.join(' ')}`),
     run(FUNCTION_COMMAND_ALIASES_SETUP),
     run(CREATE_SANDBOX_USER),
     ...asserts.map(run),
-    'WORKDIR /home/user\n',
+    `WORKDIR ${USER_HOME}\n`,
   ].join('\n\n')
 }
 
@@ -210,7 +213,7 @@ function renderPiDockerfile(): string {
       'apps/sim/scripts/pi-sandbox-packages.ts',
       'Pi sandbox (Create PR, Review Code) for the Kubernetes sandbox provider.'
     ),
-    `FROM ${FUNCTION_DAYTONA_BASE_IMAGE}`,
+    `FROM ${FUNCTION_BASE_IMAGE}`,
     'ARG TARGETARCH',
     run(aptInstall(['curl', 'ca-certificates', 'gnupg', 'xz-utils'])),
     run(
@@ -220,20 +223,20 @@ function renderPiDockerfile(): string {
     run(`npm install -g${CONTINUATION}${PI_GLOBAL_NPM_PACKAGES.join(CONTINUATION)}`),
     run(PI_BUN_VERSION_ASSERT),
     run(CREATE_SANDBOX_USER),
-    'WORKDIR /home/user\n',
+    `WORKDIR ${USER_HOME}\n`,
   ].join('\n\n')
 }
 
 function readFunctionManifest(): FunctionSandboxParityManifest {
   const manifest = readFunctionSandboxParityManifest(FUNCTION_MANIFEST_PATH)
-  if (manifest.runtime.node !== FUNCTION_DAYTONA_NODE_VERSION) {
+  if (manifest.runtime.node !== FUNCTION_BASE_NODE_VERSION) {
     throw new Error(
-      `function-sandbox-manifest.json requires Node ${manifest.runtime.node}, but the image is pinned to ${FUNCTION_DAYTONA_NODE_VERSION}`
+      `function-sandbox-manifest.json requires Node ${manifest.runtime.node}, but the image is pinned to ${FUNCTION_BASE_NODE_VERSION}`
     )
   }
-  if (manifest.runtime.python !== FUNCTION_DAYTONA_PYTHON_VERSION) {
+  if (manifest.runtime.python !== FUNCTION_BASE_PYTHON_VERSION) {
     throw new Error(
-      `function-sandbox-manifest.json requires Python ${manifest.runtime.python}, but the base image is pinned to ${FUNCTION_DAYTONA_PYTHON_VERSION}`
+      `function-sandbox-manifest.json requires Python ${manifest.runtime.python}, but the base image is pinned to ${FUNCTION_BASE_PYTHON_VERSION}`
     )
   }
   return manifest

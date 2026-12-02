@@ -13,19 +13,19 @@
  */
 
 /** Daytona equivalent of the current E2B Python/Debian foundation. */
-export const FUNCTION_DAYTONA_PYTHON_VERSION = '3.13.14'
-export const FUNCTION_DAYTONA_BASE_IMAGE = `python:${FUNCTION_DAYTONA_PYTHON_VERSION}-slim-trixie@sha256:6771159cd4fa5d9bba1258caf0b82e6b73458c694d178ad97c5e925c2d0e1a91`
+export const FUNCTION_BASE_PYTHON_VERSION = '3.13.14'
+export const FUNCTION_BASE_IMAGE = `python:${FUNCTION_BASE_PYTHON_VERSION}-slim-trixie@sha256:6771159cd4fa5d9bba1258caf0b82e6b73458c694d178ad97c5e925c2d0e1a91`
 
 /** Runtime versions shared by both providers and asserted during every build. */
 export const FUNCTION_NODE_MAJOR = 20
-export const FUNCTION_DAYTONA_NODE_VERSION = '20.20.2'
+export const FUNCTION_BASE_NODE_VERSION = '20.20.2'
 export const FUNCTION_PYTHON_MAJOR = 3
 export const FUNCTION_PYTHON_MINOR = 13
 
 const FUNCTION_DAYTONA_NODE_ARCHIVE =
-  `node-v${FUNCTION_DAYTONA_NODE_VERSION}-linux-x64.tar.xz` as const
+  `node-v${FUNCTION_BASE_NODE_VERSION}-linux-x64.tar.xz` as const
 export const FUNCTION_DAYTONA_NODE_URL =
-  `https://nodejs.org/dist/v${FUNCTION_DAYTONA_NODE_VERSION}/${FUNCTION_DAYTONA_NODE_ARCHIVE}` as const
+  `https://nodejs.org/dist/v${FUNCTION_BASE_NODE_VERSION}/${FUNCTION_DAYTONA_NODE_ARCHIVE}` as const
 export const FUNCTION_DAYTONA_NODE_SHA256 =
   'df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d'
 export const FUNCTION_DAYTONA_NODE_INSTALL = [
@@ -237,7 +237,7 @@ export const FUNCTION_COMMAND_ALIASES_SETUP = [
 export const FUNCTION_COMMAND_ALIASES_ASSERT = 'fd --version >/dev/null && bat --version >/dev/null'
 
 export const FUNCTION_NODE_VERSION_ASSERT = `node -e "if (Number(process.versions.node.split('.')[0]) !== ${FUNCTION_NODE_MAJOR}) process.exit(1)"`
-export const FUNCTION_DAYTONA_NODE_VERSION_ASSERT = `node -e "if (process.versions.node !== '${FUNCTION_DAYTONA_NODE_VERSION}') process.exit(1)"`
+export const FUNCTION_BASE_NODE_VERSION_ASSERT = `node -e "if (process.versions.node !== '${FUNCTION_BASE_NODE_VERSION}') process.exit(1)"`
 export const FUNCTION_PYTHON_VERSION_ASSERT = `python3 -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (${FUNCTION_PYTHON_MAJOR}, ${FUNCTION_PYTHON_MINOR}) else 1)"`
 export const FUNCTION_COMMANDS_ASSERT = `for command in ${FUNCTION_REQUIRED_COMMANDS.join(' ')}; do command -v "$command" >/dev/null || exit 1; done`
 export const FUNCTION_PYTHON_IMPORTS_ASSERT = `python3 -c 'import importlib, importlib.metadata as metadata; packages = ${JSON.stringify(FUNCTION_BASE_PYTHON_PACKAGE_IMPORTS)}; [(metadata.version(item["distribution"]), importlib.import_module(item["importName"])) for item in packages]'`

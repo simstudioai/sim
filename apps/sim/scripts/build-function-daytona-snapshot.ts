@@ -26,14 +26,14 @@ import {
 } from '@/lib/execution/remote-sandbox/function-resources'
 import {
   FUNCTION_APT_PACKAGES,
+  FUNCTION_BASE_IMAGE,
+  FUNCTION_BASE_NODE_VERSION,
+  FUNCTION_BASE_NODE_VERSION_ASSERT,
+  FUNCTION_BASE_PYTHON_VERSION,
   FUNCTION_COMMAND_ALIASES_ASSERT,
   FUNCTION_COMMAND_ALIASES_SETUP,
   FUNCTION_COMMANDS_ASSERT,
-  FUNCTION_DAYTONA_BASE_IMAGE,
   FUNCTION_DAYTONA_NODE_INSTALL,
-  FUNCTION_DAYTONA_NODE_VERSION,
-  FUNCTION_DAYTONA_NODE_VERSION_ASSERT,
-  FUNCTION_DAYTONA_PYTHON_VERSION,
   FUNCTION_NODE_VERSION_ASSERT,
   FUNCTION_NPM_CLI_PACKAGES,
   FUNCTION_NPM_CLI_VERSIONS_ASSERT,
@@ -59,7 +59,7 @@ const RESOURCES = {
 
 export function createFunctionImage(manifest: FunctionSandboxParityManifest) {
   const pinnedPythonPackages = getPinnedFunctionPythonPackages(manifest)
-  return Image.base(FUNCTION_DAYTONA_BASE_IMAGE).runCommands(
+  return Image.base(FUNCTION_BASE_IMAGE).runCommands(
     `apt-get update && ${APT_INSTALL} ${FUNCTION_APT_PACKAGES.join(' ')} && rm -rf /var/lib/apt/lists/*`,
     FUNCTION_DAYTONA_NODE_INSTALL,
     `python3 -m pip install --no-cache-dir ${[...pinnedPythonPackages, ...FUNCTION_PIP_CLI_PACKAGES].join(' ')}`,
@@ -67,7 +67,7 @@ export function createFunctionImage(manifest: FunctionSandboxParityManifest) {
     FUNCTION_COMMAND_ALIASES_SETUP,
     'mkdir -p /workspace /opt/sim-deps',
     FUNCTION_NODE_VERSION_ASSERT,
-    FUNCTION_DAYTONA_NODE_VERSION_ASSERT,
+    FUNCTION_BASE_NODE_VERSION_ASSERT,
     FUNCTION_PYTHON_VERSION_ASSERT,
     FUNCTION_COMMANDS_ASSERT,
     FUNCTION_COMMAND_ALIASES_ASSERT,
@@ -100,21 +100,21 @@ async function main(): Promise<void> {
   }
 
   const manifest = readFunctionSandboxParityManifest(manifestPath)
-  if (manifest.runtime.node !== FUNCTION_DAYTONA_NODE_VERSION) {
+  if (manifest.runtime.node !== FUNCTION_BASE_NODE_VERSION) {
     throw new Error(
-      `E2B parity manifest requires Node ${manifest.runtime.node}, but the Daytona bootstrap is pinned to ${FUNCTION_DAYTONA_NODE_VERSION}`
+      `E2B parity manifest requires Node ${manifest.runtime.node}, but the Daytona bootstrap is pinned to ${FUNCTION_BASE_NODE_VERSION}`
     )
   }
-  if (manifest.runtime.python !== FUNCTION_DAYTONA_PYTHON_VERSION) {
+  if (manifest.runtime.python !== FUNCTION_BASE_PYTHON_VERSION) {
     throw new Error(
-      `E2B parity manifest requires Python ${manifest.runtime.python}, but the Daytona base is pinned to ${FUNCTION_DAYTONA_PYTHON_VERSION}`
+      `E2B parity manifest requires Python ${manifest.runtime.python}, but the Daytona base is pinned to ${FUNCTION_BASE_PYTHON_VERSION}`
     )
   }
   const functionImage = createFunctionImage(manifest)
 
   logger.info('Building Function Daytona snapshot', {
     snapshotName,
-    baseImage: FUNCTION_DAYTONA_BASE_IMAGE,
+    baseImage: FUNCTION_BASE_IMAGE,
     manifestPath,
     resources: RESOURCES,
   })

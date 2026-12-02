@@ -24,6 +24,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createLogger } from '@sim/logger'
+import { SANDBOX_AGENT_USER } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   assertFunctionSandboxParityMatches,
@@ -42,10 +43,12 @@ const FUNCTION_MANIFEST_PATH = resolve(
 )
 const DOCKER_OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024
 
+const { name: USER, uid: USER_ID, gid: GROUP_ID, home: USER_HOME } = SANDBOX_AGENT_USER
+
 const USER_CONTRACT_CHECK = [
-  'test "$(id -un):$(id -u):$(id -g)" = "user:1000:1000"',
-  'test "$HOME" = /home/user',
-  'test -w /home/user',
+  `test "$(id -un):$(id -u):$(id -g)" = "${USER}:${USER_ID}:${GROUP_ID}"`,
+  `test "$HOME" = ${USER_HOME}`,
+  `test -w ${USER_HOME}`,
   'test -w /workspace',
   'test -d /opt/sim-deps',
 ].join(' && ')
@@ -118,7 +121,7 @@ function verifyFunctionManifest(image: string): void {
   const output = runInImage(
     'Function parity probe',
     image,
-    'user',
+    USER,
     createFunctionSandboxParityProbe(RESULT_PREFIX)
   )
   const line = output.split('\n').find((candidate) => candidate.startsWith(RESULT_PREFIX))
@@ -148,11 +151,11 @@ function main(): void {
   logger.info('Verifying sandbox image', { kind, image })
 
   assertRootDefaultUser(image)
-  runInImage('User contract check', image, 'user', USER_CONTRACT_CHECK)
+  runInImage('User contract check', image, USER, USER_CONTRACT_CHECK)
   if (kind === 'function') {
     verifyFunctionManifest(image)
   } else {
-    runInImage('Pi runtime check', image, 'user', PI_TOOLS_CHECK)
+    runInImage('Pi runtime check', image, USER, PI_TOOLS_CHECK)
   }
 
   logger.info('Sandbox image verified', { kind, image })
