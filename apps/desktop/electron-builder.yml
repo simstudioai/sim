@@ -22,8 +22,8 @@ extraResources:
 
 asar: true
 
-# Native modules cannot be dlopen'd from inside an asar. The Help-search addon
-# is already universal; `scripts/ensure-pty-prebuilds.ts` guarantees both pty
+# Native modules cannot be dlopen'd from inside an asar. The native addons are
+# already universal; `scripts/ensure-pty-prebuilds.ts` guarantees both pty
 # prebuilds are present before packaging.
 asarUnpack:
   - "**/node_modules/@lydell/node-pty-*/prebuilds/**"

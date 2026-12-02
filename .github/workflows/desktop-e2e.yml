@@ -308,6 +308,15 @@ jobs:
           bunx electron-builder --mac dir --universal --publish never \
             -c.mac.identity=- -c.mac.hardenedRuntime=false
 
+      # Reads an item from a throwaway keychain it puts on the search list, so it
+      # stays in CI. A Keychain prompt would block headlessly; the timeout fails it fast.
+      - name: Read a throwaway Keychain item through the native addon
+        working-directory: apps/desktop
+        timeout-minutes: 3
+        env:
+          SIM_KEYCHAIN_ITEM_TEST: '1'
+        run: bunx vitest run src/main/browser-import/keychain-native.test.ts
+
       - name: Run packaged Electron smoke suite
         working-directory: apps/desktop
         run: |

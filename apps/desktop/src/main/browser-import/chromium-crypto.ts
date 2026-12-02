@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process'
 import { createDecipheriv, createHash, pbkdf2Sync } from 'node:crypto'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { ImportFailure } from '@/main/browser-import/types'
 
@@ -8,15 +11,18 @@ import { ImportFailure } from '@/main/browser-import/types'
  * Chrome's macOS value encryption (Chromium's `OSCrypt`, scheme `v10`).
  *
  * The key is derived from a random password Chrome stores in the login
- * Keychain. Reading it goes through the documented `security` tool, so macOS
- * applies its own Keychain ACL — the user gets the standard "allow access"
- * prompt for a binary that is not on the item's ACL, and a denial is a hard
- * failure here. Nothing in this module weakens or works around that check.
+ * Keychain. Sim reads it in-process through the native `keychain` addon, so
+ * macOS applies its own Keychain ACL to Sim itself: the user gets the standard
+ * "allow access" prompt naming Sim, and "Always Allow" trusts only Sim. A
+ * denial is a hard failure here. Nothing in this module weakens or works
+ * around that check.
  *
  * On Windows this scheme does not apply: Chrome's App-Bound Encryption is
  * designed to stop other applications decrypting profile data, and the
  * importer deliberately does not attempt it.
  */
+
+const logger = createLogger('DesktopBrowserImportKeychain')
 
 const execFileAsync = promisify(execFile)
 
@@ -33,23 +39,79 @@ const DOMAIN_HASH_LENGTH = 32
 
 /**
  * The user could sit on the Keychain prompt for a while, so this is a
- * safety net against a wedged child process, not a UI deadline.
+ * safety net against a wedged read, not a UI deadline.
  */
 const KEYCHAIN_TIMEOUT_MS = 120_000
 
-export type KeychainPasswordReader = (service: string, account: string) => Promise<string>
-
-const readKeychainItem: KeychainPasswordReader = async (service, account) => {
-  const { stdout } = await execFileAsync(
-    '/usr/bin/security',
-    ['find-generic-password', '-w', '-s', service, '-a', account],
-    { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: 64 * 1024 }
-  )
-  return stdout.trim()
-}
-
 /** `security` exits with the low byte of `errSecItemNotFound` (-25300). */
 const SECURITY_ITEM_NOT_FOUND_EXIT_CODE = 44
+
+type NativeKeychainRead =
+  | { status: 'found'; password: string }
+  | { status: 'missing' | 'denied' | 'failed'; code: number }
+
+interface NativeKeychainBridge {
+  readGenericPassword: (service: string, account: string) => Promise<NativeKeychainRead>
+}
+
+interface KeychainRuntime {
+  /** Loads the in-process Keychain addon; throws when it is not built. */
+  loadNative: () => unknown
+  /** Development fallback: resolves `security -w` stdout, rejects with its exit code. */
+  readWithSecurityTool: (service: string, account: string) => Promise<string>
+}
+
+const nativeRuntime: KeychainRuntime = {
+  loadNative: () => require(join(__dirname, 'native', 'keychain.node')),
+  readWithSecurityTool: async (service, account) => {
+    const { stdout } = await execFileAsync(
+      '/usr/bin/security',
+      ['find-generic-password', '-w', '-s', service, '-a', account],
+      { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: 64 * 1024 }
+    )
+    return stdout
+  },
+}
+
+function isNativeKeychainBridge(value: unknown): value is NativeKeychainBridge {
+  return isRecordLike(value) && typeof value.readGenericPassword === 'function'
+}
+
+function loadNativeKeychain(runtime: KeychainRuntime): NativeKeychainBridge | null {
+  try {
+    const bridge = runtime.loadNative()
+    if (isNativeKeychainBridge(bridge)) return bridge
+    logger.warn('Native Keychain addon has an invalid interface')
+  } catch (error) {
+    logger.warn('Native Keychain addon is unavailable', { error: getErrorMessage(error) })
+  }
+  return null
+}
+
+/**
+ * Rejects once the read outlives `KEYCHAIN_TIMEOUT_MS`. The native read cannot
+ * be cancelled, so a late result is dropped unread.
+ */
+async function withDeadline<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Keychain read timed out')), KEYCHAIN_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([read, deadline])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function itemMissing(): ImportFailure {
+  return new ImportFailure('keychain-item-missing', 'The Safe Storage item does not exist.')
+}
+
+function usablePassword(password: string): string | null {
+  const trimmed = password.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
 
 /**
  * The Safe Storage password for one browser's Keychain item, or null when the
@@ -60,19 +122,36 @@ const SECURITY_ITEM_NOT_FOUND_EXIT_CODE = 44
  * and so on), so the item is passed in rather than guessed at: asking for the
  * wrong one would prompt the user about a browser they did not choose.
  *
+ * The `security` tool is only a fallback for when the native addon cannot
+ * load (development without a native build). A denial from the addon never
+ * falls back: that would prompt again, for a binary every process can run.
+ *
  * The return value is a secret. It must never be logged, persisted, or sent
  * anywhere. Callers should derive a key and drop the reference immediately.
  */
 export async function readSafeStoragePassword(
   item: { service: string; account: string },
-  read: KeychainPasswordReader = readKeychainItem
+  runtime: KeychainRuntime = nativeRuntime
 ): Promise<string | null> {
+  const bridge = loadNativeKeychain(runtime)
+  if (bridge) {
+    let read: NativeKeychainRead
+    try {
+      read = await withDeadline(bridge.readGenericPassword(item.service, item.account))
+    } catch (error) {
+      logger.warn('Native Keychain read failed', { error: getErrorMessage(error) })
+      return null
+    }
+    if (read.status === 'found') return usablePassword(read.password)
+    if (read.status === 'missing') throw itemMissing()
+    if (read.status === 'failed') logger.warn('Keychain read failed', { status: read.code })
+    return null
+  }
   try {
-    const password = (await read(item.service, item.account)).trim()
-    return password.length > 0 ? password : null
+    return usablePassword(await runtime.readWithSecurityTool(item.service, item.account))
   } catch (error) {
     if (isRecordLike(error) && error.code === SECURITY_ITEM_NOT_FOUND_EXIT_CODE) {
-      throw new ImportFailure('keychain-item-missing', 'The Safe Storage item does not exist.')
+      throw itemMissing()
     }
     // Access denied, or the read failed. Fail closed.
     return null

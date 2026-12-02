@@ -19,10 +19,17 @@ if (process.platform !== 'darwin' && process.platform !== 'linux') {
 const includeDirectory = nodeIncludeDirectory()
 const outputDirectory = 'dist/native'
 mkdirSync(outputDirectory, { recursive: true })
-const modules = [
-  { name: 'directory', source: 'native/directory.cc', appKit: false },
+const modules: { name: string; source: string; frameworks: string[] }[] = [
+  { name: 'directory', source: 'native/directory.cc', frameworks: [] },
   ...(process.platform === 'darwin'
-    ? [{ name: 'help-search', source: 'native/help-search.mm', appKit: true }]
+    ? [
+        {
+          name: 'help-search',
+          source: 'native/help-search.mm',
+          frameworks: ['AppKit', 'Foundation'],
+        },
+        { name: 'keychain', source: 'native/keychain.mm', frameworks: ['Security', 'Foundation'] },
+      ]
     : []),
 ]
 for (const module of modules) {
@@ -61,8 +68,12 @@ for (const module of modules) {
         : ['-shared', '-fPIC']),
       '-I',
       includeDirectory,
-      ...(module.appKit
-        ? ['-fobjc-arc', '-fblocks', '-framework', 'AppKit', '-framework', 'Foundation']
+      ...(module.frameworks.length > 0
+        ? [
+            '-fobjc-arc',
+            '-fblocks',
+            ...module.frameworks.flatMap((framework) => ['-framework', framework]),
+          ]
         : []),
       '-o',
       output,
