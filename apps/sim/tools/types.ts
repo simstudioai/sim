@@ -22,6 +22,7 @@ export type BYOKProviderId =
   | 'ollama-cloud'
   | 'kie'
   | 'thinkingmachines'
+  | 'minimax'
   | 'falai'
   | 'firecrawl'
   | 'exa'

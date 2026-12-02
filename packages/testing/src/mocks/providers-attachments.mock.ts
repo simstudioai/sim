@@ -30,6 +30,7 @@ const ATTACHMENT_PROVIDER_BY_ID: Record<string, string> = {
   zai: 'zai',
   kimi: 'kimi',
   thinkingmachines: 'thinkingmachines',
+  minimax: 'minimax',
 }
 
 const UNSUPPORTED_FILE_PROVIDERS = new Set([

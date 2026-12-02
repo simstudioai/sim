@@ -57,6 +57,7 @@ const TOKEN_REPLACEMENTS: Record<string, string> = {
   qwen: 'Qwen',
   glm: 'GLM',
   kimi: 'Kimi',
+  minimax: 'MiniMax',
   nova: 'Nova',
   llama: 'Llama',
   meta: 'Meta',
