@@ -42,7 +42,8 @@ export function DeprecatedModelEmail({
       <div style={baseStyles.divider} />
 
       <Text style={baseStyles.footnote}>
-        Sent to the workflow's owner and workspace admins, at most once a month per workflow.
+        Sent to the workflow's owner and workspace admins, at most once a month for each retired
+        model the workflow uses.
       </Text>
     </EmailLayout>
   )
