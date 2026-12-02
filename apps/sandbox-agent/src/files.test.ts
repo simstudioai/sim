@@ -3,6 +3,7 @@ import path from 'node:path'
 import {
   directoryEntrySchema,
   SANDBOX_AGENT_FILE_SIZE_HEADER,
+  SANDBOX_AGENT_MAX_LIST_ENTRIES,
   SANDBOX_AGENT_ROUTES,
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
@@ -106,6 +107,16 @@ describe('file writes', () => {
     expect(readdirSync(directory)).toEqual(['file.txt'])
   })
 
+  it('writes a file whose name is as long as the filesystem allows', async () => {
+    const target = path.join(agent.root, 'n'.repeat(250))
+    const response = await agent.request(fileRoute(SANDBOX_AGENT_ROUTES.files, { path: target }), {
+      method: 'PUT',
+      body: 'long name',
+    })
+    expect(response.status).toBe(204)
+    expect(readFileSync(target, 'utf8')).toBe('long name')
+  })
+
   it('deletes a file and reports a missing one as not found', async () => {
     const target = path.join(agent.root, `doomed-${generateId()}`)
     writeFileSync(target, 'x')
@@ -117,6 +128,17 @@ describe('file writes', () => {
 })
 
 describe('directory listing', () => {
+  it('counts skipped names against the entry cap', async () => {
+    const listed = path.join(agent.root, `dangling-${generateId()}`)
+    mkdirSync(listed)
+    for (let index = 0; index <= SANDBOX_AGENT_MAX_LIST_ENTRIES; index++) {
+      symlinkSync(path.join(listed, 'missing'), path.join(listed, `link-${index}`))
+    }
+    const response = await agent.request(fileRoute(SANDBOX_AGENT_ROUTES.fileList, { path: listed }))
+    expect(response.status).toBe(413)
+    expect(await response.json()).toMatchObject({ error: { code: 'too_large' } })
+  })
+
   it('follows symlinks, includes directories, and skips dangling links', async () => {
     const listed = path.join(agent.root, `listed-${generateId()}`)
     const outside = path.join(agent.root, `outside-${generateId()}`)

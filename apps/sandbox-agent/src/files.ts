@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { type FileHandle, mkdir, open, readdir, rename, rm, stat, unlink } from 'node:fs/promises'
+import { type FileHandle, mkdir, open, opendir, rename, rm, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import {
   type FileStatResponse,
@@ -139,7 +139,8 @@ export async function writeFileAtomically(
 ): Promise<void> {
   const directory = path.dirname(target)
   await mkdir(directory, { recursive: true }).catch((error: unknown) => translate(error, directory))
-  const staged = path.join(directory, `.${path.basename(target)}.sim-upload-${generateShortId(12)}`)
+  // A fixed short name: a long target basename plus a suffix could exceed NAME_MAX.
+  const staged = path.join(directory, `.sim-upload-${generateShortId(16)}`)
   const handle = await open(staged, 'wx', 0o644).catch((error: unknown) => translate(error, target))
   let committed = false
   try {
@@ -174,18 +175,22 @@ export async function listDirectory(root: string, depth: number): Promise<ListFi
     throw new FileOperationError('not_a_directory', `Not a directory: ${root}`)
   }
   const entries: ListFilesResponse['entries'] = []
+  // Every name read counts, including the ones skipped, so a directory of dangling links or
+  // sockets cannot make the walk unbounded while returning nothing.
+  let visited = 0
   const walk = async (directory: string, level: number): Promise<void> => {
-    const names = await readdir(directory).catch((error: unknown) => translate(error, directory))
-    for (const name of names) {
-      const entryPath = path.join(directory, name)
-      const entryInfo = await stat(entryPath).catch(() => null)
-      if (!entryInfo || (!entryInfo.isFile() && !entryInfo.isDirectory())) continue
-      if (entries.length >= SANDBOX_AGENT_MAX_LIST_ENTRIES) {
+    const handle = await opendir(directory).catch((error: unknown) => translate(error, directory))
+    for await (const dirent of handle) {
+      visited += 1
+      if (visited > SANDBOX_AGENT_MAX_LIST_ENTRIES) {
         throw new FileOperationError(
           'too_large',
           `Listing exceeds ${SANDBOX_AGENT_MAX_LIST_ENTRIES} entries`
         )
       }
+      const entryPath = path.join(directory, dirent.name)
+      const entryInfo = await stat(entryPath).catch(() => null)
+      if (!entryInfo || (!entryInfo.isFile() && !entryInfo.isDirectory())) continue
       const isDirectory = entryInfo.isDirectory()
       entries.push({
         path: entryPath,
