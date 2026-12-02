@@ -79,6 +79,7 @@ async function startAgent(env: Record<string, string> = {}): Promise<RunningAgen
     env: {
       PATH: process.env.PATH ?? '/usr/bin:/bin',
       HOME: home,
+      NODE_ENV: process.env.NODE_ENV,
       [SANDBOX_AGENT_TOKEN_SHA256_ENV]: createHash('sha256').update(token).digest('hex'),
       [SANDBOX_AGENT_PORT_ENV]: String(port),
       [SANDBOX_AGENT_HOST_ENV]: '127.0.0.1',
