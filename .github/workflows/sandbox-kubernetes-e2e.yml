@@ -2,15 +2,15 @@ name: sandbox-kubernetes-e2e
 
 # Runs the Kubernetes sandbox provider end to end on a real cluster: k3s with
 # gVisor (runsc) as the sandbox RuntimeClass and k3s's built-in kube-router
-# NetworkPolicy controller, the sandbox images built from this checkout, and the
-# provider driven through the app's own code paths by
-# apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts. The suite runs
-# with the app's least-privilege service account, and its JSON report is uploaded
-# as an artifact.
+# NetworkPolicy controller (.github/actions/k3s-gvisor), with every image built
+# from this checkout and imported into k3s (.github/actions/k3s-image). The
+# sandbox namespace, RBAC, and NetworkPolicies come from the Helm chart.
 #
-# The cluster manifests come from .github/sandbox-kubernetes-e2e/cluster.yaml
-# until the Helm chart renders the sandbox namespace, RBAC and NetworkPolicies;
-# then the "Apply sandbox manifests" step should render the chart instead.
+#   suite  The provider driven through the app's own code paths by
+#          apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts, from the
+#          runner, as the chart's least-privilege app service account.
+#
+# Each job uploads a JSON report.
 
 on:
   pull_request:
@@ -23,8 +23,11 @@ on:
       - 'apps/sandbox-agent/**'
       - 'packages/sandbox-agent-protocol/**'
       - 'docker/sandbox-*.Dockerfile'
+      - 'helm/sim/templates/sandbox-kubernetes.yaml'
       - 'helm/sim/templates/**/*sandbox*'
       - '.github/sandbox-kubernetes-e2e/**'
+      - '.github/actions/k3s-gvisor/**'
+      - '.github/actions/k3s-image/**'
       - '.github/workflows/sandbox-kubernetes-e2e.yml'
   workflow_dispatch: {}
 
@@ -36,19 +39,15 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned with their published checksums; bump both together.
-  K3S_VERSION: v1.36.6+k3s1
-  K3S_SHA256: 66ceb8e67edfa547195135d74783bfadc2ecc04a91059e90ae5f70a3dbc98c15
-  GVISOR_RELEASE: 20261123.2
-  GVISOR_SHA512: bd0c27a0ad9489d5df82bce740512311db01755e2bc5be66564bbdf8febddf8eec46881a1d02fc79f7b2d167b6a320dc7596259df4d20f2e8dcf36db2273e967
   IMAGE_MANIFEST: apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json
+  RELEASE_NAMESPACE: sim
   SANDBOX_NAMESPACE: sim-sandboxes
   ALLOWED_PORT: '18080'
   DENIED_PORT: '18081'
 
 jobs:
-  e2e:
-    name: k3s + gVisor
+  suite:
+    name: live suite (k3s + gVisor)
     # GitHub-hosted: nested gVisor needs a plain VM, not a microVM runner.
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -58,12 +57,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The Function image is several GB and lives twice (Docker, then containerd).
-      - name: Free disk space
-        run: |
-          set -euo pipefail
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
+      - name: Start k3s with gVisor
+        uses: ./.github/actions/k3s-gvisor
 
       - name: Resolve image references
         id: refs
@@ -73,126 +68,41 @@ jobs:
             echo "${kind}=$(jq -er --arg kind "$kind" '.[$kind]' "$IMAGE_MANIFEST")" >> "$GITHUB_OUTPUT"
           done
 
-      - name: Install gVisor
-        run: |
-          set -euo pipefail
-          workdir="$(mktemp -d)"
-          curl -fsSL --retry 3 --retry-all-errors \
-            "https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/x86_64/gvisor.tar.bz2" \
-            -o "${workdir}/gvisor.tar.bz2"
-          echo "${GVISOR_SHA512}  ${workdir}/gvisor.tar.bz2" | sha512sum -c -
-          tar -xjf "${workdir}/gvisor.tar.bz2" -C "$workdir" runsc containerd-shim-runsc-v1
-          sudo install -m 0755 "${workdir}/runsc" "${workdir}/containerd-shim-runsc-v1" /usr/local/bin/
-          runsc --version
-
-      - name: Install k3s
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 --retry-all-errors \
-            "https://github.com/k3s-io/k3s/releases/download/${K3S_VERSION//+/%2B}/k3s" -o /tmp/k3s
-          echo "${K3S_SHA256}  /tmp/k3s" | sha256sum -c -
-          sudo install -m 0755 /tmp/k3s /usr/local/bin/k3s
-          # k3s's embedded kubectl, so the client matches the server exactly.
-          sudo ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl
-
-          # runsc must use the same cgroup driver as the kubelet. k3s picks it at
-          # start and exposes it to the template as .SystemdCgroup, so one runsc
-          # config exists per value and the template selects the matching one.
-          sudo mkdir -p /etc/containerd /var/lib/rancher/k3s/agent/etc/containerd
-          printf '[runsc_config]\n  systemd-cgroup = "true"\n' | sudo tee /etc/containerd/runsc-systemd-true.toml > /dev/null
-          printf '[runsc_config]\n  systemd-cgroup = "false"\n' | sudo tee /etc/containerd/runsc-systemd-false.toml > /dev/null
-          sudo tee /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl > /dev/null <<'EOF'
-          {{ template "base" . }}
-
-          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]
-            runtime_type = "io.containerd.runsc.v1"
-          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc.options]
-            TypeUrl = "io.containerd.runsc.v1.options"
-            ConfigPath = "/etc/containerd/runsc-systemd-{{ .SystemdCgroup }}.toml"
-          EOF
-
-          node_ip="$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')"
-          echo "NODE_IP=${node_ip}" >> "$GITHUB_ENV"
-
-          # NetworkPolicy enforcement is k3s's default (its embedded kube-router
-          # controller); it is only off with --disable-network-policy, which is
-          # deliberately absent. The next steps prove it enforces.
-          sudo systemd-run --unit=k3s --description='k3s server' \
-            -p Type=notify -p Delegate=yes -p KillMode=process -p TimeoutStartSec=300 \
-            -p LimitNOFILE=1048576 -p LimitNPROC=infinity -p LimitCORE=infinity -p TasksMax=infinity \
-            /usr/local/bin/k3s server \
-              --node-ip "$node_ip" \
-              --disable=traefik,metrics-server,servicelb \
-              --write-kubeconfig-mode=0600
-
-          mkdir -p "$HOME/.kube"
-          sudo install -m 0600 -o "$(id -u)" -g "$(id -g)" /etc/rancher/k3s/k3s.yaml "$HOME/.kube/admin.yaml"
-          echo "KUBECONFIG=$HOME/.kube/admin.yaml" >> "$GITHUB_ENV"
-
-      - name: Wait for the cluster
-        run: |
-          set -euo pipefail
-          # The node and CoreDNS objects appear a few seconds after the API does.
-          for _ in $(seq 1 60); do
-            if kubectl get node -o name | grep -q . && kubectl -n kube-system get deployment coredns > /dev/null 2>&1; then
-              break
-            fi
-            sleep 3
-          done
-          kubectl wait --for=condition=Ready node --all --timeout=180s
-          kubectl -n kube-system rollout status deployment/coredns --timeout=180s
-          kubectl version
-          sudo grep -A3 "runtimes.runsc" /var/lib/rancher/k3s/agent/etc/containerd/config.toml
-
-      - name: Build agent image
-        uses: ./.github/actions/image
-        with:
-          provider: github
-          file: ./docker/sandbox-agent.Dockerfile
-          platforms: linux/amd64
-          tags: ${{ steps.refs.outputs.agent }}
-          push: 'false'
-          load: 'true'
-
-      - name: Build Function image
-        uses: ./.github/actions/image
-        with:
-          provider: github
-          file: ./docker/sandbox-function.Dockerfile
-          platforms: linux/amd64
-          tags: ${{ steps.refs.outputs.function }}
-          push: 'false'
-          load: 'true'
-
-      - name: Build Pi image
-        uses: ./.github/actions/image
-        with:
-          provider: github
-          file: ./docker/sandbox-pi.Dockerfile
-          platforms: linux/amd64
-          tags: ${{ steps.refs.outputs.pi }}
-          push: 'false'
-          load: 'true'
-
       # Tagged with the exact references the provider defaults to, so pods start
       # from these local builds without pulling.
-      - name: Import images into k3s
-        env:
-          IMAGES: ${{ steps.refs.outputs.agent }} ${{ steps.refs.outputs.function }} ${{ steps.refs.outputs.pi }}
-        run: |
-          set -euo pipefail
-          for image in $IMAGES; do
-            docker save "$image" | sudo k3s ctr -n k8s.io images import -
-            docker image rm "$image"
-          done
-          docker buildx prune --all --force
-          sudo k3s crictl images
-          df -h /
+      - name: Build agent image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/sandbox-agent.Dockerfile
+          tag: ${{ steps.refs.outputs.agent }}
 
-      - name: Apply sandbox manifests
+      - name: Build Function image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/sandbox-function.Dockerfile
+          tag: ${{ steps.refs.outputs.function }}
+
+      - name: Build Pi image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/sandbox-pi.Dockerfile
+          tag: ${{ steps.refs.outputs.pi }}
+
+      # Only the chart's sandbox objects and the app's ServiceAccount: the suite
+      # stands in for the app from the runner. The runc RuntimeClass is the guard
+      # check's own fixture, since the chart never creates one.
+      - name: Apply the chart's sandbox manifests
         run: |
           set -euo pipefail
-          envsubst "\$NODE_IP \$ALLOWED_PORT" < .github/sandbox-kubernetes-e2e/cluster.yaml | kubectl apply -f -
+          kubectl create namespace "$RELEASE_NAMESPACE"
+          envsubst "\$NODE_IP \$ALLOWED_PORT" < .github/sandbox-kubernetes-e2e/values.yaml > "$RUNNER_TEMP/sandbox-values.yaml"
+          helm template sim helm/sim --namespace "$RELEASE_NAMESPACE" \
+            --values helm/sim/ci/default-values.yaml \
+            --values "$RUNNER_TEMP/sandbox-values.yaml" \
+            --show-only templates/serviceaccount.yaml \
+            --show-only templates/sandbox-kubernetes.yaml \
+            | kubectl apply -f -
+          kubectl apply -f .github/sandbox-kubernetes-e2e/guard-runtimeclass.yaml
 
       - name: Verify pods run under gVisor
         env:
@@ -246,12 +156,12 @@ jobs:
           echo "::error::NetworkPolicy is not enforced: the server stayed reachable"
           exit 1
 
-      # The provider authenticates as the app's service account, not cluster-admin,
-      # so the suite also proves the RBAC the chart grants is enough.
+      # The provider authenticates as the chart's app service account, not
+      # cluster-admin, so the suite also proves the chart's RBAC is enough.
       - name: Create the app service account kubeconfig
         run: |
           set -euo pipefail
-          token="$(kubectl create token sim-app --namespace sim --duration 3h)"
+          token="$(kubectl create token sim --namespace "$RELEASE_NAMESPACE" --duration 3h)"
           server="$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}')"
           kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' \
             | base64 -d > "$RUNNER_TEMP/cluster-ca.crt"
@@ -329,3 +239,4 @@ jobs:
             kubectl delete namespace "$SANDBOX_NAMESPACE" --timeout=120s
           fi
           sudo systemctl stop k3s
+

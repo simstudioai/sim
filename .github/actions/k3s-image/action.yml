@@ -1,0 +1,44 @@
+name: k3s-image
+description: >-
+  Build one image from this checkout on the runner and import it into the local k3s
+  containerd under the given tag, so pods start from it without a registry. The Docker
+  copy and the build cache are removed afterwards to keep the runner's disk bounded.
+
+inputs:
+  file:
+    description: Path to the Dockerfile.
+    required: true
+  tag:
+    description: Reference to build and import, exactly as pods will name it.
+    required: true
+  target:
+    description: Dockerfile stage to build. Empty builds the final stage.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # GitHub's docker/* path of the shared image action: a GitHub-hosted runner has
+    # no Blacksmith builder.
+    - name: Build image
+      uses: ./.github/actions/image
+      with:
+        provider: github
+        file: ${{ inputs.file }}
+        platforms: linux/amd64
+        tags: ${{ inputs.tag }}
+        target: ${{ inputs.target }}
+        push: 'false'
+        load: 'true'
+
+    - name: Import into k3s
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        docker save "$IMAGE" | sudo k3s ctr -n k8s.io images import -
+        docker image rm "$IMAGE"
+        docker buildx prune --all --force
+        df -h /

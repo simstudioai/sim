@@ -1207,8 +1207,14 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
   )
 
   describe('isolation guard', () => {
+    /**
+     * Runs one create on a fresh provider instance. It reads RuntimeClasses with the admin
+     * credentials: the app's ClusterRole may read only the class it is configured with, and the
+     * check under test is the guard's verdict on another class, not that RBAC refusal.
+     */
     async function freshProviderCreate(env: Record<string, string | undefined>) {
       vi.resetModules()
+      vi.stubEnv('KUBECONFIG', adminKubeconfig)
       for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
       try {
         const fresh = await import('@/lib/execution/remote-sandbox/provider')

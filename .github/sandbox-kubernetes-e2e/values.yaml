@@ -1,0 +1,31 @@
+# Helm values for .github/workflows/sandbox-kubernetes-e2e.yml, layered on
+# helm/sim/ci/default-values.yaml. Rendered with envsubst for NODE_IP (the
+# runner, which pods reach at that address) and ALLOWED_PORT (the live suite's
+# stand-in object store). Dummy sizing for one CI node; never use in a deployment.
+sandbox:
+  kubernetes:
+    enabled: true
+    # k3s has no RuntimeClass of its own, so the chart creates `gvisor` (handler
+    # runsc), which the k3s-gvisor action registers with containerd.
+    runtimeClass:
+      preset: gvisor
+      create: true
+    resources:
+      cpu: "1"
+      memory: 1Gi
+      ephemeralStorage: 2Gi
+    egress:
+      profile: internet
+      # The operator allowlist entry for object storage: URL mounts are fetched
+      # from inside the sandbox, so a private object store stays reachable.
+      # Here that is the live suite's stand-in on the node, one port only.
+      extraRules:
+        - to:
+            - ipBlock:
+                cidr: ${NODE_IP}/32
+          ports:
+            - protocol: TCP
+              port: ${ALLOWED_PORT}
+
+networkPolicy:
+  enabled: true
