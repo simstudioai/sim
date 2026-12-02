@@ -272,6 +272,25 @@ export default workflow('Lookup', {}, () => {
     expect(paramsOf(diagnostics, 'W_REQUIRED_MISSING')).toEqual([])
   })
 
+  it('types and compiles OneDrive calls that leave out the link type and file type the tools default', () => {
+    const text = `${HEADER}import { credential, onedrive, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Share', {}, () => {
+  trigger.start('Start', {})
+  onedrive.createFile('Create', {
+    credential: credential('drive'),
+    fileName: 'notes.txt',
+    content: 'hello',
+  })
+  onedrive.createSharingLink('Share', {
+    credential: credential('drive'),
+    shareLinkFileId: 'file-1',
+  })
+})
+`
+    expect(typeCheck('onedrive-defaults', text)).toBe('')
+    expect(paramsOf(compile(text).diagnostics, 'W_REQUIRED_MISSING')).toEqual([])
+  }, 120_000)
+
   it('keeps a credential in a workflow variable out of the file and compiles it back', () => {
     const key = ['sk-proj-', 'abcdefghijklmnopqrstuvwxyz', '123456'].join('')
     const text = `${HEADER}import { trigger, workflow } from '@sim/workflow-sdk'

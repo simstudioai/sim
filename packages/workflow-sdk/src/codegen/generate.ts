@@ -236,7 +236,7 @@ export interface ParamFacts {
   common: ParamFact[]
   gate: {
     key: string
-    /** The gate's value when it is omitted, if any. */
+    /** The value an omitted gate is documented as (see `defaultGateValue`), if any. */
     default?: Scalar
     variants: Array<{ values: Scalar[]; params: ParamFact[] }>
   } | null
@@ -268,9 +268,12 @@ export function operationLabel(block: CatalogBlock, operation: string): string |
 }
 
 /**
- * The value an omitted gate runs as: its declared default, else its first option. A gate the
- * builder requires has none (`requiredForBuilder`), since creation stores `null` for it and the
- * compiler reports it missing.
+ * The value the params type documents an omitted gate as: its declared default, else its first
+ * option. Creation stores the declared default; a gate with none is stored `null`, so the first
+ * option holds only because its tool reads a missing value as that option (`github`'s
+ * `commentType`, `textract`'s `processingMode`, `mistral_parse`'s `inputMethod`): an optional gate
+ * with no default must keep that true. A gate the builder requires has none
+ * (`requiredForBuilder`): the compiler reports it missing.
  */
 function defaultGateValue(
   candidates: readonly CatalogSubBlock[],

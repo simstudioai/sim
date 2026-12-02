@@ -156,6 +156,7 @@ export const OneDriveBlock: BlockConfig = {
       placeholder: 'Select file type',
       condition: { field: 'operation', value: 'create_file' },
       required: true,
+      defaultValue: 'text/plain',
     },
     // Excel values input when creating an .xlsx file
     {
@@ -558,6 +559,7 @@ export const OneDriveBlock: BlockConfig = {
       placeholder: 'Select link type',
       condition: { field: 'operation', value: 'create_share_link' },
       required: true,
+      defaultValue: 'view',
     },
     {
       id: 'linkScope',
