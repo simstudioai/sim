@@ -950,6 +950,24 @@ function credentialFactsFrom(response: unknown): CredentialFacts | null {
 const PROFILE_REJECTION_STATUSES = new Set([401, 403, 404])
 
 /**
+ * A failure whose body was not JSON most likely came from a proxy, VPN, or WAF in front of Sim,
+ * so it neither accepts nor rejects the credential.
+ */
+function blockedBeforeSim(
+  error: SimApiError,
+  authenticated: boolean | null,
+  facts: CredentialFacts
+): Verification {
+  return {
+    status: 'unreachable',
+    authenticated,
+    workspace: null,
+    ...facts,
+    detail: `blocked before reaching Sim; check your network or VPN (${error.message})`,
+  }
+}
+
+/**
  * Exit 1 reports a definitive refusal or missing credential. Exit 2 means the
  * profile check could not finish: retrying or configuring a workspace may help.
  */
@@ -1001,6 +1019,7 @@ async function verifyProfile(
   } catch (error) {
     if (!(error instanceof SimApiError)) throw error
     if (error.status === 401 || error.status === 403) {
+      if (error.nonJsonBody) return blockedBeforeSim(error, authenticated, facts)
       return {
         status: 'rejected',
         authenticated: false,
@@ -1037,6 +1056,7 @@ async function verifyProfile(
     }
   } catch (error) {
     if (!(error instanceof SimApiError)) throw error
+    if (error.nonJsonBody) return blockedBeforeSim(error, authenticated, facts)
     return {
       status: PROFILE_REJECTION_STATUSES.has(error.status) ? 'rejected' : 'unreachable',
       authenticated: error.status === 401 ? false : authenticated,

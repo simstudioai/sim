@@ -21,6 +21,12 @@ import { warnIfCredentialOverCleartext, warnIfProxyIgnored } from './environment
  */
 export class SimApiError extends Error {
   retryAfterMs: number | null = null
+  /**
+   * The failed response's body was not JSON. Sim answers every API call in JSON, so a proxy,
+   * VPN, or WAF in front of it most likely answered instead, and its status says nothing about
+   * the credential.
+   */
+  nonJsonBody = false
   constructor(
     message: string,
     readonly status: number,
@@ -179,7 +185,7 @@ function toNonJsonError(
 
   const text = raw.trim()
   const keepSnippet = !isMarkup && text.length > 0 && text.length <= 200
-  return new SimApiError(
+  const error = new SimApiError(
     `${url} returned ${kind}, not JSON (HTTP ${status}) — check your endpoint.${
       keepSnippet ? ` Response: ${truncate(text, 200, '…')}` : ''
     }`,
@@ -189,6 +195,8 @@ function toNonJsonError(
     1,
     requestId
   )
+  error.nonJsonBody = true
+  return error
 }
 
 /**

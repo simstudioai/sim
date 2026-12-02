@@ -264,10 +264,12 @@ async function readTokens(
   try {
     body = JSON.parse(raw) as TokenResponse
   } catch {
-    throw new SimApiError(
+    const error = new SimApiError(
       `The authorization server answered HTTP ${response.status} with a non-JSON body.`,
       response.status
     )
+    error.nonJsonBody = true
+    throw error
   }
   if (!response.ok || typeof body.error === 'string') {
     throw new OAuthTokenError(
