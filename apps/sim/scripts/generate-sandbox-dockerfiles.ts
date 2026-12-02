@@ -35,8 +35,9 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, relative, resolve } from 'node:path'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createLogger } from '@sim/logger'
 import { SANDBOX_AGENT_USER } from '@sim/sandbox-agent-protocol'
@@ -93,7 +94,7 @@ const CONTENT_TAG_LENGTH = 16
  * Every sandbox image and what its content tag hashes. Function and Pi COPY nothing,
  * so their Dockerfile is the whole input. The agent binary is the Bun runtime pinned
  * by its Dockerfile plus one bundle of `apps/sandbox-agent`, so its tag hashes that
- * Dockerfile and the bundle itself: an unrelated lockfile or shared-package change
+ * Dockerfile and the source files the bundle is built from: an unrelated lockfile or shared-package change
  * leaves the tag alone, while any change to code the agent actually ships moves it.
  */
 const SANDBOX_IMAGES = [
@@ -109,7 +110,7 @@ const SANDBOX_IMAGES = [
 interface SandboxImageInputs {
   kind: string
   inputs: readonly string[]
-  /** An entrypoint whose production bundle is part of the image, hashed as built. */
+  /** An entrypoint whose production bundle is part of the image; its source inputs are hashed. */
   bundle?: string
 }
 
@@ -265,20 +266,33 @@ function sha256(content: string | Buffer): string {
  * Rendered Dockerfiles are hashed from memory, so the tag never lags the render.
  */
 /**
- * The minified production bundle of an entrypoint, built the way the agent's
- * `build` script builds it before `--compile` wraps it in the pinned runtime.
+ * The source files an entrypoint's production bundle is built from, read from the
+ * bundler's metafile. Hashing these rather than the emitted bundle keeps the tag
+ * independent of the local Bun version, while still moving it whenever code the
+ * agent actually ships changes.
  */
-function productionBundle(entry: string): string {
-  const result = spawnSync('bun', ['build', entry, '--target=bun', '--minify'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    env: { ...process.env, NODE_ENV: 'production' },
-    maxBuffer: 64 * 1024 * 1024,
-  })
-  if (result.status !== 0) {
-    throw new Error(`bun build ${entry} failed: ${result.stderr || result.error}`)
+async function bundleInputs(entry: string): Promise<string[]> {
+  const outdir = await mkdtemp(join(tmpdir(), 'sandbox-agent-bundle-'))
+  try {
+    const metafile = join(outdir, 'meta.json')
+    const result = spawnSync(
+      'bun',
+      ['build', entry, '--target=bun', `--outdir=${outdir}`, `--metafile=${metafile}`],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, NODE_ENV: 'production' },
+        maxBuffer: 64 * 1024 * 1024,
+      }
+    )
+    if (result.status !== 0) {
+      throw new Error(`bun build ${entry} failed: ${result.stderr || result.error}`)
+    }
+    const meta = JSON.parse(await readFile(metafile, 'utf8')) as { inputs: Record<string, unknown> }
+    return Object.keys(meta.inputs).sort(compareStrings)
+  } finally {
+    await rm(outdir, { recursive: true, force: true })
   }
-  return result.stdout
 }
 
 async function contentTag(
@@ -296,7 +310,9 @@ async function contentTag(
     digest.update(`${file}\0${sha256(content)}\n`)
   }
   if (image.bundle) {
-    digest.update(`bundle:${image.bundle}\0${sha256(productionBundle(image.bundle))}\n`)
+    for (const file of await bundleInputs(image.bundle)) {
+      digest.update(`bundle:${file}\0${sha256(await readFile(resolve(ROOT, file)))}\n`)
+    }
   }
   return digest.digest('hex').slice(0, CONTENT_TAG_LENGTH)
 }
