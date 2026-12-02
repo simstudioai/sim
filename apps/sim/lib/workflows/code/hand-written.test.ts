@@ -261,6 +261,17 @@ export default workflow('Chat', {}, () => {
     ])
   }, 120_000)
 
+  it('compiles an api block that leaves method out, which the SDK types as optional', () => {
+    const text = `${HEADER}import { api, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Lookup', {}, () => {
+  trigger.start('Start', {})
+  api('Lookup', { url: 'https://example.com' })
+})
+`
+    const { diagnostics } = compile(text)
+    expect(paramsOf(diagnostics, 'W_REQUIRED_MISSING')).toEqual([])
+  })
+
   it('keeps a credential in a workflow variable out of the file and compiles it back', () => {
     const key = ['sk-proj-', 'abcdefghijklmnopqrstuvwxyz', '123456'].join('')
     const text = `${HEADER}import { trigger, workflow } from '@sim/workflow-sdk'

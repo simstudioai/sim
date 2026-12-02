@@ -46,6 +46,7 @@ export const ApiBlock: BlockConfig = {
         { label: 'DELETE', id: 'DELETE' },
         { label: 'PATCH', id: 'PATCH' },
       ],
+      defaultValue: 'GET',
     },
     {
       id: 'params',

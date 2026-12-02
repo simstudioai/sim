@@ -6636,6 +6636,7 @@
           "storage": "native",
           "title": "Method",
           "required": true,
+          "defaultValue": "GET",
           "options": [
             {
               "id": "GET",
