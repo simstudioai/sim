@@ -17,6 +17,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { getAwsCredentials } from '@/lib/core/config/aws'
+import { env } from '@/lib/core/config/env'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
@@ -142,6 +143,8 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
   credentials: BedrockRuntimeClientConfig['credentials']
   credentialKey: string | null
   createRequestHandler: () => BedrockRuntimeClientConfig['requestHandler']
+  /** The deployment's Region, set only for its own credentials (a GovCloud role cannot sign for us-east-1). */
+  defaultRegion?: string
 } {
   const session = request.bedrockSession
   if (session) {
@@ -190,6 +193,7 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
     credentials: getAwsCredentials(),
     credentialKey: 'default-chain',
     createRequestHandler: awsRequestHandler,
+    defaultRegion: env.AWS_REGION,
   }
 }
 
@@ -204,7 +208,9 @@ export const bedrockProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
-    const region = request.bedrockRegion || 'us-east-1'
+    const { credentials, credentialKey, createRequestHandler, defaultRegion } =
+      resolveBedrockClientCredentials(request)
+    const region = request.bedrockRegion || defaultRegion || 'us-east-1'
 
     // The AWS SDK interpolates the region into the Bedrock endpoint hostname, so an
     // unvalidated value can redirect the signed request to an attacker-chosen host.
@@ -222,8 +228,6 @@ export const bedrockProvider: ProviderConfig = {
       region,
     })
 
-    const { credentials, credentialKey, createRequestHandler } =
-      resolveBedrockClientCredentials(request)
     const buildClient = () =>
       new BedrockRuntimeClient({ region, credentials, requestHandler: createRequestHandler() })
     const client =

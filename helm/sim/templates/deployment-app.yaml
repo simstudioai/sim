@@ -126,6 +126,26 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-app,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
+            {{- if .Values.copilot.enabled }}
+            {{- /*
+              Point the app at the in-cluster Mothership. Each key is skipped when app.env sets
+              it, since an inline env entry would mask the value the app Secret supplies.
+            */}}
+            {{- $wiring := dict "SIM_AGENT_API_URL" (printf "http://%s-copilot:%v" (include "sim.fullname" .) .Values.copilot.server.service.port) "MOTHERSHIP_SIM_TRANSPORT" "direct" }}
+            {{- range $key, $value := $wiring }}
+            {{- if not (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if not (include "sim.nonEmptyEnv" (list .Values.app.env "COPILOT_API_KEY")) }}
+            - name: COPILOT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "sim.copilot.envSecretName" . }}
+                  key: COPILOT_INBOUND_API_KEY
+            {{- end }}
+            {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
             {{- include "sim.appEnvOverrides" . | trim | nindent 12 }}
           envFrom:

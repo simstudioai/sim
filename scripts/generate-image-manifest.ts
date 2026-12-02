@@ -167,8 +167,11 @@ export function renderManifest(input: {
 # Every container image this chart can render with all optional components
 # enabled — mirror them into a disconnected registry before installing. Two
 # entries are not part of an ordinary install: \`busybox\` renders only from the
-# \`helm test\` hook, and \`simstudioai/copilot\` requires enterprise registry
-# access. Skip either if you do not use it.
+# \`helm test\` hook, and \`simstudioai/copilot\` (the Mothership) requires
+# enterprise registry access. Skip either if you do not use it. The Mothership is
+# versioned apart from this chart: replace \`main-REPLACE\` with the
+# \`main-<commit>\` tag from its release notes, and pull it from Docker Hub with
+# the registry token Sim issues.
 #
 # To redirect them, set \`global.imageRegistry\` to your registry AND
 # \`global.useRegistryForAllImages: true\` — on its own, \`imageRegistry\` only

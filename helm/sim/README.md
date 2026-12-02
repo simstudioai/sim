@@ -165,7 +165,8 @@ yq -r '.images[] | .source + " " + .mirror' images.yaml |
 with `global.imageRegistry=$REGISTRY` and `global.useRegistryForAllImages=true`,
 and pin each image's `digest` to what your mirror resolved. Skip `busybox`
 (used only by `helm test`) and `simstudioai/copilot` (enterprise) if you do not
-use them; the header of `images.yaml` explains both, and the one image whose
+use them. The Mothership's entry carries the placeholder tag `main-REPLACE`:
+substitute the `main-<commit>` tag from its release notes before copying; the header of `images.yaml` explains both, and the one image whose
 mirror path differs.
 
 ### From the Helm repository
@@ -458,13 +459,12 @@ externalSecrets:
     # Every non-empty copilot.server.env key must have a matching entry here —
     # template rendering fails with a clear message naming the missing key otherwise.
     copilot:
-      AGENT_API_DB_ENCRYPTION_KEY: sim/copilot/agent-api-db-encryption-key
       INTERNAL_API_SECRET: sim/copilot/internal-api-secret
       LICENSE_KEY: sim/copilot/license-key
-      SIM_BASE_URL: sim/copilot/sim-base-url
-      SIM_AGENT_API_KEY: sim/copilot/sim-agent-api-key
+      COPILOT_INBOUND_API_KEY: sim/copilot/inbound-api-key
+      SIM_ENDPOINT: sim/copilot/sim-endpoint
       REDIS_URL: sim/copilot/redis-url
-      OPENAI_API_KEY_1: sim/copilot/openai-api-key
+      OPENAI_API_KEY: sim/copilot/openai-api-key
 ```
 
 See `examples/values-external-secrets.yaml`.
@@ -642,6 +642,21 @@ kubectl --namespace sim logs deploy/sim-app -c migrations
 ```
 
 ---
+
+## Upgrading to 1.16.0
+
+* **The `copilot` service runs the TypeScript Mothership image.** Its settings follow that image, and the chart fails to render with an old name, naming the new one:
+
+  | Old (Go service) | New |
+  |---|---|
+  | `copilot.server.env.SIM_AGENT_API_KEY` | `copilot.server.env.COPILOT_INBOUND_API_KEY` |
+  | `copilot.server.env.SIM_BASE_URL` | `copilot.server.env.SIM_ENDPOINT` |
+  | `copilot.server.env.OPENAI_API_KEY_1` | `copilot.server.env.OPENAI_API_KEY` |
+
+  The same renames apply to `externalSecrets.remoteRefs.copilot`. Required keys are now `INTERNAL_API_SECRET`, `LICENSE_KEY`, `COPILOT_INBOUND_API_KEY`, `SIM_ENDPOINT` and `REDIS_URL`. `AGENT_API_DB_ENCRYPTION_KEY` is optional, and no provider key is required by the chart: Claude on Bedrock signs with the pod's AWS identity, and the worker itself refuses to start when a configured model has no credential. `CORS_ALLOWED_ORIGINS`, `SERVICE_NAME`, `ENVIRONMENT` and `LOG_LEVEL` are not read by the image and were removed; `envDefaults` now carries `PORT` and `NODE_ENV`.
+* **`copilot.server.image.tag` (or `digest`) is required.** The copilot image is versioned separately from the chart: pin the `main-<commit>` tag from the Mothership release notes. It now defaults to `docker.io/simstudioai/copilot` through the new per-image `registry` field, which wins over `global.imageRegistry`; to pull from your own mirror, set `copilot.server.image.registry` or `global.useRegistryForAllImages=true`. The repository is private: add a `docker.io` pull Secret (username `simstudioai`, the Sim-issued registry token) to `global.imagePullSecrets`. The migrations Job runs the image's `--migrate` entrypoint and uses the server image unless `copilot.migrations.image` is pinned.
+* **The app is wired to the in-cluster copilot.** With `copilot.enabled`, the app gets `SIM_AGENT_API_URL` (the copilot Service), `MOTHERSHIP_SIM_TRANSPORT=direct` and `COPILOT_API_KEY` (from the copilot Secret's `COPILOT_INBOUND_API_KEY`). Setting any of them in `app.env` keeps your value.
+* **Copilot pods get `terminationGracePeriodSeconds: 120`**, so a stopping replica can hand its in-flight chats to the others within the worker's 75-second handoff window.
 
 ## Upgrading to 1.15.0
 

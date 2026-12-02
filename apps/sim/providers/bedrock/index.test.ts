@@ -1,3 +1,4 @@
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   providersConversationHistoryMock,
   providersConversationHistoryMockFns,
@@ -159,6 +160,30 @@ describe('bedrockProvider credential handling', () => {
         secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
       },
     })
+  })
+
+  it("sends the deployment's own credentials to its AWS_REGION when the block names none", async () => {
+    setEnv({ AWS_REGION: 'us-gov-west-1' })
+    try {
+      await bedrockProvider.executeRequest(baseRequest)
+      expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          region: 'us-gov-west-1',
+          credentials: 'deployment-credential-chain',
+        })
+      )
+
+      await bedrockProvider.executeRequest({
+        ...baseRequest,
+        bedrockAccessKeyId: 'AKIAINLINEKEY0000001',
+        bedrockSecretKey: 'inline-secret',
+      })
+      expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+        expect.objectContaining({ region: 'us-east-1' })
+      )
+    } finally {
+      resetEnvMock()
+    }
   })
 
   it("signs only with a saved credential's session, never the deployment's own credentials", async () => {

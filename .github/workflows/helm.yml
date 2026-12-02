@@ -150,13 +150,13 @@ jobs:
               --values "$f" \
               --values helm/sim/ci/default-values.yaml \
               --set copilot.postgresql.auth.password=ci-dummy-password \
-              --set copilot.server.env.AGENT_API_DB_ENCRYPTION_KEY=cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici \
+              --set copilot.server.image.tag=main-REPLACE \
               --set copilot.server.env.INTERNAL_API_SECRET=cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici \
               --set copilot.server.env.LICENSE_KEY=ci-dummy-license \
-              --set copilot.server.env.SIM_BASE_URL=https://ci.example.com \
-              --set copilot.server.env.SIM_AGENT_API_KEY=ci-dummy-agent-key \
+              --set copilot.server.env.COPILOT_INBOUND_API_KEY=ci-dummy-inbound-key \
+              --set copilot.server.env.SIM_ENDPOINT=https://ci.example.com \
               --set copilot.server.env.REDIS_URL=redis://ci-redis:6379 \
-              --set copilot.server.env.OPENAI_API_KEY_1=ci-dummy-openai-key \
+              --set copilot.server.env.OPENAI_API_KEY=ci-dummy-openai-key \
               --set externalDatabase.password=ci-dummy-password > /dev/null
           done
 

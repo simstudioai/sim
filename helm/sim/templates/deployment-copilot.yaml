@@ -57,6 +57,7 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "sim.serviceAccountName" . }}
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.copilot.server.terminationGracePeriodSeconds }}
       {{- include "sim.podSecurityContext" .Values.copilot.server | nindent 6 }}
       {{- with .Values.copilot.server.nodeSelector }}
       nodeSelector:
@@ -92,8 +93,7 @@ spec:
             chart-managed Secret and don't need to be mapped when
             externalSecrets.enabled=true — same rationale as app.envDefaults. Skipped
             entirely in existingSecret mode: the pre-created Secret is the source of
-            truth, and inlining defaults would silently shadow keys (PORT, LOG_LEVEL,
-            etc.) the user stored there via envFrom, since explicit env wins over
+            truth, and inlining defaults would silently shadow keys (PORT, NODE_ENV) the user stored there via envFrom, since explicit env wins over
             envFrom. Keyed purely on copilot.server.secret.create, NOT the global
             externalSecrets.enabled flag — envFrom always points at the user-provided
             Secret name whenever secret.create=false, regardless of whether ESO is used
