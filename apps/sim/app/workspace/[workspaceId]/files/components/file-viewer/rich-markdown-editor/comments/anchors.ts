@@ -202,6 +202,22 @@ function findEditedPassage(
 }
 
 /**
+ * The unchanged quote inside an edited passage, when it is still there: words typed right beside a
+ * passage widen the gap between its surroundings, but the highlight stays on what was selected.
+ */
+function narrowToQuote(
+  flat: FlattenedDocument,
+  anchor: FileCommentAnchor,
+  span: { start: number; end: number } | null
+): { start: number; end: number } | null {
+  if (!span) return null
+  const index = flat.text.indexOf(anchor.exact, span.start)
+  return index !== -1 && index + anchor.exact.length <= span.end
+    ? { start: index, end: index + anchor.exact.length }
+    : span
+}
+
+/**
  * Finds the anchored passage in the document, or `null` when it no longer appears. When the quote
  * occurs more than once, the occurrence whose surroundings best match the stored context wins; when
  * the quote itself was edited (a typo fixed, a word changed), the passage is found again between
@@ -216,7 +232,9 @@ export function resolveCommentAnchor(
   const exact = findExactOccurrence(flat, anchor)
   const exactSpan =
     exact.index === -1 ? null : { start: exact.index, end: exact.index + anchor.exact.length }
-  const span = exact.isPerfect ? exactSpan : (findEditedPassage(flat, anchor) ?? exactSpan)
+  const span = exact.isPerfect
+    ? exactSpan
+    : (narrowToQuote(flat, anchor, findEditedPassage(flat, anchor)) ?? exactSpan)
   if (!span) return null
   return { from: positionOfIndex(flat, span.start), to: positionOfIndex(flat, span.end) }
 }

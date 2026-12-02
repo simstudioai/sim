@@ -130,6 +130,7 @@ export function FileCommentsProvider({
     data: threads = [],
     isLoading,
     isError,
+    isSuccess,
   } = useFileComments(workspaceId, fileId, {
     isWatching: isPanelToggledOpen || activeThreadId !== null,
   })
@@ -147,6 +148,13 @@ export function FileCommentsProvider({
       socket.off(FILE_DOC_EVENTS.COMMENTS_CHANGED, handleChanged)
     }
   }, [socket, queryClient, workspaceId, fileId])
+
+  /** A link to a thread that no longer exists is dropped, so it stops holding the list open. */
+  useEffect(() => {
+    if (!isSuccess || activeThreadId === null) return
+    if (threads.some((thread) => thread.id === activeThreadId)) return
+    void setUrlState({ comment: null }, { history: 'replace' })
+  }, [isSuccess, activeThreadId, threads, setUrlState])
 
   /**
    * A selected thread or a draft keeps the panel open; a link to a thread that is gone does not,

@@ -141,6 +141,21 @@ describe('comment anchors', () => {
     expect(reanchor(source, passage.from, passage.to, edited)).toBe('ship this')
   })
 
+  it('keeps the original words when new ones are typed right beside them', () => {
+    const body = 'We should review the budget carefully before Tuesday.'
+    const source = docFor(body)
+    const passage = rangeOf(source, 'budget')
+
+    expect(
+      reanchor(
+        source,
+        passage.from,
+        passage.to,
+        docFor(body.replace('the budget', 'the final budget'))
+      )
+    ).toBe('budget')
+  })
+
   it('finds the right repeat even past hundreds of earlier occurrences', () => {
     const filler = Array.from({ length: 260 }, (_, index) => `the step ${index}.`).join(' ')
     const doc = docFor(`${filler} Finally the target sentence.`)
