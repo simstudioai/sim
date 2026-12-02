@@ -122,9 +122,16 @@ async function resolveReadableFiles(
   return paths
 }
 
+interface LocalStateProfileNames {
+  /** The name the profile goes by, possibly one of Chromium's placeholders. */
+  name: string
+  /** The signed-in account's name or email, when the browser knows one. */
+  account: string | null
+}
+
 interface LocalStateProfiles {
-  /** Display names, keyed by profile directory. */
-  names: Map<string, string>
+  /** Names, keyed by profile directory. */
+  names: Map<string, LocalStateProfileNames>
   /** The profile directory the browser last opened, when it names one. */
   lastUsed: string | null
 }
@@ -137,7 +144,7 @@ interface LocalStateProfiles {
  * is what keeps a crafted key from escaping the user-data directory.
  */
 async function readLocalStateProfiles(userDataDir: string): Promise<LocalStateProfiles> {
-  const names = new Map<string, string>()
+  const names = new Map<string, LocalStateProfileNames>()
   let lastUsed: string | null = null
   try {
     const raw = await readFile(join(userDataDir, 'Local State'), 'utf8')
@@ -146,9 +153,14 @@ async function readLocalStateProfiles(userDataDir: string): Promise<LocalStatePr
     const infoCache = profile?.info_cache
     if (isRecordLike(infoCache)) {
       for (const [dir, info] of Object.entries(infoCache as Record<string, unknown>)) {
-        if (!PROFILE_DIR_PATTERN.test(dir)) continue
-        const name = (info as { name?: unknown })?.name
-        names.set(dir, typeof name === 'string' && name.trim().length > 0 ? name.trim() : dir)
+        if (!PROFILE_DIR_PATTERN.test(dir) || !isRecordLike(info)) continue
+        names.set(dir, {
+          name: nonEmptyText(info.name) ?? dir,
+          account:
+            nonEmptyText(info.gaia_given_name) ??
+            nonEmptyText(info.gaia_name) ??
+            nonEmptyText(info.user_name),
+        })
       }
     }
     if (typeof profile?.last_used === 'string' && PROFILE_DIR_PATTERN.test(profile.last_used)) {
@@ -158,6 +170,10 @@ async function readLocalStateProfiles(userDataDir: string): Promise<LocalStatePr
     // No or unreadable Local State: fall back to directory scanning below.
   }
   return { names, lastUsed }
+}
+
+function nonEmptyText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
 }
 
 async function listProfileDirNames(userDataDir: string): Promise<string[]> {
@@ -198,13 +214,18 @@ export async function listBrowserProfiles(
   const userDataDir = userDataDirFor(source, home)
   const { names: displayNames, lastUsed } = await readLocalStateProfiles(userDataDir)
   const dirNames = new Set([...displayNames.keys(), ...(await listProfileDirNames(userDataDir))])
-  const ordered = [...dirNames].sort(compareProfileDirs(lastUsed))
+  const candidates = [...dirNames]
+    .filter(
+      (dir) =>
+        !IGNORED_PROFILE_DIRS.has(dir) &&
+        PROFILE_DIR_PATTERN.test(dir) &&
+        !isInternalProfileName(displayNames.get(dir)?.name ?? dir)
+    )
+    .sort(compareProfileDirs(lastUsed))
 
   const profiles: BrowserProfile[] = []
-  for (const dir of ordered.slice(0, MAX_PROFILES_PER_BROWSER)) {
-    if (IGNORED_PROFILE_DIRS.has(dir) || !PROFILE_DIR_PATTERN.test(dir)) continue
-    const name = displayNames.get(dir) ?? dir
-    if (isInternalProfileName(name)) continue
+  for (const dir of candidates.slice(0, MAX_PROFILES_PER_BROWSER)) {
+    const { name, account } = displayNames.get(dir) ?? { name: dir, account: null }
     const profileDir = join(userDataDir, dir)
     if (!(await isSafeProfileDirectory(profileDir))) continue
     const cookiesPath = await resolveFirstReadable(profileDir, COOKIE_DB_RELATIVE_PATHS)
@@ -215,9 +236,10 @@ export async function listBrowserProfiles(
     profiles.push({
       id: formatProfileId(source.id, dir),
       directory: dir,
-      // Empty means "the user never named this one", which lets the caller
-      // fall back to the browser's name instead of printing a placeholder.
-      label: isGenericProfileName(name, dir, source.label) ? '' : name,
+      // A placeholder name gives way to the signed-in account. Empty means
+      // neither exists, which lets the caller fall back to the browser's name
+      // instead of printing a placeholder.
+      label: isGenericProfileName(name, dir, source.label) ? (account ?? '') : name,
       source,
       cookiesPath,
       loginDataPaths,

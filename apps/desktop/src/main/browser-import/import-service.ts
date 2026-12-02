@@ -126,29 +126,30 @@ export async function listImportableProfiles(
  * every label leads with it, and a profile name is only appended when the user
  * actually gave the profile one. Two unnamed profiles in the same browser fall
  * back to the directory, because a list with the same entry twice is worse
- * than one with an ugly entry.
+ * than one with an ugly entry. Two profiles sharing a name (two accounts with
+ * the same given name, say) carry their directory for the same reason.
  */
 export function toDisplayProfiles(profiles: BrowserProfile[]): BrowserImportProfile[] {
-  const unnamedPerBrowser = new Map<string, number>()
-  for (const { source, label } of profiles) {
-    if (label === '') {
-      unnamedPerBrowser.set(source.id, (unnamedPerBrowser.get(source.id) ?? 0) + 1)
-    }
+  const sameName = new Map<string, number>()
+  const nameKey = ({ source, label }: BrowserProfile) => `${source.id}\u0000${label}`
+  for (const profile of profiles) {
+    sameName.set(nameKey(profile), (sameName.get(nameKey(profile)) ?? 0) + 1)
   }
 
-  return profiles.map(({ id, label, directory, source }) => {
-    let suffix = label
-    if (suffix === '' && (unnamedPerBrowser.get(source.id) ?? 0) > 1) {
-      suffix = directory
+  return profiles.map((profile) => {
+    const { id, label, directory, source } = profile
+    let name = label
+    if ((sameName.get(nameKey(profile)) ?? 0) > 1) {
+      name = label === '' ? directory : `${label} (${directory})`
     }
     return {
       id,
-      label: suffix === '' ? source.label : `${source.label} · ${suffix}`,
+      label: name === '' ? source.label : `${source.label} · ${name}`,
       browserId: source.id,
       browserLabel: source.label,
       // Shown on its own in a profile picker, where the browser is already
       // chosen — so an unnamed profile reads as "Default" rather than blank.
-      profileLabel: label === '' ? directory : label,
+      profileLabel: name === '' ? directory : name,
     }
   })
 }
@@ -161,11 +162,15 @@ export function toDisplayProfiles(profiles: BrowserProfile[]): BrowserImportProf
  * refused Keychain prompt, or an unrecognised database all stop the import
  * with a category instead of falling back to a weaker path. The result carries
  * counts only — no cookie material, domain, or path reaches the caller.
+ *
+ * When a read finds nothing and `lookAgain` resolves true, the profile is read
+ * once more with the same key, so a second look never re-prompts the Keychain.
  */
 export async function importChromeCookies(
   profileId: string | undefined,
   deps: ImportServiceDeps,
-  scope?: SiteScope
+  scope?: SiteScope,
+  lookAgain?: () => Promise<boolean>
 ): Promise<BrowserImportResult> {
   if (deps.platform !== 'darwin') return cookieFailure('unsupported-platform')
 
@@ -174,6 +179,10 @@ export async function importChromeCookies(
     let outcome: CookieOutcome
     try {
       outcome = await runCookieImport(open, deps, scope)
+      const foundNothing = outcome.result.cookiesImported === 0 && !outcome.result.error
+      if (foundNothing && lookAgain && (await lookAgain())) {
+        outcome = await runCookieImport(open, deps, scope)
+      }
     } finally {
       zeroKey(open)
     }
@@ -296,11 +305,12 @@ async function runPasswordImport(
     }
   }
 
-  // Source timestamps are conflict-resolution metadata, not credential data;
-  // strip them before anything reaches the encrypted vault.
-  const candidates = read.credentials.map(
-    ({ sourceModifiedAt: _sourceModifiedAt, ...candidate }) => candidate
-  )
+  // When the source last changed each password lets the vault keep a newer
+  // copy it already holds instead of overwriting it with an older one.
+  const candidates = read.credentials.map(({ sourceModifiedAt, ...candidate }) => {
+    const modifiedAt = chromiumTimeToIso(sourceModifiedAt)
+    return modifiedAt ? { ...candidate, modifiedAt } : candidate
+  })
   const importedCandidates = await withFavicons(candidates, profile.faviconsPath, deps)
   const outcome = await deps.commit(() => deps.vault.importCredentials(importedCandidates, policy))
   const result: BrowserPasswordImportResult = {
@@ -315,6 +325,16 @@ async function runPasswordImport(
     skipped: result.passwordsSkipped,
   })
   return { result, domains: credentialHostnames(candidates) }
+}
+
+/** Microseconds between Chromium's epoch (1601-01-01) and the Unix epoch. */
+const CHROMIUM_EPOCH_OFFSET_US = 11_644_473_600_000_000n
+
+/** A Chromium timestamp as an ISO string, or null when it is unset or out of range. */
+function chromiumTimeToIso(time: bigint | undefined): string | null {
+  if (time === undefined || time <= CHROMIUM_EPOCH_OFFSET_US) return null
+  const date = new Date(Number((time - CHROMIUM_EPOCH_OFFSET_US) / 1000n))
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
 /**

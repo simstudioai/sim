@@ -116,6 +116,17 @@ describe('toDisplayProfiles', () => {
     expect(labels).toEqual(['Chrome · Default', 'Chrome · Profile 1'])
     expect(new Set(labels).size).toBe(2)
   })
+
+  it('keeps two profiles of one browser with the same name distinguishable', () => {
+    const display = toDisplayProfiles([
+      profile(CHROME, 'Default', 'Ada'),
+      profile(CHROME, 'Profile 3', 'Ada'),
+      profile(ARC, 'Default', 'Ada'),
+    ])
+
+    expect(new Set(display.map(({ label }) => label)).size).toBe(3)
+    expect(new Set(display.slice(0, 2).map(({ profileLabel }) => profileLabel)).size).toBe(2)
+  })
 })
 
 describe('listImportableProfiles', () => {
@@ -328,6 +339,36 @@ describe('importChromePasswords', () => {
     })
     expect(importCredentials).toHaveBeenCalledWith(
       [expect.objectContaining({ password: 'new-local' })],
+      'replace'
+    )
+  })
+
+  it('hands the vault when each password last changed, so an older copy cannot win', async () => {
+    const importCredentials = vi.fn(async (candidates) => ({
+      added: candidates.length,
+      updated: 0,
+      skipped: 0,
+    }))
+    const deps = createDeps({
+      readPasswords: async () =>
+        readPasswords({
+          credentials: [
+            {
+              origin: 'https://example.com',
+              username: 'ada',
+              password: 'a',
+              // Chromium counts microseconds from 1601: this is 2026-06-01T00:00:00Z.
+              sourceModifiedAt: 13_424_745_600_000_000n,
+            },
+          ],
+        }),
+      vault: { isAvailable: () => true, importCredentials },
+    })
+
+    await importChromePasswords('arc:Profile 2', 'replace', deps)
+
+    expect(importCredentials).toHaveBeenCalledWith(
+      [expect.objectContaining({ password: 'a', modifiedAt: '2026-06-01T00:00:00.000Z' })],
       'replace'
     )
   })

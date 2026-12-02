@@ -127,6 +127,33 @@ describe('CredentialVault', () => {
     expect(stored?.password).toBe('hunter2')
   })
 
+  it('replaces a saved password only with one the source browser changed more recently', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    const login = { origin: 'https://example.com', username: 'ada' }
+    const storedPassword = async () =>
+      (await vault.readForFill((await vault.list())[0]?.id ?? '', login.origin))?.password
+    await vault.importCredentials(
+      [{ ...login, password: 'current', modifiedAt: '2026-06-01T00:00:00.000Z' }],
+      'replace'
+    )
+
+    await expect(
+      vault.importCredentials(
+        [{ ...login, password: 'older', modifiedAt: '2025-01-01T00:00:00.000Z' }],
+        'replace'
+      )
+    ).resolves.toEqual({ added: 0, updated: 0, skipped: 1 })
+    expect(await storedPassword()).toBe('current')
+
+    await expect(
+      vault.importCredentials(
+        [{ ...login, password: 'newer', modifiedAt: '2026-07-01T00:00:00.000Z' }],
+        'replace'
+      )
+    ).resolves.toEqual({ added: 0, updated: 1, skipped: 0 })
+    expect(await storedPassword()).toBe('newer')
+  })
+
   it('serializes overlapping imports so every write sees the previous result', async () => {
     const vault = new CredentialVault(vaultPath, encryption())
     const candidates = Array.from({ length: 12 }, (_, index) => ({
