@@ -234,13 +234,17 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     },
     contextInformationAvailable: false,
     /**
-     * Static Fireworks serverless entries: the hosted catalog. These are
-     * hosted-billable (platform FIREWORKS_API_KEY) and priced at the Fireworks
-     * serverless rate, which differs from the vendors' native rates. The GLM
-     * models are text-only; the Kimi models also take images through
-     * `image_url` parts. User-configured `fireworks/<anything-else>` ids stay
-     * dynamic/BYO-key. The sim-auto
-     * routing pool is a separate, explicit subset (`POOL` in
+     * Static Fireworks serverless entries: the hosted catalog. Each is
+     * hosted-billable on the platform `FIREWORKS_API_KEY` and priced at the
+     * Fireworks serverless rate, which differs from the vendor's native rate.
+     * User-configured `fireworks/<anything-else>` ids stay dynamic and BYOK.
+     *
+     * Image input is decided per provider, not per model: Sim sends image
+     * attachments to every Fireworks model as `image_url` parts. Fireworks
+     * serves images on all of these except GLM-5.3 and GLM-5.2, which are
+     * text-only and reject an image request.
+     *
+     * The sim-auto routing pool is a separate, explicit subset (`POOL` in
      * `lib/model-router/resolve.ts`), so adding an entry here never changes
      * routing. Each short id needs its serverless path in
      * `providers/fireworks/utils.ts`.
@@ -886,21 +890,6 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         contextWindow: 1048000,
       },
       {
-        id: 'baseten/deepseek-ai/DeepSeek-V4.1-Flash',
-        openModel: 'deepseek-v4.1-flash',
-        pricing: {
-          input: 0.3,
-          cachedInput: 0.007,
-          output: 1.2,
-          updatedAt: '2026-12-01',
-        },
-        capabilities: {
-          toolUsageControl: true,
-          maxOutputTokens: 262000,
-        },
-        contextWindow: 1048000,
-      },
-      {
         id: 'baseten/zai-org/GLM-5.3',
         openModel: 'glm-5.3',
         pricing: {
@@ -929,21 +918,6 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           maxOutputTokens: 262000,
         },
         contextWindow: 1048000,
-      },
-      {
-        id: 'baseten/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B',
-        openModel: 'nemotron-3-ultra',
-        pricing: {
-          input: 0.6,
-          cachedInput: 0.12,
-          output: 2.4,
-          updatedAt: '2026-12-01',
-        },
-        capabilities: {
-          toolUsageControl: true,
-          maxOutputTokens: 202000,
-        },
-        contextWindow: 202000,
       },
     ],
   },

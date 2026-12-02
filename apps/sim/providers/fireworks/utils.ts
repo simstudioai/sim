@@ -1,8 +1,8 @@
 /**
- * Wire model names for the static hosted Fireworks catalog entries. Catalog ids are the short `fireworks/<name>` form; the
- * Fireworks API requires the full serverless resource path. User-configured
- * dynamic ids are sent verbatim after prefix-stripping, exactly as before —
- * only ids in this map are rewritten.
+ * Wire model names for the static hosted Fireworks catalog entries. Catalog
+ * ids are the short `fireworks/<name>` form; the Fireworks API requires the
+ * full serverless resource path. User-configured dynamic ids are sent verbatim
+ * after prefix-stripping; only ids in this map are rewritten.
  */
 const FIREWORKS_WIRE_NAMES: Record<string, string> = {
   'minimax-m3.1-flash': 'accounts/fireworks/models/minimax-m3p1-flash',

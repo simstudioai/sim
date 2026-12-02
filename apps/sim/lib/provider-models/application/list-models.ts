@@ -50,8 +50,8 @@ const MODEL_CATALOGS = {
   fireworks: {
     url: 'https://api.fireworks.ai/inference/v1/models',
     /**
-     * On hosted Sim the platform key is the sim-auto pool's inference key, not a workspace
-     * credential: enumerating the whole Fireworks catalog from it would offer every serverless
+     * On hosted Sim the platform key serves only the static hosted Fireworks catalog, not a
+     * workspace credential: enumerating the whole Fireworks catalog from it would offer every serverless
      * model as selectable when no key can actually run it (`getApiKeyWithBYOK` serves the platform
      * key to catalog models only).
      */
