@@ -306,7 +306,7 @@ function printNumbered(lines: readonly string[], first: number, indent: string):
   lines.forEach((text, at) => printLine(`${indent}${String(first + at).padStart(width)}  ${text}`))
 }
 
-function printFound(found: FoundBlock): void {
+function printFound(found: FoundBlock, compiles: boolean): void {
   const kind = found.type ? `${found.type}, ` : ''
   printLine(`${found.name} (${kind}key ${found.key}, ${found.ident})`)
   if (found.declaration !== '') printNumbered(found.declaration.split('\n'), found.line, '')
@@ -319,6 +319,10 @@ function printFound(found: FoundBlock): void {
   const edgeRow = (edge: FoundEdge) => `${edge.file}:${edge.line}  ${edge.statement}`
   section('in', found.incoming.map(edgeRow))
   section('out', found.outgoing.map(edgeRow))
+  if (!compiles) {
+    printLine('read by: unknown (the source does not compile)')
+    return
+  }
   section(
     'read by',
     found.readers.map(
@@ -379,7 +383,7 @@ export function attachWorkflowSourceFind(source: Command): void {
         }
         found.forEach((block, position) => {
           if (position > 0) printLine('')
-          printFound(block)
+          printFound(block, compiled.workflow !== null)
         })
         if (more > 0) printLine(`\n${more} more blocks match; name one exactly to print it.`)
       }

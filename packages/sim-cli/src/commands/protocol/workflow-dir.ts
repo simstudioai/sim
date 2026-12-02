@@ -126,7 +126,7 @@ export async function readBase(
   const { base } = parsed
   if (workflowId !== undefined && base.workflowId !== workflowId) {
     throw new SourceDirError(
-      `${directory} holds the source of workflow ${base.workflowId}, not ${workflowId}. Apply it to ${base.workflowId}, or write this workflow's source with \`sim workflows source get ${workflowId} --dir <dir>\`.`,
+      `${directory} holds the source of workflow ${base.workflowId}, not ${workflowId}. Apply it to ${base.workflowId}, or write this workflow's source with \`sim workflows source get ${shellWord(workflowId)} --dir <dir>\`.`,
       { code: 'SOURCE_WORKFLOW_MISMATCH' }
     )
   }
@@ -153,7 +153,7 @@ export async function readLock(directory: string): Promise<WorkflowLockV1> {
   const parsed = parseWorkflowLock(await readJson(directory, SOURCE_LOCK_FILE, GET_HINT))
   if (parsed.lock) return parsed.lock
   throw new SourceDirError(
-    `${SOURCE_LOCK_FILE} in ${directory} is not a valid lock: ${parsed.diagnostics.map(lockProblem).join('; ')}. ${lockRecoveryHint()}`
+    `${SOURCE_LOCK_FILE} in ${directory} is not a valid lock: ${parsed.diagnostics.map(lockProblem).join('; ')} ${lockRecoveryHint()}`
   )
 }
 

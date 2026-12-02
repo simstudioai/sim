@@ -26,8 +26,8 @@ const ACTION_SEGMENTS = new Set([
  * Derives a command path from an operation's route.
  *
  * `<resource> [sub-resource] <verb>`, where the verb comes from the method and
- * whether the path ends in a parameter (an item) or not (a collection). This
- * covers 41 of the 47 operations; the rest are named in the CLI contract.
+ * whether the path ends in a parameter (an item) or not (a collection).
+ * Covers most operations; the contract names the rest (`command`).
  */
 export function deriveCommandPath(operation: V2OperationName): string[] {
   const spec = V2_OPERATIONS[operation]
