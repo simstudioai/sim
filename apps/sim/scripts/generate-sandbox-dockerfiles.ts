@@ -28,8 +28,8 @@
  * `.github/workflows/sandbox-images.yml` publishes a tag only when it is missing.
  *
  * Usage:
- *   bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts           # rewrite the Dockerfiles and image refs
- *   bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts --check   # fail when any is stale
+ *   bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts          # rewrite outputs
+ *   bun run apps/sim/scripts/generate-sandbox-dockerfiles.ts --check  # fail when stale
  */
 
 import { spawnSync } from 'node:child_process'

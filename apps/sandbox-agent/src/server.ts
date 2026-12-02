@@ -73,10 +73,7 @@ export interface AgentServerDependencies {
   tokenSha256: Buffer
   host: string
   port: number
-  /**
-   * Every file route's operations: the unprivileged file worker, running as the sandbox user as
-   * E2B's files API does.
-   */
+  /** Every file route's operations: the unprivileged file worker, as the sandbox user. */
   files: Pick<FileWorker, 'stat' | 'list' | 'remove' | 'read' | 'write'>
   processes: ProcessTable
   lifetime: Lifetime

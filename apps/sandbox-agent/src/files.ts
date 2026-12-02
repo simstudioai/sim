@@ -67,8 +67,8 @@ export async function statFile(target: string): Promise<FileStatResponse> {
  * that size in `X-Sim-File-Size` and sends exactly that many bytes from the opened descriptor,
  * so bytes appended later are never sent and the response can never exceed the limit. A file
  * that shrinks mid-read cannot fill the declared size, so the stream errors, the connection is
- * cut, and the client sees a failed or short body rather than a success. Replacing the path after open is invisible, since
- * the descriptor keeps the original inode.
+ * cut, and the client sees a failed or short body rather than a success. Replacing the path
+ * after open is invisible, since the descriptor keeps the original inode.
  */
 export async function openFileForRead(
   target: string,
@@ -158,7 +158,7 @@ export async function writeFileAtomically(
   }
 }
 
-/** Removes a file or a whole directory tree; a missing path is `not_found` (`rm` without `force`). */
+/** Removes a file or directory tree; a missing path is `not_found` (`rm` without `force`). */
 export async function removePath(target: string): Promise<void> {
   await rm(target, { recursive: true }).catch((error: unknown) => translate(error, target))
 }

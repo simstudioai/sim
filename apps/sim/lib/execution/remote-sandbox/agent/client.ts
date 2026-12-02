@@ -92,7 +92,7 @@ export class SandboxAgentClient {
       }
       let response: Response
       try {
-        // egress-direct: the sandbox agent is an operator-local pod endpoint, never a workspace egress target
+        // egress-direct: the sandbox agent is an operator-local pod endpoint, not workspace egress
         response = await fetch(url, init)
       } catch (error) {
         options.signal?.throwIfAborted()
@@ -110,7 +110,6 @@ export class SandboxAgentClient {
     }
   }
 
-  /** Requests JSON and returns the parsed body. */
   async requestJson(route: string, options: AgentRequestOptions = {}): Promise<unknown> {
     const response = await this.request(route, options)
     return response.json()

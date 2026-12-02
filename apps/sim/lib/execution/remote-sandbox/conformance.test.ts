@@ -189,7 +189,7 @@ const OUT_DIR = `${SANDBOX_DIR}/out`
 const MOUNT_DIR = `${SANDBOX_DIR}/mnt`
 const OUTPUTS_DIR = `${SANDBOX_DIR}/outputs`
 
-/** Text a scenario's program writes: literal, or one string repeated past what is worth inlining. */
+/** Text a scenario's program writes: literal, or one string repeated too long to inline. */
 type ProgramText = string | { repeat: string; times: number; suffix?: string }
 
 /** What a scenario's program does, in the order listed. */
@@ -294,7 +294,7 @@ interface ConformanceProviderFixture {
   images: { function: string; mothership: string; doc: string }
   /** A failed command's stderr also reaches stdout. */
   mergesStderrIntoStdout: boolean
-  /** The provider prices sandbox time above zero; an operator-paid one prices it at zero. */
+  /** The provider charges for sandbox time; a self-hosted one meters it at zero cost. */
   billsUsage: boolean
   /** The fixture scripts a provider SDK, so it can report output no program produced. */
   scriptsSdk: boolean
@@ -603,7 +603,7 @@ const e2bFixture: MockedSdkFixture = {
   },
 }
 
-/** Hand-computed Daytona rounding for the budgets the scenarios use: whole minutes, whole seconds. */
+/** Daytona rounding for the budgets the scenarios use: whole minutes, whole seconds. */
 const DAYTONA_ROUNDED_BUDGETS: Readonly<
   Record<number, { ttlMinutes: number; commandSeconds: number }>
 > = {

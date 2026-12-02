@@ -28,7 +28,7 @@ interface SandboxUserEntry {
   home: string
 }
 
-/** The image names the sandbox user with root's uid or gid; running user code as it would be root. */
+/** The image gives the sandbox user root's uid or gid, so user code would run as root. */
 export class RootSandboxUserError extends Error {
   constructor() {
     super(`The image's "${SANDBOX_AGENT_USER.name}" account has uid or gid 0; refusing to start`)
@@ -84,8 +84,8 @@ function appendLine(file: string, line: string): void {
 /**
  * Makes sure the account database under `rootDir` names the sandbox user, adding it (uid/gid
  * 1000, home `/home/user`, as in E2B's images) when absent. Idempotent: an existing `user` entry
- * is used as it is, unless it has uid or gid 0 ({@link RootSandboxUserError}). Writes the files directly rather than running `useradd`,
- * which arbitrary images need not ship.
+ * is used as it is, unless it has uid or gid 0 ({@link RootSandboxUserError}). Writes the files
+ * directly rather than running `useradd`, which arbitrary images need not ship.
  */
 export function ensureSandboxUserEntry(rootDir: string): SandboxUserEntry {
   const etc = path.join(rootDir, 'etc')
@@ -113,10 +113,11 @@ export function ensureSandboxUserEntry(rootDir: string): SandboxUserEntry {
  * Resolves the identities processes run as.
  *
  * As root (production), `user` is the sandbox user: its account entry is created if missing (an
- * image entry with uid or gid 0 stops the agent), its home is created only under `/home`, and the agent drops its own supplementary groups so a child switched to
- * uid 1000 cannot keep root's groups. Bun's spawn clears them too when it switches uid; dropping
- * them here keeps that true whatever the runtime does. A read-only `/etc` is tolerated: the switch is by numeric
- * id and `HOME` is set explicitly, so the entry is a convenience for tools like `whoami`.
+ * image entry with uid or gid 0 stops the agent), its home is created only under `/home`, and
+ * the agent drops its own supplementary groups so a child switched to uid 1000 cannot keep
+ * root's groups. Bun's spawn clears them too when it switches uid; dropping them here keeps that
+ * true whatever the runtime does. A read-only `/etc` is tolerated: the switch is by numeric id
+ * and `HOME` is set explicitly, so the entry is a convenience for tools like `whoami`.
  *
  * Unprivileged, the agent cannot switch identity, so both `root` and `user` run as the agent
  * itself with its own home. That is never more privilege than requested: it is how the agent runs

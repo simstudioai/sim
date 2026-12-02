@@ -57,7 +57,7 @@ export const SANDBOX_AGENT_MAX_NDJSON_LINE_BYTES = 1024 * 1024
  */
 export const SANDBOX_AGENT_HEARTBEAT_MS = 15_000
 
-/** Deepest `depth` a directory listing accepts; symlinked directories make deeper walks unbounded. */
+/** Deepest listing `depth` accepted; symlinked directories make deeper walks unbounded. */
 export const SANDBOX_AGENT_MAX_LIST_DEPTH = 32
 
 /** Most entries one listing returns before it refuses with `too_large`. */

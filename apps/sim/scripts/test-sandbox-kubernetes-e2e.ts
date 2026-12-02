@@ -27,8 +27,8 @@ import { getErrorMessage } from '@sim/utils/errors'
  * - Optionally create the guard fixture the suite checks against (skipped when absent):
  *   `kubectl apply -f -` of a RuntimeClass named `sim-e2e-runc` with `handler: runc`. Its
  *   trusted-handler check starts a pod under that class, which the chart's admission policy
- *   refuses, so install the sandbox resources with `sandbox.kubernetes.admissionPolicy.enabled=false`
- *   for this run.
+ *   refuses, so install the sandbox resources with
+ *   `sandbox.kubernetes.admissionPolicy.enabled=false` for this run.
  * - Set `SANDBOX_K8S_E2E_DENIED_TARGETS` to the Sim app Service and database endpoints
  *   (`host:port,...`) that user code must not reach. `SANDBOX_K8S_E2E_HOST_ADDRESS` enables the
  *   URL-mount and stand-in-app checks only when sandbox pods can reach this machine.

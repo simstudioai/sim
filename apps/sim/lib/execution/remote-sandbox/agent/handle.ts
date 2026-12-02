@@ -63,7 +63,7 @@ import type {
 
 const logger = createLogger('AgentSandboxHandle')
 
-/** Name used in launch-indeterminate errors; the handle does not know which control plane made the sandbox. */
+/** Launch-indeterminate errors name the agent: the handle does not know its control plane. */
 const PROVIDER_LABEL = 'The sandbox agent'
 
 /** Consecutive reattaches without new events before a command's outcome counts as lost. */
@@ -667,10 +667,8 @@ class AgentSandboxHandle implements SandboxHandle {
  * A {@link SandboxHandle} over `sim-sandbox-agent`'s protocol, independent of the control plane
  * that created the sandbox. `runCode` runs exactly as the E2B adapter's does (the same files,
  * preload, and failure parsing, via {@link runCodeAsProcess}); commands run in a login shell
- * with E2B's PATH handling; file operations go to the agent over HTTP. File streaming is always
- * available, as workbench uploads require. Every file operation runs as the sandbox user, as
- * E2B's files API does: the agent runs it in its unprivileged file worker, so the kernel's
- * permission checks apply, and resolves a relative path against that user's home.
+ * with E2B's PATH handling; file operations go to the agent over HTTP, which runs them as the
+ * sandbox user. File streaming is always available, as workbench uploads require.
  */
 export function createAgentSandboxHandle(
   connection: AgentSandboxConnection

@@ -4,9 +4,9 @@ import { vi } from 'vitest'
  * Controllable mock functions for `@/lib/execution/remote-sandbox/provider`.
  *
  * Default: `mockResolveProvider` returns a fresh `{ id: 'e2b' }` — the provider id every local
- * stub agreed on, with no adapter methods — and `mockGetSandboxProvider(id)` a bare `{ id }`. Give it the methods a test exercises
- * (`create`, `findSessionSandbox`, `stopSessionProcess`, `resolveLifetimeMs`, `dependencyStrategy`,
- * `images`).
+ * stub agreed on, with no adapter methods — and `mockGetSandboxProvider(id)` a bare `{ id }`.
+ * Give it the methods a test exercises (`create`, `findSessionSandbox`, `stopSessionProcess`,
+ * `resolveLifetimeMs`, `dependencyStrategy`, `images`).
  *
  * @example
  * ```ts

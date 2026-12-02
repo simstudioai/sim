@@ -57,7 +57,7 @@ export const sandboxAgentProcessKeySchema = z.string().regex(/^[A-Za-z0-9_-]{1,1
 
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-/** NUL cannot cross `execve`, so a name or value containing one is refused rather than truncated. */
+/** NUL cannot cross `execve`, so a name or value holding one is refused, not truncated. */
 const sandboxAgentEnvironmentSchema = z.record(
   z.string().regex(ENVIRONMENT_NAME),
   z.string().refine((value) => !value.includes('\0'), 'Environment values cannot contain NUL')

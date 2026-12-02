@@ -1208,7 +1208,7 @@ networkPolicy:
 # https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party
 sandbox:
   kubernetes:
-    # Off by default: existing installs render exactly as before. Enabling sets
+    # Off by default. Enabling sets
     # SANDBOX_PROVIDER=kubernetes on the app, so do not also set it in app.env.
     # The app creates and reaches the pods itself, so leave TRIGGER_DEV_ENABLED
     # unset: Trigger.dev workers cannot reach them, and Sim reports the provider

@@ -14,7 +14,7 @@ export type CodeRunOptions = Parameters<SandboxHandle['runCode']>[1]
 
 /** The sandbox operations a code run needs, supplied by the provider adapter. */
 interface CodeProcessIo {
-  /** Writes a file at a path relative to the sandbox user's home, the command's working directory. */
+  /** Writes a file relative to the sandbox user's home, the command's working directory. */
   writeFile(path: string, content: string): Promise<void>
   /**
    * Removes a file the run wrote. Omitted by a provider whose sandbox is discarded after this one

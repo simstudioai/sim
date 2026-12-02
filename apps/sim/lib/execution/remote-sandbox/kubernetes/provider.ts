@@ -194,7 +194,7 @@ async function waitForAgent(baseUrl: string, signal: AbortSignal): Promise<void>
     signal.throwIfAborted()
     let response: Response | undefined
     try {
-      // egress-direct: the sandbox agent is an operator-local pod endpoint, never a workspace egress target
+      // egress-direct: the sandbox agent is an operator-local pod endpoint, not workspace egress
       response = await fetch(`${baseUrl}${SANDBOX_AGENT_ROUTES.healthz}`, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(HEALTH_REQUEST_TIMEOUT_MS)]),
       })

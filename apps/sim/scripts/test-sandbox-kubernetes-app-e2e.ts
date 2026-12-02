@@ -119,7 +119,7 @@ async function request(
   if (options.authorization) headers.Authorization = options.authorization
   let status: number | null = null
   try {
-    // boundary-raw-fetch: standalone E2E drives the deployed app over real HTTP through a port-forward.
+    // boundary-raw-fetch: standalone E2E drives the deployed app over HTTP via a port-forward.
     const response = await fetch(new URL(path, baseUrl), {
       method,
       headers,

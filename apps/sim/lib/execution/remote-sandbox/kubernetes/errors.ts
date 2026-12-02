@@ -2,7 +2,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 
-/** Operator documentation for the Kubernetes sandbox provider, named in every configuration error. */
+/** Kubernetes sandbox provider docs, named in every configuration error. */
 const KUBERNETES_SANDBOX_DOCS_URL =
   'https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party'
 

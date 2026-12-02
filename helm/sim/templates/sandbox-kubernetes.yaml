@@ -165,7 +165,7 @@ spec:
   {{- $blockedV4 = append $blockedV4 . }}
   {{- end }}
   {{- end }}
-  # Public internet, excluding private, cluster, and link-local ranges (link-local holds cloud metadata)
+  # Public internet minus private, cluster, and link-local (cloud metadata) ranges
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0

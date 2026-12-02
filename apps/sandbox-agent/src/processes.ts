@@ -37,7 +37,7 @@ const PIPE_DRAIN_GRACE_MS = 2_000
 /** Longest an output byte waits before it is sent as part of a coalesced event. */
 const OUTPUT_FLUSH_MS = 50
 
-/** A finished process stays attachable this long, so a client that lost its stream can read the exit. */
+/** A finished process stays attachable this long, so a reconnecting client can read the exit. */
 const FINISHED_RETENTION_MS = 10 * 60 * 1000
 const MAX_RUNNING_PROCESSES = 64
 const MAX_RECORDED_PROCESSES = 1024
@@ -378,10 +378,11 @@ function superviseProcess(
   }
 
   /**
-   * Coalesces one stream's output: chunks accumulate until {@link SANDBOX_AGENT_MAX_EVENT_DATA_BYTES}
-   * or {@link OUTPUT_FLUSH_MS} pass, so a program writing a byte at a time produces a few events a
-   * second rather than one per write. Each event is also charged a fixed overhead, which bounds
-   * the event count (and its JSON framing) by the same budget as the bytes.
+   * Coalesces one stream's output: chunks accumulate until
+   * {@link SANDBOX_AGENT_MAX_EVENT_DATA_BYTES} or {@link OUTPUT_FLUSH_MS} pass, so a program
+   * writing a byte at a time produces a few events a second rather than one per write. Each
+   * event is also charged a fixed overhead, which bounds the event count (and its JSON framing)
+   * by the same budget as the bytes.
    */
   const forward = (stream: NodeJS.ReadableStream | null, type: 'stdout' | 'stderr') => {
     const decoder = new TextDecoder('utf-8')

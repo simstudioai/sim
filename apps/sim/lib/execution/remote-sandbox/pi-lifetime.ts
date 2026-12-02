@@ -1,5 +1,5 @@
 /**
- * How long a Pi sandbox may live, capped by the Pi backends' per-command timeouts against the
+ * How long a Pi sandbox may live; the Pi backends cap their per-command timeouts against the
  * same number.
  */
 
