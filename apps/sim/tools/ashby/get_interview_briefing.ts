@@ -1,14 +1,28 @@
 import { isRecordLike } from '@sim/utils/object'
 import { ashbyAuthHeaders, ashbyErrorMessage } from '@/tools/ashby/utils'
 import { ASHBY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
-import type { ToolConfig } from '@/tools/types'
+import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface AshbyGetInterviewBriefingParams {
   apiKey: string
   interviewEventId: string
 }
 
-export const getInterviewBriefingTool: ToolConfig<AshbyGetInterviewBriefingParams> = {
+interface AshbyGetInterviewBriefingResponse extends ToolResponse {
+  output: {
+    applicationId: string
+    interviewers: {
+      userId: string
+      isFeedbackRequired: boolean
+      hasSubmittedFeedback: boolean
+    }[]
+  }
+}
+
+export const getInterviewBriefingTool: ToolConfig<
+  AshbyGetInterviewBriefingParams,
+  AshbyGetInterviewBriefingResponse
+> = {
   id: 'ashby_get_interview_briefing',
   name: 'Ashby Get Interview Briefing',
   description: 'Read the feedback requirements and submission status of each interviewer.',
@@ -37,7 +51,7 @@ export const getInterviewBriefingTool: ToolConfig<AshbyGetInterviewBriefingParam
   },
   transformResponse: async (response) => {
     const data: unknown = await response.json()
-    if (!isRecordLike(data) || data.success !== true) {
+    if (!response.ok || !isRecordLike(data) || data.success !== true) {
       throw new Error(ashbyErrorMessage(data, 'Failed to get interview briefing'))
     }
     const { results } = data
