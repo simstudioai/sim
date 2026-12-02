@@ -9,14 +9,16 @@ import { app, Notification } from '@/test/electron-mock'
 function service(
   window: { url: string; focused: boolean } | null,
   overrides: Partial<Parameters<typeof createDesktopSettingsService>[0]> = {},
-  config = new Map<string, unknown>()
+  config = new Map<string, unknown>(),
+  store: { flush?: () => boolean; loadProblem?: { kind: 'unparseable'; storedOrigin: null } } = {}
 ) {
   return createDesktopSettingsService({
     existingInstall: false,
     config: {
       get: (key: string) => config.get(key),
       set: (key: string, value: unknown) => config.set(key, value),
-      flush: () => true,
+      flush: store.flush ?? (() => true),
+      getLoadProblem: () => store.loadProblem ?? null,
     } as never,
     getMainWindow: () =>
       window
@@ -185,5 +187,33 @@ describe('quick chat shortcut', () => {
     const settings = service(null, { platform: 'darwin' })
     settings.setQuickChatShortcut('Alt+Space')
     expect(settings.getPreferences().quickChatShortcut).toBe('Alt+Space')
+  })
+})
+
+describe('preference writes', () => {
+  it('reports a preference that could not be saved and keeps the previous value', () => {
+    const setTrayEnabled = vi.fn()
+    const settings = service(null, { setTrayEnabled }, undefined, { flush: () => false })
+
+    expect(() => settings.setPreference('trayEnabled', false)).toThrow(
+      'Could not save desktop settings'
+    )
+    expect(settings.getPreferences().trayEnabled).toBe(true)
+    expect(setTrayEnabled).not.toHaveBeenCalled()
+    expect(() => settings.setBrowserDefaultZoom(150)).toThrow('Could not save desktop settings')
+    expect(settings.getPreferences().browserDefaultZoom).toBe(100)
+  })
+})
+
+describe('preference writes while the settings file is rejected', () => {
+  it('applies a change for the session instead of refusing every switch', () => {
+    const setTrayEnabled = vi.fn()
+    const settings = service(null, { setTrayEnabled }, undefined, {
+      flush: () => false,
+      loadProblem: { kind: 'unparseable', storedOrigin: null },
+    })
+
+    expect(settings.setPreference('trayEnabled', false).trayEnabled).toBe(false)
+    expect(setTrayEnabled).toHaveBeenCalledWith(false)
   })
 })

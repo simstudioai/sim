@@ -15,7 +15,7 @@ import {
 } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { app, Notification } from 'electron'
-import type { ConfigStore } from '@/main/config'
+import type { ConfigStore, DesktopSettings } from '@/main/config'
 import { isSafeInternalPath } from '@/main/config'
 
 export type DesktopAppearanceSettingKey = 'browserTheme' | 'terminalTheme'
@@ -112,6 +112,27 @@ function readQuickChatShortcut(config: ConfigStore): QuickChatShortcut | null {
   return isQuickChatShortcut(stored) ? stored : null
 }
 
+/**
+ * Stores a preference and writes it to disk now. A write that fails puts the
+ * previous value back and throws, so the settings page reports the failure
+ * instead of showing a change that is gone on the next launch.
+ *
+ * A settings file rejected at launch is the exception: the user was told then
+ * that changes last only for this session, so the change applies in memory
+ * rather than leaving every switch refusing to move.
+ */
+function persistSetting<K extends keyof DesktopSettings>(
+  config: ConfigStore,
+  key: K,
+  value: DesktopSettings[K]
+): void {
+  const previous = config.get(key)
+  config.set(key, value)
+  if (config.flush() || config.getLoadProblem()) return
+  config.set(key, previous)
+  throw new Error('Could not save desktop settings')
+}
+
 function readPreferences(
   config: ConfigStore,
   defaultBrowserDownloadDirectory: string
@@ -203,13 +224,12 @@ export function createDesktopSettingsService(
   return {
     getPreferences: read,
     setPreference(key, value) {
-      deps.config.set(key, value)
+      persistSetting(deps.config, key, value)
       // Not debounced. Every branch below takes effect immediately, and
       // `launchAtLogin` writes state the OS keeps after we exit — so a kill
       // inside the debounce window would leave the login item registered
       // while the switch that registered it reads off, and toggling it back
       // on would be a no-op the store considers unchanged.
-      deps.config.flush()
       switch (key) {
         case 'launchAtLogin':
           applyLaunchAtLogin(value)
@@ -232,8 +252,7 @@ export function createDesktopSettingsService(
       return read()
     },
     setBrowserSearchSuggestionsEnabled(enabled) {
-      deps.config.set('browserSearchSuggestionsEnabled', enabled)
-      deps.config.flush()
+      persistSetting(deps.config, 'browserSearchSuggestionsEnabled', enabled)
       return read()
     },
     setFullFileAccess(enabled) {
@@ -250,21 +269,18 @@ export function createDesktopSettingsService(
       return preferences
     },
     setPreventSleepWhileRunning(enabled) {
-      deps.config.set('preventSleepWhileRunning', enabled)
-      deps.config.flush()
+      persistSetting(deps.config, 'preventSleepWhileRunning', enabled)
       deps.setPreventSleepWhileRunning(enabled)
       return read()
     },
     setQuickChatShortcut(shortcut) {
-      deps.config.set('quickChatShortcut', shortcut)
-      deps.config.flush()
+      persistSetting(deps.config, 'quickChatShortcut', shortcut)
       deps.setQuickChatShortcut(shortcut)
       return read()
     },
     setAppearancePreference(key, value) {
       const previousBrowserTheme = key === 'browserTheme' ? read().browserTheme : undefined
-      deps.config.set(key, value)
-      deps.config.flush()
+      persistSetting(deps.config, key, value)
       if (key === 'browserTheme') {
         deps.setBrowserTheme(value)
         if (value !== previousBrowserTheme) {
@@ -274,28 +290,24 @@ export function createDesktopSettingsService(
       return read()
     },
     setBrowserDefaultZoom(zoom) {
-      deps.config.set('browserDefaultZoom', zoom)
-      deps.config.flush()
+      persistSetting(deps.config, 'browserDefaultZoom', zoom)
       deps.setBrowserDefaultZoom(zoom)
       return read()
     },
     setTerminalDefaultZoom(zoom) {
-      deps.config.set('terminalDefaultZoom', zoom)
-      deps.config.flush()
+      persistSetting(deps.config, 'terminalDefaultZoom', zoom)
       deps.setTerminalDefaultZoom(zoom)
       return read()
     },
     selectTerminalProfile(profile) {
-      deps.config.set('terminalTheme', cloneTerminalSelectedProfile(profile))
-      deps.config.flush()
+      persistSetting(deps.config, 'terminalTheme', cloneTerminalSelectedProfile(profile))
       return read()
     },
     async chooseBrowserDownloadDirectory() {
       const current = read().browserDownloadDirectory
       const selected = await deps.chooseBrowserDownloadDirectory(current)
       if (!selected || !isAbsolute(selected)) return null
-      deps.config.set('browserDownloadDirectory', selected)
-      deps.config.flush()
+      persistSetting(deps.config, 'browserDownloadDirectory', selected)
       return read()
     },
     notify(payload) {

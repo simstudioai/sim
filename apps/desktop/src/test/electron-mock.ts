@@ -23,6 +23,7 @@ export const app = {
   getAppPath: vi.fn(() => '/tmp/sim-desktop-test/app'),
   isReady: vi.fn(() => true),
   isInApplicationsFolder: vi.fn(() => true),
+  moveToApplicationsFolder: vi.fn(() => true),
   on: vi.fn(),
   once: vi.fn(),
   quit: vi.fn(),

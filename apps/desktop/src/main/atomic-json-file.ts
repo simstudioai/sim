@@ -1,13 +1,14 @@
 import {
   closeSync,
   fstatSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   readSync,
   renameSync,
   writeFileSync,
 } from 'node:fs'
-import { mkdir, open, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, open, rename, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 /** Owner-only, matching every store that keeps user data in userData. */
@@ -85,7 +86,38 @@ function temporaryPathFor(filePath: string): string {
 }
 
 /**
+ * Makes a rename durable. Not every platform can open a directory for fsync
+ * (Windows cannot), and the file's own contents are already synced, so a
+ * failure here only loses the rename's durability, never the data's integrity.
+ */
+async function syncDirectory(directory: string): Promise<void> {
+  try {
+    const handle = await open(directory, 'r')
+    try {
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+  } catch {}
+}
+
+function syncDirectorySync(directory: string): void {
+  try {
+    const descriptor = openSync(directory, 'r')
+    try {
+      fsyncSync(descriptor)
+    } finally {
+      closeSync(descriptor)
+    }
+  } catch {}
+}
+
+/**
  * Crash-safe JSON writes for the small encrypted stores in userData.
+ *
+ * The temp file is synced before the rename publishes it: without that, a
+ * power loss can leave the renamed path pointing at a file whose contents
+ * never reached disk, which reads back as zero bytes.
  *
  * Every one of them (local-filesystem grants, the credential vault, the site
  * directory) had written this same temp-file-then-rename sequence by hand, and
@@ -94,10 +126,18 @@ function temporaryPathFor(filePath: string): string {
  * through a shared `.tmp` path. Owning the sequence once removes the class.
  */
 export async function writeJsonFileAtomically(filePath: string, value: unknown): Promise<void> {
-  await mkdir(dirname(filePath), { recursive: true })
+  const directory = dirname(filePath)
+  await mkdir(directory, { recursive: true })
   const temporaryPath = temporaryPathFor(filePath)
-  await writeFile(temporaryPath, JSON.stringify(value), { mode: FILE_MODE })
+  const handle = await open(temporaryPath, 'w', FILE_MODE)
+  try {
+    await handle.writeFile(JSON.stringify(value))
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
   await rename(temporaryPath, filePath)
+  await syncDirectory(directory)
 }
 
 /**
@@ -112,10 +152,18 @@ export function writeJsonFileAtomicallySync(
   value: unknown,
   indent?: number
 ): void {
-  mkdirSync(dirname(filePath), { recursive: true })
+  const directory = dirname(filePath)
+  mkdirSync(directory, { recursive: true })
   const temporaryPath = temporaryPathFor(filePath)
-  writeFileSync(temporaryPath, JSON.stringify(value, null, indent), { mode: FILE_MODE })
+  const descriptor = openSync(temporaryPath, 'w', FILE_MODE)
+  try {
+    writeFileSync(descriptor, JSON.stringify(value, null, indent))
+    fsyncSync(descriptor)
+  } finally {
+    closeSync(descriptor)
+  }
   renameSync(temporaryPath, filePath)
+  syncDirectorySync(directory)
 }
 
 /**

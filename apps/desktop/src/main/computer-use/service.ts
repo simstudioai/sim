@@ -396,13 +396,22 @@ export class ComputerUseService {
     this.snapshots.clear()
   }
 
-  reset(): void {
+  /**
+   * `server-repair` is for a server change, whose own settings write follows
+   * at once and refuses the change if it fails, so a settings file that cannot
+   * be written yet (a rejected one) does not block the change that repairs it.
+   */
+  reset(
+    options: { settingsPersistence: 'required' | 'server-repair' } = {
+      settingsPersistence: 'required',
+    }
+  ): void {
     this.cancel()
     this.appNames.clear()
     this.deps.config.set('computerUseEnabled', false)
     this.deps.config.set('computerUseAskForApps', false)
     this.deps.config.set('computerUseAllowedApps', [])
-    if (!this.deps.config.flush())
+    if (!this.deps.config.flush() && options.settingsPersistence === 'required')
       throw new Error('Could not clear saved Computer Use permissions.')
   }
 

@@ -1,12 +1,14 @@
 import { execFile } from 'node:child_process'
-import { unlinkSync } from 'node:fs'
+import { constants, unlinkSync } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import type { BrowserWindow } from 'electron'
-import { app, net, autoUpdater as squirrelUpdater } from 'electron'
+import { app, dialog, net, autoUpdater as squirrelUpdater } from 'electron'
 import { readFileWithinLimitSync, writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
 import { showShellDialog } from '@/main/dialogs'
 import { isSafeExternalUrl, openExternalSafe } from '@/main/navigation'
@@ -21,6 +23,19 @@ const UPDATE_CHECK_TIMEOUT_MS = 10_000
 const INTERACTIVE_FEEDBACK_TIMEOUT_MS = 12_000
 const FEED_STATUS_HEADER = 'x-sim-desktop-update-feed'
 const MAX_UPDATE_MANIFEST_BYTES = 256 * 1024
+/**
+ * electron-updater's socket timeout never fires under Electron's net stack, so
+ * a download that stops receiving bytes would otherwise stay `downloading` for
+ * the life of the process, with every check and the update gate locked out.
+ */
+const DOWNLOAD_STALL_TIMEOUT_MS = 2 * 60 * 1000
+/**
+ * Background checks back off after a download or native install fails, so a
+ * shell that cannot apply an update does not re-download it (and re-prompt for
+ * permission) on every check. A check the user asks for always runs.
+ */
+const FAILURE_BACKOFF_BASE_MS = 60 * 60 * 1000
+const FAILURE_BACKOFF_MAX_MS = 24 * 60 * 60 * 1000
 
 export type UpdateChannel = 'latest' | 'staging' | 'dev'
 
@@ -231,6 +246,18 @@ export function isDowngrade(currentVersion: string, candidateVersion: string): b
   return comparePrerelease(candidate.prerelease, current.prerelease) < 0
 }
 
+/**
+ * Whether Squirrel.Mac can replace the running bundle, and if not, why — the
+ * manual-update copy tells the user what would turn automatic updates on.
+ */
+type SelfUpdateCapability = 'capable' | 'outside-applications' | 'read-only' | 'unsigned'
+
+/** The parts of electron-updater the updater uses, loaded lazily. */
+type ElectronUpdaterModule = Pick<
+  typeof import('electron-updater'),
+  'autoUpdater' | 'CancellationToken'
+>
+
 export interface UpdaterDeps {
   getWindow: () => BrowserWindow | null
   events: EventRecorder
@@ -240,11 +267,16 @@ export interface UpdaterDeps {
   /** Pushed on every pipeline state change (renderer update UI). */
   onStateChange?: (state: DesktopUpdateState) => void
   /** Test seam: overrides the lazy electron-updater load. */
-  loadAutoUpdater?: () => typeof import('electron-updater')['autoUpdater']
+  loadElectronUpdater?: () => ElectronUpdaterModule
   /** Test seam: overrides the origin feed availability probe. */
   probeOriginFeed?: (feedUrl: string) => Promise<boolean | 'no-release'>
-  /** Test seam: overrides Applications-folder and Developer ID eligibility detection. */
-  canSelfUpdate?: () => Promise<boolean>
+  /** Test seam: overrides Applications-folder, write-access, and Developer ID detection. */
+  canSelfUpdate?: () => Promise<SelfUpdateCapability>
+  /**
+   * Remembers that the one-time offer to move Sim into Applications was made,
+   * so a user who declines is not asked again on every launch.
+   */
+  moveToApplicationsOffer?: { wasMade(): boolean; record(): void }
   /** Test seam: overrides the manual-mode manifest fetch (body or null). */
   fetchManifest?: (url: string) => Promise<string | null>
   /** Test seam for the macOS-only updater gate. */
@@ -283,6 +315,8 @@ export interface UpdaterHandle {
   install(options?: UpdateInstallOptions): void
   /** Main-process state subscription (menu feedback). Returns unsubscribe. */
   onState(callback: (state: DesktopUpdateState) => void): () => void
+  /** Why updates are manual, once detected; null while detecting. */
+  getCapability(): SelfUpdateCapability | null
 }
 
 const NOOP_UPDATER_HANDLE: UpdaterHandle = {
@@ -291,6 +325,7 @@ const NOOP_UPDATER_HANDLE: UpdaterHandle = {
   check: () => {},
   install: () => {},
   onState: () => () => {},
+  getCapability: () => null,
 }
 
 /** True when candidate is strictly newer than current. */
@@ -309,34 +344,97 @@ function isValidUpdateCandidate(candidateVersion: string, currentVersion: string
   )
 }
 
-/**
- * Squirrel.Mac can update only an app installed under /Applications whose
- * running bundle carries a Developer ID TeamIdentifier. Other packaged builds
- * use the manual-download pipeline.
- */
-async function detectSelfUpdateCapability(): Promise<boolean> {
-  if (process.platform !== 'darwin') {
+async function isWritable(path: string): Promise<boolean> {
+  try {
+    await access(path, constants.W_OK)
     return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Squirrel.Mac can update only an app installed under /Applications that the
+ * current user may replace (an admin's install run by a standard user is not),
+ * and whose running bundle carries a Developer ID TeamIdentifier. Other
+ * packaged builds use the manual-download pipeline.
+ */
+async function detectSelfUpdateCapability(): Promise<SelfUpdateCapability> {
+  if (process.platform !== 'darwin') {
+    return 'capable'
   }
   if (!app.isInApplicationsFolder()) {
-    return false
+    return 'outside-applications'
   }
   const exe = app.getPath('exe')
   const bundleEnd = exe.indexOf('.app/')
   if (bundleEnd < 0) {
-    return false
+    return 'unsigned'
   }
   const bundlePath = exe.slice(0, bundleEnd + 4)
+  if (!(await isWritable(bundlePath)) || !(await isWritable(dirname(bundlePath)))) {
+    return 'read-only'
+  }
   return new Promise((resolve) => {
     execFile('codesign', ['-dv', '--verbose=2', bundlePath], (error, _stdout, stderr) => {
       if (error) {
-        resolve(false)
+        resolve('unsigned')
         return
       }
       const team = /^TeamIdentifier=(.+)$/m.exec(stderr ?? '')
-      resolve(team !== null && team[1].trim() !== 'not set')
+      resolve(team !== null && team[1].trim() !== 'not set' ? 'capable' : 'unsigned')
     })
   })
+}
+
+/**
+ * Offers, once, to move a shell running from a disk image or Downloads into
+ * Applications, the only place it can update itself. Electron relaunches the
+ * moved copy; an app of the same name already there is replaced only when the
+ * user says so.
+ */
+async function offerMoveToApplications(
+  getWindow: () => BrowserWindow | null,
+  offer: NonNullable<UpdaterDeps['moveToApplicationsOffer']>
+): Promise<void> {
+  if (offer.wasMade()) return
+  offer.record()
+  const options: Electron.MessageBoxOptions = {
+    type: 'question',
+    message: 'Move Sim to your Applications folder?',
+    detail: 'Sim can update itself only when it runs from Applications.',
+    buttons: ['Move to Applications', 'Not Now'],
+    defaultId: 0,
+    cancelId: 1,
+  }
+  // A launch at login starts hidden; a sheet on a hidden window is never seen.
+  const win = getWindow()
+  const { response } = await (win?.isVisible() && !win.isMinimized()
+    ? showShellDialog(win, options)
+    : showShellDialog(options))
+  if (response !== 0) return
+  try {
+    app.moveToApplicationsFolder({
+      conflictHandler: (conflict) =>
+        conflict === 'existsAndRunning' ||
+        dialog.showMessageBoxSync({
+          type: 'question',
+          message: 'Replace the Sim in your Applications folder?',
+          buttons: ['Replace', 'Cancel'],
+          defaultId: 0,
+          cancelId: 1,
+        }) === 0,
+    })
+  } catch (error) {
+    logger.warn('Could not move Sim to Applications', {
+      message: getErrorMessage(error, 'unknown'),
+    })
+    void showShellDialog({
+      type: 'error',
+      message: 'Could not move Sim to Applications',
+      detail: 'Drag Sim into your Applications folder in Finder, then open it from there.',
+    })
+  }
 }
 
 /**
@@ -366,7 +464,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
   if ((deps.platform ?? process.platform) !== 'darwin') {
     return NOOP_UPDATER_HANDLE
   }
-  if (!app.isPackaged && !deps.loadAutoUpdater && !deps.canSelfUpdate) {
+  if (!app.isPackaged && !deps.loadElectronUpdater && !deps.canSelfUpdate) {
     return NOOP_UPDATER_HANDLE
   }
 
@@ -414,15 +512,16 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
   }
 
   const buildAutoEngine = (): UpdateEngine | null => {
-    let autoUpdater: typeof import('electron-updater')['autoUpdater']
+    let electronUpdater: ElectronUpdaterModule
     try {
-      autoUpdater = deps.loadAutoUpdater
-        ? deps.loadAutoUpdater()
-        : (require('electron-updater') as typeof import('electron-updater')).autoUpdater
+      electronUpdater = deps.loadElectronUpdater
+        ? deps.loadElectronUpdater()
+        : (require('electron-updater') as typeof import('electron-updater'))
     } catch (error) {
       logger.error('electron-updater unavailable', { error })
       return null
     }
+    const { autoUpdater, CancellationToken } = electronUpdater
 
     const setChannelWithoutDowngrades = (channel: UpdateChannel) => {
       autoUpdater.channel = channel
@@ -552,13 +651,52 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       acceptedUpdateVersion === null &&
       pendingStagingVersion === null
 
+    let consecutiveFailures = 0
+    let retryNotBefore = 0
+    /** Pushes the next background attempt out after a failed download or native install. */
+    const backOff = () => {
+      consecutiveFailures += 1
+      retryNotBefore =
+        Date.now() +
+        Math.min(FAILURE_BACKOFF_BASE_MS * 2 ** (consecutiveFailures - 1), FAILURE_BACKOFF_MAX_MS)
+    }
+
+    let downloadCancellation: InstanceType<typeof CancellationToken> | null = null
+    let stallTimer: ReturnType<typeof setTimeout> | null = null
+    const clearStallTimer = () => {
+      if (stallTimer !== null) clearTimeout(stallTimer)
+      stallTimer = null
+    }
+    /**
+     * Re-armed by every downloading state, so it fires only after a stretch with
+     * no progress. Only the archive transfer is watched: once it lands, Squirrel's
+     * native preparation cannot be cancelled and reports its own outcome.
+     */
+    const armStallTimer = (version: string) => {
+      clearStallTimer()
+      stallTimer = setTimeout(() => {
+        stallTimer = null
+        downloadCancellation?.cancel()
+        failDownload(version, new Error('Update download stalled'))
+      }, DOWNLOAD_STALL_TIMEOUT_MS)
+    }
+    listeners.add((next) => {
+      if (next.status === 'downloading' && next.version && pendingStagingVersion === null) {
+        armStallTimer(next.version)
+      } else {
+        clearStallTimer()
+      }
+    })
+
     const failDownload = (version: string, error: unknown) => {
       if (acceptedUpdateVersion !== version && pendingStagingVersion !== version) return
       acceptedUpdateVersion = null
       pendingStagingVersion = null
+      downloadCancellation = null
       const message = getErrorMessage(error, 'unknown')
       logger.warn('Update download failed', { message })
       deps.events.record('update_error', { message })
+      backOff()
       if (stagedVersion !== null) {
         setState({ status: 'ready', version: stagedVersion })
       } else {
@@ -569,8 +707,10 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
 
     const download = (version: string) => {
       acceptedUpdateVersion = version
+      const cancellation = new CancellationToken()
+      downloadCancellation = cancellation
       setState({ status: 'downloading', version })
-      void autoUpdater.downloadUpdate().catch((error) => failDownload(version, error))
+      void autoUpdater.downloadUpdate(cancellation).catch((error) => failDownload(version, error))
     }
 
     const finishProbe = (probeId: number) => {
@@ -685,6 +825,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         return
       }
       acceptedUpdateVersion = null
+      downloadCancellation = null
       pendingStagingVersion = info.version
       autoUpdater.autoInstallOnAppQuit = true
       setState({ status: 'downloading', version: info.version, percent: 100 })
@@ -695,6 +836,8 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       if (version === null || state.status !== 'downloading') return
       pendingStagingVersion = null
       stagedVersion = version
+      consecutiveFailures = 0
+      retryNotBefore = 0
       if (deps.installStatePath) {
         try {
           writeJsonFileAtomicallySync(deps.installStatePath, { version })
@@ -726,6 +869,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       const message = getErrorMessage(error, 'unknown')
       logger.warn('Native update failed', { message })
       deps.events.record('update_error', { message })
+      backOff()
       setState({ status: 'error', version: state.version })
     })
 
@@ -787,7 +931,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
     }
     const startUpdaterCheck = (interactive: boolean) => {
       if (updaterRequestId !== null) {
-        if (interactive) setState({ status: 'error' })
+        if (interactive || state.status === 'checking') setState({ status: 'error' })
         return
       }
       const checkId = ++nextUpdaterCheckId
@@ -805,7 +949,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
           if (updaterRequestId === checkId) updaterRequestId = null
           if (activeUpdaterCheckId !== checkId) return
           finishUpdaterCheck(checkId)
-          if (interactive && state.status === 'checking') setState({ status: 'error' })
+          if (state.status === 'checking') setState({ status: 'error' })
         })
         .catch((error) => {
           if (updaterRequestId === checkId) updaterRequestId = null
@@ -820,13 +964,14 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
 
     return {
       check(interactive = false) {
-        if (
-          activeProbeId !== null ||
-          activeUpdaterCheckId !== null ||
-          state.status === 'downloading'
-        ) {
+        if (state.status === 'downloading') return
+        if (activeProbeId !== null || activeUpdaterCheckId !== null) {
+          // Waits on the check already running: it publishes a terminal state
+          // for a `checking` it finds, so the asker gets its real outcome.
+          if (interactive && !isRefreshingOffer()) setState({ status: 'checking' })
           return
         }
+        if (!interactive && Date.now() < retryNotBefore) return
         if (isRefreshingOffer()) {
           if (state.status === 'ready' && !canRefreshStagedUpdate()) return
         } else if (interactive) {
@@ -848,11 +993,11 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
           if (activeProbeId !== probeId) return
           finishProbe(probeId)
           if (feed === 'no-release') {
-            if (interactive && state.status === 'checking') setState({ status: 'idle' })
+            if (state.status === 'checking') setState({ status: 'idle' })
             return
           }
           if (feed === 'skip') {
-            if (interactive && state.status === 'checking') setState({ status: 'error' })
+            if (state.status === 'checking') setState({ status: 'error' })
             return
           }
           startUpdaterCheck(interactive)
@@ -981,18 +1126,24 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
   }
 
   let engine: UpdateEngine | null = null
+  let capability: SelfUpdateCapability | null = null
   let pendingAutoDownload: boolean | null = null
   let pendingInteractiveCheck = false
 
   const canSelfUpdate = deps.canSelfUpdate ?? detectSelfUpdateCapability
   void canSelfUpdate()
-    .catch((error) => {
+    .catch((error): SelfUpdateCapability => {
       logger.warn('Could not detect self-update capability; using manual updates', {
         message: getErrorMessage(error, 'unknown'),
       })
-      return false
+      return 'unsigned'
     })
-    .then((capable) => {
+    .then((detected) => {
+      capability = detected
+      const capable = detected === 'capable'
+      if (detected === 'outside-applications' && deps.moveToApplicationsOffer) {
+        void offerMoveToApplications(deps.getWindow, deps.moveToApplicationsOffer)
+      }
       engine = capable ? buildAutoEngine() : buildManualEngine()
       if (!engine) {
         if (pendingInteractiveCheck) {
@@ -1005,7 +1156,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         engine.setAutoDownload(pendingAutoDownload)
       }
       if (!capable) {
-        deps.events.record('update_manual_mode', {})
+        deps.events.record('update_manual_mode', { reason: detected })
       }
       if (pendingInteractiveCheck) {
         pendingInteractiveCheck = false
@@ -1058,6 +1209,19 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
         listeners.delete(callback)
       }
     },
+    getCapability: () => capability,
+  }
+}
+
+/** Says why this shell updates by hand and what would make it update itself. */
+function manualUpdateDetail(capability: SelfUpdateCapability | null): string {
+  switch (capability) {
+    case 'outside-applications':
+      return 'The download opens in your browser. Move Sim to your Applications folder for automatic updates.'
+    case 'read-only':
+      return 'The download opens in your browser. Your account cannot change this copy of Sim, so an administrator needs to install the update.'
+    default:
+      return 'This build updates manually: the download opens in your browser.'
   }
 }
 
@@ -1099,7 +1263,7 @@ export function checkForUpdatesInteractive(
           cancelId: 1,
           message: label,
           detail: state.manual
-            ? 'This build updates manually: the download opens in your browser, then replace the installed app.'
+            ? manualUpdateDetail(handle.getCapability())
             : 'The update downloads in the background and installs when you restart.',
         }).then(({ response }) => {
           if (response !== 0) {

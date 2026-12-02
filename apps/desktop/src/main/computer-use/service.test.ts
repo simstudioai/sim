@@ -1080,6 +1080,15 @@ describe('native computer use authority and lifecycle', () => {
     expect(service.listAppPermissions()).toEqual([])
   })
 
+  it('lets a server repair clear grants while the rejected settings file cannot be written', async () => {
+    const { service, config, state } = setup()
+    await state()
+    vi.spyOn(config, 'flush').mockReturnValue(false)
+    expect(() => service.reset({ settingsPersistence: 'server-repair' })).not.toThrow()
+    expect(service.isEnabled()).toBe(false)
+    expect(service.listAppPermissions()).toEqual([])
+  })
+
   it('does not operate an app if persistent approval cannot be saved', async () => {
     const { config, state, native, service } = setup()
     vi.spyOn(config, 'flush').mockReturnValue(false)

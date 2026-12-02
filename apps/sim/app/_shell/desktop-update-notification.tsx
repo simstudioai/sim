@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useToast } from '@sim/emcn'
 import { getDesktopShellVersion, getDesktopUpdates } from '@/lib/desktop'
 import { isShellOutdated } from '@/lib/desktop/min-version'
@@ -10,11 +10,31 @@ interface DesktopUpdateNotificationProps {
   [key: string]: never
 }
 
-/** Keeps optional desktop updates actionable across routes for the current window session. */
+/**
+ * The offer the user last dismissed. Kept in localStorage, which every app
+ * window shares and a reload keeps, so a dismissed offer stays dismissed until
+ * a different version or state is offered.
+ */
+const DISMISSED_OFFER_KEY = 'sim:desktop-update-dismissed-offer'
+
+function readDismissedOffer(): string | null {
+  try {
+    return window.localStorage.getItem(DISMISSED_OFFER_KEY)
+  } catch {
+    return null
+  }
+}
+
+function rememberDismissedOffer(offer: string): void {
+  try {
+    window.localStorage.setItem(DISMISSED_OFFER_KEY, offer)
+  } catch {}
+}
+
+/** Keeps optional desktop updates actionable across routes until the user dismisses the offer. */
 export function DesktopUpdateNotification(_props: DesktopUpdateNotificationProps) {
   const { status, version, manual } = useDesktopUpdateState()
   const { toast, dismiss } = useToast()
-  const dismissedOffer = useRef<string | null>(null)
 
   useEffect(() => {
     const updates = getDesktopUpdates()
@@ -27,7 +47,7 @@ export function DesktopUpdateNotification(_props: DesktopUpdateNotificationProps
     }
 
     const offer = `${version ?? ''}:${status}:${Boolean(manual)}`
-    if (dismissedOffer.current === offer) return
+    if (readDismissedOffer() === offer) return
 
     let active = true
     const id = toast({
@@ -43,7 +63,7 @@ export function DesktopUpdateNotification(_props: DesktopUpdateNotificationProps
       },
       persistAcrossRoutes: true,
       onUserDismiss: () => {
-        if (active) dismissedOffer.current = offer
+        if (active) rememberDismissedOffer(offer)
       },
     })
 
