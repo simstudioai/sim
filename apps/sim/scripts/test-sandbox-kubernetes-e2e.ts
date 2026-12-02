@@ -1,0 +1,138 @@
+import { execFile, spawn } from 'node:child_process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
+
+/**
+ * Runs the Kubernetes sandbox live suite (`lib/execution/remote-sandbox/kubernetes.live.test.ts`)
+ * against an existing cluster, such as EKS Auto Mode with the Nitro `isolated-sandbox`
+ * RuntimeClass. It makes no cloud calls and handles no credentials: it uses whatever the current
+ * kubectl context grants, refuses to start unless `--context` names that context, checks the
+ * cluster is set up for sandboxes, then hands over to Vitest. The suite writes its JSON report to
+ * `SANDBOX_K8S_E2E_REPORT_PATH`.
+ *
+ * Usage:
+ *   kubectl config use-context <context>
+ *   SANDBOX_K8S_E2E_REPORT_PATH=/tmp/sandbox-k8s-report.json \
+ *     bun run apps/sim/scripts/test-sandbox-kubernetes-e2e.ts --context <context>
+ *
+ * Before running it on EKS:
+ * - Install the Helm chart's sandbox resources (namespace, RBAC, NetworkPolicies), and run this
+ *   with a context bound to the app's service account so the suite proves that RBAC is enough.
+ * - Run it from inside the cluster VPC (a bastion or a pod): like the app, the provider talks to
+ *   each sandbox's agent at its pod IP, and the sandbox NetworkPolicy must admit this machine on
+ *   port 49983.
+ * - Optionally create the guard fixture the suite checks against (skipped when absent):
+ *   `kubectl apply -f -` of a RuntimeClass named `sim-e2e-runc` with `handler: runc`.
+ * - Set `SANDBOX_K8S_E2E_DENIED_TARGETS` to the Sim app Service and database endpoints
+ *   (`host:port,...`) that user code must not reach. `SANDBOX_K8S_E2E_HOST_ADDRESS` enables the
+ *   URL-mount and stand-in-app checks only when sandbox pods can reach this machine.
+ *
+ * Provider settings default to `SANDBOX_PROVIDER=kubernetes`, `SANDBOX_K8S_NAMESPACE=sim-sandboxes`
+ * and `SANDBOX_K8S_RUNTIME_CLASS=isolated-sandbox`; every other `SANDBOX_K8S_*` variable passes
+ * through unchanged.
+ */
+const logger = createLogger('SandboxKubernetesE2E')
+const execFileAsync = promisify(execFile)
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const SUITE = 'lib/execution/remote-sandbox/kubernetes.live.test.ts'
+const SHARED_KERNEL_HANDLERS = new Set(['', 'runc', 'crun'])
+
+async function kubectl(args: string[]): Promise<string> {
+  const { stdout } = await execFileAsync('kubectl', args, { maxBuffer: 8 * 1024 * 1024 })
+  return stdout.trim()
+}
+
+function requestedContext(): string {
+  const index = process.argv.indexOf('--context')
+  const value = index === -1 ? undefined : process.argv[index + 1]
+  if (!value) {
+    throw new Error('Pass --context <name> naming the current kubectl context')
+  }
+  return value
+}
+
+async function preflight(environment: NodeJS.ProcessEnv): Promise<void> {
+  const reportPath = environment.SANDBOX_K8S_E2E_REPORT_PATH
+  if (!reportPath) throw new Error('Set SANDBOX_K8S_E2E_REPORT_PATH to where the report goes')
+
+  const expected = requestedContext()
+  const current = await kubectl(['config', 'current-context'])
+  if (current !== expected) {
+    throw new Error(`The current kubectl context is "${current}", not "${expected}"`)
+  }
+
+  const namespace = environment.SANDBOX_K8S_NAMESPACE ?? ''
+  const runtimeClass = environment.SANDBOX_K8S_RUNTIME_CLASS ?? ''
+  const handler = await kubectl([
+    'get',
+    'runtimeclass',
+    runtimeClass,
+    '-o',
+    'jsonpath={.handler}',
+  ]).catch((error: unknown) => {
+    throw new Error(`RuntimeClass ${runtimeClass} is not readable: ${getErrorMessage(error)}`)
+  })
+  if (SHARED_KERNEL_HANDLERS.has(handler)) {
+    throw new Error(`RuntimeClass ${runtimeClass} uses handler "${handler}", a shared kernel`)
+  }
+
+  const canCreate = await kubectl(['auth', 'can-i', 'create', 'pods', '-n', namespace]).catch(
+    () => 'no'
+  )
+  if (canCreate !== 'yes') {
+    throw new Error(`The current identity cannot create pods in ${namespace}`)
+  }
+  const canExec = await kubectl(['auth', 'can-i', 'create', 'pods/exec', '-n', namespace]).catch(
+    () => 'no'
+  )
+  if (canExec === 'yes') {
+    logger.warn('This identity can exec into sandboxes; the app service account should not', {
+      namespace,
+    })
+  }
+
+  logger.info('Cluster ready for the sandbox suite', {
+    context: current,
+    namespace,
+    runtimeClass,
+    handler,
+    reportPath,
+  })
+}
+
+function runSuite(environment: NodeJS.ProcessEnv): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('bunx', ['vitest', 'run', '--mode', 'live', SUITE], {
+      cwd: APP_ROOT,
+      env: environment,
+      stdio: 'inherit',
+    })
+    child.once('error', reject)
+    child.once('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)))
+  })
+}
+
+async function main(): Promise<void> {
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    SANDBOX_K8S_E2E: '1',
+    SANDBOX_PROVIDER: process.env.SANDBOX_PROVIDER || 'kubernetes',
+    SANDBOX_K8S_NAMESPACE: process.env.SANDBOX_K8S_NAMESPACE || 'sim-sandboxes',
+    SANDBOX_K8S_RUNTIME_CLASS: process.env.SANDBOX_K8S_RUNTIME_CLASS || 'isolated-sandbox',
+  }
+  await preflight(environment)
+  const exitCode = await runSuite(environment)
+  logger.info('Sandbox suite finished', {
+    exitCode,
+    reportPath: environment.SANDBOX_K8S_E2E_REPORT_PATH,
+  })
+  process.exitCode = exitCode
+}
+
+main().catch((error: unknown) => {
+  logger.error('Sandbox suite did not run', { error: getErrorMessage(error) })
+  process.exitCode = 1
+})
