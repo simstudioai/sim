@@ -75,13 +75,22 @@ function describeHecError(body: string): string {
   return body.slice(0, MAX_ERROR_DETAIL_CHARS)
 }
 
-/** The `ackId` HEC returns when the token has indexer acknowledgment enabled. */
+/**
+ * The `ackId` HEC returns when the token has indexer acknowledgment enabled, or
+ * null when it does not. A success body that is not an HEC JSON object throws,
+ * so an unreadable reply can never be mistaken for one without acknowledgment.
+ */
 function parseAckId(body: string): number | null {
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(body)
-    if (isRecordLike(parsed) && typeof parsed.ackId === 'number') return parsed.ackId
-  } catch {}
-  return null
+    parsed = JSON.parse(body)
+  } catch {
+    parsed = undefined
+  }
+  if (!isRecordLike(parsed)) {
+    throw new Error('Splunk HEC accepted the request but returned an unreadable response')
+  }
+  return typeof parsed.ackId === 'number' ? parsed.ackId : null
 }
 
 function isAcknowledged(body: string, ackId: number): boolean {
@@ -141,8 +150,8 @@ function createHecClient(config: SplunkConfig, credentials: SplunkCredentials) {
         logger.debug('Splunk HEC request failed', { attempt })
       }
       if (response) {
+        if (response.ok) return response.text()
         const text = await response.text().catch(() => '')
-        if (response.ok) return text
         const detail = redactExactSensitiveValues(describeHecError(text), [credentials.token])
         lastError = new Error(`Splunk HEC responded with HTTP ${response.status}: ${detail}`)
         if (!isRetryableStatus(response.status)) throw lastError
@@ -178,11 +187,17 @@ function createHecClient(config: SplunkConfig, credentials: SplunkCredentials) {
     }
   }
 
+  /** Resolves once HEC accepts the events; returns the ack ID for ack-enabled tokens. */
+  async function accept(body: string, signal: AbortSignal): Promise<number | null> {
+    return parseAckId(await post(endpoint, body, signal))
+  }
+
   return {
     endpoint,
+    accept,
     /** Resolves once HEC accepts the batch and, for ack-enabled tokens, confirms it was indexed. */
     async send(body: string, signal: AbortSignal): Promise<void> {
-      const ackId = parseAckId(await post(endpoint, body, signal))
+      const ackId = await accept(body, signal)
       if (ackId !== null) await waitForAck(ackId, signal)
     },
   }
@@ -204,7 +219,7 @@ export const splunkDestination: DrainDestination<SplunkConfig, SplunkCredentials
       event: { sim: 'connection-test' },
       fields: { sim_probe: '1' },
     }
-    await client.send(JSON.stringify(probe), signal)
+    await client.accept(JSON.stringify(probe), signal)
   },
 
   openSession({ config, credentials }) {

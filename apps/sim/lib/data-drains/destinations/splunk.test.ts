@@ -225,6 +225,21 @@ describe('Splunk HEC delivery', () => {
     }
   })
 
+  it('fails without checkpointing when an accepted response is not an HEC reply', async () => {
+    network.mockResolvedValueOnce(new Response('<html>ok</html>', { status: 200 }))
+    const acknowledge = vi.fn()
+    await expect(
+      splunkDestination.openSession({ config, credentials }).deliver({ ...delivery(), acknowledge })
+    ).rejects.toThrow(/unreadable response/)
+    expect(acknowledge).not.toHaveBeenCalled()
+  })
+
+  it('passes the connection test once HEC accepts the probe, without waiting for indexing', async () => {
+    network.mockResolvedValueOnce(jsonResponse({ text: 'Success', code: 0, ackId: 3 }))
+    await splunkDestination.test?.({ config, credentials, signal: new AbortController().signal })
+    expect(network).toHaveBeenCalledTimes(1)
+  })
+
   it('fails the run instead of retrying early when Retry-After exceeds the retry window', async () => {
     network.mockResolvedValueOnce(
       jsonResponse(
