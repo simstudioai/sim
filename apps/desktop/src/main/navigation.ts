@@ -221,7 +221,7 @@ export function classifyWindowOpen(
   rawUrl: string,
   frameName: string,
   appOrigin: string,
-  { isPopup = false }: { isPopup?: boolean } = {}
+  isPopup = false
 ): WindowOpenAction {
   if (isBlankPopupUrl(rawUrl)) {
     return 'popup-blank'
@@ -451,7 +451,7 @@ export function appLinkTarget(raw: unknown): { url: string; scheme: string } | n
  * Opens a URL in the system browser, a `mailto:` in the system mail client, or, with
  * `appLink`, a validated link to another app, after validation. `allowHttp` admits plain
  * http for a link the user clicked in a Sim window; URLs the app builds itself, redirects,
- * and links from a popup's third-party page stay https-only. Every
+ * and opens from a popup stay https-only. Every
  * openExternal in the app goes through here — menu items, IPC, navigation policy, and
  * browser-tab app links.
  */

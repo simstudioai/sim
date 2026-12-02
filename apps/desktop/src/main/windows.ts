@@ -4,7 +4,6 @@ import { openAppLinkWithConsent } from '@/main/app-links'
 import {
   classifyBlankChildNavigation,
   classifyWindowOpen,
-  isBlankPopupUrl,
   openExternalSafe,
 } from '@/main/navigation'
 import { scrubUrl } from '@/main/observability'
@@ -61,9 +60,7 @@ export interface WindowPolicyDeps {
 export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicyDeps): void {
   contents.setWindowOpenHandler((details) => {
     const isPopup = isPopupContents(contents)
-    const action = classifyWindowOpen(details.url, details.frameName, deps.appOrigin(), {
-      isPopup,
-    })
+    const action = classifyWindowOpen(details.url, details.frameName, deps.appOrigin(), isPopup)
     switch (action) {
       case 'popup-mcp':
       case 'popup-blank':
@@ -95,7 +92,8 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
     child.webContents.on('will-prevent-unload', (event) => {
       handleWillPreventUnload(child, event, deps.isCommittedRelaunchPending())
     })
-    if (isBlankPopupUrl(details.url)) {
+    const kind = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
+    if (kind === 'popup-blank') {
       attachBlankChildGuards(child, deps, details.frameName, isPopupContents(contents))
     }
   })

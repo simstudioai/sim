@@ -57,16 +57,17 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
     }
     const appOrigin = deps.appOrigin()
     const currentUrl = contents.getURL()
-    const isPopup = deps.isPopupContents(contents)
-    const action = classifyNavigation(url, { appOrigin, currentUrl, isPopup })
+    const action = classifyNavigation(url, {
+      appOrigin,
+      currentUrl,
+      isPopup: deps.isPopupContents(contents),
+    })
     switch (action) {
       case 'in-app':
         return
       case 'external':
         event.preventDefault()
-        void openExternalSafe(url, deps.allowHttpLocalhost() && !isPopup, {
-          allowHttp: !isRedirect && !isPopup,
-        })
+        void openExternalSafe(url, deps.allowHttpLocalhost(), { allowHttp: !isRedirect })
         return
       case 'app-link':
         event.preventDefault()

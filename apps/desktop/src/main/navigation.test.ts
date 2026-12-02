@@ -104,7 +104,7 @@ describe('classifyWindowOpen', () => {
 
   it('refuses a link to another app opened from inside a popup', () => {
     for (const url of ['tel:+15555550100', 'zoommtg://zoom.us/join?confno=1', 'slack://open']) {
-      expect(classifyWindowOpen(url, '_blank', APP, { isPopup: true })).toBe('deny')
+      expect(classifyWindowOpen(url, '_blank', APP, true)).toBe('deny')
     }
   })
 
