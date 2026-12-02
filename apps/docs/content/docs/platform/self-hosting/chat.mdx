@@ -22,7 +22,7 @@ These are set on **Sim**, not on the Mothership.
 | --- | --- |
 | `COPILOT_API_KEY` | Sim-hosted: the customer API key issued to your account. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
 | `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service |
-| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim polls the Mothership over outbound HTTPS, so Sim needs no inbound route. Self-hosted Sim defaults to `checkpoint` |
+| `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Sim-hosted service needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
 | `INTERNAL_API_SECRET` | Sim's existing secret. Your own Mothership uses the same value |
 
 For the Sim-hosted service, set `COPILOT_API_KEY` and keep the defaults. Chat attachments also need an object storage bucket; see [Object storage](/platform/self-hosting/object-storage).
