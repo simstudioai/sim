@@ -409,8 +409,6 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
       'kie',
       'thinkingmachines',
       'minimax',
-  },
-  {
       'alibaba',
       'falai',
     ],
