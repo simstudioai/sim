@@ -25,6 +25,7 @@ describe('processEventStream', () => {
     await reader.cancel()
 
     expect(value?.length).toBeLessThanOrEqual(80 * 1024)
+    expect(highestRead).toBeGreaterThanOrEqual(0)
     expect(highestRead).toBeLessThan(100)
   })
 

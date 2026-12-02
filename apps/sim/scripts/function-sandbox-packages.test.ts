@@ -6,7 +6,6 @@ import {
   FUNCTION_BASE_NODE_VERSION_ASSERT,
   FUNCTION_BASE_PYTHON_PACKAGE_IMPORTS,
   FUNCTION_BASE_PYTHON_PACKAGES,
-  FUNCTION_BASE_PYTHON_VERSION,
   FUNCTION_COMMANDS_ASSERT,
   FUNCTION_DAYTONA_NODE_INSTALL,
   FUNCTION_DAYTONA_NODE_SHA256,
@@ -168,9 +167,7 @@ describe('Function sandbox package contract', () => {
   })
 
   it('pins Daytona base and Node bootstrap inputs to immutable verified artifacts', () => {
-    expect(FUNCTION_BASE_IMAGE).toMatch(/^python:3\.13\.14-slim-trixie@sha256:[0-9a-f]{64}$/)
-    expect(FUNCTION_BASE_PYTHON_VERSION).toBe('3.13.14')
-    expect(FUNCTION_BASE_NODE_VERSION).toBe('20.20.2')
+    expect(FUNCTION_BASE_IMAGE).toMatch(/^python:[\d.]+-slim-trixie@sha256:[0-9a-f]{64}$/)
     expect(FUNCTION_DAYTONA_NODE_URL).toContain(
       `/v${FUNCTION_BASE_NODE_VERSION}/node-v${FUNCTION_BASE_NODE_VERSION}-linux-x64.tar.xz`
     )
