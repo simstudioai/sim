@@ -1,14 +1,17 @@
 /**
  * @vitest-environment node
  */
-import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { CoreV1Event, V1Pod } from '@kubernetes/client-node'
-import { SANDBOX_AGENT_PORT, SANDBOX_AGENT_TOKEN_SHA256_ENV } from '@sim/sandbox-agent-protocol'
+import {
+  SANDBOX_AGENT_PORT,
+  SANDBOX_AGENT_TOKEN_SHA256_ENV,
+  sandboxAgentTokenDigest,
+} from '@sim/sandbox-agent-protocol'
 import { setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
@@ -395,7 +398,7 @@ class FakeAgent {
         return reply(200, { ok: true, protocol: 1, agentVersion: 'fake' })
       }
       const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1] ?? ''
-      if (!this.accepted.has(createHash('sha256').update(token).digest('hex'))) {
+      if (!this.accepted.has(sandboxAgentTokenDigest(token))) {
         return reply(401, { error: { code: 'unauthorized', message: 'no' } })
       }
       const body = await readBody(request)

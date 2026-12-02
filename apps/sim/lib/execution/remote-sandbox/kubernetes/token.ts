@@ -1,4 +1,5 @@
 import { hkdfSync } from 'node:crypto'
+import { sandboxAgentTokenDigest } from '@sim/sandbox-agent-protocol'
 import { sha256Hex } from '@sim/security/hash'
 
 const TOKEN_INFO = 'sim/sandbox-agent/v1'
@@ -21,7 +22,7 @@ export function podAgentCredentials(secret: string, podName: string): PodAgentCr
   const token = Buffer.from(hkdfSync('sha256', secret, podName, TOKEN_INFO, TOKEN_BYTES)).toString(
     'base64url'
   )
-  return { token, digest: sha256Hex(token) }
+  return { token, digest: sandboxAgentTokenDigest(token) }
 }
 
 /**
