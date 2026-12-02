@@ -52,7 +52,7 @@ function randomKey(): string {
 }
 
 /** A TCP port free on loopback at the moment of the call. */
-export async function freePort(): Promise<number> {
+async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer()
     server.once('error', reject)

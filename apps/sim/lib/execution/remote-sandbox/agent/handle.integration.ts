@@ -1,16 +1,11 @@
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
-import { createServer, type Server, Socket } from 'node:net'
+import { type AddressInfo, createServer, type Server, Socket } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SANDBOX_AGENT_EXPIRES_AT_ENV } from '@sim/sandbox-agent-protocol'
-import {
-  freePort,
-  isAlive,
-  startTestAgent,
-  type TestAgent,
-} from '@sim/sandbox-agent-protocol/testing'
+import { isAlive, startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
@@ -55,7 +50,6 @@ function connection(overrides: Partial<AgentSandboxConnection> = {}): AgentSandb
  * response chunk (latin1) and returns what to relay, or null to cut the connection there.
  */
 async function startProxy(transform: (chunk: string, connection: number) => string | null) {
-  const port = await freePort()
   const sockets = new Set<Socket>()
   let connections = 0
   const server: Server = createServer((client) => {
@@ -79,7 +73,8 @@ async function startProxy(transform: (chunk: string, connection: number) => stri
     client.on('close', () => upstream.destroy())
     upstream.on('close', () => client.destroy())
   })
-  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     close: () =>
@@ -269,8 +264,8 @@ describe('at-most-once commands over a failing network', () => {
       response.writeHead(502, { 'Content-Type': 'text/html' })
       response.end('<html>bad gateway</html>')
     })
-    const port = await freePort()
-    await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as AddressInfo
     try {
       const sandbox = createAgentSandboxHandle(connection({ baseUrl: `http://127.0.0.1:${port}` }))
       const outcome = await sandbox
