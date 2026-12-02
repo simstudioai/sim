@@ -20,7 +20,7 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: copilot-migrations
     spec:
-      {{- with .Values.global.imagePullSecrets }}
+      {{- with concat (.Values.global.imagePullSecrets | default list) (.Values.copilot.server.imagePullSecrets | default list) }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -59,9 +59,12 @@ spec:
       {{- end }}
       containers:
         - name: migrations
-          image: {{ include "sim.image" (dict "imageRoot" .Values.copilot.migrations.image "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
-          imagePullPolicy: {{ .Values.copilot.migrations.image.pullPolicy }}
-          command: ["/usr/local/bin/migrate"]
+          {{- /* One pinned tag drives both: the server image unless the job's own is pinned. */}}
+          {{- $migrationsImage := .Values.copilot.migrations.image }}
+          {{- $jobImage := ternary $migrationsImage .Values.copilot.server.image (eq (include "sim.imagePinned" $migrationsImage) "true") }}
+          image: {{ include "sim.image" (dict "imageRoot" $jobImage "global" .Values.global "chartAppVersion" .Chart.AppVersion) }}
+          imagePullPolicy: {{ $jobImage.pullPolicy }}
+          args: ["--migrate"]
           envFrom:
             - secretRef:
                 name: {{ include "sim.copilot.envSecretName" . }}

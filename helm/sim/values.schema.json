@@ -200,6 +200,10 @@
               "type": "string",
               "description": "AWS region for SES (e.g., 'us-east-1'). Credentials are resolved via the standard AWS provider chain (env vars, IRSA, EC2/ECS task role, SSO)."
             },
+            "AWS_BEDROCK_REGION": {
+              "type": "string",
+              "description": "Region for Agent blocks on Bedrock that name none (default 'us-east-1'; e.g. 'us-gov-west-1' in AWS GovCloud)."
+            },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",
               "description": "Azure Communication Services connection string (email provider — used when Resend/SES/SMTP are not configured)."
@@ -921,13 +925,21 @@
             "image": {
               "type": "object",
               "properties": {
+                "registry": {
+                  "type": "string",
+                  "description": "Registry for the copilot image, overriding global.imageRegistry unless global.useRegistryForAllImages is true"
+                },
                 "repository": {
                   "type": "string",
                   "description": "Copilot image repository"
                 },
                 "tag": {
                   "type": "string",
-                  "description": "Copilot image tag"
+                  "description": "Copilot image tag: the main-<commit> tag from the Mothership release notes (required unless digest is set)"
+                },
+                "digest": {
+                  "type": "string",
+                  "description": "Copilot image digest; wins over tag"
                 },
                 "pullPolicy": {
                   "type": "string",
@@ -946,6 +958,11 @@
             "nodeSelector": {
               "type": "object",
               "additionalProperties": { "type": "string" }
+            },
+            "terminationGracePeriodSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pod stop grace period; keep about 30s above the worker's COPILOT_SHUTDOWN_HANDOFF_MS (75000 by default)"
             },
             "env": {
               "type": "object",
@@ -1059,6 +1076,8 @@
             "image": {
               "type": "object",
               "properties": {
+                "registry": { "type": "string" },
+                "digest": { "type": "string" },
                 "repository": { "type": "string" },
                 "tag": { "type": "string" },
                 "pullPolicy": { "type": "string" }

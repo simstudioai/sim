@@ -3,8 +3,11 @@
 # Every container image this chart can render with all optional components
 # enabled — mirror them into a disconnected registry before installing. Two
 # entries are not part of an ordinary install: `busybox` renders only from the
-# `helm test` hook, and `simstudioai/copilot` requires enterprise registry
-# access. Skip either if you do not use it.
+# `helm test` hook, and `simstudioai/copilot` (the Mothership) requires
+# enterprise registry access. Skip either if you do not use it. The Mothership is
+# versioned apart from this chart: replace `main-REPLACE` with the
+# `main-<commit>` tag from its release notes, and pull it from Docker Hub with
+# the registry token Sim issues.
 #
 # To redirect them, set `global.imageRegistry` to your registry AND
 # `global.useRegistryForAllImages: true` — on its own, `imageRegistry` only
@@ -28,8 +31,8 @@ images:
     mirror: busybox:1.36
   - source: curlimages/curl:8.5.0
     mirror: curlimages/curl:8.5.0
-  - source: ghcr.io/simstudioai/copilot:v0.8.26
-    mirror: simstudioai/copilot:v0.8.26
+  - source: docker.io/simstudioai/copilot:main-REPLACE
+    mirror: simstudioai/copilot:main-REPLACE
   - source: ghcr.io/simstudioai/migrations:v0.8.26
     mirror: simstudioai/migrations:v0.8.26
   - source: ghcr.io/simstudioai/pii:v0.8.26

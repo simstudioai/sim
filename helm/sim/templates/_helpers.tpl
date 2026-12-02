@@ -197,9 +197,13 @@ Create the name of the service account to use
 {{/*
 Create image name with optional registry and digest pinning.
 Accepts a context dict with:
-  imageRoot       — the image object (repository, optional tag, optional digest, pullPolicy)
+  imageRoot       — the image object (repository, optional registry, optional tag, optional digest, pullPolicy)
   global          — .Values.global (for imageRegistry and useRegistryForAllImages)
   chartAppVersion — .Chart.AppVersion (used as default tag when imageRoot.tag is empty)
+
+Registry: global.useRegistryForAllImages=true puts global.imageRegistry on every image (a full
+mirror). Otherwise imageRoot.registry, when set, wins (the copilot image lives on Docker Hub,
+not the ghcr.io default), and global.imageRegistry applies to the remaining simstudioai/* images.
 
 Resolution order:
   1. If imageRoot.digest is set, render "<registry?/>repo@<digest>"
@@ -216,10 +220,12 @@ Usage: {{ include "sim.image" (dict "imageRoot" .Values.app.image "global" .Valu
   {{- $tag = .chartAppVersion | default "" | toString -}}
 {{- end -}}
 {{- $registry := "" -}}
-{{- if and $global $global.imageRegistry -}}
-  {{- if or (hasPrefix "simstudioai/" $repository) $global.useRegistryForAllImages -}}
-    {{- $registry = $global.imageRegistry -}}
-  {{- end -}}
+{{- if and $global $global.imageRegistry $global.useRegistryForAllImages -}}
+  {{- $registry = $global.imageRegistry -}}
+{{- else if $imageRoot.registry -}}
+  {{- $registry = $imageRoot.registry -}}
+{{- else if and $global $global.imageRegistry (hasPrefix "simstudioai/" $repository) -}}
+  {{- $registry = $global.imageRegistry -}}
 {{- end -}}
 {{- $repoPath := $repository -}}
 {{- if $registry -}}
@@ -358,6 +364,36 @@ remoteRefs.app.REDIS_URL mapping stands in for the app Secret.
 {{- define "sim.nonEmptyEnv" -}}
 {{- $value := index (index . 0 | default dict) (index . 1) -}}
 {{- if and $value (ne (toString $value) "") (ne (toString $value) "<nil>") -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+The app env keys the chart wires to the in-cluster Mothership, comma-joined, or empty. They are
+chart-computed defaults, so they follow the envDefaults rules: none in existingSecret mode (the
+pre-created Secret is the source of truth), and a key is skipped when app.env sets it or, under
+ESO, externalSecrets.remoteRefs.app maps it, since an inline env entry would mask that value.
+*/}}
+{{- define "sim.app.copilotWiredKeys" -}}
+{{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
+{{- if and .Values.copilot.enabled (not $useExistingSecret) -}}
+{{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).app -}}
+{{- $keys := list -}}
+{{- range $key := list "SIM_AGENT_API_URL" "MOTHERSHIP_SIM_TRANSPORT" "COPILOT_API_KEY" -}}
+{{- $mapped := and $.Values.externalSecrets.enabled (index $remoteRefs $key) -}}
+{{- if not (or (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) $mapped) -}}
+{{- $keys = append $keys $key -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $keys -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when an image root pins a tag or a digest, else empty.
+*/}}
+{{- define "sim.imagePinned" -}}
+{{- if or (include "sim.nonEmptyEnv" (list . "tag")) (include "sim.nonEmptyEnv" (list . "digest")) -}}
 true
 {{- end -}}
 {{- end }}
@@ -728,14 +764,24 @@ Validate Copilot configuration
 */}}
 {{- define "sim.copilot.validate" -}}
 {{- if .Values.copilot.enabled -}}
+  {{- if not (include "sim.imagePinned" .Values.copilot.server.image) -}}
+    {{- fail "copilot.server.image.tag (or copilot.server.image.digest) is required when copilot.enabled=true: the copilot (Mothership) image is versioned separately from this chart, so pin the main-<commit> tag or the digest from the Mothership release notes. The image is a private Docker Hub repository: create a docker-registry Secret for docker.io with username simstudioai and the Sim-issued registry token, and list it in copilot.server.imagePullSecrets." -}}
+  {{- end -}}
+  {{- /* Names the Go service read; the TypeScript image ignores them and would refuse to start. */ -}}
+  {{- $renamed := dict "SIM_AGENT_API_KEY" "COPILOT_INBOUND_API_KEY" "SIM_BASE_URL" "SIM_ENDPOINT" "OPENAI_API_KEY_1" "OPENAI_API_KEY" -}}
+  {{- $env := .Values.copilot.server.env -}}
+  {{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).copilot -}}
+  {{- range $old, $new := $renamed -}}
+    {{- if or (include "sim.nonEmptyEnv" (list $env $old)) (index $remoteRefs $old) -}}
+      {{- fail (printf "copilot %s was renamed to %s in chart 1.16.0 (the TypeScript Mothership image does not read the old name). Move the value under the new key in copilot.server.env or externalSecrets.remoteRefs.copilot." $old $new) -}}
+    {{- end -}}
+  {{- end -}}
   {{- if and (not .Values.copilot.server.secret.create) (or (not .Values.copilot.server.secret.name) (eq .Values.copilot.server.secret.name "")) -}}
     {{- fail "copilot.server.secret.name must be provided when copilot.server.secret.create=false" -}}
   {{- end -}}
   {{- if .Values.copilot.server.secret.create -}}
-    {{- $env := .Values.copilot.server.env -}}
     {{- $useExternalSecrets := and .Values.externalSecrets .Values.externalSecrets.enabled -}}
-    {{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).copilot -}}
-    {{- $required := list "AGENT_API_DB_ENCRYPTION_KEY" "INTERNAL_API_SECRET" "LICENSE_KEY" "SIM_BASE_URL" "SIM_AGENT_API_KEY" "REDIS_URL" -}}
+    {{- $required := list "INTERNAL_API_SECRET" "LICENSE_KEY" "COPILOT_INBOUND_API_KEY" "SIM_ENDPOINT" "REDIS_URL" -}}
     {{- range $key := $required -}}
       {{- $inEnv := and $env (index $env $key) (ne (index $env $key) "") -}}
       {{- $mapped := index $remoteRefs $key -}}
@@ -758,11 +804,6 @@ Validate Copilot configuration
           {{- end -}}
         {{- end -}}
       {{- end -}}
-    {{- end -}}
-    {{- $hasOpenAI := or (and $env (ne (default "" (index $env "OPENAI_API_KEY_1")) "")) (and $useExternalSecrets (index $remoteRefs "OPENAI_API_KEY_1")) -}}
-    {{- $hasAnthropic := or (and $env (ne (default "" (index $env "ANTHROPIC_API_KEY_1")) "")) (and $useExternalSecrets (index $remoteRefs "ANTHROPIC_API_KEY_1")) -}}
-    {{- if not (or $hasOpenAI $hasAnthropic) -}}
-      {{- fail "Set at least one of copilot.server.env.OPENAI_API_KEY_1 or copilot.server.env.ANTHROPIC_API_KEY_1 (or map one via externalSecrets.remoteRefs.copilot when externalSecrets.enabled=true)" -}}
     {{- end -}}
   {{- end -}}
   {{- if .Values.copilot.postgresql.enabled -}}
