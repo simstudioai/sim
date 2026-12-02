@@ -1,27 +1,15 @@
 /**
- * How long a Pi sandbox may live. Separate from the provider adapters and the
- * `remote-sandbox` barrel so the Pi backends can cap their per-command timeouts
- * against the same number without importing the provider SDKs.
+ * How long a Pi sandbox may live, capped by the Pi backends' per-command timeouts against the
+ * same number.
  */
 
 import { inspectCapability, SANDBOX_CAPABILITY } from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
 import { getMaxExecutionTimeout, getRemainingExecutionMs } from '@/lib/core/execution-limits'
-import type { SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
+import { getSandboxProvider } from '@/lib/execution/remote-sandbox/provider'
 
 const logger = createLogger('PiSandboxLifetime')
-
-/**
- * Each provider's documented continuous-runtime ceiling for a single sandbox, or
- * `null` when it imposes none below the platform ceiling.
- */
-const PROVIDER_SANDBOX_LIFETIME_LIMIT_MS: Record<SandboxProviderId, number | null> = {
-  e2b: 24 * 60 * 60 * 1000,
-  daytona: null,
-  // The pod's `activeDeadlineSeconds`, set at create and never raised.
-  kubernetes: 24 * 60 * 60 * 1000,
-}
 
 /**
  * The platform-wide ceiling for one workflow execution. Provider-specific
@@ -29,13 +17,15 @@ const PROVIDER_SANDBOX_LIFETIME_LIMIT_MS: Record<SandboxProviderId, number | nul
  */
 export const PI_SANDBOX_MAX_LIFETIME_MS = getMaxExecutionTimeout()
 
+/**
+ * The platform ceiling as the selected provider can honor it (E2B and Kubernetes cap a sandbox
+ * at 24 hours). An unrecognised `SANDBOX_PROVIDER` takes the default provider's conservative cap
+ * rather than throwing, because this runs before any sandbox is requested.
+ */
 function providerLifetimeCeilingMs(): number {
   const providerId =
     inspectCapability(SANDBOX_CAPABILITY, env).providerId ?? SANDBOX_CAPABILITY.defaultProvider.id
-  const providerLimitMs = PROVIDER_SANDBOX_LIFETIME_LIMIT_MS[providerId]
-  return providerLimitMs === null
-    ? PI_SANDBOX_MAX_LIFETIME_MS
-    : Math.min(PI_SANDBOX_MAX_LIFETIME_MS, providerLimitMs)
+  return getSandboxProvider(providerId).resolveLifetimeMs(PI_SANDBOX_MAX_LIFETIME_MS)
 }
 
 /**
