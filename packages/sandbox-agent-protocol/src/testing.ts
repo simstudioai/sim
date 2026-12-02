@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -18,6 +18,9 @@ import { sandboxAgentTokenDigest } from './token'
 /** How long a starting agent may take to answer `/healthz`. */
 const READY_TIMEOUT_MS = 15_000
 const READY_POLL_MS = 50
+/** How long {@link stop} keeps sweeping before it reports a process it could not kill. */
+const SWEEP_TIMEOUT_MS = 5_000
+const SWEEP_POLL_MS = 10
 
 /**
  * A real agent process on a loopback port, with a private scratch directory as its HOME. Without
@@ -36,7 +39,11 @@ export interface TestAgent {
   request(route: string, init?: RequestInit): Promise<Response>
   /** `POST /v1/processes` with defaults for every field the test leaves out. */
   startProcess(request: Partial<StartProcessRequest>): Promise<Response>
-  /** SIGKILLs the agent and removes its scratch directory. */
+  /**
+   * Ends the agent as deleting its pod would: SIGKILLs every process it started (and the process
+   * groups they lead), then the agent, then removes its scratch directory. Rejects if a process
+   * below the agent survives.
+   */
   stop(): Promise<void>
 }
 
@@ -58,6 +65,71 @@ export async function freePort(): Promise<number> {
       )
     })
   })
+}
+
+interface ProcessRow {
+  pid: number
+  ppid: number
+  pgid: number
+}
+
+/** Every live (non-zombie) process from one `ps` snapshot. */
+function listProcesses(): ProcessRow[] {
+  const listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,stat='], { encoding: 'utf8' })
+  return listing.split('\n').flatMap((line) => {
+    const [pid, ppid, pgid, stat] = line.trim().split(/\s+/)
+    if (!stat || stat.startsWith('Z')) return []
+    return [{ pid: Number(pid), ppid: Number(ppid), pgid: Number(pgid) }]
+  })
+}
+
+function descendantsOf(rootPid: number, processes: ProcessRow[]): ProcessRow[] {
+  const found: ProcessRow[] = []
+  const pending = [rootPid]
+  for (let parent = pending.pop(); parent !== undefined; parent = pending.pop()) {
+    for (const row of processes) {
+      if (row.ppid !== parent) continue
+      found.push(row)
+      pending.push(row.pid)
+    }
+  }
+  return found
+}
+
+function sigkill(target: number): void {
+  try {
+    process.kill(target, 'SIGKILL')
+  } catch {}
+}
+
+/**
+ * Pod deletion ends every process in the pod; a bare SIGKILL of the agent would orphan the
+ * processes it started, each in its own group, to outlive the test. The agent is frozen first so
+ * it cannot start another while the sweep runs. A process in the agent's own group (the test
+ * runner's) is killed alone, never by group.
+ */
+async function killAgentProcessTree(agentPid: number): Promise<void> {
+  try {
+    process.kill(agentPid, 'SIGSTOP')
+  } catch {
+    return
+  }
+  const deadline = Date.now() + SWEEP_TIMEOUT_MS
+  for (;;) {
+    const processes = listProcesses()
+    const agentGroup = processes.find((row) => row.pid === agentPid)?.pgid
+    const survivors = descendantsOf(agentPid, processes)
+    if (survivors.length === 0) return
+    if (Date.now() > deadline) {
+      throw new Error(
+        `Sandbox agent processes survived teardown: ${survivors.map(({ pid }) => pid).join(', ')}`
+      )
+    }
+    for (const { pid, pgid } of survivors) {
+      sigkill(agentGroup !== undefined && pgid !== agentGroup && pgid > 1 ? -pgid : pid)
+    }
+    await delay(SWEEP_POLL_MS)
+  }
 }
 
 async function waitUntilHealthy(baseUrl: string, exited: Promise<number | null>): Promise<void> {
@@ -108,9 +180,15 @@ export async function startTestAgent(
   const exited = new Promise<number | null>((resolve) => child.once('exit', resolve))
   const baseUrl = `http://127.0.0.1:${port}`
   const stop = async () => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-    await exited
-    rmSync(root, { recursive: true, force: true })
+    try {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+        await killAgentProcessTree(child.pid)
+      }
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      await exited
+      rmSync(root, { recursive: true, force: true })
+    }
   }
   try {
     await waitUntilHealthy(baseUrl, exited)

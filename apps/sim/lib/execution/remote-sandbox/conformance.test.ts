@@ -17,7 +17,11 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import type { V1Pod } from '@kubernetes/client-node'
-import { SANDBOX_AGENT_ROUTES, type StartProcessRequest } from '@sim/sandbox-agent-protocol'
+import {
+  readProcessEvents,
+  SANDBOX_AGENT_ROUTES,
+  type StartProcessRequest,
+} from '@sim/sandbox-agent-protocol'
 import { startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
@@ -1025,6 +1029,40 @@ interface AgentFault {
 
 const agentFaults: AgentFault[] = []
 
+/**
+ * Every process-group leader an agent reported starting. Pod deletion ends every process in a
+ * pod; the suite's `afterAll` holds the stand-in to the same by requiring each group to be gone.
+ */
+const startedProcessGroups = new Set<number>()
+
+/** Reads a launch's event stream up to its `started` event, then lets that copy go. */
+async function recordStartedProcessGroup(events: ReadableStream<Uint8Array>): Promise<void> {
+  for await (const event of readProcessEvents(events)) {
+    if (event.type === 'heartbeat') continue
+    if (event.type === 'started') startedProcessGroups.add(event.pid)
+    return
+  }
+}
+
+/** Hands the caller one copy of a launch's event stream and records its pid from the other. */
+async function observeLaunch(launched: Promise<Response>): Promise<Response> {
+  const response = await launched
+  if (!response.body) return response
+  const [forCaller, forRecord] = response.body.tee()
+  void recordStartedProcessGroup(forRecord).catch(() => {})
+  return new Response(forCaller, response)
+}
+
+/** True while any process in the group `pgid` leads exists. */
+function processGroupExists(pgid: number): boolean {
+  try {
+    process.kill(-pgid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
 kubernetesStandIns.interceptAgentRequest = (route, options, proceed) => {
   const call = agentCallOf(route, options.method ?? 'GET')
   if (!call) return proceed()
@@ -1034,11 +1072,12 @@ kubernetesStandIns.interceptAgentRequest = (route, options, proceed) => {
     ...(options.body !== undefined ? { body: options.body } : {}),
     ...(call === 'process' ? { process: options.json as StartProcessRequest } : {}),
   })
+  const proceedObserved = call === 'process' ? () => observeLaunch(proceed()) : proceed
   const index = agentFaults.findIndex((fault) => fault.call === call)
-  if (index === -1) return proceed()
+  if (index === -1) return proceedObserved()
   const fault = agentFaults[index]
   if (!fault.persistent) agentFaults.splice(index, 1)
-  return fault.respond(proceed)
+  return fault.respond(proceedObserved)
 }
 
 function recordedAgentRequests(call: AgentCall): Array<AgentRequestRecord & { order: number }> {
@@ -1359,8 +1398,12 @@ beforeEach(() => {
 
 afterEach(() => kubernetesCluster.reset())
 
-afterAll(() => {
+afterAll(async () => {
   rmSync(SANDBOX_DIR, { recursive: true, force: true })
+  expect(startedProcessGroups.size).toBeGreaterThan(0)
+  await vi.waitFor(() => expect([...startedProcessGroups].filter(processGroupExists)).toEqual([]), {
+    timeout: 5_000,
+  })
 })
 
 /** Headroom for the note `tailStreamedSandboxOutput` prepends when it truncates. */
