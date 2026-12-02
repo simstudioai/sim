@@ -1,6 +1,6 @@
 import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 
-/** A field the source returned too long or as the wrong type, which the reader left empty. */
+/** A field the source returned as the wrong type, which the reader left empty. */
 export interface DirectoryFieldIssue {
   kind: 'field_cleared'
   field: DirectoryIssueField

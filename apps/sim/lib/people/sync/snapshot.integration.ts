@@ -404,7 +404,9 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
         ...(person.label === 'manager' ? { displayNameSource: 'provider' as const } : {}),
         ...(person.label === 'manager'
           ? {
+              enterprise: { department: 'd'.repeat(2100) },
               extra: {
+                title: 't'.repeat(2100),
                 addresses: [{ type: 'home', formatted: 'Private address' }],
                 timezone: 'Mars/Olympus_Mons',
               },
@@ -431,6 +433,9 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
   const report = entries.find((person) => person.externalId === worker.id)
   if (!report || !lead) throw new Error('Missing active directory entries')
   expect(lead.location).toBeNull()
+  // Display text over 2,048 characters is shortened rather than reported.
+  expect(lead.title).toBe('t'.repeat(2048))
+  expect(lead.department).toBe('d'.repeat(2048))
   // A time zone Postgres does not know is dropped as it is staged; a known one is kept in its own spelling.
   expect(lead.timezone).toBeNull()
   expect(report).toMatchObject({

@@ -142,7 +142,7 @@ describe('directory imports', () => {
     }
   )
 
-  it('imports the rest of an Okta page when a title is too long or an email is missing or unreadable', async () => {
+  it('shortens a long Okta title and imports the rest of a page when an email is missing or unreadable', async () => {
     fetchPage.mockResolvedValueOnce(
       jsonResponse([
         {
@@ -162,7 +162,7 @@ describe('directory imports', () => {
     expect(rows).toEqual([
       { email: '' },
       { email: '' },
-      { email: 'long@example.test', department: 'Ops' },
+      { email: 'long@example.test', title: 'x'.repeat(2048), department: 'Ops' },
     ])
   })
 

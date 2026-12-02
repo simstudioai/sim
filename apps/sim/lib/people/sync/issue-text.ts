@@ -61,7 +61,7 @@ export function describeIssue(
       return issue.kind === 'manager_cleared'
         ? { problem: 'Manager is part of a reporting loop', outcome: 'Manager removed' }
         : {
-            problem: `${listFormat.format(issue.fields.map((field) => FIELD_LABELS[field]))} too long or not text`,
+            problem: `${listFormat.format(issue.fields.map((field) => FIELD_LABELS[field]))} not text`,
             outcome: issue.keptPrevious ? 'Kept from the last sync' : 'Left empty',
           }
   }

@@ -35,7 +35,7 @@ interface OktaAccount {
   id: string
   email?: string
   login?: string
-  title?: string
+  title?: unknown
   department?: string
   managerId?: string
 }
@@ -245,13 +245,19 @@ it('leaves the chart intact when most of the directory loses its email', async (
   })
 })
 
-it('publishes an account whose field is over 2,048 characters, keeping the last good value for one already in the chart', async () => {
+it('shortens a field over 2,048 characters without a warning', async () => {
+  const status = await sync([{ id: 'hire', email: email('hire'), title: 'x'.repeat(2100) }])
+  expect((await chart()).get('hire')?.title).toBe('x'.repeat(2048))
+  expect(await issues()).toEqual([])
+  expect(status.issueCounts.changed).toBe(0)
+})
+
+it('publishes an account whose field is not text, keeping the last good value for one already in the chart', async () => {
   await sync([{ id: 'veteran', email: email('veteran'), title: 'Lead' }])
-  const long = 'x'.repeat(2100)
 
   const status = await sync([
-    { id: 'veteran', email: email('veteran'), title: long, department: 'Sales' },
-    { id: 'hire', email: email('hire'), title: long, department: 'Ops' },
+    { id: 'veteran', email: email('veteran'), title: 42, department: 'Sales' },
+    { id: 'hire', email: email('hire'), title: 42, department: 'Ops' },
   ])
   const published = await chart()
   expect(published.get('veteran')).toMatchObject({ title: 'Lead', department: 'Sales' })

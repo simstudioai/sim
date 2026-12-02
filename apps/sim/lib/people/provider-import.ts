@@ -15,6 +15,7 @@ import {
   DIRECTORY_TEXT_MAX_LENGTH,
   directoryTimeZone,
   parseStartDate,
+  truncateDirectoryText,
 } from '@/lib/people/validation'
 
 type ProviderInput = Extract<PeopleImportBody, { source: 'okta' | 'entra' }>
@@ -23,29 +24,33 @@ const PAGE_SIZE = 200
 const MAX_PAGES = 100
 const MAX_IMPORT_PROFILE_BYTES = 32 * 1024 * 1024
 const IMPORT_TIMEOUT_MS = 60_000
+/** Identifying text (emails, usernames, IDs, dates, zones): too long means unusable, never shortened. */
 const optionalText = z.string().trim().max(DIRECTORY_TEXT_MAX_LENGTH).nullish()
+/** Display text (names, titles, departments, places): a long value is shortened, not dropped. */
+const displayText = z.string().transform(truncateDirectoryText).nullish()
 const id = z.string().min(1).max(512)
 /** Marks a value the page kept but the reader must clear and report, so one account can't fail its page. */
 const CLEARED = Symbol('cleared')
 const clearable = <T extends z.ZodType>(schema: T) =>
   z.union([schema, z.unknown().transform((): typeof CLEARED => CLEARED)])
 const clearableText = clearable(optionalText)
+const clearableDisplay = clearable(displayText)
 const oktaPage = z
   .array(
     z.object({
       id,
       status: z.string(),
       profile: z.object({
-        displayName: optionalText.catch(null),
-        firstName: optionalText.catch(null),
-        lastName: optionalText.catch(null),
+        displayName: displayText.catch(null),
+        firstName: displayText.catch(null),
+        lastName: displayText.catch(null),
         email: clearableText,
         login: optionalText.catch(null),
-        title: clearableText,
-        department: clearableText,
-        city: clearableText,
-        state: clearableText,
-        countryCode: clearableText,
+        title: clearableDisplay,
+        department: clearableDisplay,
+        city: clearableDisplay,
+        state: clearableDisplay,
+        countryCode: clearableDisplay,
         managerId: clearableText,
         timezone: optionalText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
@@ -61,12 +66,12 @@ const entraPage = z.object({
       z.object({
         id,
         accountEnabled: z.boolean(),
-        displayName: optionalText.catch(null),
+        displayName: displayText.catch(null),
         mail: clearableText,
         userPrincipalName: optionalText.catch(null),
-        jobTitle: clearableText,
-        department: clearableText,
-        officeLocation: clearableText,
+        jobTitle: clearableDisplay,
+        department: clearableDisplay,
+        officeLocation: clearableDisplay,
         employeeHireDate: optionalText.catch(null),
         manager: clearable(z.object({ id }).nullish()),
       })
@@ -204,7 +209,7 @@ function parseDirectoryPage(source: ProviderInput['source'], data: unknown, link
         department: read(profile.department, 'department') || null,
         location: issues.some((issue) => issue.field === 'location')
           ? null
-          : place.filter(Boolean).join(', ') || null,
+          : truncateDirectoryText(place.filter(Boolean).join(', ')) || null,
         startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
         timezone: directoryTimeZone(profile.timezone),
         managerExternalId: read(profile.managerId, 'manager') || null,

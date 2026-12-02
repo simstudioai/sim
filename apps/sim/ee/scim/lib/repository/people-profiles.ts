@@ -19,7 +19,7 @@ const UNRESOLVED_MANAGER_LENGTH = 257
 
 /** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
 function extraAttribute(name: string, max: number) {
-  return sql<string | null>`(select nullif(left(trim(entry.value #>> '{}'),${max}),'')
+  return sql<string | null>`(select nullif(rtrim(left(trim(entry.value #>> '{}'),${max})),'')
       from jsonb_each(${scimUser.attributes}->'extra') entry
       where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`
 }
@@ -30,7 +30,8 @@ function projectedPeople(
   connectionId: string,
   memberOnly: boolean
 ) {
-  const max = PROFILE_TEXT_MAX_LENGTH + 1
+  // A member import flags text over its limit; a directory read shortens display text to its own.
+  const max = memberOnly ? PROFILE_TEXT_MAX_LENGTH + 1 : DIRECTORY_TEXT_MAX_LENGTH
   return tx
     .select({
       id: scimUser.id,
@@ -49,7 +50,7 @@ function projectedPeople(
       timezone: memberOnly ? sql<null>`null` : extraAttribute('timezone', 64),
       department: sql<
         string | null
-      >`left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${memberOnly ? max : DIRECTORY_TEXT_MAX_LENGTH + 1})`,
+      >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
       manager: sql<
         string | null
       >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
@@ -116,8 +117,8 @@ export async function readProvisionedProfiles(
  * Holds provisioning status through publication; null means an administrator paused the source.
  * SCIM records a time zone as free text, so it is staged only when Postgres knows it, in the
  * catalog's own spelling whatever its case; person reads then take stored zones as they are. An
- * account without a valid email, or with an oversized department, is staged with its issue for
- * publication to settle, as a provider read stages it.
+ * account without a valid email is staged with its issue for publication to settle, as a provider
+ * read stages it.
  */
 export async function stageScimDirectory(
   tx: DbTransaction,
@@ -152,8 +153,7 @@ export async function stageScimDirectory(
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
     checked AS (
       SELECT source.*,
-        coalesce(char_length(email) <= 320 AND email ~ ${z.regexes.email.source}, false) AS usable,
-        coalesce(char_length(department) > ${DIRECTORY_TEXT_MAX_LENGTH}, false) AS oversized
+        coalesce(char_length(email) <= 320 AND email ~ ${z.regexes.email.source}, false) AS usable
       FROM source
     ),
     staged AS (
@@ -162,10 +162,10 @@ export async function stageScimDirectory(
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
              nullif(btrim(login),''),
-             CASE WHEN NOT usable THEN 'invalid_email' WHEN oversized THEN 'field_cleared' END,
-             CASE WHEN usable AND oversized THEN 'department' END,
+             CASE WHEN NOT usable THEN 'invalid_email' END,
+             NULL,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
-             CASE WHEN NOT oversized THEN nullif(department,'') END,nullif(location,''),
+             nullif(department,''),nullif(location,''),
              zones.zone_name,nullif(manager_external_id,''),true
       FROM checked LEFT JOIN zones ON zones.zone_key = lower(btrim(checked.timezone))
       WHERE char_length(external_id) BETWEEN 1 AND 512
