@@ -203,4 +203,18 @@ describe('directory imports', () => {
     const { people } = await externalDirectoryUsers(okta).users(null)
     expect(people[0]?.startDate).toBe('2021-05-06')
   })
+
+  it('keeps an Okta name built from first and last names within the display limit', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'okta-long-name',
+          status: 'ACTIVE',
+          profile: { email: 'long@example.test', firstName: 'a'.repeat(2048), lastName: 'b' },
+        },
+      ])
+    )
+    const { people } = await externalDirectoryUsers(okta).users(null)
+    expect(people[0]?.name).toBe('a'.repeat(2048))
+  })
 })

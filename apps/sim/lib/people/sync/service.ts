@@ -144,31 +144,43 @@ export async function previewDirectorySyncIssues(organizationId: string) {
 
 const EXPORT_MAX_ISSUES = 100_000
 
-/** Every issue in list order, up to a bound, with the source that holds them. */
+/**
+ * Every issue in list order, up to a bound, with the source that holds them, read from one snapshot
+ * so a disconnect or reconfigure mid-export cannot pair one source's issues with another's config.
+ */
 export async function readDirectorySyncIssues(organizationId: string) {
-  const [[config], rows] = await Promise.all([
-    db
-      .select({ source: sync.source, sourceTarget: sync.sourceTarget })
-      .from(sync)
-      .where(eq(sync.organizationId, organizationId)),
-    db.execute<
-      PeopleSyncIssue & { category: PeopleSyncIssueCategory; fields: DirectoryIssueField[] | null }
-    >(sql`
-      SELECT i.category, i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title,
-        to_jsonb(i.fields) AS fields, i.resolution, i.kept_previous AS "keptPrevious", ${ISSUE_SINCE} AS since,
-        CASE WHEN i.category = 'resolved' THEN (
-          SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email
-          ORDER BY e.external_id LIMIT 1
-        ) END AS "chosenName"
-      FROM (${categorizedIssues(organizationId)}) i
-      ORDER BY ${ISSUE_ORDER} LIMIT ${EXPORT_MAX_ISSUES + 1}
-    `),
-  ])
-  return {
-    source: config ?? null,
-    issues: rows.slice(0, EXPORT_MAX_ISSUES).map((row) => ({ ...row, fields: row.fields ?? [] })),
-    truncated: rows.length > EXPORT_MAX_ISSUES,
-  }
+  return db.transaction(
+    async (tx) => {
+      const [config] = await tx
+        .select({ source: sync.source, sourceTarget: sync.sourceTarget })
+        .from(sync)
+        .where(eq(sync.organizationId, organizationId))
+      const rows = await tx.execute<
+        PeopleSyncIssue & {
+          category: PeopleSyncIssueCategory
+          fields: DirectoryIssueField[] | null
+        }
+      >(sql`
+        SELECT i.category, i.kind, i.external_id AS "externalId", i.email, i.login, i.name, i.title,
+          to_jsonb(i.fields) AS fields, i.resolution, i.kept_previous AS "keptPrevious",
+          ${ISSUE_SINCE} AS since,
+          CASE WHEN i.category = 'resolved' THEN (
+            SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email
+            ORDER BY e.external_id LIMIT 1
+          ) END AS "chosenName"
+        FROM (${categorizedIssues(organizationId)}) i
+        ORDER BY ${ISSUE_ORDER} LIMIT ${EXPORT_MAX_ISSUES + 1}
+      `)
+      return {
+        source: config ?? null,
+        issues: rows
+          .slice(0, EXPORT_MAX_ISSUES)
+          .map((row) => ({ ...row, fields: row.fields ?? [] })),
+        truncated: rows.length > EXPORT_MAX_ISSUES,
+      }
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  )
 }
 
 async function storedConfig(organizationId: string, config: PeopleSyncConfig) {

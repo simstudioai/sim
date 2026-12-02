@@ -304,7 +304,7 @@ it('preserves provider retry windows for token exchange and Okta user polls, inc
   await expect(reader.users(null)).rejects.toBeInstanceOf(DirectoryRetryError)
 })
 
-it('keeps Okta identity through an email change and removes accounts when the complete active directory empties', async () => {
+it('keeps Okta identity through an email change and a missing email, and removes accounts when the complete active directory empties', async () => {
   const okta = { source: 'okta', domain: 'fixture.okta.com', token: 'test-api-token' } as const
   const externalId = '00u-test-only'
   const profile = (email: string, firstName: string) =>
@@ -325,6 +325,15 @@ it('keeps Okta identity through an email change and removes accounts when the co
   })
   fetchPage.mockResolvedValueOnce(profile('new@example.test', 'Maria'))
   await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, first.id)).toMatchObject({
+    name: 'Maria Chen',
+    email: 'new@example.test',
+  })
+  fetchPage.mockResolvedValueOnce(profile('', 'Missing email'))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({
+    state: 'scheduled',
+    issueCounts: { kept: 1 },
+  })
   expect(await getPerson(db, organizationId, first.id)).toMatchObject({
     name: 'Maria Chen',
     email: 'new@example.test',

@@ -211,7 +211,7 @@ function parseDirectoryPage(
         externalId: id,
         name:
           profile.displayName ||
-          [profile.firstName, profile.lastName].filter(Boolean).join(' ') ||
+          truncateDirectoryText([profile.firstName, profile.lastName].filter(Boolean).join(' ')) ||
           optionalText.safeParse(profile.email).data ||
           profile.login ||
           id,
