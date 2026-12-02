@@ -549,15 +549,22 @@ const daytonaFixture: ConformanceProviderFixture = {
   },
 }
 
+/**
+ * Providers whose SDK this suite mocks. Kubernetes has no SDK to mock: its conformance is proven
+ * against a fake API server and a stand-in agent (`kubernetes/provider.test.ts`), the real agent
+ * (`agent/handle.integration.ts`), and a real cluster (`kubernetes.live.test.ts`).
+ */
+type MockedSdkProviderId = Exclude<SandboxProviderId, 'kubernetes'>
+
 const CONFORMANCE_PROVIDERS = {
   e2b: e2bFixture,
   daytona: daytonaFixture,
-} satisfies Record<SandboxProviderId, ConformanceProviderFixture>
+} satisfies Record<MockedSdkProviderId, ConformanceProviderFixture>
 
-const PROVIDERS = Object.keys(CONFORMANCE_PROVIDERS) as SandboxProviderId[]
+const PROVIDERS = Object.keys(CONFORMANCE_PROVIDERS) as MockedSdkProviderId[]
 
 /** Points the shared layer at one provider via the SANDBOX_PROVIDER env var. */
-function useProvider(provider: SandboxProviderId) {
+function useProvider(provider: MockedSdkProviderId) {
   mockEnv.SANDBOX_PROVIDER = provider
 }
 
