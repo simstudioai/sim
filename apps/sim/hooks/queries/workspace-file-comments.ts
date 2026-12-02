@@ -54,8 +54,8 @@ interface FileCommentTarget {
  * A mutation on one file's threads. It settles only once the refetched list holds the change, so the
  * panel never shows a posted comment as still pending or a deleted one as still there.
  */
-function useThreadMutation<V extends FileCommentTarget>(
-  mutationFn: (variables: V) => Promise<unknown>
+function useThreadMutation<V extends FileCommentTarget, D>(
+  mutationFn: (variables: V) => Promise<D>
 ) {
   const queryClient = useQueryClient()
   return useMutation({

@@ -26,12 +26,9 @@ export const FILE_COMMENT_MENTIONS_MAX = 20
 /** Every mention link in a body; only `user` mentions name people. */
 const MENTION_LINK_RE = new RegExp(MENTION_LINK_SOURCE, 'g')
 
-interface CommentBodySegment {
-  kind: 'text' | 'mention'
-  text: string
-  /** The mentioned person, for a `mention` segment. */
-  userId?: string
-}
+type CommentBodySegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'mention'; text: string; userId: string }
 
 /** The body text that mentions `userId` under the display name `name`. */
 export function formatPersonMention(userId: string, name: string): string {
@@ -57,7 +54,7 @@ export function parseCommentBody(body: string): CommentBodySegment[] {
 export function mentionedUserIds(body: string): string[] {
   const ids = new Set<string>()
   for (const segment of parseCommentBody(body)) {
-    if (segment.userId) ids.add(segment.userId)
+    if (segment.kind === 'mention') ids.add(segment.userId)
   }
   return [...ids]
 }

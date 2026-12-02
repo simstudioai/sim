@@ -152,6 +152,7 @@ beforeAll(async () => {
       context: 'workspace',
       originalName: `${id}-plan.md`,
       contentType: 'text/markdown',
+      sizeBytes: 512,
     }))
   )
   await db.insert(workspaceFiles).values({
@@ -162,6 +163,7 @@ beforeAll(async () => {
     context: 'workspace',
     originalName: 'logo.png',
     contentType: 'image/png',
+    sizeBytes: 512,
   })
   await db.insert(permissionGroup).values({
     id: groupId,

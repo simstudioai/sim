@@ -31,23 +31,19 @@ interface InternalSuccessArgs<I = unknown, R = unknown> {
   result: R
 }
 
-/** A file route's input: the workspace in its path, which a successful use case has matched. */
-interface WorkspaceFileRouteInput {
-  assertedWorkspaceId: string
+/** A comment use case's result: the workspace it ran in, resolved from the file itself. */
+interface FileCommentResult {
+  workspaceId: string
 }
 
 /** Records a new comment or reply, with how many people it mentions. */
 function commentPosted(event: 'file_comment_created' | 'file_comment_replied') {
-  return ({
-    principal,
-    input,
-    result,
-  }: InternalSuccessArgs<WorkspaceFileRouteInput, FileCommentThreadResult>) => {
+  return ({ principal, result }: InternalSuccessArgs<unknown, FileCommentThreadResult>) => {
     captureServerEvent(
       principal.userId,
       event,
-      { workspace_id: input.assertedWorkspaceId, mention_count: result.mentions.length },
-      { groups: { workspace: input.assertedWorkspaceId } }
+      { workspace_id: result.workspaceId, mention_count: result.mentions.length },
+      { groups: { workspace: result.workspaceId } }
     )
   }
 }
@@ -58,24 +54,21 @@ export const internalFileAnalytics = {
   commentResolved({
     principal,
     input,
-  }: InternalSuccessArgs<
-    WorkspaceFileRouteInput & Pick<ResolveFileCommentThreadInput, 'resolved'>
-  >) {
-    const workspaceId = input.assertedWorkspaceId
+    result,
+  }: InternalSuccessArgs<Pick<ResolveFileCommentThreadInput, 'resolved'>, FileCommentResult>) {
     captureServerEvent(
       principal.userId,
       'file_comment_resolved',
-      { workspace_id: workspaceId, resolved: input.resolved },
-      { groups: { workspace: workspaceId } }
+      { workspace_id: result.workspaceId, resolved: input.resolved },
+      { groups: { workspace: result.workspaceId } }
     )
   },
-  personMentioned({ principal, input }: InternalSuccessArgs<WorkspaceFileRouteInput>) {
-    const workspaceId = input.assertedWorkspaceId
+  personMentioned({ principal, result }: InternalSuccessArgs<unknown, FileCommentResult>) {
     captureServerEvent(
       principal.userId,
       'file_person_mentioned',
-      { workspace_id: workspaceId },
-      { groups: { workspace: workspaceId } }
+      { workspace_id: result.workspaceId },
+      { groups: { workspace: result.workspaceId } }
     )
   },
   renamed({ principal, result }: InternalSuccessArgs<unknown, RenameWorkspaceFileResult>) {

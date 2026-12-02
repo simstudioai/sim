@@ -196,10 +196,6 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
           type='button'
           aria-pressed={isActive}
           aria-label='Show this thread'
-          onClick={(event) => {
-            event.stopPropagation()
-            activate()
-          }}
           className={cn(
             'line-clamp-2 min-w-0 flex-1 border-l-2 pl-2 text-left text-caption',
             isDetached

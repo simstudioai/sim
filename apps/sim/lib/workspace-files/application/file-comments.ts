@@ -74,11 +74,21 @@ function mentionsIn(body: string): string[] {
   return mentionedUserIds(body).slice(0, FILE_COMMENT_MENTIONS_MAX)
 }
 
-/** Refuses anyone but the comment's author: no role lets one person reword another's comment. */
-function requireAuthor(authorId: string | null, userId: string): void {
-  if (authorId !== userId) {
+/**
+ * The comment, when it is on the file and the caller wrote it: no role lets one person reword or
+ * remove another's comment.
+ */
+async function requireOwnComment(
+  scope: FileCommentScope,
+  input: { threadId: string; commentId: string },
+  userId: string
+) {
+  const target = await readFileCommentTarget(scope, input.threadId, input.commentId)
+  if (!target) throw new OrchestrationError('not_found', COMMENT_NOT_FOUND)
+  if (target.authorId !== userId) {
     throw new OrchestrationError('forbidden', 'Only the author can change this comment')
   }
+  return target
 }
 
 type FileNotification = Omit<
@@ -111,9 +121,6 @@ async function announce(
   ])
 }
 
-const resolveFileContext = ({ input }: { input: WorkspaceFileTargetInput }) =>
-  resolveActiveWorkspaceFileContext(input)
-
 /** What a comment use case receives once its operation has been authorized. */
 type CommentUseCaseArgs<O extends FileOperation, I> = AuthorizedWorkspaceUseCaseContext<
   O,
@@ -123,11 +130,14 @@ type CommentUseCaseArgs<O extends FileOperation, I> = AuthorizedWorkspaceUseCase
 
 export const listWorkspaceFileComments = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.listComments,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }: { input: WorkspaceFileTargetInput }) =>
+    resolveActiveWorkspaceFileContext(input),
   execute: async ({ context }) => ({ threads: await listFileCommentThreads(scopeOf(context)) }),
 })
 
 export interface FileCommentThreadResult {
+  /** The file's workspace, as resolved from the file itself. */
+  workspaceId: string
   thread: FileCommentThreadRecord
   /** The people this change newly mentions. */
   mentions: string[]
@@ -135,7 +145,7 @@ export interface FileCommentThreadResult {
 
 export const createWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.postComment,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
   execute: async ({
     principal,
     input,
@@ -156,6 +166,7 @@ export const createWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUse
       throw new OrchestrationError('conflict', 'This file has reached its comment thread limit')
     }
     return {
+      workspaceId: context.workspaceId,
       thread: await requireThread(scope, inserted.threadId),
       mentions: mentionsIn(input.body),
     }
@@ -178,7 +189,7 @@ export const createWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUse
 
 export const replyToWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.postComment,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
   execute: async ({
     principal,
     input,
@@ -199,6 +210,7 @@ export const replyToWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
       throw new OrchestrationError('conflict', 'This thread has reached its comment limit')
     }
     return {
+      workspaceId: context.workspaceId,
       thread: await requireThread(scope, input.threadId),
       mentions: mentionsIn(input.body),
     }
@@ -227,7 +239,7 @@ export const replyToWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
 
 export const editWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.changeComment,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
   execute: async ({
     principal,
     input,
@@ -237,9 +249,7 @@ export const editWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
     WorkspaceFileTargetInput & { threadId: string; commentId: string; body: string }
   >): Promise<FileCommentThreadResult> => {
     const scope = scopeOf(context)
-    const target = await readFileCommentTarget(scope, input.threadId, input.commentId)
-    if (!target) throw new OrchestrationError('not_found', COMMENT_NOT_FOUND)
-    requireAuthor(target.authorId, principal.userId)
+    const target = await requireOwnComment(scope, input, principal.userId)
     const updated = await updateFileCommentBody({
       scope,
       threadId: input.threadId,
@@ -249,6 +259,7 @@ export const editWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
     if (!updated) throw new OrchestrationError('not_found', COMMENT_NOT_FOUND)
     const before = new Set(mentionsIn(target.body))
     return {
+      workspaceId: context.workspaceId,
       thread: await requireThread(scope, input.threadId),
       mentions: mentionsIn(input.body).filter((id) => !before.has(id)),
     }
@@ -272,7 +283,7 @@ export const editWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
 
 export const deleteWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.changeComment,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
   execute: async ({
     principal,
     input,
@@ -282,9 +293,7 @@ export const deleteWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
     WorkspaceFileTargetInput & { threadId: string; commentId: string }
   >): Promise<{ thread: FileCommentThreadRecord | null }> => {
     const scope = scopeOf(context)
-    const target = await readFileCommentTarget(scope, input.threadId, input.commentId)
-    if (!target) throw new OrchestrationError('not_found', COMMENT_NOT_FOUND)
-    requireAuthor(target.authorId, principal.userId)
+    const target = await requireOwnComment(scope, input, principal.userId)
     const deleted = await deleteStoredFileComment({
       scope,
       threadId: input.threadId,
@@ -313,7 +322,7 @@ export interface ResolveFileCommentThreadInput extends WorkspaceFileTargetInput 
 
 export const resolveWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.resolveComment,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
   execute: async ({
     principal,
     input,
@@ -321,7 +330,7 @@ export const resolveWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
   }: CommentUseCaseArgs<
     typeof fileOperations.resolveComment,
     ResolveFileCommentThreadInput
-  >): Promise<{ thread: FileCommentThreadRecord }> => {
+  >): Promise<{ workspaceId: string; thread: FileCommentThreadRecord }> => {
     const scope = scopeOf(context)
     const opener = await readFileCommentThreadOpener(scope, input.threadId)
     if (!opener) throw new OrchestrationError('not_found', THREAD_NOT_FOUND)
@@ -340,7 +349,7 @@ export const resolveWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
       resolvedBy: input.resolved ? principal.userId : null,
     })
     if (!updated) throw new OrchestrationError('not_found', THREAD_NOT_FOUND)
-    return { thread: await requireThread(scope, input.threadId) }
+    return { workspaceId: context.workspaceId, thread: await requireThread(scope, input.threadId) }
   },
   projectAudit: ({ context, input }) => ({
     action: AuditAction.FILE_COMMENT_RESOLVED,
@@ -354,7 +363,7 @@ export const resolveWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
 
 export const notifyWorkspaceFileMention = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.notifyMention,
-  resolveContext: resolveFileContext,
+  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
   execute: async ({
     principal,
     input,
@@ -372,6 +381,6 @@ export const notifyWorkspaceFileMention = defineAuthorizedWorkspaceFileUseCase({
       recipients: { 'document-mention': [input.userId] },
       quote: input.excerpt || undefined,
     })
-    return { notified: true as const }
+    return { workspaceId: context.workspaceId }
   },
 })

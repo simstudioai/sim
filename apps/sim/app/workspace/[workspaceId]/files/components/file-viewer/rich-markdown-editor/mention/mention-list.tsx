@@ -49,6 +49,7 @@ const MAX_WHEN_FILTERED = 50
 
 /** Category heading order in the menu. */
 const GROUP_ORDER = [
+  'People',
   'Files',
   'Folders',
   'Tables',

@@ -39,23 +39,15 @@ function sameLayout(a: FileCommentLayout, b: FileCommentLayout): boolean {
   return same(a.attached, b.attached) && same(a.detached, b.detached)
 }
 
-interface FileCommentsContextValue {
+/** Who is looking at which file, and what they can do: stable for the life of the open file. */
+interface FileCommentActions {
   workspaceId: string
   fileId: string
   currentUserId: string | null
   /** Whether the viewer can edit the file, which also lets them resolve any thread. */
   canEdit: boolean
-  threads: readonly FileCommentThread[]
-  isLoading: boolean
-  /** The threads could not be loaded, so an empty list does not mean the file has none. */
-  isError: boolean
-  members: readonly WorkspaceMember[]
-  isPanelOpen: boolean
   setPanelOpen: (open: boolean) => void
-  activeThreadId: string | null
   selectThread: (threadId: string | null) => void
-  /** The passage a new comment is being written for, before it is saved. */
-  draft: FileCommentAnchor | null
   startDraft: (anchor: FileCommentAnchor) => void
   cancelDraft: () => void
   /** Set by the editor; the panel orders threads by it. */
@@ -65,13 +57,43 @@ interface FileCommentsContextValue {
   scrollToThread: (threadId: string) => void
 }
 
-const FileCommentsContext = createContext<FileCommentsContextValue | null>(null)
-/** Kept apart so a passage moving while someone types re-renders the panel, not the editor. */
+/** What changes as people comment: the threads, the selection, the draft and the panel. */
+interface FileCommentsState {
+  threads: readonly FileCommentThread[]
+  isLoading: boolean
+  /** The threads could not be loaded, so an empty list does not mean the file has none. */
+  isError: boolean
+  members: readonly WorkspaceMember[]
+  isPanelOpen: boolean
+  activeThreadId: string | null
+  /** The passage a new comment is being written for, before it is saved. */
+  draft: FileCommentAnchor | null
+}
+
+/**
+ * Three contexts so each reader re-renders only for what it uses: the editor reads the stable
+ * actions, a small highlight child reads the state, and only the panel reads the layout, which
+ * moves whenever someone types above a commented passage.
+ */
+const FileCommentActionsContext = createContext<FileCommentActions | null>(null)
+const FileCommentsStateContext = createContext<FileCommentsState | null>(null)
 const FileCommentLayoutContext = createContext<FileCommentLayout>(EMPTY_LAYOUT)
 
-/** The comments state for the open file, or `null` on surfaces that do not offer comments. */
-export function useFileCommentsContext(): FileCommentsContextValue | null {
-  return useContext(FileCommentsContext)
+/** The open file's comment actions, or `null` on surfaces that do not offer comments. */
+export function useFileCommentActions(): FileCommentActions | null {
+  return useContext(FileCommentActionsContext)
+}
+
+/** The open file's comment state, or `null` on surfaces that do not offer comments. */
+export function useFileCommentsState(): FileCommentsState | null {
+  return useContext(FileCommentsStateContext)
+}
+
+/** Actions and state together, for the panel's components, which render from both. */
+export function useFileCommentsContext(): (FileCommentActions & FileCommentsState) | null {
+  const actions = useFileCommentActions()
+  const state = useFileCommentsState()
+  return actions && state ? { ...actions, ...state } : null
 }
 
 export function useFileCommentLayout(): FileCommentLayout {
@@ -173,21 +195,14 @@ export function FileCommentsProvider({
   }, [])
 
   const currentUserId = session?.user?.id ?? null
-  const value = useMemo<FileCommentsContextValue>(
+  const actions = useMemo<FileCommentActions>(
     () => ({
       workspaceId,
       fileId,
       currentUserId,
       canEdit,
-      threads,
-      isLoading,
-      isError,
-      members,
-      isPanelOpen,
       setPanelOpen,
-      activeThreadId,
       selectThread,
-      draft,
       startDraft,
       cancelDraft,
       reportLayout,
@@ -199,15 +214,8 @@ export function FileCommentsProvider({
       fileId,
       currentUserId,
       canEdit,
-      threads,
-      isLoading,
-      isError,
-      members,
-      isPanelOpen,
       setPanelOpen,
-      activeThreadId,
       selectThread,
-      draft,
       startDraft,
       cancelDraft,
       reportLayout,
@@ -215,10 +223,16 @@ export function FileCommentsProvider({
       scrollToThread,
     ]
   )
+  const state = useMemo<FileCommentsState>(
+    () => ({ threads, isLoading, isError, members, isPanelOpen, activeThreadId, draft }),
+    [threads, isLoading, isError, members, isPanelOpen, activeThreadId, draft]
+  )
 
   return (
-    <FileCommentsContext value={value}>
-      <FileCommentLayoutContext value={layout}>{children}</FileCommentLayoutContext>
-    </FileCommentsContext>
+    <FileCommentActionsContext value={actions}>
+      <FileCommentsStateContext value={state}>
+        <FileCommentLayoutContext value={layout}>{children}</FileCommentLayoutContext>
+      </FileCommentsStateContext>
+    </FileCommentActionsContext>
   )
 }

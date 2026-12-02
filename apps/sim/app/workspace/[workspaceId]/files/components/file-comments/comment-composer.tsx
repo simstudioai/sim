@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Avatar, Chip, ChipTextarea, cn } from '@sim/emcn'
 import {
   FILE_COMMENT_BODY_MAX_CHARS,
@@ -26,28 +26,72 @@ interface MentionQuery {
   query: string
 }
 
-/** A stored body as the composer shows it: mentions become `@Name`, remembered by name. */
-function toDraft(body: string): { text: string; mentions: Map<string, string> } {
-  const mentions = new Map<string, string>()
-  const text = parseCommentBody(body)
-    .map((segment) => {
-      if (segment.kind !== 'mention' || !segment.userId) return segment.text
-      mentions.set(segment.text, segment.userId)
-      return `@${segment.text}`
-    })
-    .join('')
+/** A person picked from the list, at the `@Name` it occupies in the composer's text. */
+interface PlacedMention {
+  start: number
+  name: string
+  userId: string
+}
+
+function mentionEnd(mention: PlacedMention): number {
+  return mention.start + mention.name.length + 1
+}
+
+/** A stored body as the composer shows it: each mention becomes `@Name` at a known position. */
+function toDraft(body: string): { text: string; mentions: PlacedMention[] } {
+  let text = ''
+  const mentions: PlacedMention[] = []
+  for (const segment of parseCommentBody(body)) {
+    if (segment.kind === 'mention') {
+      mentions.push({ start: text.length, name: segment.text, userId: segment.userId })
+      text += `@${segment.text}`
+    } else {
+      text += segment.text
+    }
+  }
   return { text, mentions }
 }
 
-/** The composer's text as a stored body: each `@Name` picked from the list becomes a mention. */
-function toBody(text: string, mentions: ReadonlyMap<string, string>): string {
-  let body = text.trim()
-  const names = [...mentions.keys()].sort((a, b) => b.length - a.length)
-  for (const name of names) {
-    const userId = mentions.get(name)
-    if (userId) body = body.split(`@${name}`).join(formatPersonMention(userId, name))
+/**
+ * Carries mentions across an edit from `before` to `after`: those wholly before or after the
+ * changed span keep their place (shifted by the change in length), and any the edit touched are
+ * dropped, so retyping part of a name turns it back into plain text instead of a stale link.
+ */
+function carryMentions(
+  mentions: readonly PlacedMention[],
+  before: string,
+  after: string
+): PlacedMention[] {
+  let prefix = 0
+  const shortest = Math.min(before.length, after.length)
+  while (prefix < shortest && before[prefix] === after[prefix]) prefix++
+  let suffix = 0
+  while (
+    suffix < shortest - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix++
   }
-  return body
+  const changedEnd = before.length - suffix
+  const delta = after.length - before.length
+  return mentions.flatMap((mention) => {
+    if (mentionEnd(mention) <= prefix) return [mention]
+    if (mention.start >= changedEnd) return [{ ...mention, start: mention.start + delta }]
+    return []
+  })
+}
+
+/** The composer's text as a stored body, with each placed `@Name` written as its mention link. */
+function toBody(text: string, mentions: readonly PlacedMention[]): string {
+  let body = text
+  for (const mention of [...mentions].sort((a, b) => b.start - a.start)) {
+    if (body.slice(mention.start, mentionEnd(mention)) !== `@${mention.name}`) continue
+    body =
+      body.slice(0, mention.start) +
+      formatPersonMention(mention.userId, mention.name) +
+      body.slice(mentionEnd(mention))
+  }
+  return body.trim()
 }
 
 function findMentionQuery(text: string, caret: number): MentionQuery | null {
@@ -69,7 +113,8 @@ interface CommentComposerProps {
 
 /**
  * Writes a comment. Typing `@` lists the workspace's members; picking one inserts `@Name`, which is
- * saved as a mention that notifies them. Mod-Enter posts and Escape cancels.
+ * saved as a mention of that exact person (two members may share a name) and notifies them.
+ * Mod-Enter posts and Escape cancels.
  */
 export function CommentComposer({
   members,
@@ -87,6 +132,16 @@ export function CommentComposer({
   const [query, setQuery] = useState<MentionQuery | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  /** Where the caret goes once a picked mention is in the text; placed before any further typing. */
+  const pendingCaretRef = useRef<number | null>(null)
+
+  useLayoutEffect(() => {
+    const caret = pendingCaretRef.current
+    if (caret === null) return
+    pendingCaretRef.current = null
+    textareaRef.current?.focus()
+    textareaRef.current?.setSelectionRange(caret, caret)
+  })
 
   const suggestions = useMemo(() => {
     if (!query) return []
@@ -107,14 +162,13 @@ export function CommentComposer({
     const caret = query.start + 1 + query.query.length
     const inserted = `@${member.name} `
     const next = text.slice(0, query.start) + inserted + text.slice(caret)
+    setMentions((current) => [
+      ...carryMentions(current, text, next),
+      { start: query.start, name: member.name, userId: member.userId },
+    ])
     setText(next)
-    setMentions((current) => new Map(current).set(member.name, member.userId))
     setQuery(null)
-    const nextCaret = query.start + inserted.length
-    requestAnimationFrame(() => {
-      textareaRef.current?.focus()
-      textareaRef.current?.setSelectionRange(nextCaret, nextCaret)
-    })
+    pendingCaretRef.current = query.start + inserted.length
   }
 
   const submit = () => {
@@ -125,7 +179,7 @@ export function CommentComposer({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return
-    if (query && suggestions.length > 0) {
+    if (suggestions.length > 0) {
       if (keyboard.onKeyDown({ event: event.nativeEvent })) {
         event.preventDefault()
         return
@@ -148,70 +202,76 @@ export function CommentComposer({
   }
 
   return (
-    <div className='relative flex flex-col gap-2'>
-      <ChipTextarea
-        ref={textareaRef}
-        rows={2}
-        value={text}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        error={tooLong}
-        aria-label={placeholder}
-        className='max-h-[200px] min-h-[56px]'
-        onChange={(event) => {
-          setText(event.target.value)
-          syncQuery(event.target.value, event.target.selectionStart)
-        }}
-        onSelect={(event) =>
-          syncQuery(event.currentTarget.value, event.currentTarget.selectionStart)
-        }
-        onBlur={() => setQuery(null)}
-        onKeyDown={handleKeyDown}
-      />
-      {query && suggestions.length > 0 && (
-        <div
-          ref={listRef}
-          role='listbox'
-          aria-label='Mention someone'
-          className={cn(
-            'absolute top-full left-0 z-[var(--z-dropdown)] mt-1',
-            SUGGESTION_SURFACE_CLASS,
-            SUGGESTION_SCROLL_CLASS
-          )}
-        >
-          {suggestions.map((member, index) => (
-            <button
-              key={member.userId}
-              type='button'
-              role='option'
-              tabIndex={-1}
-              aria-selected={index === keyboard.activeIndex}
-              data-index={index}
-              className={cn(
-                SUGGESTION_ITEM_CLASS,
-                index === keyboard.activeIndex && 'bg-[var(--surface-active)]'
-              )}
-              onMouseEnter={() => keyboard.setActiveIndex(index)}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => pick(member)}
-            >
-              <Avatar size='xs' name={member.name} src={member.image ?? undefined} />
-              <span>{member.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
+    <div className='flex flex-col gap-2'>
+      <div className='relative'>
+        <ChipTextarea
+          ref={textareaRef}
+          rows={2}
+          value={text}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          error={tooLong}
+          aria-label={placeholder}
+          className='max-h-[200px] min-h-[56px]'
+          onChange={(event) => {
+            const next = event.target.value
+            setMentions((current) => carryMentions(current, text, next))
+            setText(next)
+            syncQuery(event.target.value, event.target.selectionStart)
+          }}
+          onSelect={(event) =>
+            syncQuery(event.currentTarget.value, event.currentTarget.selectionStart)
+          }
+          onBlur={() => setQuery(null)}
+          onKeyDown={handleKeyDown}
+        />
+        {suggestions.length > 0 && (
+          <div
+            ref={listRef}
+            role='listbox'
+            aria-label='Mention someone'
+            className={cn(
+              'absolute top-full left-0 z-[var(--z-dropdown)] mt-1',
+              SUGGESTION_SURFACE_CLASS,
+              SUGGESTION_SCROLL_CLASS
+            )}
+          >
+            {suggestions.map((member, index) => (
+              <button
+                key={member.userId}
+                type='button'
+                role='option'
+                tabIndex={-1}
+                aria-selected={index === keyboard.activeIndex}
+                data-index={index}
+                className={cn(
+                  SUGGESTION_ITEM_CLASS,
+                  index === keyboard.activeIndex && 'bg-[var(--surface-active)]'
+                )}
+                onMouseEnter={() => keyboard.setActiveIndex(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => pick(member)}
+              >
+                <Avatar size='xs' name={member.name} src={member.image ?? undefined} />
+                <span>{member.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {tooLong && (
         <p className='text-[var(--text-error)] text-caption'>
           Keep comments under {FILE_COMMENT_BODY_MAX_CHARS.toLocaleString()} characters
         </p>
       )}
-      <div className='flex items-center justify-end gap-1.5'>
-        {onCancel && <Chip onClick={onCancel}>Cancel</Chip>}
-        <Chip variant='primary' disabled={!canSubmit} onClick={submit}>
-          {submitLabel}
-        </Chip>
-      </div>
+      {(onCancel || body.length > 0) && (
+        <div className='flex items-center justify-end gap-1.5'>
+          {onCancel && <Chip onClick={onCancel}>Cancel</Chip>}
+          <Chip variant='primary' disabled={!canSubmit} onClick={submit}>
+            {submitLabel}
+          </Chip>
+        </div>
+      )}
     </div>
   )
 }

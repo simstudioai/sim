@@ -42,24 +42,21 @@ export interface FileCommentNotification {
   commentText?: string
 }
 
-/** Whether `userId` may still open the file: a current member whose Files access is not withheld. */
+/**
+ * Whether `userId` may still open the file: a current member whose Files access is not withheld.
+ * The same rule as `authorizeFileDocAccess` (lib/collab-doc/access.ts), reusing the organization
+ * already resolved for this file instead of resolving it again per recipient; keep the two in step.
+ */
 async function canOpenFile(
   userId: string,
   notification: FileCommentNotification
 ): Promise<boolean> {
   const { workspaceId, workspaceOrganizationId } = notification
-  const role = await resolveEffectiveWorkspacePermission(
-    userId,
-    workspaceId,
-    workspaceOrganizationId
-  )
-  if (role === null) return false
-  return !(await isWorkspaceCapabilityWithheld(
-    userId,
-    workspaceId,
-    'files.use',
-    workspaceOrganizationId
-  ))
+  const [role, withheld] = await Promise.all([
+    resolveEffectiveWorkspacePermission(userId, workspaceId, workspaceOrganizationId),
+    isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', workspaceOrganizationId),
+  ])
+  return role !== null && !withheld
 }
 
 /**

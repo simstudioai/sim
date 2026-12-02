@@ -22,4 +22,5 @@ export const POST = defineInternalJsonRoute({
   }),
   useCase: notifyWorkspaceFileMention,
   onSuccess: internalFileAnalytics.personMentioned,
+  present: () => ({ notified: true }),
 })

@@ -62,7 +62,7 @@ function buildDecorations(
   return DecorationSet.create(doc, decorations)
 }
 
-export interface CommentHighlightsStorage {
+interface CommentHighlightsStorage {
   /** Called with the thread under a click on its highlight; the host opens it in the panel. */
   onSelectThread: ((threadId: string) => void) | null
   /** Starts a comment on the selection (Mod-Alt-M); `null` where comments are not offered. */
@@ -152,18 +152,15 @@ export function readCommentHighlightRanges(state: EditorState): Map<string, Comm
   return ranges
 }
 
-/** Replaces the marked passages and which one is active. */
+/**
+ * Sets which thread's passage shows as selected and, when `highlights` is given, replaces the marked
+ * passages; without it the passages stay as they are and only the selection changes.
+ */
 export function setCommentHighlights(
   view: EditorView,
-  highlights: readonly CommentHighlight[],
-  activeThreadId: string | null
+  activeThreadId: string | null,
+  highlights?: readonly CommentHighlight[]
 ): void {
   const meta: CommentHighlightMeta = { highlights, activeThreadId }
-  view.dispatch(view.state.tr.setMeta(commentHighlightsKey, meta).setMeta('addToHistory', false))
-}
-
-/** Changes which thread's passage is shown as selected, keeping the passages as they are. */
-export function setActiveCommentHighlight(view: EditorView, activeThreadId: string | null): void {
-  const meta: CommentHighlightMeta = { activeThreadId }
   view.dispatch(view.state.tr.setMeta(commentHighlightsKey, meta).setMeta('addToHistory', false))
 }

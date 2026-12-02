@@ -27,6 +27,7 @@ import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
+import { useFileCommentActions } from '@/app/workspace/[workspaceId]/files/components/file-comments'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import {
@@ -42,9 +43,10 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown'
 import { isCollabReady } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/readiness'
 import { useFileDocCollaboration } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/use-file-doc-collaboration'
+import { CommentHighlightSync } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/comment-highlight-sync'
+import { PersonMentionNotifications } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/person-mention-notifications'
 import { SelectionCommentButton } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/selection-comment-button'
 import { useEditorComments } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/use-editor-comments'
-import { usePersonMentionNotifier } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/use-person-mention-notifier'
 import { createMarkdownEditorExtensions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/editor-extensions'
 import { useMarkdownFind } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/find'
 import { scrollToHeading } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/heading-anchors'
@@ -1098,11 +1100,11 @@ export function LoadedRichMarkdownEditor({
     }
   }, [editor])
 
-  const notifyPersonMention = usePersonMentionNotifier()
+  const commentActions = useFileCommentActions()
   useEditorMentions(editor, workspaceId, {
     navigable: true,
     disableTagging,
-    onMentionPerson: notifyPersonMention,
+    includePeople: commentActions?.canEdit ?? false,
   })
 
   const wasStreamingRef = useRef(streamingAtMount)
@@ -1558,7 +1560,11 @@ export function LoadedRichMarkdownEditor({
           />
         )}
         {editor && startComment && (
-          <SelectionCommentButton editor={editor} onComment={startComment} />
+          <>
+            <SelectionCommentButton editor={editor} onComment={startComment} />
+            <CommentHighlightSync editor={editor} contentReady={collabReady && settled !== null} />
+            {commentActions?.canEdit && <PersonMentionNotifications editor={editor} />}
+          </>
         )}
         {editor && <TableBubbleMenu editor={editor} scrollContainerRef={containerRef} />}
         {editor && <LinkHoverCard editor={editor} />}
