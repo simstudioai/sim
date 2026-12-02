@@ -48,7 +48,7 @@ export interface SimRunSummary {
 }
 
 /** The schedule behind a schedule_disabled event. */
-export interface SimScheduleSummary {
+interface SimScheduleSummary {
   id: string
   disabledReason: ScheduleDisableReason
   failedCount: number

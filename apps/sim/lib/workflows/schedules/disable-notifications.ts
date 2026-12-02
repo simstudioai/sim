@@ -18,10 +18,24 @@ const logger = createLogger('ScheduleDisableNotifications')
 const MAX_SCHEDULE_DISABLE_RECIPIENTS = 20
 
 /**
+ * The row's values as the disabling write left them, taken from that write's
+ * `RETURNING`. A later read could see a schedule a person has since turned back
+ * on, with its failure count reset and a newer `updatedAt`.
+ */
+export interface ScheduleDisableSnapshot {
+  failedCount: number
+  disabledAt: Date
+}
+
+/**
  * Tells people after Sim turns a schedule off on its own: raises the
  * `schedule_disabled` workspace event for a workflow schedule (a scheduled job
  * has no workflow to watch), then emails the schedule's creator and the
  * workspace admins. Callers invoke it once per `active -> disabled` transition.
+ *
+ * Pass `snapshot` from the disabling write whenever it is at hand: the event and
+ * email then report the disable itself. Without one (the job paths, whose
+ * disable writes return no counts) both fall back to reading the row now.
  *
  * Best-effort by contract: this never throws, because a mail failure must not
  * fault the schedule tick that called it.
@@ -30,8 +44,9 @@ export async function notifyScheduleAutoDisabled(params: {
   scheduleId: string
   reason: ScheduleDisableReason
   requestId?: string
+  snapshot?: ScheduleDisableSnapshot
 }): Promise<void> {
-  const { scheduleId, reason, requestId } = params
+  const { scheduleId, reason, requestId, snapshot } = params
 
   try {
     const rows = await db
@@ -57,6 +72,9 @@ export async function notifyScheduleAutoDisabled(params: {
       return
     }
 
+    const failedCount = snapshot?.failedCount ?? row.failedCount
+    const disabledAt = snapshot?.disabledAt ?? row.disabledAt
+
     /** A scheduled job has no workflow; its owner, workspace and title live on the schedule. */
     const ownerUserId = row.workflowUserId ?? row.jobUserId
     const workspaceId = row.workflowWorkspaceId ?? row.jobWorkspaceId
@@ -70,8 +88,8 @@ export async function notifyScheduleAutoDisabled(params: {
             workspaceId: row.workflowWorkspaceId,
             scheduleId,
             disabledReason: reason,
-            failedCount: row.failedCount,
-            disabledAt: row.disabledAt,
+            failedCount,
+            disabledAt,
           })
         : undefined,
       resolveOwnerAndAdminRecipients(ownerUserId, workspaceId, MAX_SCHEDULE_DISABLE_RECIPIENTS),
@@ -94,7 +112,7 @@ export async function notifyScheduleAutoDisabled(params: {
           recipientName: recipient.name ?? undefined,
           resourceName,
           reason,
-          failedCount: row.failedCount,
+          failedCount,
           manageLink,
         })
 

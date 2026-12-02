@@ -81,6 +81,28 @@ describe('notifyScheduleAutoDisabled', () => {
     )
   })
 
+  it("reports the disabling write's snapshot, not a row re-enabled since", async () => {
+    const disabledAt = new Date('2026-01-01T00:00:00.000Z')
+    queueTableRows(schemaMock.workflowSchedule, [
+      {
+        ...WORKFLOW_SCHEDULE_ROW,
+        failedCount: 0,
+        disabledAt: new Date('2026-01-02T00:00:00.000Z'),
+      },
+    ])
+    queueTableRows(schemaMock.user, [CREATOR])
+
+    await notifyScheduleAutoDisabled({
+      scheduleId: 's-1',
+      reason: 'consecutive_failures',
+      snapshot: { failedCount: 100, disabledAt },
+    })
+
+    expect(mockEmitScheduleDisabledEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ failedCount: 100, disabledAt })
+    )
+  })
+
   it('raises no workspace event for a scheduled job, which has no workflow to watch', async () => {
     queueTableRows(schemaMock.workflowSchedule, [
       {

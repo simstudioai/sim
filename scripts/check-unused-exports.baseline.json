@@ -4228,7 +4228,6 @@
   "apps/sim/lib/data-drains/destinations/registry.ts#DESTINATION_REGISTRY",
   "apps/sim/lib/data-drains/dispatcher.ts#reapOrphanedRuns",
   "apps/sim/lib/data-drains/sources/registry.ts#SOURCE_REGISTRY",
-  "apps/sim/lib/data-drains/types.ts#CadenceType",
   "apps/sim/lib/data-drains/types.ts#RUN_TRIGGERS",
   "apps/sim/lib/data-drains/validation.ts#dataDrainDestinationBodySchema",
   "apps/sim/lib/data-drains/validation.ts#dataDrainDestinationTypeSchema",

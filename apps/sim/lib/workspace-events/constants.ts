@@ -44,7 +44,6 @@ export const SIM_RULE_EVENT_TYPES = [
 
 export const SIM_EVENT_TYPES = [...SIM_PLAIN_EVENT_TYPES, ...SIM_RULE_EVENT_TYPES] as const
 
-export type SimPlainEventType = (typeof SIM_PLAIN_EVENT_TYPES)[number]
 export type SimRuleEventType = (typeof SIM_RULE_EVENT_TYPES)[number]
 export type SimEventType = (typeof SIM_EVENT_TYPES)[number]
 

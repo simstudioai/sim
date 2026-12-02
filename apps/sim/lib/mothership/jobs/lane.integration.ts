@@ -763,6 +763,30 @@ describe('the scheduled job lane', () => {
     expect(legsFor(occurrenceId)).toHaveLength(0)
   })
 
+  it('turns off a job whose chat is gone as no longer valid, not as unauthorized', async () => {
+    vi.mocked(notifyScheduleAutoDisabled).mockClear()
+    const { scheduleId, occurrenceId } = await seedJob()
+    await claimDueJobOccurrences(new Date(), 10)
+    await db
+      .update(workflowSchedule)
+      .set({ sourceChatId: null })
+      .where(eq(workflowSchedule.id, scheduleId))
+
+    expect(await dispatchJobOccurrence(occurrenceId)).toBe('blocked')
+    expect(await runsOf(scheduleId)).toEqual([
+      expect.objectContaining({ outcome: 'blocked', summary: 'The job has no owner or chat.' }),
+    ])
+    expect(await schedule(scheduleId)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'invalid_schedule',
+    })
+    expect(notifyScheduleAutoDisabled).toHaveBeenCalledExactlyOnceWith({
+      scheduleId,
+      reason: 'invalid_schedule',
+    })
+    expect(legsFor(occurrenceId)).toHaveLength(0)
+  })
+
   it('completes an until_complete job once a run reports its condition met', async () => {
     const { chatId, scheduleId, occurrenceId } = await seedJob({ lifecycle: 'until_complete' })
     worker.legs.set(occurrenceId, [{ text: 'The queue is empty.', mode: 'hang' }])

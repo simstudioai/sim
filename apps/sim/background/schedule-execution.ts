@@ -42,7 +42,10 @@ import {
   loadDeployedWorkflowState,
   resolveDeployedRunVariables,
 } from '@/lib/workflows/persistence/utils'
-import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
+import {
+  notifyScheduleAutoDisabled,
+  type ScheduleDisableSnapshot,
+} from '@/lib/workflows/schedules/disable-notifications'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
   SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
@@ -74,10 +77,15 @@ type WorkflowScheduleUpdate = Partial<
 }
 type ExecutionCoreResult = Awaited<ReturnType<typeof executeWorkflowCore>>
 
-/** Result of a guarded schedule UPDATE. `status` is the row's value after the write. */
+/**
+ * Result of a guarded schedule UPDATE. `status` is the row's value after the
+ * write; `disabled` is set only when a disable-capable write turned the row off,
+ * and holds the values that write left for the notification to report.
+ */
 type ScheduleUpdateOutcome = {
   updated: boolean
   status: string | null
+  disabled: ScheduleDisableSnapshot | null
 }
 
 function incrementScheduleFailedCount(): SQL {
@@ -302,21 +310,34 @@ async function applyScheduleUpdate(
           notAlreadyDisabled
         )
       )
-      .returning({ id: workflowSchedule.id, status: workflowSchedule.status })
+      .returning({
+        id: workflowSchedule.id,
+        status: workflowSchedule.status,
+        failedCount: workflowSchedule.failedCount,
+        updatedAt: workflowSchedule.updatedAt,
+      })
 
     const row = updatedRows[0]
-    outcome = { updated: Boolean(row), status: row?.status ?? null }
+    outcome = {
+      updated: Boolean(row),
+      status: row?.status ?? null,
+      disabled:
+        options.disableReason && row?.status === 'disabled'
+          ? { failedCount: row.failedCount, disabledAt: row.updatedAt }
+          : null,
+    }
   } catch (error) {
     logger.error(context, error, { requestId, cause: describeError(error) })
     throw error
   }
 
   // Outside the try: a mail failure must never surface as a schedule-tick fault.
-  if (options.disableReason && !options.deferNotification && outcome.status === 'disabled') {
+  if (options.disableReason && !options.deferNotification && outcome.disabled) {
     await notifyScheduleAutoDisabled({
       scheduleId,
       reason: options.disableReason,
       requestId,
+      snapshot: outcome.disabled,
     })
   }
 
@@ -392,9 +413,9 @@ export async function applyScheduleCancellationUpdate(params: {
 
 /**
  * Applies {@link buildScheduleFailureUpdate} through the same guarded write the
- * trigger.dev path uses, and reports whether the row just transitioned to
- * `disabled`. Callers own the notification so an in-transaction caller can defer
- * it until after commit.
+ * trigger.dev path uses. `disabled` is the write's snapshot when the row just
+ * transitioned to `disabled`, else null. Callers own the notification (passing
+ * that snapshot) so an in-transaction caller can defer it until after commit.
  */
 export async function applyScheduleFailureUpdate(params: {
   scheduleId: string
@@ -404,7 +425,7 @@ export async function applyScheduleFailureUpdate(params: {
   requestId: string
   context: string
   executor?: DbOrTx
-}): Promise<{ updated: boolean; disabled: boolean }> {
+}): Promise<{ updated: boolean; disabled: ScheduleDisableSnapshot | null }> {
   const { scheduleId, now, nextRunAt, expectedLastQueuedAt, requestId, context, executor } = params
 
   const outcome = await applyScheduleUpdate(
@@ -420,7 +441,7 @@ export async function applyScheduleFailureUpdate(params: {
     }
   )
 
-  return { updated: outcome.updated, disabled: outcome.status === 'disabled' }
+  return { updated: outcome.updated, disabled: outcome.disabled }
 }
 
 function getScheduleClaimedAt(payload: ScheduleExecutionPayload): Date | null {
