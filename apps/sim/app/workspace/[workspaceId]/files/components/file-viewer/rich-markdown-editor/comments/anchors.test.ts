@@ -68,6 +68,17 @@ describe('comment anchors', () => {
     expect(resolveCommentAnchor(flattenDocument(rewritten), captured.anchor)).toBeNull()
   })
 
+  it('detaches when only whitespace is left between the passage context', () => {
+    const doc = docFor('The rollout plan keeps the beta group small and steady for two weeks.')
+    const passage = rangeOf(doc, 'small and steady')
+    const captured = captureCommentAnchor(doc, passage.from, passage.to)
+    if (captured.status !== 'ok') throw new Error('capture failed')
+
+    const emptied = docFor('The rollout plan keeps the beta group   for two weeks.')
+
+    expect(resolveCommentAnchor(flattenDocument(emptied), captured.anchor)).toBeNull()
+  })
+
   it('anchors a passage that runs across two paragraphs', () => {
     const doc = docFor('The first paragraph ends here.\n\nThe second one starts here.')
     const from = rangeOf(doc, 'ends here').from

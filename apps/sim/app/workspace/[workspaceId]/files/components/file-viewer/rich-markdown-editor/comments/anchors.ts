@@ -157,8 +157,9 @@ function findExactOccurrence(flat: FlattenedDocument, anchor: FileCommentAnchor)
 
 /**
  * Where the passage sits once its own text was edited: between its unchanged surrounding context,
- * provided what now lies between is still about the passage's length. `null` when the context is
- * too short to trust or no longer appears.
+ * provided what now lies between is still about the passage's length and is more than whitespace
+ * (a passage deleted outright leaves only the gap). `null` when the context is too short to trust
+ * or no longer appears.
  */
 function findEditedPassage(
   flat: FlattenedDocument,
@@ -181,6 +182,7 @@ function findEditedPassage(
     const start = found + anchor.prefix.length
     const end = flat.text.indexOf(anchor.suffix, start)
     if (end <= start || end - start > longest) continue
+    if (!flat.text.slice(start, end).trim()) continue
     const drift = Math.abs(end - start - anchor.exact.length)
     if (!best || drift < Math.abs(best.end - best.start - anchor.exact.length))
       best = { start, end }

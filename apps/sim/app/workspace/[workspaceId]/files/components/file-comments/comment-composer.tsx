@@ -126,6 +126,7 @@ interface CommentComposerProps {
  * Writes a comment. Typing `@` lists the workspace's members; picking one inserts `@Name`, which is
  * saved as a mention of that exact person (two members may share a name) and notifies them.
  * One line that grows with the text: Enter sends, Shift-Enter starts a new line, Escape cancels.
+ * Read-only while sending, since the box clears or closes once the send lands.
  */
 export function CommentComposer({
   members,
@@ -241,6 +242,7 @@ export function CommentComposer({
             placeholder={placeholder}
             aria-label={placeholder}
             aria-invalid={tooLong || undefined}
+            readOnly={isPending}
             className={cn(
               'min-w-0 flex-1 resize-none self-center bg-transparent py-0.5',
               chipFieldTextClass

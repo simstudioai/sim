@@ -128,6 +128,10 @@ type CommentUseCaseArgs<O extends FileOperation, I> = AuthorizedWorkspaceUseCase
   ActiveWorkspaceFileContext
 >
 
+/**
+ * Every comment thread on a Markdown file, oldest first, with each thread's comments and authors.
+ * Any member who can read the file may list them; workspace API keys cannot.
+ */
 export const listWorkspaceFileComments = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.listComments,
   resolveContext: ({ input }: { input: WorkspaceFileTargetInput }) =>
@@ -135,6 +139,7 @@ export const listWorkspaceFileComments = defineAuthorizedWorkspaceFileUseCase({
   execute: async ({ context }) => ({ threads: await listFileCommentThreads(scopeOf(context)) }),
 })
 
+/** A thread after a create, reply or edit, with the people that change newly mentions. */
 export interface FileCommentThreadResult {
   /** The file's workspace, as resolved from the file itself. */
   workspaceId: string
@@ -143,6 +148,10 @@ export interface FileCommentThreadResult {
   mentions: string[]
 }
 
+/**
+ * Opens a thread on a passage of a Markdown file with its first comment. Any member who can read
+ * the file may comment. Capped per file; signals the file's room and emails the people mentioned.
+ */
 export const createWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.postComment,
   resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
@@ -187,6 +196,10 @@ export const createWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUse
     }),
 })
 
+/**
+ * Adds a reply to a thread on the file. Capped per thread; signals the file's room and emails the
+ * people mentioned and the thread's earlier participants.
+ */
 export const replyToWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.postComment,
   resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
@@ -238,6 +251,10 @@ export const replyToWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
     }),
 })
 
+/**
+ * Rewrites one of the caller's own comments. Only its author may edit it; people newly mentioned
+ * by the edit are emailed.
+ */
 export const editWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.changeComment,
   resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
@@ -282,6 +299,10 @@ export const editWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
     }),
 })
 
+/**
+ * Deletes one of the caller's own comments; deleting a thread's first comment deletes the whole
+ * thread. Only the author may delete.
+ */
 export const deleteWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.changeComment,
   resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
@@ -316,11 +337,16 @@ export const deleteWorkspaceFileComment = defineAuthorizedWorkspaceFileUseCase({
   afterSuccess: ({ context }) => announce(context),
 })
 
+/** A thread to resolve (`resolved: true`) or reopen. */
 export interface ResolveFileCommentThreadInput extends WorkspaceFileTargetInput {
   threadId: string
   resolved: boolean
 }
 
+/**
+ * Resolves or reopens a thread. Its opener may always do so; anyone else needs write access to the
+ * file. Signals the file's room.
+ */
 export const resolveWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.resolveComment,
   resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
@@ -362,6 +388,11 @@ export const resolveWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
   afterSuccess: ({ context }) => announce(context),
 })
 
+/**
+ * Emails a member tagged in the body of a Markdown file, after re-checking that they can open it.
+ * Needs write access, since only editors can tag people in the document. A failed email is logged,
+ * not returned as an error.
+ */
 export const notifyWorkspaceFileMention = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.notifyMention,
   resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
