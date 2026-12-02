@@ -210,11 +210,12 @@ describe('startup marker', () => {
  * Lines are fed on stdin to an interactive shell, which runs PROMPT_COMMAND and the DEBUG trap the
  * way it does at a terminal.
  */
-describe.skipIf(!BASH_KEEPS_HOME)('bash integration', () => {
+describe.skipIf(!existsSync('/bin/bash'))('bash integration', () => {
   function runBash(
     files: Record<string, string>,
     input: string,
-    platform: NodeJS.Platform = process.platform
+    // Linux's startup reads no /etc/profile, which on some CI images moves HOME off the temp home.
+    platform: NodeJS.Platform = 'linux'
   ) {
     const home = mkdtempSync(join(tmpdir(), 'sim-shell-home-'))
     for (const [name, content] of Object.entries(files)) writeFileSync(join(home, name), content)
@@ -275,27 +276,33 @@ describe.skipIf(!BASH_KEEPS_HOME)('bash integration', () => {
     '.bashrc': 'RC_RUNS=$((RC_RUNS + 1))\n',
   }
 
-  it("runs the login files a macOS terminal's bash would, reading .bashrc once", () => {
-    const { text } = runBash(
-      loginAndRcFiles,
-      'echo "profile=$FROM_PROFILE rc=$RC_RUNS path=$PATH"\n',
-      'darwin'
-    )
+  it.skipIf(!BASH_KEEPS_HOME)(
+    "runs the login files a macOS terminal's bash would, reading .bashrc once",
+    () => {
+      const { text } = runBash(
+        loginAndRcFiles,
+        'echo "profile=$FROM_PROFILE rc=$RC_RUNS path=$PATH"\n',
+        'darwin'
+      )
 
-    expect(text).toContain('profile=1 rc=1')
-    // /etc/profile's path_helper puts the system paths on PATH, as it does in Terminal.
-    if (existsSync('/usr/libexec/path_helper')) expect(text).toMatch(/path=.*\/usr\/sbin/)
-  })
+      expect(text).toContain('profile=1 rc=1')
+      // /etc/profile's path_helper puts the system paths on PATH, as it does in Terminal.
+      if (existsSync('/usr/libexec/path_helper')) expect(text).toMatch(/path=.*\/usr\/sbin/)
+    }
+  )
 
-  it('still reads .bashrc on macOS when the user has no login files', () => {
-    const { text } = runBash(
-      { '.bashrc': 'RC_RUNS=$((RC_RUNS + 1))\n' },
-      'echo "rc=$RC_RUNS"\n',
-      'darwin'
-    )
+  it.skipIf(!BASH_KEEPS_HOME)(
+    'still reads .bashrc on macOS when the user has no login files',
+    () => {
+      const { text } = runBash(
+        { '.bashrc': 'RC_RUNS=$((RC_RUNS + 1))\n' },
+        'echo "rc=$RC_RUNS"\n',
+        'darwin'
+      )
 
-    expect(text).toContain('rc=1')
-  })
+      expect(text).toContain('rc=1')
+    }
+  )
 
   it('reads only .bashrc on Linux, whose terminals start non-login shells', () => {
     const { text } = runBash(loginAndRcFiles, 'echo "profile=$FROM_PROFILE rc=$RC_RUNS"\n', 'linux')
