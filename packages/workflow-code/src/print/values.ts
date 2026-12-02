@@ -10,7 +10,7 @@ import { parseJsonContainer } from '../json-text'
 import { type BlockKey, isSimNode, type Json, type SimNode, type Value } from '../model'
 import { getOwn } from '../records'
 import { SDK_RESOURCE_CALLS, type TemplateTag, VERBATIM_TEMPLATE_TAGS } from '../sdk'
-import { type Doc, literalText } from './doc'
+import { type Doc, multilineText } from './doc'
 import type { RefPrinter } from './refs'
 import {
   escapeTemplateText,
@@ -131,7 +131,7 @@ export class ValuePrinter {
   string(text: string): Expr {
     if (!text.includes('\n')) return { doc: quoteString(text), shape: 'string', depth: 1 }
     // TemplateLiteral, then TemplateElement.
-    return { doc: ['`', literalText(escapeTemplateText(text)), '`'], shape: 'template', depth: 2 }
+    return { doc: ['`', multilineText(escapeTemplateText(text)), '`'], shape: 'template', depth: 2 }
   }
 
   private simNode(node: SimNode, context: FieldContext): PrintedValue {
@@ -171,9 +171,9 @@ export class ValuePrinter {
     const verbatim = VERBATIM_TEMPLATE_TAGS.has(tag)
     const body: Doc[] = parts.map((part) => {
       if (part.kind === 'ref') return ['${', part.expr, '}']
-      if (!verbatim) return literalText(escapeTemplateText(part.text))
+      if (!verbatim) return multilineText(escapeTemplateText(part.text))
       return verbatimTemplateParts(part.text).map((piece) =>
-        'raw' in piece ? literalText(piece.raw) : ['${', quoteString(piece.literal), '}']
+        'raw' in piece ? multilineText(piece.raw) : ['${', quoteString(piece.literal), '}']
       )
     })
     let refDepth = 1
