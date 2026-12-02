@@ -40,7 +40,10 @@
         // Compile-time fixture compatibility assertion, included by tsconfig.
         "lib/table/fixture-contract.ts",
         // scripts/generate-docs.ts imports this through pathToFileURL.
-        "app/(landing)/integrations/data/landing-content.ts"
+        "app/(landing)/integrations/data/landing-content.ts",
+        // Sandbox-agent handle consumed only by the stacked Kubernetes sandbox provider. Remove
+        // this entry once that provider imports it.
+        "lib/execution/remote-sandbox/agent/handle.ts"
       ],
       // Required/discoverable barrels whose children have direct live imports.
       // Ignore only the barrel file finding, so it cannot keep dead children alive.
