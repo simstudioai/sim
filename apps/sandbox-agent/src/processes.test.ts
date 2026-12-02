@@ -261,7 +261,8 @@ describe('session descendant cleanup', () => {
             `sleep 600 & echo $! >> ${pidFile}`,
             `( sleep 600 & echo $! >> ${pidFile} ) &`,
             `setsid sleep 600 & echo $! >> ${pidFile}`,
-            'sleep 0.3',
+            // Exits only once the subshell has recorded its pid too, giving up after 5 s.
+            `for _ in $(seq 100); do [ "$(wc -l < ${pidFile})" -ge 3 ] && break; sleep 0.05; done`,
           ].join('\n'),
         })
       )
