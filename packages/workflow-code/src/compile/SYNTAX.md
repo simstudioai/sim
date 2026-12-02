@@ -257,9 +257,9 @@ changes how an unedited field stores it.
   an unknown key) as `raw([…])`.
 - Tools (`valueKind: 'tools'`): an array of
   - `ns.tool.method(params, options?)` (`slack.tool.sendMessage(…)`, `table.tool.queryRows(…)`):
-    an operation the agent tool picker offers (the namespaced builder, outside trigger mode, of a
-    `tools`-category block or a built-in one the catalog marks `agentTool`: Table, Knowledge,
-    File). Any other builder as a tool
+    an agent-tool operation (the namespaced builder, outside trigger mode, of a `tools`-category
+    block or a built-in one the catalog marks `agentTool` (Table, Knowledge, File), hidden legacy
+    versions included). Any other builder as a tool
     (`api.tool(…)`, `trigger.gmail.tool.poller(…)`) is `E_UNKNOWN_BUILDER`. Params are checked like
     a block's: one the tool type does not have is `E_UNKNOWN_PARAM`, one of another operation
     `W_FIELD_NOT_APPLICABLE`, a literal secret `W_LITERAL_SECRET`;

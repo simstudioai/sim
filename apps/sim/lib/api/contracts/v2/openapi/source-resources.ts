@@ -52,7 +52,7 @@ export const sourceResourcesOpenApiRoutes = [
       applicationOperation: workflowOperations.readSourceResources,
       operationId: 'getSourceResources',
       summary: 'Get source resources',
-      description: `List the workspace resources workflow source can name, each with the key source uses for it: tables with their columns, knowledge bases, saved credentials with their provider, workflows with their start-block inputs, workspace skills and custom tools, MCP servers with the tool names they list, and the names (never values) of the environment variables a run can read. A resource keeps its key when renamed; one that no source has named yet is given its key by this call. Each kind lists its oldest ${MAX_MANIFEST_RESOURCES_PER_KIND} resources, and \`truncated\` says when there were more.`,
+      description: `List the workspace resources workflow source can name. Tables (with their columns), knowledge bases, saved credentials (with their provider), workflows (with their start-block inputs), workspace skills, custom tools, and MCP servers (with the tool names they list) each come with the key source uses for them; a resource keeps its key when renamed, and one no source has named yet is given its key by this call. Workspace files are listed by path and named in source as \`file('docs/report.pdf')\`. Environment variables are listed by name only, never value, and never for a workspace API key. A section the caller's permission group withholds is listed empty. Each kind except environment variables lists its oldest ${MAX_MANIFEST_RESOURCES_PER_KIND} resources, and \`truncated\` says when there were more.`,
       tags: ['Workflows'],
       errors: RESOURCE_ERRORS,
       success: {

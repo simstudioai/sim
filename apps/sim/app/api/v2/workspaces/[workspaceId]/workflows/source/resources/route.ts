@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 /**
- * GET /api/v2/workspaces/{workspaceId}/workflows/source/resources — the tables, knowledge bases,
- * credentials, workflows and env names workflow source can name, by key.
+ * GET /api/v2/workspaces/{workspaceId}/workflows/source/resources — the resources workflow source
+ * can name: most by key, files by path, env names by name.
  *
  * `headSafe: false` because listing a resource that has no key yet allocates one
  * (`workspace_resource_key`), so a `HEAD` probe must not run it.

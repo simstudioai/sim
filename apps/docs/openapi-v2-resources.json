@@ -32073,7 +32073,7 @@
                       "type": "boolean"
                     },
                     "agentTool": {
-                      "description": "A built-in block the agent tool picker offers beside integrations, so its operations have an agent-tool form.",
+                      "description": "A built-in block the agent tool picker offers beside integrations, so its operations have an agent-tool form. Hidden legacy versions are marked too, so a tool stored from one still prints through its builder.",
                       "type": "boolean",
                       "const": true
                     },

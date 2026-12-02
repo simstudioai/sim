@@ -322,7 +322,7 @@ const catalogBlockSchema = z
       .literal(true)
       .optional()
       .describe(
-        'A built-in block the agent tool picker offers beside integrations, so its operations have an agent-tool form.'
+        'A built-in block the agent tool picker offers beside integrations, so its operations have an agent-tool form. Hidden legacy versions are marked too, so a tool stored from one still prints through its builder.'
       ),
     subBlocks: z
       .array(z.union([catalogSubBlockSchema, sharedSubBlockRefSchema, triggerSubBlocksRefSchema]))
