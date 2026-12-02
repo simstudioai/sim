@@ -139,6 +139,15 @@ jobs:
                 -schema-location default \
                 -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
+      - name: Render and validate manifests (Kubernetes sandbox provider)
+        run: |
+          helm template sim helm/sim --namespace sim \
+            --values helm/sim/ci/sandbox-kubernetes-values.yaml \
+            | /tmp/kubeconform -strict -summary \
+                -kubernetes-version 1.29.0 \
+                -schema-location default \
+                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
       - name: Render every example values file
         run: |
           set -euo pipefail

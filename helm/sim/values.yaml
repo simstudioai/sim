@@ -1202,6 +1202,156 @@ networkPolicy:
   # selector and do not need it.
   allowExternalEgress: false
 
+# Code sandboxes on this cluster: the app runs Python, Shell, imported JavaScript,
+# Pi, and chat code tools in short-lived pods it creates in a dedicated namespace,
+# instead of calling E2B or Daytona. See
+# https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party
+sandbox:
+  kubernetes:
+    # Off by default: existing installs render exactly as before. Enabling sets
+    # SANDBOX_PROVIDER=kubernetes on the app, so do not also set it in app.env.
+    enabled: false
+
+    # Namespace that holds sandbox pods. It must differ from the release namespace:
+    # its Pod Security level, quota, and NetworkPolicies apply to every pod in it.
+    namespace:
+      name: sim-sandboxes
+      # Create it with the Pod Security labels the chart sets. With create=false,
+      # create it yourself and label it pod-security.kubernetes.io/enforce=baseline.
+      create: true
+      labels: {}
+      annotations: {}
+
+    # Isolation runtime for sandbox pods. User code runs as root inside the
+    # sandbox, so it needs a VM or gVisor boundary; the app refuses a RuntimeClass
+    # whose handler is runc, crun, or empty.
+    #   isolated-sandbox  EKS Nitro Sandboxes (Kubernetes 1.36+, provided by EKS)
+    #   gvisor            GKE Sandbox, or a self-managed gVisor install (handler runsc)
+    #   kata              AKS Pod Sandboxing (RuntimeClass kata-vm-isolation, provided by AKS)
+    #   custom            any other VM or gVisor RuntimeClass; set name
+    runtimeClass:
+      preset: ""
+      # Overrides the preset's RuntimeClass name. Required for `custom`.
+      name: ""
+      # Create the RuntimeClass object. Only for self-managed runtimes: EKS, GKE,
+      # and AKS create theirs. The chart never creates a runc or crun RuntimeClass.
+      create: false
+      # Handler for a created RuntimeClass (gvisor defaults to runsc).
+      handler: ""
+      # Scheduling and overhead for a created RuntimeClass.
+      scheduling: {}
+      overhead: {}
+
+    # Run sandboxes without a RuntimeClass, or on a runc/crun one. User code then
+    # shares the node kernel with your other workloads, so a kernel or runtime
+    # escape reaches the node. Only for trusted authors or a throwaway cluster.
+    allowUnisolated: false
+
+    # Sandbox images. With tag and digest empty the app uses the images built for
+    # its release, so leave them empty unless you mirror or pin them. mothership
+    # (chat code tools) and doc (document generation) are private images with no
+    # default: set them to enable those kinds, along with imagePullSecret.
+    # global.imageRegistry rewrites these repositories as it does the app images.
+    images:
+      agent:
+        repository: simstudioai/sandbox-agent
+        tag: ""
+        digest: ""
+      function:
+        repository: simstudioai/sandbox-function
+        tag: ""
+        digest: ""
+      pi:
+        repository: simstudioai/sandbox-pi
+        tag: ""
+        digest: ""
+      mothership:
+        repository: simstudioai/copilot-sandbox-shell
+        tag: ""
+        digest: ""
+      doc:
+        repository: simstudioai/copilot-sandbox-doc
+        tag: ""
+        digest: ""
+
+    # Name of a docker-registry Secret in the sandbox namespace, attached to every
+    # sandbox pod. Create it yourself: the chart does not copy Secrets across namespaces.
+    imagePullSecret: ""
+
+    # Per-sandbox limits; requests are half. They also become the namespace
+    # LimitRange default and maximum, so no pod there can ask for more.
+    resources:
+      cpu: "1"
+      memory: 2Gi
+      ephemeralStorage: 4Gi
+
+    # Scheduling for sandbox pods and the pre-pull DaemonSet, e.g. a dedicated
+    # node pool. A RuntimeClass's own scheduling rules apply on top.
+    nodeSelector: {}
+    tolerations: []
+
+    # Namespace-wide ceiling on concurrent sandboxes. Past it, new sandboxes fail
+    # with a quota error instead of queueing. Keep pods x resources within it.
+    quota:
+      enabled: true
+      pods: 20
+      cpu: "20"
+      memory: 40Gi
+      ephemeralStorage: 80Gi
+
+    limitRange:
+      enabled: true
+
+    # Sandbox network access. These NetworkPolicies render whenever the provider is
+    # enabled, independent of networkPolicy.enabled. Ingress is always limited to
+    # the Sim app pods on the agent port (49983).
+    egress:
+      # internet: any public address on any port, as E2B sandboxes get.
+      # restricted: DNS plus allowedCidrs only.
+      profile: internet
+      # Excluded from the internet profile: RFC 1918, CGNAT, link-local (which holds
+      # the cloud metadata endpoints), and IPv6 unique-local and link-local.
+      blockedCidrs:
+        - "10.0.0.0/8"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
+        - "100.64.0.0/10"
+        - "169.254.0.0/16"
+        - "169.254.169.254/32"
+        - "fc00::/7"
+        - "fe80::/10"
+        - "fd00:ec2::254/128"
+      # Pod and Service CIDRs outside the ranges above, also excluded.
+      clusterCidrs: []
+      # Destinations the restricted profile allows (CIDRs, any port).
+      allowedCidrs: []
+      # Extra NetworkPolicy egress rules appended in either profile.
+      extraRules: []
+
+    # Egress the app NetworkPolicy (networkPolicy.enabled=true) gains so the app
+    # can reach the Kubernetes API. Narrow cidrs to your API server endpoints;
+    # empty means any address except networkPolicy.egressExceptCidrs.
+    apiServerEgress:
+      cidrs: []
+      ports:
+        - 443
+        - 6443
+
+    # Keeps the function image on every sandbox node so a sandbox does not pull it
+    # on first use. Needs images.function.tag or digest, so it holds exactly the
+    # image the app runs. Each node runs one idle pod under the sandbox RuntimeClass.
+    prePull:
+      enabled: false
+      priorityClassName: ""
+      # VM runtimes size the pod VM from these, so keep room for a guest kernel.
+      resources:
+        limits:
+          cpu: 100m
+          memory: 256Mi
+        requests:
+          cpu: 10m
+          memory: 64Mi
+
 # Additional volumes for custom configurations (advanced users)
 extraVolumes: []
 extraVolumeMounts: []

@@ -1,0 +1,537 @@
+suite: Kubernetes sandbox provider — namespace, RBAC, isolation, network, quota
+release:
+  name: t
+  namespace: sim
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.INTERNAL_API_SECRET: x
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+enabled: &enabled
+  <<: *defaults
+  sandbox.kubernetes.enabled: true
+  sandbox.kubernetes.runtimeClass.preset: gvisor
+
+tests:
+  - it: renders nothing for the provider when disabled
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: renders no pre-pull DaemonSet when disabled
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.prePull.enabled: true
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: keeps the app token unmounted and sets no sandbox env when disabled
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_PROVIDER
+            value: kubernetes
+
+  - it: creates the sandbox namespace with Pod Security baseline enforced
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: Namespace
+    asserts:
+      - equal:
+          path: metadata.name
+          value: sim-sandboxes
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/enforce"]
+          value: baseline
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/warn"]
+          value: baseline
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/audit"]
+          value: baseline
+
+  - it: leaves an existing namespace alone when namespace.create=false
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.namespace.create: false
+    asserts:
+      - containsDocument:
+          kind: Namespace
+          apiVersion: v1
+          name: sim-sandboxes
+        not: true
+
+  - it: grants the app pod lifecycle and logs in the sandbox namespace, and nothing else
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: Role
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: sim-sandboxes
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["pods"]
+              verbs: ["create", "get", "list", "watch", "delete", "patch"]
+            - apiGroups: [""]
+              resources: ["pods/log"]
+              verbs: ["get"]
+      - notContains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["pods/exec"]
+          any: true
+      - notContains:
+          path: rules
+          content:
+            resources: ["secrets"]
+          any: true
+
+  - it: binds the sandbox Role to the app ServiceAccount in the release namespace
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: RoleBinding
+    asserts:
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: t-sim
+              namespace: sim
+
+  - it: lets the app read only its own RuntimeClass cluster-wide
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups: ["node.k8s.io"]
+              resources: ["runtimeclasses"]
+              resourceNames: ["gvisor"]
+              verbs: ["get"]
+
+  - it: maps the kata preset to the AKS RuntimeClass name
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: kata
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_RUNTIME_CLASS
+            value: kata-vm-isolation
+
+  - it: maps the isolated-sandbox preset to the EKS RuntimeClass name
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: isolated-sandbox
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_RUNTIME_CLASS
+            value: isolated-sandbox
+
+  - it: does not create a RuntimeClass unless asked
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    asserts:
+      - containsDocument:
+          kind: RuntimeClass
+          apiVersion: node.k8s.io/v1
+        not: true
+
+  - it: creates a gVisor RuntimeClass with the runsc handler for self-managed clusters
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.create: true
+    documentSelector:
+      path: kind
+      value: RuntimeClass
+    asserts:
+      - equal:
+          path: metadata.name
+          value: gvisor
+      - equal:
+          path: handler
+          value: runsc
+
+  - it: refuses to create a runc RuntimeClass
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: shared-kernel
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.handler: runc
+    asserts:
+      - failedTemplate:
+          errorPattern: "shares the node kernel"
+
+  - it: refuses to create the RuntimeClass a cloud provider manages
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: isolated-sandbox
+      sandbox.kubernetes.runtimeClass.create: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "the cloud provider manages that RuntimeClass"
+
+  - it: refuses to enable without an isolation runtime or the explicit opt-in
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "need a VM or gVisor runtime"
+
+  - it: passes the unisolated opt-in through to the app without a RuntimeClass
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.allowUnisolated: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_ALLOW_UNISOLATED
+            value: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_RUNTIME_CLASS
+          any: true
+
+  - it: grants no RuntimeClass read when there is no RuntimeClass
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.allowUnisolated: true
+    asserts:
+      - containsDocument:
+          kind: ClusterRole
+          apiVersion: rbac.authorization.k8s.io/v1
+        not: true
+
+  - it: refuses the release namespace as the sandbox namespace
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.namespace.name: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: "must differ from the release namespace"
+
+  - it: refuses to bind pod-management RBAC to the default ServiceAccount
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      serviceAccount.create: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "resolves to \"default\""
+
+  - it: mounts the app token and wires the provider env when enabled
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.images.function.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      sandbox.kubernetes.imagePullSecret: sandbox-pull
+      sandbox.kubernetes.nodeSelector:
+        pool: sandboxes
+      sandbox.kubernetes.tolerations:
+        - key: pool
+          operator: Equal
+          value: sandboxes
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_PROVIDER, value: kubernetes }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_NAMESPACE, value: sim-sandboxes }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_RUNTIME_CLASS, value: gvisor }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_FUNCTION_IMAGE
+            value: ghcr.io/simstudioai/sandbox-function@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_CPU, value: "1" }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_MEMORY, value: 2Gi }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_EPHEMERAL_STORAGE, value: 4Gi }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_NODE_SELECTOR, value: '{"pool":"sandboxes"}' }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_K8S_TOLERATIONS
+            value: '[{"effect":"NoSchedule","key":"pool","operator":"Equal","value":"sandboxes"}]'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_IMAGE_PULL_SECRET, value: sandbox-pull }
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_PI_IMAGE }
+          any: true
+
+  - it: lets operator extraEnvVars override the provider env
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      extraEnvVars:
+        - name: SANDBOX_K8S_CPU
+          value: "2"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[-1]
+          value: { name: SANDBOX_K8S_CPU, value: "2" }
+
+  - it: admits ingress to sandboxes only from the Sim app on the agent port
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - equal:
+          path: spec.podSelector
+          value: {}
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: sim
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: sim
+                      app.kubernetes.io/instance: t
+                      app.kubernetes.io/component: app
+              ports:
+                - protocol: TCP
+                  port: 49983
+
+  - it: internet egress profile excludes private, cluster, and metadata ranges
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.clusterCidrs: ["198.18.0.0/15", "fd12::/64"]
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - equal:
+          path: spec.egress[1].to
+          value:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+                except:
+                  - 10.0.0.0/8
+                  - 172.16.0.0/12
+                  - 192.168.0.0/16
+                  - 100.64.0.0/10
+                  - 169.254.0.0/16
+                  - 169.254.169.254/32
+                  - 198.18.0.0/15
+            - ipBlock:
+                cidr: ::/0
+                except:
+                  - fc00::/7
+                  - fe80::/10
+                  - fd00:ec2::254/128
+                  - fd12::/64
+      - notExists:
+          path: spec.egress[1].ports
+
+  - it: restricted egress profile allows only DNS and the allowlist
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.profile: restricted
+      sandbox.kubernetes.egress.allowedCidrs: ["203.0.113.10/32"]
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+      - equal:
+          path: spec.egress[0].ports
+          value:
+            - protocol: UDP
+              port: 53
+            - protocol: TCP
+              port: 53
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 203.0.113.10/32
+
+  - it: restricted egress profile with no allowlist leaves DNS only
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.profile: restricted
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+
+  - it: caps concurrent sandboxes and their resources with a quota
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: ResourceQuota
+    asserts:
+      - equal:
+          path: spec.hard
+          value:
+            pods: "20"
+            limits.cpu: "20"
+            limits.memory: 40Gi
+            limits.ephemeral-storage: 80Gi
+
+  - it: caps any container at the configured sandbox size
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.resources.cpu: "2"
+    documentSelector:
+      path: kind
+      value: LimitRange
+    asserts:
+      - equal:
+          path: spec.limits[0].max
+          value:
+            cpu: "2"
+            memory: 2Gi
+            ephemeral-storage: 4Gi
+
+  - it: lets the app reach the sandbox agent port and the API server under networkPolicy
+    template: networkpolicy.yaml
+    set:
+      <<: *enabled
+      networkPolicy.enabled: true
+      sandbox.kubernetes.apiServerEgress.cidrs: ["10.100.0.1/32"]
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: sim-sandboxes
+            ports:
+              - protocol: TCP
+                port: 49983
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 10.100.0.1/32
+            ports:
+              - protocol: TCP
+                port: 443
+              - protocol: TCP
+                port: 6443
+
+  - it: refuses pre-pull without a pinned function image
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "needs sandbox.kubernetes.images.function.tag or .digest"
+
+  - it: pre-pulls the pinned function image on sandbox nodes under the sandbox runtime
+    template: daemonset-sandbox-prepull.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.prePull.enabled: true
+      sandbox.kubernetes.images.function.tag: abc123
+      sandbox.kubernetes.nodeSelector:
+        pool: sandboxes
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: metadata.namespace
+          value: sim
+      - equal:
+          path: spec.template.spec.runtimeClassName
+          value: gvisor
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { pool: sandboxes }
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/simstudioai/sandbox-function:abc123
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false

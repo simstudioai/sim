@@ -865,3 +865,141 @@ values, then extraEnvVars. Shared with the migrations init container so both res
 {{ toYaml . }}
 {{- end }}
 {{- end }}
+
+{{/*
+Kubernetes sandbox provider: the namespace that holds sandbox pods.
+*/}}
+{{- define "sim.sandbox.namespace" -}}
+{{- .Values.sandbox.kubernetes.namespace.name -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the RuntimeClass sandbox pods run under. An explicit
+runtimeClass.name wins over the preset's name; empty when neither is set (only
+valid with allowUnisolated).
+*/}}
+{{- define "sim.sandbox.runtimeClassName" -}}
+{{- $rc := .Values.sandbox.kubernetes.runtimeClass -}}
+{{- $presetNames := dict "isolated-sandbox" "isolated-sandbox" "gvisor" "gvisor" "kata" "kata-vm-isolation" -}}
+{{- default (get $presetNames (toString $rc.preset)) $rc.name -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the handler of a chart-created RuntimeClass.
+*/}}
+{{- define "sim.sandbox.runtimeClassHandler" -}}
+{{- $rc := .Values.sandbox.kubernetes.runtimeClass -}}
+{{- $presetHandlers := dict "gvisor" "runsc" -}}
+{{- default (get $presetHandlers (toString $rc.preset)) $rc.handler -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: one sandbox image reference, or empty when neither
+tag nor digest is set (the app then uses the image built for its release).
+Usage: {{ include "sim.sandbox.image" (dict "root" . "kind" "function") }}
+*/}}
+{{- define "sim.sandbox.image" -}}
+{{- $image := index .root.Values.sandbox.kubernetes.images .kind -}}
+{{- if or $image.tag $image.digest -}}
+{{- include "sim.image" (dict "imageRoot" $image "global" .root.Values.global "chartAppVersion" "") -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider labels.
+*/}}
+{{- define "sim.sandbox.labels" -}}
+{{ include "sim.labels" . }}
+app.kubernetes.io/component: sandbox
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: fail at render time on a configuration the app would
+refuse or that would weaken isolation.
+*/}}
+{{- define "sim.sandbox.validate" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+{{- if $sbx.enabled -}}
+{{- $ns := include "sim.sandbox.namespace" . -}}
+{{- if not $ns -}}
+{{- fail "sandbox.kubernetes.namespace.name is required when sandbox.kubernetes.enabled=true" -}}
+{{- end -}}
+{{- if eq $ns .Release.Namespace -}}
+{{- fail (printf "sandbox.kubernetes.namespace.name must differ from the release namespace %q: the sandbox namespace's Pod Security level, quota, and NetworkPolicies apply to every pod in it" .Release.Namespace) -}}
+{{- end -}}
+{{- $preset := toString $sbx.runtimeClass.preset -}}
+{{- if and $preset (not (has $preset (list "isolated-sandbox" "gvisor" "kata" "custom"))) -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.preset %q is not one of isolated-sandbox, gvisor, kata, custom" $preset) -}}
+{{- end -}}
+{{- if and (eq $preset "custom") (not $sbx.runtimeClass.name) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.name is required when runtimeClass.preset=custom" -}}
+{{- end -}}
+{{- if and (not (include "sim.sandbox.runtimeClassName" .)) (not $sbx.allowUnisolated) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset (or runtimeClass.name) is required: sandboxes run untrusted code as root and need a VM or gVisor runtime. Set allowUnisolated=true only to accept running it on the shared node kernel. See https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party" -}}
+{{- end -}}
+{{- if $sbx.runtimeClass.create -}}
+{{- if has $preset (list "isolated-sandbox" "kata") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.create must be false for preset %q: the cloud provider manages that RuntimeClass" $preset) -}}
+{{- end -}}
+{{- $handler := include "sim.sandbox.runtimeClassHandler" . -}}
+{{- if not $handler -}}
+{{- fail "sandbox.kubernetes.runtimeClass.handler is required when runtimeClass.create=true" -}}
+{{- end -}}
+{{- if has $handler (list "runc" "crun") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart does not create a runc or crun RuntimeClass" $handler) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has (toString $sbx.egress.profile) (list "internet" "restricted")) -}}
+{{- fail (printf "sandbox.kubernetes.egress.profile %q is not one of internet, restricted" (toString $sbx.egress.profile)) -}}
+{{- end -}}
+{{- if eq (include "sim.serviceAccountName" .) "default" -}}
+{{- fail "sandbox.kubernetes.enabled=true binds pod-management RBAC to the app ServiceAccount, which resolves to \"default\". Set serviceAccount.create=true or serviceAccount.name to a dedicated ServiceAccount" -}}
+{{- end -}}
+{{- if and $sbx.prePull.enabled (not (include "sim.sandbox.image" (dict "root" . "kind" "function"))) -}}
+{{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest, so the DaemonSet holds the exact image the app runs" -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: env entries for the app container.
+*/}}
+{{- define "sim.sandbox.appEnv" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+- name: SANDBOX_PROVIDER
+  value: kubernetes
+- name: SANDBOX_K8S_NAMESPACE
+  value: {{ include "sim.sandbox.namespace" . | quote }}
+{{- with include "sim.sandbox.runtimeClassName" . }}
+- name: SANDBOX_K8S_RUNTIME_CLASS
+  value: {{ . | quote }}
+{{- end }}
+{{- if $sbx.allowUnisolated }}
+- name: SANDBOX_K8S_ALLOW_UNISOLATED
+  value: "true"
+{{- end }}
+{{- range $kind := list "agent" "function" "pi" "mothership" "doc" }}
+{{- with include "sim.sandbox.image" (dict "root" $ "kind" $kind) }}
+- name: SANDBOX_K8S_{{ upper $kind }}_IMAGE
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+- name: SANDBOX_K8S_CPU
+  value: {{ $sbx.resources.cpu | toString | quote }}
+- name: SANDBOX_K8S_MEMORY
+  value: {{ $sbx.resources.memory | toString | quote }}
+- name: SANDBOX_K8S_EPHEMERAL_STORAGE
+  value: {{ $sbx.resources.ephemeralStorage | toString | quote }}
+{{- with $sbx.nodeSelector }}
+- name: SANDBOX_K8S_NODE_SELECTOR
+  value: {{ toJson . | quote }}
+{{- end }}
+{{- with $sbx.tolerations }}
+- name: SANDBOX_K8S_TOLERATIONS
+  value: {{ toJson . | quote }}
+{{- end }}
+{{- with $sbx.imagePullSecret }}
+- name: SANDBOX_K8S_IMAGE_PULL_SECRET
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
