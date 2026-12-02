@@ -91,8 +91,11 @@ const CONTENT_TAG_LENGTH = 16
 /**
  * Every sandbox image and the repo paths (files or directories, as git pathspecs)
  * its build reads. Function and Pi COPY nothing, so their Dockerfile is the whole
- * input. The agent image compiles `apps/sandbox-agent` with the workspace packages
- * it imports; keep its list in step with `docker/sandbox-agent.Dockerfile`.
+ * input. The agent image is built from what `turbo prune @sim/sandbox-agent --docker`
+ * emits: the root manifest and lockfile, `bunfig.toml` and `patches/` (both read by
+ * its `bun install`; zod, which the agent bundles, is patched), `turbo.json`, and
+ * the workspaces in the agent's dependency closure. Keep the list in step with
+ * that prune and with `docker/sandbox-agent.Dockerfile`.
  */
 const SANDBOX_IMAGES = [
   { kind: 'function', inputs: ['docker/sandbox-function.Dockerfile'] },
@@ -104,6 +107,9 @@ const SANDBOX_IMAGES = [
       '.dockerignore',
       'package.json',
       'bun.lock',
+      'bunfig.toml',
+      'patches',
+      'turbo.json',
       'apps/sandbox-agent',
       'packages/sandbox-agent-protocol',
       'packages/logger',
