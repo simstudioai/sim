@@ -19,7 +19,7 @@ faq:
   - q: "Do I need to write code to extract invoices from Gmail into Google Sheets?"
     a: "No. In Sim the email trigger, the extraction Agent, the human review step, and the Google Sheets write are configured visually in the workflow builder, or you can describe the workflow to Sim in Chat. A short Function block is useful for checking that line items add up to the invoice total, but it is optional."
   - q: "How do I stop the same invoice from being added to the spreadsheet twice?"
-    a: "Build a stable invoice key from the vendor and invoice number, store processed keys in a Sim table with that column marked unique, and look the key up before writing. Skip or flag the invoice when the key already exists. Do not rely on the email message ID alone, because vendors often resend the same invoice in a new email."
+    a: "Build a stable invoice key from the vendor and invoice number, store it in a Sim table with that column marked unique, and look it up before writing. Reserve the key as pending just before the spreadsheet write, mark it written after the write succeeds, and skip or flag any invoice whose key is already there. Do not rely on the email message ID alone, because vendors often resend the same invoice in a new email."
   - q: "Can a person review an invoice before it is written to the spreadsheet?"
     a: "Yes. Sim's Human block pauses the run and shows the extracted fields in an approval portal. The reviewer can correct values and approve or reject through a resume form, and a Condition block after the Human block decides whether the rows are written."
   - q: "Does this work with Outlook and Excel instead of Gmail and Google Sheets?"
@@ -52,12 +52,13 @@ The finished workflow runs once per incoming invoice email and follows this orde
 1. **Gmail Email Trigger** (or Outlook Email Trigger) fires on new mail that matches your filter.
 2. **Loop** runs once for each attachment, so an email with two invoices produces two sets of rows.
 3. **Agent** reads the attachment and returns the invoice header and line items as structured fields.
-4. **Function** normalizes the values and checks that the line items add up to the invoice total.
-5. **Table** looks up the invoice key to catch duplicates.
+4. **Function** checks that the amounts are present and add up to the invoice total, and builds an invoice key.
+5. **Table** looks up the invoice key to catch invoices already written or still in progress.
 6. **Condition** sends clean invoices straight on and sends exceptions to review.
 7. **Human** pauses for a reviewer when the invoice fails a check or crosses a value threshold.
-8. **Google Sheets** (or Microsoft Excel) appends the line item rows.
-9. **Table** records the invoice key so the next copy is caught.
+8. **Table** reserves the invoice key with status `pending`.
+9. **Google Sheets** (or Microsoft Excel) appends the line item rows.
+10. **Table** marks the invoice key `written`.
 
 Each step is a block you can open, test, and change. The rest of this guide builds them in order.
 
@@ -176,35 +177,53 @@ const inv = {
 };
 
 const problems = [];
-const cents = (n) => Math.round(Number(n) * 100);
+const isAmount = (n) => typeof n === 'number' && Number.isFinite(n);
+const cents = (n) => Math.round(n * 100);
+const items = Array.isArray(inv.lineItems) ? inv.lineItems : [];
 
 if (!inv.invoiceNumber) problems.push('missing invoice number');
 if (!inv.currency) problems.push('missing currency');
-if (!Array.isArray(inv.lineItems) || inv.lineItems.length === 0) problems.push('no line items');
-
-const lineSum = (inv.lineItems || []).reduce((sum, item) => sum + cents(item.amount), 0);
-if (inv.subtotal != null && Math.abs(lineSum - cents(inv.subtotal)) > 1) {
-  problems.push('line items do not add up to the subtotal');
-}
-if (inv.subtotal != null && inv.tax != null && inv.total != null &&
-    Math.abs(cents(inv.subtotal) + cents(inv.tax) - cents(inv.total)) > 1) {
-  problems.push('subtotal plus tax does not equal total');
+if (!isAmount(inv.total)) problems.push('missing or non-numeric total');
+if (inv.subtotal != null && !isAmount(inv.subtotal)) problems.push('non-numeric subtotal');
+if (inv.tax != null && !isAmount(inv.tax)) problems.push('non-numeric tax');
+if (items.length === 0) problems.push('no line items');
+if (items.some((item) => !isAmount(item?.amount))) {
+  problems.push('a line item has a missing or non-numeric amount');
 }
 
-if (!inv.invoiceNumber) {
-  return { invoiceKey: null, problems, needsReview: true };
+const amountsReadable = problems.every((p) => p === 'missing invoice number' || p === 'missing currency');
+if (amountsReadable) {
+  const lineSum = items.reduce((sum, item) => sum + cents(item.amount), 0);
+  const tax = inv.tax == null ? 0 : cents(inv.tax);
+  if (inv.subtotal != null) {
+    if (Math.abs(lineSum - cents(inv.subtotal)) > 1) problems.push('line items do not add up to the subtotal');
+    if (Math.abs(cents(inv.subtotal) + tax - cents(inv.total)) > 1) problems.push('subtotal plus tax does not equal total');
+  } else if (Math.abs(lineSum + tax - cents(inv.total)) > 1) {
+    problems.push('line items plus tax do not equal total');
+  }
 }
 
-const invoiceKey = `${String(inv.vendorName).trim().toLowerCase()}|${String(inv.invoiceNumber).trim().toLowerCase()}`;
+const vendor = String(inv.vendorName ?? '').trim().toLowerCase();
+const invoiceKey = inv.invoiceNumber
+  ? vendor + '|' + String(inv.invoiceNumber).trim().toLowerCase()
+  : vendor + '|no-number|' + <gmail.email.id> + '|' + <loop.currentItem.name>;
 
 return {
   invoiceKey,
   problems,
-  needsReview: problems.length > 0 || inv.confidence < 0.9 || inv.total > 5000 || inv.documentType !== 'invoice',
+  needsReview:
+    problems.length > 0 ||
+    !(inv.confidence >= 0.9) ||
+    inv.total > 5000 ||
+    inv.documentType !== 'invoice',
 };
 ```
 
-Set the confidence cutoff and the value threshold (`5000` here) to match your own approval policy. The threshold compares raw amounts and ignores currency, so set one per currency if you receive invoices in several. An invoice without an invoice number gets no key and always goes to review, because `vendor|null` would match every other invoice from that vendor with a missing number. Working in whole cents avoids floating-point rounding errors, and the one-cent tolerance absorbs rounding on the invoice itself.
+The checks never skip silently. A missing or non-numeric total or line amount is itself a problem, and the totals are compared only after every amount is a real number. When the invoice has no subtotal, the line items plus tax must equal the total instead. Any problem sends the invoice to review.
+
+Set the confidence cutoff and the value threshold (`5000` here) to match your own approval policy. The threshold compares raw amounts and ignores currency, so set one per currency if you receive invoices in several. Working in whole cents avoids floating-point rounding errors, and the one-cent tolerance absorbs rounding on the invoice itself.
+
+An invoice without an invoice number always goes to review, and its key is built from the email ID and attachment name instead, because `vendor|null` would match every other numberless invoice from that vendor. That key cannot catch a resend of the same numberless invoice in a new email, so the reviewer is the duplicate check for those. With Outlook, use `<outlook.email.id>`.
 
 A Function block's return value is read through `result`, so later blocks use `<validate.result.needsReview>`, `<validate.result.problems>`, and `<validate.result.invoiceKey>`. The invoice key (vendor plus invoice number) is what the duplicate check in the next step uses.
 
@@ -212,18 +231,31 @@ A Function block's return value is read through `result`, so later blocks use `<
 
 Vendors resend invoices, people forward them, and reminders arrive with the original attached. The email message ID changes every time, so it cannot tell you whether the invoice is new. The invoice key can.
 
-1. Create a Sim table named `processed_invoices` with an `invoice_key` text column marked **Unique**, plus columns such as `vendor`, `invoice_number`, `total`, `currency`, and `email_id`.
-2. Before writing, add a Table block named `Check Duplicate` with **Query Rows**, filtered on `invoice_key` equal to `<validate.result.invoiceKey>`.
-3. Add a Condition `<checkduplicate.rowCount> > 0`: if it is true, send the run to a duplicate branch that notifies the team or simply stops. Otherwise continue.
-4. After the spreadsheet write succeeds, add a Table block with **Insert Row** to record the key. Skip this step when the key is null; those invoices went through review and have no number to record.
+Track each key through two states, `pending` and `written`, so a failed spreadsheet write never blocks a retry without anyone noticing:
 
-Because the column is unique, a later **Upsert Row** on `invoice_key` also works as a write; it reports whether it inserted or updated, which a Condition can read. See [using tables in workflows](https://docs.sim.ai/tables/using-in-workflows) for each operation.
+1. Create a Sim table named `processed_invoices` with an `invoice_key` text column marked **Unique**, a `status` text column, and columns such as `vendor`, `invoice_number`, `total`, `currency`, and `email_id`.
+2. Right after `Validate`, add a Table block named `Check Duplicate` with **Query Rows**, filtered on `invoice_key` equal to `<validate.result.invoiceKey>`.
+3. Add a Function block named `Duplicate State` that reads the result:
 
-Two runs that start at the same moment for the same invoice can both pass the lookup. If that matters for your volume, insert the key before writing to the sheet instead of after: an insert that repeats a value in a unique column fails, so the second run fails at the insert before it writes any rows, which also fires your Run Error alert from Step 8.
+```javascript
+const rows = <checkduplicate.rows>;
+return rows.length === 0 ? 'new' : rows[0].data.status;
+```
+
+4. Add a Condition on `<duplicatestate.result>`:
+   - `=== 'written'`: the invoice is already in the sheet. Stop, or notify the team that a duplicate arrived.
+   - `=== 'pending'`: an earlier run reserved the key but never confirmed the write. It may have failed, or it may still be running. Notify the finance channel with the key instead of writing again.
+   - **else** (`new`): continue to the review check in Step 6.
+5. Just before the spreadsheet write, after review, add a Table block named `Reserve Key` with **Insert Row**, setting `invoice_key` to `<validate.result.invoiceKey>` and `status` to `pending`. Because the column is unique, an insert that repeats a key fails. If two runs for the same invoice start at the same moment, the second fails here before it writes any rows, which also fires your Run Error alert from Step 8.
+6. After the Google Sheets or Excel write succeeds, add a Table block with **Update Rows by Filter**, filtered on `invoice_key` equal to the same key, that sets `status` to `written`.
+
+If the spreadsheet write fails, the run stops with the key still `pending`, and the failed run appears in Logs. To retry, check the sheet: if the rows are not there, delete the `pending` row from the table (you can edit table rows directly) and forward the invoice again. If they are there, change the status to `written`. A pending key is never treated as retryable automatically, because a write that timed out may still have landed, and appending it again would duplicate the rows.
+
+Reserve the key after review, not before it. A rejected invoice then leaves no row behind, and the vendor's corrected copy goes through as new. See [using tables in workflows](https://docs.sim.ai/tables/using-in-workflows) for each operation.
 
 ## Step 6: How do you add a human review step for risky invoices?
 
-Add a Condition that checks `<validate.result.needsReview> === true`. The **else** branch goes straight to the spreadsheet write. The **if** branch goes to a Human block.
+Add a Condition that checks `<validate.result.needsReview> === true`. The **else** branch goes straight to `Reserve Key` and the spreadsheet write. The **if** branch goes to a Human block.
 
 Name the Human block `Approval` and configure it like this:
 
@@ -233,7 +265,7 @@ Name the Human block `Approval` and configure it like this:
 
 The run pauses until someone submits the form. There is no automatic timeout, so pick a channel the reviewer actually watches.
 
-Submitting the form does not approve anything by itself. Add a Condition after the Human block that checks `<approval.approved> === true`. Only that branch writes to the spreadsheet; the other branch can notify the sender or the finance channel. When the reviewer corrected the line items, write those instead of the original extraction: in `Rows`, use `<approval.correctedLineItems>` when it is set, otherwise `<extract.lineItems>`. The [Human block reference](https://docs.sim.ai/workflows/blocks/human-in-the-loop) has the full configuration, and [What Is Human-in-the-Loop in AI Agents?](https://www.sim.ai/library/what-is-human-in-the-loop-in-ai-agents) explains when review is worth the delay.
+Submitting the form does not approve anything by itself. Add a Condition after the Human block that checks `<approval.approved> === true`. Connect its passing branch to `Reserve Key` as well; the other branch can notify the sender or the finance channel. `Reserve Key` then has two incoming connections, and it runs once for whichever one is on the active path: a block waits only for feeders on an active path, and an unselected branch does not hold it up. When the reviewer corrected the line items, the `Rows` function in Step 7 writes those instead of the original extraction. The [Human block reference](https://docs.sim.ai/workflows/blocks/human-in-the-loop) has the full configuration, and [What Is Human-in-the-Loop in AI Agents?](https://www.sim.ai/library/what-is-human-in-the-loop-in-ai-agents) explains when review is worth the delay.
 
 ## Step 7: How do you write the line items to Google Sheets, Excel, or a table?
 
@@ -242,31 +274,42 @@ Decide the row shape first. One row per line item is easiest to filter, sum, and
 | invoice_key | vendor | invoice_number | invoice_date | currency | description | quantity | unit_price | amount | email_subject |
 |---|---|---|---|---|---|---|---|---|---|
 
-Add a Function block named `Rows` that turns the line items into rows in that column order:
+Add a Function block named `Rows`, after `Reserve Key`, that turns the line items into rows in that column order:
 
 ```javascript
-const items = <extract.lineItems>;
+const corrected = <approval.correctedLineItems>;
+const items = Array.isArray(corrected) && corrected.length > 0 ? corrected : <extract.lineItems>;
+
+const text = (value) => {
+  const s = value == null ? '' : String(value);
+  return /^[=+\-@]/.test(s) ? ' ' + s : s;
+};
+
 return items.map((item) => [
-  <validate.result.invoiceKey>,
-  <extract.vendorName>,
-  <extract.invoiceNumber>,
+  text(<validate.result.invoiceKey>),
+  text(<extract.vendorName>),
+  text(<extract.invoiceNumber>),
   <extract.invoiceDate>,
   <extract.currency>,
-  item.description,
+  text(item.description),
   item.quantity,
   item.unitPrice,
   item.amount,
-  <gmail.email.subject>,
+  text(<gmail.email.subject>),
 ]);
 ```
 
 With Outlook, use `<outlook.email.subject>`.
 
+When the invoice skipped review, the Human block did not run, and a reference to a block that did not run resolves to `null` in Function code. `corrected` is then `null` and the original extraction is used. When a reviewer submitted corrected line items, those are used instead.
+
+The `text` helper protects against formula injection. Email subjects, vendor names, and line descriptions come from outside your company, and a value such as `=HYPERLINK(...)` would otherwise be stored as a formula. It adds a leading space to any text that starts with `=`, `+`, `-`, or `@`, and leaves numbers alone.
+
 Then pick the destination.
 
-**Google Sheets.** Add the Google Sheets block, choose **Append Data**, select the spreadsheet and sheet, and set the values to `<rows.result>`. Create the header row in the sheet yourself and send plain rows. If you send an array of objects instead, Sim writes a header row built from the object keys before the data on every append, which repeats headers in a running log. See the [Google Sheets reference](https://docs.sim.ai/integrations/google_sheets).
+**Google Sheets.** Add the Google Sheets block, choose **Append Data**, select the spreadsheet and sheet, and set the values to `<rows.result>`. Set **Value Input Option** to **Raw (Don't parse formulas)**. If you leave it empty, Sim sends `USER_ENTERED`, and Google Sheets parses any text that looks like a formula, including text from an invoice or email subject. Create the header row in the sheet yourself and send plain rows. If you send an array of objects instead, Sim writes a header row built from the object keys before the data on every append, which repeats headers in a running log. See the [Google Sheets reference](https://docs.sim.ai/integrations/google_sheets).
 
-**Microsoft Excel.** Format the target range as an Excel table, then use the Microsoft Excel block's **Add Table Rows** operation with the same rows. The [Microsoft Excel reference](https://docs.sim.ai/integrations/microsoft_excel) lists the inputs.
+**Microsoft Excel.** Format the target range as an Excel table, then use the Microsoft Excel block's **Add Table Rows** operation with the same rows. The Excel block has no raw option, and Excel [interprets a value that starts with `+`, `-`, or `=` as a formula](https://learn.microsoft.com/en-us/javascript/api/excel/excel.range), so keep the `text` helper in `Rows` for Excel. The [Microsoft Excel reference](https://docs.sim.ai/integrations/microsoft_excel) lists the inputs.
 
 **Sim Tables.** If the spreadsheet is only a place to collect data, a Sim table may be the better destination. Columns have types, including **Currency**, **Number**, and **Date**, and **Batch Insert Rows** adds up to 1,000 rows in one step. Agents and other workflows can query the table later, and you can still push a summary to Google Sheets for the finance team.
 
