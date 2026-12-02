@@ -626,6 +626,12 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
                   required: true,
                   hint: 'RuntimeClass name, such as gvisor, kata, or isolated-sandbox',
                 },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS',
+                  input: 'text',
+                  hint: 'only for a custom isolating runtime Sim does not recognise: its handler names, comma-separated',
+                },
               ],
             },
             {
@@ -691,6 +697,7 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
                   type: 'field',
                   key: 'SANDBOX_K8S_TOLERATIONS',
                   input: 'text',
+                  validate: true,
                   hint: 'JSON array of tolerations',
                 },
                 {

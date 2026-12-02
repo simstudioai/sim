@@ -23,6 +23,7 @@ type KubernetesSandboxEnv = Pick<
   | 'SANDBOX_K8S_NODE_SELECTOR'
   | 'SANDBOX_K8S_TOLERATIONS'
   | 'SANDBOX_K8S_IMAGE_PULL_SECRET'
+  | 'SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS'
 >
 
 interface KubernetesSandboxResources {
@@ -37,6 +38,11 @@ export interface KubernetesSandboxSettings {
   /** Unset only when {@link allowUnisolated} is true. */
   runtimeClassName?: string
   allowUnisolated: boolean
+  /**
+   * RuntimeClass handlers the operator vouches for as isolating, beyond the ones Sim recognises
+   * (a custom microVM runtime, say).
+   */
+  trustedRuntimeHandlers: string[]
   images: {
     agent: string
     function: string
@@ -100,14 +106,16 @@ function quantityValue(quantity: string): number | null {
 }
 
 /**
- * Half of a resource quantity, for the request that pairs with a limit. Whole base units stay
- * whole (`2Gi` → `1073741824`); a fraction is expressed in milli-units (`1` → `500m`).
+ * Half of a resource limit, for the request that pairs with it: CPU in whole milli-cores, bytes
+ * rounded up to a whole byte, so the request is always a valid quantity and never rounds to zero.
  */
-export function halfQuantity(quantity: string): string {
+export function halfQuantity(quantity: string, unit: 'cpu' | 'bytes'): string {
   const value = quantityValue(quantity)
   if (value === null) throw new Error(`Invalid Kubernetes quantity: ${quantity}`)
-  const half = value / 2
-  return Number.isInteger(half) ? String(half) : `${Math.ceil(half * 1000)}m`
+  // Rounded to whole units before halving, so binary-fraction noise (0.3 * 1000) cannot add one.
+  return unit === 'cpu'
+    ? `${Math.ceil(Math.round(value * 1000) / 2)}m`
+    : String(Math.ceil(Math.round(value) / 2))
 }
 
 function readQuantity(name: string, value: string | undefined, fallback: string): string {
@@ -171,10 +179,15 @@ export function readKubernetesSandboxSettings(
     tolerationsSchema
   )
   const imagePullSecret = optional(values.SANDBOX_K8S_IMAGE_PULL_SECRET)
+  const trustedRuntimeHandlers = (values.SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS ?? '')
+    .split(',')
+    .map((handler) => handler.trim())
+    .filter(Boolean)
   return {
     namespace: optional(values.SANDBOX_K8S_NAMESPACE) ?? DEFAULT_NAMESPACE,
     ...(runtimeClassName ? { runtimeClassName } : {}),
     allowUnisolated,
+    trustedRuntimeHandlers,
     images: {
       agent: optional(values.SANDBOX_K8S_AGENT_IMAGE) ?? publishedImages.agent,
       function: optional(values.SANDBOX_K8S_FUNCTION_IMAGE) ?? publishedImages.function,

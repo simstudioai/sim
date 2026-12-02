@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { isRecordLike } from '@sim/utils/object'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -40,6 +41,10 @@ type EnvValueValidation =
   | {
       kind: 'json-object'
       requiredStringFields?: readonly string[]
+      message: string
+    }
+  | {
+      kind: 'json-object-array'
       message: string
     }
   | {
@@ -383,6 +388,14 @@ function isValidEnvCapabilityFieldValue(
           typeof (parsed as Record<string, unknown>)[field] === 'string' &&
           ((parsed as Record<string, unknown>)[field] as string).length > 0
       )
+    } catch {
+      return false
+    }
+  }
+  if (validation.kind === 'json-object-array') {
+    try {
+      const parsed: unknown = JSON.parse(serialized)
+      return Array.isArray(parsed) && parsed.every((entry) => isRecordLike(entry))
     } catch {
       return false
     }
@@ -1152,8 +1165,14 @@ export const SANDBOX_CAPABILITY = defineCapability({
             message: 'must be a JSON object of node label keys to values',
           },
         }),
-        envField('SANDBOX_K8S_TOLERATIONS'),
+        envField('SANDBOX_K8S_TOLERATIONS', {
+          validation: {
+            kind: 'json-object-array',
+            message: 'must be a JSON array of toleration objects',
+          },
+        }),
         envField('SANDBOX_K8S_IMAGE_PULL_SECRET'),
+        envField('SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS'),
       ],
     },
   ],

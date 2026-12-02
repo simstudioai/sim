@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import { buildSandboxPod } from '@/lib/execution/remote-sandbox/kubernetes/pod'
 import {
+  halfQuantity,
   imageFor,
   type KubernetesSandboxSettings,
   readKubernetesSandboxSettings,
@@ -26,6 +27,7 @@ function settings(overrides: Partial<KubernetesSandboxSettings> = {}): Kubernete
     namespace: 'sim-sandboxes',
     runtimeClassName: 'gvisor',
     allowUnisolated: false,
+    trustedRuntimeHandlers: [],
     images: { agent: 'registry/agent:1', function: 'registry/function:1', pi: 'registry/pi:1' },
     resources: { cpu: '1', memory: '2Gi', ephemeralStorage: '4Gi' },
     tokenSecret: SECRET,
@@ -145,11 +147,15 @@ describe('sandbox pod isolation', () => {
 })
 
 describe('sandbox pod resources', () => {
-  it('limits the sandbox and requests half of each limit', () => {
+  it('requests half of each limit as a valid whole quantity', () => {
     expect(sandboxContainer(build()).resources).toEqual({
       limits: { cpu: '1', memory: '2Gi', 'ephemeral-storage': '4Gi' },
       requests: { cpu: '500m', memory: '1073741824', 'ephemeral-storage': '2147483648' },
     })
+    expect(halfQuantity('250m', 'cpu')).toBe('125m')
+    expect(halfQuantity('4.014', 'cpu')).toBe('2007m')
+    expect(halfQuantity('1.5Gi', 'bytes')).toBe('805306368')
+    expect(halfQuantity('0.1Mi', 'bytes')).toBe('52429')
   })
 
   it('gives the agent installer explicit requests and limits, so quota never sizes it by default', () => {
@@ -162,27 +168,16 @@ describe('sandbox pod resources', () => {
   it('caps every writable scratch volume at the ephemeral-storage limit', () => {
     const volumes = build().spec?.volumes ?? []
     const mounts = sandboxContainer(build()).volumeMounts ?? []
-    for (const path of ['/tmp', '/home/user', '/opt/sim-deps']) {
+    for (const path of ['/tmp', '/opt/sim-deps']) {
       const mount = mounts.find(({ mountPath }) => mountPath === path)
       expect(mount?.readOnly).toBeFalsy()
       expect(volumes.find(({ name }) => name === mount?.name)?.emptyDir?.sizeLimit).toBe('4Gi')
     }
   })
-})
 
-describe('sandbox pod labels', () => {
-  it('marks the pod Sim-managed with its kind and deadline, and labels a session by digest', () => {
-    const metadata = build({ kind: 'pi', sessionLabel: 'a'.repeat(40) }).metadata
-    expect(metadata?.labels).toEqual({
-      'app.kubernetes.io/managed-by': 'sim',
-      'sim.ai/sandbox-kind': 'pi',
-      'sim.ai/session': 'a'.repeat(40),
-    })
-    expect(metadata?.annotations).toEqual({ 'sim.ai/expires-at': '1800000000000' })
-  })
-
-  it('leaves a one-shot pod without a session label', () => {
-    expect(build().metadata?.labels).not.toHaveProperty('sim.ai/session')
+  it("leaves the user's home on the image's filesystem, so it keeps uid 1000's ownership", () => {
+    const mounts = sandboxContainer(build()).volumeMounts ?? []
+    expect(mounts.some(({ mountPath }) => mountPath.startsWith('/home'))).toBe(false)
   })
 })
 

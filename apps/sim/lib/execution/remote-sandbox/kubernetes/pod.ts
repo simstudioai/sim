@@ -37,10 +37,15 @@ const AGENT_VOLUME_SIZE = '256Mi'
 /**
  * Writable scratch the sandbox user and dependency installs need. Each is an emptyDir capped at
  * the pod's ephemeral-storage limit, so a runaway write is evicted rather than filling the node.
+ *
+ * `/home/user` is deliberately not one: an emptyDir there is root-owned and hides the home the
+ * image built for uid 1000 (its dotfiles and tool config), and the agent does not re-own an
+ * existing home. Left on the container's own filesystem, the home keeps the image's ownership,
+ * the agent creates it for an image without one, and its writes still count against the
+ * container's ephemeral-storage limit.
  */
 const SCRATCH_MOUNTS = [
   { name: 'tmp', mountPath: '/tmp' },
-  { name: 'home', mountPath: '/home/user' },
   { name: 'deps', mountPath: '/opt/sim-deps' },
 ] as const
 
@@ -149,9 +154,9 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
           resources: {
             limits: { cpu, memory, 'ephemeral-storage': ephemeralStorage },
             requests: {
-              cpu: halfQuantity(cpu),
-              memory: halfQuantity(memory),
-              'ephemeral-storage': halfQuantity(ephemeralStorage),
+              cpu: halfQuantity(cpu, 'cpu'),
+              memory: halfQuantity(memory, 'bytes'),
+              'ephemeral-storage': halfQuantity(ephemeralStorage, 'bytes'),
             },
           },
           securityContext: {

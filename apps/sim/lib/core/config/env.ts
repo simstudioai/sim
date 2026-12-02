@@ -673,6 +673,7 @@ export const env = createEnv({
     SANDBOX_K8S_NODE_SELECTOR:             z.string().optional(),                  // JSON object of node labels sandbox pods are scheduled onto
     SANDBOX_K8S_TOLERATIONS:               z.string().optional(),                  // JSON array of tolerations for sandbox pods
     SANDBOX_K8S_IMAGE_PULL_SECRET:         z.string().optional(),                  // Image pull secret (in the sandbox namespace) for private sandbox images
+    SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS:  z.string().optional(),                  // Comma-separated RuntimeClass handlers to treat as isolating, for custom runtimes Sim does not recognise
 
     // Access Control (Permission Groups) - for self-hosted deployments
     ACCESS_CONTROL_ENABLED:                z.boolean().optional(),                 // Enable access control on self-hosted (bypasses plan requirements)
