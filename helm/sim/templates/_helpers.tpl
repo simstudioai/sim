@@ -867,10 +867,11 @@ values, then extraEnvVars. Shared with the migrations init container so both res
 {{- end }}
 
 {{/*
-Kubernetes sandbox provider: the namespace that holds sandbox pods.
+Kubernetes sandbox provider: the port the in-sandbox agent listens on
+(SANDBOX_AGENT_PORT in @sim/sandbox-agent-protocol).
 */}}
-{{- define "sim.sandbox.namespace" -}}
-{{- .Values.sandbox.kubernetes.namespace.name -}}
+{{- define "sim.sandbox.agentPort" -}}
+49983
 {{- end }}
 
 {{/*
@@ -920,7 +921,7 @@ refuse or that would weaken isolation.
 {{- define "sim.sandbox.validate" -}}
 {{- $sbx := .Values.sandbox.kubernetes -}}
 {{- if $sbx.enabled -}}
-{{- $ns := include "sim.sandbox.namespace" . -}}
+{{- $ns := $sbx.namespace.name -}}
 {{- if not $ns -}}
 {{- fail "sandbox.kubernetes.namespace.name is required when sandbox.kubernetes.enabled=true" -}}
 {{- end -}}
@@ -969,10 +970,19 @@ Kubernetes sandbox provider: env entries for the app container.
 - name: SANDBOX_PROVIDER
   value: kubernetes
 - name: SANDBOX_K8S_NAMESPACE
-  value: {{ include "sim.sandbox.namespace" . | quote }}
+  value: {{ $sbx.namespace.name | quote }}
 {{- with include "sim.sandbox.runtimeClassName" . }}
 - name: SANDBOX_K8S_RUNTIME_CLASS
   value: {{ . | quote }}
+{{- end }}
+{{- /*
+  The handler of a RuntimeClass the chart created. validate already refused runc
+  and crun, so the chart vouches for it; naming it even when the app's built-in
+  list covers it keeps that list in one place (isolation.ts).
+*/}}
+{{- if $sbx.runtimeClass.create }}
+- name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS
+  value: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
 {{- end }}
 {{- if $sbx.allowUnisolated }}
 - name: SANDBOX_K8S_ALLOW_UNISOLATED

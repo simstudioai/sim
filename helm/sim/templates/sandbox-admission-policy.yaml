@@ -1,0 +1,53 @@
+{{- /*
+  Admission backstop for the sandbox namespace. The app already builds every
+  sandbox pod with these properties; this refuses a pod without them whoever
+  creates it, including a namespace the chart did not create and Pod Security
+  does not cover. Needs admissionregistration.k8s.io/v1 (Kubernetes 1.30+).
+*/}}
+{{- if and .Values.sandbox.kubernetes.enabled .Values.sandbox.kubernetes.admissionPolicy.enabled }}
+{{- include "sim.sandbox.validate" . }}
+{{- $name := printf "%s-%s-sandbox-pods" .Release.Namespace (include "sim.fullname" .) }}
+{{- $runtimeClassName := include "sim.sandbox.runtimeClassName" . }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["pods", "pods/ephemeralcontainers"]
+  validations:
+  {{- if $runtimeClassName }}
+  - expression: "object.spec.?runtimeClassName.orValue('') == '{{ $runtimeClassName }}'"
+    message: "Sandbox pods must run under the {{ $runtimeClassName }} RuntimeClass."
+  {{- end }}
+  - expression: "!object.spec.?hostNetwork.orValue(false) && !object.spec.?hostPID.orValue(false) && !object.spec.?hostIPC.orValue(false)"
+    message: "Sandbox pods must not use the host network, PID, or IPC namespace."
+  - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
+    message: "Sandbox pods must set automountServiceAccountToken: false."
+  - expression: >-
+      object.spec.containers.all(c, !c.?securityContext.?privileged.orValue(false)) &&
+      (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !c.?securityContext.?privileged.orValue(false))) &&
+      (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !c.?securityContext.?privileged.orValue(false)))
+    message: "Sandbox pods must not run privileged containers."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "sim.sandbox.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name }}
+{{- end }}

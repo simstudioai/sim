@@ -1278,8 +1278,8 @@ sandbox:
     # sandbox pod. Create it yourself: the chart does not copy Secrets across namespaces.
     imagePullSecret: ""
 
-    # Per-sandbox limits; requests are half. They also become the namespace
-    # LimitRange default and maximum, so no pod there can ask for more.
+    # Per-sandbox limits; requests are half. They are also the namespace
+    # LimitRange maximum, so no container there can ask for more.
     resources:
       cpu: "1"
       memory: 2Gi
@@ -1302,6 +1302,15 @@ sandbox:
     limitRange:
       enabled: true
 
+    # A ValidatingAdmissionPolicy on the sandbox namespace that refuses any pod not
+    # under the sandbox RuntimeClass (unless allowUnisolated with no RuntimeClass),
+    # with host networking, PID, or IPC, a privileged container, or without
+    # automountServiceAccountToken: false. It backs the app's own pod spec against
+    # anything else that creates pods there. Needs Kubernetes 1.30+
+    # (admissionregistration.k8s.io/v1); disable it on older clusters.
+    admissionPolicy:
+      enabled: true
+
     # Sandbox network access. These NetworkPolicies render whenever the provider is
     # enabled, independent of networkPolicy.enabled. Ingress is always limited to
     # the Sim app pods on the agent port (49983).
@@ -1309,18 +1318,17 @@ sandbox:
       # internet: any public address on any port, as E2B sandboxes get.
       # restricted: DNS plus allowedCidrs only.
       profile: internet
-      # Excluded from the internet profile: RFC 1918, CGNAT, link-local (which holds
-      # the cloud metadata endpoints), and IPv6 unique-local and link-local.
+      # Excluded from the internet profile: RFC 1918, CGNAT, link-local, and IPv6
+      # unique-local and link-local. Those cover the cloud metadata endpoints
+      # (169.254.169.254, and fd00:ec2::254 on AWS).
       blockedCidrs:
         - "10.0.0.0/8"
         - "172.16.0.0/12"
         - "192.168.0.0/16"
         - "100.64.0.0/10"
         - "169.254.0.0/16"
-        - "169.254.169.254/32"
         - "fc00::/7"
         - "fe80::/10"
-        - "fd00:ec2::254/128"
       # Pod and Service CIDRs outside the ranges above, also excluded.
       clusterCidrs: []
       # Destinations the restricted profile allows (CIDRs, any port).
@@ -1339,7 +1347,8 @@ sandbox:
 
     # Keeps the function image on every sandbox node so a sandbox does not pull it
     # on first use. Needs images.function.tag or digest, so it holds exactly the
-    # image the app runs. Each node runs one idle pod under the sandbox RuntimeClass.
+    # image the app runs. Each node runs one idle pod under the sandbox RuntimeClass,
+    # so it schedules where sandboxes do and pulls the way they do.
     prePull:
       enabled: false
       priorityClassName: ""

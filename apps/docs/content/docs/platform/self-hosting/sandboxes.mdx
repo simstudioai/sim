@@ -197,10 +197,12 @@ Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app
 With the provider enabled, the chart renders:
 
 - **The sandbox namespace**, labeled `pod-security.kubernetes.io/enforce=baseline`. With `namespace.create: false`, create and label it yourself. It must not be the release namespace.
-- **A Role in the sandbox namespace** allowing `pods` create, get, list, watch, delete, and patch, plus `pods/log` get and `events` list (read while a pod starts, to fail fast on a node with no runtime for the RuntimeClass). There is no `pods/exec` and no access to Secrets. It is bound to the app's ServiceAccount, which then must not be `default`.
+- **A Role in the sandbox namespace** allowing `pods` create, get, list, watch, delete, and patch, plus `events` list (read while a pod starts, to fail fast on a node with no runtime for the RuntimeClass). There is no `pods/exec` and no access to Secrets. It is bound to the app's ServiceAccount, which then must not be `default`.
 - **A ClusterRole** allowing `get` on the configured RuntimeClass only, so the app can check its handler.
 - **A NetworkPolicy** that selects every pod in the sandbox namespace (see [Network access](#network-access)).
 - **A ResourceQuota and LimitRange** (see [Capacity and cost](#capacity-and-cost)).
+- **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It refuses any pod there that does not run under the configured RuntimeClass, uses the host network, PID, or IPC namespace, runs a privileged container, or omits `automountServiceAccountToken: false`. The app builds every sandbox pod this way already; the policy holds whoever else creates pods in the namespace to the same shape. It needs Kubernetes 1.30 or later. On an older cluster, set `sandbox.kubernetes.admissionPolicy.enabled: false`, or the install fails on the unknown kind.
+- **With `runtimeClass.create: true`, the handler you named** is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime whose handler Sim does not recognise is accepted. The chart still refuses `runc` and `crun`.
 
 The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
 
@@ -220,7 +222,7 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 
 | Profile | Allows |
 |---|---|
-| `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes RFC 1918 ranges, `100.64.0.0/10`, link-local (including the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`), and IPv6 unique-local and link-local ranges. Add pod and Service CIDRs outside those ranges to `egress.clusterCidrs`. |
+| `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes RFC 1918 ranges, `100.64.0.0/10`, link-local, and IPv6 unique-local and link-local ranges. Those cover the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`. Add pod and Service CIDRs outside those ranges to `egress.clusterCidrs`. |
 | `restricted` | DNS, plus only the CIDRs in `egress.allowedCidrs`. Package installs and outbound requests from user code fail unless you allow their destinations. |
 
 `egress.extraRules` appends raw NetworkPolicy egress rules in either profile. The sandbox CLI calls Sim back at `NEXT_PUBLIC_APP_URL`, or at `MOTHERSHIP_SANDBOX_CLI_ENDPOINT` when set. If that address is private, allow it with `extraRules`.
@@ -245,7 +247,7 @@ A kind with no image fails closed with a configuration error. The Chat code-tool
 
 ### Capacity and cost
 
-Each sandbox gets the limits in `sandbox.kubernetes.resources` (1 CPU, 2 GiB memory, and 4 GiB ephemeral storage by default), and requests at half of each. The same values become the sandbox namespace's LimitRange maximum, so no pod there can ask for more.
+Each sandbox gets the limits in `sandbox.kubernetes.resources` (1 CPU, 2 GiB memory, and 4 GiB ephemeral storage by default), and requests at half of each. The same values become the sandbox namespace's LimitRange maximum, so no container there can ask for more.
 
 The ResourceQuota caps concurrent sandboxes at `quota.pods` (20 by default) and their total limits at `quota.cpu`, `quota.memory`, and `quota.ephemeralStorage`. A sandbox started past the quota fails with a provider-limit error instead of waiting. Size the quota and the sandbox nodes together: nodes that cannot fit the quota leave sandboxes pending until their start times out.
 
@@ -257,9 +259,9 @@ Sim records no sandbox cost for this provider: you pay for the nodes. Per-platfo
 
 ### Cold start and pre-pull
 
-A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. It needs `images.function.tag` or `digest`, so it holds exactly the image the app runs. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
+A sandbox's start time is dominated by the first image pull on its node. `sandbox.kubernetes.prePull.enabled: true` renders a DaemonSet that keeps the Function image on every node a sandbox can land on, under the same RuntimeClass, node selector, and tolerations. The RuntimeClass is deliberate: it carries the scheduling that places pods on sandbox nodes (GKE Sandbox's, or `runtimeClass.scheduling`), and the holder then pulls the image the way a sandbox does. It needs `images.function.tag` or `digest`, so it holds exactly the image the app runs. Each node then runs one idle pod; under a VM runtime that pod is a small VM, which counts against the node's sandbox density.
 
-On VM runtimes the image is loaded into each pod's VM at start, so measure how much pre-pulling helps on your platform before relying on it.
+On VM runtimes the image is loaded into each pod's VM at start (an EKS Nitro Sandbox runs its own containerd inside the guest), so measure how much pre-pulling helps on your platform before relying on it.
 
 ### Limitations
 

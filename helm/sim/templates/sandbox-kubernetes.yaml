@@ -6,7 +6,7 @@
 {{- if .Values.sandbox.kubernetes.enabled }}
 {{- include "sim.sandbox.validate" . }}
 {{- $sbx := .Values.sandbox.kubernetes }}
-{{- $ns := include "sim.sandbox.namespace" . }}
+{{- $ns := $sbx.namespace.name }}
 {{- $runtimeClassName := include "sim.sandbox.runtimeClassName" . }}
 {{- if $sbx.namespace.create }}
 ---
@@ -50,9 +50,6 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["create", "get", "list", "watch", "delete", "patch"]
-  - apiGroups: [""]
-    resources: ["pods/log"]
-    verbs: ["get"]
   {{- /* Read while a pod starts, to fail fast when its node has no runtime for the RuntimeClass. */}}
   - apiGroups: [""]
     resources: ["events"]
@@ -148,7 +145,7 @@ spec:
           {{- include "sim.app.selectorLabels" . | nindent 10 }}
     ports:
     - protocol: TCP
-      port: 49983
+      port: {{ include "sim.sandbox.agentPort" . }}
   egress:
   # DNS resolution
   - to: []
@@ -168,7 +165,7 @@ spec:
   {{- $blockedV4 = append $blockedV4 . }}
   {{- end }}
   {{- end }}
-  # Public internet, excluding private, cluster, link-local, and metadata ranges
+  # Public internet, excluding private, cluster, and link-local ranges (link-local holds cloud metadata)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
@@ -218,9 +215,9 @@ spec:
 {{- if $sbx.limitRange.enabled }}
 ---
 {{- /*
-  The quota counts limits, so a container without them is refused: the defaults
-  size the ones the app leaves unsized (the agent init container) without raising
-  the pod's effective request. max caps any container at the sandbox size.
+  The app sizes every container it creates, so this sets no defaults. max refuses
+  a container sized past one sandbox, which the quota alone would admit while room
+  remains; the API server defaults an unsized container's limits to max.
 */}}
 apiVersion: v1
 kind: LimitRange
@@ -232,14 +229,6 @@ metadata:
 spec:
   limits:
   - type: Container
-    default:
-      cpu: {{ $sbx.resources.cpu | toString | quote }}
-      memory: {{ $sbx.resources.memory | toString | quote }}
-      ephemeral-storage: {{ $sbx.resources.ephemeralStorage | toString | quote }}
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-      ephemeral-storage: 64Mi
     max:
       cpu: {{ $sbx.resources.cpu | toString | quote }}
       memory: {{ $sbx.resources.memory | toString | quote }}

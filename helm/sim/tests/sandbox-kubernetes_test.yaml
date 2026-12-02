@@ -76,7 +76,7 @@ tests:
           name: sim-sandboxes
         not: true
 
-  - it: grants the app pod lifecycle and logs in the sandbox namespace, and nothing else
+  - it: grants the app pod lifecycle and event reads in the sandbox namespace, and nothing else
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
@@ -93,9 +93,6 @@ tests:
             - apiGroups: [""]
               resources: ["pods"]
               verbs: ["create", "get", "list", "watch", "delete", "patch"]
-            - apiGroups: [""]
-              resources: ["pods/log"]
-              verbs: ["get"]
             - apiGroups: [""]
               resources: ["events"]
               verbs: ["list"]
@@ -327,6 +324,29 @@ tests:
           content: { name: SANDBOX_K8S_PI_IMAGE }
           any: true
 
+  - it: vouches for the handler of a RuntimeClass the chart creates
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: microvm
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.handler: cloud-hypervisor
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS, value: cloud-hypervisor }
+
+  - it: vouches for no handler when the RuntimeClass comes from the cluster
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS }
+          any: true
+
   - it: lets operator extraEnvVars override the provider env
     template: deployment-app.yaml
     set:
@@ -389,14 +409,12 @@ tests:
                   - 192.168.0.0/16
                   - 100.64.0.0/10
                   - 169.254.0.0/16
-                  - 169.254.169.254/32
                   - 198.18.0.0/15
             - ipBlock:
                 cidr: ::/0
                 except:
                   - fc00::/7
                   - fe80::/10
-                  - fd00:ec2::254/128
                   - fd12::/64
       - notExists:
           path: spec.egress[1].ports
@@ -457,7 +475,7 @@ tests:
             limits.memory: 40Gi
             limits.ephemeral-storage: 80Gi
 
-  - it: caps any container at the configured sandbox size
+  - it: caps any container at the configured sandbox size and sets no defaults
     template: sandbox-kubernetes.yaml
     set:
       <<: *enabled
@@ -467,11 +485,13 @@ tests:
       value: LimitRange
     asserts:
       - equal:
-          path: spec.limits[0].max
+          path: spec.limits
           value:
-            cpu: "2"
-            memory: 2Gi
-            ephemeral-storage: 4Gi
+            - type: Container
+              max:
+                cpu: "2"
+                memory: 2Gi
+                ephemeral-storage: 4Gi
 
   - it: lets the app reach the sandbox agent port and the API server under networkPolicy
     template: networkpolicy.yaml
@@ -538,3 +558,89 @@ tests:
       - equal:
           path: spec.template.spec.automountServiceAccountToken
           value: false
+
+  - it: renders no admission policy when the provider is disabled
+    template: sandbox-admission-policy.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: renders no admission policy when admissionPolicy.enabled=false
+    template: sandbox-admission-policy.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.admissionPolicy.enabled: false
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: binds the admission policy to the sandbox namespace only, denying violations
+    template: sandbox-admission-policy.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicyBinding
+    asserts:
+      - equal:
+          path: metadata.name
+          value: sim-t-sim-sandbox-pods
+      - equal:
+          path: spec
+          value:
+            policyName: sim-t-sim-sandbox-pods
+            validationActions: [Deny]
+            matchResources:
+              namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: sim-sandboxes
+
+  - it: admits only sandbox-shaped pods, failing closed
+    template: sandbox-admission-policy.yaml
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - equal:
+          path: spec.failurePolicy
+          value: Fail
+      - equal:
+          path: spec.matchConstraints.resourceRules
+          value:
+            - apiGroups: [""]
+              apiVersions: ["v1"]
+              operations: ["CREATE", "UPDATE"]
+              resources: ["pods", "pods/ephemeralcontainers"]
+      - equal:
+          path: spec.validations
+          value:
+            - expression: "object.spec.?runtimeClassName.orValue('') == 'gvisor'"
+              message: "Sandbox pods must run under the gvisor RuntimeClass."
+            - expression: "!object.spec.?hostNetwork.orValue(false) && !object.spec.?hostPID.orValue(false) && !object.spec.?hostIPC.orValue(false)"
+              message: "Sandbox pods must not use the host network, PID, or IPC namespace."
+            - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
+              message: "Sandbox pods must set automountServiceAccountToken: false."
+            - expression: >-
+                object.spec.containers.all(c, !c.?securityContext.?privileged.orValue(false)) &&
+                (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !c.?securityContext.?privileged.orValue(false))) &&
+                (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !c.?securityContext.?privileged.orValue(false)))
+              message: "Sandbox pods must not run privileged containers."
+
+  - it: drops only the RuntimeClass check for an unisolated install without one
+    template: sandbox-admission-policy.yaml
+    set:
+      <<: *defaults
+      sandbox.kubernetes.enabled: true
+      sandbox.kubernetes.allowUnisolated: true
+    documentSelector:
+      path: kind
+      value: ValidatingAdmissionPolicy
+    asserts:
+      - lengthEqual:
+          path: spec.validations
+          count: 3
+      - equal:
+          path: spec.validations[0].message
+          value: "Sandbox pods must not use the host network, PID, or IPC namespace."

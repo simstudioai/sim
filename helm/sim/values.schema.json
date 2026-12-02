@@ -1484,6 +1484,15 @@
                 }
               }
             },
+            "admissionPolicy": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            },
             "egress": {
               "type": "object",
               "additionalProperties": false,

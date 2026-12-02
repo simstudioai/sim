@@ -140,10 +140,10 @@ spec:
   - to:
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: {{ include "sim.sandbox.namespace" . }}
+          kubernetes.io/metadata.name: {{ .Values.sandbox.kubernetes.namespace.name }}
     ports:
     - protocol: TCP
-      port: 49983
+      port: {{ include "sim.sandbox.agentPort" . }}
   # Allow egress to the Kubernetes API, which the sandbox provider manages pods through
   - to:
     {{- with .Values.sandbox.kubernetes.apiServerEgress.cidrs }}
