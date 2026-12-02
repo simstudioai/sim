@@ -288,7 +288,19 @@ export default workflow('Share', {}, () => {
 })
 `
     expect(typeCheck('onedrive-defaults', text)).toBe('')
-    expect(paramsOf(compile(text).diagnostics, 'W_REQUIRED_MISSING')).toEqual([])
+    const compiled = compile(text)
+    expect(compiled.diagnostics.filter((d) => d.severity !== 'info')).toEqual([])
+    if (!compiled.workflow) throw new Error('OneDrive source did not compile')
+    const stored = materialize(compiled.workflow, null, {
+      catalog,
+      hooks,
+      resources: RESOURCES,
+      lockFreshness: 'none',
+    }).state
+    const byName = new Map(Object.values(stored.blocks).map((block) => [block.name, block]))
+    const created = byName.get('Create')?.subBlocks
+    expect([created?.mimeType?.value, created?.content?.value]).toEqual(['text/plain', 'hello'])
+    expect(byName.get('Share')?.subBlocks.linkType?.value).toBe('view')
   }, 120_000)
 
   it('keeps a credential in a workflow variable out of the file and compiles it back', () => {
