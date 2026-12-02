@@ -630,16 +630,20 @@ describe('LocalFilesystemService', () => {
     )
   })
 
-  it('checks one remembered share at a time, so hung shares cannot exhaust the I/O threads', async () => {
+  it('checks remembered folders past one hung share, but never more than two shares at once', async () => {
     const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
     const shares = ['first', 'second', 'third'].map((name) => `${root}-${name}-share`)
-    grantStore.grants = shares.map((rootPath, index) => ({
+    const stalled = shares.map((rootPath, index) => ({
       id: `stalled-share-${index}`,
       name: 'Share',
       rootPath,
       dev: '1',
       ino: '2',
     }))
+    grantStore.grants = [stalled[0], ...grantStore.grants, stalled[1], stalled[2]]
     const realRealpath = vi.mocked(realpath).getMockImplementation()
     if (!realRealpath) throw new Error('Missing real filesystem')
     let checking = 0
@@ -652,11 +656,32 @@ describe('LocalFilesystemService', () => {
     try {
       const restarted = new LocalFilesystemService({ grantStore })
       await restarted.initialize()
+      expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
+        mounts: [granted],
+      })
       await restarted.handle({ operation: 'list_mounts' })
-      expect(checking).toBe(1)
+      await restarted.handle({ operation: 'list_mounts' })
+      expect(checking).toBe(2)
     } finally {
       vi.mocked(realpath).mockImplementation(realRealpath)
     }
+  })
+
+  it('keeps the security-scoped bookmark of a grant the user selects again', async () => {
+    const grantStore = new MemoryGrantStore()
+    await mount(new LocalFilesystemService({ chooseDirectory: async () => root, grantStore }))
+    const [stored] = grantStore.grants
+    grantStore.grants = [
+      { ...stored, dev: (BigInt(String(stored.dev)) + 1n).toString(), bookmark: 'bookmark' },
+    ]
+    const restarted = new LocalFilesystemService({
+      chooseDirectory: async () => root,
+      grantStore,
+      startAccessingBookmark: () => () => {},
+    })
+    await restarted.initialize()
+    await mount(restarted)
+    expect(grantStore.grants).toEqual([{ ...stored, bookmark: 'bookmark' }])
   })
 
   it.skipIf(process.getuid?.() === 0)(

@@ -81,9 +81,10 @@ async function startsInsideUtf8Character(
   const { bytesRead } = await file.read(before, 0, before.length, offset - before.length)
   for (let length = 1; length <= bytesRead; length++) {
     try {
+      // Complete unless the page ends first, so a malformed sequence is not taken for a split one.
       new TextDecoder('utf-8', { fatal: true }).decode(
         Buffer.concat([before.subarray(before.length - length), bytes.subarray(0, continuation)]),
-        { stream: true }
+        { stream: continuation === bytes.length }
       )
       return true
     } catch {}
@@ -258,7 +259,7 @@ async function inspect(
     const bytes = buffer.subarray(0, bytesRead)
     const decoded = await decodeTextRead(
       file,
-      detectTextEncoding(sample.subarray(0, sampled.bytesRead)),
+      detectTextEncoding(sample.subarray(0, sampled.bytesRead), info.size > sampled.bytesRead),
       bytes,
       offset,
       offset + bytesRead < info.size

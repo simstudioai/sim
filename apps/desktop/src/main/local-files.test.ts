@@ -296,3 +296,32 @@ it('decodes every page of a file with the encoding its opening bytes show', asyn
     note: expect.stringContaining('Windows-1252'),
   })
 })
+
+it('keeps UTF-8 with a literal replacement character, at any file size, and reads malformed bytes', async () => {
+  const read = async (path: string, offset = 0) => {
+    const result = await executeLocalFileRequest(
+      { operation: 'read' },
+      { toolName: 'read_local_file', args: { path, offset } }
+    )
+    if (!result.ok || result.data.kind !== 'read') throw new Error('Expected a read')
+    return result.data
+  }
+  const replaced = join(root, 'log.txt')
+  await writeFile(replaced, 'error: \uFFFD\n')
+  expect(await read(replaced)).toMatchObject({ text: 'error: \uFFFD\n' })
+  expect(await read(replaced)).not.toHaveProperty('note')
+
+  const sampleSized = join(root, 'sample-sized.csv')
+  await writeFile(
+    sampleSized,
+    Buffer.concat([Buffer.alloc(64 * 1024 - 1, 'a'), Buffer.from([0xe9])])
+  )
+  expect(await read(sampleSized, 64 * 1024 - 3)).toMatchObject({
+    text: 'aaé',
+    note: expect.stringContaining('Windows-1252'),
+  })
+
+  const malformed = join(root, 'malformed.txt')
+  await writeFile(malformed, Buffer.from([0xc3, 0xa9, 0xc3, 0xa9, 0xe2, 0x80, 0x41]))
+  expect(await read(malformed, 5)).toMatchObject({ text: '\uFFFDA', nextOffset: 7 })
+})

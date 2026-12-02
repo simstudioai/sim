@@ -347,29 +347,34 @@ export const TEXT_ENCODING_SAMPLE_BYTES = 64 * 1024
  * alike. A byte-order mark names it. Otherwise it is UTF-8 when the sample has no invalid
  * sequences, or more valid multi-byte characters than invalid bytes (a UTF-8 file with a stray
  * bad byte, which decodes as U+FFFD), and Windows-1252 (older Windows and Excel exports) when not.
+ * `truncated` says the file continues past `start`, which may then end inside a character.
  */
 export function detectTextEncoding(
-  start: Uint8Array
+  start: Uint8Array,
+  truncated: boolean
 ): 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252' {
   if (start[0] === 0xff && start[1] === 0xfe) return 'utf-16le'
   if (start[0] === 0xfe && start[1] === 0xff) return 'utf-16be'
   if (start[0] === 0xef && start[1] === 0xbb && start[2] === 0xbf) return 'utf-8'
-  // A sample cut short of the whole file may end inside a character; that is not an invalid byte.
-  const sample = new TextDecoder('utf-8').decode(start.subarray(0, TEXT_ENCODING_SAMPLE_BYTES), {
-    stream: start.length >= TEXT_ENCODING_SAMPLE_BYTES,
-  })
+  const sampled = start.subarray(0, TEXT_ENCODING_SAMPLE_BYTES)
+  const partial = truncated || start.length > TEXT_ENCODING_SAMPLE_BYTES
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(sampled, { stream: partial })
+    return 'utf-8'
+  } catch {}
+  const sample = new TextDecoder('utf-8').decode(sampled, { stream: partial })
   let invalid = 0
   let multibyte = 0
   for (const character of sample) {
     if (character === '\uFFFD') invalid++
     else if (character > '\x7f') multibyte++
   }
-  return invalid === 0 || multibyte > invalid ? 'utf-8' : 'windows-1252'
+  return multibyte > invalid ? 'utf-8' : 'windows-1252'
 }
 
 /** Decodes a whole text file in the encoding {@link detectTextEncoding} picks; null for binary content. */
 function decodeTextFile(buffer: Uint8Array): string | null {
-  const encoding = detectTextEncoding(buffer)
+  const encoding = detectTextEncoding(buffer, false)
   if (encoding !== 'utf-16le' && encoding !== 'utf-16be' && isBinary(buffer)) return null
   return new TextDecoder(encoding).decode(buffer)
 }
@@ -478,6 +483,7 @@ export class LocalFilesystemService {
   private readonly reviving = new Map<string, Promise<void>>()
   /** Revive attempts run one at a time, so hung shares cannot fill the shared I/O thread pool. */
   private reviveQueue: Promise<void> = Promise.resolve()
+  private stalledRevive?: Promise<void>
   private readonly activeRequests = new Map<string, AbortController>()
   private readonly chooseDirectory: () => Promise<string | SelectedDirectory | null>
   private readonly grantStore?: LocalFilesystemGrantStore
@@ -825,7 +831,7 @@ export class LocalFilesystemService {
         )
       }
       const id = existing?.id ?? waiting?.id ?? generateId()
-      const bookmark = selected.bookmark ?? existing?.bookmark
+      const bookmark = selected.bookmark ?? existing?.bookmark ?? waiting?.bookmark
       const nextStopAccessing = selected.bookmark
         ? releaseAccess
         : (existing?.stopAccessing ??
@@ -1059,7 +1065,8 @@ export class LocalFilesystemService {
   /**
    * Queues one retry per waiting grant; the stored grant set is rewritten when it changes. Each
    * retry can block a thread of libuv's shared pool (4 by default) on a hung share, so they run
-   * one at a time.
+   * one at a time, and one that stalls holds the queue only until any earlier stalled retry ends:
+   * at most two hold threads, and a single hung share never blocks the others.
    */
   private reviveOnce(grant: PersistedLocalFilesystemGrant): Promise<void> {
     const inFlight = this.reviving.get(grant.id)
@@ -1076,9 +1083,25 @@ export class LocalFilesystemService {
         logger.warn('Could not restore a remembered folder', { error: getErrorMessage(error) })
       )
       .finally(() => this.reviving.delete(grant.id))
-    this.reviveQueue = attempt
+    this.reviveQueue = this.reviveQueue.then(() => this.releaseReviveSlot(attempt))
     this.reviving.set(grant.id, attempt)
     return attempt
+  }
+
+  /** Resolves when the next queued retry may start: once `attempt` ends, or once it stalls. */
+  private async releaseReviveSlot(attempt: Promise<void>): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const settled = await Promise.race([
+      attempt.then(() => true),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), REVIVE_WAIT_MS)
+      }),
+    ])
+    clearTimeout(timer)
+    if (settled) return
+    const earlier = this.stalledRevive
+    this.stalledRevive = attempt
+    await earlier
   }
 
   /** Activates, keeps, or drops one waiting grant; returns whether the stored grant set changed. */
