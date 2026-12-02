@@ -1401,7 +1401,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   it('adds provider cost to a metered successful code result', async () => {
     const stdout = `${SIM_RESULT_PREFIX}{"ok":true}`
     fixture.stubCodeRun(stdout)
-    let now = 1_800_000_000_000
+    // From the real clock: the pod's expiry is stamped from this one and the real agent checks it.
+    let now = Date.now()
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => ++now)
 
     try {
@@ -1427,7 +1428,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('adds provider cost to a metered successful shell result', async () => {
     fixture.stubShellCommand('ok', '', 0)
-    let now = 1_800_000_000_000
+    // From the real clock: the pod's expiry is stamped from this one and the real agent checks it.
+    let now = Date.now()
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => ++now)
 
     try {
