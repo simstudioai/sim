@@ -117,7 +117,7 @@ const sourceResourcesSchema = z
     env: z
       .array(z.string())
       .describe(
-        'Environment variable names a run can read as `env.NAME`: the workspace secrets and, for a user, their personal ones. Never values.'
+        'Environment variable names a run can read as `env.NAME`: the workspace secrets and, for a user, their personal ones. Never values, and empty for a workspace API key.'
       ),
     truncated: z
       .boolean()

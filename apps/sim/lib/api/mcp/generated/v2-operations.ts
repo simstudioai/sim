@@ -1683,7 +1683,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetSourceResourcesContract,
     summary: 'Get source resources',
     description:
-      "List the workspace resources workflow source can name. Tables (with their columns), knowledge bases, saved credentials (with their provider), workflows (with their start-block inputs), workspace skills, custom tools, and MCP servers (with the tool names they list) each come with the key source uses for them; a resource keeps its key when renamed, and one no source has named yet is given its key by this call. Workspace files are listed by path and named in source as `file('docs/report.pdf')`. Environment variables are listed by name only, never value, and never for a workspace API key. A section the caller's permission group withholds is listed empty. Each kind except environment variables lists its oldest 1000 resources, and `truncated` says when there were more.\n\nOAuth scope: `api:read`.",
+      "List the workspace resources workflow source can name: tables, knowledge bases, saved credentials, workflows, skills, custom tools and MCP servers by key, workspace files by path, and environment variable names. A resource keeps its key when renamed; one no source has named yet is given its key by this call. A section the caller's permission group withholds is listed empty, and `truncated` says when a kind had more than 1000.\n\nOAuth scope: `api:read`.",
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/workflows/source/resources/route').then(
         (route) => route.GET
