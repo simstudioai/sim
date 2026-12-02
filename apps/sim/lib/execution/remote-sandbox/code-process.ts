@@ -13,7 +13,7 @@ import type {
 export type CodeRunOptions = Parameters<SandboxHandle['runCode']>[1]
 
 /** The three sandbox operations a code run needs, supplied by the provider adapter. */
-export interface CodeProcessIo {
+interface CodeProcessIo {
   /** Writes a file at a path relative to the sandbox user's home, the command's working directory. */
   writeFile(path: string, content: string): Promise<void>
   removeFile(path: string): Promise<void>

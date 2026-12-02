@@ -1,9 +1,13 @@
 import { createLogger } from '@sim/logger'
 import {
+  NdjsonDecoder,
+  processEventSchema,
   type SandboxAgentErrorCode,
   sandboxAgentErrorBodySchema,
+  sandboxAgentProcessEventsPath,
+  sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
-import { sleep } from '@sim/utils/helpers'
+import { getErrorMessage } from '@sim/utils/errors'
 import { backoffWithJitter } from '@sim/utils/retry'
 
 const logger = createLogger('SandboxAgentClient')
@@ -13,8 +17,12 @@ const REQUEST_TIMEOUT_MS = 30_000
 const MAX_ATTEMPTS = 3
 const RETRY_BACKOFF = { baseMs: 200, maxMs: 2_000 }
 
-/** The agent answered with a protocol error: the request was refused, so nothing it named ran. */
+/** The agent answered with an error status: the request was refused or failed there. */
 export class SandboxAgentRequestError extends Error {
+  /**
+   * @param code The protocol error code, or `unknown` when the body was not a protocol error
+   *   (a proxy or a crashed agent), in which case nothing is known about what ran.
+   */
   constructor(
     readonly status: number,
     readonly code: SandboxAgentErrorCode | 'unknown',
@@ -26,7 +34,7 @@ export class SandboxAgentRequestError extends Error {
   }
 }
 
-export interface AgentRequestOptions {
+interface AgentRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   query?: Record<string, string>
   json?: unknown
@@ -54,6 +62,25 @@ async function toRequestError(response: Response): Promise<SandboxAgentRequestEr
   return new SandboxAgentRequestError(response.status, code, message, observedBytes)
 }
 
+/** Waits `ms`, ending early (with the abort reason) when `signal` aborts. */
+export function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 /** Authenticated requests to one sandbox's agent. */
 export class SandboxAgentClient {
   constructor(
@@ -61,7 +88,7 @@ export class SandboxAgentClient {
     private readonly token: string
   ) {}
 
-  /** Returns a 2xx response, or throws {@link SandboxAgentRequestError} for a protocol error. */
+  /** Returns a 2xx response, or throws {@link SandboxAgentRequestError} for an error status. */
   async request(route: string, options: AgentRequestOptions = {}): Promise<Response> {
     const query = options.query ? `?${new URLSearchParams(options.query).toString()}` : ''
     const url = `${this.baseUrl.replace(/\/$/, '')}${route}${query}`
@@ -93,7 +120,7 @@ export class SandboxAgentClient {
           route,
           attempt,
         })
-        await sleep(backoffWithJitter(attempt, null, RETRY_BACKOFF))
+        await abortableSleep(backoffWithJitter(attempt, null, RETRY_BACKOFF), options.signal)
         continue
       }
       if (response.ok) return response
@@ -105,5 +132,43 @@ export class SandboxAgentClient {
   async requestJson(route: string, options: AgentRequestOptions = {}): Promise<unknown> {
     const response = await this.request(route, options)
     return response.json()
+  }
+
+  /**
+   * SIGKILLs a process (or tombstones a key the agent has not seen, so a start arriving later
+   * runs nothing) and waits for its terminal event, which for a session command means every
+   * descendant is gone. Resolves true once that is confirmed, false when it could not be within
+   * `signal`. A provider's `stopSessionProcess` calls this with the recorded process id.
+   */
+  async stopProcess(processKey: string, fromSeq: number, signal: AbortSignal): Promise<boolean> {
+    try {
+      const stopped = await this.request(sandboxAgentProcessSignalPath(processKey), {
+        method: 'POST',
+        json: { signal: 'SIGKILL' },
+        signal,
+        retry: true,
+      })
+      await stopped.body?.cancel()
+      const events = await this.request(sandboxAgentProcessEventsPath(processKey), {
+        query: { from: String(fromSeq) },
+        signal,
+        timeout: false,
+      })
+      if (!events.body) return false
+      const decoder = new NdjsonDecoder()
+      for await (const chunk of events.body) {
+        for (const value of decoder.push(chunk)) {
+          const event = processEventSchema.parse(value)
+          if (event.type === 'exit' || event.type === 'rejected') return true
+        }
+      }
+      return false
+    } catch (error) {
+      logger.warn('Could not confirm a sandbox agent process stopped', {
+        processKey,
+        error: getErrorMessage(error),
+      })
+      return false
+    }
   }
 }
