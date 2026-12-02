@@ -127,7 +127,7 @@ Add a Gmail block with **Send Email** (or an Outlook block with **Send Email**) 
 - `subject` to `<draft.subject>`
 - `body` to the approved text
 
-If the original message came in through Gmail, set the thread fields (`threadId`, `replyToMessageId`) so the reply lands in the same conversation. In Outlook, use **Reply to Email** with the original message ID instead of Send Email to keep the thread.
+If the original message came in through Gmail, set the thread fields (`threadId`, `replyToMessageId`) so the reply lands in the same conversation. In Outlook, use **Reply to Email** with the original message ID instead of Send Email to keep the thread. That operation has no subject or body field: put the approved text (the reviewer's `finalBody` when they edited it, otherwise the draft) in **Comment**, or the reply goes out empty.
 
 If you let reviewers edit the draft, add a small [Function block](https://docs.sim.ai/workflows/blocks/function) before the send step that returns `<approval.finalBody>` when it is filled in and `<draft.body>` otherwise, and send that output. This way the customer receives exactly what the reviewer approved.
 
