@@ -67,9 +67,10 @@ export const workflowScheduleRowSchema = z.object({
   status: scheduleStatusSchema,
   /**
    * Why Sim turned the schedule off. Null while it is active or completed, and
-   * when a person disabled it.
+   * when a person disabled it. Defaulted so a new client tolerates an old
+   * server's response during rollout.
    */
-  disabledReason: scheduleDisableReasonSchema.nullable(),
+  disabledReason: scheduleDisableReasonSchema.nullable().default(null),
   lastFailedAt: z.string().nullable(),
   /**
    * Legacy rows pre-dating the `sourceType` column can still surface in

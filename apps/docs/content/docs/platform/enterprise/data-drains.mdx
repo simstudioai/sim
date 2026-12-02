@@ -21,11 +21,11 @@ The detail page shows the last ten runs with status, trigger, time, row count, b
 
 ## Cadence and latency
 
-The scheduler checks for due drains every 15 minutes. Each drain runs only when its own cadence has elapsed since its last claimed run, minus a small buffer for scheduler drift:
+The scheduler checks for due drains every 15 minutes. Each drain runs only when its own cadence has elapsed since its last claimed run, minus a buffer for scheduler drift and queueing delay:
 
 | Cadence | Runs when the last run started at least |
 | --- | --- |
-| **Every 15 minutes** | 13 minutes ago |
+| **Every 15 minutes** | 8 minutes ago |
 | **Every hour** | 55 minutes ago |
 | **Every day** | 23 hours 55 minutes ago |
 

@@ -16,14 +16,14 @@ const DAY_MS = 24 * HOUR_MS
 const DISPATCH_PAGE_SIZE = 200
 
 /**
- * Cron start times drift, so each cadence's buffer lets the next tick claim a
- * drain whose preceding tick started late. The buffer stays well under the
- * 15-minute cron tick so a drain is never claimed twice within one interval.
  * Cadence is measured from the worker's claim timestamp, independently of
- * delivery duration.
+ * delivery duration. That claim lands after any cron drift and queueing delay,
+ * so each cadence's buffer lets the next tick still claim a drain whose last
+ * run started late. The buffer stays well under the 15-minute cron tick so a
+ * drain is never claimed twice within one interval.
  */
 const CADENCE_SCHEDULE: Record<CadenceType, { intervalMs: number; bufferMs: number }> = {
-  every_15_minutes: { intervalMs: 15 * MINUTE_MS, bufferMs: 2 * MINUTE_MS },
+  every_15_minutes: { intervalMs: 15 * MINUTE_MS, bufferMs: 7 * MINUTE_MS },
   hourly: { intervalMs: HOUR_MS, bufferMs: 5 * MINUTE_MS },
   daily: { intervalMs: DAY_MS, bufferMs: 5 * MINUTE_MS },
 }
