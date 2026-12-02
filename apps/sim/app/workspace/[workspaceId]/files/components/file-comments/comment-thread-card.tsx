@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import {
-  Avatar,
+  Badge,
   Button,
   ChipConfirmModal,
   cn,
@@ -20,6 +20,7 @@ import { CircleCheck, MoreHorizontal, Pencil, Trash, Undo } from '@sim/emcn/icon
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import type { FileComment, FileCommentThread } from '@/lib/api/contracts/workspace-file-comments'
+import { UserAvatar } from '@/app/workspace/[workspaceId]/components/user-avatar/user-avatar'
 import { CommentBody } from '@/app/workspace/[workspaceId]/files/components/file-comments/comment-body'
 import { CommentComposer } from '@/app/workspace/[workspaceId]/files/components/file-comments/comment-composer'
 import { useFileCommentsContext } from '@/app/workspace/[workspaceId]/files/components/file-comments/file-comments-context'
@@ -63,12 +64,13 @@ function CommentRow({ thread, comment, opensThread }: CommentRowProps) {
     })
 
   return (
-    <div className={cn(rowActionsGroupClass, 'flex flex-col gap-1')}>
-      <div className='flex min-w-0 items-center gap-2'>
-        <Avatar
+    <div className={cn(rowActionsGroupClass, 'flex flex-col gap-0.5')}>
+      <div className='flex h-6 min-w-0 items-center gap-2'>
+        <UserAvatar
           size='sm'
+          userId={comment.author?.id ?? comment.id}
           name={comment.author?.name ?? 'Deleted user'}
-          src={comment.author?.image ?? undefined}
+          image={comment.author?.image}
         />
         <OverflowText
           label={comment.author?.name ?? 'Deleted user'}
@@ -106,29 +108,31 @@ function CommentRow({ thread, comment, opensThread }: CommentRowProps) {
           </RowActions>
         )}
       </div>
-      {isEditing ? (
-        <CommentComposer
-          members={comments.members}
-          placeholder='Edit comment'
-          submitLabel='Save'
-          initialBody={comment.body}
-          autoFocus
-          isPending={editComment.isPending}
-          onCancel={() => setIsEditing(false)}
-          onSubmit={(body) =>
-            editComment.mutate(
-              { ...target, body },
-              {
-                onSuccess: () => setIsEditing(false),
-                onError: (error) =>
-                  toast.error(getErrorMessage(error, 'Could not save the comment')),
-              }
-            )
-          }
-        />
-      ) : (
-        <CommentBody body={comment.body} currentUserId={comments.currentUserId} />
-      )}
+      <div className='pl-8'>
+        {isEditing ? (
+          <CommentComposer
+            members={comments.members}
+            placeholder='Edit comment'
+            submitLabel='Save'
+            initialBody={comment.body}
+            autoFocus
+            isPending={editComment.isPending}
+            onCancel={() => setIsEditing(false)}
+            onSubmit={(body) =>
+              editComment.mutate(
+                { ...target, body },
+                {
+                  onSuccess: () => setIsEditing(false),
+                  onError: (error) =>
+                    toast.error(getErrorMessage(error, 'Could not save the comment')),
+                }
+              )
+            }
+          />
+        ) : (
+          <CommentBody body={comment.body} currentUserId={comments.currentUserId} />
+        )}
+      </div>
       <ChipConfirmModal
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -150,7 +154,11 @@ interface CommentThreadCardProps {
   isDetached: boolean
 }
 
-/** One discussion in the comments panel: the quoted passage, its comments, and a reply box. */
+/**
+ * One discussion in the comments panel. At rest it shows its passage on one line, who opened it
+ * and what they said; selected, it shows every reply, the reply box and its Resolve control (which
+ * also appears on hover, and always on touch screens, where there is no hover).
+ */
 export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps) {
   const comments = useFileCommentsContext()
   const reply = useReplyToFileCommentThread()
@@ -164,6 +172,8 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
   const canResolve =
     comments.canEdit || (thread.createdBy !== null && thread.createdBy === comments.currentUserId)
   const target = { workspaceId: comments.workspaceId, fileId: comments.fileId, threadId: thread.id }
+  const shown = isActive ? thread.comments : thread.comments.slice(0, 1)
+  const hiddenReplies = thread.comments.length - shown.length
 
   const activate = () => {
     if (isActive) return
@@ -186,76 +196,81 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
       data-comment-thread-card={thread.id}
       onClick={activate}
       className={cn(
-        'flex cursor-pointer flex-col gap-3 rounded-xl border p-3 transition-colors',
-        isActive
-          ? 'border-[var(--border)] bg-[var(--bg)] shadow-medium'
-          : 'border-transparent hover:bg-[var(--surface-hover)]'
+        'group/thread relative flex cursor-pointer flex-col gap-2 rounded-lg p-2.5 transition-colors',
+        isActive ? 'bg-[var(--surface-4)]' : 'hover-hover:bg-[var(--surface-1)]'
       )}
     >
-      <div className='flex items-start gap-2'>
-        <button
-          type='button'
-          aria-pressed={isActive}
-          aria-label='Show this thread'
-          className={cn(
-            'line-clamp-2 min-w-0 flex-1 border-l-2 pl-2 text-left text-caption',
-            isDetached
-              ? 'border-[var(--border)] text-[var(--text-muted)] line-through'
-              : 'border-[var(--color-amber-400)] text-[var(--text-secondary)]'
-          )}
-        >
-          {thread.anchor.exact}
-        </button>
-        {canResolve && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                variant='ghost'
-                size='icon'
-                aria-label={isResolved ? 'Reopen thread' : 'Resolve thread'}
-                disabled={resolve.isPending}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  toggleResolved()
-                }}
-              >
-                {isResolved ? <Undo /> : <CircleCheck />}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>{isResolved ? 'Reopen' : 'Resolve'}</Tooltip.Content>
-          </Tooltip.Root>
-        )}
-      </div>
-      {isDetached && (
-        <p className='text-[var(--text-muted)] text-caption'>
-          The text this thread was about is no longer in the file.
-        </p>
+      {canResolve && (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Button
+              variant='ghost'
+              size='icon'
+              aria-label={isResolved ? 'Reopen thread' : 'Resolve thread'}
+              disabled={resolve.isPending}
+              className={cn(
+                'absolute top-2 right-2 size-6',
+                !isActive &&
+                  'opacity-0 focus-visible:opacity-100 group-hover/thread:opacity-100 [@media(hover:none)]:opacity-100'
+              )}
+              onClick={(event) => {
+                event.stopPropagation()
+                toggleResolved()
+              }}
+            >
+              {isResolved ? <Undo /> : <CircleCheck />}
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Content>{isResolved ? 'Reopen' : 'Resolve'}</Tooltip.Content>
+        </Tooltip.Root>
       )}
-      {thread.comments.map((comment, index) => (
+      <button
+        type='button'
+        aria-pressed={isActive}
+        aria-label='Show this thread'
+        className='min-w-0 self-start truncate pr-8 text-left text-[var(--text-muted)] text-caption'
+      >
+        {isDetached ? (
+          <Badge variant='gray-secondary' size='sm'>
+            Text removed
+          </Badge>
+        ) : (
+          thread.anchor.exact
+        )}
+      </button>
+      {shown.map((comment, index) => (
         <CommentRow key={comment.id} thread={thread} comment={comment} opensThread={index === 0} />
       ))}
+      {hiddenReplies > 0 && (
+        <span className='pl-8 text-[var(--text-secondary)] text-caption'>
+          {hiddenReplies} more {hiddenReplies === 1 ? 'reply' : 'replies'}
+        </span>
+      )}
       {isResolved && thread.resolvedBy && (
-        <p className='text-[var(--text-muted)] text-caption'>
+        <p className='pl-8 text-[var(--text-muted)] text-caption'>
           Resolved by {thread.resolvedBy.name}
         </p>
       )}
       {isActive && !isResolved && (
-        <CommentComposer
-          key={sentReplies}
-          members={comments.members}
-          placeholder='Reply'
-          submitLabel='Reply'
-          isPending={reply.isPending}
-          onSubmit={(body) =>
-            reply.mutate(
-              { ...target, body },
-              {
-                onSuccess: () => setSentReplies((count) => count + 1),
-                onError: (error) => toast.error(getErrorMessage(error, 'Could not post the reply')),
-              }
-            )
-          }
-        />
+        <div className='pl-8'>
+          <CommentComposer
+            key={sentReplies}
+            members={comments.members}
+            placeholder='Reply'
+            submitLabel='Reply'
+            isPending={reply.isPending}
+            onSubmit={(body) =>
+              reply.mutate(
+                { ...target, body },
+                {
+                  onSuccess: () => setSentReplies((count) => count + 1),
+                  onError: (error) =>
+                    toast.error(getErrorMessage(error, 'Could not post the reply')),
+                }
+              )
+            }
+          />
+        </div>
       )}
     </div>
   )

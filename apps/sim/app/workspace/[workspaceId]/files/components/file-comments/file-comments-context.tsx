@@ -118,11 +118,17 @@ export function FileCommentsProvider({
   const queryClient = useQueryClient()
   const { data: session } = useSession()
   const { socket } = useSocket()
-  const { data: threads = [], isLoading, isError } = useFileComments(workspaceId, fileId)
-  const { data: members = [] } = useWorkspaceMembersQuery(workspaceId)
   const [{ comment: activeThreadId }, setUrlState] = useQueryStates(filesParsers, filesUrlKeys)
   const [isPanelToggledOpen, setPanelToggledOpen] = useState(false)
   const [draft, setDraft] = useState<FileCommentAnchor | null>(null)
+  const {
+    data: threads = [],
+    isLoading,
+    isError,
+  } = useFileComments(workspaceId, fileId, {
+    isWatching: isPanelToggledOpen || activeThreadId !== null,
+  })
+  const { data: members = [] } = useWorkspaceMembersQuery(workspaceId)
   const [layout, setLayout] = useState<FileCommentLayout>(EMPTY_LAYOUT)
 
   useEffect(() => {

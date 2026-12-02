@@ -491,8 +491,8 @@
  * A view decoration only: nothing here reaches the saved Markdown.
  */
 .file-comment-highlight {
-  background-color: color-mix(in srgb, var(--color-amber-400) 18%, transparent);
-  border-bottom: 2px solid color-mix(in srgb, var(--color-amber-400) 70%, transparent);
+  background-color: color-mix(in srgb, var(--color-amber-400) 22%, transparent);
+  border-radius: 2px;
   cursor: pointer;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -500,7 +500,7 @@
 }
 
 .file-comment-highlight-active {
-  background-color: color-mix(in srgb, var(--color-amber-400) 42%, transparent);
+  background-color: color-mix(in srgb, var(--color-amber-400) 45%, transparent);
 }
 
 /*

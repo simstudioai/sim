@@ -7,6 +7,7 @@ import {
   useFileCommentsState,
 } from '@/app/workspace/[workspaceId]/files/components/file-comments'
 import {
+  type CommentRange,
   flattenDocument,
   resolveCommentAnchor,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/anchors'
@@ -31,12 +32,19 @@ function scrollParentOf(element: HTMLElement): HTMLElement {
 
 /**
  * Scrolls a thread's passage into the middle of the editor's scroll box when any of it is clipped.
- * `smooth` follows a person's own selection; a selection that arrives with the page (a link opened
- * on a thread) jumps straight there. Returns `false` when the passage is not marked yet.
+ * An open thread's passage is read from its highlight, which follows edits; a resolved one has no
+ * highlight, so it comes from the last anchoring pass. `smooth` follows a person's own selection;
+ * a selection that arrives with the page (a link opened on a thread) jumps straight there.
+ * Returns `false` when the passage has not been found yet.
  */
-function revealPassage(editor: Editor, threadId: string, smooth: boolean): boolean {
+function revealPassage(
+  editor: Editor,
+  threadId: string,
+  anchored: ReadonlyMap<string, CommentRange> | null,
+  smooth: boolean
+): boolean {
   if (editor.isDestroyed || !editor.isInitialized) return false
-  const range = readCommentHighlightRanges(editor.state).get(threadId)
+  const range = readCommentHighlightRanges(editor.state).get(threadId) ?? anchored?.get(threadId)
   if (!range) return false
   const { node } = editor.view.domAtPos(range.from)
   const target = node instanceof HTMLElement ? node : node.parentElement
@@ -74,6 +82,8 @@ export function CommentHighlightSync({ editor, contentReady }: CommentHighlightS
   const highlightedRef = useRef<string | null>(null)
   /** The selected thread still to be brought into view once its passage is marked. */
   const pendingRevealRef = useRef<string | null>(null)
+  /** Every thread's passage, resolved ones included, as of the last anchoring pass. */
+  const anchoredRef = useRef<Map<string, CommentRange> | null>(null)
 
   useEffect(() => {
     if (!threads || !reportLayout || !contentReady) return
@@ -84,6 +94,7 @@ export function CommentHighlightSync({ editor, contentReady }: CommentHighlightS
       const flat = flattenDocument(editor.state.doc)
       const highlights: CommentHighlight[] = []
       const placed: { threadId: string; from: number }[] = []
+      const anchored = new Map<string, CommentRange>()
       const detached: string[] = []
       for (const thread of threads) {
         const range = resolveCommentAnchor(flat, thread.anchor)
@@ -92,12 +103,17 @@ export function CommentHighlightSync({ editor, contentReady }: CommentHighlightS
           continue
         }
         placed.push({ threadId: thread.id, from: range.from })
+        anchored.set(thread.id, range)
         if (!thread.resolvedAt) highlights.push({ threadId: thread.id, ...range })
       }
       const draftRange = draft ? resolveCommentAnchor(flat, draft) : null
       if (draftRange) highlights.push({ threadId: DRAFT_COMMENT_ID, ...draftRange })
       setCommentHighlights(editor.view, highlightedRef.current, highlights)
-      if (pendingRevealRef.current && revealPassage(editor, pendingRevealRef.current, false)) {
+      anchoredRef.current = anchored
+      if (
+        pendingRevealRef.current &&
+        revealPassage(editor, pendingRevealRef.current, anchored, false)
+      ) {
         pendingRevealRef.current = null
       }
       reportLayout({
@@ -125,7 +141,8 @@ export function CommentHighlightSync({ editor, contentReady }: CommentHighlightS
     if (editor.isDestroyed) return
     setCommentHighlights(editor.view, highlightedThreadId)
     const selected = highlightedThreadId === DRAFT_COMMENT_ID ? null : highlightedThreadId
-    pendingRevealRef.current = selected && !revealPassage(editor, selected, true) ? selected : null
+    pendingRevealRef.current =
+      selected && !revealPassage(editor, selected, anchoredRef.current, true) ? selected : null
   }, [editor, highlightedThreadId])
 
   return null

@@ -23,6 +23,11 @@ export const fileCommentKeys = {
 
 /** Other people's comments arrive through the file's realtime signal, so a read stays fresh a while. */
 const FILE_COMMENTS_STALE_TIME = 30 * 1000
+/**
+ * How often an open comments panel re-reads the threads. The realtime signal reaches only viewers
+ * in the file's collaborative room; a preview that cannot edit collaboratively never joins it.
+ */
+const FILE_COMMENTS_POLL_INTERVAL_MS = 30 * 1000
 
 async function fetchFileComments(
   workspaceId: string,
@@ -36,13 +41,21 @@ async function fetchFileComments(
   return data.threads
 }
 
-/** Every comment thread on a file, oldest first, kept fresh by the file's realtime room. */
-export function useFileComments(workspaceId: string, fileId: string) {
+/**
+ * Every comment thread on a file, oldest first, kept fresh by the file's realtime room and, while
+ * `isWatching` (the panel is open), by a periodic re-read for viewers outside that room.
+ */
+export function useFileComments(
+  workspaceId: string,
+  fileId: string,
+  { isWatching = false }: { isWatching?: boolean } = {}
+) {
   return useQuery({
     queryKey: fileCommentKeys.list(workspaceId, fileId),
     queryFn: ({ signal }) => fetchFileComments(workspaceId, fileId, signal),
     enabled: Boolean(workspaceId && fileId),
     staleTime: FILE_COMMENTS_STALE_TIME,
+    refetchInterval: isWatching ? FILE_COMMENTS_POLL_INTERVAL_MS : false,
   })
 }
 

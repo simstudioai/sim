@@ -1,12 +1,20 @@
 'use client'
 
 import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Avatar, Chip, ChipTextarea, cn } from '@sim/emcn'
+import {
+  Button,
+  ComposerActionButton,
+  chipFieldSurfaceClass,
+  chipFieldTextClass,
+  cn,
+} from '@sim/emcn'
+import { ArrowUp } from '@sim/emcn/icons'
 import {
   FILE_COMMENT_BODY_MAX_CHARS,
   formatPersonMention,
   parseCommentBody,
 } from '@/lib/workspace-files/comments/format'
+import { UserAvatar } from '@/app/workspace/[workspaceId]/components/user-avatar/user-avatar'
 import {
   SUGGESTION_ITEM_CLASS,
   SUGGESTION_SCROLL_CLASS,
@@ -19,6 +27,8 @@ import type { WorkspaceMember } from '@/hooks/queries/workspace'
 const MAX_SUGGESTIONS = 6
 /** An `@` that starts a word, and what has been typed after it, right before the caret. */
 const MENTION_QUERY_RE = /(^|\s)@([^\s@]{0,40})$/
+/** Tallest the box grows while typing before it scrolls instead. */
+const MAX_INPUT_HEIGHT_PX = 160
 
 interface MentionQuery {
   /** Index of the `@` in the text. */
@@ -103,6 +113,7 @@ function findMentionQuery(text: string, caret: number): MentionQuery | null {
 interface CommentComposerProps {
   members: readonly WorkspaceMember[]
   placeholder: string
+  /** Names the send button for assistive tech, e.g. "Comment" or "Reply". */
   submitLabel: string
   initialBody?: string
   autoFocus?: boolean
@@ -114,7 +125,7 @@ interface CommentComposerProps {
 /**
  * Writes a comment. Typing `@` lists the workspace's members; picking one inserts `@Name`, which is
  * saved as a mention of that exact person (two members may share a name) and notifies them.
- * Mod-Enter posts and Escape cancels.
+ * One line that grows with the text: Enter sends, Shift-Enter starts a new line, Escape cancels.
  */
 export function CommentComposer({
   members,
@@ -142,6 +153,18 @@ export function CommentComposer({
     textareaRef.current?.focus()
     textareaRef.current?.setSelectionRange(caret, caret)
   })
+
+  const [focusOnMount] = useState(autoFocus)
+  useLayoutEffect(() => {
+    if (focusOnMount) textareaRef.current?.focus()
+  }, [focusOnMount])
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(textarea.scrollHeight, MAX_INPUT_HEIGHT_PX)}px`
+  }, [text])
 
   const suggestions = useMemo(() => {
     if (!query) return []
@@ -190,7 +213,7 @@ export function CommentComposer({
         return
       }
     }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       submit()
       return
@@ -202,29 +225,53 @@ export function CommentComposer({
   }
 
   return (
-    <div className='flex flex-col gap-2'>
+    <div className='flex flex-col gap-1.5'>
       <div className='relative'>
-        <ChipTextarea
-          ref={textareaRef}
-          rows={2}
-          value={text}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          error={tooLong}
-          aria-label={placeholder}
-          className='max-h-[200px] min-h-[56px]'
-          onChange={(event) => {
-            const next = event.target.value
-            setMentions((current) => carryMentions(current, text, next))
-            setText(next)
-            syncQuery(event.target.value, event.target.selectionStart)
-          }}
-          onSelect={(event) =>
-            syncQuery(event.currentTarget.value, event.currentTarget.selectionStart)
-          }
-          onBlur={() => setQuery(null)}
-          onKeyDown={handleKeyDown}
-        />
+        <div
+          className={cn(
+            'flex items-end gap-1 py-1 pr-1 pl-2.5',
+            chipFieldSurfaceClass,
+            tooLong && 'border-[var(--text-error)]'
+          )}
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={text}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            aria-invalid={tooLong || undefined}
+            className={cn(
+              'min-w-0 flex-1 resize-none self-center bg-transparent py-0.5',
+              chipFieldTextClass
+            )}
+            onChange={(event) => {
+              const next = event.target.value
+              setMentions((current) => carryMentions(current, text, next))
+              setText(next)
+              syncQuery(next, event.target.selectionStart)
+            }}
+            onSelect={(event) =>
+              syncQuery(event.currentTarget.value, event.currentTarget.selectionStart)
+            }
+            onBlur={() => setQuery(null)}
+            onKeyDown={handleKeyDown}
+          />
+          {onCancel && (
+            <Button variant='ghost' size='sm' onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+          <ComposerActionButton
+            size='sm'
+            aria-label={submitLabel}
+            active={canSubmit}
+            disabled={!canSubmit}
+            onClick={submit}
+          >
+            <ArrowUp className='block size-[14px] text-white dark:text-black' />
+          </ComposerActionButton>
+        </div>
         {suggestions.length > 0 && (
           <div
             ref={listRef}
@@ -252,7 +299,7 @@ export function CommentComposer({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(member)}
               >
-                <Avatar size='xs' name={member.name} src={member.image ?? undefined} />
+                <UserAvatar userId={member.userId} name={member.name} image={member.image} />
                 <span>{member.name}</span>
               </button>
             ))}
@@ -263,14 +310,6 @@ export function CommentComposer({
         <p className='text-[var(--text-error)] text-caption'>
           Keep comments under {FILE_COMMENT_BODY_MAX_CHARS.toLocaleString()} characters
         </p>
-      )}
-      {(onCancel || body.length > 0) && (
-        <div className='flex items-center justify-end gap-1.5'>
-          {onCancel && <Chip onClick={onCancel}>Cancel</Chip>}
-          <Chip variant='primary' disabled={!canSubmit} onClick={submit}>
-            {submitLabel}
-          </Chip>
-        </div>
       )}
     </div>
   )

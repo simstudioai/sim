@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Database, Folder, Table, Users, Workflow } from '@sim/emcn/icons'
+import { Database, Folder, Table, Workflow } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { getBlock } from '@/blocks/registry'
@@ -13,13 +13,14 @@ export type MentionIcon = ComponentType<{ className?: string }>
  * as the resource it links to. Mirrors `CHAT_CONTEXT_KIND_REGISTRY`, the same
  * mapping Chat's `@` menu renders.
  */
-const KIND_ICONS: Record<Exclude<MentionKind, 'integration' | 'file'>, MentionIcon> = {
+type GlyphKind = Exclude<MentionKind, 'integration' | 'file' | 'user'>
+
+const KIND_ICONS: Record<GlyphKind, MentionIcon> = {
   folder: Folder,
   table: Table,
   knowledge: Database,
   workflow: Workflow,
   skill: AgentSkillsIcon,
-  user: Users,
 }
 
 /**
@@ -29,6 +30,7 @@ const KIND_ICONS: Record<Exclude<MentionKind, 'integration' | 'file'>, MentionIc
  *   mention `id` (the blockType).
  * - `file` uses the extension-derived document icon, so a `.pdf` and a `.csv`
  *   look different — matching the file list and Chat's context chips.
+ * - `user` has no glyph: a person is shown by their avatar, or as plain `@Name` in text.
  * - every other kind uses its product-wide glyph.
  *
  * Returns `undefined` when nothing sensible applies — an unrecognized kind (the
@@ -40,5 +42,6 @@ const KIND_ICONS: Record<Exclude<MentionKind, 'integration' | 'file'>, MentionIc
 export function mentionIcon(kind: MentionKind, id: string, label = ''): MentionIcon | undefined {
   if (kind === 'integration') return getBlock(id)?.icon as MentionIcon | undefined
   if (kind === 'file') return getDocumentIcon('', label)
-  return KIND_ICONS[kind as Exclude<MentionKind, 'integration' | 'file'>]
+  if (kind === 'user') return undefined
+  return KIND_ICONS[kind as GlyphKind]
 }

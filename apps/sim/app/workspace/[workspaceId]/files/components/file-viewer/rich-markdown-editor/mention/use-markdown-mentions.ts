@@ -74,7 +74,7 @@ export function useMarkdownMentions(
         id: member.userId,
         label: member.name,
         group: 'People',
-        icon: mentionIcon('user', member.userId),
+        image: member.image,
       })
     for (const file of files ?? [])
       items.push({

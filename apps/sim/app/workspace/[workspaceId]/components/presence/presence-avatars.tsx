@@ -1,7 +1,7 @@
 'use client'
 
-import { Avatar, AvatarFallback, AvatarImage, cn, Tooltip } from '@sim/emcn'
-import { getUserColor } from '@/lib/workspaces/colors'
+import { Avatar, AvatarFallback, cn, Tooltip } from '@sim/emcn'
+import { UserAvatar } from '@/app/workspace/[workspaceId]/components/user-avatar/user-avatar'
 
 /** Minimal presence shape the avatar stack renders — shared by workflow and files. */
 export interface PresenceAvatarUser {
@@ -13,32 +13,20 @@ export interface PresenceAvatarUser {
   avatarUrl?: string | null
 }
 
-interface UserAvatarProps {
+interface PresenceAvatarProps {
   user: PresenceAvatarUser
   index: number
 }
 
-/**
- * A single collaborator avatar: their image, falling back to a colored circle
- * with their initial. Wrapped in a name tooltip when the name is known.
- */
-function UserAvatar({ user, index }: UserAvatarProps) {
-  const color = getUserColor(user.userId)
-  const initials = user.userName ? user.userName.charAt(0).toUpperCase() : '?'
-
+/** A single collaborator in the stack, wrapped in a name tooltip when the name is known. */
+function PresenceAvatar({ user, index }: PresenceAvatarProps) {
   const avatarElement = (
-    <Avatar size='xs' style={{ zIndex: index + 1 }}>
-      {user.avatarUrl && (
-        <AvatarImage
-          src={user.avatarUrl}
-          alt={user.userName ? `${user.userName}'s avatar` : 'User avatar'}
-          referrerPolicy='no-referrer'
-        />
-      )}
-      <AvatarFallback style={{ background: color }} className='border-0 font-semibold text-white'>
-        {initials}
-      </AvatarFallback>
-    </Avatar>
+    <UserAvatar
+      userId={user.userId}
+      name={user.userName}
+      image={user.avatarUrl}
+      style={{ zIndex: index + 1 }}
+    />
   )
 
   if (user.userName) {
@@ -106,7 +94,7 @@ export function PresenceAvatars({
         </Tooltip.Root>
       )}
       {visibleUsers.map((user, index) => (
-        <UserAvatar key={user.socketId ?? user.userId} user={user} index={index} />
+        <PresenceAvatar key={user.socketId ?? user.userId} user={user} index={index} />
       ))}
     </div>
   )

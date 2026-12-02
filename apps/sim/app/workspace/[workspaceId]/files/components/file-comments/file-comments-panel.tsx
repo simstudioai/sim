@@ -3,14 +3,18 @@
 import { useEffect, useState } from 'react'
 import {
   Button,
-  ChipSwitch,
   cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
   scrollFadeAttributes,
   scrollFadeClass,
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
+import { ListFilter, X } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
 import { useQueryStates } from 'nuqs'
@@ -30,7 +34,7 @@ type ThreadFilter = 'open' | 'resolved'
 const FILTER_OPTIONS = [
   { value: 'open', label: 'Open' },
   { value: 'resolved', label: 'Resolved' },
-] as const
+] as const satisfies readonly { value: ThreadFilter; label: string }[]
 
 /** Open threads in the order their passages appear, detached ones last; resolved ones newest first. */
 function orderThreads(
@@ -81,6 +85,11 @@ export function FileCommentsPanel() {
     : (chosenTab ?? 'open')
   const visible = orderThreads(comments.threads, filter, layout)
   const detached = new Set(layout.detached)
+  const resolvedCount = comments.threads.filter((thread) => thread.resolvedAt !== null).length
+  const counts: Record<ThreadFilter, number> = {
+    open: comments.threads.length - resolvedCount,
+    resolved: resolvedCount,
+  }
   const draft = comments.draft
 
   const chooseTab = (tab: ThreadFilter) => {
@@ -104,14 +113,36 @@ export function FileCommentsPanel() {
           scrollEdges.top && 'border-[var(--border)] border-b'
         )}
       >
-        <h2 className='flex-1 text-[var(--text-body)] text-sm'>Comments</h2>
-        <ChipSwitch
-          size='compact'
-          aria-label='Show threads'
-          options={FILTER_OPTIONS}
-          value={filter}
-          onChange={chooseTab}
-        />
+        <h2 className='flex-1 text-[var(--text-body)] text-sm'>
+          {filter === 'open' ? 'Comments' : 'Resolved comments'}
+        </h2>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant='ghost'
+              size='icon'
+              aria-label='Filter comments'
+              className={cn(filter === 'resolved' && 'bg-[var(--surface-active)]')}
+            >
+              <ListFilter />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuRadioGroup
+              value={filter}
+              onValueChange={(value) => chooseTab(value === 'resolved' ? 'resolved' : 'open')}
+            >
+              {FILTER_OPTIONS.map((option) => (
+                <DropdownMenuRadioItem key={option.value} value={option.value}>
+                  <span className='flex-1'>{option.label}</span>
+                  <span className='text-[var(--text-muted)] tabular-nums'>
+                    {counts[option.value]}
+                  </span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button variant='ghost' size='icon' aria-label='Close comments' onClick={close}>
           <X />
         </Button>
@@ -119,13 +150,11 @@ export function FileCommentsPanel() {
       <div
         ref={setListElement}
         {...scrollFadeAttributes(scrollEdges)}
-        className={cn('flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2', scrollFadeClass)}
+        className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2', scrollFadeClass)}
       >
         {draft && (
-          <div className='flex flex-col gap-3 rounded-xl border border-[var(--border)] p-3 shadow-medium'>
-            <p className='line-clamp-2 border-[var(--color-amber-400)] border-l-2 pl-2 text-[var(--text-secondary)] text-caption'>
-              {draft.exact}
-            </p>
+          <div className='flex flex-col gap-2 rounded-lg bg-[var(--surface-4)] p-2.5'>
+            <p className='truncate text-[var(--text-muted)] text-caption'>{draft.exact}</p>
             <CommentComposer
               members={comments.members}
               placeholder='Add a comment'

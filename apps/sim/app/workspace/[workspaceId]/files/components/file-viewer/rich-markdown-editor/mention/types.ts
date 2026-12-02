@@ -28,6 +28,8 @@ export interface MentionItem {
   group: string
   /** Optional per-item icon (emcn category icon or a brand block icon). */
   icon?: ComponentType<{ className?: string }>
+  /** A person's profile photo (people only); they are shown by their avatar instead of an icon. */
+  image?: string | null
   /**
    * The query this item is one of the server's ranked matches for (files only). The menu keeps
    * it listed for that query rather than re-filtering it by substring.
