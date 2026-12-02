@@ -2,27 +2,40 @@ name: sandbox-kubernetes-e2e
 
 # Runs the Kubernetes sandbox provider end to end on a real cluster: k3s with
 # gVisor (runsc) as the sandbox RuntimeClass and k3s's built-in kube-router
-# NetworkPolicy controller (.github/actions/k3s-gvisor), with every image built
-# from this checkout and imported into k3s (.github/actions/k3s-image). The
-# sandbox namespace, RBAC, and NetworkPolicies come from the Helm chart.
+# NetworkPolicy controller (.github/actions/k3s-gvisor). The sandbox namespace,
+# RBAC, and NetworkPolicies come from the Helm chart.
 #
+#   images Each sandbox image at its content-addressed reference from
+#          images.generated.json: found in GHCR (the same inputs, already published),
+#          or built once from this checkout and handed to both jobs as an artifact.
+#          .github/actions/k3s-image imports either into k3s.
 #   suite  The provider driven through the app's own code paths by
 #          apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts, from the
 #          runner, as the chart's least-privilege app service account.
 #   app    The real app image installed by the chart, executing Function blocks
-#          through the public API (apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts).
-#          It also builds the app image, which PR CI otherwise never does, so a
-#          dependency that breaks docker/app.Dockerfile's hoisted install fails here.
+#          through the public API (apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts),
+#          with the chart's admission policy active. It also builds the app image,
+#          which PR CI otherwise never does, so a dependency that breaks
+#          docker/app.Dockerfile's hoisted install fails here.
 #
-# Each job uploads a JSON report.
+# `changes` narrows each job: the suite runs for anything the provider's code paths
+# touch, the 8-core app job only for the provider, its agent, the chart objects it
+# installs, and the app image's inputs. Neither runs for an E2B- or Daytona-only
+# change; the exclusions below and in `changes` are the same list. Each job uploads
+# a JSON report.
 
 on:
   pull_request:
     branches: [main, staging, dev]
     paths:
       # The provider, its agent handle, and the shared sandbox code the suites drive
-      # (index.ts, code-process.ts, login-shell.ts, process-environment.ts, ...).
+      # (index.ts, code-process.ts, login-shell.ts, process-environment.ts, ...), not
+      # the E2B and Daytona providers or their tests. Order matters: an exclusion
+      # applies to the patterns above it.
       - 'apps/sim/lib/execution/remote-sandbox/*.ts'
+      - '!apps/sim/lib/execution/remote-sandbox/e2b*.ts'
+      - '!apps/sim/lib/execution/remote-sandbox/daytona*.ts'
+      - '!apps/sim/lib/execution/remote-sandbox/conformance.test.ts'
       - 'apps/sim/lib/execution/remote-sandbox/kubernetes/**'
       - 'apps/sim/lib/execution/remote-sandbox/agent/**'
       - 'apps/sim/app/api/cron/cleanup-session-sandboxes/**'
@@ -35,16 +48,18 @@ on:
       - 'apps/sandbox-agent/**'
       - 'packages/sandbox-agent-protocol/**'
       - 'docker/sandbox-*.Dockerfile'
-      - 'helm/sim/templates/sandbox-kubernetes.yaml'
       - 'helm/sim/templates/**/*sandbox*'
       - 'helm/sim/templates/networkpolicy.yaml'
       - 'helm/sim/templates/_helpers.tpl'
       - 'helm/sim/values.yaml'
       - 'helm/sim/values.schema.json'
       - '.github/sandbox-kubernetes-e2e/**'
-      - '.github/actions/k3s-gvisor/**'
-      - '.github/actions/k3s-image/**'
+      - '.github/actions/k3s-*/**'
       - '.github/workflows/sandbox-kubernetes-e2e.yml'
+      # The app image's inputs, for the app job alone.
+      - 'docker/app.Dockerfile'
+      - 'bun.lock'
+      - 'apps/sim/package.json'
   workflow_dispatch: {}
 
 permissions:
@@ -62,8 +77,158 @@ env:
   DENIED_PORT: '18081'
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      suite: ${{ github.event_name != 'pull_request' || steps.filter.outputs.suite == 'true' }}
+      app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.app == 'true' }}
+      kinds: ${{ steps.kinds.outputs.kinds }}
+    steps:
+      # Lists the pull request's files through the API, so no checkout. suite is the
+      # trigger's list without the app image's inputs. An exclusion is final under
+      # some-with-excludes, unlike in the `paths` trigger above.
+      - name: Filter changed paths
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            suite:
+              - 'apps/sim/lib/execution/remote-sandbox/*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/e2b*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/daytona*.ts'
+              - '!apps/sim/lib/execution/remote-sandbox/conformance.test.ts'
+              - 'apps/sim/lib/execution/remote-sandbox/kubernetes/**'
+              - 'apps/sim/lib/execution/remote-sandbox/agent/**'
+              - 'apps/sim/app/api/cron/cleanup-session-sandboxes/**'
+              - 'apps/sim/scripts/test-sandbox-kubernetes-e2e.ts'
+              - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
+              - 'apps/sim/scripts/generate-sandbox-dockerfiles.ts'
+              - 'apps/sim/scripts/function-sandbox-packages.ts'
+              - 'apps/sim/scripts/pi-sandbox-packages.ts'
+              - 'apps/sandbox-agent/**'
+              - 'packages/sandbox-agent-protocol/**'
+              - 'docker/sandbox-*.Dockerfile'
+              - 'helm/sim/templates/**/*sandbox*'
+              - 'helm/sim/templates/networkpolicy.yaml'
+              - 'helm/sim/templates/_helpers.tpl'
+              - 'helm/sim/values.yaml'
+              - 'helm/sim/values.schema.json'
+              - '.github/sandbox-kubernetes-e2e/**'
+              - '.github/actions/k3s-*/**'
+              - '.github/workflows/sandbox-kubernetes-e2e.yml'
+            app:
+              - 'apps/sim/lib/execution/remote-sandbox/kubernetes/**'
+              - 'apps/sim/lib/execution/remote-sandbox/agent/**'
+              - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
+              - 'apps/sandbox-agent/**'
+              - 'packages/sandbox-agent-protocol/**'
+              - 'helm/sim/templates/sandbox-kubernetes.yaml'
+              - 'helm/sim/templates/sandbox-admission-policy.yaml'
+              - 'helm/sim/templates/networkpolicy.yaml'
+              - '.github/sandbox-kubernetes-e2e/**'
+              - '.github/actions/k3s-*/**'
+              - '.github/workflows/sandbox-kubernetes-e2e.yml'
+              - 'docker/app.Dockerfile'
+              - 'bun.lock'
+              - 'apps/sim/package.json'
+
+      # The app job runs only the agent and Function images; the suite adds Pi.
+      - name: Choose sandbox images
+        id: kinds
+        env:
+          SUITE: ${{ github.event_name != 'pull_request' || steps.filter.outputs.suite == 'true' }}
+          APP: ${{ github.event_name != 'pull_request' || steps.filter.outputs.app == 'true' }}
+        run: |
+          set -euo pipefail
+          kinds='[]'
+          if [ "$APP" = "true" ]; then
+            kinds='["agent","function"]'
+          fi
+          if [ "$SUITE" = "true" ]; then
+            kinds='["agent","function","pi"]'
+          fi
+          echo "kinds=${kinds}" >> "$GITHUB_OUTPUT"
+
+  # One leg per sandbox image. The reference is content-addressed, so an image
+  # already in GHCR under it was built from these exact inputs and the jobs pull it;
+  # otherwise this leg builds it once for both jobs. A failed lookup only means a
+  # build. Each leg uploads `sandbox-image-<kind>`: the reference, plus the image
+  # archive when it built one.
+  images:
+    name: image (${{ matrix.kind }})
+    needs: [changes]
+    if: needs.changes.outputs.kinds != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        kind: ${{ fromJSON(needs.changes.outputs.kinds) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Look up the image
+        id: lookup
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          ref="$(jq -er --arg kind "$KIND" '.[$kind]' "$IMAGE_MANIFEST")"
+          mkdir -p "$RUNNER_TEMP/sandbox-image"
+          printf '%s' "$ref" > "$RUNNER_TEMP/sandbox-image/ref"
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "$ref" > /dev/null 2>&1; then
+            echo "${ref} is in GHCR; the jobs pull it."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "${ref} is not in GHCR; building it."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Free disk space
+        if: steps.lookup.outputs.build == 'true'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Build image
+        if: steps.lookup.outputs.build == 'true'
+        uses: ./.github/actions/image
+        with:
+          provider: github
+          file: ./docker/sandbox-${{ matrix.kind }}.Dockerfile
+          platforms: linux/amd64
+          tags: ${{ steps.lookup.outputs.ref }}
+          push: 'false'
+          load: 'true'
+
+      - name: Save image
+        if: steps.lookup.outputs.build == 'true'
+        env:
+          IMAGE: ${{ steps.lookup.outputs.ref }}
+        run: docker save --output "$RUNNER_TEMP/sandbox-image/image.tar" "$IMAGE"
+
+      - name: Upload image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sandbox-image-${{ matrix.kind }}
+          path: ${{ runner.temp }}/sandbox-image/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
   suite:
     name: live suite (k3s + gVisor)
+    needs: [changes, images]
+    if: needs.changes.outputs.suite == 'true'
     # GitHub-hosted: nested gVisor needs a plain VM, not a microVM runner.
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -76,42 +241,43 @@ jobs:
       - name: Start k3s with gVisor
         uses: ./.github/actions/k3s-gvisor
 
-      - name: Resolve image references
-        id: refs
+      # The references the provider defaults to, so pods start without pulling.
+      - name: Load agent image
+        id: agent
+        uses: ./.github/actions/k3s-image
+        with:
+          kind: agent
+
+      - name: Load Function image
+        id: function
+        uses: ./.github/actions/k3s-image
+        with:
+          kind: function
+
+      - name: Load Pi image
+        id: pi
+        uses: ./.github/actions/k3s-image
+        with:
+          kind: pi
+
+      # NODE_IP is the runner, which pods reach at that address; ALLOWED_PORT is the
+      # live suite's stand-in object store.
+      - &render-sandbox-values
+        name: Render the sandbox values
         run: |
           set -euo pipefail
-          for kind in agent function pi; do
-            echo "${kind}=$(jq -er --arg kind "$kind" '.[$kind]' "$IMAGE_MANIFEST")" >> "$GITHUB_OUTPUT"
-          done
-
-      # Tagged with the exact references the provider defaults to, so pods start
-      # from these local builds without pulling.
-      - name: Build agent image
-        uses: ./.github/actions/k3s-image
-        with:
-          file: ./docker/sandbox-agent.Dockerfile
-          tag: ${{ steps.refs.outputs.agent }}
-
-      - name: Build Function image
-        uses: ./.github/actions/k3s-image
-        with:
-          file: ./docker/sandbox-function.Dockerfile
-          tag: ${{ steps.refs.outputs.function }}
-
-      - name: Build Pi image
-        uses: ./.github/actions/k3s-image
-        with:
-          file: ./docker/sandbox-pi.Dockerfile
-          tag: ${{ steps.refs.outputs.pi }}
+          envsubst "\$NODE_IP \$ALLOWED_PORT" < .github/sandbox-kubernetes-e2e/values.yaml > "$RUNNER_TEMP/sandbox-values.yaml"
 
       # Only the chart's sandbox objects and the app's ServiceAccount: the suite
       # stands in for the app from the runner. The runc RuntimeClass is the guard
-      # check's own fixture, since the chart never creates one.
+      # check's own fixture, since the chart never creates one. The admission policy
+      # is left out: the guard check's trusted-handler case starts a sandbox under
+      # that runc class on purpose, which the policy would refuse. The app job
+      # installs it.
       - name: Apply the chart's sandbox manifests
         run: |
           set -euo pipefail
           kubectl create namespace "$RELEASE_NAMESPACE"
-          envsubst "\$NODE_IP \$ALLOWED_PORT" < .github/sandbox-kubernetes-e2e/values.yaml > "$RUNNER_TEMP/sandbox-values.yaml"
           helm template sim helm/sim --namespace "$RELEASE_NAMESPACE" \
             --values helm/sim/ci/default-values.yaml \
             --values "$RUNNER_TEMP/sandbox-values.yaml" \
@@ -122,7 +288,7 @@ jobs:
 
       - name: Verify pods run under gVisor
         env:
-          FUNCTION_IMAGE: ${{ steps.refs.outputs.function }}
+          FUNCTION_IMAGE: ${{ steps.function.outputs.ref }}
         run: |
           set -euo pipefail
           kubectl run gvisor-check --namespace default --image "$FUNCTION_IMAGE" --restart Never \
@@ -136,7 +302,7 @@ jobs:
       # controller enforces at all before any sandbox depends on it.
       - name: Verify NetworkPolicy enforcement
         env:
-          FUNCTION_IMAGE: ${{ steps.refs.outputs.function }}
+          FUNCTION_IMAGE: ${{ steps.function.outputs.ref }}
         run: |
           set -euo pipefail
           kubectl create namespace netpol-check
@@ -208,9 +374,9 @@ jobs:
           SANDBOX_PROVIDER: kubernetes
           SANDBOX_K8S_NAMESPACE: ${{ env.SANDBOX_NAMESPACE }}
           SANDBOX_K8S_RUNTIME_CLASS: gvisor
-          SANDBOX_K8S_AGENT_IMAGE: ${{ steps.refs.outputs.agent }}
-          SANDBOX_K8S_FUNCTION_IMAGE: ${{ steps.refs.outputs.function }}
-          SANDBOX_K8S_PI_IMAGE: ${{ steps.refs.outputs.pi }}
+          SANDBOX_K8S_AGENT_IMAGE: ${{ steps.agent.outputs.ref }}
+          SANDBOX_K8S_FUNCTION_IMAGE: ${{ steps.function.outputs.ref }}
+          SANDBOX_K8S_PI_IMAGE: ${{ steps.pi.outputs.ref }}
           SANDBOX_K8S_CPU: '1'
           SANDBOX_K8S_MEMORY: 1Gi
           SANDBOX_K8S_EPHEMERAL_STORAGE: 2Gi
@@ -229,13 +395,9 @@ jobs:
 
       - name: Collect diagnostics
         if: failure()
-        run: |
-          mkdir -p "$RUNNER_TEMP/diagnostics"
-          kubectl get pods --all-namespaces -o wide > "$RUNNER_TEMP/diagnostics/pods.txt" 2>&1
-          kubectl describe pods --namespace "$SANDBOX_NAMESPACE" > "$RUNNER_TEMP/diagnostics/sandbox-pods.txt" 2>&1
-          kubectl get events --all-namespaces --sort-by=.lastTimestamp > "$RUNNER_TEMP/diagnostics/events.txt" 2>&1
-          sudo journalctl --unit k3s --no-pager --lines 2000 | tee "$RUNNER_TEMP/diagnostics/k3s.log" > /dev/null
-          df -h / > "$RUNNER_TEMP/diagnostics/disk.txt" 2>&1
+        uses: ./.github/actions/k3s-diagnostics
+        with:
+          describe-namespaces: ${{ env.SANDBOX_NAMESPACE }}
 
       - name: Upload report
         if: always()
@@ -258,6 +420,8 @@ jobs:
 
   app:
     name: full stack (Helm app + Function blocks)
+    needs: [changes, images]
+    if: needs.changes.outputs.app == 'true'
     # The app image's `next build` needs the cores and memory ci.yml gives it;
     # still a GitHub-hosted VM, which nested gVisor needs.
     runs-on: linux-x64-8-core
@@ -270,14 +434,6 @@ jobs:
 
       - name: Start k3s with gVisor
         uses: ./.github/actions/k3s-gvisor
-
-      - name: Resolve image references
-        id: refs
-        run: |
-          set -euo pipefail
-          for kind in agent function; do
-            echo "${kind}=$(jq -er --arg kind "$kind" '.[$kind]' "$IMAGE_MANIFEST")" >> "$GITHUB_OUTPUT"
-          done
 
       # The references app-values.yaml points the chart at (global.imageRegistry
       # ghcr.io + the chart's repositories + tag sandbox-e2e).
@@ -293,17 +449,15 @@ jobs:
           file: ./docker/db.Dockerfile
           tag: ghcr.io/simstudioai/migrations:sandbox-e2e
 
-      - name: Build agent image
+      - name: Load agent image
         uses: ./.github/actions/k3s-image
         with:
-          file: ./docker/sandbox-agent.Dockerfile
-          tag: ${{ steps.refs.outputs.agent }}
+          kind: agent
 
-      - name: Build Function image
+      - name: Load Function image
         uses: ./.github/actions/k3s-image
         with:
-          file: ./docker/sandbox-function.Dockerfile
-          tag: ${{ steps.refs.outputs.function }}
+          kind: function
 
       # Fresh per run and masked; they exist only inside this ephemeral cluster.
       - name: Generate app secrets
@@ -315,10 +469,11 @@ jobs:
             echo "E2E_${name}_SECRET=${value}" >> "$GITHUB_ENV"
           done
 
+      - *render-sandbox-values
+
       - name: Install the chart
         run: |
           set -euo pipefail
-          envsubst "\$NODE_IP \$ALLOWED_PORT" < .github/sandbox-kubernetes-e2e/values.yaml > "$RUNNER_TEMP/sandbox-values.yaml"
           helm install sim helm/sim \
             --namespace "$RELEASE_NAMESPACE" --create-namespace \
             --values helm/sim/ci/default-values.yaml \
@@ -331,6 +486,22 @@ jobs:
             --set "postgresql.auth.password=${E2E_DB_SECRET}" \
             --wait --timeout 20m
           kubectl get pods --namespace "$RELEASE_NAMESPACE" -o wide
+
+      # The Function blocks below prove the policy admits the app's sandbox pods;
+      # this proves it is enforced at all. A server-side dry run passes admission
+      # without creating anything, and Pod Security admits this plain pod, so only
+      # the policy's RuntimeClass rule can refuse it.
+      - name: Verify the admission policy refuses an unisolated pod
+        run: |
+          set -euo pipefail
+          if output="$(kubectl run admission-check --namespace "$SANDBOX_NAMESPACE" --image busybox \
+            --restart Never --dry-run=server \
+            --overrides '{"apiVersion":"v1","spec":{"automountServiceAccountToken":false}}' 2>&1)"; then
+            echo "::error::The sandbox namespace admitted a pod with no RuntimeClass"
+            exit 1
+          fi
+          echo "$output"
+          grep -q "ValidatingAdmissionPolicy" <<< "$output"
 
       - name: Forward the app port
         run: |
@@ -364,16 +535,10 @@ jobs:
 
       - name: Collect diagnostics
         if: failure()
-        run: |
-          mkdir -p "$RUNNER_TEMP/diagnostics"
-          kubectl get pods --all-namespaces -o wide > "$RUNNER_TEMP/diagnostics/pods.txt" 2>&1
-          kubectl describe pods --namespace "$RELEASE_NAMESPACE" > "$RUNNER_TEMP/diagnostics/app-pods.txt" 2>&1
-          kubectl describe pods --namespace "$SANDBOX_NAMESPACE" > "$RUNNER_TEMP/diagnostics/sandbox-pods.txt" 2>&1
-          kubectl logs --namespace "$RELEASE_NAMESPACE" deploy/sim-app -c migrations --tail=200 > "$RUNNER_TEMP/diagnostics/migrations.log" 2>&1
-          kubectl logs --namespace "$RELEASE_NAMESPACE" deploy/sim-app --tail=2000 > "$RUNNER_TEMP/diagnostics/app.log" 2>&1
-          kubectl get events --all-namespaces --sort-by=.lastTimestamp > "$RUNNER_TEMP/diagnostics/events.txt" 2>&1
-          sudo journalctl --unit k3s --no-pager --lines 2000 | tee "$RUNNER_TEMP/diagnostics/k3s.log" > /dev/null
-          df -h / > "$RUNNER_TEMP/diagnostics/disk.txt" 2>&1
+        uses: ./.github/actions/k3s-diagnostics
+        with:
+          describe-namespaces: ${{ env.RELEASE_NAMESPACE }} ${{ env.SANDBOX_NAMESPACE }}
+          app-namespace: ${{ env.RELEASE_NAMESPACE }}
 
       - name: Upload report
         if: always()

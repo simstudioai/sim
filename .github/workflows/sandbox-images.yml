@@ -284,43 +284,13 @@ jobs:
           echo "image=${ARCH_REF%:*}" >> "$GITHUB_OUTPUT"
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
-      - name: Generate SBOM
+      - name: Attest and sign image
         if: env.PUBLISH == 'true'
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        uses: ./.github/actions/attest-image
         with:
-          image: ${{ env.ARCH_REF }}
-          format: spdx-json
-          output-file: sbom.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
-
-      - name: Attest SBOM
-        if: env.PUBLISH == 'true'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ steps.push.outputs.image }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          sbom-path: sbom.spdx.json
-          push-to-registry: true
-
-      - name: Attest build provenance
-        if: env.PUBLISH == 'true'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ steps.push.outputs.image }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
-
-      - name: Install Cosign
-        if: env.PUBLISH == 'true'
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-
-      - name: Sign image
-        if: env.PUBLISH == 'true'
-        env:
-          IMAGE: ${{ steps.push.outputs.image }}
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+          image: ${{ steps.push.outputs.image }}
+          digest: ${{ steps.push.outputs.digest }}
+          sbom-image: ${{ env.ARCH_REF }}
 
   # Joins the two architectures under the content tag the app references, then signs
   # and attests that index. A kind whose architecture legs did not both publish
@@ -345,6 +315,11 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.kinds) }}
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
       - name: Login to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -378,18 +353,8 @@ jobs:
             echo "\`${REF}@${digest}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Attest build provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      - name: Attest and sign image
+        uses: ./.github/actions/attest-image
         with:
-          subject-name: ${{ steps.index.outputs.image }}
-          subject-digest: ${{ steps.index.outputs.digest }}
-          push-to-registry: true
-
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-
-      - name: Sign image
-        env:
-          IMAGE: ${{ steps.index.outputs.image }}
-          DIGEST: ${{ steps.index.outputs.digest }}
-        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+          image: ${{ steps.index.outputs.image }}
+          digest: ${{ steps.index.outputs.digest }}

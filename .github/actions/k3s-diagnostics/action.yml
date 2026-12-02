@@ -1,0 +1,41 @@
+name: k3s-diagnostics
+description: >-
+  Collect what explains a failed k3s run into $RUNNER_TEMP/diagnostics: every pod,
+  pod descriptions for the given namespaces, the app's and its migrations' logs when
+  a release namespace is given, cluster events, the k3s journal, and disk usage.
+  Each command writes its own error into its file, so one failing never hides the rest.
+
+inputs:
+  describe-namespaces:
+    description: Space-separated namespaces whose pods to describe.
+    required: true
+  app-namespace:
+    description: Namespace of the Helm release whose app logs to collect. Empty skips them.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Collect diagnostics
+      shell: bash
+      env:
+        DESCRIBE_NAMESPACES: ${{ inputs.describe-namespaces }}
+        APP_NAMESPACE: ${{ inputs.app-namespace }}
+      run: |
+        # Best effort by design: a command that fails records its error in its file
+        # and the collection goes on.
+        set +e
+        out="$RUNNER_TEMP/diagnostics"
+        mkdir -p "$out"
+        kubectl get pods --all-namespaces -o wide > "$out/pods.txt" 2>&1
+        for namespace in $DESCRIBE_NAMESPACES; do
+          kubectl describe pods --namespace "$namespace" > "$out/pods-${namespace}.txt" 2>&1
+        done
+        if [ -n "$APP_NAMESPACE" ]; then
+          kubectl logs --namespace "$APP_NAMESPACE" deploy/sim-app -c migrations --tail=200 > "$out/migrations.log" 2>&1
+          kubectl logs --namespace "$APP_NAMESPACE" deploy/sim-app --tail=2000 > "$out/app.log" 2>&1
+        fi
+        kubectl get events --all-namespaces --sort-by=.lastTimestamp > "$out/events.txt" 2>&1
+        sudo journalctl --unit k3s --no-pager --lines 2000 | tee "$out/k3s.log" > /dev/null
+        df -h / > "$out/disk.txt" 2>&1

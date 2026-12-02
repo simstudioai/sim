@@ -1,38 +1,96 @@
 name: k3s-image
 description: >-
-  Build one image from this checkout on the runner and import it into the local k3s
-  containerd under the given tag, so pods start from it without a registry. The Docker
-  copy and the build cache are removed afterwards to keep the runner's disk bounded.
+  Put one image into the local k3s containerd, so pods start from it without a
+  registry. With `kind`, a sandbox image at the content-addressed reference
+  images.generated.json names, from the workflow's `sandbox-image-<kind>` artifact:
+  imported from its archive when the workflow built the image, else pulled from GHCR,
+  where that reference already holds the same image. With `file` and `tag`, an image
+  built here from this checkout; the Docker copy and the build cache are removed
+  afterwards to keep the runner's disk bounded.
 
 inputs:
-  file:
-    description: Path to the Dockerfile.
-    required: true
-  tag:
-    description: Reference to build and import, exactly as pods will name it.
-    required: true
-  target:
-    description: Dockerfile stage to build. Empty builds the final stage.
+  kind:
+    description: Sandbox image kind in images.generated.json (agent, function, pi). Instead of file and tag.
     required: false
     default: ''
+  file:
+    description: Path to the Dockerfile to build. Needs tag.
+    required: false
+    default: ''
+  tag:
+    description: Reference to build and import, exactly as pods will name it.
+    required: false
+    default: ''
+
+outputs:
+  ref:
+    description: The image reference now in k3s.
+    value: ${{ steps.ref.outputs.ref }}
 
 runs:
   using: composite
   steps:
+    - name: Resolve image reference
+      id: ref
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+        FILE: ${{ inputs.file }}
+        TAG: ${{ inputs.tag }}
+        MANIFEST: apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json
+      run: |
+        set -euo pipefail
+        if [ -n "$KIND" ] && [ -z "$FILE" ] && [ -z "$TAG" ]; then
+          echo "ref=$(jq -er --arg kind "$KIND" '.[$kind]' "$MANIFEST")" >> "$GITHUB_OUTPUT"
+        elif [ -z "$KIND" ] && [ -n "$FILE" ] && [ -n "$TAG" ]; then
+          echo "ref=${TAG}" >> "$GITHUB_OUTPUT"
+        else
+          echo "::error::k3s-image takes kind, or file and tag"
+          exit 1
+        fi
+
+    - name: Download sandbox image
+      if: inputs.kind != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: sandbox-image-${{ inputs.kind }}
+        path: ${{ runner.temp }}/sandbox-image-${{ inputs.kind }}
+
+    - name: Import sandbox image
+      if: inputs.kind != ''
+      shell: bash
+      env:
+        DIR: ${{ runner.temp }}/sandbox-image-${{ inputs.kind }}
+        IMAGE: ${{ steps.ref.outputs.ref }}
+      run: |
+        set -euo pipefail
+        if [ "$(cat "${DIR}/ref")" != "$IMAGE" ]; then
+          echo "::error::The sandbox-image artifact holds $(cat "${DIR}/ref"), not ${IMAGE}"
+          exit 1
+        fi
+        if [ -f "${DIR}/image.tar" ]; then
+          sudo k3s ctr -n k8s.io images import "${DIR}/image.tar"
+        else
+          sudo k3s crictl pull "$IMAGE"
+        fi
+        rm -rf "$DIR"
+        df -h /
+
     # GitHub's docker/* path of the shared image action: a GitHub-hosted runner has
     # no Blacksmith builder.
     - name: Build image
+      if: inputs.kind == ''
       uses: ./.github/actions/image
       with:
         provider: github
         file: ${{ inputs.file }}
         platforms: linux/amd64
         tags: ${{ inputs.tag }}
-        target: ${{ inputs.target }}
         push: 'false'
         load: 'true'
 
     - name: Import into k3s
+      if: inputs.kind == ''
       shell: bash
       env:
         IMAGE: ${{ inputs.tag }}
