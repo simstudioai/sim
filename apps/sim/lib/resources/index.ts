@@ -1,5 +1,4 @@
 export {
-  escapeMentionLabel,
   formatMentionLink,
   MENTION_LINK_SOURCE,
   unescapeMentionLabel,

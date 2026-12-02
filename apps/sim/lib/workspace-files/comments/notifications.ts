@@ -19,6 +19,8 @@ const logger = createLogger('FileCommentNotifications')
 
 /** Most people one comment or mention emails, whatever its mention and participant count. */
 const MAX_RECIPIENTS = 25
+/** Most candidates whose access is checked, so a long thread of former members stays bounded. */
+const MAX_CANDIDATES_CHECKED = 100
 const QUOTE_PREVIEW_CHARS = 300
 const COMMENT_PREVIEW_CHARS = 1000
 
@@ -73,11 +75,11 @@ export async function sendFileCommentNotifications(
       if (id !== notification.actorId && !kindOf.has(id)) kindOf.set(id, kind)
     }
   }
-  const candidates = [...kindOf.keys()].slice(0, MAX_RECIPIENTS)
+  const candidates = [...kindOf.keys()].slice(0, MAX_CANDIDATES_CHECKED)
   if (candidates.length === 0) return
 
   const access = await Promise.all(candidates.map((id) => canOpenFile(id, notification)))
-  const eligible = new Set(candidates.filter((_, index) => access[index]))
+  const eligible = new Set(candidates.filter((_, index) => access[index]).slice(0, MAX_RECIPIENTS))
   if (eligible.size === 0) return
 
   const [people, file] = await Promise.all([

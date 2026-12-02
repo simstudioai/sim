@@ -7,6 +7,7 @@ import {
   member,
   organization,
   permissionGroup,
+  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   user,
@@ -171,13 +172,18 @@ beforeAll(async () => {
     createdBy: ownerId,
     name: 'Comment files fixture',
     config: {},
-    membershipMode: 'inherit',
   })
   await db.insert(permissionGroupWorkspace).values({
     id: generateId(),
     permissionGroupId: groupId,
     workspaceId,
     organizationId,
+  })
+  await db.insert(permissionGroupMember).values({
+    id: generateId(),
+    permissionGroupId: groupId,
+    organizationId,
+    userId: readerId,
   })
 })
 

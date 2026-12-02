@@ -155,6 +155,8 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
   const comments = useFileCommentsContext()
   const reply = useReplyToFileCommentThread()
   const resolve = useResolveFileCommentThread()
+  /** Bumped after the viewer's own reply posts, to clear the box; others' replies leave it alone. */
+  const [sentReplies, setSentReplies] = useState(0)
   if (!comments) return null
 
   const isActive = comments.activeThreadId === thread.id
@@ -240,7 +242,7 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
       )}
       {isActive && !isResolved && (
         <CommentComposer
-          key={thread.comments.length}
+          key={sentReplies}
           members={comments.members}
           placeholder='Reply'
           submitLabel='Reply'
@@ -249,6 +251,7 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
             reply.mutate(
               { ...target, body },
               {
+                onSuccess: () => setSentReplies((count) => count + 1),
                 onError: (error) => toast.error(getErrorMessage(error, 'Could not post the reply')),
               }
             )

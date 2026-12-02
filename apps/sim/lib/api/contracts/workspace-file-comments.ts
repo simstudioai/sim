@@ -23,8 +23,8 @@ const commentBodySchema = z
 const fileCommentAnchorSchema = z.object({
   exact: z
     .string()
-    .min(1, 'Select the text to comment on')
-    .max(FILE_COMMENT_QUOTE_MAX_CHARS, 'Select less text to comment on'),
+    .max(FILE_COMMENT_QUOTE_MAX_CHARS, 'Select less text to comment on')
+    .refine((value) => value.trim().length > 0, 'Select the text to comment on'),
   prefix: z.string().max(FILE_COMMENT_ANCHOR_CONTEXT_CHARS),
   suffix: z.string().max(FILE_COMMENT_ANCHOR_CONTEXT_CHARS),
 })

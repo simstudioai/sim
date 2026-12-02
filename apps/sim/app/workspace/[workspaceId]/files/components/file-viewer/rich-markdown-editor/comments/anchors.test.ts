@@ -79,6 +79,28 @@ describe('comment anchors', () => {
     expect(reanchor(doc, from, to, edited)).toBe('final numbers by Tuesday')
   })
 
+  it('stays on a passage after a word inside it is corrected', () => {
+    const doc = docFor('Billing migrations are risky. We should run them in smal batches first.')
+    const { from, to } = rangeOf(doc, 'run them in smal batches')
+    const corrected = docFor(
+      'Billing migrations are risky. We should run them in small batches first.'
+    )
+
+    expect(reanchor(doc, from, to, corrected)).toBe('run them in small batches')
+  })
+
+  it('finds the right repeat even past hundreds of earlier occurrences', () => {
+    const filler = Array.from({ length: 260 }, (_, index) => `the step ${index}.`).join(' ')
+    const doc = docFor(`${filler} Finally the target sentence.`)
+    const last = findMatches(doc, 'the').matches.at(-1)
+    if (!last) throw new Error('no match')
+
+    const captured = captureCommentAnchor(doc, last.from, last.to)
+    if (captured.status !== 'ok') throw new Error('capture failed')
+    const range = resolveCommentAnchor(flattenDocument(doc), captured.anchor)
+    expect(range?.from).toBe(last.from)
+  })
+
   it('reports a passage that was deleted as detached', () => {
     const doc = docFor('Keep this sentence.\n\nRemove this one later.')
     const { from, to } = rangeOf(doc, 'Remove this one')

@@ -91,10 +91,13 @@ export const Mention = Extension.create<Record<string, never>, MentionStorage>({
             ])
             .run()
           if (props.kind === 'user') {
-            const { $from } = editor.state.selection
+            const block = editor.state.selection.$from.parent
+            const excerpt = block.textBetween(0, block.content.size, ' ', (leaf) =>
+              leaf.type.name === 'mention' ? `@${leaf.attrs.label}` : ''
+            )
             editor.storage.mentionMenu.onInsertPerson?.(
               { userId: props.id, name: props.label },
-              $from.parent.textContent
+              excerpt
             )
           }
         },

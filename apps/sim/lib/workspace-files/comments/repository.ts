@@ -7,6 +7,7 @@ import {
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
+import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import {
   FILE_COMMENT_COMMENTS_PER_THREAD_MAX,
   FILE_COMMENT_THREADS_PER_FILE_MAX,
@@ -18,13 +19,13 @@ export interface FileCommentScope {
   fileId: string
 }
 
-export interface FileCommentPerson {
+interface FileCommentPerson {
   id: string
   name: string
   image: string | null
 }
 
-export interface FileCommentRecord {
+interface FileCommentRecord {
   id: string
   /** `null` once the author's account is gone. */
   author: FileCommentPerson | null
@@ -151,8 +152,8 @@ type InsertFileCommentThreadResult =
   | { status: 'limit_reached' }
 
 /**
- * Opens a thread on the file with its first comment. The per-file cap is a soft ceiling against
- * runaway clients rather than a strict count, so two concurrent openers may land one past it.
+ * Opens a thread on the file with its first comment. Openers on one file take a lock for the count,
+ * so concurrent creates can never pass the cap together and push a thread out of the listing.
  */
 export async function insertFileCommentThread(input: {
   scope: FileCommentScope
@@ -161,6 +162,7 @@ export async function insertFileCommentThread(input: {
   body: string
 }): Promise<InsertFileCommentThreadResult> {
   return db.transaction(async (tx) => {
+    await acquireAdvisoryXactLock(tx, 'file_comment_threads', `file-comments:${input.scope.fileId}`)
     const [existing] = await tx
       .select({ total: count() })
       .from(workspaceFileCommentThread)

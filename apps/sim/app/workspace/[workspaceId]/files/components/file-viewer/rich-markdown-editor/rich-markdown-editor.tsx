@@ -1418,7 +1418,7 @@ export function LoadedRichMarkdownEditor({
     if (context) addToChat(context)
   }
 
-  const startComment = useEditorComments(editor)
+  const startComment = useEditorComments({ editor })
 
   /** Stored content belongs to a separate preview, never to an unseeded collaborative document. */
   const showPlaceholder =

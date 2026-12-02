@@ -12,7 +12,7 @@
 export const MENTION_LINK_SOURCE = String.raw`\[((?:\\.|[^\]\\])+)\]\(sim:([a-z_]+)\/([^)\s]+)\)`
 
 /** Escapes `\`, `[` and `]` so a name cannot break the link syntax. */
-export function escapeMentionLabel(label: string): string {
+function escapeMentionLabel(label: string): string {
   return label.replace(/[\\[\]]/g, '\\$&')
 }
 

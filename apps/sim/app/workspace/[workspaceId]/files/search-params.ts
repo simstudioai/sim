@@ -55,12 +55,16 @@ const parseAsNewFlag = createParser<boolean>({
  * - `comment` is the open file's selected comment thread. Notification emails link
  *   to it, so it opens the comments panel on load; selecting another thread
  *   replaces it rather than adding history entries.
+ * - `comments` is the comments panel's tab when no thread is selected; a selected
+ *   thread always shows the tab it belongs to. Open is the default and leaves no
+ *   param.
  */
 export const filesParsers = {
   folderId: parseAsString,
   new: parseAsNewFlag.withDefault(false),
   shareFileId: parseAsString,
   comment: parseAsString,
+  comments: parseAsStringLiteral(['resolved'] as const),
 } as const
 
 /**

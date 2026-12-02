@@ -9,8 +9,10 @@ import {
 const ATOM_CHAR = '￼'
 /** Separates textblocks in the flattened text, so a passage can span paragraphs. */
 const BLOCK_SEPARATOR = '\n'
-/** Occurrences of a quote examined when choosing among repeats; enough for any real document. */
-const MAX_CANDIDATES = 200
+/** Combined context long enough to find a passage again after its own text was edited. */
+const MIN_CONTEXT_CHARS = 16
+/** How far an edited passage may grow beyond its stored quote and still be the same passage. */
+const EDITED_PASSAGE_SLACK_CHARS = 64
 
 interface BlockSegment {
   /** Index of the block's first character in the flattened text. */
@@ -118,19 +120,16 @@ export interface CommentRange {
   to: number
 }
 
-/**
- * Finds the anchored passage in the document, or `null` when it no longer appears. When the quote
- * occurs more than once, the occurrence whose surroundings best match the stored context wins.
- */
-export function resolveCommentAnchor(
-  flat: FlattenedDocument,
-  anchor: FileCommentAnchor
-): CommentRange | null {
-  if (!anchor.exact) return null
+/** The best exact occurrence of the quote, judged by how much surrounding context still matches. */
+function findExactOccurrence(flat: FlattenedDocument, anchor: FileCommentAnchor): number {
+  const perfect = anchor.prefix.length + anchor.suffix.length
   let best = -1
   let bestScore = -1
-  let index = flat.text.indexOf(anchor.exact)
-  for (let seen = 0; index !== -1 && seen < MAX_CANDIDATES; seen++) {
+  for (
+    let index = flat.text.indexOf(anchor.exact);
+    index !== -1;
+    index = flat.text.indexOf(anchor.exact, index + 1)
+  ) {
     const before = flat.text.slice(Math.max(0, index - anchor.prefix.length), index)
     const after = flat.text.slice(
       index + anchor.exact.length,
@@ -141,12 +140,61 @@ export function resolveCommentAnchor(
     if (score > bestScore) {
       best = index
       bestScore = score
+      if (score === perfect) break
     }
-    index = flat.text.indexOf(anchor.exact, index + 1)
   }
-  if (best === -1) return null
-  return {
-    from: positionOfIndex(flat, best),
-    to: positionOfIndex(flat, best + anchor.exact.length),
+  return best
+}
+
+/**
+ * Where the passage sits once its own text was edited: between its unchanged surrounding context,
+ * provided what now lies between is still about the passage's length. `null` when the context is
+ * too short to trust or no longer appears.
+ */
+function findEditedPassage(
+  flat: FlattenedDocument,
+  anchor: FileCommentAnchor
+): { start: number; end: number } | null {
+  if (
+    !anchor.prefix ||
+    !anchor.suffix ||
+    anchor.prefix.length + anchor.suffix.length < MIN_CONTEXT_CHARS
+  ) {
+    return null
   }
+  const longest = anchor.exact.length * 2 + EDITED_PASSAGE_SLACK_CHARS
+  let best: { start: number; end: number } | null = null
+  for (
+    let found = flat.text.indexOf(anchor.prefix);
+    found !== -1;
+    found = flat.text.indexOf(anchor.prefix, found + 1)
+  ) {
+    const start = found + anchor.prefix.length
+    const end = flat.text.indexOf(anchor.suffix, start)
+    if (end <= start || end - start > longest) continue
+    const drift = Math.abs(end - start - anchor.exact.length)
+    if (!best || drift < Math.abs(best.end - best.start - anchor.exact.length))
+      best = { start, end }
+  }
+  return best
+}
+
+/**
+ * Finds the anchored passage in the document, or `null` when it no longer appears. When the quote
+ * occurs more than once, the occurrence whose surroundings best match the stored context wins; when
+ * the quote itself was edited (a typo fixed, a word changed), the passage is found again between
+ * its unchanged surroundings.
+ */
+export function resolveCommentAnchor(
+  flat: FlattenedDocument,
+  anchor: FileCommentAnchor
+): CommentRange | null {
+  if (!anchor.exact) return null
+  const exact = findExactOccurrence(flat, anchor)
+  const span =
+    exact === -1
+      ? findEditedPassage(flat, anchor)
+      : { start: exact, end: exact + anchor.exact.length }
+  if (!span) return null
+  return { from: positionOfIndex(flat, span.start), to: positionOfIndex(flat, span.end) }
 }

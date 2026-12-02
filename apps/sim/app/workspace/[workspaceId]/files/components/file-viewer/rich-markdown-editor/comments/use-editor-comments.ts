@@ -16,9 +16,13 @@ import { readCommentHighlightRanges } from '@/app/workspace/[workspaceId]/files/
  * starts a comment on `range` (the editor's selection when omitted), or `undefined` where comments
  * are not offered.
  */
-export function useEditorComments(
+interface UseEditorCommentsProps {
   editor: Editor | null
-): ((range?: CommentRange) => void) | undefined {
+}
+
+export function useEditorComments({
+  editor,
+}: UseEditorCommentsProps): ((range?: CommentRange) => void) | undefined {
   const actions = useFileCommentActions()
   const selectThread = actions?.selectThread
   const registerScrollHandler = actions?.registerScrollHandler

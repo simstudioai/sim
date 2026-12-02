@@ -198,6 +198,7 @@ export const replyToWorkspaceFileCommentThread = defineAuthorizedWorkspaceFileUs
     typeof fileOperations.postComment,
     WorkspaceFileTargetInput & { threadId: string; body: string }
   >): Promise<FileCommentThreadResult> => {
+    await requireMarkdownFile(context)
     const scope = scopeOf(context)
     const inserted = await insertFileComment({
       scope,

@@ -1,10 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Button, ChipSwitch, toast } from '@sim/emcn'
+import { useEffect, useState } from 'react'
+import {
+  Button,
+  ChipSwitch,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  toast,
+  useScrollEdges,
+} from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
+import { useQueryStates } from 'nuqs'
 import type { FileCommentThread } from '@/lib/api/contracts/workspace-file-comments'
 import { CommentComposer } from '@/app/workspace/[workspaceId]/files/components/file-comments/comment-composer'
 import { CommentThreadCard } from '@/app/workspace/[workspaceId]/files/components/file-comments/comment-thread-card'
@@ -13,6 +22,7 @@ import {
   useFileCommentLayout,
   useFileCommentsContext,
 } from '@/app/workspace/[workspaceId]/files/components/file-comments/file-comments-context'
+import { filesParsers, filesUrlKeys } from '@/app/workspace/[workspaceId]/files/search-params'
 import { useCreateFileCommentThread } from '@/hooks/queries/workspace-file-comments'
 
 type ThreadFilter = 'open' | 'resolved'
@@ -47,25 +57,37 @@ function orderThreads(
 export function FileCommentsPanel() {
   const comments = useFileCommentsContext()
   const layout = useFileCommentLayout()
-  const [chosenFilter, setChosenFilter] = useState<ThreadFilter | null>(null)
-  const listRef = useRef<HTMLDivElement>(null)
+  const [{ comments: chosenTab }, setUrlState] = useQueryStates(filesParsers, filesUrlKeys)
+  const [listElement, setListElement] = useState<HTMLDivElement | null>(null)
+  const scrollEdges = useScrollEdges(listElement)
   const createThread = useCreateFileCommentThread()
   const activeThreadId = comments?.activeThreadId ?? null
+  const activeThread = comments?.threads.find((thread) => thread.id === activeThreadId)
 
   useEffect(() => {
-    if (!activeThreadId) return
-    listRef.current
-      ?.querySelector(`[data-comment-thread-card="${CSS.escape(activeThreadId)}"]`)
+    if (!activeThread || !listElement) return
+    listElement
+      .querySelector(`[data-comment-thread-card="${CSS.escape(activeThread.id)}"]`)
       ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [activeThreadId])
+  }, [activeThread, listElement])
 
   if (!comments?.isPanelOpen) return null
 
-  const activeThread = comments.threads.find((thread) => thread.id === activeThreadId)
-  const filter: ThreadFilter = chosenFilter ?? (activeThread?.resolvedAt ? 'resolved' : 'open')
+  /** A selected thread shows the tab it belongs to; otherwise the tab chosen in the URL. */
+  const filter: ThreadFilter = activeThread
+    ? activeThread.resolvedAt
+      ? 'resolved'
+      : 'open'
+    : (chosenTab ?? 'open')
   const visible = orderThreads(comments.threads, filter, layout)
   const detached = new Set(layout.detached)
   const draft = comments.draft
+
+  const chooseTab = (tab: ThreadFilter) =>
+    void setUrlState(
+      { comments: tab === 'resolved' ? 'resolved' : null, comment: null },
+      { history: 'replace' }
+    )
 
   const close = () => comments.setPanelOpen(false)
 
@@ -74,20 +96,29 @@ export function FileCommentsPanel() {
       aria-label='Comments'
       className='flex h-full w-[340px] shrink-0 flex-col border-[var(--border)] border-l bg-[var(--bg)] max-md:absolute max-md:inset-0 max-md:z-[var(--z-dropdown)] max-md:w-full'
     >
-      <div className='flex h-[44px] shrink-0 items-center gap-2 border-[var(--border)] border-b px-3'>
+      <div
+        className={cn(
+          'flex h-[44px] shrink-0 items-center gap-2 px-3',
+          scrollEdges.top && 'border-[var(--border)] border-b'
+        )}
+      >
         <h2 className='flex-1 text-[var(--text-body)] text-sm'>Comments</h2>
         <ChipSwitch
           size='compact'
           aria-label='Show threads'
           options={FILTER_OPTIONS}
           value={filter}
-          onChange={setChosenFilter}
+          onChange={chooseTab}
         />
         <Button variant='ghost' size='icon' aria-label='Close comments' onClick={close}>
           <X />
         </Button>
       </div>
-      <div ref={listRef} className='flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2'>
+      <div
+        ref={setListElement}
+        {...scrollFadeAttributes(scrollEdges)}
+        className={cn('flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2', scrollFadeClass)}
+      >
         {draft && (
           <div className='flex flex-col gap-3 rounded-xl border border-[var(--border)] p-3 shadow-medium'>
             <p className='line-clamp-2 border-[var(--color-amber-400)] border-l-2 pl-2 text-[var(--text-secondary)] text-caption'>
@@ -109,10 +140,7 @@ export function FileCommentsPanel() {
                     body,
                   },
                   {
-                    onSuccess: ({ thread }) => {
-                      setChosenFilter('open')
-                      comments.selectThread(thread.id)
-                    },
+                    onSuccess: ({ thread }) => comments.selectThread(thread.id),
                     onError: (error) =>
                       toast.error(getErrorMessage(error, 'Could not post the comment')),
                   }

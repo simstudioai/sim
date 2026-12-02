@@ -22,7 +22,7 @@ export const fileCommentKeys = {
 }
 
 /** Other people's comments arrive through the file's realtime signal, so a read stays fresh a while. */
-export const FILE_COMMENTS_STALE_TIME = 30 * 1000
+const FILE_COMMENTS_STALE_TIME = 30 * 1000
 
 async function fetchFileComments(
   workspaceId: string,
@@ -36,6 +36,7 @@ async function fetchFileComments(
   return data.threads
 }
 
+/** Every comment thread on a file, oldest first, kept fresh by the file's realtime room. */
 export function useFileComments(workspaceId: string, fileId: string) {
   return useQuery({
     queryKey: fileCommentKeys.list(workspaceId, fileId),
@@ -67,6 +68,7 @@ function useThreadMutation<V extends FileCommentTarget, D>(
   })
 }
 
+/** Opens a thread on a passage of a file with its first comment. */
 export function useCreateFileCommentThread() {
   return useThreadMutation(
     (variables: FileCommentTarget & { anchor: FileCommentAnchor; body: string }) =>
@@ -77,6 +79,7 @@ export function useCreateFileCommentThread() {
   )
 }
 
+/** Adds a reply to a thread. */
 export function useReplyToFileCommentThread() {
   return useThreadMutation((variables: FileCommentTarget & { threadId: string; body: string }) =>
     requestJson(replyToWorkspaceFileCommentThreadContract, {
@@ -86,6 +89,7 @@ export function useReplyToFileCommentThread() {
   )
 }
 
+/** Rewords one of the viewer's own comments. */
 export function useEditFileComment() {
   return useThreadMutation(
     (variables: FileCommentTarget & { threadId: string; commentId: string; body: string }) =>
@@ -101,6 +105,7 @@ export function useEditFileComment() {
   )
 }
 
+/** Deletes one of the viewer's own comments; deleting a thread's first comment deletes the thread. */
 export function useDeleteFileComment() {
   return useThreadMutation(
     (variables: FileCommentTarget & { threadId: string; commentId: string }) =>
@@ -115,6 +120,7 @@ export function useDeleteFileComment() {
   )
 }
 
+/** Resolves a thread, or reopens it with `resolved: false`. */
 export function useResolveFileCommentThread() {
   return useThreadMutation(
     (variables: FileCommentTarget & { threadId: string; resolved: boolean }) =>
@@ -129,6 +135,7 @@ export function useResolveFileCommentThread() {
   )
 }
 
+/** Emails a member who was just tagged in the file's body. */
 export function useNotifyFileMention() {
   return useMutation({
     mutationFn: (variables: FileCommentTarget & { userId: string; excerpt: string }) =>
