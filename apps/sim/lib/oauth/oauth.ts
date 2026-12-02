@@ -167,6 +167,7 @@ import {
   StripeIcon,
   SupabaseIcon,
   TailscaleIcon,
+  TaplioIcon,
   TavilyIcon,
   TelegramIcon,
   ThriveIcon,
@@ -3816,6 +3817,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'higgsfield',
+  },
+  taplio: {
+    name: 'Taplio',
+    icon: TaplioIcon,
+    services: {
+      taplio: {
+        name: 'Taplio',
+        description: 'Write, schedule, and engage on LinkedIn with Taplio.',
+        providerId: 'taplio',
+        serviceAccountProviderId: 'taplio-service-account',
+        icon: TaplioIcon,
+        baseProviderIcon: TaplioIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'taplio',
   },
   harmonic: {
     name: 'Harmonic',

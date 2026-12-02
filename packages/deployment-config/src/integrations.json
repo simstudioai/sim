@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-18",
+  "updatedAt": "2026-12-01",
   "integrations": [
     {
       "type": "onepassword",
@@ -28866,6 +28866,154 @@
       "integrationType": "security",
       "tags": ["monitoring"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "taplio",
+      "slug": "taplio",
+      "name": "Taplio",
+      "description": "Write, schedule, and engage on LinkedIn with Taplio",
+      "longDescription": "Create and update LinkedIn post drafts, attach media, schedule or publish posts, read account and post analytics, search the Taplio inspiration library, find posts and comments worth engaging with, and queue comments, likes, and connection requests that stay cancellable until Taplio sends them.",
+      "bgColor": "#3556E6",
+      "iconName": "TaplioIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/taplio",
+      "operations": [
+        {
+          "name": "Create Post Draft",
+          "description": "Create a LinkedIn post draft in Taplio. Nothing is published until the draft is scheduled or published."
+        },
+        {
+          "name": "Get Post Draft",
+          "description": "Get a Taplio post draft by its ID."
+        },
+        {
+          "name": "List Post Drafts",
+          "description": "List the Taplio post drafts that are not scheduled yet, newest first."
+        },
+        {
+          "name": "Update Post Draft",
+          "description": "Replace the text of a Taplio post draft."
+        },
+        {
+          "name": "Delete Post Draft",
+          "description": "Delete a Taplio post draft."
+        },
+        {
+          "name": "Attach Media",
+          "description": "Attach an image, video, GIF, or PDF from a public URL to a Taplio post draft."
+        },
+        {
+          "name": "Schedule Post",
+          "description": "Schedule a Taplio post draft. Taplio publishes it on LinkedIn at the chosen time."
+        },
+        {
+          "name": "Publish Post Now",
+          "description": "Publish a Taplio post draft on LinkedIn right away. Taplio sends it within minutes."
+        },
+        {
+          "name": "Unschedule Post",
+          "description": "Take a scheduled post out of the Taplio queue and turn it back into a draft."
+        },
+        {
+          "name": "Get Post",
+          "description": "Get a scheduled or published Taplio post. Use Get Post Analytics for its metrics."
+        },
+        {
+          "name": "List Posts",
+          "description": "List scheduled and published LinkedIn posts, newest first."
+        },
+        {
+          "name": "Get Analytics Overview",
+          "description": "Get daily LinkedIn account metrics (impressions, engagement, followers, profile views) for a date range."
+        },
+        {
+          "name": "Get Post Analytics",
+          "description": "Get impressions, likes, comments, and reposts for each published LinkedIn post."
+        },
+        {
+          "name": "Search Inspiration",
+          "description": "Search high-performing LinkedIn posts in the Taplio inspiration library. Each search counts toward the daily allowance of the Taplio plan."
+        },
+        {
+          "name": "List Curated Feeds",
+          "description": "List the curated LinkedIn feeds that Find Posts to Comment On can read from, such as LinkedIn Growth."
+        },
+        {
+          "name": "Find Posts to Comment On",
+          "description": "Find LinkedIn posts worth engaging with: the user's own recent posts, a curated feed, or the For You selection."
+        },
+        {
+          "name": "Find Comments to Reply To",
+          "description": "Find comments on LinkedIn posts that still deserve a reply. The user's own comments and the ones already answered are left out."
+        },
+        {
+          "name": "Create Comment Draft",
+          "description": "Draft a comment on a LinkedIn post, or a reply to a comment. Nothing is posted until the draft is sent."
+        },
+        {
+          "name": "Get Comment Draft",
+          "description": "Get a Taplio comment draft with its status (draft, pending, posted, failed, or cancelled)."
+        },
+        {
+          "name": "List Comment Drafts",
+          "description": "List Taplio comment drafts, newest first."
+        },
+        {
+          "name": "Update Comment Draft",
+          "description": "Replace the text of a Taplio comment draft that has not been sent."
+        },
+        {
+          "name": "Delete Comment Draft",
+          "description": "Discard a Taplio comment draft that has not been sent."
+        },
+        {
+          "name": "Send Comment Draft",
+          "description": "Queue a comment draft for posting. Taplio posts it under the user's name minutes to hours later, and it can be cancelled until then."
+        },
+        {
+          "name": "Cancel Queued Comment",
+          "description": "Cancel a comment that Taplio has queued but not posted yet."
+        },
+        {
+          "name": "List Posted Comments",
+          "description": "List the comments the user has posted on LinkedIn through Taplio, newest first."
+        },
+        {
+          "name": "Like Post",
+          "description": "Queue a like on a LinkedIn post or comment. Taplio sends it shortly after, and it can be cancelled until then."
+        },
+        {
+          "name": "Get Like",
+          "description": "Get a like queued through Taplio with its status."
+        },
+        {
+          "name": "Cancel Queued Like",
+          "description": "Cancel a like that Taplio has queued but not sent yet."
+        },
+        {
+          "name": "Send Connection Request",
+          "description": "Queue a LinkedIn connection request without a note. Taplio sends it on the account's sending schedule, and it can be cancelled until then."
+        },
+        {
+          "name": "Get Connection Request",
+          "description": "Get a connection request sent through Taplio with its status."
+        },
+        {
+          "name": "Cancel Connection Request",
+          "description": "Cancel a connection request that Taplio has queued but not sent yet."
+        },
+        {
+          "name": "List Connection Requests",
+          "description": "List the connection requests sent through Taplio, newest first."
+        }
+      ],
+      "operationCount": 32,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "marketing",
+      "tags": ["marketing", "scheduling", "automation"],
+      "updatedAt": "2026-12-01"
     },
     {
       "type": "tavily_v2",

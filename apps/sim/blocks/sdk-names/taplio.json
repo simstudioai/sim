@@ -1,0 +1,42 @@
+{
+  "namespace": "taplio",
+  "methods": {
+    "taplio_attach_media": "attachMedia",
+    "taplio_cancel_comment": "cancelQueuedComment",
+    "taplio_cancel_connection_request": "cancelConnectionRequest",
+    "taplio_cancel_like": "cancelQueuedLike",
+    "taplio_create_comment_draft": "createCommentDraft",
+    "taplio_create_post_draft": "createPostDraft",
+    "taplio_delete_comment_draft": "deleteCommentDraft",
+    "taplio_delete_post_draft": "deletePostDraft",
+    "taplio_find_comments_to_reply": "findCommentsToReplyTo",
+    "taplio_find_posts_to_comment": "findPostsToCommentOn",
+    "taplio_get_analytics_overview": "getAnalyticsOverview",
+    "taplio_get_comment_draft": "getCommentDraft",
+    "taplio_get_connection_request": "getConnectionRequest",
+    "taplio_get_like": "getLike",
+    "taplio_get_post": "getPost",
+    "taplio_get_post_analytics": "getPostAnalytics",
+    "taplio_get_post_draft": "getPostDraft",
+    "taplio_like_post": "likePost",
+    "taplio_list_comment_drafts": "listCommentDrafts",
+    "taplio_list_comments": "listPostedComments",
+    "taplio_list_connection_requests": "listConnectionRequests",
+    "taplio_list_curated_feeds": "listCuratedFeeds",
+    "taplio_list_post_drafts": "listPostDrafts",
+    "taplio_list_posts": "listPosts",
+    "taplio_publish_post": "publishPostNow",
+    "taplio_schedule_post": "schedulePost",
+    "taplio_search_inspiration": "searchInspiration",
+    "taplio_send_comment_draft": "sendCommentDraft",
+    "taplio_send_connection_request": "sendConnectionRequest",
+    "taplio_unschedule_post": "unschedulePost",
+    "taplio_update_comment_draft": "updateCommentDraft",
+    "taplio_update_post_draft": "updatePostDraft"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

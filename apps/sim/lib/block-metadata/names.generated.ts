@@ -286,6 +286,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   supabase_v2: 'Supabase',
   table_v2: 'Table',
   tailscale_v2: 'Tailscale',
+  taplio: 'Taplio',
   tavily_v2: 'Tavily',
   telegram_v2: 'Telegram',
   temporal: 'Temporal',

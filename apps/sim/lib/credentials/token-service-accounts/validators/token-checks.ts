@@ -62,6 +62,7 @@ import type { CredentialRegions } from '@/tools/shared/credential-regions'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { buildTaplioUrl, taplioHeaders } from '@/tools/taplio/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
 import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
 import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
@@ -1862,6 +1863,15 @@ export const validateThriveServiceAccount = tokenCheckValidator({
   request: ({ apiToken, domain, providerWorkspaceId = '' }) => ({
     url: `${getThriveBaseUrl(domain, 'v1')}/tags`,
     headers: { ...getThriveHeaders(providerWorkspaceId, apiToken), Accept: 'application/json' },
+  }),
+})
+
+/** Listing one post draft answers 200 for a valid Taplio API key and 401 for any other. */
+export const validateTaplioServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Taplio',
+  request: ({ apiToken }) => ({
+    url: buildTaplioUrl('/posts/drafts', { limit: 1 }),
+    headers: taplioHeaders(apiToken),
   }),
 })
 
