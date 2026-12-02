@@ -12,7 +12,7 @@ import {
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
 import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
-import { getRotatingApiKey } from '@/lib/core/config/api-keys'
+import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { redactDatabaseQueryError } from '@/lib/core/errors/database-query-error'
@@ -310,11 +310,17 @@ async function resolveHostedModelKey(
   }
 }
 
+/** The platform key pool that serves a provider's hosted models (Google's is `gemini`). */
+function hostedKeyPool(provider: string): string {
+  return provider === 'google' ? 'gemini' : provider
+}
+
 /**
  * Whether {@link getApiKeyWithBYOK} would find a key for a catalogued hosted model on hosted Sim,
- * with no caller key: Sim's key when the payer may use it, else the workspace's BYOK key for the
- * provider. Answers without resolving the key, so nothing is decrypted and no pool's rotation
- * advances. Any other model, or a self-hosted deployment, answers false.
+ * with no caller key: Sim's key when the platform holds one for the provider and the payer may
+ * use it, else the workspace's BYOK key for the provider. Answers without resolving the key, so
+ * nothing is decrypted and no pool's rotation advances. Any other model, or a self-hosted
+ * deployment, answers false.
  */
 export async function hasHostedModelKey(
   provider: string,
@@ -326,7 +332,12 @@ export async function hasHostedModelKey(
   if (!getHostedModels().some((hosted) => hosted.toLowerCase() === model.toLowerCase())) {
     return false
   }
-  if (await mayUseHostedKey(workspaceId, options.billingAttribution)) return true
+  if (
+    hasRotatingApiKey(hostedKeyPool(provider)) &&
+    (await mayUseHostedKey(workspaceId, options.billingAttribution))
+  ) {
+    return true
+  }
   return hasBYOKKey(workspaceId, provider as BYOKProviderId, { signal: options.signal })
 }
 
@@ -506,7 +517,7 @@ export async function getApiKeyWithBYOK(
 
       if (isModelHosted) {
         return resolveHostedModelKey(
-          isGeminiModel ? 'gemini' : provider,
+          hostedKeyPool(provider),
           model,
           workspaceId,
           userProvidedKey,

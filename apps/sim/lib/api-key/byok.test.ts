@@ -23,10 +23,12 @@ vi.mock('@/lib/api-key/byok-entitlement', () => ({
 
 vi.mock('@/lib/core/config/api-keys', () => ({
   getRotatingApiKey: mockGetRotatingApiKey,
+  hasRotatingApiKey: mockHasRotatingApiKey,
 }))
 
-const { mockGetRotatingApiKey } = vi.hoisted(() => ({
+const { mockGetRotatingApiKey, mockHasRotatingApiKey } = vi.hoisted(() => ({
   mockGetRotatingApiKey: vi.fn(),
+  mockHasRotatingApiKey: vi.fn(() => true),
 }))
 
 const { mockMayUseHostedKey } = vi.hoisted(() => ({
@@ -242,6 +244,7 @@ describe('hasHostedModelKey', () => {
     mockIsOrganizationBYOKEntitled.mockResolvedValue(true)
     mockGetHostedModels.mockReturnValue([HOSTED_MODEL])
     mockMayUseHostedKey.mockResolvedValue(true)
+    mockHasRotatingApiKey.mockReturnValue(true)
   })
   afterEach(() => setEnvFlags({ isHosted: true }))
 
@@ -281,6 +284,21 @@ describe('hasHostedModelKey', () => {
     await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
       false
     )
+  })
+
+  it("falls through to BYOK when the platform holds no key for the provider's pool", async () => {
+    mockHasRotatingApiKey.mockImplementation((pool: string) => pool !== 'fireworks')
+    const workspaceId = uniqueWorkspaceId()
+    dbChainMockFns.orderBy.mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(false)
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('key-1')])
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(true)
+  })
+
+  it('checks Google models against the gemini key pool, as the provider call does', async () => {
+    mockGetHostedModels.mockReturnValue(['gemini-3.8-flash'])
+    await hasHostedModelKey('google', 'gemini-3.8-flash', uniqueWorkspaceId())
+    expect(mockHasRotatingApiKey).toHaveBeenCalledWith('gemini')
   })
 
   it('refuses a model outside the hosted catalog and self-hosted Sim', async () => {
