@@ -11,6 +11,7 @@ import { initializeSessionFileProvenance } from '@/lib/execution/remote-sandbox/
 import { withSandboxSessionLock } from '@/lib/execution/remote-sandbox/session-lock'
 import type {
   CreateSandboxOptions,
+  ExpiredSandboxSweep,
   SandboxKind,
   SandboxProvider,
   SandboxSessionRequest,
@@ -151,4 +152,14 @@ export async function reapPausedSessionSandboxes(): Promise<{
     })
   })
   return result
+}
+
+/**
+ * Deletes sandboxes the selected provider leaves behind once they finish or outlive their recorded
+ * deadline (for Kubernetes, completed and orphaned pods). A no-op on providers that reap their own.
+ */
+export async function reapExpiredSandboxes(): Promise<ExpiredSandboxSweep> {
+  const provider = resolveProvider()
+  if (!provider.reapExpiredSandboxes) return { deleted: 0, deferred: 0, failed: 0 }
+  return provider.reapExpiredSandboxes(AbortSignal.timeout(REAP_DEADLINE_MS))
 }
