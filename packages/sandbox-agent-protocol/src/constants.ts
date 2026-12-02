@@ -42,6 +42,12 @@ export const SANDBOX_AGENT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024
  */
 export const SANDBOX_AGENT_MAX_EVENT_DATA_BYTES = 64 * 1024
 
+/**
+ * Bytes every output event costs against `maxOutputBytes` on top of its data, so a program
+ * writing tiny chunks exhausts its budget in events rather than flooding the stream with them.
+ */
+export const SANDBOX_AGENT_OUTPUT_EVENT_OVERHEAD_BYTES = 64
+
 /** Upper bound for one NDJSON line, including JSON escaping of a maximal output event. */
 export const SANDBOX_AGENT_MAX_NDJSON_LINE_BYTES = 1024 * 1024
 

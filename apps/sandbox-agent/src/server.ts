@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import {
-  encodeNdjson,
   type FileStatResponse,
   fileStatResponseSchema,
   type HealthzResponse,
@@ -11,7 +10,6 @@ import {
   pathQuerySchema,
   readFileQuerySchema,
   SANDBOX_AGENT_FILE_SIZE_HEADER,
-  SANDBOX_AGENT_HEARTBEAT_MS,
   SANDBOX_AGENT_PROTOCOL_VERSION,
   SANDBOX_AGENT_ROUTES,
   type SandboxAgentErrorBody,
@@ -23,6 +21,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import type { z } from 'zod'
 import { isAuthorized } from '@/auth'
+import { processEventStream } from '@/event-stream'
 import {
   FileOperationError,
   listDirectory,
@@ -32,7 +31,7 @@ import {
   writeFileAtomically,
 } from '@/files'
 import type { Lifetime } from '@/lifetime'
-import type { ProcessRecord, ProcessTable, RecordedEvent } from '@/processes'
+import type { ProcessRecord, ProcessTable } from '@/processes'
 
 const logger = createLogger('SandboxAgentServer')
 
@@ -152,41 +151,10 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-/**
- * Streams a record's events from `from` as NDJSON until the record finishes, with heartbeats
- * while it is quiet. Disconnecting detaches the stream and leaves the process running.
- */
 function eventStream(record: ProcessRecord, from: number): Response {
-  let detach = () => {}
-  let heartbeat: ReturnType<typeof setInterval> | undefined
-  let closed = false
-  const stop = () => {
-    closed = true
-    detach()
-    clearInterval(heartbeat)
-  }
-  const body = new ReadableStream<string>({
-    start(controller) {
-      const end = () => {
-        if (closed) return
-        stop()
-        controller.close()
-      }
-      const send = (event: RecordedEvent) => {
-        if (closed) return
-        controller.enqueue(encodeNdjson(event))
-        if (event.type === 'exit' || event.type === 'rejected') end()
-      }
-      heartbeat = setInterval(() => {
-        if (!closed) controller.enqueue(encodeNdjson({ type: 'heartbeat' }))
-      }, SANDBOX_AGENT_HEARTBEAT_MS)
-      detach = record.subscribe(from, send)
-      if (closed) detach()
-      if (record.finished) end()
-    },
-    cancel: stop,
+  return new Response(processEventStream(record, from), {
+    headers: { 'Content-Type': NDJSON_CONTENT_TYPE },
   })
-  return new Response(body, { headers: { 'Content-Type': NDJSON_CONTENT_TYPE } })
 }
 
 function parseSeq(value: string | null): number {

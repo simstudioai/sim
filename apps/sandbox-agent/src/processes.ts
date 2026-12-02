@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import {
   type ProcessEvent,
   SANDBOX_AGENT_MAX_EVENT_DATA_BYTES,
+  SANDBOX_AGENT_OUTPUT_EVENT_OVERHEAD_BYTES,
   type SandboxAgentRejectionReason,
   type StartProcessRequest,
 } from '@sim/sandbox-agent-protocol'
@@ -27,6 +28,9 @@ const TIMEOUT_EXIT_CODE = 124
  */
 const PIPE_DRAIN_GRACE_MS = 2_000
 
+/** Longest an output byte waits before it is sent as part of a coalesced event. */
+const OUTPUT_FLUSH_MS = 50
+
 /** A finished process stays attachable this long, so a client that lost its stream can read the exit. */
 const FINISHED_RETENTION_MS = 10 * 60 * 1000
 const MAX_RUNNING_PROCESSES = 64
@@ -42,7 +46,7 @@ export class ProcessRecord {
   state: ProcessState = 'launching'
   finishedAtMs?: number
   outputBytes = 0
-  private readonly listeners = new Set<(event: RecordedEvent) => void>()
+  private readonly waiters = new Set<() => void>()
   private child?: ChildProcess
   private cancelled = false
 
@@ -55,7 +59,7 @@ export class ProcessRecord {
     return this.state === 'finished'
   }
 
-  /** Appends the next event, numbering it, and hands it to every attached stream. */
+  /** Appends the next event, numbering it, and wakes every waiting reader. */
   emit(event: DistributiveOmit<RecordedEvent, 'seq'>): void {
     if (this.finished) return
     const recorded = { ...event, seq: this.events.length } as RecordedEvent
@@ -64,21 +68,28 @@ export class ProcessRecord {
       this.state = 'finished'
       this.finishedAtMs = Date.now()
     }
-    for (const listener of this.listeners) listener(recorded)
-    if (this.finished) this.listeners.clear()
+    for (const waiter of this.waiters) waiter()
+    this.waiters.clear()
   }
 
   /**
-   * Replays every event from `from` onward, then follows live events until the record finishes.
-   * Returns the detach function.
+   * Resolves true once the record holds more than `count` events or has finished, or false after
+   * `timeoutMs` with nothing new. Readers pull from {@link events} themselves, so a slow reader
+   * holds a cursor rather than a copy of the output.
    */
-  subscribe(from: number, listener: (event: RecordedEvent) => void): () => void {
-    for (const event of this.events.slice(from)) listener(event)
-    if (this.finished) return () => {}
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
+  waitForEvents(count: number, timeoutMs: number): Promise<boolean> {
+    if (this.events.length > count || this.finished) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      const waiter = () => {
+        clearTimeout(timer)
+        resolve(true)
+      }
+      const timer = setTimeout(() => {
+        this.waiters.delete(waiter)
+        resolve(false)
+      }, timeoutMs)
+      this.waiters.add(waiter)
+    })
   }
 
   attach(child: ChildProcess): void {
@@ -248,38 +259,70 @@ function superviseProcess(
     killGroup(pid, 'SIGKILL')
   }, request.timeoutMs)
 
+  /** Charges `bytes` against the budget, stopping the process group once it is exceeded. */
+  const charge = (bytes: number): boolean => {
+    if (outputLimitExceeded) return false
+    if (record.outputBytes + bytes > request.maxOutputBytes) {
+      outputLimitExceeded = true
+      killGroup(pid, 'SIGKILL')
+      return false
+    }
+    record.outputBytes += bytes
+    return true
+  }
+
+  /**
+   * Coalesces one stream's output: chunks accumulate until {@link SANDBOX_AGENT_MAX_EVENT_DATA_BYTES}
+   * or {@link OUTPUT_FLUSH_MS} pass, so a program writing a byte at a time produces a few events a
+   * second rather than one per write. Each event is also charged a fixed overhead, which bounds
+   * the event count (and its JSON framing) by the same budget as the bytes.
+   */
   const forward = (stream: NodeJS.ReadableStream | null, type: 'stdout' | 'stderr') => {
     const decoder = new TextDecoder('utf-8')
-    stream?.on('data', (chunk: Buffer) => {
-      if (outputLimitExceeded) return
-      if (record.outputBytes + chunk.byteLength > request.maxOutputBytes) {
-        outputLimitExceeded = true
-        killGroup(pid, 'SIGKILL')
-        return
-      }
-      record.outputBytes += chunk.byteLength
+    let pending: Buffer[] = []
+    let pendingBytes = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const flush = () => {
+      clearTimeout(timer)
+      timer = undefined
+      if (pendingBytes === 0) return
+      const bytes = Buffer.concat(pending, pendingBytes)
+      pending = []
+      pendingBytes = 0
       for (
         let offset = 0;
-        offset < chunk.byteLength;
+        offset < bytes.byteLength;
         offset += SANDBOX_AGENT_MAX_EVENT_DATA_BYTES
       ) {
+        if (!charge(SANDBOX_AGENT_OUTPUT_EVENT_OVERHEAD_BYTES)) return
         const data = decoder.decode(
-          chunk.subarray(offset, offset + SANDBOX_AGENT_MAX_EVENT_DATA_BYTES),
+          bytes.subarray(offset, offset + SANDBOX_AGENT_MAX_EVENT_DATA_BYTES),
           { stream: true }
         )
         if (data) record.emit({ type, data })
       }
+    }
+    stream?.on('data', (chunk: Buffer) => {
+      if (!charge(chunk.byteLength)) return
+      pending.push(chunk)
+      pendingBytes += chunk.byteLength
+      if (pendingBytes >= SANDBOX_AGENT_MAX_EVENT_DATA_BYTES) flush()
+      else timer ??= setTimeout(flush, OUTPUT_FLUSH_MS)
     })
     stream?.on('end', () => {
+      flush()
       const tail = decoder.decode()
       if (tail && !outputLimitExceeded) record.emit({ type, data: tail })
     })
+    return flush
   }
-  forward(child.stdout, 'stdout')
-  forward(child.stderr, 'stderr')
+  const flushStdout = forward(child.stdout, 'stdout')
+  const flushStderr = forward(child.stderr, 'stderr')
 
   const finish = () => {
     if (record.finished || !exit) return
+    flushStdout()
+    flushStderr()
     clearTimeout(timeoutTimer)
     clearTimeout(drainTimer)
     const signalNumber = exit.signal ? constants.signals[exit.signal] : undefined

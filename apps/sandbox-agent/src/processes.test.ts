@@ -94,6 +94,34 @@ describe('process budgets', () => {
     expect(events.at(-1)).toMatchObject({ type: 'exit', outputLimitExceeded: true })
   })
 
+  it('coalesces a byte-at-a-time writer into a handful of events', async () => {
+    const events = await readEvents(
+      await agent.startProcess({
+        argv: [
+          'python3',
+          '-c',
+          'import sys\nfor _ in range(20000):\n    sys.stdout.write("x")\n    sys.stdout.flush()',
+        ],
+      })
+    )
+    expect(stdoutOf(events)).toBe('x'.repeat(20_000))
+    expect(events.filter((event) => event.type === 'stdout').length).toBeLessThan(200)
+  })
+
+  it('charges each output event against the budget, not only its bytes', async () => {
+    const events = await readEvents(
+      await agent.startProcess({
+        argv: [
+          'python3',
+          '-c',
+          'import sys, time\nfor _ in range(10):\n    sys.stdout.write("x" * 20)\n    sys.stdout.flush()\n    time.sleep(0.1)',
+        ],
+        maxOutputBytes: 600,
+      })
+    )
+    expect(events.at(-1)).toMatchObject({ type: 'exit', outputLimitExceeded: true })
+  })
+
   it('kills the whole process group on timeout, grandchildren included', async () => {
     const pidFile = path.join(agent.root, `grandchild-${generateId()}`)
     const events = await readEvents(
