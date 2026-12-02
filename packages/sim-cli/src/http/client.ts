@@ -21,6 +21,12 @@ import { warnIfCredentialOverCleartext, warnIfProxyIgnored } from './environment
  */
 export class SimApiError extends Error {
   retryAfterMs: number | null = null
+  /**
+   * The failed response's body was not JSON. Sim answers every API call in JSON, so a proxy,
+   * VPN, or WAF in front of it most likely answered instead, and its status says nothing about
+   * the credential.
+   */
+  nonJsonBody = false
   constructor(
     message: string,
     readonly status: number,
@@ -179,7 +185,7 @@ function toNonJsonError(
 
   const text = raw.trim()
   const keepSnippet = !isMarkup && text.length > 0 && text.length <= 200
-  return new SimApiError(
+  const error = new SimApiError(
     `${url} returned ${kind}, not JSON (HTTP ${status}) — check your endpoint.${
       keepSnippet ? ` Response: ${truncate(text, 200, '…')}` : ''
     }`,
@@ -189,6 +195,8 @@ function toNonJsonError(
     1,
     requestId
   )
+  error.nonJsonBody = true
+  return error
 }
 
 /**
@@ -419,6 +427,7 @@ function rateLimitedError(error: SimApiError, resends: number): SimApiError {
     error.requestId
   )
   refusal.retryAfterMs = error.retryAfterMs
+  refusal.nonJsonBody = error.nonJsonBody
   return refusal
 }
 
@@ -809,17 +818,18 @@ export class SimClient {
     if (!response.ok) {
       const raw = await readResponseText(response)
       const refused = toApiError(url, response, raw)
-      const error =
-        response.status === 401
-          ? new SimApiError(
-              `${refused.message} — ${this.credentialRemedy()}`,
-              refused.status,
-              refused.code ?? AUTH_REQUIRED_CODE,
-              refused.details,
-              AUTH_REQUIRED_EXIT_CODE,
-              refused.requestId
-            )
-          : refused
+      let error = refused
+      if (response.status === 401) {
+        error = new SimApiError(
+          `${refused.message} — ${this.credentialRemedy()}`,
+          refused.status,
+          refused.code ?? AUTH_REQUIRED_CODE,
+          refused.details,
+          AUTH_REQUIRED_EXIT_CODE,
+          refused.requestId
+        )
+        error.nonJsonBody = refused.nonJsonBody
+      }
       error.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), 300_000)
       if (namesKeyScopeRefusal(error)) {
         error.message = `${error.message} — this operation does not support workspace API keys; use an OAuth login or personal API key: ${this.credentialRemedy()}`
