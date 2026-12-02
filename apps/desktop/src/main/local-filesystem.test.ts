@@ -1,4 +1,5 @@
 import {
+  chmod,
   type FileHandle,
   lstat,
   mkdir,
@@ -13,7 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
@@ -30,7 +31,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 })
 
 import type { LocalFilesystemMount, LocalFilesystemResponse } from '@sim/desktop-bridge'
-import { LocalFilesystemService } from '@/main/local-filesystem'
+import { Menu } from 'electron'
+import { accessDeniedMessage, LocalFilesystemService } from '@/main/local-filesystem'
 import type {
   LocalFilesystemGrantStore,
   PersistedLocalFilesystemGrant,
@@ -267,9 +269,13 @@ describe('LocalFilesystemService', () => {
     ).toBe(false)
   })
 
-  it('reads UTF-16 files by their byte-order mark and non-UTF-8 files as Windows-1252', async () => {
+  it('reads UTF-16 by its byte-order mark, mostly-UTF-8 as UTF-8, and other text as Windows-1252', async () => {
     await writeFile(join(root, 'utf16.csv'), Buffer.from('\uFEFFname,café\n', 'utf16le'))
     await writeFile(join(root, 'legacy.csv'), Buffer.from([...Buffer.from('name,caf'), 0xe9]))
+    await writeFile(
+      join(root, 'notes.txt'),
+      Buffer.concat([Buffer.from('café '), Buffer.from([0xff]), Buffer.from(' é')])
+    )
     const granted = await mount(service)
 
     expect(
@@ -278,6 +284,9 @@ describe('LocalFilesystemService', () => {
     expect(
       dataOf(await service.handle({ operation: 'read', uri: `${granted.uri}legacy.csv` }))
     ).toMatchObject({ content: 'name,café' })
+    expect(
+      dataOf(await service.handle({ operation: 'read', uri: `${granted.uri}notes.txt` }))
+    ).toMatchObject({ content: 'café \uFFFD é' })
   })
 
   it('hands back nothing from a folder forgotten while the read ran', async () => {
@@ -536,42 +545,34 @@ describe('LocalFilesystemService', () => {
     ).resolves.toMatchObject({ ok: true })
   })
 
-  it('refuses a read whose folder is forgotten while a remount is being confirmed', async () => {
-    const granted = await mount(service)
+  it('deactivates a grant whose folder reappears on a different device mid-session, keeping it remembered', async () => {
+    const grantStore = new MemoryGrantStore()
+    const remembering = new LocalFilesystemService({
+      chooseDirectory: async () => root,
+      grantStore,
+    })
+    const granted = await mount(remembering)
     const canonicalRoot = await realpath(root)
     const realLstat = vi.mocked(lstat).getMockImplementation()
     const realStat = vi.mocked(stat).getMockImplementation()
-    const realReadFile = vi.mocked(readFile).getMockImplementation()
-    if (!realLstat || !realStat || !realReadFile) throw new Error('Missing real filesystem')
-    // Every look at the root sees a new device number, as a volume remounted mid-read would.
-    let remounts = 0n
-    let readDone = false
-    vi.mocked(lstat).mockImplementation((async (path: string, options?: { bigint?: boolean }) => {
-      const metadata = await realLstat(path, options as never)
-      if (path === canonicalRoot && typeof metadata.dev === 'bigint') {
-        remounts++
-        metadata.dev += remounts
+    if (!realLstat || !realStat) throw new Error('Missing real filesystem')
+    const remounted =
+      (read: typeof realStat) => async (path: string, options?: { bigint?: boolean }) => {
+        const metadata = await read(path, options as never)
+        if (path === canonicalRoot && typeof metadata.dev === 'bigint') metadata.dev += 1n
+        return metadata
       }
-      return metadata
-    }) as never)
-    vi.mocked(stat).mockImplementation((async (path: string, options?: { bigint?: boolean }) => {
-      const metadata = await realStat(path, options as never)
-      if (path === dirname(canonicalRoot) && typeof metadata.dev === 'bigint') {
-        metadata.dev += remounts
-        if (readDone) void service.handle({ operation: 'forget_mount', uri: granted.uri })
-      }
-      return metadata
-    }) as never)
-    vi.mocked(readFile).mockImplementationOnce(async (...args) => {
-      const content = await realReadFile(...args)
-      readDone = true
-      return content
-    })
+    vi.mocked(lstat).mockImplementation(remounted(realLstat) as never)
+    vi.mocked(stat).mockImplementation(remounted(realStat) as never)
 
     try {
       await expect(
-        service.handle({ operation: 'read', uri: `${granted.uri}README.md` })
-      ).resolves.toMatchObject({ ok: false, code: 'MOUNT_NOT_FOUND' })
+        remembering.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+      ).resolves.toMatchObject({ ok: false, code: 'ACCESS_DENIED' })
+      expect(dataOf(await remembering.handle({ operation: 'list_mounts' }))).toEqual({
+        mounts: [],
+      })
+      expect(grantStore.grants).toMatchObject([{ id: granted.id, rootPath: canonicalRoot }])
     } finally {
       vi.mocked(lstat).mockImplementation(realLstat)
       vi.mocked(stat).mockImplementation(realStat)
@@ -609,6 +610,106 @@ describe('LocalFilesystemService', () => {
       vi.mocked(realpath).mockImplementation(realRealpath)
     }
   })
+
+  it('escapes control and direction characters in an unavailable folder menu label', async () => {
+    const grantStore = new MemoryGrantStore()
+    grantStore.grants = [
+      {
+        id: 'unplugged',
+        name: 'Drive',
+        rootPath: `/Volumes/Missing ${String.fromCodePoint(0x202e)}fdp.exe`,
+        dev: '1',
+        ino: '2',
+      },
+    ]
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    restarted.showAccessMenu({ isDestroyed: () => false } as never)
+    expect(vi.mocked(Menu.buildFromTemplate).mock.lastCall?.[0]).toContainEqual(
+      expect.objectContaining({ label: '/Volumes/Missing \\u202efdp.exe (unavailable)' })
+    )
+  })
+
+  it('checks remembered folders past one hung share, but never more than two shares at once', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const shares = ['first', 'second', 'third'].map((name) => `${root}-${name}-share`)
+    const stalled = shares.map((rootPath, index) => ({
+      id: `stalled-share-${index}`,
+      name: 'Share',
+      rootPath,
+      dev: '1',
+      ino: '2',
+    }))
+    grantStore.grants = [stalled[0], ...grantStore.grants, stalled[1], stalled[2]]
+    const realRealpath = vi.mocked(realpath).getMockImplementation()
+    if (!realRealpath) throw new Error('Missing real filesystem')
+    let checking = 0
+    vi.mocked(realpath).mockImplementation(((path: string, options?: never) => {
+      if (!shares.includes(path)) return realRealpath(path, options)
+      checking++
+      return new Promise(() => {})
+    }) as never)
+
+    try {
+      const restarted = new LocalFilesystemService({ grantStore })
+      await restarted.initialize()
+      expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
+        mounts: [granted],
+      })
+      await restarted.handle({ operation: 'list_mounts' })
+      await restarted.handle({ operation: 'list_mounts' })
+      expect(checking).toBe(2)
+    } finally {
+      vi.mocked(realpath).mockImplementation(realRealpath)
+    }
+  })
+
+  it('keeps the security-scoped bookmark of a grant the user selects again', async () => {
+    const grantStore = new MemoryGrantStore()
+    await mount(new LocalFilesystemService({ chooseDirectory: async () => root, grantStore }))
+    const [stored] = grantStore.grants
+    grantStore.grants = [
+      { ...stored, dev: (BigInt(String(stored.dev)) + 1n).toString(), bookmark: 'bookmark' },
+    ]
+    const restarted = new LocalFilesystemService({
+      chooseDirectory: async () => root,
+      grantStore,
+      startAccessingBookmark: () => () => {},
+    })
+    await restarted.initialize()
+    await mount(restarted)
+    expect(grantStore.grants).toEqual([{ ...stored, bookmark: 'bookmark' }])
+  })
+
+  it.skipIf(process.getuid?.() === 0)(
+    'reports file permissions separately from a macOS privacy refusal',
+    async () => {
+      await writeFile(join(root, 'locked.txt'), 'secret')
+      await chmod(join(root, 'locked.txt'), 0o000)
+      const granted = await mount(service)
+      await expect(
+        service.handle({ operation: 'read', uri: `${granted.uri}locked.txt` })
+      ).resolves.toMatchObject({
+        ok: false,
+        code: 'ACCESS_DENIED',
+        error: expect.stringContaining("don't have permission"),
+      })
+
+      vi.mocked(readFile).mockRejectedValueOnce(
+        Object.assign(new Error('Operation not permitted'), { code: 'EPERM' })
+      )
+      await expect(
+        service.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+      ).resolves.toMatchObject({
+        ok: false,
+        code: 'ACCESS_DENIED',
+        error: accessDeniedMessage({ code: 'EPERM' }),
+      })
+    }
+  )
 
   it('starts without waiting on a remembered share that stops responding', async () => {
     const grantStore = new MemoryGrantStore()
@@ -653,21 +754,36 @@ describe('LocalFilesystemService', () => {
     expect(grantStore.grants).toEqual([])
   })
 
-  it('restores a folder on a remounted volume, whose device number changed but inode did not', async () => {
+  it.each([
+    [
+      'whose device changed',
+      (stored: PersistedLocalFilesystemGrant) => ({
+        ...stored,
+        dev: (BigInt(String(stored.dev)) + 1n).toString(),
+      }),
+    ],
+    [
+      'saved without a device and inode',
+      ({ dev, ino, ...legacy }: PersistedLocalFilesystemGrant) => legacy,
+    ],
+  ])('keeps a grant %s inactive until the user selects the folder again', async (_, change) => {
     const grantStore = new MemoryGrantStore()
     const granted = await mount(
       new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
     )
     const [stored] = grantStore.grants
-    const remountedDev = (BigInt(String(stored.dev)) + 1n).toString()
-    grantStore.grants = [{ ...stored, dev: remountedDev }]
+    grantStore.grants = [change(stored)]
 
-    const restarted = new LocalFilesystemService({ grantStore })
+    const restarted = new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
     await restarted.initialize()
-    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
-      mounts: [granted],
-    })
-    expect(grantStore.grants).toMatchObject([{ id: granted.id, dev: stored.dev }])
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+    await expect(
+      restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+    ).resolves.toMatchObject({ ok: false, code: 'ACCESS_DENIED' })
+    expect(grantStore.grants).toMatchObject([{ id: granted.id }])
+
+    expect(await mount(restarted)).toEqual(granted)
+    expect(grantStore.grants).toEqual([stored])
   })
 
   it('keeps a volume-root grant on a new device inactive, since every root shares its inode', async () => {

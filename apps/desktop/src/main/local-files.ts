@@ -12,11 +12,11 @@ import { isRecordLike } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { PDFDocument } from 'pdf-lib'
 import {
-  isAccessDeniedError,
+  accessDeniedMessage,
+  detectTextEncoding,
   isWithinRoot,
   type LocalFileAccess,
-  osAccessDeniedMessage,
-  utf16Encoding,
+  TEXT_ENCODING_SAMPLE_BYTES,
 } from '@/main/local-filesystem'
 import { readNativeDirectory } from '@/main/native-directory'
 
@@ -65,9 +65,8 @@ function isSkippedImportName(name: string): boolean {
 }
 
 /**
- * Whether a read that failed as UTF-8 only did so because its offset lands inside a multi-byte
- * character, which a nextOffset this tool returned never does. Such a read is a caller error, not
- * a sign the file uses another encoding.
+ * Whether a UTF-8 read's offset lands inside a multi-byte character, which a nextOffset this tool
+ * returned never does. Such a read is a caller error, not a stray invalid byte.
  */
 async function startsInsideUtf8Character(
   file: OpenedFile,
@@ -75,13 +74,17 @@ async function startsInsideUtf8Character(
   bytes: Buffer
 ): Promise<boolean> {
   if (offset === 0 || (bytes[0] & 0xc0) !== 0x80) return false
+  let continuation = 1
+  while (continuation < Math.min(3, bytes.length) && (bytes[continuation] & 0xc0) === 0x80)
+    continuation++
   const before = Buffer.alloc(Math.min(3, offset))
   const { bytesRead } = await file.read(before, 0, before.length, offset - before.length)
   for (let length = 1; length <= bytesRead; length++) {
     try {
+      // Complete unless the page ends first, so a malformed sequence is not taken for a split one.
       new TextDecoder('utf-8', { fatal: true }).decode(
-        Buffer.concat([before.subarray(before.length - length), bytes]),
-        { stream: true }
+        Buffer.concat([before.subarray(before.length - length), bytes.subarray(0, continuation)]),
+        { stream: continuation === bytes.length }
       )
       return true
     } catch {}
@@ -101,20 +104,22 @@ function incompleteUtf8Tail(bytes: Buffer): number {
   return 0
 }
 
-/** Text the read tool returns, decoded so `nextOffset` always lands on a character boundary. */
+/**
+ * Text the read tool returns, in the encoding the file's start decides so every page decodes
+ * alike, and ending so `nextOffset` always lands on a character boundary.
+ */
 async function decodeTextRead(
   file: OpenedFile,
-  header: Buffer,
+  encoding: ReturnType<typeof detectTextEncoding>,
   bytes: Buffer,
   offset: number,
   more: boolean
 ): Promise<{ text: string; byteLength: number; note?: string } | null> {
-  const utf16 = utf16Encoding(header)
-  if (utf16) {
+  if (encoding === 'utf-16le' || encoding === 'utf-16be') {
     if (offset % 2 !== 0) throw new Error('This file is UTF-16 text; read from an even offset.')
     let text: string
     try {
-      text = new TextDecoder(utf16, { fatal: true, ignoreBOM: true }).decode(bytes, {
+      text = new TextDecoder(encoding, { fatal: true, ignoreBOM: true }).decode(bytes, {
         stream: more,
       })
     } catch {
@@ -125,25 +130,18 @@ async function decodeTextRead(
     return { text, byteLength: text.length * 2 }
   }
   if (bytes.includes(0)) return null
-  /** Retain partial characters for the next page; preserving BOM keeps byte offsets exact. */
-  try {
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, {
-      stream: more,
-    })
-    return { text, byteLength: Buffer.byteLength(text) }
-  } catch {
-    if (await startsInsideUtf8Character(file, offset, bytes))
-      throw new Error(
-        'This offset falls inside a UTF-8 character. Continue from a nextOffset this tool returned.'
-      )
-    // End before a UTF-8 character the page cut short, so the next page never starts inside it.
-    const page = more ? bytes.subarray(0, bytes.length - incompleteUtf8Tail(bytes)) : bytes
-    return {
-      text: new TextDecoder('windows-1252').decode(page),
-      byteLength: page.length,
-      note: WINDOWS_1252_NOTE,
-    }
+  if (encoding === 'windows-1252') {
+    const text = new TextDecoder('windows-1252').decode(bytes)
+    return { text, byteLength: bytes.length, note: WINDOWS_1252_NOTE }
   }
+  if (await startsInsideUtf8Character(file, offset, bytes))
+    throw new Error(
+      'This offset falls inside a UTF-8 character. Continue from a nextOffset this tool returned.'
+    )
+  // End before a character the page cut short; keeping the BOM keeps byte offsets exact.
+  const page = more ? bytes.subarray(0, bytes.length - incompleteUtf8Tail(bytes)) : bytes
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(page)
+  return { text, byteLength: page.length }
 }
 
 async function isFinderAlias(path: string, access: LocalFileAccess): Promise<boolean> {
@@ -159,7 +157,7 @@ async function isFinderAlias(path: string, access: LocalFileAccess): Promise<boo
 
 /** A local file failure as shown to the model and user, without raw errno text or host paths for OS refusals. */
 export function localFileErrorMessage(error: unknown): string {
-  return isAccessDeniedError(error) ? osAccessDeniedMessage() : getErrorMessage(error)
+  return accessDeniedMessage(error) ?? getErrorMessage(error)
 }
 
 async function readApprovedDirectory(path: string, access: LocalFileAccess) {
@@ -254,12 +252,14 @@ async function inspect(
     const offset = boundedInteger(args.offset, 0, Number.MAX_SAFE_INTEGER)
     const limit = boundedInteger(args.limit, MAX_READ_BYTES, MAX_READ_BYTES)
     if (!limit) throw new Error('Read limit must be positive.')
+    const sample = Buffer.alloc(Math.min(info.size, TEXT_ENCODING_SAMPLE_BYTES))
+    const sampled = await file.read(sample, 0, sample.length, 0)
     const buffer = Buffer.alloc(Math.min(limit, Math.max(0, info.size - offset)))
     const { bytesRead } = await file.read(buffer, 0, buffer.length, offset)
     const bytes = buffer.subarray(0, bytesRead)
     const decoded = await decodeTextRead(
       file,
-      header,
+      detectTextEncoding(sample.subarray(0, sampled.bytesRead), info.size > sampled.bytesRead),
       bytes,
       offset,
       offset + bytesRead < info.size

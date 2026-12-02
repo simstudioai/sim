@@ -1,6 +1,6 @@
 import { type BigIntStats, constants, type Dirent } from 'node:fs'
 import { type FileHandle, lstat, open, opendir, readFile, realpath, stat } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import type {
   LocalFilesystemData,
   LocalFilesystemEntry,
@@ -97,53 +97,57 @@ function folderUnavailable(): LocalFilesystemError {
   )
 }
 
-/** The message for an operating-system refusal, pointing macOS users at the privacy setting that causes it. */
-export function osAccessDeniedMessage(): string {
+function folderNeedsConsent(): LocalFilesystemError {
+  return new LocalFilesystemError(
+    'ACCESS_DENIED',
+    'That folder is now on a different drive or share. Select it again to keep using it.'
+  )
+}
+
+/**
+ * The message for an operating-system refusal, or null when the error is not one. macOS privacy
+ * protection (Files and Folders, Full Disk Access) refuses with EPERM; EACCES is an ordinary file
+ * permission or ownership refusal that no privacy setting fixes.
+ */
+export function accessDeniedMessage(error: unknown): string | null {
+  const code = isRecordLike(error) ? error.code : undefined
+  if (code === 'EACCES') return "You don't have permission to open this file or folder."
+  if (code !== 'EPERM') return null
   return process.platform === 'darwin'
     ? 'macOS blocked Sim from reading this location. Allow Sim in System Settings › Privacy & Security › Files and Folders, then try again.'
     : 'The operating system denied access to this location.'
 }
 
-/** Whether an error is the operating system refusing access (permissions or macOS privacy). */
-export function isAccessDeniedError(error: unknown): boolean {
-  const code = isRecordLike(error) ? error.code : undefined
-  return code === 'EPERM' || code === 'EACCES'
-}
-
 /**
- * Whether a directory is the root of its filesystem. Every volume root shares the same small
- * inode number, so a root's inode says nothing about which volume is mounted there.
+ * A path as native UI shows it: verbatim, except that control and format characters (direction
+ * marks, zero-width characters) appear as `\uXXXX` so a name cannot reorder or hide part of it.
  */
-async function isFilesystemRoot(path: string, metadata: BigIntStats): Promise<boolean> {
-  const parent = dirname(path)
-  if (parent === path) return true
-  try {
-    return (await stat(parent, { bigint: true })).dev !== metadata.dev
-  } catch {
-    return true
-  }
+export function displayPath(path: string): string {
+  return path.replace(/[\p{Cc}\p{Cf}]/gu, (character) => {
+    const hex = (character.codePointAt(0) ?? 0).toString(16)
+    return hex.length > 4 ? `\\u{${hex}}` : `\\u${hex.padStart(4, '0')}`
+  })
 }
 
 /**
  * Checks that a remembered folder path still names the folder the user granted.
  *
- * Identity is the canonical path plus its inode. The device number is also compared, but a
- * removable drive or network share gets a new device number each time it is mounted, while the
- * inode numbers on it stay the same. So:
- * - same path, device and inode: the granted folder.
- * - same path and inode on a new device, below the volume root: the same folder on a remounted
- *   volume. Replacing it would take a crafted filesystem mounted at that exact path, which holds
- *   only content its creator already controls, never another folder of the user's.
- * - same device, different inode, or no longer a directory: the folder was replaced, so the grant
+ * Identity is the canonical path plus its device and inode numbers:
+ * - same device and inode: the granted folder, restored without asking.
+ * - same device, different inode or no longer a directory: the folder was replaced, so the grant
  *   is dropped.
- * - anything else (missing, unreadable, now a link, a volume root on a new device, a new device
- *   with a new inode): unproven either way. The grant is kept but stays inactive until the
- *   folder is back.
+ * - a different device, or a grant saved before identities were recorded: unconfirmed. Inode
+ *   numbers are not unique across volumes (FAT and exFAT derive them from a file's position, so a
+ *   different drive with the same name and layout matches), and a remounted drive or share can
+ *   get a new device number. The grant is kept but stays inactive until the user allows the
+ *   folder again, which records its new identity.
+ * - missing, unreadable, or now reached through a link: unavailable. The grant is kept and
+ *   retried on use.
  */
 async function confirmGrantIdentity(
   rootPath: string,
   expected: { dev: bigint; ino: bigint } | undefined
-): Promise<BigIntStats | 'replaced' | 'unavailable'> {
+): Promise<BigIntStats | 'replaced' | 'unconfirmed' | 'unavailable'> {
   let resolved: string
   let metadata: BigIntStats
   try {
@@ -153,11 +157,10 @@ async function confirmGrantIdentity(
     return 'unavailable'
   }
   if (resolved !== rootPath) return 'unavailable'
-  if (!metadata.isDirectory()) return 'replaced'
-  if (!expected || (metadata.dev === expected.dev && metadata.ino === expected.ino)) return metadata
-  if (metadata.dev === expected.dev) return 'replaced'
-  if (metadata.ino !== expected.ino) return 'unavailable'
-  return (await isFilesystemRoot(rootPath, metadata)) ? 'unavailable' : metadata
+  if (!expected || metadata.dev !== expected.dev) {
+    return metadata.isDirectory() ? 'unconfirmed' : 'unavailable'
+  }
+  return metadata.isDirectory() && metadata.ino === expected.ino ? metadata : 'replaced'
 }
 
 /** Operations that read inside one granted folder, named by the request's `uri`. */
@@ -336,27 +339,44 @@ function isBinary(buffer: Uint8Array): boolean {
   return false
 }
 
-/** The UTF-16 byte order a file's leading byte-order mark declares, if any. */
-export function utf16Encoding(start: Uint8Array): 'utf-16le' | 'utf-16be' | null {
-  if (start[0] === 0xff && start[1] === 0xfe) return 'utf-16le'
-  if (start[0] === 0xfe && start[1] === 0xff) return 'utf-16be'
-  return null
-}
+/** How much of a file's start decides its text encoding. */
+export const TEXT_ENCODING_SAMPLE_BYTES = 64 * 1024
 
 /**
- * Decodes a whole text file: UTF-16 when it starts with a byte-order mark, otherwise UTF-8, and
- * Windows-1252 when the bytes are not valid UTF-8 (older Windows and Excel exports). Returns null
- * for binary content.
+ * The encoding of a text file, decided once from its opening bytes so every part of it decodes
+ * alike. A byte-order mark names it. Otherwise it is UTF-8 when the sample has no invalid
+ * sequences, or more valid multi-byte characters than invalid bytes (a UTF-8 file with a stray
+ * bad byte, which decodes as U+FFFD), and Windows-1252 (older Windows and Excel exports) when not.
+ * `truncated` says the file continues past `start`, which may then end inside a character.
  */
-function decodeTextFile(buffer: Uint8Array): string | null {
-  const utf16 = utf16Encoding(buffer)
-  if (utf16) return new TextDecoder(utf16).decode(buffer)
-  if (isBinary(buffer)) return null
+export function detectTextEncoding(
+  start: Uint8Array,
+  truncated: boolean
+): 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252' {
+  if (start[0] === 0xff && start[1] === 0xfe) return 'utf-16le'
+  if (start[0] === 0xfe && start[1] === 0xff) return 'utf-16be'
+  if (start[0] === 0xef && start[1] === 0xbb && start[2] === 0xbf) return 'utf-8'
+  const sampled = start.subarray(0, TEXT_ENCODING_SAMPLE_BYTES)
+  const partial = truncated || start.length > TEXT_ENCODING_SAMPLE_BYTES
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
-  } catch {
-    return new TextDecoder('windows-1252').decode(buffer)
+    new TextDecoder('utf-8', { fatal: true }).decode(sampled, { stream: partial })
+    return 'utf-8'
+  } catch {}
+  const sample = new TextDecoder('utf-8').decode(sampled, { stream: partial })
+  let invalid = 0
+  let multibyte = 0
+  for (const character of sample) {
+    if (character === '\uFFFD') invalid++
+    else if (character > '\x7f') multibyte++
   }
+  return multibyte > invalid ? 'utf-8' : 'windows-1252'
+}
+
+/** Decodes a whole text file in the encoding {@link detectTextEncoding} picks; null for binary content. */
+function decodeTextFile(buffer: Uint8Array): string | null {
+  const encoding = detectTextEncoding(buffer, false)
+  if (encoding !== 'utf-16le' && encoding !== 'utf-16be' && isBinary(buffer)) return null
+  return new TextDecoder(encoding).decode(buffer)
 }
 
 function safeError(error: unknown): LocalFilesystemError {
@@ -374,9 +394,8 @@ function safeError(error: unknown): LocalFilesystemError {
   if (code === 'ENOENT') {
     return new LocalFilesystemError('NOT_FOUND', 'The local file or directory was not found.')
   }
-  if (code === 'EACCES' || code === 'EPERM') {
-    return new LocalFilesystemError('ACCESS_DENIED', osAccessDeniedMessage())
-  }
+  const accessDenied = accessDeniedMessage(error)
+  if (accessDenied) return new LocalFilesystemError('ACCESS_DENIED', accessDenied)
   return new LocalFilesystemError('IO_ERROR', 'The local filesystem operation failed.')
 }
 
@@ -459,7 +478,12 @@ export class LocalFilesystemService {
   private readonly mounts = new Map<string, GrantedMount>()
   /** Remembered grants whose folder can't be confirmed yet; kept and retried on use. */
   private readonly unavailable = new Map<string, PersistedLocalFilesystemGrant>()
+  /** Waiting grants whose folder is present on a different device; the user must allow them again. */
+  private readonly unconfirmed = new Set<string>()
   private readonly reviving = new Map<string, Promise<void>>()
+  /** Revive attempts run one at a time, so hung shares cannot fill the shared I/O thread pool. */
+  private reviveQueue: Promise<void> = Promise.resolve()
+  private stalledRevive?: Promise<void>
   private readonly activeRequests = new Map<string, AbortController>()
   private readonly chooseDirectory: () => Promise<string | SelectedDirectory | null>
   private readonly grantStore?: LocalFilesystemGrantStore
@@ -514,6 +538,7 @@ export class LocalFilesystemService {
     }
     this.mounts.clear()
     this.unavailable.clear()
+    this.unconfirmed.clear()
   }
 
   /** Revoke every remembered grant, used on sign-out and origin changes. */
@@ -806,7 +831,7 @@ export class LocalFilesystemService {
         )
       }
       const id = existing?.id ?? waiting?.id ?? generateId()
-      const bookmark = selected.bookmark ?? existing?.bookmark
+      const bookmark = selected.bookmark ?? existing?.bookmark ?? waiting?.bookmark
       const nextStopAccessing = selected.bookmark
         ? releaseAccess
         : (existing?.stopAccessing ??
@@ -826,7 +851,10 @@ export class LocalFilesystemService {
         ...(nextStopAccessing ? { stopAccessing: nextStopAccessing } : {}),
       }
       this.mounts.set(id, mount)
-      if (waiting) this.unavailable.delete(id)
+      if (waiting) {
+        this.unavailable.delete(id)
+        this.unconfirmed.delete(id)
+      }
       try {
         mount.remembered = await runAccountDataMutation(generation, () => this.persistMounts())
       } catch (error) {
@@ -898,28 +926,25 @@ export class LocalFilesystemService {
 
   /**
    * Confirms a live grant still names the folder the user chose, by the rule in
-   * {@link confirmGrantIdentity}. A volume remounted mid-session keeps its grant: the new device
-   * number is adopted in place, so later native opens check against it.
+   * {@link confirmGrantIdentity}. A folder that reappears on a different device mid-session goes
+   * back to waiting, still remembered, until the user allows it again.
    */
   private async assertMountCurrent(mount: GrantedMount): Promise<void> {
     let root: BigIntStats
     try {
       root = await lstat(mount.rootPath, { bigint: true })
     } catch (error) {
-      throw isAccessDeniedError(error) ? error : folderUnavailable()
+      throw accessDeniedMessage(error) ? error : folderUnavailable()
     }
-    if (
-      this.mounts.get(mount.id) === mount &&
-      root.isDirectory() &&
-      root.ino === mount.ino &&
-      root.dev !== mount.dev &&
-      !(await isFilesystemRoot(mount.rootPath, root))
-    ) {
-      mount.dev = root.dev
-    }
-    // Read after the wait above: the folder may have been forgotten during it.
     const current = this.mounts.get(mount.id)
     if (!current || current.rootPath !== mount.rootPath) throw mountNotFound()
+    if (current === mount && root.isDirectory() && root.dev !== mount.dev) {
+      mount.stopAccessing?.()
+      this.mounts.delete(mount.id)
+      this.unavailable.set(mount.id, this.persistedGrant(mount))
+      this.unconfirmed.add(mount.id)
+      throw folderNeedsConsent()
+    }
     if (
       current.dev !== mount.dev ||
       current.ino !== mount.ino ||
@@ -951,14 +976,14 @@ export class LocalFilesystemService {
       { label: 'Add Folder…', click: () => run(() => this.mountDirectory()) },
       { type: 'separator' },
       ...[...this.mounts.values()].map((mount) => ({
-        label: mount.rootPath,
+        label: displayPath(mount.rootPath),
         submenu: [
           { label: 'Show Folder', click: () => run(async () => this.revealMount(mount.uri)) },
           { label: 'Forget Folder', click: () => run(() => this.forgetMount(mount.uri)) },
         ],
       })),
       ...[...this.unavailable.values()].map((grant) => ({
-        label: `${grant.rootPath} (unavailable)`,
+        label: `${displayPath(grant.rootPath)} (unavailable)`,
         submenu: [
           { label: 'Forget Folder', click: () => run(() => this.forgetUnavailableGrant(grant.id)) },
         ],
@@ -967,6 +992,16 @@ export class LocalFilesystemService {
         ? [{ label: 'No folders allowed', enabled: false }]
         : []),
     ]).popup({ window: parent })
+  }
+
+  /** The root of a remembered grant covering `path` that the user must allow again, if any. */
+  unconfirmedRootFor(path: string): string | undefined {
+    for (const grant of this.unavailable.values()) {
+      if (this.unconfirmed.has(grant.id) && isWithinRoot(grant.rootPath, path)) {
+        return grant.rootPath
+      }
+    }
+    return undefined
   }
 
   private listMounts(): LocalFilesystemData {
@@ -1006,9 +1041,9 @@ export class LocalFilesystemService {
   }
 
   /**
-   * Retries the waiting grants `select` picks. A share that stops answering keeps retrying in the
-   * background, but callers wait at most {@link REVIVE_WAIT_MS} for it, so it cannot hold up
-   * reads from folders that are available.
+   * Retries the waiting grants `select` picks. A share that stops answering keeps its retry
+   * pending in the background, but callers wait at most {@link REVIVE_WAIT_MS} for it, so it
+   * cannot hold up reads from folders that are available.
    */
   private async reviveWaitingGrants(
     select: (grant: PersistedLocalFilesystemGrant) => boolean
@@ -1027,12 +1062,18 @@ export class LocalFilesystemService {
     clearTimeout(timer)
   }
 
-  /** One retry per waiting grant at a time; the stored grant set is rewritten when it changes. */
+  /**
+   * Queues one retry per waiting grant; the stored grant set is rewritten when it changes. Each
+   * retry can block a thread of libuv's shared pool (4 by default) on a hung share, so they run
+   * one at a time, and one that stalls holds the queue only until any earlier stalled retry ends:
+   * at most two hold threads, and a single hung share never blocks the others.
+   */
   private reviveOnce(grant: PersistedLocalFilesystemGrant): Promise<void> {
     const inFlight = this.reviving.get(grant.id)
     if (inFlight) return inFlight
     const generation = captureAccountDataGeneration()
-    const attempt = this.reviveGrant(grant, generation)
+    const attempt = this.reviveQueue
+      .then(() => this.reviveGrant(grant, generation))
       .then(async (changed) => {
         if (changed && isAccountDataGenerationCurrent(generation)) {
           await runAccountDataMutation(generation, () => this.persistMounts())
@@ -1042,8 +1083,25 @@ export class LocalFilesystemService {
         logger.warn('Could not restore a remembered folder', { error: getErrorMessage(error) })
       )
       .finally(() => this.reviving.delete(grant.id))
+    this.reviveQueue = this.reviveQueue.then(() => this.releaseReviveSlot(attempt))
     this.reviving.set(grant.id, attempt)
     return attempt
+  }
+
+  /** Resolves when the next queued retry may start: once `attempt` ends, or once it stalls. */
+  private async releaseReviveSlot(attempt: Promise<void>): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const settled = await Promise.race([
+      attempt.then(() => true),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), REVIVE_WAIT_MS)
+      }),
+    ])
+    clearTimeout(timer)
+    if (settled) return
+    const earlier = this.stalledRevive
+    this.stalledRevive = attempt
+    await earlier
   }
 
   /** Activates, keeps, or drops one waiting grant; returns whether the stored grant set changed. */
@@ -1057,15 +1115,18 @@ export class LocalFilesystemService {
         ? undefined
         : { dev: BigInt(grant.dev), ino: BigInt(grant.ino) }
     const identity = await confirmGrantIdentity(grant.rootPath, expected)
-    if (
-      !isAccountDataGenerationCurrent(generation) ||
-      this.unavailable.get(grant.id) !== grant ||
-      identity === 'unavailable'
-    ) {
+    if (!isAccountDataGenerationCurrent(generation) || this.unavailable.get(grant.id) !== grant) {
       stopAccessing?.()
       return false
     }
+    if (identity === 'unavailable' || identity === 'unconfirmed') {
+      stopAccessing?.()
+      if (identity === 'unconfirmed') this.unconfirmed.add(grant.id)
+      else this.unconfirmed.delete(grant.id)
+      return false
+    }
     this.unavailable.delete(grant.id)
+    this.unconfirmed.delete(grant.id)
     if (identity === 'replaced') {
       stopAccessing?.()
       return true
@@ -1081,19 +1142,23 @@ export class LocalFilesystemService {
       ...(grant.bookmark ? { bookmark: grant.bookmark } : {}),
       ...(stopAccessing ? { stopAccessing } : {}),
     })
-    return expected === undefined || expected.dev !== identity.dev
+    return false
+  }
+
+  private persistedGrant(mount: GrantedMount): PersistedLocalFilesystemGrant {
+    return {
+      id: mount.id,
+      name: mount.name,
+      rootPath: mount.rootPath,
+      dev: mount.dev.toString(),
+      ino: mount.ino.toString(),
+      ...(mount.bookmark ? { bookmark: mount.bookmark } : {}),
+    }
   }
 
   private persistedMounts(): PersistedLocalFilesystemGrant[] {
     return [
-      ...[...this.mounts.values()].map((mount) => ({
-        id: mount.id,
-        name: mount.name,
-        rootPath: mount.rootPath,
-        dev: mount.dev.toString(),
-        ino: mount.ino.toString(),
-        ...(mount.bookmark ? { bookmark: mount.bookmark } : {}),
-      })),
+      ...[...this.mounts.values()].map((mount) => this.persistedGrant(mount)),
       ...this.unavailable.values(),
     ]
   }
@@ -1128,6 +1193,7 @@ export class LocalFilesystemService {
 
   private async forgetUnavailableGrant(id: string): Promise<void> {
     const generation = captureAccountDataGeneration()
+    this.unconfirmed.delete(id)
     if (!this.unavailable.delete(id)) return
     await this.persistForgotten(generation)
   }
@@ -1262,7 +1328,10 @@ export class LocalFilesystemService {
     }
 
     const mount = this.mounts.get(parsed.hostname)
-    if (!mount) throw this.unavailable.has(parsed.hostname) ? folderUnavailable() : mountNotFound()
+    if (!mount) {
+      if (!this.unavailable.has(parsed.hostname)) throw mountNotFound()
+      throw this.unconfirmed.has(parsed.hostname) ? folderNeedsConsent() : folderUnavailable()
+    }
 
     const encodedSegments = parsed.pathname.split('/').filter(Boolean)
     const segments = encodedSegments.map((segment) => {

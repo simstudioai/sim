@@ -5,7 +5,11 @@ import { isDesktopScopeId } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { showShellDialog } from '@/main/dialogs'
 import type { LocalFileAuthorization } from '@/main/local-files'
-import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
+import {
+  displayPath,
+  type LocalFileAccess,
+  type LocalFilesystemService,
+} from '@/main/local-filesystem'
 import { openNativeFile } from '@/main/native-directory'
 
 const MAX_PENDING_REQUESTS = 32
@@ -32,18 +36,6 @@ function nativePath(value: unknown): string {
     value === '~' ? homedir() : value.startsWith('~/') ? join(homedir(), value.slice(2)) : value
   if (!isAbsolute(path)) throw new Error('Use an absolute path or ~/ path.')
   return resolve(path)
-}
-
-/**
- * The folder path as the consent prompt shows it: verbatim, except that control and format
- * characters (direction marks, zero-width characters) appear as `\uXXXX` so a name cannot
- * reorder or hide part of the path.
- */
-function displayPath(path: string): string {
-  return path.replace(/[\p{Cc}\p{Cf}]/gu, (character) => {
-    const hex = (character.codePointAt(0) ?? 0).toString(16)
-    return hex.length > 4 ? `\\u{${hex}}` : `\\u${hex.padStart(4, '0')}`
-  })
 }
 
 function assertCurrent(context: LocalFilePermissionContext): void {
@@ -91,7 +83,9 @@ export class LocalFilePermissions {
     const info = await stat(path)
     if (!info.isFile() && !info.isDirectory())
       throw new Error('The path is not a regular file or directory.')
-    const folder = info.isDirectory() ? path : dirname(path)
+    // A remembered folder now on a different device is allowed again as a whole, keeping its grant.
+    const folder =
+      this.filesystem.unconfirmedRootFor(path) ?? (info.isDirectory() ? path : dirname(path))
     const key = JSON.stringify([context.generation, context.origin, folder])
     let pending = this.pending.get(key)
     if (pending?.controller.signal.aborted) pending = undefined
