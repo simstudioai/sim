@@ -172,6 +172,72 @@ describe('Splunk HEC delivery', () => {
     }
   })
 
+  it('checkpoints an ack-enabled batch only after HEC confirms it was indexed', async () => {
+    vi.useFakeTimers()
+    try {
+      const events: string[] = []
+      network.mockImplementation(async (url: string) => {
+        if (url.endsWith('/services/collector/event')) {
+          events.push('accepted')
+          return jsonResponse({ text: 'Success', code: 0, ackId: 7 })
+        }
+        events.push('polled')
+        return jsonResponse({ acks: { 7: events.filter((e) => e === 'polled').length > 1 } })
+      })
+      const settled = splunkDestination.openSession({ config, credentials }).deliver({
+        ...delivery(),
+        acknowledge: async () => {
+          events.push('checkpointed')
+        },
+      })
+      await vi.runAllTimersAsync()
+      await settled
+      expect(events).toEqual(['accepted', 'polled', 'polled', 'checkpointed'])
+      const [ackUrl, , ackInit] = network.mock.calls[1]
+      expect(ackUrl).toBe('https://http-inputs-acme.splunkcloud.com/services/collector/ack')
+      expect(JSON.parse(ackInit.body)).toEqual({ acks: [7] })
+      expect(ackInit.headers['X-Splunk-Request-Channel']).toBe(
+        network.mock.calls[0][2].headers['X-Splunk-Request-Channel']
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('fails without checkpointing when indexing is never confirmed', async () => {
+    vi.useFakeTimers()
+    try {
+      network.mockImplementation(async (url: string) =>
+        url.endsWith('/event')
+          ? jsonResponse({ text: 'Success', code: 0, ackId: 1 })
+          : jsonResponse({ acks: { 1: false } })
+      )
+      const acknowledge = vi.fn()
+      const settled = splunkDestination
+        .openSession({ config, credentials })
+        .deliver({ ...delivery(), acknowledge })
+        .catch((e: unknown) => e)
+      await vi.runAllTimersAsync()
+      expect(await settled).toMatchObject({ message: expect.stringMatching(/did not confirm/) })
+      expect(acknowledge).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('fails the run instead of retrying early when Retry-After exceeds the retry window', async () => {
+    network.mockResolvedValueOnce(
+      jsonResponse(
+        { text: 'Server is busy', code: 9 },
+        { status: 503, headers: { 'Retry-After': '120' } }
+      )
+    )
+    await expect(
+      splunkDestination.openSession({ config, credentials }).deliver(delivery())
+    ).rejects.toThrow(/Retry-After exceeds the 60-second retry window/)
+    expect(network).toHaveBeenCalledTimes(1)
+  })
+
   it('refuses a host the egress policy denies at delivery time', async () => {
     inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValueOnce({
       isValid: false,

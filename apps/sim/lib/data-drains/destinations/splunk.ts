@@ -26,6 +26,11 @@ const MAX_RESPONSE_BYTES = 64 * 1024
 /** Splunk Cloud Platform caps HEC request content at 1 MB; Splunk Enterprise defaults higher. */
 const MAX_REQUEST_BYTES = 1_000_000
 const MAX_ERROR_DETAIL_CHARS = 300
+/** Longest wait between attempts; a longer `Retry-After` fails the run so the next one retries. */
+const MAX_RETRY_DELAY_MS = 60_000
+/** How long a batch may wait for indexer acknowledgment before the run fails and retries it. */
+const ACK_TIMEOUT_MS = 120_000
+const ACK_POLL_MAX_MS = 10_000
 
 /** The serialized row field each source records its event time in. */
 const EVENT_TIME_FIELD: Record<SourceType, string> = {
@@ -70,11 +75,30 @@ function describeHecError(body: string): string {
   return body.slice(0, MAX_ERROR_DETAIL_CHARS)
 }
 
+/** The `ackId` HEC returns when the token has indexer acknowledgment enabled. */
+function parseAckId(body: string): number | null {
+  try {
+    const parsed: unknown = JSON.parse(body)
+    if (isRecordLike(parsed) && typeof parsed.ackId === 'number') return parsed.ackId
+  } catch {}
+  return null
+}
+
+function isAcknowledged(body: string, ackId: number): boolean {
+  try {
+    const parsed: unknown = JSON.parse(body)
+    return isRecordLike(parsed) && isRecordLike(parsed.acks) && parsed.acks[ackId] === true
+  } catch {
+    return false
+  }
+}
+
 function createHecClient(config: SplunkConfig, credentials: SplunkCredentials) {
   const endpoint = splunkEventEndpoint(config.url)
+  const ackEndpoint = endpoint.replace(/\/event$/, '/ack')
   /**
    * One channel per session. HEC requires it when the token has indexer
-   * acknowledgment enabled and ignores it otherwise.
+   * acknowledgment enabled, and ack IDs are scoped to it.
    */
   const channel = generateId()
   const headers = {
@@ -85,51 +109,81 @@ function createHecClient(config: SplunkConfig, credentials: SplunkCredentials) {
   }
   let resolvedIP: string | undefined
 
+  /** POSTs to an HEC endpoint with retries and returns the success body. */
+  async function post(url: string, body: string, signal: AbortSignal): Promise<string> {
+    signal.throwIfAborted()
+    if (!resolvedIP) {
+      const validation = await validateUrlWithDNS(endpoint, 'url', 'configuredEndpoint')
+      if (!validation.isValid) throw new Error(validation.error)
+      resolvedIP = validation.resolvedIP
+    }
+    let lastError: Error | undefined
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      signal.throwIfAborted()
+      let retryAfterMs: number | null = null
+      let response: Awaited<ReturnType<typeof secureFetchWithPinnedIP>> | undefined
+      try {
+        response = await secureFetchWithPinnedIP(url, resolvedIP, {
+          profile: 'configuredEndpoint',
+          method: 'POST',
+          body,
+          headers,
+          signal,
+          timeout: REQUEST_TIMEOUT_MS,
+          maxResponseBytes: MAX_RESPONSE_BYTES,
+          maxRedirects: 0,
+        })
+      } catch (error) {
+        signal.throwIfAborted()
+        lastError = new Error(
+          `Splunk HEC request failed: ${redactExactSensitiveValues(toError(error).message, [credentials.token])}`
+        )
+        logger.debug('Splunk HEC request failed', { attempt })
+      }
+      if (response) {
+        const text = await response.text().catch(() => '')
+        if (response.ok) return text
+        const detail = redactExactSensitiveValues(describeHecError(text), [credentials.token])
+        lastError = new Error(`Splunk HEC responded with HTTP ${response.status}: ${detail}`)
+        if (!isRetryableStatus(response.status)) throw lastError
+        retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), Number.MAX_SAFE_INTEGER)
+        if (retryAfterMs !== null && retryAfterMs > MAX_RETRY_DELAY_MS) {
+          throw new Error(
+            `Splunk HEC responded with HTTP ${response.status}; Retry-After exceeds the 60-second retry window. The next run retries this batch.`
+          )
+        }
+      }
+      if (attempt < MAX_ATTEMPTS) {
+        await interruptibleSleep(
+          backoffWithJitter(attempt, retryAfterMs, { maxMs: MAX_RETRY_DELAY_MS }),
+          signal
+        )
+      }
+    }
+    throw lastError ?? new Error('Splunk HEC delivery failed after retries')
+  }
+
+  /** Polls `/services/collector/ack` until HEC confirms the batch was indexed. */
+  async function waitForAck(ackId: number, signal: AbortSignal): Promise<void> {
+    const deadline = Date.now() + ACK_TIMEOUT_MS
+    for (let poll = 1; ; poll++) {
+      await interruptibleSleep(Math.min(500 * 2 ** poll, ACK_POLL_MAX_MS), signal)
+      const body = await post(ackEndpoint, JSON.stringify({ acks: [ackId] }), signal)
+      if (isAcknowledged(body, ackId)) return
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `Splunk did not confirm indexing within ${ACK_TIMEOUT_MS / 1000} seconds; the next run retries this batch`
+        )
+      }
+    }
+  }
+
   return {
     endpoint,
+    /** Resolves once HEC accepts the batch and, for ack-enabled tokens, confirms it was indexed. */
     async send(body: string, signal: AbortSignal): Promise<void> {
-      signal.throwIfAborted()
-      if (!resolvedIP) {
-        const validation = await validateUrlWithDNS(endpoint, 'url', 'configuredEndpoint')
-        if (!validation.isValid) throw new Error(validation.error)
-        resolvedIP = validation.resolvedIP
-      }
-      let lastError: Error | undefined
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        signal.throwIfAborted()
-        let retryAfterMs: number | null = null
-        let response: Awaited<ReturnType<typeof secureFetchWithPinnedIP>> | undefined
-        try {
-          response = await secureFetchWithPinnedIP(endpoint, resolvedIP, {
-            profile: 'configuredEndpoint',
-            method: 'POST',
-            body,
-            headers,
-            signal,
-            timeout: REQUEST_TIMEOUT_MS,
-            maxResponseBytes: MAX_RESPONSE_BYTES,
-            maxRedirects: 0,
-          })
-        } catch (error) {
-          signal.throwIfAborted()
-          lastError = new Error(
-            `Splunk HEC request failed: ${redactExactSensitiveValues(toError(error).message, [credentials.token])}`
-          )
-          logger.debug('Splunk HEC request failed', { attempt })
-        }
-        if (response) {
-          const text = await response.text().catch(() => '')
-          if (response.ok) return
-          const detail = redactExactSensitiveValues(describeHecError(text), [credentials.token])
-          lastError = new Error(`Splunk HEC responded with HTTP ${response.status}: ${detail}`)
-          if (!isRetryableStatus(response.status)) throw lastError
-          retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
-        }
-        if (attempt < MAX_ATTEMPTS) {
-          await interruptibleSleep(backoffWithJitter(attempt, retryAfterMs), signal)
-        }
-      }
-      throw lastError ?? new Error('Splunk HEC delivery failed after retries')
+      const ackId = parseAckId(await post(endpoint, body, signal))
+      if (ackId !== null) await waitForAck(ackId, signal)
     },
   }
 }
