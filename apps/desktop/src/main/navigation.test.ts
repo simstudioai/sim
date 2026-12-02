@@ -8,7 +8,9 @@ import {
   classifyNavigation,
   classifyWindowOpen,
   isSafeExternalUrl,
+  loginHandoffIntent,
   openExternalSafe,
+  safeReturnPath,
 } from '@/main/navigation'
 
 const APP = 'https://www.sim.ai'
@@ -68,6 +70,15 @@ describe('classifyNavigation', () => {
     ).toBe('external')
   })
 
+  it('routes a link to another app from the app window to the consent prompt', () => {
+    for (const url of ['tel:+15555550100', 'zoommtg://zoom.us/join?confno=1', 'slack://open']) {
+      expect(classifyNavigation(url, { appOrigin: APP, currentUrl: `${APP}/workspace/ws1` })).toBe(
+        'app-link'
+      )
+      expect(classifyNavigation(url, { appOrigin: APP, isPopup: true })).toBe('deny')
+    }
+  })
+
   it('denies non-web schemes everywhere', () => {
     for (const url of [
       'javascript:alert(1)',
@@ -84,6 +95,11 @@ describe('classifyNavigation', () => {
 describe('classifyWindowOpen', () => {
   it('sends mailto popups to the mail client instead of denying them', () => {
     expect(classifyWindowOpen('mailto:support@sim.ai', '_blank', APP)).toBe('external')
+  })
+
+  it('routes window.open of a link to another app to the consent prompt', () => {
+    expect(classifyWindowOpen('msteams://teams.microsoft.com/l/x', '_blank', APP)).toBe('app-link')
+    expect(classifyWindowOpen('file:///etc/passwd', '_blank', APP)).toBe('deny')
   })
 
   it('does not let a cross-origin http URL ride the mcp-oauth frame name in-app', () => {
@@ -104,6 +120,62 @@ describe('isSafeExternalUrl', () => {
     expect(isSafeExternalUrl('http://127.0.0.1:3000', true)).toBe(true)
     expect(isSafeExternalUrl('http://localhost:3000', false)).toBe(false)
     expect(isSafeExternalUrl('http://evil.example', true)).toBe(false)
+  })
+
+  it('allows any http host for a link the user clicked, still without credentials', () => {
+    expect(isSafeExternalUrl('http://intranet.example/page', false, true)).toBe(true)
+    expect(isSafeExternalUrl('http://user:pass@intranet.example', false, true)).toBe(false)
+    expect(isSafeExternalUrl('ftp://intranet.example', false, true)).toBe(false)
+  })
+})
+
+describe('loginHandoffIntent', () => {
+  it('carries the login callbackUrl and the chosen social provider', () => {
+    expect(
+      loginHandoffIntent(
+        `${APP}/login?callbackUrl=${encodeURIComponent('/invite/abc?x=1')}`,
+        'https://accounts.google.com/o/oauth2/v2/auth?client_id=x',
+        APP
+      )
+    ).toEqual({ returnPath: '/invite/abc?x=1', provider: 'google' })
+    expect(
+      loginHandoffIntent(`${APP}/signup`, 'https://github.com/login/oauth/authorize', APP)
+    ).toEqual({ provider: 'github' })
+  })
+
+  it('marks a departure from the SSO page as SSO, whatever the IdP', () => {
+    expect(
+      loginHandoffIntent(
+        `${APP}/sso?callbackUrl=%2Fworkspace%2Fws1`,
+        'https://acme.okta.com/x',
+        APP
+      )
+    ).toEqual({ returnPath: '/workspace/ws1', provider: 'sso' })
+  })
+})
+
+describe('safeReturnPath', () => {
+  it.each([
+    'https://evil.example/x',
+    '//evil.example/x',
+    '/\\evil.example/x',
+    '/\t/evil.example',
+    'javascript:alert(1)',
+    'workspace/ws1',
+    '/login?callbackUrl=/x',
+    '/desktop/auth?state=x',
+  ])('refuses %s', (raw) => {
+    expect(safeReturnPath(raw, APP)).toBeUndefined()
+  })
+
+  it('refuses an oversized path', () => {
+    expect(safeReturnPath(`/${'a'.repeat(2_100)}`, APP)).toBeUndefined()
+  })
+
+  it('keeps a same-origin path with its query and hash', () => {
+    expect(safeReturnPath('/workspace/ws1/w/wf1?tab=logs#run', APP)).toBe(
+      '/workspace/ws1/w/wf1?tab=logs#run'
+    )
   })
 })
 

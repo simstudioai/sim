@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
+const { mockOpenAppLinkWithConsent } = vi.hoisted(() => ({
+  mockOpenAppLinkWithConsent: vi.fn(async () => true),
+}))
+vi.mock('@/main/app-links', () => ({ openAppLinkWithConsent: mockOpenAppLinkWithConsent }))
+
 import type { WebContents } from 'electron'
 import { shell } from 'electron'
 import { attachWindowOpenPolicy } from '@/main/windows'
@@ -75,5 +80,81 @@ describe('attachWindowOpenPolicy', () => {
     const { contents } = setup()
     const didCreateWindow = contents.on.mock.calls.find(([event]) => event === 'did-create-window')
     expect(didCreateWindow).toBeDefined()
+  })
+
+  it('opens a plain http link the user clicked in the system browser', () => {
+    const { contents } = setup()
+    const result = contents.handler?.({ url: 'http://intranet.example/report', frameName: '' })
+    expect(result).toEqual({ action: 'deny' })
+    expect(shell.openExternal).toHaveBeenCalledWith('http://intranet.example/report')
+  })
+
+  it('asks before handing a link to another app to the OS', () => {
+    mockOpenAppLinkWithConsent.mockClear()
+    const { contents } = setup()
+    const result = contents.handler?.({ url: 'zoommtg://zoom.us/join?confno=1', frameName: '' })
+    expect(result).toEqual({ action: 'deny' })
+    expect(mockOpenAppLinkWithConsent).toHaveBeenCalledWith(
+      'zoommtg://zoom.us/join?confno=1',
+      contents
+    )
+    expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  describe('blank-then-assign children', () => {
+    /**
+     * Mirrors what the renderer really does: `window.open('about:blank', name)`
+     * inside the click, then assigns the real URL once an await settles.
+     */
+    function openBlankChild(frameName: string) {
+      const ctx = setup()
+      const opened = ctx.contents.handler?.({ url: 'about:blank', frameName })
+      expect(opened).toMatchObject({ action: 'allow' })
+      const listeners = new Map<string, (event: { preventDefault(): void }, url: string) => void>()
+      const child = {
+        isDestroyed: vi.fn(() => false),
+        close: vi.fn(),
+        webContents: {
+          on: vi.fn((event: string, listener: never) => listeners.set(event, listener)),
+          off: vi.fn((event: string) => listeners.delete(event)),
+          setWindowOpenHandler: vi.fn(),
+        },
+      }
+      const didCreateWindow = ctx.contents.on.mock.calls.find(
+        ([event]) => event === 'did-create-window'
+      )?.[1] as (child: unknown, details: { url: string; frameName: string }) => void
+      didCreateWindow(child, { url: 'about:blank', frameName })
+      const navigate = (url: string) => {
+        const preventDefault = vi.fn()
+        listeners.get('will-navigate')?.({ preventDefault }, url)
+        return preventDefault
+      }
+      return { ...ctx, child, navigate }
+    }
+
+    it('keeps the MCP authorization page in the isolated popup', () => {
+      const { child, navigate } = openBlankChild('mcp-oauth-s1')
+      const preventDefault = navigate('https://mcp.example/authorize?state=x')
+      expect(preventDefault).not.toHaveBeenCalled()
+      expect(child.close).not.toHaveBeenCalled()
+      expect(shell.openExternal).not.toHaveBeenCalled()
+      // Later hops (provider login, the app-origin callback) follow the popup policy.
+      expect(navigate('https://mcp.example/login')).not.toHaveBeenCalled()
+      expect(navigate('https://sim.ai/api/mcp/oauth/callback?code=c')).not.toHaveBeenCalled()
+      expect(child.close).not.toHaveBeenCalled()
+    })
+
+    it('does not let an http page ride the MCP popup name in-app', () => {
+      const { child, navigate } = openBlankChild('mcp-oauth-s1')
+      expect(navigate('http://mcp.example/authorize')).toHaveBeenCalled()
+      expect(child.close).toHaveBeenCalled()
+    })
+
+    it('still hands other blank children off to the system browser', () => {
+      const { child, navigate } = openBlankChild('')
+      expect(navigate('https://billing.stripe.com/session/x')).toHaveBeenCalled()
+      expect(shell.openExternal).toHaveBeenCalledWith('https://billing.stripe.com/session/x')
+      expect(child.close).toHaveBeenCalled()
+    })
   })
 })

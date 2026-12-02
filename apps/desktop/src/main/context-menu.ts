@@ -112,7 +112,7 @@ export function attachContextMenu(contents: WebContents, deps: ContextMenuDeps):
       {
         replaceMisspelling: (word) => contents.replaceMisspelling(word),
         addToDictionary: (word) => contents.session.addWordToSpellCheckerDictionary(word),
-        openLink: (url) => void openExternalSafe(url, deps.allowHttpLocalhost),
+        openLink: (url) => void openExternalSafe(url, deps.allowHttpLocalhost, { allowHttp: true }),
         copyLink: (url) => clipboard.writeText(url),
         inspect: (x, y) => contents.inspectElement(x, y),
       }
