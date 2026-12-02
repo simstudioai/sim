@@ -13,7 +13,7 @@ import {
 } from '@/main/account-data-generation'
 import { importAgentCookies } from '@/main/browser-agent/session'
 import { credentialsAvailable, importCredentials } from '@/main/browser-credentials'
-import { openInBrowserProfile } from '@/main/browser-import/browser-launch'
+import { defaultBrowserBundleId, openInBrowserProfile } from '@/main/browser-import/browser-launch'
 import { readBrowserCookies } from '@/main/browser-import/chromium-cookies'
 import { readSafeStoragePassword } from '@/main/browser-import/chromium-crypto'
 import { readBrowserFavicons } from '@/main/browser-import/chromium-favicons'
@@ -42,7 +42,8 @@ function deps(): ImportServiceDeps {
   const generation = captureAccountDataGeneration()
   return {
     platform: process.platform,
-    listProfiles: () => listAllBrowserProfiles(),
+    listProfiles: async () =>
+      listAllBrowserProfiles({ defaultBrowserBundleId: await defaultBrowserBundleId() }),
     readSafeStoragePassword: (item) => readSafeStoragePassword(item),
     readCookies: (cookiesPath, key, scope) => readBrowserCookies(cookiesPath, key, { scope }),
     writeCookies: (cookies) => importAgentCookies(cookies),

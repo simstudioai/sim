@@ -24,7 +24,10 @@ vi.mock('@/main/account-data-generation', () => ({
   captureAccountDataGeneration: () => 0,
   runAccountDataMutation: (_generation: number, operation: () => Promise<unknown>) => operation(),
 }))
-vi.mock('@/main/browser-import/browser-launch', () => ({ openInBrowserProfile: vi.fn() }))
+vi.mock('@/main/browser-import/browser-launch', () => ({
+  defaultBrowserBundleId: vi.fn(async () => null),
+  openInBrowserProfile: vi.fn(),
+}))
 vi.mock('@/main/browser-import/chromium-profiles', () => ({ listAllBrowserProfiles: vi.fn() }))
 vi.mock('@/main/browser-import/chromium-cookies', () => ({ readBrowserCookies: vi.fn() }))
 vi.mock('@/main/browser-import/chromium-crypto', async (importOriginal) => ({

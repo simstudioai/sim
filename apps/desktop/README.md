@@ -175,7 +175,10 @@ permission/download policy, SSRF guards, and minimal preload with no `simDesktop
 **Continue in Chrome** (browser menu, plus a hint on known sign-in hosts) opens the active
 https tab in a chosen Chromium-family profile and **Bring session back** imports only that
 page's registrable-domain cookies from it; the rationale and gating live on
-`SimDesktopBrowserImportApi.continueSignIn` in `@sim/desktop-bridge`.
+`SimDesktopBrowserImportApi.continueSignIn` in `@sim/desktop-bridge`. Profiles are listed
+with the macOS default browser first (else the most recently used one), and each browser's
+last-used profile first, so the hint and the import dialog offer the browser the user
+actually uses.
 
 Generated HTML remains inside its `allow-scripts` sandbox. The driver can inspect and
 interact with inline frames through isolated Chromium worlds, including out-of-process
