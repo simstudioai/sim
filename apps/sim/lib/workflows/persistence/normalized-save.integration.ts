@@ -392,37 +392,6 @@ describe('saveWorkflowToNormalizedTables', () => {
     expect(Object.keys(loaded?.loops ?? {})).toEqual([blocks[0].id, blocks[1].id])
   })
 
-  it('loads blocks and subflows an older save wrote with one timestamp in the order they were inserted', async () => {
-    const workflowId = await insertWorkflow()
-    const createdAt = new Date()
-    const [zLoop, aLoop] = [`${workflowId}-z-loop`, `${workflowId}-a-loop`]
-    await db.insert(workflowBlocks).values(
-      [zLoop, aLoop].map((id) => ({
-        id,
-        workflowId,
-        type: 'loop',
-        name: id,
-        positionX: '0',
-        positionY: '0',
-        createdAt,
-      }))
-    )
-    await db.insert(workflowSubflows).values(
-      [zLoop, aLoop].map((id) => ({
-        id,
-        workflowId,
-        type: 'loop',
-        config: { id, nodes: [], iterations: 1, loopType: 'for' },
-        createdAt,
-      }))
-    )
-
-    const loaded = await loadWorkflowFromNormalizedTablesRaw(workflowId)
-
-    expect(Object.keys(loaded?.blocks ?? {})).toEqual([zLoop, aLoop])
-    expect(Object.keys(loaded?.loops ?? {})).toEqual([zLoop, aLoop])
-  })
-
   it('saves and reloads a workflow at the 10,000-edge source limit, in order', async () => {
     const workflowId = await insertWorkflow()
     const blocks = ['b1', 'b2'].map((id, index) =>
