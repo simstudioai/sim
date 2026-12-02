@@ -340,12 +340,12 @@ Compile also refuses or flags source the runtime would silently mishandle:
 
 - wiring that closes a cycle among enabled blocks, a self-loop included, is `E_EDGE_CYCLE`: the
   executor makes a block wait on every incoming edge, so no block on a cycle runs (a disabled block
-  is not in the run graph and breaks one); repetition is `loop()`/`parallel()`. A cycle made only
-  of edges the stored workflow holds is `W_EDGE_CYCLE`, so stored state keeps round-tripping
-  (`storedUnread`, the CLI's offline check, which has the lock but not the stored workflow, takes
-  every edge between two blocks its lock binds, by key or by ident for a block renamed in source,
-  as one it may hold, or with `storedUnreadEdges`, the edges the get printed by lock key, only
-  those; the same goes for `W_ERROR_PORT_STORED`);
+  is not in the run graph and breaks one); repetition is `loop.forEach()`/`loop.for()` or
+  `parallel()`. A cycle made only of edges the stored workflow holds is `W_EDGE_CYCLE`, so stored
+  state keeps round-tripping (`storedUnread`, the CLI's offline check, which has the lock but not
+  the stored workflow, takes every edge between two blocks its lock binds, by key or by ident for a
+  block renamed in source, as one it may hold, or with `storedUnreadEdges`, the edges the get
+  printed by lock key, only those; the same goes for `W_ERROR_PORT_STORED`);
 - a reference into an agent whose `responseFormat` declares its fields, or into a Start, API or
   Input trigger (whose `inputFormat` declares its inputs), names a declared field or a static
   output (`W_UNKNOWN_OUTPUT_PATH` otherwise; a warning, since a caller may pass an undeclared
