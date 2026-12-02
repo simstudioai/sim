@@ -608,7 +608,7 @@ describe('warnings that never block a compile', () => {
     expect(result.diagnostics.map((d) => d.code)).not.toContain('W_UNKNOWN_OUTPUT_PATH')
   })
 
-  it('lists the outputs a container has when an unknown one has no near name', () => {
+  it('lists only the outputs readable from outside a container when an unknown one has no near name', () => {
     const text = source(
       "const l = loop.forEach('L', { collection: [] }, (p) => {})\nconst b = api('B', { url: l.value })"
     )
@@ -616,7 +616,7 @@ describe('warnings that never block a compile', () => {
       run(text),
       'W_UNKNOWN_OUTPUT_PATH',
       locate(text, 'l.value'),
-      'A loop has: results, result, index, currentItem, items, iteration, item.'
+      'A loop has: results, result.'
     )
   })
 })

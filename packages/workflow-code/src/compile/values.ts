@@ -819,8 +819,15 @@ function checkOutputPath(
         `A ${containerKind} has no output ${first.name}.`,
         at,
         {
-          hint: () =>
-            didYouMean(first.name, known) ?? `A ${containerKind} has: ${known.join(', ')}.`,
+          hint: () => {
+            const readable = known.filter(
+              (name) =>
+                !readsIterationOutOfScope(blockKey, target, name, (key) => scopeNodeOf(ctx, key))
+            )
+            return (
+              didYouMean(first.name, readable) ?? `A ${containerKind} has: ${readable.join(', ')}.`
+            )
+          },
           blockKey,
         }
       )
