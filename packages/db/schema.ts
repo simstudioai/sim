@@ -5809,7 +5809,14 @@ export const copilotAsyncToolCalls = pgTable(
       .$type<
         Record<
           string,
-          { sandboxId: string; sessionKey: string; settled: boolean; ownerToken?: string }
+          {
+            sandboxId: string
+            sessionKey: string
+            settled: boolean
+            ownerToken?: string
+            /** The sandbox provider that launched it; absent on receipts E2B wrote before this. */
+            providerId?: string
+          }
         >
       >()
       .notNull()

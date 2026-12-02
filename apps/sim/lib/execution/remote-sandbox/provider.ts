@@ -16,6 +16,16 @@ const PROVIDERS: Record<SandboxProviderId, SandboxProvider> = {
 }
 
 /**
+ * The adapter registered under `id`, or undefined for an id no provider declares (a value read
+ * back from storage or the environment, which may name a provider this release does not know).
+ */
+export function getSandboxProvider(id: SandboxProviderId): SandboxProvider
+export function getSandboxProvider(id: string): SandboxProvider | undefined
+export function getSandboxProvider(id: string): SandboxProvider | undefined {
+  return Object.hasOwn(PROVIDERS, id) ? PROVIDERS[id as SandboxProviderId] : undefined
+}
+
+/**
  * Resolves which provider serves this execution from the `SANDBOX_PROVIDER` env
  * var (defaulting to E2B).
  *
@@ -26,6 +36,5 @@ const PROVIDERS: Record<SandboxProviderId, SandboxProvider> = {
  * `SANDBOX_PROVIDER` and redeploy; in-flight executions are unaffected.
  */
 export function resolveProvider(): SandboxProvider {
-  const configured = getSelectedSandboxProviderId()
-  return PROVIDERS[configured]
+  return PROVIDERS[getSelectedSandboxProviderId()]
 }

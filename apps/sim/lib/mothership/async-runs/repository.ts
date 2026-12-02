@@ -1532,9 +1532,15 @@ export async function recordSimSandboxProcess(
         ) {
           throw new Error('Sandbox command admission is closed or unavailable')
         }
-        const { id, sandboxId, sessionKey } = input.process
+        const { id, sandboxId, sessionKey, providerId } = input.process
         const entry = JSON.stringify({
-          [id]: { sandboxId, sessionKey, settled: false, ownerToken: input.ownerToken },
+          [id]: {
+            sandboxId,
+            sessionKey,
+            settled: false,
+            ownerToken: input.ownerToken,
+            ...(providerId ? { providerId } : {}),
+          },
         })
         const [row] = await tx
           .update(copilotAsyncToolCalls)
@@ -1617,7 +1623,15 @@ export async function getUnsettledStreamSandboxProcesses(
         Object.entries(processes).flatMap(([id, process]) =>
           process.settled
             ? []
-            : [{ id, sandboxId: process.sandboxId, sessionKey: process.sessionKey, toolCallId }]
+            : [
+                {
+                  id,
+                  sandboxId: process.sandboxId,
+                  sessionKey: process.sessionKey,
+                  ...(process.providerId ? { providerId: process.providerId } : {}),
+                  toolCallId,
+                },
+              ]
         )
       )
     }
@@ -1818,6 +1832,7 @@ export async function prepareWorkbenchAccess(
                 id,
                 sandboxId: process.sandboxId,
                 sessionKey: process.sessionKey,
+                ...(process.providerId ? { providerId: process.providerId } : {}),
                 toolCallId: row.toolCallId,
               },
             ]

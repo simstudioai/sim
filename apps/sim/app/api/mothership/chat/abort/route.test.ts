@@ -126,10 +126,10 @@ describe('POST /api/mothership/chat/abort', () => {
     mockCancelWorkflow.mockResolvedValue({ durablyRecorded: true, reason: 'recorded' })
     mockAbortWorkflow.mockReturnValue(false)
     mockStopProcess.mockResolvedValue(undefined)
-    remoteSandboxProviderMockFns.mockResolveProvider.mockReturnValue({
-      id: 'e2b',
+    remoteSandboxProviderMockFns.mockGetSandboxProvider.mockImplementation((id: string) => ({
+      id,
       stopSessionProcess: mockStopProcess,
-    })
+    }))
     mockSettleProcess.mockResolvedValue(undefined)
   })
 

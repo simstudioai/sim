@@ -4,7 +4,7 @@ import { vi } from 'vitest'
  * Controllable mock functions for `@/lib/execution/remote-sandbox/provider`.
  *
  * Default: `mockResolveProvider` returns a fresh `{ id: 'e2b' }` — the provider id every local
- * stub agreed on, with no adapter methods. Give it the methods a test exercises
+ * stub agreed on, with no adapter methods — and `mockGetSandboxProvider(id)` a bare `{ id }`. Give it the methods a test exercises
  * (`create`, `findSessionSandbox`, `stopSessionProcess`, `resolveLifetimeMs`, `dependencyStrategy`,
  * `images`).
  *
@@ -20,6 +20,7 @@ import { vi } from 'vitest'
  */
 export const remoteSandboxProviderMockFns = {
   mockResolveProvider: vi.fn((): Record<string, unknown> => ({ id: 'e2b' })),
+  mockGetSandboxProvider: vi.fn((id: string): Record<string, unknown> | undefined => ({ id })),
 }
 
 /**
@@ -32,4 +33,5 @@ export const remoteSandboxProviderMockFns = {
  */
 export const remoteSandboxProviderMock = {
   resolveProvider: remoteSandboxProviderMockFns.mockResolveProvider,
+  getSandboxProvider: remoteSandboxProviderMockFns.mockGetSandboxProvider,
 }

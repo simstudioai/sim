@@ -1,16 +1,23 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
+import { getSandboxProvider } from '@/lib/execution/remote-sandbox/provider'
 import type { SessionProcessIdentity } from '@/lib/execution/remote-sandbox/session-process'
 import { settleSimSandboxProcess } from '@/lib/mothership/async-runs/repository'
 
 const logger = createLogger('MothershipSandboxRecovery')
 
 /**
- * A failed provider call leaves its durable ownership receipt unresolved.
- *
- * Stops through the currently selected provider: `SessionProcessIdentity` records no provider
- * id, so receipts left by a provider the deployment has since switched away from stay unresolved.
+ * The provider of a receipt that names none. Receipts named no provider before Kubernetes
+ * sandboxes, and until then only E2B recorded session commands, so those are E2B's whatever
+ * provider is selected now.
+ */
+const LEGACY_RECEIPT_PROVIDER_ID = 'e2b'
+
+/**
+ * Stops each recorded command through the provider its receipt names, so a deployment that has
+ * switched providers still reaches the one that launched it. A failed or impossible stop (a
+ * provider this release does not know, or one that cannot stop commands) leaves its durable
+ * ownership receipt unresolved.
  */
 export async function recoverSandboxProcesses(
   processes: Array<SessionProcessIdentity & { toolCallId: string }>,
@@ -20,9 +27,10 @@ export async function recoverSandboxProcesses(
     processes.map(async (process) => {
       try {
         signal.throwIfAborted()
-        const provider = resolveProvider()
-        if (!provider.stopSessionProcess) {
-          throw new Error(`The ${provider.id} sandbox provider cannot stop session commands`)
+        const providerId = process.providerId ?? LEGACY_RECEIPT_PROVIDER_ID
+        const provider = getSandboxProvider(providerId)
+        if (!provider?.stopSessionProcess) {
+          throw new Error(`The ${providerId} sandbox provider cannot stop session commands`)
         }
         await provider.stopSessionProcess(process, signal)
         await settleSimSandboxProcess(process.toolCallId, process.id)
