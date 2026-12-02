@@ -185,6 +185,18 @@ document.addEventListener(
   },
   true
 )
+// Registered before any page script, so it always runs, and reads the outcome once every page
+// listener has had the key: Sim opens its own find bar only when the page left the key alone.
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (!event.isTrusted || event.key.toLowerCase() !== 'f' || !(event.metaKey || event.ctrlKey)) {
+      return
+    }
+    setTimeout(() => ipcRenderer.send('browser-agent:find-key', event.defaultPrevented), 0)
+  },
+  true
+)
 document.addEventListener('scroll', scheduleRescan, true)
 window.addEventListener('resize', scheduleRescan)
 document.addEventListener('readystatechange', scheduleRescan)

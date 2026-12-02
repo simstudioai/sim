@@ -64,6 +64,7 @@ import {
   findInActiveTab,
   focusPageForUser,
   getBrowserDownloadsState,
+  noteFindKeyFromPage,
   peekTabsState,
   reorderTab,
   setBrowserAppTheme,
@@ -1669,6 +1670,19 @@ export function registerIpcHandlers(deps: IpcDeps): void {
               }
             : null,
         })
+      },
+    },
+    // The browser preload's word on whether the page kept the user's find key. Main acts on it
+    // only while that keypress is pending, so a page can at most decline Sim's find bar.
+    'browser-agent:find-key': {
+      kind: 'send',
+      gate: 'browser-page',
+      deviationReason:
+        'the isolated browser preload reports whether its page handled the find key; app renderers have no page to report on',
+      requires: 'browser',
+      passSender: true,
+      handler: (sender, handled) => {
+        if (typeof handled === 'boolean') noteFindKeyFromPage(sender as WebContents, handled)
       },
     },
     'browser-credentials:fill-result': {

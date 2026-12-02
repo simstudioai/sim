@@ -1,4 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import type { MenuItemConstructorOptions, WebContents } from 'electron'
@@ -1541,6 +1548,274 @@ describe('browser-agent session', () => {
     }
   })
 
+  describe('media grants a page already holds', () => {
+    type RequestHandler = (
+      wc: unknown,
+      permission: string,
+      callback: (granted: boolean) => void,
+      details?: unknown
+    ) => void
+    const microphone = {
+      isMainFrame: true,
+      mediaTypes: ['audio'],
+      requestingUrl: 'https://example.com/',
+      securityOrigin: 'https://example.com',
+    }
+
+    function onScreenTab() {
+      vi.mocked(win.isFocused).mockReturnValue(true)
+      panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
+      const tab = session.ensureTab()
+      const contents = (tab.view as unknown as MockView).webContents
+      contents.isFocused.mockReturnValue(true)
+      const click = () => {
+        const handler = contents.on.mock.calls.find(
+          ([eventName]) => eventName === 'before-mouse-event'
+        )?.[1] as ((_event: unknown, mouse: { type: string }) => void) | undefined
+        handler?.({}, { type: 'mouseDown' })
+      }
+      const request = contents.session.setPermissionRequestHandler.mock
+        .calls[0][0] as RequestHandler
+      return { tab, contents, click, request }
+    }
+
+    async function grantMicrophone(page: ReturnType<typeof onScreenTab>) {
+      page.click()
+      const callback = vi.fn()
+      page.request(page.contents, 'media', callback, microphone)
+      const prompt = session.mediaPermissionRequestForContents(
+        page.contents as unknown as WebContents
+      )
+      await session.respondToMediaPermission(prompt?.requestId ?? '', true)
+      expect(callback).toHaveBeenCalledWith(true)
+    }
+
+    it('answers a repeat request from a granted origin without prompting again', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      // A route change inside the call page, then a device change with no click.
+      mainFrameNavigationStarted(page.contents, true, 'https://example.com/call')
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(true)
+      expect(
+        session.mediaPermissionRequestForContents(page.contents as unknown as WebContents)
+      ).toBeUndefined()
+    })
+
+    it('keeps a grant across a switch to another tab and back', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      const other = session.addTab()
+      session.switchTab(other.id)
+      session.switchTab(page.tab.id)
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(true)
+    })
+
+    it('prompts for a device kind the grant does not cover and keeps the old one', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      page.click()
+
+      const camera = vi.fn()
+      page.request(page.contents, 'media', camera, { ...microphone, mediaTypes: ['video'] })
+
+      expect(camera).not.toHaveBeenCalled()
+      expect(
+        session.mediaPermissionRequestForContents(page.contents as unknown as WebContents)
+      ).toMatchObject({ devices: ['camera'] })
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+      expect(repeat).toHaveBeenCalledWith(true)
+    })
+
+    it('drops the grant when the tab loads another document', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      mainFrameNavigationStarted(page.contents, false, 'https://example.com/other-meeting')
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(false)
+    })
+
+    it('never answers from a grant once the agent has acted in the tab', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      page.tab.lastAgentInputAt = Date.now()
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).not.toHaveBeenCalledWith(true)
+    })
+
+    it('never answers from a grant while or after the agent drives the tab', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      // A scripted select fires the page's change handler without any native input.
+      session.setAutomationActive(true)
+
+      const during = vi.fn()
+      page.request(page.contents, 'media', during, microphone)
+      session.setAutomationActive(false)
+      const after = vi.fn()
+      page.request(page.contents, 'media', after, microphone)
+
+      expect(during).not.toHaveBeenCalledWith(true)
+      expect(after).not.toHaveBeenCalledWith(true)
+      const check = page.contents.session.setPermissionCheckHandler.mock.calls[0][0] as (
+        wc: unknown,
+        permission: string,
+        origin?: string,
+        details?: unknown
+      ) => boolean
+      expect(
+        check(page.contents, 'media', 'https://example.com', {
+          isMainFrame: true,
+          mediaType: 'audio',
+        })
+      ).toBe(false)
+    })
+
+    it('keeps the user click across a same-document route change', () => {
+      const page = onScreenTab()
+      page.click()
+      mainFrameNavigationStarted(page.contents, true, 'https://example.com/channels/voice')
+
+      const callback = vi.fn()
+      page.request(page.contents, 'media', callback, microphone)
+
+      expect(callback).not.toHaveBeenCalled()
+      expect(
+        session.mediaPermissionRequestForContents(page.contents as unknown as WebContents)
+      ).toMatchObject({ devices: ['microphone'] })
+    })
+  })
+
+  describe('find shortcut', () => {
+    function pressFind(contents: MockView['webContents']) {
+      const keyDown = contents.on.mock.calls.find(
+        ([eventName]) => eventName === 'before-input-event'
+      )?.[1] as (event: { preventDefault: () => void }, input: Record<string, unknown>) => void
+      const event = { preventDefault: vi.fn() }
+      keyDown(event, {
+        type: 'keyDown',
+        key: 'f',
+        code: 'KeyF',
+        isAutoRepeat: false,
+        isComposing: false,
+        shift: false,
+        alt: false,
+        control: process.platform !== 'darwin',
+        meta: process.platform === 'darwin',
+      })
+      return event
+    }
+    const openFindCalls = () =>
+      vi
+        .mocked(win.webContents.send)
+        .mock.calls.filter(([channel]) => channel === 'browser-agent:open-find')
+
+    beforeEach(() => {
+      panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
+    })
+
+    it('lets the page take the key first and opens find only when the page left it', () => {
+      const contents = (session.ensureTab().view as unknown as MockView).webContents
+      const event = pressFind(contents)
+
+      expect(event.preventDefault).not.toHaveBeenCalled()
+      expect(openFindCalls()).toHaveLength(0)
+
+      session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+      expect(openFindCalls()).toHaveLength(1)
+    })
+
+    it('leaves find to a page that handled the key', () => {
+      const contents = (session.ensureTab().view as unknown as MockView).webContents
+      pressFind(contents)
+
+      session.noteFindKeyFromPage(contents as unknown as WebContents, true)
+
+      expect(openFindCalls()).toHaveLength(0)
+    })
+
+    it('drops a pending find key when the page loads another document', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = (session.ensureTab().view as unknown as MockView).webContents
+        pressFind(contents)
+        for (const [eventName, handler] of contents.on.mock.calls) {
+          if (eventName !== 'did-start-navigation') continue
+          handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/next' })
+        }
+        await vi.advanceTimersByTimeAsync(1_000)
+        session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+
+        expect(openFindCalls()).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('ignores a page report no user keypress asked for', () => {
+      const contents = (session.ensureTab().view as unknown as MockView).webContents
+
+      session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+
+      expect(openFindCalls()).toHaveLength(0)
+    })
+
+    it('opens find when the page never reports, unless a web frame holds focus', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = (session.ensureTab().view as unknown as MockView)
+          .webContents as MockView['webContents'] & {
+          focusedFrame?: { parent: unknown; origin: string }
+        }
+        // Docs types into a same-origin about:blank frame, which inherits the page's origin.
+        contents.focusedFrame = { parent: {}, origin: 'https://docs.example' }
+        pressFind(contents)
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(openFindCalls()).toHaveLength(0)
+
+        contents.focusedFrame = { parent: null, origin: 'https://docs.example' }
+        pressFind(contents)
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(openFindCalls()).toHaveLength(1)
+
+        // The built-in PDF viewer has no find of its own.
+        contents.focusedFrame = { parent: {}, origin: 'chrome-extension://pdf-viewer' }
+        pressFind(contents)
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(openFindCalls()).toHaveLength(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  it('changes the default zoom only on tabs still at the previous default', () => {
+    const atDefault = (session.ensureTab().view as unknown as MockView).webContents
+    const zoomedByUser = (session.addTab().view as unknown as MockView).webContents
+    const previousDefault = session.getBrowserDefaultZoomFactor()
+    atDefault.getZoomFactor.mockReturnValue(previousDefault)
+    zoomedByUser.getZoomFactor.mockReturnValue(previousDefault * 1.5)
+
+    session.setBrowserDefaultZoom(125)
+
+    expect(atDefault.setZoomFactor).toHaveBeenCalledWith(session.getBrowserDefaultZoomFactor())
+    expect(zoomedByUser.setZoomFactor).not.toHaveBeenCalled()
+  })
+
   it.each(['mainFrame', 'subFrame'])(
     'retains private-network checks for %s navigation',
     async (resourceType) => {
@@ -2027,6 +2302,107 @@ describe('browser-agent session', () => {
     await vi.waitFor(() => expect(replacement.item.resume).toHaveBeenCalledOnce())
     replacement.emitDone('completed')
     await vi.waitFor(() => expect(finishedDownloadFiles(directory)).toEqual(['stream.bin']))
+  })
+
+  it('admits an unknown-size download without reserving the whole size cap', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => 1.5 * 1024 ** 3,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'export.csv', totalBytes: 0 })
+
+    startMockDownload(contents, download)
+
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
+    expect(download.item.cancel).not.toHaveBeenCalled()
+  })
+
+  it('stops an unknown-size download once its bytes eat into the free-space floor', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    let freeBytes = 1.5 * 1024 ** 3
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => freeBytes,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'stream.bin', totalBytes: 0 })
+    startMockDownload(contents, download)
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
+
+    freeBytes = 1024 ** 3
+    download.setReceivedBytes(512 * 1024 ** 2)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + 1_100)
+      download.emitUpdated()
+    } finally {
+      vi.useRealTimers()
+    }
+
+    await vi.waitFor(() => expect(download.item.cancel).toHaveBeenCalledOnce())
+  })
+
+  it('saves into the system Downloads folder when the chosen folder is gone', async () => {
+    const fallback = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-fallback-'))
+    const missing = join(fallback, 'unplugged-drive', 'Downloads')
+    vi.mocked(app.getPath).mockReturnValue(fallback)
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => missing,
+      getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'report.csv', totalBytes: 100 })
+
+    startMockDownload(contents, download)
+    expectOnlyStagingSavePath(download.item, fallback)
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
+    download.emitDone('completed')
+
+    await vi.waitFor(() => expect(finishedDownloadFiles(fallback)).toEqual(['report.csv']))
+    expect(existsSync(missing)).toBe(false)
+  })
+
+  it('removes an unfinished download’s placeholder and staging file when the app quits', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'big.zip', totalBytes: 100 })
+    startMockDownload(contents, download)
+    const stagingPath = expectOnlyStagingSavePath(download.item, directory)
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
+    writeFileSync(stagingPath, 'partial')
+    writeFileSync(`${stagingPath}.crdownload`, 'partial')
+    expect(readdirSync(directory)).toContain('big.zip')
+
+    session.quiesceBrowserSessions()
+
+    expect(readdirSync(directory)).toEqual([])
+  })
+
+  it('sweeps staging files a previous run left behind, and nothing else', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    const stale = [
+      '.sim-download-abcDEF123_-xyzABCDEFG',
+      '.sim-download-abcDEF123_-xyzABCDEFG.crdownload',
+    ]
+    const kept = ['.sim-download-notes.txt', '.hidden', 'report.csv']
+    const longAgo = new Date(Date.now() - 60_000)
+    for (const name of [...stale, ...kept]) {
+      writeFileSync(join(directory, name), 'x')
+      utimesSync(join(directory, name), longAgo, longAgo)
+    }
+
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
+    })
+
+    await vi.waitFor(() => expect(readdirSync(directory).sort()).toEqual([...kept].sort()))
   })
 
   it('cancels every active download on profile wipe without reviving late work', async () => {

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { existsSync } from 'node:fs'
-import { rename, rm, statfs, writeFile } from 'node:fs/promises'
+import { existsSync, rmSync, statSync } from 'node:fs'
+import { lstat, readdir, rename, rm, statfs, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   BrowserDataKind,
@@ -128,17 +128,24 @@ export interface AgentTab {
   preserveSyntheticForwardOnNextNavigation?: boolean
   recoveringUnresponsive?: boolean
   pendingMediaPermission?: PendingMediaPermission
+  /** Runs out when the page never says whether it kept the user's find key. */
+  pendingFindKey?: ReturnType<typeof setTimeout>
   mediaPermissionGrant?: MediaPermissionGrant
   lastRealUserGestureAt?: number
   /**
-   * Last real click or keypress in this tab. Unlike the media gesture, navigation keeps it: a
-   * click on an app link starts a navigation, clearing that one, before the launch request.
+   * Last real click or keypress in this tab. Unlike the media gesture, a document load keeps it:
+   * a click on an app link starts a navigation, clearing that one, before the launch request.
    */
   lastUserActivationAt?: number
   /** When the current document committed; activation before it belonged to another page. */
   documentCommittedAt?: number
   /** Last click or keypress the agent dispatched; activation belongs to whoever acted last. */
   lastAgentInputAt?: number
+  /**
+   * Last time an agent tool ran against this tab, including actions that reach the page without
+   * native input (a scripted select, a fill). Ends silent media re-grants.
+   */
+  lastAgentActionAt?: number
   /** The tab whose page opened this one; agent work returns there when this tab closes. */
   openerTabId?: string
   /** Closing this tab while active shows its opener, until the user switches tabs (as in Chrome). */
@@ -165,6 +172,8 @@ interface PendingMediaPermission {
 interface MediaPermissionGrant {
   origin: string
   devices: Set<BrowserMediaDevice>
+  /** When the user last allowed a device; agent input after it ends silent re-grants. */
+  grantedAt: number
 }
 
 export interface BrowserSessionPersistence {
@@ -228,11 +237,13 @@ const MAX_RECENTLY_CLOSED_TABS = 10
 const MAX_LIVE_TABS_PER_SCOPE = 32
 const MAX_LIVE_TABS_GLOBAL = 96
 /**
- * Admission reserves active downloads' worst-case remaining bytes so concurrent
- * downloads cannot collectively consume the disk floor; unknown sizes reserve
- * the per-file cap.
+ * Admission reserves active downloads' remaining bytes so concurrent downloads
+ * cannot collectively consume the disk floor. A download of unknown size (most
+ * generated exports) reserves only a small headroom; the progress check, which
+ * re-reads free space as bytes land, stops it once the floor is reached.
  */
 const MAX_BROWSER_DOWNLOAD_BYTES = 2 * 1024 ** 3
+const UNKNOWN_SIZE_DOWNLOAD_RESERVATION_BYTES = 64 * 1024 ** 2
 const MAX_ACTIVE_BROWSER_DOWNLOADS_PER_SCOPE = 2
 const MAX_ACTIVE_BROWSER_DOWNLOADS_GLOBAL = 6
 const MIN_BROWSER_DOWNLOAD_FREE_DISK_BYTES = 1024 ** 3
@@ -245,6 +256,8 @@ const MAX_BACKGROUND_TAB_RESTORE_CONCURRENCY = 3
 const BACKGROUND_TAB_RESTORE_TIMEOUT_MS = 15_000
 const FOREGROUND_TAB_RESTORE_TIMEOUT_MS = 20_000
 const MEDIA_PERMISSION_GESTURE_WINDOW_MS = 10_000
+/** How long the page has to say whether it kept the find key; its own handlers run well inside it. */
+const PAGE_FIND_KEY_TIMEOUT_MS = 500
 const MEDIA_PERMISSION_PROMPT_TIMEOUT_MS = 30_000
 /** Chromium's transient user activation lifetime. */
 const USER_ACTIVATION_WINDOW_MS = 5_000
@@ -670,6 +683,8 @@ function withBrowserDownloadTimeout<T>(
 async function browserDownloadFreeDiskBytes(directory: string): Promise<number | null> {
   try {
     const configured = browserDownloadSettings?.getFreeDiskBytes?.(directory)
+    // Blocks free right now. macOS also counts purgeable space (what Finder shows as available),
+    // which only a native volume query reports, so this estimate errs low there.
     const lookup =
       configured === undefined
         ? statfs(directory).then((stats) => stats.bavail * stats.bsize)
@@ -700,8 +715,8 @@ function browserDownloadDiskLimitReason(): string {
 function downloadRemainingReservation(item: DownloadItem): number {
   const receivedBytes = Math.max(0, item.getReceivedBytes())
   const totalBytes = Math.max(0, item.getTotalBytes())
-  const targetBytes = totalBytes > 0 ? totalBytes : MAX_BROWSER_DOWNLOAD_BYTES
-  return Math.max(0, targetBytes - receivedBytes)
+  if (totalBytes <= 0) return UNKNOWN_SIZE_DOWNLOAD_RESERVATION_BYTES
+  return Math.max(0, totalBytes - receivedBytes)
 }
 
 function activeDownloadReservations(through?: ActiveBrowserDownload): number {
@@ -879,6 +894,80 @@ function removeBrowserDownloadPlaceholder(active: ActiveBrowserDownload): void {
   if (!placeholderPath) return
   active.placeholderPath = undefined
   removeBrowserDownloadFile(active, placeholderPath)
+}
+
+/**
+ * Only Sim names files this way: `.sim-download-` plus a generateShortId(), and Chromium's
+ * `.crdownload` partial beside it.
+ */
+const STAGING_FILE_PATTERN = /^\.sim-download-[A-Za-z0-9_-]{21}(?:\.crdownload)?$/
+
+/**
+ * Deletes staging files an earlier run left when it quit or crashed mid-download. Files modified
+ * since `before` may belong to a download this run has started, so they stay.
+ */
+async function removeStaleBrowserDownloadStaging(
+  directories: readonly string[],
+  before: number
+): Promise<void> {
+  for (const directory of directories) {
+    let names: string[]
+    try {
+      names = await readdir(directory)
+    } catch {
+      continue
+    }
+    for (const name of names) {
+      if (!STAGING_FILE_PATTERN.test(name)) continue
+      const path = join(directory, name)
+      try {
+        const stats = await lstat(path)
+        if (stats.isFile() && stats.mtimeMs < before) await rm(path, { force: true })
+      } catch (error) {
+        logger.warn('Could not remove a stale agent browser download staging file', {
+          error: getErrorMessage(error),
+        })
+      }
+    }
+  }
+}
+
+/**
+ * Deletes what unfinished downloads hold on disk, synchronously, since quitting will not wait
+ * for the `done` events that normally clean up. Finished downloads are mid-move and keep theirs.
+ */
+function discardUnfinishedBrowserDownloadsForQuit(): void {
+  for (const active of activeBrowserDownloads) {
+    if (active.finished) continue
+    const { stagingPath, placeholderPath } = active
+    active.placeholderPath = undefined
+    for (const path of [stagingPath, `${stagingPath}.crdownload`, placeholderPath]) {
+      if (!path) continue
+      try {
+        rmSync(path, { force: true })
+      } catch (error) {
+        logger.warn('Could not remove an unfinished agent browser download on quit', {
+          error: getErrorMessage(error),
+          filename: active.download.filename,
+        })
+      }
+    }
+  }
+  cancelActiveBrowserDownloads()
+}
+
+/**
+ * The chosen download folder, or the system Downloads folder while the chosen one is missing
+ * (an unplugged drive, a deleted folder) so downloads keep working until it is back.
+ */
+function browserDownloadDirectory(): string | undefined {
+  const configured = browserDownloadSettings?.getDirectory()
+  if (!configured) return configured
+  try {
+    if (statSync(configured).isDirectory()) return configured
+  } catch {}
+  logger.warn('Agent browser download folder is missing, saving to Downloads instead')
+  return app.getPath('downloads')
 }
 
 /** Removes a failed download's staging file and its destination placeholder. */
@@ -1145,6 +1234,10 @@ export function initSession(
   getMainWindow = mainWindowProvider
   browserSessionPersistence = persistence ?? null
   browserDownloadSettings = downloadSettings ?? null
+  const downloadDirectories = new Set([app.getPath('downloads')])
+  const configuredDownloadDirectory = downloadSettings?.getDirectory()
+  if (configuredDownloadDirectory) downloadDirectories.add(configuredDownloadDirectory)
+  void removeStaleBrowserDownloadStaging([...downloadDirectories], Date.now())
   setPagePromptHost({
     tabContext: (contents) => {
       const scoped = scopedTabForContents(contents)
@@ -1612,10 +1705,45 @@ function settleMediaPermission(tab: AgentTab, allowed: boolean): boolean {
 }
 
 function revokeTabMediaPermissions(tab: AgentTab, publish = true): void {
-  const hadPrompt = settleMediaPermission(tab, false)
   tab.mediaPermissionGrant = undefined
+  endTabMediaPrompt(tab, publish)
+}
+
+/**
+ * Refuses a pending prompt and forgets the click that could start another, while the origin
+ * keeps what the user already allowed: a call survives a switch to another tab and back.
+ */
+function endTabMediaPrompt(tab: AgentTab, publish = true): void {
+  const hadPrompt = settleMediaPermission(tab, false)
   tab.lastRealUserGestureAt = undefined
   if (hadPrompt && publish) publishPageIssue(tab)
+}
+
+/**
+ * Whether the user already allowed every requested device for this origin in this tab, as Chrome
+ * answers a page that asks again mid-call (a device switch, a camera toggle). Never on the
+ * agent's behalf: once the agent has acted in the tab, the user's grant no longer answers alone.
+ */
+function mediaAlreadyGranted(
+  contents: WebContents,
+  scopeId: string,
+  tab: AgentTab,
+  origin: string,
+  devices: readonly BrowserMediaDevice[]
+): boolean {
+  const grant = tab.mediaPermissionGrant
+  const scope = browserScopeStates.get(scopeId)
+  const agentDriving = scope?.automationActive === true && scope.automationTabId === tab.id
+  return Boolean(
+    grant &&
+      grant.origin === origin &&
+      devices.every((device) => grant.devices.has(device)) &&
+      !agentDriving &&
+      !isDispatchingAgentInput(contents) &&
+      Math.max(tab.lastAgentInputAt ?? 0, tab.lastAgentActionAt ?? 0) < grant.grantedAt &&
+      (process.platform !== 'darwin' ||
+        devices.every((device) => systemPreferences.getMediaAccessStatus(device) === 'granted'))
+  )
 }
 
 /** Pending prompt metadata for the renderer-owned permission bubble. */
@@ -1668,9 +1796,14 @@ export async function respondToMediaPermission(requestId: string, allowed: boole
   }
 
   if (osAllowed) {
+    const kept =
+      tab.mediaPermissionGrant?.origin === pending.request.origin
+        ? tab.mediaPermissionGrant.devices
+        : []
     tab.mediaPermissionGrant = {
       origin: pending.request.origin,
-      devices: new Set(pending.request.devices),
+      devices: new Set([...kept, ...pending.request.devices]),
+      grantedAt: Date.now(),
     }
   }
   settleMediaPermission(tab, osAllowed)
@@ -1697,14 +1830,21 @@ const browserPermissions: BrowserPermissionHandlers = {
         !devices ||
         !requestingOrigin ||
         (securityOrigin !== null && securityOrigin !== requestingOrigin) ||
-        currentOrigin !== requestingOrigin ||
-        !mediaRequestIsUserInitiated(scoped.scopeId, scoped.tab)
+        currentOrigin !== requestingOrigin
       ) {
         callback(false)
         return
       }
+      if (mediaAlreadyGranted(contents, scoped.scopeId, scoped.tab, requestingOrigin, devices)) {
+        callback(true)
+        return
+      }
+      if (!mediaRequestIsUserInitiated(scoped.scopeId, scoped.tab)) {
+        callback(false)
+        return
+      }
 
-      revokeTabMediaPermissions(scoped.tab, false)
+      settleMediaPermission(scoped.tab, false)
       const prompt: BrowserMediaPermissionRequest = {
         requestId: generateId(),
         origin: requestingOrigin,
@@ -1740,7 +1880,6 @@ const browserPermissions: BrowserPermissionHandlers = {
     if (permission === 'media') {
       if (!contents || details.isMainFrame !== true) return false
       const scoped = scopedTabForContents(contents)
-      const grant = scoped?.tab.mediaPermissionGrant
       const checkedOrigins = [
         mediaOrigin(details.securityOrigin),
         mediaOrigin(requestingOrigin),
@@ -1755,14 +1894,11 @@ const browserPermissions: BrowserPermissionHandlers = {
             : null
       return Boolean(
         scoped &&
-          grant &&
           device &&
+          currentOrigin &&
           checkedOrigins.length > 0 &&
-          checkedOrigins.every((origin) => origin === grant.origin) &&
-          currentOrigin === grant.origin &&
-          grant.devices.has(device) &&
-          (process.platform !== 'darwin' ||
-            systemPreferences.getMediaAccessStatus(device) === 'granted')
+          checkedOrigins.every((origin) => origin === currentOrigin) &&
+          mediaAlreadyGranted(contents, scoped.scopeId, scoped.tab, currentOrigin, [device])
       )
     }
     return ALLOWED_SITE_PERMISSIONS.has(permission)
@@ -1773,7 +1909,8 @@ const browserPermissions: BrowserPermissionHandlers = {
  * Default-deny hardening for the agent partition. Site permissions remain
  * denied apart from ALLOWED_SITE_PERMISSIONS. Media is granted only after a
  * renderer-owned, document-scoped prompt validates the requesting origin,
- * active visible tab, recent native user input, and operating-system grant.
+ * active visible tab, recent native user input, and operating-system grant;
+ * the tab keeps it for that document's origin until a document load.
  * Uploads use Chromium's native file chooser and downloads are saved into the
  * device-level browser download directory.
  */
@@ -1806,7 +1943,7 @@ function configureBrowserDownloads(ses: Session): void {
   configuredDownloadSessions.add(ses)
   ses.on('will-download', (_event, item, contents) => {
     if (!isAgentWebContents(contents)) return
-    const directory = browserDownloadSettings?.getDirectory()
+    const directory = browserDownloadDirectory()
     if (!directory) {
       logger.warn('Agent browser download has no configured destination')
       item.cancel()
@@ -2394,6 +2531,42 @@ function openRendererFind(): void {
 }
 
 /**
+ * Gives the page the user's find key first, as Chrome does: a document editor's own find (Docs,
+ * Sheets, github.dev) keeps it, and Sim's bar opens only when the page leaves it alone. The
+ * browser preload reports that from the top-level document. With focus inside a web frame the
+ * preload never sees the key, so the frame (Docs types into one) is left to handle it; a
+ * built-in viewer's frame, such as the PDF viewer's, has no find of its own and gets Sim's.
+ */
+function awaitPageFindKey(tab: AgentTab): void {
+  clearTimeout(tab.pendingFindKey)
+  tab.pendingFindKey = setTimeout(
+    bindToBrowserScope(tab.scopeId, () => {
+      tab.pendingFindKey = undefined
+      const contents = tab.view.webContents
+      if (contents.isDestroyed()) return
+      const frame = contents.focusedFrame
+      if (frame?.parent && /^https?:/.test(frame.origin)) return
+      openFindForTab(tab)
+    }),
+    PAGE_FIND_KEY_TIMEOUT_MS
+  )
+}
+
+/** The page's answer to the user's find key: `handled` when one of its listeners kept it. */
+export function noteFindKeyFromPage(contents: WebContents, handled: boolean): void {
+  const scoped = scopedTabForContents(contents)
+  if (!scoped?.tab.pendingFindKey) return
+  const { scopeId, tab } = scoped
+  clearTimeout(tab.pendingFindKey)
+  tab.pendingFindKey = undefined
+  if (!handled) withBrowserScope(scopeId, () => openFindForTab(tab))
+}
+
+function openFindForTab(tab: AgentTab): void {
+  if (tab.id === currentScope.activeTabId) openRendererFind()
+}
+
+/**
  * Drops a tab's highlights and stops treating it as the tab being searched.
  * Leaves the renderer's bar alone — emptying the find box and searching a
  * different tab both end a find while the user is still typing in the bar.
@@ -2919,6 +3092,10 @@ function initializeTabView(
         runTabShortcut(tab, shortcut)
         return
       }
+      if (shortcut === 'find' && !agentInput && tab) {
+        awaitPageFindKey(tab)
+        return
+      }
 
       event.preventDefault()
       if (shortcut === 'focus-omnibox') {
@@ -2978,7 +3155,11 @@ function initializeTabView(
     bindToBrowserScope(scopeId, (details) => {
       if (!details.isMainFrame || details.isSameDocument) return
       const tab = tabs.find((entry) => entry.view === view)
-      if (tab) dismissFind(tab.id)
+      if (!tab) return
+      dismissFind(tab.id)
+      // The find key belonged to the page being left; it cannot open the bar on the next one.
+      clearTimeout(tab.pendingFindKey)
+      tab.pendingFindKey = undefined
     })
   )
   // A tab persists its latest top-level location, including user-driven
@@ -3024,14 +3205,17 @@ function initializeTabView(
   )
   // Both document loads and same-document route changes invalidate anything
   // bound to the previous page: a single-page app can replace a login form
-  // with another site's UI without ever loading a new document.
+  // with another site's UI without ever loading a new document. Media is the
+  // exception: a call page routes between screens without leaving the call, so
+  // a same-document route change keeps the grant and the click that asked for it.
   contents.on(
     'did-start-navigation',
     bindToBrowserScope(scopeId, (details) => {
       if (!details.isMainFrame) return
       const tab = tabs.find((entry) => entry.view === view)
       if (tab) {
-        revokeTabMediaPermissions(tab)
+        if (!details.isSameDocument) revokeTabMediaPermissions(tab)
+        else if (settleMediaPermission(tab, false)) publishPageIssue(tab)
       }
       notePageNavigationStarted(contents)
       events?.onTabNavigated(contents, false)
@@ -3101,6 +3285,8 @@ export function setAutomationNeedsAttention(needsAttention: boolean): void {
  * which tab the agent drives, so neither follows a stale tab.
  */
 function applyAutomationTabPolicy(): void {
+  const driven = currentScope.automationActive ? automationTab() : undefined
+  if (driven) driven.lastAgentActionAt = Date.now()
   for (const tab of tabs) {
     if (tab.view.webContents.isDestroyed()) continue
     const exempt = currentScope.automationActive && tab.id === currentScope.automationTabId
@@ -3168,14 +3354,22 @@ export function getBrowserDefaultZoomFactor(): number {
   return BASE_ZOOM_FACTOR * (browserDefaultZoom / 100)
 }
 
-/** Applies and retains the default zoom for every current and future tab. */
+/**
+ * Retains the default zoom for future tabs and moves current tabs still at the old default; a
+ * zoom the user set on a page stays, as in Chrome.
+ */
 export function setBrowserDefaultZoom(zoom: DesktopZoomPercent): void {
+  const previousFactor = getBrowserDefaultZoomFactor()
   browserDefaultZoom = zoom
   const factor = getBrowserDefaultZoomFactor()
   for (const scopeId of browserScopeStates.keys()) {
     withBrowserScope(scopeId, () => {
       for (const tab of tabs) {
-        if (!tab.view.webContents.isDestroyed()) tab.view.webContents.setZoomFactor(factor)
+        const contents = tab.view.webContents
+        if (contents.isDestroyed()) continue
+        if (Math.abs(contents.getZoomFactor() - previousFactor) < 0.001) {
+          contents.setZoomFactor(factor)
+        }
       }
     })
   }
@@ -3241,7 +3435,7 @@ function addTabInternal({
   if (currentScope.automationTabId === null) currentScope.automationTabId = tab.id
   if (activate || currentScope.activeTabId === null) {
     if (previousActiveTab && previousActiveTab.id !== tab.id) {
-      revokeTabMediaPermissions(previousActiveTab, false)
+      endTabMediaPrompt(previousActiveTab, false)
     }
     currentScope.activeTabId = tab.id
     applyAutomationTabPolicy()
@@ -3781,7 +3975,7 @@ export function switchTab(tabId: string, { claim = true }: { claim?: boolean } =
     tabs.some((entry) => entry.view.webContents.isFocused())
   const previousActiveTab = activeTab()
   if (previousActiveTab && previousActiveTab.id !== tab.id) {
-    revokeTabMediaPermissions(previousActiveTab, false)
+    endTabMediaPrompt(previousActiveTab, false)
     previousActiveTab.pendingUserFocus = false
     for (const entry of tabs) entry.returnToOpenerOnClose = false
   }
@@ -4079,7 +4273,8 @@ function closeLiveTabs(): void {
  * Persists and closes every live browser view without publishing an empty tab
  * strip or a session-closed event. This is the administrative shutdown path:
  * the renderer must keep its browser resource descriptor so it can remount and
- * lazily restore the saved strip after relaunch.
+ * lazily restore the saved strip after relaunch. Unfinished downloads stop and
+ * leave no partial files behind.
  */
 export function quiesceBrowserSessions(): void {
   for (const scopeId of browserScopeStates.keys()) {
@@ -4092,6 +4287,7 @@ export function quiesceBrowserSessions(): void {
       closeLiveTabs()
     })
   }
+  discardUnfinishedBrowserDownloadsForQuit()
 }
 
 /**
