@@ -35,7 +35,6 @@ export const OPEN_MODELS = {
   'minimax-m3': { name: 'MiniMax M3', lab: 'MiniMax', labProviderId: 'minimax' },
   'deepseek-v4.1-flash-1017': { name: 'DeepSeek V4.1 Flash 1017', lab: 'DeepSeek' },
   'deepseek-v4.1-flash': { name: 'DeepSeek V4.1 Flash', lab: 'DeepSeek' },
-  'hy4-flash': { name: 'Hy4 Flash', lab: 'Tencent' },
   'gpt-oss-120b': { name: 'gpt-oss-120b', lab: 'OpenAI' },
   'gpt-oss-20b': { name: 'gpt-oss-20b', lab: 'OpenAI' },
   'qwen3.8-27b': { name: 'Qwen3.8 27B', lab: 'Qwen', labProviderId: 'alibaba' },
@@ -62,7 +61,7 @@ interface OpenModelMember {
 }
 
 /**
- * Exact model id → its open model, built once from the static catalog. Runtime-discovered
+ * Lowercased model id → its open model, built once from the static catalog. Runtime-discovered
  * ids carry no `openModel` field, so they are never members.
  */
 const OPEN_MODEL_MEMBERS: ReadonlyMap<string, OpenModelMember> = new Map(
@@ -73,14 +72,14 @@ const OPEN_MODEL_MEMBERS: ReadonlyMap<string, OpenModelMember> = new Map(
       const isLabProvider = openModel.labProviderId === providerId
       return [
         [
-          model.id,
+          model.id.toLowerCase(),
           {
             openModelId: model.openModel,
             onLabProvider: isLabProvider,
             presentation: {
               name: openModel.name,
               host: isLabProvider ? openModel.lab : `via ${provider.name}`,
-              searchTerms: isLabProvider ? [openModel.lab] : [openModel.lab, provider.name],
+              searchTerms: [...new Set([openModel.lab, provider.name])],
             },
           },
         ],
@@ -89,38 +88,49 @@ const OPEN_MODEL_MEMBERS: ReadonlyMap<string, OpenModelMember> = new Map(
   )
 )
 
+type PickerOption = string | { id: string }
+
+function idOf(option: PickerOption): string {
+  return typeof option === 'string' ? option : option.id
+}
+
+function getOpenModelMember(modelId: string): OpenModelMember | undefined {
+  return OPEN_MODEL_MEMBERS.get(modelId.toLowerCase())
+}
+
 /** Picker presentation for an open-model member, or `null` to show the raw id as before. */
 export function getOpenModelPresentation(modelId: string): OpenModelPresentation | null {
-  return OPEN_MODEL_MEMBERS.get(modelId)?.presentation ?? null
+  return getOpenModelMember(modelId)?.presentation ?? null
 }
 
 /**
- * Reorders model ids so every open model's hosts sit together, at the position of its
- * first host in `modelIds`, with the lab's own provider first. Every other id keeps its
- * place, so the list reads as it did apart from the clustered hosts.
+ * Reorders picker options so every open model's hosts sit together, at the position of its
+ * first host in `options`, with the lab's own provider first. Every other option keeps its
+ * place, so the list reads as it did apart from the clustered hosts. Presentation only: the
+ * published option order (block catalog, Copilot) is never clustered.
  */
-export function clusterOpenModelHosts(modelIds: readonly string[]): string[] {
-  const hostsByModel = new Map<OpenModelId, string[]>()
-  for (const id of modelIds) {
-    const member = OPEN_MODEL_MEMBERS.get(id)
+export function clusterOpenModelHosts<T extends PickerOption>(options: readonly T[]): T[] {
+  const hostsByModel = new Map<OpenModelId, T[]>()
+  for (const option of options) {
+    const member = getOpenModelMember(idOf(option))
     if (!member) continue
     const hosts = hostsByModel.get(member.openModelId)
-    if (hosts) hosts.push(id)
-    else hostsByModel.set(member.openModelId, [id])
+    if (hosts) hosts.push(option)
+    else hostsByModel.set(member.openModelId, [option])
   }
 
-  const clustered: string[] = []
-  for (const id of modelIds) {
-    const member = OPEN_MODEL_MEMBERS.get(id)
+  const clustered: T[] = []
+  for (const option of options) {
+    const member = getOpenModelMember(idOf(option))
     if (!member) {
-      clustered.push(id)
+      clustered.push(option)
       continue
     }
     const hosts = hostsByModel.get(member.openModelId)
     if (!hosts) continue
     hostsByModel.delete(member.openModelId)
-    const labHost = hosts.find((hostId) => OPEN_MODEL_MEMBERS.get(hostId)?.onLabProvider)
-    clustered.push(...(labHost ? [labHost, ...hosts.filter((h) => h !== labHost)] : hosts))
+    const labHost = hosts.find((host) => getOpenModelMember(idOf(host))?.onLabProvider)
+    clustered.push(...(labHost ? [labHost, ...hosts.filter((host) => host !== labHost)] : hosts))
   }
   return clustered
 }

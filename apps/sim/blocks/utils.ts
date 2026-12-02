@@ -29,7 +29,7 @@ import {
   orderModelIdsByReleaseDate,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
-import { clusterOpenModelHosts, getOpenModelPresentation } from '@/providers/open-models'
+import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
 import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
@@ -279,6 +279,8 @@ export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new
  * A model picker option. `label` stays the exact model id, which is what the block catalog
  * publishes; an open model that several providers serve adds a readable `displayLabel`, a
  * `detail` naming the host, and `searchTerms` for the lab and host, which only pickers read.
+ * The option order is the published order too, so pickers cluster an open model's hosts
+ * themselves (`clusterOpenModelHosts`).
  */
 interface ModelOption {
   label: string
@@ -342,26 +344,26 @@ function buildModelOptions({
     ])
   )
 
-  const options: ModelOption[] = clusterOpenModelHosts(
-    allModels.filter(
+  const options: ModelOption[] = allModels
+    .filter(
       (model) =>
         getModelSunsetStatus(model) !== 'deprecated' &&
         (includeEvaluation || !isEvaluationModel(model))
     )
-  ).map((model) => {
-    const icon = getProviderIcon(model)
-    const openModel = getOpenModelPresentation(model)
-    return {
-      label: model,
-      id: model,
-      ...(icon && { icon }),
-      ...(openModel && {
-        displayLabel: openModel.name,
-        detail: openModel.host,
-        searchTerms: openModel.searchTerms,
-      }),
-    }
-  })
+    .map((model) => {
+      const icon = getProviderIcon(model)
+      const openModel = getOpenModelPresentation(model)
+      return {
+        label: model,
+        id: model,
+        ...(icon && { icon }),
+        ...(openModel && {
+          displayLabel: openModel.name,
+          detail: openModel.host,
+          searchTerms: openModel.searchTerms,
+        }),
+      }
+    })
 
   // Hosted-only automatic model, and the default for new blocks there, so it
   // leads the list.

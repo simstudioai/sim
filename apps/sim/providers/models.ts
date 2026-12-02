@@ -279,7 +279,6 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/hy4-flash',
-        openModel: 'hy4-flash',
         pricing: {
           input: 0.07,
           cachedInput: 0.003,
@@ -5520,6 +5519,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'kie/kimi-k3',
+        openModel: 'kimi-k3',
         pricing: {
           input: 2.4,
           cachedInput: 0.24,
