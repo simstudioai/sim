@@ -239,6 +239,22 @@ it('imports a folder without OS metadata, .git, node_modules, Finder aliases, or
   expect(result.data.skipped).toBe(8)
 })
 
+it('does not count skipped entries toward the 1,000-entry import limit', async () => {
+  const source = join(root, 'full')
+  // The folder, `a`, and 998 files fill the limit exactly; `node_modules` sorts after `a`.
+  await mkdir(join(source, 'a'), { recursive: true })
+  await mkdir(join(source, 'node_modules'))
+  for (let index = 0; index < 998; index++) await writeFile(join(source, 'a', `${index}.txt`), '')
+
+  const result = await executeLocalFileRequest(
+    { operation: 'manifest' },
+    { toolName: 'import_local_files', args: { path: source, targetWorkspaceId: 'target' } }
+  )
+  if (!result.ok || result.data.kind !== 'manifest') throw new Error('Expected manifest')
+  expect(result.data.entries).toHaveLength(1000)
+  expect(result.data.skipped).toBe(1)
+})
+
 it.skipIf(process.getuid?.() === 0)(
   'explains an operating-system refusal instead of returning the raw error and path',
   async () => {

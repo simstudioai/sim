@@ -999,7 +999,7 @@ export class LocalFilesystemService {
       }
       this.unavailable.set(grant.id, grant)
     }
-    await Promise.all([...this.unavailable.values()].map((grant) => this.reviveOnce(grant)))
+    await this.reviveWaitingGrants(() => true)
     if (dropped && isAccountDataGenerationCurrent(generation)) {
       await runAccountDataMutation(generation, () => this.persistMounts())
     }

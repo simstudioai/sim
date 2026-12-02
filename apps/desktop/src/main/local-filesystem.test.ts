@@ -610,6 +610,35 @@ describe('LocalFilesystemService', () => {
     }
   })
 
+  it('starts without waiting on a remembered share that stops responding', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const share = `${await realpath(root)}-share`
+    grantStore.grants.push({
+      id: 'stalled-share',
+      name: 'Share',
+      rootPath: share,
+      dev: '1',
+      ino: '2',
+    })
+    const realRealpath = vi.mocked(realpath).getMockImplementation()
+    if (!realRealpath) throw new Error('Missing real filesystem')
+    vi.mocked(realpath).mockImplementation(((path: string, options?: never) =>
+      path === share ? new Promise(() => {}) : realRealpath(path, options)) as never)
+
+    try {
+      const restarted = new LocalFilesystemService({ grantStore })
+      await restarted.initialize()
+      await expect(
+        restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+      ).resolves.toMatchObject({ ok: true })
+    } finally {
+      vi.mocked(realpath).mockImplementation(realRealpath)
+    }
+  })
+
   it('forgets a remembered grant whose folder was replaced on the same volume', async () => {
     const grantStore = new MemoryGrantStore()
     await mount(new LocalFilesystemService({ chooseDirectory: async () => root, grantStore }))

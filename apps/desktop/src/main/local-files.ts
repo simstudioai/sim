@@ -298,10 +298,6 @@ async function manifest(
   const entries: DesktopLocalFileEntry[] = []
   let skipped = 0
   async function walk(current: string, ancestors: ReadonlySet<string>): Promise<void> {
-    if (entries.length >= MAX_ENTRIES)
-      throw new Error(
-        'The directory exceeds 1,000 entries. Import smaller subdirectories separately.'
-      )
     if (current !== path) {
       if (isSkippedImportName(basename(current)) || !isWithinRoot(root, await realpath(current))) {
         skipped++
@@ -322,6 +318,10 @@ async function manifest(
       skipped++
       return
     }
+    if (entries.length >= MAX_ENTRIES)
+      throw new Error(
+        'The directory exceeds 1,000 entries. Import smaller subdirectories separately.'
+      )
     entries.push({
       relativePath: relative(path, current).split(sep).join('/'),
       kind: info.isDirectory() ? 'directory' : 'file',
