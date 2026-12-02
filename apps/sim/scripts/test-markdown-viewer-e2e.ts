@@ -101,7 +101,7 @@ const source = [
   '~~~unrecognized-language\n<literal> & **not emphasis**\n~~~',
   '    indented code',
   '## Diagram',
-  '```mermaid\nflowchart LR\n  A[Start] --> B[Validate] --> C[Finish]\n```',
+  '```mermaid\nflowchart LR\n  A[Start] --> B[Validate] --> C[Finish]\n  B --> D["$$\\frac{1}{2}$$"]\n```',
   '## Images',
   '![Local image](/favicon/android-chrome-512x512.png)',
   '## Preserved source',
@@ -321,7 +321,22 @@ async function proveFeatures(page: Page) {
     ),
     'Image exceeds the reading column'
   )
-  await expect(page.locator('.mermaid-diagram-frame svg')).toBeAttached({ timeout: 30_000 })
+  const diagram = page.locator('.mermaid-diagram-frame svg')
+  await expect(diagram).toBeAttached({ timeout: 30_000 })
+  const fraction = diagram.locator('math mfrac')
+  await expect(fraction).toBeVisible()
+  const fractionLayout = await fraction.evaluate((element) => {
+    const numerator = element.children[0]?.getBoundingClientRect()
+    const denominator = element.children[1]?.getBoundingClientRect()
+    return numerator && denominator
+      ? { numeratorBottom: numerator.bottom, denominatorTop: denominator.top }
+      : null
+  })
+  assert(fractionLayout, 'The diagram must render both parts of its fraction')
+  assert(
+    fractionLayout.numeratorBottom < fractionLayout.denominatorTop,
+    'The diagram must typeset the fraction vertically instead of displaying raw math source'
+  )
   await contained(page)
 }
 
