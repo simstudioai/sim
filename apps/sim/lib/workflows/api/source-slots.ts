@@ -1,4 +1,4 @@
-import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { WORKSPACE_SOURCE_REQUEST_MAX_BYTES } from '@sim/workspace-code/limits'
 import type { NextRequest, NextResponse } from 'next/server'
 import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
@@ -59,13 +59,14 @@ const heldSourceBodyBytesByHolder: Record<SourceLane, Map<string, number>> = {
 const SOURCE_BODY_MIN_BYTES_PER_SECOND = 256 * 1024
 const SOURCE_BODY_READ_GRACE_MS = 30_000
 
-/** Who a body is held for: the person behind the credential, or the workspace a key belongs to. */
+/**
+ * Who a body is held for: the workspace a key belongs to, or the person behind any other
+ * credential. Throws for a principal with no person behind it, so no such caller shares one
+ * holder with every other.
+ */
 function bodyHolderOf(principal: Principal): string {
-  const userId = resolvePrincipalSubjectUserId(principal)
-  if (userId) return `user:${userId}`
-  return principal.kind === 'workspace_api_key'
-    ? `workspace:${principal.workspaceId}`
-    : principal.kind
+  if (principal.kind === 'workspace_api_key') return `workspace:${principal.workspaceId}`
+  return `user:${requirePrincipalSubjectUserId(principal)}`
 }
 
 /**

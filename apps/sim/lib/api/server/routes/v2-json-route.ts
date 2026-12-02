@@ -745,7 +745,6 @@ export function defineV2JsonRoute<
           bodyReadSignal: readDeadline?.signal,
           validationErrorResponseBySlice: v2ValidationError,
         })
-        clearTimeout(readTimer)
         if (!parsed.success) return parsed.response
 
         const credentialFacts: V2CredentialFacts = {

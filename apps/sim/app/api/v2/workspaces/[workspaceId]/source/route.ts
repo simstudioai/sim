@@ -52,7 +52,8 @@ export const GET = defineV2JsonRoute({
  * written before it. A real apply draws on the source-write budget and a dry run, which writes
  * nothing, on the source-plan budget the status plan route uses (`v2RateLimits.sourceApply`), each
  * charged per workflow folder sent with its files (`workspaceApplyRateCost`), and runs in an apply
- * or a plan slot to match; a server already running as many as it allows answers 429.
+ * or a plan slot to match; a server already running as many as it allows answers 429, as does a
+ * caller already sending a cap's worth of bodies. A body not received by its deadline answers 408.
  */
 export const POST = defineV2JsonRoute({
   contract: v2ApplyWorkspaceSourceContract,
