@@ -184,9 +184,8 @@ export async function loadWorkflowsFromNormalizedTablesRaw(
  * rows it inserts together a microsecond apart, in the order the state listed them, so those rows
  * keep that order however often they are rewritten later. Rows that share one timestamp (older
  * saves, a duplicate, a paste, realtime batch adds) load in physical (`ctid`) order, as they
- * always did: insertion order until a row is rewritten, which moves it to the end of its tie
- * group. The executor reads the order for a condition or router edge with no handle, and the
- * editor for its node order.
+ * always did: stable between reads, but not guaranteed to be insertion order. The executor reads
+ * the order for a condition or router edge with no handle, and the editor for its node order.
  */
 export function creationOrder(table: GraphTable) {
   return [asc(table.createdAt), sql`ctid`] as const
