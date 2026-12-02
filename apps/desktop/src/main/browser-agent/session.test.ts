@@ -1653,6 +1653,17 @@ describe('browser-agent session', () => {
       expect(repeat).toHaveBeenCalledWith(false)
     })
 
+    it('never answers from a grant while a modal hides the page', async () => {
+      const page = onScreenTab()
+      await grantMicrophone(page)
+      panel.setPanelOccluded(true, undefined, undefined, true)
+
+      const repeat = vi.fn()
+      page.request(page.contents, 'media', repeat, microphone)
+
+      expect(repeat).toHaveBeenCalledWith(false)
+    })
+
     it('never answers from a grant while the window is not focused', async () => {
       const page = onScreenTab()
       await grantMicrophone(page)

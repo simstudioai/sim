@@ -1682,10 +1682,14 @@ function tabIsOnScreen(scopeId: string, tab: AgentTab): boolean {
   )
 }
 
-/** The user can see this tab: on screen in the focused Sim window. */
+/** The user can see this tab: on screen, not hidden by a modal, in the focused Sim window. */
 function tabIsInFrontOfUser(scopeId: string, tab: AgentTab): boolean {
   const win = panelWindow()
-  return tabIsOnScreen(scopeId, tab) && Boolean(win && !win.isDestroyed() && win.isFocused())
+  return (
+    tabIsOnScreen(scopeId, tab) &&
+    tab.view.getVisible() &&
+    Boolean(win && !win.isDestroyed() && win.isFocused())
+  )
 }
 
 function mediaRequestIsUserInitiated(scopeId: string, tab: AgentTab): boolean {
