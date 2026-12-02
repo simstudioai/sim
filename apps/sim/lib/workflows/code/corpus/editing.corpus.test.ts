@@ -33,7 +33,11 @@ import {
 import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { registryCatalog as catalog } from '@/lib/workflows/code/catalog/registry-catalog.test-helpers'
-import { DEFAULT_CORPUS_SEED, generateReapplyCorpus } from '@/lib/workflows/code/corpus'
+import {
+  DEFAULT_CORPUS_SEED,
+  generateReapplyCorpus,
+  generateRegistryCorpus,
+} from '@/lib/workflows/code/corpus'
 import {
   applyCanvasOp,
   CANVAS_OP_KINDS,
@@ -1041,5 +1045,60 @@ describe('a webhook token creation minted', () => {
       catalog
     )
     expect(second.noop).toBe(true)
+  })
+})
+
+describe('a condition branch value written as raw(...)', () => {
+  const storedShape = (detail: string) => {
+    const found = generateRegistryCorpus().find((c) => c.id === `stored-shapes:condition:${detail}`)
+    if (!found) throw new Error(`the registry corpus has no ${detail} condition case`)
+    const state = structuredClone(found.state)
+    const decide = Object.values(state.blocks).find((block) => block.type === 'condition')
+    if (!decide) throw new Error(`the ${detail} case has no condition block`)
+    return { state, decide }
+  }
+
+  it('is stored as the JSON text the condition editor parses when it lifts into rows', () => {
+    const { state, decide } = storedShape('empty-string-branches')
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain("conditions: raw('')")
+    const rows = [
+      { id: `${decide.id}-if`, title: 'if', value: '<start.input> > 5' },
+      { id: `${decide.id}-else`, title: 'else', value: '' },
+    ]
+    const applied = applySource(
+      state,
+      got,
+      {
+        ...got.files,
+        [SOURCE_ENTRY_FILE]: entry.replace(
+          "conditions: raw('')",
+          `conditions: raw(${JSON.stringify(rows)})`
+        ),
+      },
+      catalog
+    )
+    const stored = applied.materialized?.state.blocks[decide.id]?.subBlocks.conditions?.value
+    expect(typeof stored).toBe('string')
+    expect(JSON.parse(String(stored))).toEqual(rows)
+  })
+
+  it('stays native when it does not lift into rows, so it reads back as the same raw value', () => {
+    const { state, decide } = storedShape('native-legacy-rows')
+    const got = getSource(state, catalog)
+    const entry = got.files[SOURCE_ENTRY_FILE] ?? ''
+    expect(entry).toContain("label: 'is big'")
+    const applied = applySource(
+      state,
+      got,
+      { ...got.files, [SOURCE_ENTRY_FILE]: entry.replace("label: 'is big'", "label: 'is huge'") },
+      catalog
+    )
+    const stored = applied.materialized?.state.blocks[decide.id]?.subBlocks.conditions?.value
+    expect(stored).toEqual([
+      expect.objectContaining({ label: 'is huge', expression: '<start.input> > 5' }),
+      expect.objectContaining({ label: 'else', expression: 'true' }),
+    ])
   })
 })
