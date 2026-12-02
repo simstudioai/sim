@@ -20,6 +20,7 @@ const SANDBOX_AGENT_ERROR_CODES = [
   'process_key_conflict',
   'too_many_processes',
   'method_not_allowed',
+  'overloaded',
   'internal',
 ] as const
 

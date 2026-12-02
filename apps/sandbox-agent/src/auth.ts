@@ -7,7 +7,8 @@ import { createHash, timingSafeEqual } from 'node:crypto'
  */
 export function isAuthorized(header: string | null, expectedSha256: Buffer): boolean {
   if (!header) return false
-  const match = /^Bearer ([\x21-\x7e]+)$/.exec(header)
+  // RFC 6750 auth schemes are case-insensitive.
+  const match = /^Bearer ([\x21-\x7e]+)$/i.exec(header)
   if (!match) return false
   const presented = createHash('sha256').update(match[1], 'utf8').digest()
   return timingSafeEqual(presented, expectedSha256)

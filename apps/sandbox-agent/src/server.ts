@@ -47,8 +47,18 @@ const MAX_JSON_BODY_BYTES = 1024 * 1024
  */
 const MAX_UPLOAD_BYTES = 16 * 1024 * 1024 * 1024
 
-/** Seconds a connection may sit with no traffic; event streams send heartbeats well inside it. */
-const IDLE_TIMEOUT_SECONDS = 120
+/**
+ * Seconds a connection may sit with no traffic, including one that never finishes its headers
+ * (Bun exposes no separate header timeout). Event streams heartbeat well inside it.
+ */
+const IDLE_TIMEOUT_SECONDS = 30
+
+/**
+ * Requests in flight before new ones are refused with 503, checked before authentication so an
+ * unauthenticated flood from inside the sandbox cannot pile up handlers. Bun has no
+ * connection cap; idle sockets are bounded by {@link IDLE_TIMEOUT_SECONDS} instead.
+ */
+const MAX_PENDING_REQUESTS = 256
 
 const STATUS_BY_CODE: Record<SandboxAgentErrorCode, number> = {
   unauthorized: 401,
@@ -62,6 +72,7 @@ const STATUS_BY_CODE: Record<SandboxAgentErrorCode, number> = {
   process_key_conflict: 409,
   too_many_processes: 429,
   method_not_allowed: 405,
+  overloaded: 503,
   internal: 500,
 }
 
@@ -140,12 +151,22 @@ function queryOf(url: URL): Record<string, string> {
 async function readJson(request: Request): Promise<unknown> {
   const declared = Number(request.headers.get('content-length') ?? '0')
   if (declared > MAX_JSON_BODY_BYTES) throw new RequestError('too_large', 'JSON body is too large')
-  const text = await request.text()
-  if (Buffer.byteLength(text) > MAX_JSON_BODY_BYTES) {
-    throw new RequestError('too_large', 'JSON body is too large')
+  // Counted while reading: a chunked body declares no length, and must not be buffered whole.
+  const chunks: Uint8Array[] = []
+  let received = 0
+  const reader = request.body?.getReader()
+  while (reader) {
+    const { value, done } = await reader.read()
+    if (done) break
+    received += value.byteLength
+    if (received > MAX_JSON_BODY_BYTES) {
+      await reader.cancel()
+      throw new RequestError('too_large', 'JSON body is too large')
+    }
+    chunks.push(value)
   }
   try {
-    return JSON.parse(text)
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
     throw new RequestError('invalid_request', 'Body is not valid JSON')
   }
@@ -253,7 +274,10 @@ export function startAgentServer(deps: AgentServerDependencies) {
     port: deps.port,
     idleTimeout: IDLE_TIMEOUT_SECONDS,
     maxRequestBodySize: MAX_UPLOAD_BYTES,
-    async fetch(request) {
+    async fetch(request, server) {
+      if (server.pendingRequests > MAX_PENDING_REQUESTS) {
+        return errorResponse('overloaded', 'Too many requests are in flight')
+      }
       const url = new URL(request.url)
       if (url.pathname === SANDBOX_AGENT_ROUTES.healthz && request.method === 'GET') {
         const health: HealthzResponse = {

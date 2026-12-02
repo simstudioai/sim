@@ -4,6 +4,7 @@ import {
   healthzResponseSchema,
   SANDBOX_AGENT_EXPIRES_AT_ENV,
   SANDBOX_AGENT_ROUTES,
+  sandboxAgentProcessEventsPath,
 } from '@sim/sandbox-agent-protocol'
 import { generateId } from '@sim/utils/id'
 import { describe, expect, it, vi } from 'vitest'
@@ -31,6 +32,50 @@ describe('authentication', () => {
       }
       const authorized = await fetch(route, { headers: { Authorization: `Bearer ${agent.token}` } })
       expect(authorized.status).toBe(200)
+      const lowercase = await fetch(route, { headers: { Authorization: `bearer ${agent.token}` } })
+      expect(lowercase.status).toBe(200)
+    } finally {
+      await agent.stop()
+    }
+  })
+})
+
+describe('request limits', () => {
+  it('refuses an oversized chunked JSON body while it is still arriving', async () => {
+    const agent = await startTestAgent()
+    try {
+      const chunk = new TextEncoder().encode(' '.repeat(64 * 1024))
+      const endless = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.enqueue(chunk)
+        },
+      })
+      const init: RequestInit & { duplex: 'half' } = {
+        method: 'POST',
+        body: endless,
+        duplex: 'half',
+        signal: AbortSignal.timeout(10_000),
+      }
+      const response = await agent.request(SANDBOX_AGENT_ROUTES.processes, init)
+      expect(response.status).toBe(413)
+      expect(await response.json()).toMatchObject({ error: { code: 'too_large' } })
+    } finally {
+      await agent.stop()
+    }
+  })
+
+  it('refuses requests beyond the in-flight cap before authenticating them', async () => {
+    const agent = await startTestAgent()
+    try {
+      const processKey = generateId()
+      const running = await agent.startProcess({ processKey, shell: 'sleep 30', timeoutMs: 30_000 })
+      const streams = await Promise.all(
+        Array.from({ length: 260 }, () => agent.request(sandboxAgentProcessEventsPath(processKey)))
+      )
+      const refused = await fetch(`${agent.baseUrl}${SANDBOX_AGENT_ROUTES.fileStat}?path=/tmp`)
+      expect(refused.status).toBe(503)
+      expect(await refused.json()).toMatchObject({ error: { code: 'overloaded' } })
+      for (const stream of [running, ...streams]) await stream.body?.cancel()
     } finally {
       await agent.stop()
     }
