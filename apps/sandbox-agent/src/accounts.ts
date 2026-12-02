@@ -1,4 +1,4 @@
-import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import path from 'node:path'
 import { createLogger } from '@sim/logger'
@@ -28,6 +28,14 @@ interface SandboxUserEntry {
   home: string
 }
 
+/** The image names the sandbox user with root's uid or gid; running user code as it would be root. */
+export class RootSandboxUserError extends Error {
+  constructor() {
+    super(`The image's "${SANDBOX_AGENT_USER.name}" account has uid or gid 0; refusing to start`)
+    this.name = 'RootSandboxUserError'
+  }
+}
+
 function findPasswdEntry(passwd: string, name: string): SandboxUserEntry | null {
   for (const line of passwd.split('\n')) {
     const fields = line.split(':')
@@ -35,9 +43,33 @@ function findPasswdEntry(passwd: string, name: string): SandboxUserEntry | null 
     const uid = Number(fields[2])
     const gid = Number(fields[3])
     if (!Number.isInteger(uid) || !Number.isInteger(gid)) continue
+    if (uid === 0 || gid === 0) throw new RootSandboxUserError()
     return { uid, gid, home: fields[5] || SANDBOX_AGENT_USER.home }
   }
   return null
+}
+
+/**
+ * Creates the sandbox user's home when it is missing and sits directly under `homeRoot`, handing
+ * it to the user. An existing home is left as the image (or volume) made it, and a home elsewhere
+ * is never created: chowning a path an image chose could give the user a system directory.
+ */
+export function prepareSandboxHome(entry: SandboxUserEntry, homeRoot = '/home'): void {
+  if (existsSync(entry.home)) return
+  if (path.dirname(entry.home) !== homeRoot) {
+    logger.warn('Sandbox user home is missing and outside the home root; not creating it', {
+      home: entry.home,
+    })
+    return
+  }
+  try {
+    mkdirSync(entry.home)
+  } catch (error) {
+    // Created by someone else in the meantime: not ours to hand over.
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return
+    throw error
+  }
+  chownSync(entry.home, entry.uid, entry.gid)
 }
 
 function hasEntry(contents: string, name: string): boolean {
@@ -52,7 +84,7 @@ function appendLine(file: string, line: string): void {
 /**
  * Makes sure the account database under `rootDir` names the sandbox user, adding it (uid/gid
  * 1000, home `/home/user`, as in E2B's images) when absent. Idempotent: an existing `user` entry
- * is used as it is, whatever its uid. Writes the files directly rather than running `useradd`,
+ * is used as it is, unless it has uid or gid 0 ({@link RootSandboxUserError}). Writes the files directly rather than running `useradd`,
  * which arbitrary images need not ship.
  */
 export function ensureSandboxUserEntry(rootDir: string): SandboxUserEntry {
@@ -80,8 +112,8 @@ export function ensureSandboxUserEntry(rootDir: string): SandboxUserEntry {
 /**
  * Resolves the identities processes run as.
  *
- * As root (production), `user` is the sandbox user: its account entry and home directory are
- * created if missing, and the agent drops its own supplementary groups so a child switched to
+ * As root (production), `user` is the sandbox user: its account entry is created if missing (an
+ * image entry with uid or gid 0 stops the agent), its home is created only under `/home`, and the agent drops its own supplementary groups so a child switched to
  * uid 1000 cannot keep root's groups. Bun's spawn clears them too when it switches uid; dropping
  * them here keeps that true whatever the runtime does. A read-only `/etc` is tolerated: the switch is by numeric
  * id and `HOME` is set explicitly, so the entry is a convenience for tools like `whoami`.
@@ -108,13 +140,10 @@ export function resolveAccounts(): Accounts {
   try {
     entry = ensureSandboxUserEntry('/')
   } catch (error) {
+    if (error instanceof RootSandboxUserError) throw error
     logger.warn('Could not record the sandbox user in /etc', { error: getErrorMessage(error) })
   }
-  mkdirSync(entry.home, { recursive: true })
-  const homeStat = statSync(entry.home)
-  if (homeStat.uid !== entry.uid || homeStat.gid !== entry.gid) {
-    chownSync(entry.home, entry.uid, entry.gid)
-  }
+  prepareSandboxHome(entry)
   if (!process.setgroups) throw new Error('Cannot drop the agent supplementary groups')
   process.setgroups([])
 

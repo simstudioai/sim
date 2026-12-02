@@ -1,8 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ensureSandboxUserEntry } from '@/accounts'
+import { ensureSandboxUserEntry, prepareSandboxHome, RootSandboxUserError } from '@/accounts'
 
 let root: string
 
@@ -37,5 +45,38 @@ describe('ensureSandboxUserEntry', () => {
     writeFileSync(path.join(root, 'etc/passwd'), passwd)
     expect(ensureSandboxUserEntry(root)).toEqual({ uid: 1001, gid: 1002, home: '/srv/user' })
     expect(readFileSync(path.join(root, 'etc/passwd'), 'utf8')).toBe(passwd)
+  })
+
+  it.each([
+    ['uid', 'user:x:0:1000::/home/user:/bin/sh\n'],
+    ['gid', 'user:x:1000:0::/home/user:/bin/sh\n'],
+  ])('refuses an image sandbox user with root %s', (_, passwd) => {
+    writeFileSync(path.join(root, 'etc/passwd'), passwd)
+    expect(() => ensureSandboxUserEntry(root)).toThrow(RootSandboxUserError)
+  })
+})
+
+describe('prepareSandboxHome', () => {
+  const uid = process.getuid?.() ?? 0
+  const gid = process.getgid?.() ?? 0
+
+  it('creates and hands over a missing home directly under the home root', () => {
+    const home = path.join(root, 'user')
+    prepareSandboxHome({ uid, gid, home }, root)
+    expect(statSync(home).isDirectory()).toBe(true)
+  })
+
+  it('leaves an existing home with its owner', () => {
+    const home = path.join(root, 'existing')
+    mkdirSync(home)
+    const owner = statSync(home).uid
+    expect(() => prepareSandboxHome({ uid: 4242, gid: 4242, home }, root)).not.toThrow()
+    expect(statSync(home).uid).toBe(owner)
+  })
+
+  it('never creates a home outside the home root', () => {
+    const home = path.join(root, 'etc', 'elsewhere')
+    prepareSandboxHome({ uid, gid, home }, root)
+    expect(existsSync(home)).toBe(false)
   })
 })
