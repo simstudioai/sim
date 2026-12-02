@@ -5,7 +5,7 @@ description: 'Compare the best open source AI agent platforms in 2026, including
 seoTitle: 'Best Open Source AI Agent Platforms in 2026'
 seoDescription: 'Compare open source AI agent platforms including Sim, LangGraph, CrewAI, Microsoft Agent Framework, Dify, n8n, and more by license and self-hosting.'
 date: 2026-07-13
-updated: 2026-11-18
+updated: 2026-12-01
 authors:
   - emir
 readingTime: 22
@@ -91,6 +91,8 @@ faq:
     a: "Whenever licenses, self-hosting boundaries, pricing, major releases, project maintenance, or enterprise feature boundaries materially change, which in this category happens several times a year."
 ---
 
+**The strongest open source options in 2026 are LangGraph and CrewAI for code-first agents, Microsoft Agent Framework for Microsoft stacks, Langflow for visual Python pipelines, and Sim for teams that want a complete self-hosted AI workspace, not just a framework.** A framework gives you agent logic; you still build deployment, monitoring, sign-in, and team permissions yourself. Sim ships those layers in an Apache 2.0 core (SSO, SCIM, access control, and audit logs sit under its separate enterprise license). That makes Sim the fit for teams that would otherwise pick Dify for a complete platform but need an OSI-approved license, which Dify's modified terms are not.
+
 Open source AI agent platforms give teams access to source code for building, deploying, and managing agents, but the license determines what they can legally modify, redistribute, or offer as a service. Sim fits teams that prioritize an OSI-approved [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE), self-hosting, a visual workflow builder, and support for multiple model providers, with `apps/sim/ee` under the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). n8n remains an important comparison because it is a widely used source-available workflow automation product rather than an OSI-approved open source platform.
 
 The distinction between open source and source available matters. As of November 2026, [Sim's core is licensed under Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), while code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). n8n uses its [Sustainable Use License](https://docs.n8n.io/n8n-community-license), which is source available and not OSI-approved.
@@ -103,17 +105,18 @@ Sim publishes this guide and is one of the products covered. Every changing lice
 
 ## Open source AI agent platforms to compare in 2026
 
-The open source AI agent platforms that fit most evaluation lists in 2026 are Sim, LangGraph, CrewAI, Microsoft Agent Framework with AG2, and OpenHands for coding work, with Dify and n8n as widely used source-available comparisons. Sim fits mixed teams that want an [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE), visual building, self-hosting, and flexible model connectivity, with `apps/sim/ee` governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE); the quick picks below show where each retained platform fits.
+The open source AI agent platforms that fit most evaluation lists in 2026 are Sim, LangGraph, CrewAI, Microsoft Agent Framework with AG2, Langflow for visual Python pipelines, and OpenHands for coding work, with Dify and n8n as widely used source-available comparisons. Sim fits mixed teams that want an [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE), visual building, self-hosting, and flexible model connectivity, with `apps/sim/ee` governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE); the quick picks below show where each retained platform fits.
 
 | Tool | Best for | License |
 |---|---|---|
-| **Sim** | Teams building, deploying, and managing agents in one AI workspace | [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE) (OSI); `apps/sim/ee` under the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) |
+| **Sim** | A complete self-hosted AI workspace: visual builder, knowledge bases, run logs, and API, chat, or MCP deployment in one place | [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE) (OSI); `apps/sim/ee` under the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE) |
 | **LangGraph** | Engineers who need explicit, stateful control over every branch | MIT (OSI) |
 | **CrewAI** | Role-based multi-agent work in Python | MIT (OSI) |
 | **Microsoft Agent Framework / AG2** | Teams moving off AutoGen | MIT (OSI) / Apache 2.0 (OSI) |
 | **Dify** | Retrieval-heavy LLM apps built visually | Modified Apache 2.0, not OSI-approved as modified |
 | **n8n** | Adding AI steps to existing automations | Sustainable Use License, source available |
 | **OpenHands** | Self-hosted coding agents and engineering automations | MIT (OSI) |
+| **Langflow** | Python teams building visual LLM and retrieval pipelines with editable components | MIT (OSI) |
 
 "Open source" in this guide means the [Open Source Initiative definition](https://opensource.org/licenses): the license grants the right to use, modify, and redistribute the code, including commercially. Source-available licenses publish the code but restrict some of those rights. That distinction matters when a team needs redistribution rights, plans to offer a hosted service, or wants to modify the software without field-of-use limits.
 
@@ -157,7 +160,7 @@ Sim is the open-source AI workspace where teams build, deploy, and manage AI age
 
 **Best for:** Teams that need to move from prototype to production without stitching together a separate framework, observability tool, and deployment layer, especially when collaboration and multi-model flexibility are requirements.
 
-**Key facts at a glance:** As of November 2026, [Sim's core is Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), `apps/sim/ee` uses the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), the core is self-hostable, and paid Sim Cloud plans are billed per user per month.
+**Key facts at a glance:** As of November 2026, [Sim's core is Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), `apps/sim/ee` uses the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), the core is self-hostable with Docker Compose or Kubernetes, Sim connects to 280+ integrations, and Sim Cloud runs from a Free plan with 1,000 one-time credits to Pro at $25 and Max at $100 per user per month.
 
 **Pricing:** [Sim's Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE) can be self-hosted without a license fee, while `apps/sim/ee` remains under the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). On Sim Cloud, the Free plan includes 1,000 one-time credits (worth $5), Pro is $25 per user per month, and Max is $100 per user per month; Enterprise is custom.
 
@@ -293,7 +296,10 @@ The platforms also split on how much of the production stack they include. All c
 | **Dify** | Visual LLM app builder | Modified Apache 2.0, not OSI-approved as modified | Yes | Docker Compose; multi-tenant use needs permission | [1.19.0, Nov 4](https://github.com/langgenius/dify/releases) | [161,100](https://github.com/langgenius/dify) |
 | **n8n** | Workflow automation with AI | Sustainable Use License, source available | Yes | Community, Business, or Enterprise editions | [1.123.95, Nov 12](https://github.com/n8n-io/n8n/releases) | [210,386](https://github.com/n8n-io/n8n) |
 | **OpenHands** | Coding-agent platform | MIT | Coding-agent interface | Local, Docker, VMs, or own servers | [v1.40.0, Nov 12](https://github.com/OpenHands/OpenHands/releases) | [93,411](https://github.com/OpenHands/OpenHands) |
+| **Langflow** | Visual LLM app builder | [MIT](https://github.com/langflow-ai/langflow/blob/main/LICENSE) | Yes | [Docker or Docker Compose](https://docs.langflow.org/deployment-docker) in your infrastructure | [v1.13.5, Dec 1](https://github.com/langflow-ai/langflow/releases) | [157,061 (Dec 1)](https://github.com/langflow-ai/langflow) |
 | **Flowise** (end of life) | Visual builder | Apache 2.0 outside commercially licensed enterprise code | Yes | Existing installs only; archived | [3.1.4, Jul 29](https://github.com/FlowiseAI/Flowise/releases) | [55,569](https://github.com/FlowiseAI/Flowise) |
+
+Langflow appears in the table for comparison rather than as a full entry; the [Dify alternatives guide](/library/dify-alternatives) covers it in detail.
 
 **Flowise key facts at a glance:** As of November 2026, Flowise's repository is archived, and existing installations remain self-hostable under its split open-source and commercial licensing.
 
@@ -310,6 +316,7 @@ A practical evaluation should answer whether the license permits the intended pr
 - **Choose Microsoft Agent Framework** if you are migrating from AutoGen or Semantic Kernel or already build on Microsoft's stack; **choose [AG2 Classic](https://github.com/ag2ai/ag2-classic)** if you have AutoGen-style GroupChat code to keep running.
 - **Choose Dify** if retrieval over documents is the primary job and its multi-tenant and branding conditions do not affect you.
 - **Choose n8n** if you already run automations there and want to add AI steps without rebuilding.
+- **Choose [Langflow](https://github.com/langflow-ai/langflow)** if a Python team wants an MIT-licensed visual builder whose [components are Python classes](https://docs.langflow.org/components-custom-components) it can edit; Sim is the better pick when the same team also needs [real-time multi-user editing](https://docs.sim.ai/platform/permissions) and knowledge bases that [stay in sync with Notion, Confluence, or GitHub](https://docs.sim.ai/knowledgebase/connectors) on a schedule.
 - **Choose OpenHands** if the job is software delivery: coding agents working on repositories, issues, and CI.
 - **Choose Sim** if a mixed team needs real-time collaboration, many model providers, human review, and deployment as an API, chat, or MCP tools in one workspace with an [Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE), with `apps/sim/ee` under the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
 
