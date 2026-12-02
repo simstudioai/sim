@@ -982,10 +982,12 @@ function main(): void {
       event.preventDefault()
       void sessionLifecycle.awaitTeardown().then((clean) => {
         if (!clean && !committedRelaunchPending) {
+          quitGuard.reset()
           logger.error('Quit cancelled because account teardown did not finish safely')
           return
         }
         if (!committedRelaunchPending && !prepareAccountDataTeardownForQuit()) {
+          quitGuard.reset()
           logger.error('Quit cancelled because account-data recovery could not be persisted')
           return
         }
@@ -1001,7 +1003,7 @@ function main(): void {
     }
     // A committed relaunch has already asked about, or deliberately skipped, the work it
     // interrupts, and a quit resuming after teardown was already let through.
-    if (!committedRelaunchPending && !resumingQuitAfterTeardown && quitGuard.holdQuit()) {
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || resumingQuitAfterTeardown })) {
       event.preventDefault()
       return
     }

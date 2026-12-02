@@ -157,6 +157,41 @@ describe('createQuitGuard', () => {
     expect(guard.isInterruptionConfirmed()).toBe(false)
   })
 
+  it('does not let a quit that skipped the guard leave its clearance for a later quit', async () => {
+    const { deps, guard } = guardWith(
+      async () => ['A download is still in progress.'],
+      async () => true
+    )
+
+    // A quit the guard must not hold (a committed relaunch) is let through without a check.
+    expect(guard.holdQuit({ bypass: true })).toBe(false)
+    expect(deps.describeWork).not.toHaveBeenCalled()
+
+    guard.holdQuit()
+    await vi.waitFor(() => expect(deps.quit).toHaveBeenCalledTimes(1))
+    // The cleared quit is held by account teardown and resumes unguarded.
+    expect(guard.holdQuit({ bypass: true })).toBe(false)
+
+    expect(guard.holdQuit()).toBe(true)
+    await vi.waitFor(() => expect(deps.confirm).toHaveBeenCalledTimes(2))
+  })
+
+  it('forgets an earlier Quit Anyway once a new check starts', async () => {
+    let answer: (quit: boolean) => void = () => {}
+    const { deps, guard } = guardWith(
+      async () => ['A download is still in progress.'],
+      () => new Promise((resolve) => (answer = resolve))
+    )
+    guard.holdQuit()
+    await vi.waitFor(() => expect(deps.confirm).toHaveBeenCalledTimes(1))
+    answer(true)
+    await vi.waitFor(() => expect(deps.quit).toHaveBeenCalledTimes(1))
+    expect(guard.holdQuit()).toBe(false)
+
+    expect(guard.holdQuit()).toBe(true)
+    expect(guard.isInterruptionConfirmed()).toBe(false)
+  })
+
   it('asks again after a confirmed quit was cancelled elsewhere', async () => {
     const { deps, guard } = guardWith(
       async () => ['A download is still in progress.'],

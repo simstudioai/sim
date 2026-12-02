@@ -159,10 +159,12 @@ export interface QuitGuardDeps {
 
 export interface QuitGuard {
   /**
-   * Called from `before-quit`: true when this quit must wait while the guard checks for work,
-   * false when it was cleared to go through. A cleared quit is let through once.
+   * Called from every `before-quit`: true when this quit must wait while the guard checks for
+   * work, false when it was cleared to go through. A cleared quit is let through once. `bypass`
+   * lets through a quit the guard must not hold (a committed relaunch, or one resuming after
+   * account teardown); it still uses up a clearance, so none carries over to a later quit.
    */
-  holdQuit: () => boolean
+  holdQuit: (options?: { bypass?: boolean }) => boolean
   /** Whether the user chose to quit despite work in progress, so unload guards need not ask again. */
   isInterruptionConfirmed: () => boolean
   /** Forgets a cleared quit after something else cancelled it. */
@@ -211,13 +213,15 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
   }
 
   return {
-    holdQuit() {
-      if (cleared) {
+    holdQuit({ bypass = false } = {}) {
+      if (cleared || bypass) {
         cleared = false
         return false
       }
       if (!checking) {
         checking = true
+        // A new quit asks afresh; an earlier Quit Anyway answered a quit that did not happen.
+        interruptionConfirmed = false
         void check()
       }
       return true
