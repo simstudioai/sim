@@ -11,6 +11,7 @@ import {
 import path from 'node:path'
 import {
   readProcessEvents,
+  SANDBOX_AGENT_OUTPUT_EVENT_OVERHEAD_BYTES,
   SANDBOX_AGENT_ROUTES,
   sandboxAgentProcessEventsPath,
   sandboxAgentProcessSignalPath,
@@ -131,14 +132,16 @@ describe('process budgets', () => {
   })
 
   it('charges each output event against the budget, not only its bytes', async () => {
+    // 10 bytes fit the budget, but any event carrying them costs its overhead on top, so the
+    // first one exceeds it however the writes are coalesced.
     const events = await readEvents(
       await agent.startProcess({
         argv: [
           'python3',
           '-c',
-          'import sys, time\nfor _ in range(10):\n    sys.stdout.write("x" * 20)\n    sys.stdout.flush()\n    time.sleep(0.1)',
+          'import sys, time\nfor _ in range(10):\n    sys.stdout.write("x")\n    sys.stdout.flush()\n    time.sleep(0.1)',
         ],
-        maxOutputBytes: 600,
+        maxOutputBytes: SANDBOX_AGENT_OUTPUT_EVENT_OVERHEAD_BYTES,
       })
     )
     expect(events.at(-1)).toMatchObject({ type: 'exit', outputLimitExceeded: true })
