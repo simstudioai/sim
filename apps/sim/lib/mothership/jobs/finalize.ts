@@ -12,6 +12,7 @@ import {
   REPORTED_JOB_OUTCOMES,
 } from '@/lib/mothership/jobs/runs'
 import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 
 const SUMMARY_CHARS = 2_000
 
@@ -56,7 +57,11 @@ async function settleJobSchedule(
   /** Only a job still on is turned off here; one a person already turned off is not reported. */
   const disabled = await tx
     .update(workflowSchedule)
-    .set({ status: 'disabled', updatedAt: new Date() })
+    .set({
+      status: 'disabled',
+      disabledReason: 'consecutive_failures' satisfies ScheduleDisableReason,
+      updatedAt: new Date(),
+    })
     .where(and(eq(workflowSchedule.id, scheduleId), eq(workflowSchedule.status, 'active')))
     .returning({ id: workflowSchedule.id })
   return disabled.length > 0

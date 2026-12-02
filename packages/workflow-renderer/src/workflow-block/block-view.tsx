@@ -262,6 +262,8 @@ export interface WorkflowBlockViewProps {
   /** Schedule badge state — editor-only; omit in read-only contexts. */
   shouldShowScheduleBadge?: boolean
   scheduleIsDisabled?: boolean
+  /** Rendered verbatim in the disabled-schedule tooltip. */
+  scheduleDisabledReason?: string
   onReactivateSchedule?: () => void
 
   /** Webhook badge state — editor-only; omit in read-only contexts. */
@@ -364,6 +366,7 @@ export function WorkflowBlockView({
   onDeployChild,
   shouldShowScheduleBadge,
   scheduleIsDisabled,
+  scheduleDisabledReason,
   onReactivateSchedule,
   showWebhookIndicator,
   webhookProvider,
@@ -867,7 +870,8 @@ export function WorkflowBlockView({
                   </Badge>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
-                  <span className='text-sm'>Click to reactivate</span>
+                  {scheduleDisabledReason && <p className='text-sm'>{scheduleDisabledReason}</p>}
+                  <p className='text-sm'>Click to reactivate</p>
                 </Tooltip.Content>
               </Tooltip.Root>
             )}

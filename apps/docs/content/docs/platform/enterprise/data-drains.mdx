@@ -13,11 +13,25 @@ A new drain starts with all retained history. Delivery is at least once: retries
 
 1. Prepare the destination and credentials. Sim does not create buckets, containers, datasets, or tables.
 2. Open **Settings → Organization → Data drains** and click **Create drain**.
-3. On **New drain**, enter a name unique within the organization, choose one source, a destination, and **Every hour** or **Every day**.
+3. On **New drain**, enter a name unique within the organization, choose one source, a destination, and a cadence: **Every 15 minutes**, **Every hour**, or **Every day**.
 4. Fill the destination fields below and click **Create**.
 5. Open the drain's detail page. Use **Test connection**, then **Run now** and check **Recent runs** and the destination's received rows.
 
 The detail page shows the last ten runs with status, trigger, time, row count, bytes, and failure details. Destination locators are also available through API run reads. **Run now** requires an enabled drain; an overlapping run can be refused. The **Enabled** switch pauses future runs without deleting configuration or the cursor.
+
+## Cadence and latency
+
+The scheduler checks for due drains every 15 minutes. Each drain runs only when its own cadence has elapsed since its last claimed run, minus a small buffer for scheduler drift:
+
+| Cadence | Runs when the last run started at least |
+| --- | --- |
+| **Every 15 minutes** | 13 minutes ago |
+| **Every hour** | 55 minutes ago |
+| **Every day** | 23 hours 55 minutes ago |
+
+Sources leave rows newer than five minutes for the next run. On **Every 15 minutes**, a new row usually reaches the destination 5 to 20 minutes after it is recorded, plus delivery time. A backlog larger than one run's bounds continues in follow-up runs. This is scheduled batch export, not real-time streaming.
+
+For SIEM setup, see [Send logs to a SIEM](/platform/enterprise/siem).
 
 ## Sources and row format
 
@@ -150,7 +164,7 @@ Sim splits JSON arrays at **1,000,000 UTF-8 bytes** and checkpoints each accepte
 
 Network failures, `408`, `429`, and `5xx` receive up to three retries after the initial attempt. Sim respects `Retry-After` up to 60 seconds; a longer delay fails the run for later retry rather than sending early. Invalid schema/stream (`400`) and missing DCR permissions (`403`) fail immediately. An ingestion `401` refreshes authentication once. Errors omit provider response bodies and token values.
 
-Delivery remains **at least once**. Azure acceptance followed by a lost response or failed checkpoint can replay rows; successful earlier batches remain checkpointed when a later batch fails. Deduplicate using `Source` and `RecordId`, including across recreated drains. The standard hourly/daily cadence and five-minute source stability window still apply; this is not real-time streaming.
+Delivery remains **at least once**. Azure acceptance followed by a lost response or failed checkpoint can replay rows; successful earlier batches remain checkpointed when a later batch fails. Deduplicate using `Source` and `RecordId`, including across recreated drains. The drain's cadence and the five-minute source stability window still apply; this is not real-time streaming.
 
 ### Google BigQuery
 
@@ -230,7 +244,7 @@ Retention does not wait for a drain. Failed delivery or backlog can let cleanup 
 | Chats and Chat runs | Task cleanup |
 | Audit logs | No age-based audit-retention setting currently |
 
-For a 30-day log window, **Every hour** or **Every day** provides opportunities to export before expiry; cadence alone does not guarantee every row arrives. Source deletion, workspace scope changes, late commits, and persistent failures can still leave gaps.
+For a 30-day log window, any cadence provides opportunities to export before expiry; cadence alone does not guarantee every row arrives. Source deletion, workspace scope changes, late commits, and persistent failures can still leave gaps.
 
 Your destination owns exported data lifecycle and erasure after delivery. Sim does not remove external objects when source data or a drain is deleted.
 
@@ -258,7 +272,7 @@ The dispatcher requires scheduled calls to `GET /api/cron/run-data-drains`. Set 
 openssl rand -hex 32
 ```
 
-Helm's `cronjobs.jobs.runDataDrains` and Docker Compose's `cron` service call it hourly when their schedulers are enabled. If neither runs, configure an external scheduler:
+Helm's `cronjobs.jobs.runDataDrains` and Docker Compose's `cron` service call it every 15 minutes when their schedulers are enabled. If neither scheduler runs, configure an external scheduler to call it every 15 minutes. The scheduler must tick at least every 15 minutes for the **Every 15 minutes** cadence; a slower schedule, including a slower Helm override, makes those drains run at the slower rate:
 
 ```bash
 curl --fail-with-body \
@@ -268,10 +282,11 @@ curl --fail-with-body \
 
 Trigger.dev is optional. The database backend executes the registered runner with at most two active drain jobs per app process; Trigger.dev uses serialized per-drain jobs. Database claims apply in both modes. Verify scheduler calls and actual destination receipt after enabling the feature.
 
-When upgrading to add the Sentinel destination, apply the additive database migration and deploy the updated app **and all drain workers** before creating Sentinel drains. Older versions do not recognize the new destination type, so creating them during a mixed-version rollout is unsupported.
+When an upgrade adds a cadence or destination, such as **Every 15 minutes** or **Microsoft Sentinel**, apply the additive database migration and deploy the updated app **and all drain workers** before using it. Older versions do not recognize the new value, so using it during a mixed-version rollout is unsupported.
 
 ## Related docs
 
 - [Data retention](/platform/enterprise/data-retention)
 - [Audit logs](/platform/enterprise/audit-logs)
+- [Send logs to a SIEM](/platform/enterprise/siem)
 - [Background jobs](/platform/self-hosting/background-jobs)

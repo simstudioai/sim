@@ -424,13 +424,13 @@ describe('getApiKeyWithBYOK for a payer without paid access', () => {
 })
 
 describe('getApiKeyWithBYOK for Fireworks', () => {
-  const HOSTED_POOL_MODEL = 'fireworks/glm-5.2'
+  const HOSTED_POOL_MODEL = 'fireworks/glm-5.3'
 
   beforeEach(() => {
     resetDbChainMock()
     setEnvFlags({ isHosted: true })
     setEnv({ FIREWORKS_API_KEY: 'platform-fireworks-key' })
-    mockGetHostedModels.mockReturnValue([HOSTED_POOL_MODEL, 'fireworks/kimi-k3'])
+    mockGetHostedModels.mockReturnValue([HOSTED_POOL_MODEL, 'fireworks/kimi-k3.1-pro'])
     mockGetRotatingApiKey.mockReturnValue('rotated-fireworks-key')
     ;(useProvidersStore.getState as ReturnType<typeof vi.fn>).mockReturnValue({
       providers: {

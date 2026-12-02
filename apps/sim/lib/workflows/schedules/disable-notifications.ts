@@ -7,6 +7,7 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { resolveOwnerAndAdminRecipients } from '@/lib/workflows/notifications/recipients'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
+import { emitScheduleDisabledEvent } from '@/lib/workspace-events/emitter'
 
 const logger = createLogger('ScheduleDisableNotifications')
 
@@ -17,8 +18,27 @@ const logger = createLogger('ScheduleDisableNotifications')
 const MAX_SCHEDULE_DISABLE_RECIPIENTS = 20
 
 /**
- * Emails the schedule's creator and the workspace admins after Sim turns a
- * schedule off on its own.
+ * The row's values as the disabling write left them, taken from that write's
+ * `RETURNING`. A later read could see a schedule a person has since turned back
+ * on, with its failure count reset and a newer `updatedAt`.
+ */
+export interface ScheduleDisableSnapshot {
+  failedCount: number
+  disabledAt: Date
+}
+
+/**
+ * Tells people after Sim turns a schedule off on its own: raises the
+ * `schedule_disabled` workspace event for a workflow schedule (a scheduled job
+ * has no workflow to watch), then emails the schedule's creator and the
+ * workspace admins. Callers invoke it once per `active -> disabled` transition.
+ *
+ * Pass `snapshot` from the disabling write whenever it is at hand: the event and
+ * email then report the disable itself. Without one (the job paths, whose
+ * disable writes return no counts) both fall back to reading the row now.
+ *
+ * `email: false` raises the event without emailing, for a caller that caps how
+ * many emails one batch may send but must still raise every schedule's event.
  *
  * Best-effort by contract: this never throws, because a mail failure must not
  * fault the schedule tick that called it.
@@ -27,13 +47,16 @@ export async function notifyScheduleAutoDisabled(params: {
   scheduleId: string
   reason: ScheduleDisableReason
   requestId?: string
+  snapshot?: ScheduleDisableSnapshot
+  email?: boolean
 }): Promise<void> {
-  const { scheduleId, reason, requestId } = params
+  const { scheduleId, reason, requestId, snapshot, email = true } = params
 
   try {
     const rows = await db
       .select({
         failedCount: workflowSchedule.failedCount,
+        disabledAt: workflowSchedule.updatedAt,
         workflowId: workflowSchedule.workflowId,
         workflowName: workflow.name,
         workflowUserId: workflow.userId,
@@ -53,16 +76,31 @@ export async function notifyScheduleAutoDisabled(params: {
       return
     }
 
+    const failedCount = snapshot?.failedCount ?? row.failedCount
+    const disabledAt = snapshot?.disabledAt ?? row.disabledAt
+
     /** A scheduled job has no workflow; its owner, workspace and title live on the schedule. */
     const ownerUserId = row.workflowUserId ?? row.jobUserId
     const workspaceId = row.workflowWorkspaceId ?? row.jobWorkspaceId
     const resourceName = row.workflowName ?? row.jobTitle ?? undefined
 
-    const recipients = await resolveOwnerAndAdminRecipients(
-      ownerUserId,
-      workspaceId,
-      MAX_SCHEDULE_DISABLE_RECIPIENTS
-    )
+    const [, recipients] = await Promise.all([
+      row.workflowId && row.workflowName && row.workflowWorkspaceId
+        ? emitScheduleDisabledEvent({
+            workflowId: row.workflowId,
+            workflowName: row.workflowName,
+            workspaceId: row.workflowWorkspaceId,
+            scheduleId,
+            disabledReason: reason,
+            failedCount,
+            disabledAt,
+          })
+        : undefined,
+      email
+        ? resolveOwnerAndAdminRecipients(ownerUserId, workspaceId, MAX_SCHEDULE_DISABLE_RECIPIENTS)
+        : undefined,
+    ])
+    if (!recipients) return
     if (recipients.length === 0) {
       logger.warn('Schedule auto-disabled but no recipients could be resolved', {
         scheduleId,
@@ -81,7 +119,7 @@ export async function notifyScheduleAutoDisabled(params: {
           recipientName: recipient.name ?? undefined,
           resourceName,
           reason,
-          failedCount: row.failedCount,
+          failedCount,
           manageLink,
         })
 

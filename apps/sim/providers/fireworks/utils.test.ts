@@ -6,6 +6,9 @@ describe('resolveFireworksWireModel', () => {
   it('maps the static hosted catalog ids to their serverless resource paths', () => {
     expect(resolveFireworksWireModel('glm-5.2')).toBe('accounts/fireworks/models/glm-5p2')
     expect(resolveFireworksWireModel('kimi-k3')).toBe('accounts/fireworks/models/kimi-k3')
+    expect(resolveFireworksWireModel('kimi-k3.1-pro')).toBe(
+      'accounts/fireworks/models/kimi-k3p1-pro'
+    )
   })
 
   it('resolves every static catalog id to a serverless resource path', () => {

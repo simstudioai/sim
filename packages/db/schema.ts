@@ -1357,6 +1357,12 @@ export const workflowSchedule = pgTable(
     infraRetryCount: integer('infra_retry_count').notNull().default(0),
     /** 'active', 'disabled', or 'completed' */
     status: text('status').notNull().default('active'),
+    /**
+     * Why Sim turned the schedule off (a `ScheduleDisableReason`). Null when a
+     * person disabled it; read it through `readScheduleDisableReason`, which
+     * ignores it unless `status` is 'disabled'.
+     */
+    disabledReason: text('disabled_reason'),
     lastFailedAt: timestamp('last_failed_at'),
     /** 'workflow' or 'job' */
     sourceType: text('source_type').notNull().default('workflow'),
@@ -8951,7 +8957,11 @@ export const dataDrainDestinationEnum = pgEnum('data_drain_destination', [
 
 export type DataDrainDestination = (typeof dataDrainDestinationEnum.enumValues)[number]
 
-export const dataDrainCadenceEnum = pgEnum('data_drain_cadence', ['hourly', 'daily'])
+export const dataDrainCadenceEnum = pgEnum('data_drain_cadence', [
+  'every_15_minutes',
+  'hourly',
+  'daily',
+])
 
 export type DataDrainCadence = (typeof dataDrainCadenceEnum.enumValues)[number]
 

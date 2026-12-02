@@ -11,6 +11,7 @@ import {
   type WorkflowState,
   wouldCreateCycle,
 } from '@sim/workflow-types/workflow'
+import { isHosted } from '@/lib/core/config/env-flags'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import type { SeedValueGate } from '@/lib/permission-groups/operation-access'
@@ -28,6 +29,8 @@ import { applyAgentToolUsageControlModes } from '@/lib/workflows/tool-input/usag
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getBlock } from '@/blocks/registry'
 import type { BlockConfig, SubBlockConfig, SubBlockType } from '@/blocks/types'
+import { offersAutoModel } from '@/blocks/utils'
+import { SIM_AUTO_MODEL_ID } from '@/providers/models'
 import { TRIGGER_RUNTIME_SUBBLOCK_IDS } from '@/triggers/constants'
 import type { EditWorkflowOperation, SkippedItem, ValidationError } from './types'
 import { logSkippedItem } from './types'
@@ -266,11 +269,19 @@ export function createBlockFromParams(
           params.type === 'agent' && subBlock.id === 'model'
             ? resolveAvailableAgentDefaultModel(permissionConfig)
             : null
+        // Only Auto is seeded: the executor already runs an empty model field on the declared default.
+        const autoDefault =
+          isHosted &&
+          offersAutoModel(subBlock) &&
+          isSeededValueAllowed(subBlock.id, SIM_AUTO_MODEL_ID)
+            ? SIM_AUTO_MODEL_ID
+            : null
         blockState.subBlocks[subBlock.id] = {
           id: subBlock.id,
           type: subBlock.type,
           value:
             agentDefault ??
+            autoDefault ??
             resolveSeededSubBlockValue(subBlock, writtenValues, isSeededValueAllowed),
         }
       } else {

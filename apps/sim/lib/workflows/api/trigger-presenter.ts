@@ -12,6 +12,7 @@ export function presentV2WorkflowTrigger(trigger: WorkflowTriggerHealth): V2Work
     provider: trigger.provider,
     enabled: trigger.enabled,
     status: trigger.status,
+    disabledReason: trigger.disabledReason,
     failedCount: trigger.failedCount,
     lastFailedAt: trigger.lastFailedAt?.toISOString() ?? null,
     nextRunAt: trigger.nextRunAt?.toISOString() ?? null,

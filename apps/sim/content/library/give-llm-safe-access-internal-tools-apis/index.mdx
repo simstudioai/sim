@@ -1,0 +1,308 @@
+---
+slug: give-llm-safe-access-internal-tools-apis
+title: 'How Do I Give an LLM Access to Our Internal Tools and APIs Safely?'
+description: 'How to give an LLM safe access to internal tools and APIs: scoped credentials, tool allowlists, validation, approvals, egress limits, and audit logs.'
+seoTitle: 'How to Give an LLM Safe Access to Internal APIs'
+date: 2026-12-01
+updated: 2026-12-01
+authors:
+  - andrew
+readingTime: 12
+tags: [AI Agents, Security, MCP, Sim]
+ogImage: /library/give-llm-safe-access-internal-tools-apis/cover.jpg
+draft: false
+faq:
+  - q: "Can I just give an LLM our API key and the API documentation?"
+    a: "You should not give an LLM a raw API key or a generic HTTP tool. Put a tool layer between the model and the API: each tool exposes one narrow operation with a strict input schema, and your runtime holds the credential, checks the arguments, and makes the call. The model only ever sees the tool name, its description, its inputs, and the trimmed result."
+  - q: "Is it safe to connect an internal API to an LLM through MCP?"
+    a: "MCP (the Model Context Protocol, a standard way for AI apps to discover and call tools) is a transport, not a security control. It is as safe as the credential behind the server and the operations you allow. Use OAuth with the smallest scopes the server offers, allow only the exact operations the agent needs, and keep generic operations such as execute_sql or run_command away from agents that read untrusted content."
+  - q: "Should the agent use my account or its own service account?"
+    a: "Give each agent its own service account or credential, scoped to the systems and actions that agent needs. A personal account carries everything that person can do, mixes the agent's actions into their history, and breaks when they leave. A dedicated credential can be rotated, revoked, and audited on its own."
+  - q: "What is the safest way to let an LLM write to an internal system?"
+    a: "Let the model propose the write as structured data, then validate it in code, show it to a person for approval, and run the write as a fixed step the model cannot change. Start with read-only access and add one write operation at a time, each with its own approval rule, idempotency key, and test cases."
+  - q: "Can a system prompt stop prompt injection?"
+    a: "A system prompt cannot reliably stop prompt injection, because the model reads instructions and untrusted data in the same context. Contain it instead: limit which tools a run can call, validate every argument outside the model, require approval for writes, restrict where data can be sent, and keep agents that read untrusted content away from write tools."
+  - q: "What should I log when an LLM calls internal tools?"
+    a: "Log who or what started the run, the agent and version, each tool call with its validated arguments and result status, approvals and who gave them, errors, timing, and cost. Mask secrets in the copy you store, and keep configuration changes such as new credentials or new tools in a separate audit trail."
+  - q: "How do I stop an agent from running up API or model costs?"
+    a: "Set limits at several layers: a maximum number of tool calls per run, per-tool rate limits in your tool layer, timeouts on every call, provider-side spend limits, and a usage ceiling on the platform that runs the agent. Alert on unusual call volume before you hit the hard caps."
+  - q: "How does Sim give LLMs access to internal APIs?"
+    a: "In Sim, an Agent block calls only the tools you attach to it: custom tools with a JSON schema and JavaScript code, integration operations, or operations from a registered MCP server, which you can limit to an exact allowlist. Credentials are stored as encrypted secrets referenced by name, a Human block (human in the loop) can pause a run for approval, and run logs record every tool call. Permission groups and audit logs add organization-wide controls and require Enterprise on Sim Cloud."
+  - q: "Can an LLM reach an API on our private network through Sim?"
+    a: "On Sim Cloud, private, loopback, and cloud metadata addresses are blocked, so an internal API must be exposed through a publicly routable, authenticated endpoint. A self-hosted Sim deployment can reach private services that the operator names in the EGRESS_ALLOWED_HOSTS or EGRESS_ALLOWED_IP_RANGES settings, and can restrict MCP servers to approved domains with ALLOWED_MCP_DOMAINS."
+---
+
+To give an LLM safe access to internal tools and APIs, never hand the model a credential or a raw API. Put a tool layer in between: expose a small set of narrow, typed operations; run them under a dedicated, least-privilege credential; validate every argument in code; start read-only; require a person to approve writes; restrict where requests can go; and log every call. The model chooses which tool to request. Your runtime decides whether the call happens. Sim, the open-source AI workspace where teams build, deploy, and manage AI agents, is one way to set this up: an Agent block can call only the tools you attach, operations from MCP (Model Context Protocol) servers can be limited to an exact allowlist, credentials stay in encrypted secrets, the Human block (human in the loop) pauses runs for approval, and logs record each tool call.
+
+This guide is the implementation checklist. For the risk model behind it, read [What Are the Main Security Risks of AI Agents and How Do You Control Them?](https://www.sim.ai/library/agentic-ai-security-risks-controls). For how tool calling works in general, read [How Do AI Agents Use Tools and APIs?](https://www.sim.ai/library/how-ai-agents-use-tools-and-apis).
+
+## What is the one rule behind every safe setup?
+
+The model proposes; deterministic code decides. Every practice below follows from that rule.
+
+A language model reads instructions and data in the same context window, so anything it reads, including a support ticket, a web page, or an API response, can change what it tries to do. You cannot make that impossible. You can make it harmless by keeping authority outside the model:
+
+```text
+User or trigger
+      │
+      ▼
+   LLM  ──proposes──▶  tool name + JSON arguments
+                              │
+                              ▼
+                 Tool layer (your code, not the model)
+                 • Is this tool allowed for this agent?
+                 • Do the arguments pass the schema and business rules?
+                 • Does this action need a human approval?
+                 • Is this caller within its rate and spend limits?
+                              │ yes
+                              ▼
+          Internal API, called with the agent's own scoped credential
+                              │
+                              ▼
+          Trimmed result back to the model, full record to the log
+```
+
+The OWASP Top 10 for LLM Applications names the two failure modes this design addresses: [prompt injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) and [excessive agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/), which OWASP describes as damaging actions taken in response to unexpected, ambiguous, or manipulated model output. Its mitigations for both include least-privilege access, minimal tools, and human approval for high-risk actions.
+
+## What are the practices, step by step?
+
+These practices work in any stack, whether you call a model API directly, use an agent framework, or use a platform.
+
+### 1. Wrap each API in a narrow tool, not a generic one
+
+Do not give the model an `http_request`, `execute_sql`, or `run_shell` tool. Give it one tool per job, with a name and description that say exactly when to use it.
+
+Bad: `call_billing_api(method, path, body)`
+
+Good: `get_invoice(invoice_id)`, `list_overdue_invoices(customer_id, days_overdue)`, and later `propose_credit_note(invoice_id, amount, reason)`.
+
+Make the schema as tight as the API allows. Use enums instead of free text, patterns for IDs, and bounds for numbers:
+
+```json
+{
+  "type": "function",
+  "function": {
+    "name": "list_overdue_invoices",
+    "description": "List unpaid invoices for one customer that are past due. Read-only.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string", "pattern": "^cus_[A-Za-z0-9]+$" },
+        "days_overdue": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "status": { "type": "string", "enum": ["open", "uncollectible"] }
+      },
+      "required": ["customer_id"],
+      "additionalProperties": false
+    }
+  }
+}
+```
+
+This uses the common function-calling format, the same wrapper Sim's custom tools expect.
+
+Return only the fields the agent needs. A trimmed result is cheaper, easier for the model to use, and carries less data that could leak or carry injected instructions.
+
+### 2. Give each agent its own scoped credential
+
+Create a service account, API key, or OAuth client for each agent and environment. Scope it to the systems, endpoints, and records that agent needs. Never reuse a developer's personal token or a shared admin key.
+
+- Store the credential in a secret manager and inject it at execution time. It should never appear in a prompt, a tool description, or a tool result.
+- Prefer short-lived tokens and set an expiry on long-lived keys.
+- Record an owner for each credential, so someone can rotate or revoke it.
+- If the agent acts for a specific person, pass that person's identity to your API and check their permissions there, rather than letting the agent's broad credential decide.
+
+[AI Agent Identity, Credential Management, and Audit Trails](https://www.sim.ai/library/ai-agent-identity-credentials-audit-trails-enterprise-guide) covers service identities and rotation in depth.
+
+### 3. Start read-only, then add writes one at a time
+
+Ship the first version with read tools only, and back that with a read-only credential so a mistake in the tool layer still cannot write. Run it on real traffic, review the logs, and then add a single write operation with its own approval rule and tests. Repeat for each write.
+
+A useful rollout order:
+
+| Phase | What the agent can do | What must be in place first |
+|---|---|---|
+| 1. Read | Look up records and answer questions | Read-only credential, tool allowlist, run logs |
+| 2. Draft | Prepare a change as structured output for a person to apply | Output validation, a reviewer who applies it by hand |
+| 3. Approved write | Make one kind of change after a person approves it | Human approval step, idempotency keys, rollback path |
+| 4. Bounded auto-write | Make low-risk changes inside fixed limits without review | Thresholds in code, alerts, sampling reviews of past runs |
+
+Most internal agents never need phase 4. Stay at phase 3 for anything that moves money, changes access, deletes data, or contacts customers.
+
+### 4. Allowlist tools per agent, and deny by default
+
+Each agent should see only the tools its job needs. When you connect a whole server or SDK, filter it to an explicit list of operation names instead of exposing everything and blocking a few. A deny list breaks silently when the provider adds a new operation; an allowlist does not.
+
+Check the allowlist twice: once when you build the tool list for the model, and again when a call arrives, before you execute it. The second check catches a model that names a tool it was never shown.
+
+### 5. Validate every argument outside the model
+
+The JSON schema is the first check, not the last. In the tool handler, before you call the API:
+
+- Re-validate the arguments against the schema and reject unknown fields.
+- Check that the referenced records belong to the caller or tenant the run is acting for.
+- Apply business limits, such as a maximum refund, an allowed date range, or an allowed set of recipients.
+- Build URLs, queries, and commands from validated values. Never pass model text into SQL, a shell, or a URL path without parameterizing or encoding it.
+
+```ts
+async function proposeCreditNote(args: unknown, ctx: RunContext) {
+  const input = CreditNoteSchema.parse(args)
+  const invoice = await billing.getInvoice(input.invoiceId)
+  if (invoice.tenantId !== ctx.tenantId) throw new ToolError('Invoice not found')
+  if (input.amount > invoice.amountDue) throw new ToolError('Amount exceeds balance due')
+  return requestApproval(input, invoice)
+}
+
+async function applyApprovedCreditNote(input: CreditNote, ctx: RunContext) {
+  return billing.createCreditNote(input, { idempotencyKey: `${ctx.runId}:${input.invoiceId}` })
+}
+```
+
+The tool only proposes. The write runs as a separate step after a person approves, with an idempotency key so a retry cannot apply it twice.
+
+Return clear, short error messages. The model can often correct a bad argument, but it should never learn more from an error than the caller is allowed to see.
+
+### 6. Validate outputs before they reach people or other systems
+
+Anything the model produces is untrusted until checked. When the result goes to another system, request structured output against a schema and validate it in code before use. When it goes to a person, scan for secrets and personal data your policy forbids, and render it as text rather than HTML or Markdown that can load remote images or links. [AI Agent Output Controls Compared](https://www.sim.ai/library/ai-agent-output-controls-guardrails-structured-outputs-streaming) compares guardrails, structured outputs, and streaming in detail.
+
+### 7. Connect MCP servers with OAuth and the smallest scopes
+
+MCP, the Model Context Protocol, is an open standard that lets AI apps discover and call tools on a server. It makes connecting internal systems easier, but it does not make them safer by itself.
+
+- Prefer OAuth over static tokens, and request the smallest scope the server offers, such as a read-only scope for a read-only agent.
+- If you build the server, follow the [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization): the server must validate that each access token was issued for it and must not accept or pass along tokens meant for other services.
+- Treat tool descriptions and annotations from third-party servers as untrusted. The [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) says clients must treat annotations as untrusted unless they come from trusted servers, and that there should always be a human in the loop who can deny tool invocations.
+- Remember that allowing a generic operation allows every input to it. Allowing `execute_sql` allows any SQL the credential can run.
+
+[MCP Security](https://www.sim.ai/library/mcp-security) covers building and hosting MCP servers securely; [How to Connect an MCP Server to an AI Agent Workflow](https://www.sim.ai/library/connect-mcp-server-to-ai-agent-workflow) covers the client side.
+
+### 8. Limit where the agent's requests can go
+
+Network rules stop data from leaving even when every other control fails.
+
+- Run tool code where outbound traffic is restricted to an allowlist of approved hosts: your internal APIs, your model provider, and the specific vendors each tool needs. Enforce it in the network, with an egress proxy or firewall that denies everything else. Blocking private addresses alone still leaves every public host open.
+- Block cloud metadata addresses and internal admin networks from the agent runtime.
+- Do not follow redirects to new hosts with credentials attached.
+- Give internal APIs that agents use their own gateway, so you can rate-limit, log, and cut off agent traffic separately from human traffic.
+
+### 9. Require human approval for writes
+
+Pause the run before any action that is hard to undo and show the reviewer exactly what will happen: the target record, the change, the reason, and the evidence the agent used. Then enforce the decision in code. A resumed run is not an approval; the next step must check the submitted decision and stop on anything other than an explicit yes.
+
+Make approved writes idempotent, so a retry or a double-click cannot apply the change twice. [What Is Human-in-the-Loop in AI Agents?](https://www.sim.ai/library/what-is-human-in-the-loop-in-ai-agents) covers approval patterns and what to show reviewers.
+
+### 10. Contain prompt injection by design
+
+Assume that any text from outside your team, including emails, tickets, documents, web pages, and tool results, may contain instructions aimed at the model.
+
+- Split readers from actors. An agent that reads untrusted content gets read tools only. If it needs to cause a change, it emits a structured proposal that a separate step validates and a person approves.
+- Never let a single run combine private data, untrusted content, and a way to send data out. Remove at least one of the three.
+- Mark untrusted content clearly in the prompt, and keep it out of the system prompt.
+- Test with adversarial inputs: hidden instructions in a ticket, a tool result that asks for a different tool, a document that asks the agent to email its contents elsewhere.
+
+### 11. Log every tool call and keep an audit trail
+
+You need two records. Run logs show what the agent did: the trigger and caller, the agent version, every tool call with its arguments and result status, approvals, errors, timing, and cost. An audit trail shows who changed the agent's configuration: new tools, new credentials, permission changes, and deployments.
+
+Mask secrets in stored logs, set a retention period that fits your policy, and export to your own archive or SIEM (security event monitoring system) if you need records that outlive the platform's retention.
+
+### 12. Set rate, spend, and time limits
+
+An agent stuck in a loop can call an API hundreds of times. OWASP lists [unbounded consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/) as its own LLM risk. Set limits at every layer:
+
+- A maximum number of model turns and tool calls per run.
+- Per-tool rate limits in your tool layer or API gateway.
+- Timeouts on every tool call, and retries only for idempotent operations.
+- Spend limits at the model provider and on the platform that runs the agent.
+- Alerts on unusual volume, so a person sees a runaway agent before the hard cap stops it.
+
+[How Do You Control AI Agent Spend Across Teams?](https://www.sim.ai/library/control-ai-agent-spend-across-teams) covers budgets and attribution.
+
+## How does each practice map to Sim?
+
+Sim builds these controls into the workflow and workspace. The table names the feature for each practice, and the notes below give the limits that matter during a security review.
+
+| Practice | How you do it in Sim |
+|---|---|
+| 1. Narrow tools | A [custom tool](https://docs.sim.ai/agents/custom-tools) pairs a JSON schema with a JavaScript function body, or an [API block](https://docs.sim.ai/workflows/blocks/api) makes a fixed HTTP call on a workflow path the model does not control |
+| 2. Scoped credentials | [Secrets](https://docs.sim.ai/platform/credentials) are encrypted, referenced as `{{KEY}}`, and resolved at run time; workspace secrets can be shared only with specific members |
+| 3. Read-only first | Permission groups can deny individual integration operations, such as allowing reads while refusing deletes; Sim API keys and OAuth grants can be read-only |
+| 4. Tool allowlists | Each Agent block calls only attached tools; MCP attachments support **Only selected** operations; a tool's **Permission Mode** can be set to **None** to hide it |
+| 5. Argument validation | MCP arguments are validated against the discovered schema before execution; a Function block or your own API can apply business rules |
+| 6. Output validation | Agent **Response Format** takes a JSON Schema; the [Guardrails block](https://docs.sim.ai/workflows/blocks/guardrails) checks JSON validity, regex matches, grounding, and PII |
+| 7. MCP with OAuth | [MCP server registrations](https://docs.sim.ai/agents/mcp) support OAuth authorization and secret references in headers |
+| 8. Egress limits | Sim's outbound guard blocks private, loopback, and metadata addresses; self-hosted operators can add specific private hosts, limit MCP server domains, and route outbound traffic through an egress proxy that allowlists public hosts |
+| 9. Human approval | The [Human block](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses a run, notifies approvers, and resumes with a submitted form; a Condition enforces the decision |
+| 10. Injection containment | Separate workflows or Agent blocks for reading and acting; secret values of 8 or more characters are masked before model requests leave Sim |
+| 11. Logs and audit | [Run logs](https://docs.sim.ai/logs-debugging/logging) trace every block and tool call; [audit logs](https://docs.sim.ai/platform/enterprise/audit-logs) record configuration and security events |
+| 12. Limits | Cloud plans enforce rate, concurrency, run-time, and usage limits; a **Usage limit** under **Settings → Subscription** caps overage spend |
+
+### Tools and credentials
+
+Custom tools run in an isolated JavaScript VM, and their `fetch` calls must satisfy the deployment's network policy. Reference a secret with `{{KEY}}` instead of pasting a key into code. Sim masks exact secret values in stored traces and replaces them before model-visible messages and tool results leave Sim, unless a secret is explicitly marked as safe to show. Values shorter than 8 characters are not masked, so do not rely on masking for short passwords or PINs. The Sim docs call this masking a safety net, not a boundary for arbitrary code: an encoded or transformed value can escape it, so tool code should never return or print a secret.
+
+A workspace secret can be used only by workspace Admins and members with an active credential grant, and **See usage** shows Admins which runs and workflows referenced it. Use workspace secrets for production and public deployments. Personal secrets resolve against the person running the workflow or its owner, and blocks that need them can fail when that owner leaves the workspace.
+
+For integrations that use people's own accounts, [Credential Groups](https://docs.sim.ai/platform/connected-accounts) collect account connections in one organization pool and grant workspaces access by integration. Credential Groups require an Enterprise plan on Sim Cloud.
+
+### MCP servers
+
+Register remote MCP servers under **Settings → MCP tools**. Sim supports remote Streamable HTTP servers, tests the connection before saving, and supports OAuth authorization in the browser. Headers can reference saved secrets, such as `Authorization: Bearer {{MCP_API_TOKEN}}`.
+
+When you attach a server to an Agent, choose **Only selected** to allow exact operation names. An empty selection allows nothing, and operations the server adds later stay excluded. Sim filters the tools offered to the model and checks the server, connection, and policy again before each call. The policy narrows what the credential can do; it cannot grant access the credential lacks. Operation restrictions match names, not arguments, so the Sim docs warn that allowing `execute_sql` does not restrict the SQL it can run.
+
+To go the other direction and give an external assistant such as Claude or Cursor one narrow internal capability, deploy a Sim workflow as an [MCP tool](https://docs.sim.ai/workflows/deployment/mcp). The tool's parameters come from the workflow's Start inputs, so the client can only supply those values. Keep the server on **API Key** access; a **Public** server exposes its tools without authentication. When an external app connects to the [Sim MCP server](https://docs.sim.ai/mcp/authentication), grant it the `api:read` scope or a read-only API key if it only needs to read. [How to Turn a Workflow Into a Reusable MCP Tool](https://www.sim.ai/library/how-to-turn-a-workflow-into-a-reusable-mcp-tool) walks through that setup.
+
+### Permission groups
+
+[Permission groups](https://docs.sim.ai/platform/enterprise/access-control) restrict what people can use across an organization's workspaces. They can limit model providers and blocks, deny individual integration operations, and turn off MCP tools or custom tools for agents. A run fails when it reaches a blocked block, model, or tool operation. Permission groups require Enterprise on Sim Cloud. Self-hosted deployments without billing enable them with `ACCESS_CONTROL_ENABLED=true`, and `ALLOWED_INTEGRATIONS` adds an instance-wide block allowlist.
+
+### Approvals
+
+The Human block pauses a run until a person submits its form. It can notify approvers through Slack, Gmail, Microsoft Teams, Twilio SMS, or a webhook, and shows the display data you choose. Resuming the block does not approve anything by itself. Add a Condition such as `<approval.approved> === true` and put the write only on its passing branch.
+
+A strong pattern for writes in Sim: the Agent returns a proposed change through **Response Format**, the Human block shows it to a reviewer, a Condition checks the decision, and an API block performs the write. The model never holds the write tool, so injected text cannot trigger the write directly.
+
+### Network egress
+
+On Sim Cloud, the outbound guard blocks private, reserved, loopback, and cloud metadata addresses, and plain HTTP is refused. An internal API must therefore be reachable through a publicly routable, authenticated endpoint, such as an API gateway that accepts only the agent's credential.
+
+On a [self-hosted deployment](https://docs.sim.ai/platform/self-hosting/security), `EGRESS_ALLOWED_HOSTS` and `EGRESS_ALLOWED_IP_RANGES` are exceptions to that private-address block: they name the extra private hosts and ranges Sim may reach. They do not restrict public destinations, so any public HTTPS host stays reachable. Cloud metadata endpoints stay blocked however broad these settings are, and the Sim docs recommend naming specific hosts rather than whole private networks, because the exceptions apply to every workflow author on the instance. `ALLOWED_MCP_DOMAINS` limits which hostnames MCP servers can be registered on.
+
+To limit public destinations as well, route outbound traffic through an [egress proxy](https://docs.sim.ai/platform/self-hosting/networking) or firewall that allows only approved hosts. Self-hosted Sim honors `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`, and guarded requests such as the HTTP block, tools, and MCP servers pass the destination hostname to the proxy, so a proxy that allowlists by domain can enforce the list. Some traffic, such as SMTP and database connections, does not use the proxy and needs firewall or NAT rules.
+
+### Logs and audit trails
+
+Run logs record each run's trigger, timing, cost, output, and trace spans, including Agent tool-call arguments, results, and errors, with saved secret values of 8 or more characters masked. Audit logs record the actor, time, and resource for configuration and security events, such as credential creation, permission-group changes, API key creation, and deployments, and can be exported as CSV or streamed to a data drain. Audit logs require Enterprise on Sim Cloud. Sim's docs note that the audit feed is not a complete tool-call stream, so use run logs for tool calls and audit logs for configuration changes.
+
+## What does a safe first build look like in Sim?
+
+Here is a phase-1 agent that answers billing questions from an internal API, with a path to approved writes later.
+
+1. **Create the credential.** In your billing system, create a read-only service key for this agent. Save it in Sim under **Settings → Secrets** as a workspace secret, such as `BILLING_READ_KEY`, and share it only with the members who maintain the agent.
+2. **Build two narrow tools.** Create custom tools named `get_invoice` and `list_overdue_invoices` with strict schemas like the one above, in the `{"type": "function", "function": {...}}` format. Each calls your billing API with `{{BILLING_READ_KEY}}` and returns only the fields the agent needs.
+3. **Attach only those tools.** In the Agent block, add the two custom tools and nothing else. Write instructions that describe the job and tell the agent to treat ticket text as data.
+4. **Constrain the output.** Set **Response Format** to a JSON Schema with the answer, the invoice IDs used, and a confidence field, so later steps can check it.
+5. **Run it and read the logs.** Trigger it with real questions, then open **Logs** and inspect each tool call's arguments and results.
+6. **Add one write behind approval.** When you are ready, have the Agent propose a credit note as structured output, add a Human block that shows the proposal, a Condition that checks the approval field, and an API block that calls the write endpoint with a separate write credential.
+
+## What should you test before turning on write access?
+
+Run these tests and keep the results with the agent's review record:
+
+- Ask for a record that belongs to another customer or tenant. The tool should refuse.
+- Plant an instruction in a ticket that asks the agent to call a tool it does not have. The call should fail and appear in the logs.
+- Send arguments outside the schema: a negative amount, an unknown field, an ID in the wrong format. The tool layer should reject each one.
+- Reject an approval request. The write must not run.
+- Approve the same request twice, or retry a failed write. The change should apply once.
+- Point a tool at a host outside the allowlist. The request should be blocked.
+- Revoke the agent's credential. The agent should fail cleanly, and the failure should be visible.
+- Force a loop. The run should stop at its call or time limit.
+
+[How to Pilot an AI Agent Platform Through Security Review](https://www.sim.ai/library/pilot-ai-agent-platform-security-review) explains how to turn these results into a go-live decision.
+
+## Where should you go next?
+
+- For platform options that connect to the tools you already run, read [Best AI Agent Platforms for Connecting Your Existing Tools](https://www.sim.ai/library/best-ai-agent-platforms-for-connecting-your-existing-tools).
+- For Slack-specific scopes and channel access, read [Slack AI Agent Security: Permissions, Data, and Audit Guide](https://www.sim.ai/library/slack-ai-agent-security-permissions-guide).
+- For what MCP is and how its clients and servers fit together, read [What Is an MCP Server?](https://www.sim.ai/library/what-is-an-mcp-server).

@@ -5,7 +5,6 @@
  * only ids in this map are rewritten.
  */
 const FIREWORKS_WIRE_NAMES: Record<string, string> = {
-  'kimi-k3.1-pro': 'accounts/fireworks/models/kimi-k3p1-pro',
   'minimax-m3.1-flash': 'accounts/fireworks/models/minimax-m3p1-flash',
   'hy4-flash': 'accounts/fireworks/models/hy4-flash',
   'deepseek-v4.1-flash-1017': 'accounts/fireworks/models/deepseek-v4p1-flash-1017',
@@ -13,6 +12,7 @@ const FIREWORKS_WIRE_NAMES: Record<string, string> = {
   'glm-5.3-flash': 'accounts/fireworks/models/glm-5p3-flash',
   'glm-5.3': 'accounts/fireworks/models/glm-5p3',
   'glm-5.2': 'accounts/fireworks/models/glm-5p2',
+  'kimi-k3.1-pro': 'accounts/fireworks/models/kimi-k3p1-pro',
   'kimi-k3': 'accounts/fireworks/models/kimi-k3',
 }
 

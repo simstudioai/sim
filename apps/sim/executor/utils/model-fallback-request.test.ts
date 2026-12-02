@@ -320,4 +320,27 @@ describe('executeModelRequestWithFallbacks', () => {
     expect(request.mock.calls[1][0].request.systemPrompt).toBe('Score the content')
     expect(options.ctx.blockLogs[0].modelFallbacks).toEqual(['sim-auto'])
   })
+
+  it("tries Auto's backup after the builder's rows, as Auto, with Auto's system prompt", async () => {
+    const options = input()
+    request
+      .mockRejectedValueOnce(new Error('overloaded'))
+      .mockRejectedValueOnce(new Error('overloaded'))
+      .mockRejectedValueOnce(new Error('overloaded'))
+    const output = await executeModelRequestWithFallbacks({
+      ...options,
+      configuredModel: 'sim-auto',
+      request: { ...options.request, systemPrompt: 'Auto identity\n\nScore the content' },
+      autoBackups: ['claude-sonnet-5-5', 'gpt-4o-mini'],
+    })
+    expect(request.mock.calls.map(([args]) => args.request.model)).toEqual([
+      'gpt-4o',
+      'claude-sonnet-5',
+      'gpt-4o-mini',
+      'claude-sonnet-5-5',
+    ])
+    expect(request.mock.calls[2][0].request.systemPrompt).toBe('Score the content')
+    expect(request.mock.calls[3][0].request.systemPrompt).toBe('Auto identity\n\nScore the content')
+    expect(output.usedFallback).toBe(false)
+  })
 })

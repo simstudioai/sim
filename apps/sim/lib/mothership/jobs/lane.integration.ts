@@ -242,6 +242,7 @@ async function schedule(scheduleId: string) {
       nextRunAt: workflowSchedule.nextRunAt,
       runCount: workflowSchedule.runCount,
       failedCount: workflowSchedule.failedCount,
+      disabledReason: workflowSchedule.disabledReason,
     })
     .from(workflowSchedule)
     .where(eq(workflowSchedule.id, scheduleId))
@@ -755,7 +756,34 @@ describe('the scheduled job lane', () => {
     expect(await runsOf(scheduleId)).toEqual([
       expect.objectContaining({ status: 'complete', outcome: 'blocked' }),
     ])
-    expect(await schedule(scheduleId)).toMatchObject({ status: 'disabled' })
+    expect(await schedule(scheduleId)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'authorization_error',
+    })
+    expect(legsFor(occurrenceId)).toHaveLength(0)
+  })
+
+  it('turns off a job whose chat is gone as no longer valid, not as unauthorized', async () => {
+    vi.mocked(notifyScheduleAutoDisabled).mockClear()
+    const { scheduleId, occurrenceId } = await seedJob()
+    await claimDueJobOccurrences(new Date(), 10)
+    await db
+      .update(workflowSchedule)
+      .set({ sourceChatId: null })
+      .where(eq(workflowSchedule.id, scheduleId))
+
+    expect(await dispatchJobOccurrence(occurrenceId)).toBe('blocked')
+    expect(await runsOf(scheduleId)).toEqual([
+      expect.objectContaining({ outcome: 'blocked', summary: 'The job has no owner or chat.' }),
+    ])
+    expect(await schedule(scheduleId)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'invalid_schedule',
+    })
+    expect(notifyScheduleAutoDisabled).toHaveBeenCalledExactlyOnceWith({
+      scheduleId,
+      reason: 'invalid_schedule',
+    })
     expect(legsFor(occurrenceId)).toHaveLength(0)
   })
 
@@ -878,6 +906,7 @@ describe('the scheduled job lane', () => {
       expect(await schedule(scheduleId)).toMatchObject({
         failedCount: failure,
         status: failure < 3 ? 'active' : 'disabled',
+        disabledReason: failure < 3 ? null : 'consecutive_failures',
       })
     }
     const outcomes = (await runsOf(scheduleId)).map((run) => run.outcome).sort()

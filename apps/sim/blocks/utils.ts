@@ -289,6 +289,28 @@ interface ModelOption {
   searchTerms?: readonly string[]
 }
 
+/** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
+export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (subBlock.options === getAgentModelOptions || subBlock.options === getModelOptionsWithAuto)
+  )
+}
+
+/**
+ * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
+ * where the field offers it, then the field's declared default. A caller takes the first one
+ * the workspace's permission group allows, so a group that denies Auto still gets a model.
+ * Self-hosted deployments have no Auto, so they keep the declared default.
+ */
+export function getModelFieldDefaults(
+  subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>,
+  hosted: boolean = getDeploymentShape().hosted
+): string[] {
+  const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
+  return hosted && offersAutoModel(subBlock) ? [SIM_AUTO_MODEL_ID, ...declared] : declared
+}
+
 function buildModelOptions({
   includeEvaluation,
   includeAuto,
@@ -341,11 +363,10 @@ function buildModelOptions({
     }
   })
 
-  // Hosted-only automatic model. Deliberately LAST in the list (limited
-  // visibility for the initial release): available to anyone who scrolls or
-  // searches for it, but never the first thing the dropdown offers.
+  // Hosted-only automatic model, and the default for new blocks there, so it
+  // leads the list.
   if (includeAuto && getDeploymentShape().hosted) {
-    options.push({ label: 'Auto', id: SIM_AUTO_MODEL_ID, icon: SimAutoIcon })
+    options.unshift({ label: 'Auto', id: SIM_AUTO_MODEL_ID, icon: SimAutoIcon })
   }
 
   return options

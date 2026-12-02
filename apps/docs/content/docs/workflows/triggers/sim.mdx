@@ -1,11 +1,11 @@
 ---
 title: Sim Workspace Events
-description: Start a deployed workflow from workspace run events, deployment changes, or alert conditions.
+description: Start a deployed workflow from workspace run events, deployment changes, schedules Sim turns off, or alert conditions.
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-**Sim Workspace Events** starts a workflow when another workflow runs, changes deployment, or meets an alert condition. Use it to send an alert, escalate a failure, or run follow-up logic.
+**Sim Workspace Events** starts a workflow when another workflow runs, changes deployment, has its schedule turned off by Sim, or meets an alert condition. Use it to send an alert, escalate a failure, or run follow-up logic.
 
 ## Configure the trigger
 
@@ -25,6 +25,7 @@ Plain events fire for each matching occurrence:
 | **Run Success** | A watched workflow's run succeeds |
 | **Workflow Deployed** | Deployment, update, or activation of another version |
 | **Workflow Undeployed** | The watched workflow is undeployed |
+| **Schedule Disabled** | Sim turns off one of the watched workflow's schedules, for example after 100 failed runs in a row. Turning a schedule off yourself does not fire it. |
 
 Run-backed alert conditions are evaluated when runs complete. Failure-based conditions evaluate on failed runs:
 
@@ -54,6 +55,7 @@ All payloads identify the source workflow with `event`, `timestamp`, `workflowId
 | Run Error / Run Success | `runId`, `durationMs`, `cost` in credits, bounded `finalOutput` |
 | Run-backed alert | Run summary nested under `triggeringRun` |
 | Workflow Deployed | Activated deployment `version` |
+| Schedule Disabled | `schedule` with `id`, `disabledReason`, `failedCount`, `disabledAt` |
 | Workflow Undeployed / No Activity | No additional event-specific values |
 
 Fields that do not apply are present as `null`. Large `finalOutput` values are truncated; the event payload is not a replacement for the full run log.
@@ -76,11 +78,14 @@ For a trigger named Sim Events, read `<simevents.event>` or `<simevents.triggeri
     "cost": 4,
     "finalOutput": { "answer": "..." }
   },
-  "version": null
+  "version": null,
+  "schedule": null
 }
 ```
 
 For plain run events, those summary values are top-level and `triggeringRun` is null. Workflow Undeployed and No Activity leave all run/version fields null.
+
+`schedule.disabledReason` is one of `consecutive_failures`, `authentication_error`, `authorization_error`, `workflow_not_found`, `invalid_schedule`, or `paid_plan_required`. Schedule Disabled fires once each time Sim turns a schedule off.
 
 ## Behavior
 

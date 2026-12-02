@@ -236,13 +236,14 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     /**
      * Static Fireworks serverless entries: the hosted catalog. These are
      * hosted-billable (platform FIREWORKS_API_KEY) and priced at the Fireworks
-     * serverless rate, which differs from the vendors' native rates. The sim-auto
+     * serverless rate, which differs from the vendors' native rates. The GLM
+     * models are text-only; the Kimi models also take images through
+     * `image_url` parts. User-configured `fireworks/<anything-else>` ids stay
+     * dynamic/BYO-key. The sim-auto
      * routing pool is a separate, explicit subset (`POOL` in
      * `lib/model-router/resolve.ts`), so adding an entry here never changes
      * routing. Each short id needs its serverless path in
-     * `providers/fireworks/utils.ts`. Text-only: the Fireworks adapter sends no
-     * image parts. User-configured `fireworks/<anything-else>` ids remain
-     * dynamic/BYO-key as before.
+     * `providers/fireworks/utils.ts`.
      */
     models: [
       {
@@ -260,20 +261,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-08-18',
-      },
-      {
-        id: 'fireworks/kimi-k3.1-pro',
-        openModel: 'kimi-k3.1-pro',
-        pricing: {
-          input: 2.0,
-          cachedInput: 0.2,
-          output: 10.0,
-          updatedAt: '2026-12-01',
-        },
-        capabilities: {
-          toolUsageControl: true,
-        },
-        contextWindow: 1048576,
+        recommended: true,
       },
       {
         id: 'fireworks/minimax-m3.1-flash',
@@ -360,6 +348,23 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-06-13',
+        sunset: { status: 'deprecated' },
+      },
+      {
+        id: 'fireworks/kimi-k3.1-pro',
+        openModel: 'kimi-k3.1-pro',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.2,
+          output: 10.0,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 1048576,
+        },
+        contextWindow: 1048576,
+        releaseDate: '2026-11-14',
         recommended: true,
       },
       {
@@ -377,7 +382,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-07-16',
-        recommended: true,
+        sunset: { status: 'legacy' },
       },
     ],
   },

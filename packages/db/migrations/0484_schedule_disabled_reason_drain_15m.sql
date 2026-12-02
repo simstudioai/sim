@@ -1,0 +1,2 @@
+ALTER TYPE "public"."data_drain_cadence" ADD VALUE IF NOT EXISTS 'every_15_minutes' BEFORE 'hourly';--> statement-breakpoint
+ALTER TABLE "workflow_schedule" ADD COLUMN IF NOT EXISTS "disabled_reason" text;

@@ -419,6 +419,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'platform/enterprise/security.mdx',
   'platform/enterprise/self-hosted.mdx',
   'platform/enterprise/session-policies.mdx',
+  'platform/enterprise/siem.mdx',
   'platform/enterprise/sso.mdx',
   'platform/enterprise/usage-tracking.mdx',
   'platform/enterprise/verified-domains.mdx',
