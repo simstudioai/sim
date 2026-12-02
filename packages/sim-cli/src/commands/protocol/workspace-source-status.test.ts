@@ -644,6 +644,31 @@ describe('workspaces source status', () => {
     expect(report.diagnostics ?? []).toEqual([])
   })
 
+  it('leaves out a key-taken finding the compile pins to a line of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'Two blocks are named "Agent".',
+            file: 'workflows/ingest/workflow.ts',
+            line: 1,
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 0 })
+    expect(report.diagnostics ?? []).toEqual([])
+  })
+
   it('keeps a plan refusal about a workflow an apply sends by its base: status counts the error the apply refuses with', async () => {
     mockRequest.mockResolvedValue(
       dry(

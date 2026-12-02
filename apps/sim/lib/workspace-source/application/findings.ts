@@ -71,7 +71,8 @@ type FindingLocation = Pick<FlatDiagnostic, 'file' | 'line' | 'column' | 'endLin
 /**
  * A finding about one resource, its severity fixed by the code's prefix. It points at the file
  * that declares the resource unless `extras` points it elsewhere (a table's rows file, the line of
- * a workflow that uses the resource).
+ * a workflow that uses the resource). A shared code never carries a line: `sim workspaces source
+ * status` reads a line as the output of evaluating a workflow folder (`isFolderEvaluationFinding`).
  */
 export function kindFinding(
   kind: WorkspaceKind,

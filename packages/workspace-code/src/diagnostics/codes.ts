@@ -363,15 +363,9 @@ const SHARED_CODE_SET: ReadonlySet<string> = new Set(SHARED_CODES)
  * a held reference, a stale resource) can be about any folder, sent whole or by its base. A
  * workspace finding of a shared code points at the resource's file but never at a line in it.
  */
-export function isFolderEvaluationFinding(finding: {
-  code: string
-  file?: string
-  line?: number
-}): boolean {
+export function isFolderEvaluationFinding(finding: { code: string; line?: number }): boolean {
   if (OWN_CODE_SET.has(finding.code)) return false
-  return (
-    !SHARED_CODE_SET.has(finding.code) || (finding.file !== undefined && finding.line !== undefined)
-  )
+  return !SHARED_CODE_SET.has(finding.code) || finding.line !== undefined
 }
 
 /**
