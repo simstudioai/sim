@@ -1,0 +1,51 @@
+# Helm values for the full-stack job in .github/workflows/sandbox-kubernetes-e2e.yml,
+# layered on helm/sim/ci/default-values.yaml and values.yaml. The app, migrations,
+# and sandbox images are built from this checkout and imported into k3s under these
+# references, so nothing is pulled for them. Secrets are passed with --set from
+# per-run random values. Dummy sizing for one CI node; never use in a deployment.
+app:
+  image:
+    tag: sandbox-e2e
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 3Gi
+
+migrations:
+  image:
+    tag: sandbox-e2e
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Not needed to execute a workflow over the API; skipping it saves an image build.
+realtime:
+  enabled: false
+
+# The job calls the session-sandbox sweep itself, at the moment it asserts on it.
+cronjobs:
+  enabled: false
+
+postgresql:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  persistence:
+    size: 2Gi
+
+redis:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

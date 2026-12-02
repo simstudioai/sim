@@ -9,6 +9,10 @@ name: sandbox-kubernetes-e2e
 #   suite  The provider driven through the app's own code paths by
 #          apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts, from the
 #          runner, as the chart's least-privilege app service account.
+#   app    The real app image installed by the chart, executing Function blocks
+#          through the public API (apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts).
+#          It also builds the app image, which PR CI otherwise never does, so a
+#          dependency that breaks docker/app.Dockerfile's hoisted install fails here.
 #
 # Each job uploads a JSON report.
 
@@ -20,6 +24,7 @@ on:
       - 'apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts'
       - 'apps/sim/lib/execution/remote-sandbox/agent/**'
       - 'apps/sim/scripts/test-sandbox-kubernetes-e2e.ts'
+      - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
       - 'apps/sandbox-agent/**'
       - 'packages/sandbox-agent-protocol/**'
       - 'docker/sandbox-*.Dockerfile'
@@ -240,3 +245,138 @@ jobs:
           fi
           sudo systemctl stop k3s
 
+  app:
+    name: full stack (Helm app + Function blocks)
+    # The app image's `next build` needs the cores and memory ci.yml gives it;
+    # still a GitHub-hosted VM, which nested gVisor needs.
+    runs-on: linux-x64-8-core
+    timeout-minutes: 120
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Start k3s with gVisor
+        uses: ./.github/actions/k3s-gvisor
+
+      - name: Resolve image references
+        id: refs
+        run: |
+          set -euo pipefail
+          for kind in agent function; do
+            echo "${kind}=$(jq -er --arg kind "$kind" '.[$kind]' "$IMAGE_MANIFEST")" >> "$GITHUB_OUTPUT"
+          done
+
+      # The references app-values.yaml points the chart at (global.imageRegistry
+      # ghcr.io + the chart's repositories + tag sandbox-e2e).
+      - name: Build app image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/app.Dockerfile
+          tag: ghcr.io/simstudioai/simstudio:sandbox-e2e
+
+      - name: Build migrations image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/db.Dockerfile
+          tag: ghcr.io/simstudioai/migrations:sandbox-e2e
+
+      - name: Build agent image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/sandbox-agent.Dockerfile
+          tag: ${{ steps.refs.outputs.agent }}
+
+      - name: Build Function image
+        uses: ./.github/actions/k3s-image
+        with:
+          file: ./docker/sandbox-function.Dockerfile
+          tag: ${{ steps.refs.outputs.function }}
+
+      # Fresh per run and masked; they exist only inside this ephemeral cluster.
+      - name: Generate app secrets
+        run: |
+          set -euo pipefail
+          for name in AUTH ENCRYPTION INTERNAL CRON DB; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::${value}"
+            echo "E2E_${name}_SECRET=${value}" >> "$GITHUB_ENV"
+          done
+
+      - name: Install the chart
+        run: |
+          set -euo pipefail
+          envsubst "\$NODE_IP \$ALLOWED_PORT" < .github/sandbox-kubernetes-e2e/values.yaml > "$RUNNER_TEMP/sandbox-values.yaml"
+          helm install sim helm/sim \
+            --namespace "$RELEASE_NAMESPACE" --create-namespace \
+            --values helm/sim/ci/default-values.yaml \
+            --values "$RUNNER_TEMP/sandbox-values.yaml" \
+            --values .github/sandbox-kubernetes-e2e/app-values.yaml \
+            --set "app.env.BETTER_AUTH_SECRET=${E2E_AUTH_SECRET}" \
+            --set "app.env.ENCRYPTION_KEY=${E2E_ENCRYPTION_SECRET}" \
+            --set "app.env.INTERNAL_API_SECRET=${E2E_INTERNAL_SECRET}" \
+            --set "app.env.CRON_SECRET=${E2E_CRON_SECRET}" \
+            --set "postgresql.auth.password=${E2E_DB_SECRET}" \
+            --wait --timeout 20m
+          kubectl get pods --namespace "$RELEASE_NAMESPACE" -o wide
+
+      - name: Forward the app port
+        run: |
+          set -euo pipefail
+          nohup kubectl port-forward --namespace "$RELEASE_NAMESPACE" svc/sim-app 3000:3000 \
+            > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/port-forward.log"
+          echo "::error::The app did not answer through the port-forward"
+          exit 1
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: github
+          node-version: ''
+
+      - name: Run Function blocks through the app
+        working-directory: apps/sim
+        env:
+          SANDBOX_K8S_APP_E2E_BASE_URL: http://127.0.0.1:3000
+          SANDBOX_K8S_APP_E2E_REPORT_PATH: ${{ runner.temp }}/sandbox-kubernetes-app-e2e-report.json
+          SANDBOX_K8S_NAMESPACE: ${{ env.SANDBOX_NAMESPACE }}
+          SANDBOX_K8S_RUNTIME_CLASS: gvisor
+        run: SANDBOX_K8S_APP_E2E_CRON_SECRET="$E2E_CRON_SECRET" bun run scripts/test-sandbox-kubernetes-app-e2e.ts
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/diagnostics"
+          kubectl get pods --all-namespaces -o wide > "$RUNNER_TEMP/diagnostics/pods.txt" 2>&1
+          kubectl describe pods --namespace "$RELEASE_NAMESPACE" > "$RUNNER_TEMP/diagnostics/app-pods.txt" 2>&1
+          kubectl describe pods --namespace "$SANDBOX_NAMESPACE" > "$RUNNER_TEMP/diagnostics/sandbox-pods.txt" 2>&1
+          kubectl logs --namespace "$RELEASE_NAMESPACE" deploy/sim-app -c migrations --tail=200 > "$RUNNER_TEMP/diagnostics/migrations.log" 2>&1
+          kubectl logs --namespace "$RELEASE_NAMESPACE" deploy/sim-app --tail=2000 > "$RUNNER_TEMP/diagnostics/app.log" 2>&1
+          kubectl get events --all-namespaces --sort-by=.lastTimestamp > "$RUNNER_TEMP/diagnostics/events.txt" 2>&1
+          sudo journalctl --unit k3s --no-pager --lines 2000 | tee "$RUNNER_TEMP/diagnostics/k3s.log" > /dev/null
+          df -h / > "$RUNNER_TEMP/diagnostics/disk.txt" 2>&1
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sandbox-kubernetes-app-e2e-report
+          path: |
+            ${{ runner.temp }}/sandbox-kubernetes-app-e2e-report.json
+            ${{ runner.temp }}/diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Tear down
+        if: always()
+        run: |
+          helm uninstall sim --namespace "$RELEASE_NAMESPACE" --wait --timeout 5m
+          sudo systemctl stop k3s
