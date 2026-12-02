@@ -8,7 +8,7 @@ import {
   sandboxAgentCliVerificationSchema,
 } from '@sim/sandbox-agent-protocol'
 import type { ProcessIdentity } from '@/accounts'
-import { AGENT_MODE_ENV, AGENT_MODES, isCompiledBinary } from '@/self'
+import { AGENT_MODE_ENV, AGENT_MODES, selfCommand } from '@/self'
 
 /** Exit status for a mismatched, missing, or non-regular artifact (the same as the app's check). */
 const STALE_EXIT_CODE = 10
@@ -61,14 +61,15 @@ export async function runCliVerifier(input: string): Promise<number> {
   return 0
 }
 
-/** argv that re-enters this program: a compiled binary is its own entry, a script needs its path. */
-function selfInvocation(): string[] {
-  return isCompiledBinary() ? [] : [Bun.main]
-}
-
 /**
- * Checks `verifyCli` as the sandbox user, in a child of this binary. Running it unprivileged is
- * what keeps a user-planted symlink from steering a root `chmod` or launcher write elsewhere.
+ * Checks `verifyCli` as the sandbox user, in a child re-executed from `/proc/self/exe`. Running it
+ * unprivileged is what keeps a user-planted symlink from steering a root `chmod` or launcher
+ * write elsewhere.
+ *
+ * This is a staleness check, not a security control: it answers whether the CLI a session
+ * installed still matches this release, so a deploy never runs a command against an old CLI. The
+ * artifacts live in a directory the sandbox user owns, so code in the session can change them at
+ * any moment after the check passes.
  */
 export function verifyCliAsUser(
   verification: SandboxAgentCliVerification,
@@ -78,7 +79,8 @@ export function verifyCliAsUser(
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>
     try {
-      child = spawn(process.execPath, [...selfInvocation()], {
+      const self = selfCommand()
+      child = spawn(self.file, self.args, {
         cwd: '/',
         env: { ...baseEnvironment, HOME: identity.home, [AGENT_MODE_ENV]: AGENT_MODES.verifyCli },
         stdio: ['pipe', 'ignore', 'ignore'],

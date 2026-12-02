@@ -118,7 +118,15 @@ export class ProcessRecord {
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-/** Sends `signal` to every process in the group led by `pid`; false when none remain. */
+/**
+ * Sends `signal` to every process in the group led by `pid`; false when none remain.
+ *
+ * Accepted gap: a descendant that starts its own session (`setsid`) or process group leaves this
+ * group and survives a timeout or Stop. The agent has no PID namespace (that needs
+ * CAP_SYS_ADMIN), and killing every uid-1000 process would also kill a session's deliberate
+ * background work. Such a process is bounded by the sandbox's lifetime, when the agent kills
+ * what it can and exits, and by pod deletion, which ends every process in the pod.
+ */
 function killGroup(pid: number | undefined, signal: NodeJS.Signals): boolean {
   if (pid === undefined) return false
   try {
