@@ -52,11 +52,15 @@ const parseAsNewFlag = createParser<boolean>({
  *   closing the modal use a per-call `{ history: 'replace' }` override so the
  *   dialog toggle does not pollute the back/forward stack (a deep link still
  *   opens it on load).
+ * - `comment` is the open file's selected comment thread. Notification emails link
+ *   to it, so it opens the comments panel on load; selecting another thread
+ *   replaces it rather than adding history entries.
  */
 export const filesParsers = {
   folderId: parseAsString,
   new: parseAsNewFlag.withDefault(false),
   shareFileId: parseAsString,
+  comment: parseAsString,
 } as const
 
 /**

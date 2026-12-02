@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Database, Folder, Table, Workflow } from '@sim/emcn/icons'
+import { Database, Folder, Table, Users, Workflow } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { getBlock } from '@/blocks/registry'
@@ -19,6 +19,7 @@ const KIND_ICONS: Record<Exclude<MentionKind, 'integration' | 'file'>, MentionIc
   knowledge: Database,
   workflow: Workflow,
   skill: AgentSkillsIcon,
+  user: Users,
 }
 
 /**

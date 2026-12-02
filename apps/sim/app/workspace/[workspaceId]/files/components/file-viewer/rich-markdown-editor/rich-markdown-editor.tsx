@@ -42,6 +42,9 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown'
 import { isCollabReady } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/readiness'
 import { useFileDocCollaboration } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/use-file-doc-collaboration'
+import { SelectionCommentButton } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/selection-comment-button'
+import { useEditorComments } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/use-editor-comments'
+import { usePersonMentionNotifier } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/use-person-mention-notifier'
 import { createMarkdownEditorExtensions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/editor-extensions'
 import { useMarkdownFind } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/find'
 import { scrollToHeading } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/heading-anchors'
@@ -1095,7 +1098,12 @@ export function LoadedRichMarkdownEditor({
     }
   }, [editor])
 
-  useEditorMentions(editor, workspaceId, { navigable: true, disableTagging })
+  const notifyPersonMention = usePersonMentionNotifier()
+  useEditorMentions(editor, workspaceId, {
+    navigable: true,
+    disableTagging,
+    onMentionPerson: notifyPersonMention,
+  })
 
   const wasStreamingRef = useRef(streamingAtMount)
 
@@ -1408,6 +1416,8 @@ export function LoadedRichMarkdownEditor({
     if (context) addToChat(context)
   }
 
+  const startComment = useEditorComments(editor)
+
   /** Stored content belongs to a separate preview, never to an unseeded collaborative document. */
   const showPlaceholder =
     collaborationEnabled &&
@@ -1544,7 +1554,11 @@ export function LoadedRichMarkdownEditor({
             editor={editor}
             scrollContainerRef={containerRef}
             onAddToChat={handleAddSelectionToChat}
+            onComment={startComment ? () => startComment() : undefined}
           />
+        )}
+        {editor && startComment && (
+          <SelectionCommentButton editor={editor} onComment={startComment} />
         )}
         {editor && <TableBubbleMenu editor={editor} scrollContainerRef={containerRef} />}
         {editor && <LinkHoverCard editor={editor} />}

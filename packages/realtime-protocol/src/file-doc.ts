@@ -36,6 +36,11 @@ export const FILE_DOC_EVENTS = {
   /** Server → client: the durable file was replaced outside this live document's generation. */
   INVALIDATED: 'file-doc-invalidated',
   /**
+   * Server → client: the file's comment threads changed ({@link FileDocCommentsChanged}). Carries
+   * no comment content; each client refetches the threads through its own authorized request.
+   */
+  COMMENTS_CHANGED: 'file-doc-comments-changed',
+  /**
    * Server → client: the roster of collaborators currently in the document
    * ({@link FileDocPresence}), for the avatar stack. Identity is server-authenticated (from
    * each socket's session), so — unlike the client-set awareness `user` field — a peer
@@ -211,6 +216,11 @@ export interface FileDocInvalidated {
   docId?: string
   /** Durable replacement version; absent only on older relays. */
   version?: number
+}
+
+/** Server → client signal that a file's comment threads changed. */
+export interface FileDocCommentsChanged {
+  fileId: string
 }
 
 /** A bounded, retry-safe batch of user-authored changes. */

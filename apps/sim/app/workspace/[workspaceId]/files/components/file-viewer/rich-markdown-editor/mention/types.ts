@@ -14,6 +14,8 @@ export type MentionKind =
   | 'workflow'
   | 'skill'
   | 'integration'
+  /** A workspace member. Only the file viewer offers people; inserting one notifies them. */
+  | 'user'
 
 /** A single selectable entry in the `@` menu. */
 export interface MentionItem {

@@ -7,4 +7,5 @@ export {
   v2FileErrorPolicies,
 } from '@/lib/workspace-files/api/route-policies'
 export { presentWorkspaceFileArchive } from './archive-presenter'
+export { fileCommentRateLimits, toFileCommentThread } from './comments'
 export { toFileVersion } from './version-presenters'

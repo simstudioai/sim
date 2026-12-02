@@ -1,0 +1,118 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { Editor } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { afterEach, describe, expect, it } from 'vitest'
+import { FILE_COMMENT_QUOTE_MAX_CHARS } from '@/lib/workspace-files/comments/format'
+import {
+  captureCommentAnchor,
+  flattenDocument,
+  resolveCommentAnchor,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/anchors'
+import { createMarkdownContentExtensions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/extensions'
+import { findMatches } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/find/find-matches'
+
+const editors: Editor[] = []
+afterEach(() => {
+  for (const editor of editors.splice(0)) editor.destroy()
+})
+
+/** Parses markdown through the editor's real schema, so positions are real document positions. */
+function docFor(markdown: string): ProseMirrorNode {
+  const editor = new Editor({ extensions: createMarkdownContentExtensions() })
+  editor.commands.setContent(markdown, { contentType: 'markdown' })
+  editors.push(editor)
+  return editor.state.doc
+}
+
+/** The range of the `index`th case-insensitive occurrence of `text`. */
+function rangeOf(doc: ProseMirrorNode, text: string, index = 0) {
+  const match = findMatches(doc, text).matches[index]
+  if (!match) throw new Error(`"${text}" occurrence ${index} is not in the document`)
+  return match
+}
+
+/** Captures a passage in `source` and returns what it resolves to in `target`. */
+function reanchor(source: ProseMirrorNode, from: number, to: number, target: ProseMirrorNode) {
+  const captured = captureCommentAnchor(source, from, to)
+  if (captured.status !== 'ok') throw new Error(`capture failed: ${captured.status}`)
+  const range = resolveCommentAnchor(flattenDocument(target), captured.anchor)
+  return range ? target.textBetween(range.from, range.to, '\n') : null
+}
+
+describe('comment anchors', () => {
+  it('reattaches to the repeated passage its context points at, not the first one', () => {
+    const markdown = 'We ship it on Monday.\n\nIf QA passes we ship it on Friday instead.'
+    const doc = docFor(markdown)
+    const second = rangeOf(doc, 'ship it', 1)
+
+    const moved = docFor(`A new opening line.\n\n${markdown}`)
+    const captured = captureCommentAnchor(doc, second.from, second.to)
+    if (captured.status !== 'ok') throw new Error('capture failed')
+    const range = resolveCommentAnchor(flattenDocument(moved), captured.anchor)
+
+    expect(range && moved.textBetween(range.from, range.to)).toBe('ship it')
+    expect(range?.from).toBe(rangeOf(moved, 'ship it', 1).from)
+  })
+
+  it('anchors a passage that runs across two paragraphs', () => {
+    const doc = docFor('The first paragraph ends here.\n\nThe second one starts here.')
+    const from = rangeOf(doc, 'ends here').from
+    const to = rangeOf(doc, 'The second').to
+
+    expect(captureCommentAnchor(doc, from, to)).toMatchObject({
+      status: 'ok',
+      anchor: { exact: 'ends here.\nThe second' },
+    })
+    expect(reanchor(doc, from, to, doc)).toBe('ends here.\nThe second')
+  })
+
+  it('follows a passage that crosses a formatting mark after text is added before it', () => {
+    const doc = docFor('Budget review.\n\nWe need the **final** numbers by Tuesday.')
+    const { from } = rangeOf(doc, 'final numbers')
+    const { to } = rangeOf(doc, 'by Tuesday')
+    const edited = docFor(
+      '# Notes\n\nBudget review, moved up.\n\nWe need the **final** numbers by Tuesday.'
+    )
+
+    expect(reanchor(doc, from, to, edited)).toBe('final numbers by Tuesday')
+  })
+
+  it('reports a passage that was deleted as detached', () => {
+    const doc = docFor('Keep this sentence.\n\nRemove this one later.')
+    const { from, to } = rangeOf(doc, 'Remove this one')
+
+    expect(reanchor(doc, from, to, docFor('Keep this sentence.'))).toBeNull()
+  })
+
+  it('keeps positions exact around an inline mention chip', () => {
+    const doc = docFor('Ask [Alice](sim:user/u1) about the budget today.')
+    const { from, to } = rangeOf(doc, 'about the budget')
+
+    expect(captureCommentAnchor(doc, from, to)).toMatchObject({
+      status: 'ok',
+      anchor: { exact: 'about the budget' },
+    })
+    expect(reanchor(doc, from, to, doc)).toBe('about the budget')
+  })
+
+  it('anchors a select-all across lists, tables and dividers', () => {
+    const doc = docFor('Intro.\n\n- one\n- two\n\n---\n\n| a | b |\n| - | - |\n| c | d |\n\nOutro.')
+    const captured = captureCommentAnchor(doc, 0, doc.content.size)
+    if (captured.status !== 'ok') throw new Error(`capture failed: ${captured.status}`)
+    expect(captured.anchor.exact.startsWith('Intro.')).toBe(true)
+    expect(captured.anchor.exact.endsWith('Outro.')).toBe(true)
+    const range = resolveCommentAnchor(flattenDocument(doc), captured.anchor)
+    expect(range && doc.textBetween(range.from, range.to, '\n')).toBe(captured.anchor.exact)
+  })
+
+  it('refuses a whitespace-only selection and one longer than the quote limit', () => {
+    const doc = docFor(`Start.\n\n${'word '.repeat(FILE_COMMENT_QUOTE_MAX_CHARS / 4)}\n\nEnd.`)
+    const start = rangeOf(doc, 'Start.')
+    const end = rangeOf(doc, 'End.')
+
+    expect(captureCommentAnchor(doc, start.to, rangeOf(doc, 'word').from).status).toBe('empty')
+    expect(captureCommentAnchor(doc, start.from, end.to).status).toBe('too_long')
+  })
+})

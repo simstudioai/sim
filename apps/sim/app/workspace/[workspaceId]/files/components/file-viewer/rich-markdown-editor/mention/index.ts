@@ -7,7 +7,6 @@ export { MarkdownMention } from '@/app/workspace/[workspaceId]/files/components/
 export {
   SIM_LINK_SCHEME,
   simLinkPath,
-  toSimHref,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/sim-link'
 export type {
   MentionItem,

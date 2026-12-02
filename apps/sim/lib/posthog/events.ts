@@ -341,6 +341,25 @@ export interface PostHogEventMap {
     workspace_id: string
   }
 
+  file_comment_created: {
+    workspace_id: string
+    mention_count: number
+  }
+
+  file_comment_replied: {
+    workspace_id: string
+    mention_count: number
+  }
+
+  file_comment_resolved: {
+    workspace_id: string
+    resolved: boolean
+  }
+
+  file_person_mentioned: {
+    workspace_id: string
+  }
+
   file_moved: {
     workspace_id: string
     file_count: number

@@ -12,6 +12,10 @@ import type {
   DownloadWorkspaceFileItemsResult,
 } from '@/lib/workspace-files/application/download-workspace-file-items'
 import type {
+  FileCommentThreadResult,
+  ResolveFileCommentThreadInput,
+} from '@/lib/workspace-files/application/file-comments'
+import type {
   CreateWorkspaceFileFolderInput,
   DeleteWorkspaceFileFolderInput,
   RestoreWorkspaceFileFolderInput,
@@ -27,7 +31,53 @@ interface InternalSuccessArgs<I = unknown, R = unknown> {
   result: R
 }
 
+/** A file route's input: the workspace in its path, which a successful use case has matched. */
+interface WorkspaceFileRouteInput {
+  assertedWorkspaceId: string
+}
+
+/** Records a new comment or reply, with how many people it mentions. */
+function commentPosted(event: 'file_comment_created' | 'file_comment_replied') {
+  return ({
+    principal,
+    input,
+    result,
+  }: InternalSuccessArgs<WorkspaceFileRouteInput, FileCommentThreadResult>) => {
+    captureServerEvent(
+      principal.userId,
+      event,
+      { workspace_id: input.assertedWorkspaceId, mention_count: result.mentions.length },
+      { groups: { workspace: input.assertedWorkspaceId } }
+    )
+  }
+}
+
 export const internalFileAnalytics = {
+  commentCreated: commentPosted('file_comment_created'),
+  commentReplied: commentPosted('file_comment_replied'),
+  commentResolved({
+    principal,
+    input,
+  }: InternalSuccessArgs<
+    WorkspaceFileRouteInput & Pick<ResolveFileCommentThreadInput, 'resolved'>
+  >) {
+    const workspaceId = input.assertedWorkspaceId
+    captureServerEvent(
+      principal.userId,
+      'file_comment_resolved',
+      { workspace_id: workspaceId, resolved: input.resolved },
+      { groups: { workspace: workspaceId } }
+    )
+  },
+  personMentioned({ principal, input }: InternalSuccessArgs<WorkspaceFileRouteInput>) {
+    const workspaceId = input.assertedWorkspaceId
+    captureServerEvent(
+      principal.userId,
+      'file_person_mentioned',
+      { workspace_id: workspaceId },
+      { groups: { workspace: workspaceId } }
+    )
+  },
   renamed({ principal, result }: InternalSuccessArgs<unknown, RenameWorkspaceFileResult>) {
     captureServerEvent(
       principal.userId,

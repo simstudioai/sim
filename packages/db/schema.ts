@@ -4246,6 +4246,69 @@ export const workspaceFileVersion = pgTable(
 export type WorkspaceFileVersionRow = typeof workspaceFileVersion.$inferSelect
 
 /**
+ * Where a comment thread points in a file: the quoted passage plus a little text on each side, so
+ * the passage can be found again after edits (including whole-file rewrites) without writing any
+ * marker into the file itself.
+ */
+export interface WorkspaceFileCommentAnchor {
+  exact: string
+  prefix: string
+  suffix: string
+}
+
+/** A discussion attached to a passage of a workspace file. The first comment is the thread's opener. */
+export const workspaceFileCommentThread = pgTable(
+  'workspace_file_comment_thread',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => workspaceFiles.id, { onDelete: 'cascade' }),
+    anchor: jsonb('anchor').$type<WorkspaceFileCommentAnchor>().notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    resolvedAt: timestamp('resolved_at'),
+    resolvedBy: text('resolved_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    fileCreatedIdx: index('workspace_file_comment_thread_file_created_idx').on(
+      table.fileId,
+      table.createdAt
+    ),
+    workspaceIdIdx: index('workspace_file_comment_thread_workspace_id_idx').on(table.workspaceId),
+  })
+)
+
+/** One message in a {@link workspaceFileCommentThread}. Bodies are plain text with `@` mention links. */
+export const workspaceFileComment = pgTable(
+  'workspace_file_comment',
+  {
+    id: text('id').primaryKey(),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => workspaceFileCommentThread.id, { onDelete: 'cascade' }),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    editedAt: timestamp('edited_at'),
+  },
+  (table) => ({
+    threadCreatedIdx: index('workspace_file_comment_thread_id_created_idx').on(
+      table.threadId,
+      table.createdAt
+    ),
+    workspaceIdIdx: index('workspace_file_comment_workspace_id_idx').on(table.workspaceId),
+  })
+)
+
+/**
  * Public share links for workspace resources. Polymorphic on `resourceType` so a
  * single mechanism serves files now and folders later. One row per resource
  * (disable/re-enable flips `isActive` and keeps the same token).

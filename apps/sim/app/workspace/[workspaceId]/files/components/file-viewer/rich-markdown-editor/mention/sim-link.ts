@@ -6,11 +6,6 @@ import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
  */
 export const SIM_LINK_SCHEME = 'sim'
 
-/** Builds the link target for a mention of `kind`/`id`. */
-export function toSimHref(kind: string, id: string): string {
-  return `${SIM_LINK_SCHEME}:${kind}/${id}`
-}
-
 /**
  * Resolves the in-app route for a clicked `sim:` mention, or `null` when the kind has no navigable
  * destination. Each path matches the entity's real route: files open the file detail view,
