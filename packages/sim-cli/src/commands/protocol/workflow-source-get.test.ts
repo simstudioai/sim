@@ -709,6 +709,49 @@ describe('sim workflows source get --dir', () => {
     ])
   })
 
+  it('types a block the edit added in a check after another CLI build wrote the declarations', async () => {
+    const workflow = [
+      '// @sim-sdk 1',
+      "import { trigger, workflow } from '@sim/workflow-sdk'",
+      '',
+      "export default workflow('W', {}, () => {",
+      "  const start = trigger.start('Start', {})",
+      '})',
+      '',
+    ].join('\n')
+    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': workflow }, []) })
+    await get('--dir', outDir)
+    const index = join(outDir, '.sim/sdk/index.d.ts')
+    writeFileSync(
+      index,
+      readFileSync(index, 'utf8').replace(/core\.d\.ts [0-9a-f]{16}/, 'core.d.ts 28b78b775e892665')
+    )
+    writeFileSync(
+      join(outDir, 'workflow.ts'),
+      workflow
+        .replace('{ trigger, workflow }', '{ api, trigger, workflow }')
+        .replace(
+          "  const start = trigger.start('Start', {})\n",
+          "  const start = trigger.start('Start', {})\n  const request = api('Request', { url: 'https://example.com', method: 'GET' })\n  start.to(request)\n"
+        )
+    )
+    contextMockFns.mockProfileFrom.mockReturnValue({
+      ...mockedProfile(),
+      workspaceId: WORKSPACE_ID,
+      output: 'json',
+    })
+    const check = new Command('source')
+    attachWorkflowSourceCheck(check)
+    check.commands.forEach((command) => command.exitOverride())
+    await check.parseAsync(['node', 'source', 'check', '--dir', outDir])
+
+    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
+    expect(printed.diagnostics).toEqual([])
+    expect(process.exitCode).toBeUndefined()
+    expect(existsSync(join(outDir, '.sim/sdk/blocks/api.d.ts'))).toBe(true)
+    expect(readFileSync(index, 'utf8')).not.toContain('core.d.ts 28b78b775e892665')
+  })
+
   it('names the refresh when a row write names a column the table types the last get wrote lack', async () => {
     const workflow = [
       '// @sim-sdk 1',
