@@ -32,7 +32,10 @@
  * - `SANDBOX_K8S_E2E_DENIED_TARGETS`: extra comma-separated `host:port` targets user code must not
  *   reach (the Sim app Service, its database, ...).
  * - `SANDBOX_K8S_E2E_RUNC_RUNTIME_CLASS` (`sim-e2e-runc`): a RuntimeClass with handler `runc` the
- *   isolation guard must refuse. Skipped, and reported, when the cluster has none.
+ *   isolation guard must refuse, and must accept once `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`
+ *   vouches for it. Skipped, and reported, when the cluster has none. The accepting case starts a
+ *   pod under it, which the chart's admission policy refuses: run the suite against a sandbox
+ *   namespace installed with `sandbox.kubernetes.admissionPolicy.enabled=false`.
  * - `SANDBOX_K8S_E2E_CONCURRENCY` (4): sandboxes held open at once for the concurrency check.
  */
 import { execFile } from 'node:child_process'
@@ -247,19 +250,8 @@ async function findPod(name: string): Promise<SandboxPod | null> {
   return (await listSandboxPods()).find((pod) => pod.name === name) ?? null
 }
 
-async function waitFor<T>(
-  description: string,
-  timeoutMs: number,
-  probe: () => Promise<T | null | undefined | false>
-): Promise<T> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    const value = await probe()
-    if (value) return value
-    await sleep(1_000)
-  }
-  throw new Error(`Timed out after ${timeoutMs}ms waiting for ${description}`)
-}
+/** Polls the cluster once a second, as fast as kubectl round trips usefully go. */
+const POLL_INTERVAL_MS = 1_000
 
 interface TrackedSandbox {
   handle: SandboxHandle
@@ -973,13 +965,16 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
               success: true,
               expired: { deleted: expect.any(Number), failed: 0 },
             })
-            await waitFor('the expired pods to be deleted', 90_000, async () => {
-              const remaining = await listSandboxPods()
-              return !remaining.some(
-                (pod) =>
-                  (pod.name === oneShot.pod.name || pod.name === idle.pod.name) && !pod.deleting
-              )
-            })
+            await vi.waitFor(
+              async () => {
+                const expired = (await listSandboxPods()).filter(
+                  (pod) =>
+                    (pod.name === oneShot.pod.name || pod.name === idle.pod.name) && !pod.deleting
+                )
+                expect(expired.map((pod) => pod.name)).toEqual([])
+              },
+              { timeout: 90_000, interval: POLL_INTERVAL_MS }
+            )
             const survivor = await findPod(extended.pod.name)
             expect(survivor?.deleting).toBe(false)
             return { phaseBeforeSweep: before?.phase, response: body }
@@ -1000,14 +995,21 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
   )
 
   it(
-    'runs Pi sandbox commands as root with files moved through the agent',
+    'runs Pi sandbox commands as root with files moved through the agent as the sandbox user',
     async () => {
       const detail = await check('pi sandbox', () =>
         withPiSandbox({ lifetimeMs: 10 * 60_000 }, async (runner) => {
           await runner.writeFile('/tmp/pi-prompt.txt', 'prompt with "quotes" and $DOLLARS')
+          await runner.writeFile('pi-relative.txt', 'relative')
           const streamed: string[] = []
           const run = await runner.run(
-            'id -u && command -v git rg node pi && cat /tmp/pi-prompt.txt > /tmp/pi-copy.txt',
+            [
+              'id -u',
+              'stat -c %u /tmp/pi-prompt.txt',
+              'cat /home/user/pi-relative.txt && echo',
+              'command -v git rg node pi',
+              'cat /tmp/pi-prompt.txt > /tmp/pi-copy.txt',
+            ].join(' && '),
             { timeoutMs: 60_000, onStdout: (chunk) => streamed.push(chunk) }
           )
           return {
@@ -1020,7 +1022,9 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
       )
 
       expect(detail.exitCode).toBe(0)
-      expect(detail.stdout.split('\n')[0]).toBe('0')
+      // The command runs as root, but the agent's file API always acts as the sandbox user, as
+      // E2B's does, and resolves a relative path against that user's home.
+      expect(detail.stdout.split('\n').slice(0, 3)).toEqual(['0', '1000', 'relative'])
       expect(detail.streamed).toContain('/pi')
       expect(detail.copy).toBe('prompt with "quotes" and $DOLLARS')
     },
@@ -1099,10 +1103,14 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
       })
       try {
         const podSpec = await check('sandbox pod spec', async () => {
-          const pod = await waitFor('the neighbor pod IP', 60_000, async () => {
-            const current = await findPod(neighbor.pod.name)
-            return current?.podIP ? current : null
-          })
+          const pod = await vi.waitFor(
+            async () => {
+              const current = await findPod(neighbor.pod.name)
+              if (!current?.podIP) throw new Error(`Pod ${neighbor.pod.name} has no IP yet`)
+              return current
+            },
+            { timeout: 60_000, interval: POLL_INTERVAL_MS }
+          )
           const { spec } = pod
           const containers = toArray(spec.containers)
           const volumes = toArray(spec.volumes)
@@ -1297,6 +1305,8 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
       CASE_TIMEOUT_MS
     )
 
+    // Suite-only: the chart's admission policy, which the full-stack job installs, refuses any
+    // pod outside the chart's RuntimeClass, so this check needs a namespace without it.
     it(
       'runs on a handler the operator vouches for in SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS',
       async (context) => {
@@ -1384,10 +1394,16 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
           .filter((pod) => !podsAtStart.has(pod.name))
           .map((pod) => `${pod.name}:${pod.phase}`)
       const leftovers = await check('no leftover pods', () =>
-        waitFor('sandbox pods to be deleted', 120_000, async () => {
-          const remaining = await ours()
-          return remaining.length === 0 ? remaining : null
-        }).catch(ours)
+        vi
+          .waitFor(
+            async () => {
+              const remaining = await ours()
+              expect(remaining).toEqual([])
+              return remaining
+            },
+            { timeout: 120_000, interval: POLL_INTERVAL_MS }
+          )
+          .catch(ours)
       )
       expect(leftovers).toEqual([])
     },

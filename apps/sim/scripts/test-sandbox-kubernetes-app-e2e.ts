@@ -22,9 +22,11 @@ import { truncate } from '@sim/utils/string'
  * RuntimeClass, and no sandbox pod may remain once the sweep has run.
  *
  * Function blocks run as one-shot code, which on Kubernetes (as on E2B) runs as the sandbox user,
- * uid 1000; only one-shot shell, dependency installs, and Pi run as root. The chart leaves
- * `TRIGGER_DEV_ENABLED` unset, so the app runs executions itself: the provider refuses to run in a
- * Trigger.dev worker, which cannot reach sandbox pods.
+ * uid 1000; only one-shot shell, dependency installs, and Pi run as root. The chart installs its
+ * sandbox admission policy, so every sandbox pod here also passes it. The chart leaves
+ * `TRIGGER_DEV_ENABLED` unset, so the app runs executions itself: with it set, the sandbox
+ * capability reports the Kubernetes provider invalid (Trigger.dev workers cannot reach sandbox
+ * pods), and the provider itself refuses to run in a worker.
  *
  * Usage (from apps/sim, with the app port-forwarded to a loopback origin and kubectl pointed at
  * the cluster):
