@@ -32,6 +32,7 @@ export type ProviderId =
   | 'nebius'
   | 'thinkingmachines'
   | 'minimax'
+  | 'alibaba'
   | 'vllm'
   | 'litellm'
   | 'bedrock'

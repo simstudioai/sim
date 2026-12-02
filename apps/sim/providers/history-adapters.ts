@@ -119,6 +119,7 @@ export const providerHistoryProtocols: Record<
   nebius: 'chat-completions',
   thinkingmachines: 'chat-completions',
   minimax: 'chat-completions',
+  alibaba: 'chat-completions',
   vllm: 'chat-completions',
   litellm: 'chat-completions',
 }

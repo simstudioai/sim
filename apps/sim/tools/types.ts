@@ -23,6 +23,7 @@ export type BYOKProviderId =
   | 'kie'
   | 'thinkingmachines'
   | 'minimax'
+  | 'alibaba'
   | 'falai'
   | 'firecrawl'
   | 'exa'

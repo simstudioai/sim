@@ -58,12 +58,14 @@ export type ChatCompletionPayload = ChatCompletionCreateParamsNonStreaming & {
   provider?: { require_parameters?: boolean }
   /** MiniMax: return thinking on `reasoning_content` instead of `<think>` tags in `content`. */
   reasoning_split?: boolean
+  /** Alibaba Model Studio: switches a hybrid Qwen model's thinking mode on or off. */
+  enable_thinking?: boolean
 }
 
 /** Vendor request fields sent on every model call of a request, the final ones included. */
 type ChatCompletionRequestFields = Pick<
   ChatCompletionPayload,
-  'reasoning_effort' | 'reasoning_split'
+  'reasoning_effort' | 'reasoning_split' | 'enable_thinking'
 >
 
 interface ChatCompletionExecutionConfig {
@@ -75,6 +77,7 @@ interface ChatCompletionExecutionConfig {
     | 'nebius'
     | 'thinkingmachines'
     | 'minimax'
+    | 'alibaba'
   providerName: string
   client: OpenAI
   requestedModel: string

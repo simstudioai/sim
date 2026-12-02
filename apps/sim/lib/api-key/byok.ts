@@ -407,6 +407,20 @@ export async function getApiKeyWithBYOK(
     throw new Error(`API key is required for MiniMax ${model}`)
   }
 
+  if (provider === 'alibaba') {
+    const byokResult = await getBYOKKey(workspaceId, 'alibaba', { signal })
+    if (byokResult) {
+      logger.info('Using BYOK key for Alibaba Cloud', {
+        model,
+        workspaceId,
+        scope: byokResult.scope,
+      })
+      return byokResult
+    }
+    if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
+    throw new Error(`API key is required for Alibaba Cloud ${model}`)
+  }
+
   if (provider === 'ollama-cloud') {
     if (workspaceId) {
       const byokResult = await getBYOKKey(workspaceId, 'ollama-cloud', { signal })

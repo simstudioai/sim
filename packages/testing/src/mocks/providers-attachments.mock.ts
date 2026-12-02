@@ -31,6 +31,7 @@ const ATTACHMENT_PROVIDER_BY_ID: Record<string, string> = {
   kimi: 'kimi',
   thinkingmachines: 'thinkingmachines',
   minimax: 'minimax',
+  alibaba: 'alibaba',
 }
 
 const UNSUPPORTED_FILE_PROVIDERS = new Set([
