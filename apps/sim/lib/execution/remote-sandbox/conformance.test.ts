@@ -337,6 +337,20 @@ const e2bFixture: ConformanceProviderFixture = {
   },
 }
 
+/** Hand-computed Daytona rounding for the budgets the scenarios use: whole minutes, whole seconds. */
+const DAYTONA_ROUNDED_BUDGETS: Readonly<
+  Record<number, { ttlMinutes: number; commandSeconds: number }>
+> = {
+  46000: { ttlMinutes: 1, commandSeconds: 46 },
+  1000: { ttlMinutes: 1, commandSeconds: 1 },
+}
+
+function daytonaRoundedBudget(budgetMs: number): { ttlMinutes: number; commandSeconds: number } {
+  const rounded = DAYTONA_ROUNDED_BUDGETS[budgetMs]
+  if (!rounded) throw new Error(`No expected Daytona rounding for a ${budgetMs}ms budget`)
+  return rounded
+}
+
 const daytonaFixture: ConformanceProviderFixture = {
   images: {
     function: '7d9d12d6-5f2a-44df-9cc2-a20203f3813b',
@@ -502,11 +516,13 @@ const daytonaFixture: ConformanceProviderFixture = {
   expectLifetimeBudget(budgetMs) {
     expect(mockDaytonaCreate.mock.calls[0][0]).toMatchObject({
       ephemeral: true,
-      ttlMinutes: Math.ceil(budgetMs / 60_000),
+      ttlMinutes: daytonaRoundedBudget(budgetMs).ttlMinutes,
     })
   },
   expectCommandBudget(budgetMs) {
-    expect(mockExecuteSessionCommand.mock.calls.at(-1)?.[2]).toBe(Math.ceil(budgetMs / 1000))
+    expect(mockExecuteSessionCommand.mock.calls.at(-1)?.[2]).toBe(
+      daytonaRoundedBudget(budgetMs).commandSeconds
+    )
   },
   expectJavaScriptPreloadLaunch() {
     const uploadedFunctionPaths = mockUploadFile.mock.calls

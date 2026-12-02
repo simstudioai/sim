@@ -10,6 +10,7 @@ import {
   isImmutableDaytonaSnapshotRef,
   isImmutableE2BTemplateRef,
   isValidSandboxReleaseGeneration,
+  type SANDBOX_PROVIDER_IDS,
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
 
@@ -1137,6 +1138,19 @@ type DedicatedSandboxImageKind = 'mothership' | 'doc' | 'pi'
  * enabled, and the adapter reports a missing `E2B_PI_TEMPLATE_ID` when the
  * sandbox is created.
  */
+/**
+ * `unknown` when `SANDBOX_PROVIDER_IDS` (which validates `SANDBOX_PROVIDER` and types the
+ * adapters) and {@link SANDBOX_CAPABILITY} declare the same providers; otherwise a type with
+ * an unsatisfiable property, so adding an id to only one list fails the table below.
+ */
+type SandboxProviderListsMatch = [(typeof SANDBOX_PROVIDER_IDS)[number]] extends [
+  DeclaredProviderId<typeof SANDBOX_CAPABILITY>,
+]
+  ? [DeclaredProviderId<typeof SANDBOX_CAPABILITY>] extends [(typeof SANDBOX_PROVIDER_IDS)[number]]
+    ? unknown
+    : { sandboxCapabilityProviderMissingFromSandboxProviderIds: never }
+  : { sandboxProviderIdMissingFromSandboxCapability: never }
+
 const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
   e2b: {
     mothership: allOf(envField('E2B_API_KEY'), envField('MOTHERSHIP_E2B_TEMPLATE_ID')),
@@ -1151,7 +1165,8 @@ const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
 } as const satisfies Record<
   DeclaredProviderId<typeof SANDBOX_CAPABILITY>,
   Record<DedicatedSandboxImageKind, EnvRequirement>
->
+> &
+  SandboxProviderListsMatch
 
 /**
  * Whether the selected sandbox provider can serve `kind` with this environment.

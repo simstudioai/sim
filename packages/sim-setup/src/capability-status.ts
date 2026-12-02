@@ -249,10 +249,7 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
   const selectedProvider = inspection.providers.find(
     (provider) => provider.id === inspection.providerId
   )
-  const providerId =
-    selectedProvider && !selectedProvider.active && selectedProvider.state === 'absent'
-      ? 'disabled'
-      : inspection.providerId
+  const providerId = selectedProvider?.state === 'absent' ? 'disabled' : inspection.providerId
 
   if (!inspection.error) {
     return {

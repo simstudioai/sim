@@ -536,8 +536,8 @@ export const isInvitationsDisabled = resolveServerSwitch(
 export const isPublicApiDisabled = resolveServerSwitch(env.DISABLE_PUBLIC_API, 'publicApiDisabled')
 
 /**
- * Can the selected sandbox provider run Pi's cloud modes (Create PR, Update PR,
- * Review Code); they stay hidden without it. Projected to the browser under its
+ * Can the selected sandbox provider run Pi's cloud modes (Plan, Create PR,
+ * Update PR, Review Code); they stay hidden without it. Projected to the browser under its
  * original `e2bEnabled` key, which predates provider selection.
  */
 export const isPiCloudEnabled = resolveServerSwitch(isSandboxKindAvailable(env, 'pi'), 'e2bEnabled')

@@ -6,7 +6,12 @@ import { settleSimSandboxProcess } from '@/lib/mothership/async-runs/repository'
 
 const logger = createLogger('MothershipSandboxRecovery')
 
-/** A failed provider call leaves its durable ownership receipt unresolved. */
+/**
+ * A failed provider call leaves its durable ownership receipt unresolved.
+ *
+ * Stops through the currently selected provider: `SessionProcessIdentity` records no provider
+ * id, so receipts left by a provider the deployment has since switched away from stay unresolved.
+ */
 export async function recoverSandboxProcesses(
   processes: Array<SessionProcessIdentity & { toolCallId: string }>,
   signal: AbortSignal

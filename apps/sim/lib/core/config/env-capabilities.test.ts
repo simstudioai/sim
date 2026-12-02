@@ -6,6 +6,7 @@ import {
   envField,
   getRedisConfigurationError,
   inspectCapability,
+  isSandboxKindAvailable,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   OCR_CAPABILITY,
   requireCapability,
@@ -702,5 +703,77 @@ describe('env capabilities', () => {
         'trello-service-account'
       )
     })
+  })
+})
+
+describe('sandbox kind availability', () => {
+  const E2B_FULL = {
+    E2B_ENABLED: 'true',
+    E2B_API_KEY: 'e2b-key',
+    E2B_FUNCTION_TEMPLATE_ID,
+    E2B_FUNCTION_TEMPLATE_GENERATION: '1',
+    MOTHERSHIP_E2B_TEMPLATE_ID: 'mothership-shell',
+    MOTHERSHIP_E2B_DOC_TEMPLATE_ID: 'mothership-docs',
+  }
+  const DAYTONA_WITHOUT_PI = {
+    SANDBOX_PROVIDER: 'daytona',
+    DAYTONA_API_KEY: 'daytona-key',
+    DAYTONA_FUNCTION_SNAPSHOT_ID,
+    DAYTONA_SHELL_SNAPSHOT_ID: 'mothership-shell:v1',
+    DAYTONA_DOC_SNAPSHOT_ID: 'mothership-docs:v1',
+  }
+
+  it.each([
+    {
+      name: 'E2B enabled with every image',
+      values: E2B_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'E2B enabled without a Pi template still shows Pi cloud',
+      values: { ...E2B_FULL, E2B_PI_TEMPLATE_ID: undefined },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'E2B switched off',
+      values: { ...E2B_FULL, E2B_ENABLED: 'false', E2B_PI_TEMPLATE_ID: 'sim-pi' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'E2B unset entirely',
+      values: {},
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Daytona with its Pi snapshot',
+      values: { ...DAYTONA_WITHOUT_PI, DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1' },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Daytona without a Pi snapshot',
+      values: DAYTONA_WITHOUT_PI,
+      expected: { function: true, mothership: true, doc: true, pi: false },
+    },
+    {
+      name: 'Daytona with a leftover E2B_ENABLED and no Pi snapshot',
+      values: { ...DAYTONA_WITHOUT_PI, E2B_ENABLED: 'true', E2B_API_KEY: 'e2b-key' },
+      expected: { function: true, mothership: true, doc: true, pi: false },
+    },
+    {
+      name: 'Daytona Pi snapshot without the Daytona key',
+      values: {
+        ...DAYTONA_WITHOUT_PI,
+        DAYTONA_API_KEY: undefined,
+        DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+  ])('$name', ({ values, expected }) => {
+    expect({
+      function: isSandboxKindAvailable(values, 'function'),
+      mothership: isSandboxKindAvailable(values, 'mothership'),
+      doc: isSandboxKindAvailable(values, 'doc'),
+      pi: isSandboxKindAvailable(values, 'pi'),
+    }).toEqual(expected)
   })
 })

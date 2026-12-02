@@ -1,4 +1,3 @@
-import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import {
   canonicalizeSandboxCliTools,
   SANDBOX_CLI_TOOLS,
@@ -54,8 +53,11 @@ export const SANDBOX_SYSTEM_PATH =
   '/usr/local/sbin:/usr/local/bin:/usr/local/games:/usr/sbin:/usr/bin:/usr/games:/sbin:/bin:/root/.local/bin'
 
 const SIM_CLI_ROOT = '/opt/sim-cli'
-/** Recipes run on every provider unless they narrow `supportedProviders`. */
-const DEFAULT_SUPPORTED_PROVIDERS = SANDBOX_PROVIDER_IDS
+/**
+ * Providers every recipe has been verified on. A new provider opts in here only after its
+ * recipes are verified, rather than inheriting support from the provider list.
+ */
+const DEFAULT_SUPPORTED_PROVIDERS: [SandboxProviderId, ...SandboxProviderId[]] = ['e2b', 'daytona']
 
 function defineVerifiedRecipe<const Id extends SandboxCliToolId>(
   id: Id,
