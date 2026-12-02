@@ -274,6 +274,22 @@ describe('one --workflow flag across commands', () => {
       'Example: sim workflows runs get <runId> --workflow <workflowId>'
     )
   })
+
+  it.each([
+    [
+      ['workflows', 'runs', 'get', 'run_a', '--verbose'],
+      '--verbose is not an option of sim workflows runs get.',
+    ],
+    [
+      ['tables', 'dispatches', 'create', 'tbl_a', '--limit', '5', '--yes'],
+      '--yes is not an option of sim tables dispatches create.',
+    ],
+  ])('suggests no required flag spelled nothing like the unknown one (%j)', async (argv, named) => {
+    const result = await runEmbeddedCli(argv, identity)
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toContain(named)
+    expect(result.stderr).not.toContain('Did you mean')
+  })
 })
 
 describe('every id list reads repeated, comma-joined and JSON-array values alike', () => {
