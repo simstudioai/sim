@@ -1002,8 +1002,11 @@ function main(): void {
       return
     }
     // A committed relaunch has already asked about, or deliberately skipped, the work it
-    // interrupts, and a quit resuming after teardown was already let through.
-    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || resumingQuitAfterTeardown })) {
+    // interrupts, and a quit resuming after teardown was already let through. The resume is
+    // one quit only: if something cancels it, the next quit is checked again.
+    const resumedAfterTeardown = resumingQuitAfterTeardown
+    resumingQuitAfterTeardown = false
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || resumedAfterTeardown })) {
       event.preventDefault()
       return
     }
