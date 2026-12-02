@@ -13,10 +13,10 @@ import {
   type ChatCompletionPayload,
   executeChatCompletionRequest,
 } from '@/providers/openai-compat/chat-completions'
+import { applyPromptSchema } from '@/providers/openai-compat/prompt-schema'
 import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
 import { openAICompatTransport } from '@/providers/transport'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
-import { generateSchemaInstructions } from '@/providers/utils'
 
 const logger = createLogger('NebiusProvider')
 
@@ -31,13 +31,7 @@ async function applyResponseFormat(
     payload.response_format = buildJsonSchemaResponseFormat(responseFormat)
     return messages
   }
-  return [
-    ...messages,
-    {
-      role: 'user',
-      content: generateSchemaInstructions(responseFormat.schema, responseFormat.name),
-    },
-  ]
+  return applyPromptSchema(payload, messages, responseFormat)
 }
 
 export const nebiusProvider: ProviderConfig = {
