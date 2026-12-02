@@ -419,10 +419,9 @@ function verifiedSender(row: Record<string, unknown>): LiveContributor[] {
   const sent = Array.isArray(row.labelIds) && row.labelIds.includes('SENT')
   // Gmail's own receiving server writes the first Authentication-Results; a sender can add others below it.
   const authentication = gmailHeader(row, 'authentication-results').toLowerCase()
+  const server = authentication.trim().split(/[\s;]/, 1)[0]
   const aligned =
-    Boolean(domain) &&
-    authentication.startsWith('mx.google.com') &&
-    dmarcPassedFor(authentication, domain)
+    Boolean(domain) && server === 'mx.google.com' && dmarcPassedFor(authentication, domain)
   if (!sent && !aligned) return []
   const name = from.includes('<') ? from.slice(0, from.indexOf('<')).replace(/"/g, '').trim() : ''
   return liveContributor('author', { name, email: address })

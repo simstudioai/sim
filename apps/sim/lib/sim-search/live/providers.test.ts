@@ -772,6 +772,33 @@ describe('who a source vouches for, for expert search', () => {
     expect(api.json.mock.calls[1][1]?.query?.metadataHeaders).toContain('Authentication-Results')
   })
 
+  it('trusts DMARC only from a server identified exactly as mx.google.com, not one whose name starts with it', async () => {
+    const api = client()
+    const message = (id: string, server: string) => ({
+      id,
+      labelIds: ['INBOX'],
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'ISO 27001 audit' },
+          { name: 'From', value: 'Grace <grace@example.com>' },
+          {
+            name: 'Authentication-Results',
+            value: `${server}; dmarc=pass header.from=example.com`,
+          },
+        ],
+      },
+    })
+    api.json
+      .mockResolvedValueOnce({ messages: [{ id: 'gmail' }, { id: 'lookalike' }] })
+      .mockResolvedValueOnce(message('gmail', 'mx.google.com'))
+      .mockResolvedValueOnce(message('lookalike', 'mx.google.com.evil.test'))
+    const { documents } = await searchGmail(api, { ...input, contributors: true })
+    expect(contributors(documents)).toEqual([
+      [{ role: 'author', name: 'Grace', email: 'grace@example.com' }],
+      [],
+    ])
+  })
+
   it('names an event organizer only when its own account created the event, whatever calendar the copy is on', async () => {
     const api = client()
     const event = (id: string, organizer: Record<string, unknown>, creator: string) => ({
