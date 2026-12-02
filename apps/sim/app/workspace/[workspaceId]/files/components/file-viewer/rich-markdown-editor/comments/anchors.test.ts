@@ -56,6 +56,18 @@ describe('comment anchors', () => {
     expect(range?.from).toBe(rangeOf(moved, 'ship it', 1).from)
   })
 
+  it('detaches instead of moving to another copy of the quote whose surroundings do not match', () => {
+    const markdown = 'We ship it on Monday.\n\nIf QA passes we ship it on Friday instead.'
+    const doc = docFor(markdown)
+    const second = rangeOf(doc, 'ship it', 1)
+    const captured = captureCommentAnchor(doc, second.from, second.to)
+    if (captured.status !== 'ok') throw new Error('capture failed')
+
+    const rewritten = docFor('We ship it on Monday.\n\nThe Friday plan is cancelled.')
+
+    expect(resolveCommentAnchor(flattenDocument(rewritten), captured.anchor)).toBeNull()
+  })
+
   it('anchors a passage that runs across two paragraphs', () => {
     const doc = docFor('The first paragraph ends here.\n\nThe second one starts here.')
     const from = rangeOf(doc, 'ends here').from

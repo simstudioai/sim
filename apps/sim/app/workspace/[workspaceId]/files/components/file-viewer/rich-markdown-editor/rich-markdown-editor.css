@@ -486,12 +486,15 @@
 }
 
 /*
- * A passage with an open comment thread. Lighter than the highlight mark and underlined, so a
- * commented passage never reads as `==highlighted==` text; the selected thread's passage deepens.
+ * A passage with an open comment thread: a light amber tint with a thin underline. The highlight
+ * mark is amber too, so the underline is what keeps a commented passage from reading as
+ * `==highlighted==` text; the selected thread's passage deepens.
  * A view decoration only: nothing here reaches the saved Markdown.
  */
 .file-comment-highlight {
   background-color: color-mix(in srgb, var(--color-amber-400) 22%, transparent);
+  text-decoration: underline 1px color-mix(in srgb, var(--color-amber-400) 80%, transparent);
+  text-underline-offset: 3px;
   border-radius: 2px;
   cursor: pointer;
   box-decoration-break: clone;

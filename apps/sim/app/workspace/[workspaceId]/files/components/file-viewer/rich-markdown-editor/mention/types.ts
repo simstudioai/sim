@@ -14,7 +14,11 @@ export type MentionKind =
   | 'workflow'
   | 'skill'
   | 'integration'
-  /** A workspace member. Only the file viewer offers people; inserting one notifies them. */
+  /**
+   * A workspace member. File-only: only the file viewer offers people (inserting one notifies
+   * them), and `parseChipLinks()` does not accept `sim:user/` links, so chat never treats a copied
+   * person mention as a context chip.
+   */
   | 'user'
 
 /** A single selectable entry in the `@` menu. */

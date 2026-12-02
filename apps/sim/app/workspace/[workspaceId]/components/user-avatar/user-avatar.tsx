@@ -14,18 +14,13 @@ interface UserAvatarProps extends Omit<ComponentProps<'span'>, 'children'> {
 /**
  * A workspace member as they appear across the product: their profile photo, falling back to their
  * initial on the color presence and cursors give them, so a person looks the same everywhere.
- * Spreads the rest onto the avatar so it works as a tooltip or popover trigger.
+ * Announced by the person's name whether or not the photo loads, and spreads the rest onto the
+ * avatar so it works as a tooltip or popover trigger.
  */
 export function UserAvatar({ userId, name, image, size = 'xs', ...props }: UserAvatarProps) {
   return (
-    <Avatar size={size} {...props}>
-      {image && (
-        <AvatarImage
-          src={image}
-          alt={name ? `${name}'s avatar` : 'User avatar'}
-          referrerPolicy='no-referrer'
-        />
-      )}
+    <Avatar size={size} role='img' aria-label={name ?? 'User'} {...props}>
+      {image && <AvatarImage src={image} alt='' referrerPolicy='no-referrer' />}
       <AvatarFallback
         style={{ background: getUserColor(userId) }}
         className='border-0 font-semibold text-white'

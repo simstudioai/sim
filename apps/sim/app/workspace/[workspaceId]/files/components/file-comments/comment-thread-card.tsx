@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import {
-  Badge,
   Button,
+  badgeVariants,
   ChipConfirmModal,
   cn,
   DropdownMenu,
@@ -231,9 +231,9 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
         className='min-w-0 self-start truncate pr-8 text-left text-[var(--text-muted)] text-caption'
       >
         {isDetached ? (
-          <Badge variant='gray-secondary' size='sm'>
+          <span className={badgeVariants({ variant: 'gray-secondary', size: 'sm' })}>
             Text removed
-          </Badge>
+          </span>
         ) : (
           thread.anchor.exact
         )}

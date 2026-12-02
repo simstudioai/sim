@@ -11,6 +11,11 @@ const ATOM_CHAR = '￼'
 const BLOCK_SEPARATOR = '\n'
 /** Combined context long enough to find a passage again after its own text was edited. */
 const MIN_CONTEXT_CHARS = 16
+/**
+ * Matching context an occurrence of the quote needs before it counts as the same passage, so a
+ * comment whose text was deleted detaches instead of jumping to another copy of the same words.
+ */
+const MIN_MATCHING_CONTEXT_CHARS = 8
 /** How far an edited passage may grow beyond its stored quote and still be the same passage. */
 const EDITED_PASSAGE_SLACK_CHARS = 64
 
@@ -120,11 +125,15 @@ export interface CommentRange {
   to: number
 }
 
-/** The best exact occurrence of the quote, judged by how much surrounding context still matches. */
+/**
+ * The best exact occurrence of the quote, judged by how much surrounding context still matches.
+ * An occurrence with less than {@link MIN_MATCHING_CONTEXT_CHARS} of it (or all of it, for a
+ * passage with less context than that) is a different passage, so it never wins.
+ */
 function findExactOccurrence(flat: FlattenedDocument, anchor: FileCommentAnchor): number {
   const perfect = anchor.prefix.length + anchor.suffix.length
   let best = -1
-  let bestScore = -1
+  let bestScore = Math.min(MIN_MATCHING_CONTEXT_CHARS, perfect) - 1
   for (
     let index = flat.text.indexOf(anchor.exact);
     index !== -1;
