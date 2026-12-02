@@ -7,11 +7,12 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { isApiClientError } from '@/lib/api/client/errors'
-import { requestJson } from '@/lib/api/client/request'
+import { requestJson, requestRaw } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
   configurePeopleSyncContract,
   disconnectPeopleSyncContract,
+  exportPeopleSyncIssuesContract,
   getPeopleSyncContract,
   type PeopleSyncConfig,
   type PeopleSyncStatus,
@@ -27,6 +28,7 @@ const IDLE_SYNC_POLL_MS = 30_000
 const syncKeys = {
   all: ['people-directory-sync'] as const,
   organization: (organizationId: string) => [...syncKeys.all, organizationId] as const,
+  status: (organizationId: string) => [...syncKeys.organization(organizationId), 'status'] as const,
   actions: (organizationId: string) =>
     [...syncKeys.organization(organizationId), 'action'] as const,
   issues: (organizationId: string) => [...syncKeys.organization(organizationId), 'issues'] as const,
@@ -39,7 +41,7 @@ export function isDirectorySyncAccessError(error: unknown) {
 }
 
 function refreshPublishedPeople(client: QueryClient, organizationId: string, result: SyncResult) {
-  const previous = client.getQueryData<SyncResult>(syncKeys.organization(organizationId))
+  const previous = client.getQueryData<SyncResult>(syncKeys.status(organizationId))
   if ((previous?.sync?.lastSuccessAt ?? null) !== (result.sync?.lastSuccessAt ?? null)) {
     return Promise.all([
       client.invalidateQueries({ queryKey: peopleKeys.organization(organizationId) }),
@@ -52,7 +54,7 @@ export function usePeopleSyncStatus(organizationId: string, enabled = true) {
   const client = useQueryClient()
   return useQuery({
     enabled,
-    queryKey: syncKeys.organization(organizationId),
+    queryKey: syncKeys.status(organizationId),
     queryFn: async ({ signal }) => {
       const result = await requestJson(getPeopleSyncContract, {
         params: { id: organizationId },
@@ -87,6 +89,21 @@ export function usePeopleSyncIssues(organizationId: string, enabled = true) {
   })
 }
 
+/** Downloads every sync warning as CSV, noting when the export hit its row cap. */
+export function useExportPeopleSyncIssues(organizationId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const response = await requestRaw(exportPeopleSyncIssuesContract, {
+        params: { id: organizationId },
+      })
+      return {
+        blob: await response.blob(),
+        truncated: response.headers.get('X-Export-Truncated') === '1',
+      }
+    },
+  })
+}
+
 export function usePeopleSyncActions(organizationId: string) {
   const client = useQueryClient()
   // Only the action name may enter the mutation cache or its devtools.
@@ -110,7 +127,7 @@ export function usePeopleSyncActions(organizationId: string) {
       return requestJson(configurePeopleSyncContract, { params, body })
     },
     onSuccess: async (result, action) => {
-      const queryKey = syncKeys.organization(organizationId)
+      const queryKey = syncKeys.status(organizationId)
       await client.cancelQueries({ queryKey })
       // A sync can publish while the disconnect is in flight, so its last-success time can't say
       // whether the cached people still exist.
@@ -121,7 +138,7 @@ export function usePeopleSyncActions(organizationId: string) {
       client.setQueryData(queryKey, result)
       await refreshed
     },
-    onError: () => client.invalidateQueries({ queryKey: syncKeys.organization(organizationId) }),
+    onError: () => client.invalidateQueries({ queryKey: syncKeys.status(organizationId) }),
     onSettled: () => {
       nextConfig.current = null
     },

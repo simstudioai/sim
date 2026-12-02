@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   ChipLink,
   ChipModal,
@@ -13,15 +13,10 @@ import {
 } from '@sim/emcn'
 import { SquareArrowUpRight } from '@sim/emcn/icons'
 import { SIM_DOCS_URL } from '@sim/utils/site'
-import { requestRaw } from '@/lib/api/client/request'
-import {
-  exportPeopleSyncIssuesContract,
-  type PeopleSyncIssue,
-  type PeopleSyncStatus,
-} from '@/lib/api/contracts/people-sync'
+import type { PeopleSyncIssue, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { adminConsoleUrl, DIRECTORY_SOURCE_TEXT, emailProblem } from '@/lib/people/sync/issue-text'
 import { saveBlob } from '@/lib/uploads/client/download'
-import { usePeopleSyncIssues } from '@/hooks/queries/people-sync'
+import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const listFormat = new Intl.ListFormat(undefined, { type: 'conjunction' })
@@ -125,7 +120,7 @@ export function DirectorySyncWarnings({
   onClose,
 }: DirectorySyncWarningsProps) {
   const query = usePeopleSyncIssues(organizationId)
-  const [exporting, setExporting] = useState(false)
+  const exportIssues = useExportPeopleSyncIssues(organizationId)
   const issues = query.data ?? []
   const kept = issues.filter((issue) => issue.keptPrevious)
   const skipped = issues.filter((issue) => !issue.keptPrevious)
@@ -139,24 +134,14 @@ export function DirectorySyncWarnings({
   const exportOnly = exportOnlyText(counts)
   const title = 'Sync warnings'
 
-  const exportWarnings = async () => {
-    setExporting(true)
-    try {
-      const response = await requestRaw(exportPeopleSyncIssuesContract, {
-        params: { id: organizationId },
-      })
-      if (response.headers.get('X-Export-Truncated') === '1')
-        toast.info('The export holds the first 100,000 warnings.')
-      saveBlob(
-        await response.blob(),
-        `directory-sync-warnings-${new Date().toISOString().slice(0, 10)}.csv`
-      )
-    } catch {
-      toast.error('Could not export sync warnings.')
-    } finally {
-      setExporting(false)
-    }
-  }
+  const exportWarnings = () =>
+    exportIssues.mutate(undefined, {
+      onSuccess: ({ blob, truncated }) => {
+        if (truncated) toast.info('The export holds the first 100,000 warnings.')
+        saveBlob(blob, `directory-sync-warnings-${new Date().toISOString().slice(0, 10)}.csv`)
+      },
+      onError: () => toast.error('Could not export sync warnings.'),
+    })
 
   return (
     <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle={title}>
@@ -246,8 +231,8 @@ export function DirectorySyncWarnings({
         cancelLabel='Back'
         primaryAction={{
           label: 'Export CSV',
-          onClick: () => void exportWarnings(),
-          disabled: exporting || total === 0,
+          onClick: exportWarnings,
+          disabled: exportIssues.isPending || total === 0,
         }}
       />
     </ChipModal>

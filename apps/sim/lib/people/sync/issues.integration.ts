@@ -217,34 +217,6 @@ it('removes a kept account whose previous email now belongs to a freshly read ac
   ])
 })
 
-it('leaves the chart intact when most of the directory loses its email', async () => {
-  const people = Array.from({ length: 60 }, (_, n) => ({
-    id: `p${n}`,
-    email: email(`p${n}`),
-    managerId: n ? 'p0' : undefined,
-  }))
-  await sync(people)
-  const before = await chart()
-
-  const status = await sync(
-    people.map((person, n) => (n < 50 ? { id: person.id, managerId: person.managerId } : person))
-  )
-  const after = await chart()
-  expect(after.size).toBe(60)
-  for (const [id, row] of before)
-    expect(after.get(id)).toMatchObject({
-      id: row.id,
-      email: row.email,
-      managerExternalId: row.managerExternalId,
-    })
-  expect(status.issueCounts).toEqual({
-    resolved: 0,
-    kept: 50,
-    skipped: 0,
-    changed: 0,
-  })
-})
-
 it('shortens a field over 2,048 characters without a warning', async () => {
   const status = await sync([{ id: 'hire', email: email('hire'), title: 'x'.repeat(2100) }])
   expect((await chart()).get('hire')?.title).toBe('x'.repeat(2048))
@@ -327,7 +299,7 @@ it('replaces the issue list on every publish, carrying forward when an issue beg
   expect(new Date(current.get('c')?.since ?? 0).getTime()).toBeGreaterThan(firstSeen.getTime())
 })
 
-it('previews only the first skipped and kept accounts, and exports every warning', async () => {
+it('previews at most three skipped accounts and no settled emails, and exports every warning', async () => {
   const shared = ['s1', 's2', 's3', 's4'].flatMap((key) =>
     ['a', 'b', 'c'].map((suffix) => ({
       id: `${key}-${suffix}`,

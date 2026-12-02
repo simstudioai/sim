@@ -42,20 +42,22 @@ The directory controls the name, title, department, and reporting line of the pe
 
 ### Review sync warnings [#review-sync-warnings]
 
-A sync publishes everyone it can read, even when some accounts have problems. Instead of failing, it handles each problem as shown below and records a warning. Sim never changes your directory. Many warnings need no action, such as service accounts that don't belong in the chart. To include an account, fix it at the source, and its warning disappears after the next successful sync.
+A sync publishes every account it can read. An account with a problem gets a warning instead of failing the sync, and Sim never changes your directory. Many warnings, such as service accounts, need no action. Fix an account at the source and its warning clears after the next sync.
 
-**Directory sync** shows how many people the last sync published and how many accounts it skipped or froze at their last synced details. Organization owners and admins can select that summary to open **Sync warnings**, which shows the first three accounts of each of those two kinds. Select **Export CSV** to download every warning of every kind below, up to 100,000. Each row includes the account's name, username, email, and source ID, what Sim did, when the warning first appeared, and a link to the account in the Okta or Entra admin console. Okta organizations on a custom domain and SCIM connections have no console link.
+Organization owners and admins can select the summary in **Directory sync** to see the first three skipped and frozen accounts. **Export CSV** downloads every warning, up to 100,000, with each account's name, username, email, source ID, what Sim did, when the warning began, and a link to the Okta or Entra admin console. SCIM connections and Okta custom domains have no console link.
+
+A shared email is claimed when one of the accounts sharing it uses it as its username.
 
 | Warning | Cause | What Sim does | Fix it at the source |
 | --- | --- | --- | --- |
-| **Resolved automatically** | Several accounts share an email, and exactly one uses it as its username. | Publishes that account with the email and leaves the others out. | Nothing is required. To include the others, give them their own emails. |
-| **Frozen since last sync** | An account already in the chart has a missing or invalid email, or shares its email with other accounts and none of them uses that email as its username. | Keeps its last published details, including its manager, for as long as the problem lasts. | Enter a valid address of up to 320 characters. For a shared email, give each account its own email, or make the email the username of the account that should use it. |
-| **Skipped** | A new account has a missing or invalid email, shares its email with other accounts and none of them uses that email as its username, or another account now uses its previous email. | Leaves the account out. | Nothing, if the account doesn't belong in the chart. Otherwise enter a valid, unique address of up to 320 characters. |
-| **Changed** | A title, department, location, or manager value isn't text, or a manager link forms a reporting loop, including someone listed as their own manager. | Publishes the account. An unusable field keeps its last published value, or stays empty for someone new. Everyone in a reporting loop loses their manager. | Correct the field, or break the loop in the manager attribute. |
+| **Resolved automatically** | Several accounts share a claimed email. | Publishes the claiming account and leaves the others out. | Nothing. To include the others, give each its own email. |
+| **Frozen since last sync** | An account in the chart has a missing or invalid email, or an unclaimed shared email. | Keeps its last published details, including its manager, until fixed. | Give it a valid, unique email of up to 320 characters, or claim the shared email with its username. |
+| **Skipped** | A new account has a missing, invalid, or unclaimed shared email, or another account took its previous email. | Leaves it out. | Nothing, if it doesn't belong in the chart. Otherwise give it a valid, unique email. |
+| **Changed** | A title, department, location, or manager isn't text, or managers form a loop, including someone managing themselves. | Publishes the account. The field keeps its last value, or stays empty for someone new. Everyone in a loop loses their manager. | Correct the field or break the loop. |
 
-The username is the Okta `login`, the Entra user principal name, or the SCIM `userName`. Sim compares emails and usernames without regard to letter case or surrounding spaces. When the Okta `email` or Entra `mail` field is empty, Sim uses the username as the email. Sim shortens a name, title, department, or location longer than 2,048 characters instead of warning about it.
+The username is the Okta `login`, the Entra user principal name, or the SCIM `userName`. Emails and usernames match regardless of letter case and surrounding spaces. An empty Okta `email` or Entra `mail` falls back to the username. Names, titles, departments, and locations over 2,048 characters are shortened without a warning.
 
-A manager who isn't in the chart, because they are inactive, skipped, or not in the directory, is removed without a warning. Their reports appear at the top of the chart until the manager is published. A warning keeps the date it first appeared while the same problem continues for that account.
+A manager who isn't in the chart is dropped without a warning, and their reports appear at the top until the manager is published.
 
 ### Check a sync or recover from a failure
 

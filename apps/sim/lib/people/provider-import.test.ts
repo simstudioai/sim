@@ -142,13 +142,13 @@ describe('directory imports', () => {
     }
   )
 
-  it('shortens a long Okta title and imports the rest of a page when an email is missing or unreadable', async () => {
+  it('imports the rest of an Okta page when an email is missing or unreadable', async () => {
     fetchPage.mockResolvedValueOnce(
       jsonResponse([
         {
-          id: 'okta-long',
+          id: 'okta-readable',
           status: 'ACTIVE',
-          profile: { email: 'long@example.test', title: 'x'.repeat(2100), department: 'Ops' },
+          profile: { email: 'readable@example.test', department: 'Ops' },
         },
         { id: 'okta-no-email', status: 'ACTIVE', profile: { firstName: 'Nobody' } },
         {
@@ -162,7 +162,7 @@ describe('directory imports', () => {
     expect(rows).toEqual([
       { email: '' },
       { email: '' },
-      { email: 'long@example.test', title: 'x'.repeat(2048), department: 'Ops' },
+      { email: 'readable@example.test', department: 'Ops' },
     ])
   })
 
