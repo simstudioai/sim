@@ -5,6 +5,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+#include <sys/attr.h>
+#include <uuid/uuid.h>
+#endif
+
 #include <cerrno>
 #include <climits>
 #include <cmath>
@@ -333,12 +338,89 @@ static napi_value CloseFile(napi_env env, napi_callback_info info) {
   return promise;
 }
 
+struct VolumeRead {
+  napi_async_work work = nullptr;
+  napi_deferred deferred = nullptr;
+  std::string path;
+  /** Empty when the file system reports no volume UUID. */
+  std::string id;
+  int error = 0;
+};
+
+static void ReadVolume(napi_env, void* data) {
+#ifdef __APPLE__
+  auto* request = static_cast<VolumeRead*>(data);
+  struct attrlist attributes = {};
+  attributes.bitmapcount = ATTR_BIT_MAP_COUNT;
+  attributes.volattr = ATTR_VOL_INFO | ATTR_VOL_UUID;
+  struct __attribute__((packed)) {
+    uint32_t length;
+    uuid_t uuid;
+  } reply = {};
+  if (getattrlist(request->path.c_str(), &attributes, &reply, sizeof(reply), FSOPT_NOFOLLOW) != 0) {
+    request->error = errno;
+    return;
+  }
+  if (reply.length < sizeof(reply) || uuid_is_null(reply.uuid)) return;
+  uuid_string_t text;
+  uuid_unparse_upper(reply.uuid, text);
+  request->id = text;
+#endif
+}
+
+static void CompleteVolume(napi_env env, napi_status status, void* data) {
+  auto* request = static_cast<VolumeRead*>(data);
+  if (status != napi_ok || request->error != 0) {
+    napi_value error;
+    const char* code = AccessDeniedCode(request->error);
+    napi_create_error(env, code ? String(env, code) : nullptr,
+                      String(env, "Could not read the folder's volume."), &error);
+    napi_reject_deferred(env, request->deferred, error);
+  } else {
+    napi_value result;
+    if (request->id.empty()) napi_get_null(env, &result);
+    else result = String(env, request->id.c_str());
+    napi_resolve_deferred(env, request->deferred, result);
+  }
+  napi_delete_async_work(env, request->work);
+  delete request;
+}
+
+/**
+ * The UUID of the volume holding a path, or null where the file system has none (and on Linux).
+ * FAT and exFAT derive theirs from the volume serial number, so look-alike drives that reuse a
+ * device number and inode still differ here.
+ */
+static napi_value VolumeId(napi_env env, napi_callback_info info) {
+  size_t count = 1;
+  napi_value argument;
+  auto* request = new VolumeRead();
+  if (napi_get_cb_info(env, info, &count, &argument, nullptr, nullptr) != napi_ok || count != 1 ||
+      !ReadPath(env, argument, request->path) || request->path.empty() || request->path[0] != '/') {
+    delete request;
+    napi_throw_type_error(env, nullptr, "Expected an absolute path.");
+    return nullptr;
+  }
+  napi_value promise;
+  if (napi_create_promise(env, &request->deferred, &promise) != napi_ok ||
+      napi_create_async_work(env, nullptr, String(env, "ReadVolumeId"), ReadVolume,
+                            CompleteVolume, request, &request->work) != napi_ok ||
+      napi_queue_async_work(env, request->work) != napi_ok) {
+    if (request->work) napi_delete_async_work(env, request->work);
+    delete request;
+    napi_throw_error(env, nullptr, "Could not schedule the volume read.");
+    return nullptr;
+  }
+  return promise;
+}
+
 NAPI_MODULE_INIT() {
   napi_property_descriptor properties[] = {
     {"readDirectory", nullptr, ReadDirectory, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"openApproved", nullptr, OpenApproved, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"closeFile", nullptr, CloseFile, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"volumeId", nullptr, VolumeId, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
-  napi_define_properties(env, exports, 3, properties);
+  napi_define_properties(env, exports, 4, properties);
   return exports;
 }

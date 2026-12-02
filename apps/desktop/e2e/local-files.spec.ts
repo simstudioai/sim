@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
   readFileSync,
@@ -71,6 +72,65 @@ const FIXTURE_PAGE = `<!doctype html><title>Local file fixture</title><link rel=
   })
 </script>
 <script src="/settings.js"></script>`
+
+/**
+ * Two FAT disk images with the same volume name, folder, and file layout, for one mount point.
+ * macOS gives the second the first's device number and FAT gives both the same inodes, so only
+ * the volume UUID (from each image's serial number) tells them apart. Null when this machine
+ * cannot create or mount disk images.
+ */
+function lookAlikeDrives(root: string) {
+  if (process.platform !== 'darwin') return null
+  const mountPoint = join(realpathSync(root), 'Drive')
+  mkdirSync(mountPoint)
+  const attach = (image: string) =>
+    execFileSync('hdiutil', [
+      'attach',
+      '-nobrowse',
+      '-noautoopen',
+      '-mountpoint',
+      mountPoint,
+      image,
+    ])
+  const detach = () => {
+    try {
+      execFileSync('hdiutil', ['detach', mountPoint])
+    } catch {
+      execFileSync('hdiutil', ['detach', '-force', mountPoint])
+    }
+  }
+  try {
+    const images = ['A', 'B'].map((name) => {
+      const image = join(root, `${name}.dmg`)
+      execFileSync('hdiutil', [
+        'create',
+        ...['-size', '8m', '-fs', 'MS-DOS', '-volname', 'REPORTS', '-layout', 'NONE'],
+        image,
+      ])
+      attach(image)
+      mkdirSync(join(mountPoint, 'Shared'))
+      writeFileSync(join(mountPoint, 'Shared', 'report.txt'), `drive ${name}`)
+      detach()
+      return image
+    })
+    const unplug = () => {
+      try {
+        detach()
+      } catch {}
+    }
+    return {
+      report: join(mountPoint, 'Shared', 'report.txt'),
+      unplug,
+      /** Swaps which drive is plugged in at the mount point. */
+      plug: (drive: 'A' | 'B') => {
+        unplug()
+        attach(images[drive === 'A' ? 0 : 1])
+      },
+    }
+  } catch {
+    return null
+  }
+}
 
 type LocalFileResponse = Awaited<ReturnType<NonNullable<SimDesktopApi['localFiles']>>>
 
@@ -1040,4 +1100,42 @@ test('remembered folder grants survive restart until forgotten, replaced, or sig
     await expect.poll(() => session.preferences()).toMatchObject({ fullFileAccess: false })
     expect(await answerTextRead("Don't allow")).toMatchObject({ ok: false })
   })
+})
+
+test('a remembered folder grant does not follow a look-alike drive', async ({ localFiles }) => {
+  const drives = lookAlikeDrives(localFiles.root)
+  test.skip(!drives, 'This runner cannot create and mount FAT disk images with hdiutil.')
+  if (!drives) return
+  localFiles.calls.drive = { toolName: 'read_local_file', args: { path: drives.report } }
+  const driveA = { ok: true, data: { text: 'drive A' } }
+  try {
+    drives.plug('A')
+    let session = await localFiles.open()
+    const permission = await session.requestPermission({ operation: 'read', toolCallId: 'drive' })
+    await answerShellDialog(permission.prompt, 'Allow folder')
+    expect(await permission.result).toMatchObject(driveA)
+
+    /** With drive B plugged in, the grant asks again; with A back, it reads without asking. */
+    const declineLookAlike = async () => {
+      const asked = await session.requestPermission({ operation: 'read', toolCallId: 'drive' })
+      await answerShellDialog(asked.prompt, "Don't allow")
+      expect(await asked.result).toMatchObject({ ok: false })
+      drives.plug('A')
+      expect(await session.invoke({ operation: 'read', toolCallId: 'drive' })).toMatchObject(driveA)
+    }
+
+    await test.step('swapping drives while the app runs asks again, and the original returns', async () => {
+      drives.plug('B')
+      await declineLookAlike()
+    })
+
+    await test.step('a look-alike drive plugged in before launch asks again, and the original returns', async () => {
+      await localFiles.close(session)
+      drives.plug('B')
+      session = await localFiles.open(session.desktop.userData)
+      await declineLookAlike()
+    })
+  } finally {
+    drives.unplug()
+  }
 })

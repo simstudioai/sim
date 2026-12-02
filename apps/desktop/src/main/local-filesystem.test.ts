@@ -30,6 +30,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
+/** Two look-alike drives: same name, layout, device number, and inodes, different serial. */
+const DRIVE_A = '5C7BA5AA-1DC5-32AC-B374-9F6F8C7BBF04'
+const DRIVE_B = '07D688A4-AF9B-3A27-AD3C-A6C6D46FE0E3'
+vi.mock('@/main/native-directory', () => ({ readVolumeId: vi.fn(async () => DRIVE_A) }))
+
 import type { LocalFilesystemMount, LocalFilesystemResponse } from '@sim/desktop-bridge'
 import { Menu } from 'electron'
 import { accessDeniedMessage, LocalFilesystemService } from '@/main/local-filesystem'
@@ -37,6 +42,7 @@ import type {
   LocalFilesystemGrantStore,
   PersistedLocalFilesystemGrant,
 } from '@/main/local-filesystem-grant-store'
+import { readVolumeId } from '@/main/native-directory'
 
 class MemoryGrantStore implements LocalFilesystemGrantStore {
   grants: PersistedLocalFilesystemGrant[] = []
@@ -72,6 +78,7 @@ describe('LocalFilesystemService', () => {
   let service: LocalFilesystemService
 
   beforeEach(async () => {
+    vi.mocked(readVolumeId).mockResolvedValue(DRIVE_A)
     root = await mkdtemp(join(tmpdir(), 'sim-localfs-'))
     await mkdir(join(root, 'src'))
     await writeFile(join(root, 'README.md'), 'hello world\nsecond line\n')
@@ -764,7 +771,11 @@ describe('LocalFilesystemService', () => {
     ],
     [
       'saved without a device and inode',
-      ({ dev, ino, ...legacy }: PersistedLocalFilesystemGrant) => legacy,
+      ({ dev, ino, volume, ...legacy }: PersistedLocalFilesystemGrant) => legacy,
+    ],
+    [
+      'saved before volumes were recorded',
+      ({ volume, ...legacy }: PersistedLocalFilesystemGrant) => legacy,
     ],
   ])('keeps a grant %s inactive until the user selects the folder again', async (_, change) => {
     const grantStore = new MemoryGrantStore()
@@ -803,5 +814,59 @@ describe('LocalFilesystemService', () => {
     await restarted.initialize()
     expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
     expect(grantStore.grants).toMatchObject([{ id: 'volume-root' }])
+  })
+
+  it('keeps a remembered grant inactive on a look-alike drive and restores it when the original returns', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    vi.mocked(readVolumeId).mockResolvedValue(DRIVE_B)
+
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+    await expect(
+      restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+    ).resolves.toMatchObject({ ok: false, code: 'ACCESS_DENIED' })
+    expect(grantStore.grants).toMatchObject([{ id: granted.id, volume: DRIVE_A }])
+
+    vi.mocked(readVolumeId).mockResolvedValue(DRIVE_A)
+    await expect(
+      restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+    ).resolves.toMatchObject({ ok: true })
+  })
+
+  it('deactivates an active grant when a look-alike drive replaces its volume mid-session', async () => {
+    const grantStore = new MemoryGrantStore()
+    const remembering = new LocalFilesystemService({
+      chooseDirectory: async () => root,
+      grantStore,
+    })
+    const granted = await mount(remembering)
+    vi.mocked(readVolumeId).mockResolvedValue(DRIVE_B)
+
+    await expect(
+      remembering.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+    ).resolves.toMatchObject({ ok: false, code: 'ACCESS_DENIED' })
+    expect(dataOf(await remembering.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+    expect(grantStore.grants).toMatchObject([{ id: granted.id, volume: DRIVE_A }])
+  })
+
+  it('restores grants on a volume without a UUID by device and inode, including older grants', async () => {
+    vi.mocked(readVolumeId).mockResolvedValue(null)
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const [{ volume, ...legacy }] = grantStore.grants
+    expect(volume).toBeNull()
+    grantStore.grants = [legacy]
+
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
+      mounts: [granted],
+    })
   })
 })

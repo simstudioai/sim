@@ -19,6 +19,7 @@ interface NativeDirectoryBridge {
     ino: bigint,
     directory: boolean
   ) => Promise<number>
+  volumeId: (path: string) => Promise<string | null>
 }
 
 let bridge: NativeDirectoryBridge | undefined
@@ -68,4 +69,12 @@ export function readNativeDirectory(
   limit: number
 ): Promise<NativeDirectoryListing> {
   return nativeBridge().readDirectory(descriptor, limit)
+}
+
+/**
+ * The UUID of the volume holding `path` (not following a final link), or null where the file
+ * system reports none. Always null on Linux.
+ */
+export function readVolumeId(path: string): Promise<string | null> {
+  return nativeBridge().volumeId(path)
 }
