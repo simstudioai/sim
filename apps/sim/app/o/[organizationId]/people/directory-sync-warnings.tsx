@@ -37,18 +37,18 @@ function sectionTitle(label: string, count: number) {
   )
 }
 
-/** "6 more accounts in the CSV export", or nothing when the preview holds every one. */
-interface MoreInExportProps {
+/** "6 more accounts not shown", or nothing when the preview holds every one. */
+interface MoreNotShownProps {
   shown: number
   total: number
 }
 
-function MoreInExport({ shown, total }: MoreInExportProps) {
+function MoreNotShown({ shown, total }: MoreNotShownProps) {
   const more = total - shown
   if (more <= 0) return null
   return (
     <p className='px-1 text-[var(--text-muted)] text-caption'>
-      {`${more.toLocaleString()} more ${more === 1 ? 'account' : 'accounts'} in the CSV export`}
+      {`${more.toLocaleString()} more ${more === 1 ? 'account' : 'accounts'} not shown`}
     </p>
   )
 }
@@ -179,7 +179,7 @@ export function DirectorySyncWarnings({
                         ))}
                       </ul>
                     </InfoCard>
-                    <MoreInExport shown={kept.length} total={counts.kept} />
+                    <MoreNotShown shown={kept.length} total={counts.kept} />
                   </div>
                 )}
               </ChipModalField>
@@ -202,7 +202,7 @@ export function DirectorySyncWarnings({
                         ))}
                       </ul>
                     </InfoCard>
-                    <MoreInExport shown={skipped.length} total={counts.skipped} />
+                    <MoreNotShown shown={skipped.length} total={counts.skipped} />
                   </div>
                 )}
               </ChipModalField>
