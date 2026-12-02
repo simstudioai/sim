@@ -15,3 +15,11 @@ export const ashbyUploadInputSchema = z.object({
 })
 
 export type AshbyUploadInput = z.output<typeof ashbyUploadInputSchema>
+
+export const ashbyDownloadInputSchema = z.object({
+  apiKey: z.string().min(1, 'Ashby API key is required'),
+  fileHandle: z.string().trim().min(1, 'File handle is required').max(8192),
+  fileName: z.string().trim().max(255).nullish(),
+})
+
+export type AshbyDownloadInput = z.output<typeof ashbyDownloadInputSchema>
