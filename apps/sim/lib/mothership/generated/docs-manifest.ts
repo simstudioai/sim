@@ -272,6 +272,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/onedrive.mdx',
   'integrations/onepassword.mdx',
   'integrations/oracle_fusion_financials.mdx',
+  'integrations/oracle_p6.mdx',
   'integrations/oracledb.mdx',
   'integrations/organization.mdx',
   'integrations/otter.mdx',

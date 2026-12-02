@@ -4033,6 +4033,15 @@ import {
   oracleFusionFinancialsUpdateReceivablesInvoiceTool,
 } from '@/tools/oracle_fusion_financials'
 import {
+  oracleP6CreateObjectsTool,
+  oracleP6DeleteObjectTool,
+  oracleP6ListActivitiesTool,
+  oracleP6ListProjectsTool,
+  oracleP6QueryObjectsTool,
+  oracleP6ScheduleProjectTool,
+  oracleP6UpdateObjectsTool,
+} from '@/tools/oracle_p6'
+import {
   oracleDeleteTool,
   oracleExecuteTool,
   oracleInsertTool,
@@ -9756,6 +9765,13 @@ export const tools: Record<string, ExecutableToolConfig> = {
   oracle_fusion_financials_update_expense_report: oracleFusionFinancialsUpdateExpenseReportTool,
   oracle_fusion_financials_update_receivables_invoice:
     oracleFusionFinancialsUpdateReceivablesInvoiceTool,
+  oracle_p6_create_objects: oracleP6CreateObjectsTool,
+  oracle_p6_delete_object: oracleP6DeleteObjectTool,
+  oracle_p6_list_activities: oracleP6ListActivitiesTool,
+  oracle_p6_list_projects: oracleP6ListProjectsTool,
+  oracle_p6_query_objects: oracleP6QueryObjectsTool,
+  oracle_p6_schedule_project: oracleP6ScheduleProjectTool,
+  oracle_p6_update_objects: oracleP6UpdateObjectsTool,
   oracledb_query: oracleQueryTool,
   oracledb_insert: oracleInsertTool,
   oracledb_update: oracleUpdateTool,

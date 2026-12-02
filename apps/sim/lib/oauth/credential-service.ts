@@ -912,6 +912,7 @@ function resolveClientCredentialAccountToken(
           instanceUrl: mint.instanceUrl,
           apiDomain: mint.apiDomain,
           ...(mint.domain ? { domain: mint.domain } : {}),
+          ...(mint.providerWorkspaceId ? { providerWorkspaceId: mint.providerWorkspaceId } : {}),
           ...(mint.applicationKey ? { applicationKey: mint.applicationKey } : {}),
           ...(mint.authStyle ? { authStyle: mint.authStyle } : {}),
         },

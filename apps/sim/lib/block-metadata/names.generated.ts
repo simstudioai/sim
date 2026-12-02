@@ -203,6 +203,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   onedrive: 'OneDrive',
   onepassword: '1Password',
   oracle_fusion_financials: 'Oracle Fusion Financials',
+  oracle_p6: 'Oracle Primavera P6',
   oracledb: 'Oracle Database',
   organization: 'Organization Search',
   otter_v2: 'Otter.ai',
