@@ -1,5 +1,5 @@
 import { lstat, realpath, stat } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, join, relative, resolve, sep } from 'node:path'
 import type {
   DesktopLocalFileEntry,
   DesktopLocalFileManifest,
@@ -13,6 +13,7 @@ import { compareStrings } from '@sim/utils/string'
 import { PDFDocument } from 'pdf-lib'
 import {
   isAccessDeniedError,
+  isWithinRoot,
   type LocalFileAccess,
   osAccessDeniedMessage,
   utf16Encoding,
@@ -53,13 +54,8 @@ function boundedInteger(value: unknown, fallback: number, max: number): number {
   return value
 }
 
-function isInsideImport(root: string, candidate: string): boolean {
-  const rel = relative(root, candidate)
-  return !isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`)
-}
-
 function assertImportPath(root: string, candidate: string): void {
-  if (!isInsideImport(root, candidate)) throw new Error('The file is outside this import source.')
+  if (!isWithinRoot(root, candidate)) throw new Error('The file is outside this import source.')
 }
 
 function isSkippedImportName(name: string): boolean {
@@ -293,10 +289,7 @@ async function manifest(
         'The directory exceeds 1,000 entries. Import smaller subdirectories separately.'
       )
     if (current !== path) {
-      if (
-        isSkippedImportName(basename(current)) ||
-        !isInsideImport(root, await realpath(current))
-      ) {
+      if (isSkippedImportName(basename(current)) || !isWithinRoot(root, await realpath(current))) {
         skipped++
         return
       }

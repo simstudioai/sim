@@ -206,7 +206,7 @@ export interface LocalFilesystemToolAuthorization {
  * `relative()` has no such edge case: it returns `''` for the root itself and a
  * leading `..` segment for anything outside, on both separators.
  */
-function isWithinRoot(rootPath: string, candidatePath: string): boolean {
+export function isWithinRoot(rootPath: string, candidatePath: string): boolean {
   const rel = relative(rootPath, candidatePath)
   if (rel === '') return true
   // A leading `..` SEGMENT, not the two characters: `..config` is an ordinary
