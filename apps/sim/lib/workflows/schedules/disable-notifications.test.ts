@@ -103,6 +103,20 @@ describe('notifyScheduleAutoDisabled', () => {
     )
   })
 
+  it('raises the event but sends no email when the caller has used up its email budget', async () => {
+    queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
+    getUsersWithPermissionsMock.mockResolvedValue([admin('admin@example.com')])
+
+    await notifyScheduleAutoDisabled({
+      scheduleId: 's-1',
+      reason: 'consecutive_failures',
+      email: false,
+    })
+
+    expect(mockEmitScheduleDisabledEvent).toHaveBeenCalledTimes(1)
+    expect(sendEmailSpy).not.toHaveBeenCalled()
+  })
+
   it('raises no workspace event for a scheduled job, which has no workflow to watch', async () => {
     queueTableRows(schemaMock.workflowSchedule, [
       {

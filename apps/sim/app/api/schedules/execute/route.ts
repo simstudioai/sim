@@ -83,7 +83,7 @@ const WORKFLOW_CHUNK_SIZE = 100
  * each fanning out to every workspace admin. Cap the mail so one tick can't turn
  * into hundreds of inline sends; the remainder is logged.
  */
-const STALE_SCHEDULE_RECOVERY_NOTIFY_LIMIT = 25
+const STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT = 25
 const MAX_TICK_DURATION_MS = 3 * 60 * 1000
 /** Lease for a schedule carrier that records neither its max duration nor its execution timeout. */
 const FALLBACK_SCHEDULE_EXECUTION_LEASE_MS = getExecutionReservationTtlMs()
@@ -957,20 +957,20 @@ async function recoverStaleDatabaseScheduleJobs(now: Date): Promise<void> {
   })
 
   const disabledScheduleList = Array.from(disabledSchedules)
-  const notifiable = disabledScheduleList.slice(0, STALE_SCHEDULE_RECOVERY_NOTIFY_LIMIT)
-  if (disabledScheduleList.length > notifiable.length) {
-    logger.warn('Capped schedule auto-disable notifications for stale recovery batch', {
+  if (disabledScheduleList.length > STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT) {
+    logger.warn('Capped schedule auto-disable emails for stale recovery batch', {
       disabled: disabledScheduleList.length,
-      notified: notifiable.length,
+      emailed: STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT,
     })
   }
 
-  for (const [scheduleId, snapshot] of notifiable) {
+  for (const [index, [scheduleId, snapshot]] of disabledScheduleList.entries()) {
     await notifyScheduleAutoDisabled({
       scheduleId,
       reason: 'consecutive_failures',
       requestId: 'stale-schedule-recovery',
       snapshot,
+      email: index < STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT,
     })
   }
 }

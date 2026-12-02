@@ -37,6 +37,9 @@ export interface ScheduleDisableSnapshot {
  * email then report the disable itself. Without one (the job paths, whose
  * disable writes return no counts) both fall back to reading the row now.
  *
+ * `email: false` raises the event without emailing, for a caller that caps how
+ * many emails one batch may send but must still raise every schedule's event.
+ *
  * Best-effort by contract: this never throws, because a mail failure must not
  * fault the schedule tick that called it.
  */
@@ -45,8 +48,9 @@ export async function notifyScheduleAutoDisabled(params: {
   reason: ScheduleDisableReason
   requestId?: string
   snapshot?: ScheduleDisableSnapshot
+  email?: boolean
 }): Promise<void> {
-  const { scheduleId, reason, requestId, snapshot } = params
+  const { scheduleId, reason, requestId, snapshot, email = true } = params
 
   try {
     const rows = await db
@@ -92,8 +96,11 @@ export async function notifyScheduleAutoDisabled(params: {
             disabledAt,
           })
         : undefined,
-      resolveOwnerAndAdminRecipients(ownerUserId, workspaceId, MAX_SCHEDULE_DISABLE_RECIPIENTS),
+      email
+        ? resolveOwnerAndAdminRecipients(ownerUserId, workspaceId, MAX_SCHEDULE_DISABLE_RECIPIENTS)
+        : undefined,
     ])
+    if (!recipients) return
     if (recipients.length === 0) {
       logger.warn('Schedule auto-disabled but no recipients could be resolved', {
         scheduleId,
