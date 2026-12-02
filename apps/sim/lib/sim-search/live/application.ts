@@ -176,8 +176,8 @@ interface LiveSearchOptions {
   surface?: SearchKnowledgeInput['surface']
   /**
    * Server-only: the person's use this search is part of, set by the adapter that knows it (the
-   * Search page, a Search MCP call, a chat or Slack turn). It counts the integrations the search
-   * reached toward adoption; unset, as for workflows and scheduled tasks, the search counts nothing.
+   * Search page, a Search MCP call, a chat or Slack turn); see `recordSearchActivity` for what it
+   * counts. Unset, as for workflows and scheduled tasks, the search counts nothing.
    */
   activitySurface?: MemberActivitySurface | undefined
   query: string

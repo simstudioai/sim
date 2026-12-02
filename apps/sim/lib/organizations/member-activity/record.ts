@@ -46,7 +46,6 @@ export type SearchIntegrationOutcome =
   | 'unavailable'
   | 'timeout'
 
-/** A search that reached an integration, with how it served it, or a result from it opened. */
 export type SearchIntegrationEvent =
   | { kind: 'search'; outcome: SearchIntegrationOutcome }
   | { kind: 'open' }
@@ -99,8 +98,8 @@ function pendingKeys(): number {
 }
 
 /**
- * Writes at once while shutting down, so a request still draining is not left to a timer that will
- * not fire, or once enough keys are held; otherwise the background interval writes them.
+ * Writes at once when enough keys are held, or while shutting down, so a request still draining is
+ * not left to a timer that will not fire; otherwise the background interval writes them.
  */
 function scheduleFlush(): void {
   if (draining || pendingKeys() >= FLUSH_THRESHOLD) void flushMemberActivity()
@@ -163,9 +162,8 @@ export function recordMemberActivity(input: {
 /**
  * Counts one Search event between a person and an integration, on the current UTC day, for the
  * organization that owns the scope, buffered and written with member activity and under the same
- * membership rule. Callers record only for a surface whose use `recordMemberActivity` counts, so
- * a person's integration counts never show use their activity does not. Content-free and never
- * throws.
+ * membership rule. Callers record only for a surface `recordMemberActivity` also counts.
+ * Content-free and never throws.
  */
 export function recordSearchIntegrationActivity(input: {
   userId: string

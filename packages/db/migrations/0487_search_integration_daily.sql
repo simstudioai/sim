@@ -1,4 +1,4 @@
--- Creates the per-member, per-integration daily Search counts that organization adoption reads.
+-- Creates the per-member, per-integration daily Search counts for organization adoption.
 -- A new table: nothing reads or writes it before this deploy, so creating it is backward
 -- compatible, and old containers draining during cutover simply do not write to it.
 CREATE TABLE "organization_search_integration_daily" (

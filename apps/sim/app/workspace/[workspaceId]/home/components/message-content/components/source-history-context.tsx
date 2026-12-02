@@ -45,7 +45,7 @@ export function SourceHistoryProvider({
   children,
 }: SourceHistoryProviderProps) {
   const { mutate } = useRecordSearchHistory(organizationId, userId)
-  const { mutate: countOpen } = useRecordSearchOpen(organizationId)
+  const { mutate: countOpen } = useRecordSearchOpen()
   const recordSource = useCallback(
     (source: ViewedSearchSource) => {
       if (
@@ -69,7 +69,7 @@ export function SourceHistoryProvider({
   const recordOpen = useCallback(
     (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => {
       if (organizationId && userId && surface && isLiveSearchProviderId(connectorType))
-        countOpen({ connectorType, surface })
+        countOpen({ organizationId, connectorType, surface })
     },
     [organizationId, userId, countOpen]
   )

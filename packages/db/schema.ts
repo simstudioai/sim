@@ -6775,8 +6775,8 @@ export const organizationMemberActivityDaily = pgTable(
 /**
  * How a member's Search use reached each integration on one UTC day: the searches that queried
  * it, by that integration's outcome, and the results they opened from it. Counted as the action
- * happens, and only for a use that `organization_member_activity_daily` counts for the same
- * surface. Content-free: no query, link, title or document. `connector_type` is the live Search
+ * happens, and only for a surface that `organization_member_activity_daily` also counts.
+ * Content-free: no query, link, title or document. `connector_type` is the live Search
  * provider ID, the same ID `organization_search_integration.connector_type` and Search's service
  * sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization
  * and are swept with the rest of adoption history.

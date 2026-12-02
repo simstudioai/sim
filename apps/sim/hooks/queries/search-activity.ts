@@ -5,10 +5,17 @@ import {
   recordSearchOpenContract,
 } from '@/lib/api/contracts/knowledge/search-activity'
 
-/** Counts an opened Search result toward its integration; nothing reads it back on this page. */
-export function useRecordSearchOpen(organizationId: string | undefined) {
+interface RecordSearchOpenVariables extends RecordSearchOpenBody {
+  organizationId: string
+}
+
+/**
+ * Counts an opened Search result toward its integration. No client query reads these counts, so
+ * there is nothing to invalidate.
+ */
+export function useRecordSearchOpen() {
   return useMutation({
-    mutationFn: (body: RecordSearchOpenBody) =>
-      requestJson(recordSearchOpenContract, { params: { id: organizationId! }, body }),
+    mutationFn: ({ organizationId, ...body }: RecordSearchOpenVariables) =>
+      requestJson(recordSearchOpenContract, { params: { id: organizationId }, body }),
   })
 }

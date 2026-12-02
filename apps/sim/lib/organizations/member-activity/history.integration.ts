@@ -16,9 +16,11 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { recordSearchOpen } from '@/lib/knowledge/application/search-activity'
 import { recordOrganizationSearchMcpActivity } from '@/lib/knowledge/mcp/activity'
 import {
@@ -362,11 +364,11 @@ describe('organization member activity history', () => {
   it('counts a result a member opens toward its integration, and refuses anyone outside', async () => {
     const open = (userId: string) =>
       recordSearchOpen.execute({
-        principal: { kind: 'session', userId, sessionId: 'opens-test' },
+        principal: createSessionPrincipal({ userId }),
         input: { organizationId, connectorType: 'confluence', surface: 'assistant' },
       })
     await expect(open(memberUserId)).resolves.toEqual({ success: true })
-    await expect(open(outsiderUserId)).rejects.toThrow()
+    await expect(open(outsiderUserId)).rejects.toBeInstanceOf(OrganizationMembershipNotFoundError)
     expect(await integrationCounts()).toEqual({ 'assistant:confluence': { opens: 1 } })
   })
 

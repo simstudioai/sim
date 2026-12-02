@@ -1,7 +1,7 @@
 import type { SearchIntegrationOutcome } from '@/lib/organizations/member-activity/record'
 import type { LiveSearchProviderId } from '@/lib/sim-search/live/provider-catalog'
 
-/** Failures, most severe first: a search that met several kinds reports the first it met. */
+/** Failures, most severe first. */
 const FAILURE_SEVERITY: readonly SearchIntegrationOutcome[] = [
   'unavailable',
   'timeout',

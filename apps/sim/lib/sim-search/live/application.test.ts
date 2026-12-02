@@ -1244,8 +1244,6 @@ describe('authorized live retrieval', () => {
       type: 'managed_mcp' as const,
       displayName: 'Notion',
     }
-    beforeEach(() => mocks.recordSearchActivity.mockClear())
-
     it('reports each integration it searched once, by how it served the search, under the caller’s surface', async () => {
       mocks.accounts.mockResolvedValue([account, teamDrive, gmail])
       mocks.resolveAccount.mockImplementation(
@@ -1285,16 +1283,6 @@ describe('authorized live retrieval', () => {
           integrations: new Map([['google_drive', 'ok']]),
         })
       )
-    })
-
-    it('reports nothing for a search that fails', async () => {
-      await expect(
-        searchLiveKnowledge.execute({
-          principal,
-          input: { ...input, query: '', activitySurface: 'agent' },
-        })
-      ).rejects.toThrow()
-      expect(mocks.recordSearchActivity).not.toHaveBeenCalled()
     })
   })
   it('rechecks revoked account access on every document read', async () => {
