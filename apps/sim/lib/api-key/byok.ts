@@ -332,6 +332,12 @@ export async function getApiKeyWithBYOK(
     throw new Error(`API key is required for Fireworks ${model}`)
   }
 
+  /**
+   * Together AI and Baseten are BYOK-only on hosted Sim: none of their models is
+   * hosted-billable, so `shouldBillModelUsage` is false for every one of them and
+   * serving `TOGETHER_API_KEY` / `BASETEN_API_KEY` there would be unmetered
+   * inference on Sim's account. Self-hosted, the env key is the operator's own.
+   */
   if (provider === 'together') {
     if (workspaceId) {
       const byokResult = await getBYOKKey(workspaceId, 'together', { signal })
@@ -347,7 +353,7 @@ export async function getApiKeyWithBYOK(
     if (userProvidedKey) {
       return { apiKey: userProvidedKey, isBYOK: false }
     }
-    if (env.TOGETHER_API_KEY) {
+    if (!isHosted && env.TOGETHER_API_KEY) {
       return { apiKey: env.TOGETHER_API_KEY, isBYOK: false }
     }
     throw new Error(`API key is required for Together AI ${model}`)
@@ -364,7 +370,7 @@ export async function getApiKeyWithBYOK(
     if (userProvidedKey) {
       return { apiKey: userProvidedKey, isBYOK: false }
     }
-    if (env.BASETEN_API_KEY) {
+    if (!isHosted && env.BASETEN_API_KEY) {
       return { apiKey: env.BASETEN_API_KEY, isBYOK: false }
     }
     throw new Error(`API key is required for Baseten ${model}`)
