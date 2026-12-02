@@ -39,6 +39,7 @@ const { openInBrowserProfile } = await import('@/main/browser-import/browser-lau
 const { listAllBrowserProfiles } = await import('@/main/browser-import/chromium-profiles')
 const { readBrowserCookies } = await import('@/main/browser-import/chromium-cookies')
 const { readSafeStoragePassword } = await import('@/main/browser-import/chromium-crypto')
+const { importAgentCookies } = await import('@/main/browser-agent/session')
 const {
   bringSignInBack,
   cancelSignIn,
@@ -205,6 +206,16 @@ describe('bringSignInBack', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('does not look again when the cookies were found but could not be stored', async () => {
+    await continueSignIn('chat-a', request())
+    vi.mocked(importAgentCookies).mockResolvedValueOnce({ imported: 0, failed: 2 })
+
+    await expect(bringSignInBack('chat-a')).resolves.toMatchObject({
+      result: { cookiesImported: 0, cookiesSkipped: 2 },
+    })
+    expect(readBrowserCookies).toHaveBeenCalledOnce()
   })
 
   it('does not look again once the handoff is cancelled during the wait', async () => {

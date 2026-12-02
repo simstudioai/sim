@@ -91,6 +91,8 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
       const result = await importBack()
       if (result.error) {
         toast.error(IMPORT_ERROR_MESSAGES[result.error])
+      } else if (result.cookiesImported === 0 && result.cookiesSkipped > 0) {
+        toast.error(`Could not import a usable ${site} sign-in from ${browserLabel}.`)
       } else if (result.cookiesImported === 0) {
         toast.warning(
           `${browserLabel} hasn’t saved your ${site} sign-in yet. Wait a few seconds and try again. If the site offers “Stay signed in”, choose it.`

@@ -154,6 +154,54 @@ describe('CredentialVault', () => {
     expect(await storedPassword()).toBe('newer')
   })
 
+  it('never lets a password with no change date overwrite one', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    const login = { origin: 'https://example.com', username: 'ada' }
+    await vault.importCredentials(
+      [{ ...login, password: 'dated', modifiedAt: '2026-06-01T00:00:00.000Z' }],
+      'replace'
+    )
+
+    await expect(
+      vault.importCredentials([{ ...login, password: 'undated' }], 'replace')
+    ).resolves.toEqual({ added: 0, updated: 0, skipped: 1 })
+  })
+
+  it('does not mistake when a saved password was imported for when it changed', async () => {
+    const importedInJune = new CredentialVault(
+      vaultPath,
+      encryption(),
+      () => new Date('2026-06-01T00:00:00.000Z')
+    )
+    const login = { origin: 'https://example.com', username: 'ada' }
+    await importedInJune.importCredentials([{ ...login, password: 'legacy' }], 'replace')
+
+    await expect(
+      new CredentialVault(vaultPath, encryption()).importCredentials(
+        [{ ...login, password: 'changed-in-may', modifiedAt: '2026-05-01T00:00:00.000Z' }],
+        'replace'
+      )
+    ).resolves.toEqual({ added: 0, updated: 1, skipped: 0 })
+  })
+
+  it('remembers a later change date for a password it already holds', async () => {
+    const vault = new CredentialVault(vaultPath, encryption())
+    const login = { origin: 'https://example.com', username: 'ada' }
+    const importAt = (password: string, modifiedAt: string) =>
+      vault.importCredentials([{ ...login, password, modifiedAt }], 'replace')
+    await importAt('a', '2026-01-01T00:00:00.000Z')
+    await importAt('a', '2026-06-01T00:00:00.000Z')
+
+    await expect(importAt('b', '2026-03-01T00:00:00.000Z')).resolves.toEqual({
+      added: 0,
+      updated: 0,
+      skipped: 1,
+    })
+    const reopened = new CredentialVault(vaultPath, encryption())
+    const [saved] = await reopened.list()
+    expect((await reopened.readForFill(saved.id, saved.origin))?.password).toBe('a')
+  })
+
   it('serializes overlapping imports so every write sees the previous result', async () => {
     const vault = new CredentialVault(vaultPath, encryption())
     const candidates = Array.from({ length: 12 }, (_, index) => ({

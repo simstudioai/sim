@@ -163,7 +163,7 @@ export function toDisplayProfiles(profiles: BrowserProfile[]): BrowserImportProf
  * with a category instead of falling back to a weaker path. The result carries
  * counts only — no cookie material, domain, or path reaches the caller.
  *
- * When a read finds nothing and `lookAgain` resolves true, the profile is read
+ * When a read finds no cookies and `lookAgain` resolves true, the profile is read
  * once more with the same key, so a second look never re-prompts the Keychain.
  */
 export async function importChromeCookies(
@@ -179,8 +179,9 @@ export async function importChromeCookies(
     let outcome: CookieOutcome
     try {
       outcome = await runCookieImport(open, deps, scope)
-      const foundNothing = outcome.result.cookiesImported === 0 && !outcome.result.error
-      if (foundNothing && lookAgain && (await lookAgain())) {
+      const { cookiesImported, cookiesSkipped, error } = outcome.result
+      const readNothing = cookiesImported === 0 && cookiesSkipped === 0 && !error
+      if (readNothing && lookAgain && (await lookAgain())) {
         outcome = await runCookieImport(open, deps, scope)
       }
     } finally {
