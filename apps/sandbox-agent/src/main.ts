@@ -32,6 +32,11 @@ async function serve(): Promise<void> {
     processes,
     lifetime,
   })
+  if (process.pid === 1) {
+    // With `shareProcessNamespace: true` the pod's pause container is PID 1 and reaps orphans;
+    // the agent cannot, so as PID 1 every exited grandchild stays a zombie.
+    logger.warn('Sandbox agent is PID 1; orphaned processes will not be reaped')
+  }
   logger.info('Sandbox agent listening', {
     host: config.host,
     port: server.port,

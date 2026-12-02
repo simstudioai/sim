@@ -14,7 +14,18 @@ import { isAlive, readEvents, startTestAgent, stdoutOf, type TestAgent } from '@
 let agent: TestAgent
 
 beforeAll(async () => {
-  agent = await startTestAgent({ env: { UNRELATED_AGENT_SECRET: 'must-not-leak' } })
+  agent = await startTestAgent({
+    env: {
+      IMAGE_DEFINED: 'from-image',
+      APP_PORT: '8080',
+      KUBERNETES_SERVICE_HOST: '10.0.0.1',
+      KUBERNETES_PORT: 'tcp://10.0.0.1:443',
+      KUBERNETES_PORT_443_TCP_PORT: '443',
+      REDIS_SERVICE_PORT: '6379',
+      REDIS_PORT: 'tcp://10.0.0.9:6379',
+      REDIS_PORT_6379_TCP_ADDR: '10.0.0.9',
+    },
+  })
 })
 
 afterAll(async () => {
@@ -33,18 +44,28 @@ describe('process launch', () => {
     expect(events.at(-1)).toMatchObject({ type: 'exit', exitCode: 3 })
   })
 
-  it('gives children only the fixed base environment plus the request envs', async () => {
+  it('passes image variables to children but never agent-owned or orchestrator ones', async () => {
     const events = await readEvents(
-      await agent.startProcess({ argv: ['env'], envs: { MINE: '1' } })
+      await agent.startProcess({ argv: ['env'], envs: { MINE: '1', HOME: '/override' } })
     )
-    const names = stdoutOf(events)
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => line.slice(0, line.indexOf('=')))
-    expect(names).toContain('MINE')
-    expect(names).toContain('HOME')
-    expect(names.filter((name) => name.startsWith('SIM_SANDBOX_'))).toEqual([])
-    expect(names).not.toContain('UNRELATED_AGENT_SECRET')
+    const environment = Object.fromEntries(
+      stdoutOf(events)
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])
+    )
+    expect(environment).toMatchObject({
+      MINE: '1',
+      HOME: '/override',
+      IMAGE_DEFINED: 'from-image',
+      APP_PORT: '8080',
+    })
+    expect(
+      Object.keys(environment).filter(
+        (name) => name.startsWith('SIM_SANDBOX_') || name.startsWith('KUBERNETES_')
+      )
+    ).toEqual([])
+    expect(Object.keys(environment).filter((name) => name.startsWith('REDIS_'))).toEqual([])
   })
 
   it('rejects a relative working directory', async () => {

@@ -19,8 +19,35 @@ export interface AgentConfig {
 
 const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
-/** Variables a child inherits from the agent; everything else in the agent's env stays behind. */
-const INHERITED_VARIABLES = ['PATH', 'LANG', 'TZ'] as const
+/**
+ * Variables Kubernetes injects describing cluster services: `KUBERNETES_*` always, plus Docker
+ * link-style service variables (`<NAME>_SERVICE_HOST`, `<NAME>_SERVICE_PORT[_<PORT>]`,
+ * `<NAME>_PORT[_<N>_<PROTO>[_PROTO|_PORT|_ADDR]]`) unless `enableServiceLinks` is off. They name
+ * orchestrator internals, not anything the image defined, so children never see them.
+ */
+const ORCHESTRATOR_VARIABLE =
+  /^(KUBERNETES_\w*|[A-Z0-9_]+_SERVICE_(HOST|PORT(_\w+)?)|[A-Z0-9_]+_PORT(_\d+_(TCP|UDP|SCTP)(_(PROTO|PORT|ADDR))?)?)$/
+
+/**
+ * The environment a child starts from: the agent's own startup environment (so variables an
+ * image declares with `ENV` reach commands, as on E2B) minus every agent-owned `SIM_SANDBOX_*`
+ * variable and every orchestrator-injected one. A bare `<NAME>_PORT` is dropped only when it
+ * holds a link URL (`tcp://…`), so an image's own `FOO_PORT=8080` survives.
+ */
+function childBaseEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
+  const base: Record<string, string> = {}
+  for (const [name, value] of Object.entries(env)) {
+    if (value === undefined || name.startsWith(SANDBOX_AGENT_ENV_PREFIX)) continue
+    if (ORCHESTRATOR_VARIABLE.test(name)) {
+      const isBarePort =
+        !name.startsWith('KUBERNETES_') && /_PORT$/.test(name) && !/_SERVICE_PORT$/.test(name)
+      if (!isBarePort || /^(tcp|udp|sctp):\/\//.test(value)) continue
+    }
+    base[name] = value
+  }
+  base.PATH ||= DEFAULT_PATH
+  return base
+}
 
 /**
  * Reads the agent's configuration and then deletes every `SIM_SANDBOX_*` variable from its own
@@ -46,11 +73,7 @@ export function readAgentConfig(env: NodeJS.ProcessEnv): AgentConfig {
     throw new Error(`${SANDBOX_AGENT_PORT_ENV} must be a TCP port`)
   }
 
-  const baseEnvironment: Record<string, string> = { PATH: DEFAULT_PATH }
-  for (const name of INHERITED_VARIABLES) {
-    const value = env[name]
-    if (value) baseEnvironment[name] = value
-  }
+  const baseEnvironment = childBaseEnvironment(env)
 
   const config: AgentConfig = {
     tokenSha256: Buffer.from(tokenHex, 'hex'),
