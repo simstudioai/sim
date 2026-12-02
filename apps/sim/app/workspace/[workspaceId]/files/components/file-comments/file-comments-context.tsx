@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { FILE_DOC_EVENTS, type FileDocCommentsChanged } from '@sim/realtime-protocol/file-doc'
@@ -131,6 +132,9 @@ export function FileCommentsProvider({
     isLoading,
     isError,
     isSuccess,
+    isFetching,
+    dataUpdatedAt,
+    refetch,
   } = useFileComments(workspaceId, fileId, {
     isWatching: isPanelToggledOpen || activeThreadId !== null,
   })
@@ -149,12 +153,26 @@ export function FileCommentsProvider({
     }
   }, [socket, queryClient, workspaceId, fileId])
 
-  /** A link to a thread that no longer exists is dropped, so it stops holding the list open. */
+  /** When the selected thread id was first seen, to tell a list read before it from one after. */
+  const linkSeenRef = useRef<{ threadId: string; at: number } | null>(null)
+
+  /**
+   * A link to a thread that no longer exists is dropped, so it stops holding the list open. A list
+   * read before the link arrived may simply predate the thread, so it is read again first.
+   */
   useEffect(() => {
-    if (!isSuccess || activeThreadId === null) return
+    if (activeThreadId === null) return
+    if (linkSeenRef.current?.threadId !== activeThreadId) {
+      linkSeenRef.current = { threadId: activeThreadId, at: Date.now() }
+    }
+    if (!isSuccess || isFetching) return
     if (threads.some((thread) => thread.id === activeThreadId)) return
+    if (dataUpdatedAt < linkSeenRef.current.at) {
+      void refetch()
+      return
+    }
     void setUrlState({ comment: null }, { history: 'replace' })
-  }, [isSuccess, activeThreadId, threads, setUrlState])
+  }, [isSuccess, isFetching, dataUpdatedAt, activeThreadId, threads, refetch, setUrlState])
 
   /**
    * A selected thread or a draft keeps the panel open; a link to a thread that is gone does not,
