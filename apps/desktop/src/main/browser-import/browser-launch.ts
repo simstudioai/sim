@@ -1,9 +1,31 @@
 import { execFile } from 'node:child_process'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { app } from 'electron'
 
 const execFileAsync = promisify(execFile)
 
 const OPEN_TIMEOUT_MS = 15_000
+const PLIST_READ_TIMEOUT_MS = 5_000
+
+/**
+ * The bundle identifier of the app macOS opens web links with, or null when
+ * it cannot be told. Read on every call: the user can change it at any time.
+ */
+export async function defaultBrowserBundleId(): Promise<string | null> {
+  try {
+    const { path } = await app.getApplicationInfoForProtocol('https://')
+    if (!path) return null
+    const { stdout } = await execFileAsync(
+      '/usr/bin/plutil',
+      ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', join(path, 'Contents', 'Info.plist')],
+      { timeout: PLIST_READ_TIMEOUT_MS }
+    )
+    return stdout.trim() || null
+  } catch {
+    return null
+  }
+}
 
 /**
  * Opens `url` in one profile of an installed Chromium-family browser.
