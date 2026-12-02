@@ -612,7 +612,7 @@ const DAYTONA_ROUNDED_BUDGETS: Readonly<
   Record<number, { ttlMinutes: number; commandSeconds: number }>
 > = {
   46000: { ttlMinutes: 1, commandSeconds: 46 },
-  1000: { ttlMinutes: 1, commandSeconds: 1 },
+  10000: { ttlMinutes: 1, commandSeconds: 10 },
 }
 
 function daytonaRoundedBudget(budgetMs: number): { ttlMinutes: number; commandSeconds: number } {
@@ -1296,7 +1296,7 @@ describe('provider-effective sandbox lifetimes', () => {
     const fixture = CONFORMANCE_PROVIDERS[provider]
     const onProviderRequestStarted = vi.fn()
 
-    await resolveProvider().create('code', { lifetimeMs: 1000, onProviderRequestStarted })
+    await resolveProvider().create('code', { lifetimeMs: 60_000, onProviderRequestStarted })
 
     expect(onProviderRequestStarted).toHaveBeenCalledOnce()
     expect(onProviderRequestStarted).toHaveBeenCalledWith(expect.any(Number))
@@ -1406,6 +1406,15 @@ afterAll(async () => {
   })
 })
 
+/**
+ * Budget for a scenario whose subject is not the budget. On the Kubernetes leg it is wall-clock
+ * time for a real pod's agent to boot and run the program: 57-270 ms per scenario on an idle
+ * laptop, while the CI unit job shares 8 vCPUs among about 7 workers. 1 s left a few times that
+ * headroom, enough to fail under load; 5 s leaves about 18 times the slowest. The budget-expiry
+ * scenarios keep their own 1 s, which they are meant to exhaust.
+ */
+const SCENARIO_BUDGET_MS = 5_000
+
 /** Headroom for the note `tailStreamedSandboxOutput` prepends when it truncates. */
 const TRUNCATION_NOTE_ALLOWANCE_BYTES = 256
 
@@ -1432,7 +1441,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeInSandbox({
       code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(res.result).toEqual({ ok: true })
@@ -1452,7 +1461,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       const res = await executeInSandbox({
         code: pythonProgram({ stdout }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         meterUsage: true,
       })
 
@@ -1479,7 +1488,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       const res = await executeShellInSandbox({
         code: 'printf ok',
         envs: {},
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         meterUsage: true,
       })
 
@@ -1503,7 +1512,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeInSandbox({
       code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(res.result).toEqual({ real: true })
@@ -1516,7 +1525,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeInSandbox({
       code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       meterUsage: true,
     })
 
@@ -1533,7 +1542,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeInSandbox({
       code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect((res.result as { blob: string }).blob).toHaveLength(200_000)
@@ -1546,7 +1555,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const error = await executeInSandbox({
       code: pythonProgram({ stdout: oversized }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       meterUsage: true,
     }).catch((error: unknown) => error)
 
@@ -1570,7 +1579,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     let streamedBytes = 0
     const result = await withPiSandbox({}, (runner) =>
       runner.run(shellProgram({ stdout: streamed }), {
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         onStdout: (chunk) => {
           streamedBytes += chunk.length
         },
@@ -1598,7 +1607,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
     const result = await withPiSandbox({}, (runner) =>
       runner.run(shellProgram({ stdout: { repeat: 'y', times: midBand.length } }), {
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         onStdout: () => {},
       })
     )
@@ -1616,7 +1625,10 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     /** A stdout callback must not exempt unconsumed stderr from the process-output budget. */
     await expect(
       withPiSandbox({}, (runner) =>
-        runner.run(shellProgram({ stderr: oversized }), { timeoutMs: 1000, onStdout: () => {} })
+        runner.run(shellProgram({ stderr: oversized }), {
+          timeoutMs: SCENARIO_BUDGET_MS,
+          onStdout: () => {},
+        })
       )
     ).rejects.toMatchObject({ code: 'sandbox_output_limit_exceeded', outputKind: 'process' })
   })
@@ -1627,7 +1639,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeInSandbox({
       code: 'raise ValueError("boom")',
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       meterUsage: true,
     })
 
@@ -1690,7 +1702,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       await executeInSandbox({
         code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         sandboxFiles: [{ type: 'url', path: `${MOUNT_DIR}/data/in.csv`, url: server.url }],
       })
     } finally {
@@ -1713,7 +1725,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         executeInSandbox({
           code: pythonProgram({}),
           language: CodeLanguage.Python,
-          timeoutMs: 1000,
+          timeoutMs: SCENARIO_BUDGET_MS,
           sandboxFiles: [{ type: 'url', path: `${MOUNT_DIR}/data/in.csv`, url: server.url }],
         })
       ).rejects.toThrow(/Failed to fetch mounted file/)
@@ -1739,7 +1751,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         stdout: `${SIM_RESULT_PREFIX}null`,
       }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxDir: OUTPUTS_DIR,
       meterUsage: true,
     }).catch((error: unknown) => error)
@@ -1761,7 +1773,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     await executeInSandbox({
       code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxDir: OUTPUTS_DIR,
     })
 
@@ -1793,7 +1805,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const result = await executeInSandbox({
       code: pythonProgram({ files: { [`${OUTPUTS_DIR}/real.txt`]: 'real' }, stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxDir: OUTPUTS_DIR,
     })
 
@@ -1810,7 +1822,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const result = await executeInSandbox({
       code: pythonProgram({ files: { [`${OUTPUTS_DIR}/report.csv`]: 'a,b\n1' }, stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxDir: OUTPUTS_DIR,
     })
 
@@ -1834,7 +1846,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const result = await executeInSandbox({
       code: pythonProgram({ directories: [`${OUTPUTS_DIR}/nested`], stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxDir: OUTPUTS_DIR,
     })
 
@@ -1862,7 +1874,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
           stdout,
         }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxDir: OUTPUTS_DIR,
       })
     ).rejects.toThrow(/nested deeper than 12 levels/)
@@ -1881,7 +1893,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
           stdout,
         }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxDir: OUTPUTS_DIR,
       })
     ).rejects.toThrow(/over the 20-file export limit/)
@@ -1907,7 +1919,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
           stdout,
         }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxPaths: declared,
         outputSandboxDir: OUTPUTS_DIR,
       })
@@ -1936,7 +1948,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         stdout,
       }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxPath: `${OUTPUTS_DIR}/file-0.txt`,
       outputSandboxDir: OUTPUTS_DIR,
     })
@@ -1954,7 +1966,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const result = await executeInSandbox({
       code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(result.collectedFiles).toBeUndefined()
@@ -2164,7 +2176,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeShellInSandbox({
       code: shellProgram({ stdout }),
       envs: {},
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(res.result).toBe('PLAIN_STATUS')
@@ -2178,7 +2190,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeShellInSandbox({
       code: shellProgram({ stdout }),
       envs: {},
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(res.result).toBeNull()
@@ -2196,7 +2208,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeShellInSandbox({
       code: shellProgram({ stderr: 'boom detail', exitCode: 3 }),
       envs: {},
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       meterUsage: true,
     })
 
@@ -2218,7 +2230,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeShellInSandbox({
       code: shellProgram({ stderr: warning, exitCode: 137 }),
       envs: {},
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(res.error).toBe(
@@ -2235,7 +2247,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       executeShellInSandbox({
         code: shellProgram({ stdout: oversized }),
         envs: {},
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
       })
     ).rejects.toMatchObject({
       code: 'sandbox_output_limit_exceeded',
@@ -2308,7 +2320,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const res = await executeInSandbox({
       code: pythonProgram({ files: { [report]: 'BASE64' }, stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxPath: report,
     })
 
@@ -2327,7 +2339,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         stdout: `${SIM_RESULT_PREFIX}null`,
       }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxPath: report,
       meterUsage: true,
     }).catch((error: unknown) => error)
@@ -2362,7 +2374,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
           stdout: `${SIM_RESULT_PREFIX}null`,
         }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxPaths: declared,
       })
     ).rejects.toMatchObject({
@@ -2386,7 +2398,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         executeInSandbox({
           code: 'x',
           language: CodeLanguage.Python,
-          timeoutMs: 1000,
+          timeoutMs: SCENARIO_BUDGET_MS,
           outputSandboxPath: '/out/growing.txt',
         })
       ).rejects.toMatchObject({
@@ -2405,7 +2417,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const error = await executeInSandbox({
       code: pythonProgram({ fifos: [nonRegular], stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxPath: nonRegular,
       meterUsage: true,
     }).catch((error: unknown) => error)
@@ -2438,7 +2450,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
             : { fifos: [output] }
         ),
         envs: {},
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxPath: output,
         meterUsage: true,
       }).catch((error: unknown) => error)
@@ -2466,7 +2478,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const error = await executeInSandbox({
       code: pythonProgram({ files: { [output]: 'x' }, stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxPath: output,
       meterUsage: true,
     }).catch((error: unknown) => error)
@@ -2484,7 +2496,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const error = await executeInSandbox({
       code: pythonProgram({ files: { [output]: 'x' }, stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       outputSandboxPath: output,
       meterUsage: true,
     }).catch((error: unknown) => error)
@@ -2506,7 +2518,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       executeInSandbox({
         code: pythonProgram({ files: { [report]: 'report' }, stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxPath: report,
         signal: controller.signal,
       })
@@ -2526,7 +2538,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       executeShellInSandbox({
         code: shellProgram({ files: { [report]: 'report' } }),
         envs: {},
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         outputSandboxPath: report,
         signal: controller.signal,
       })
@@ -2541,9 +2553,12 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
 
     releaseCreate()
-    await vi.waitFor(() => {
-      expect(fixture.teardowns()).toBe(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(fixture.teardowns()).toBe(1)
+      },
+      { timeout: 5_000 }
+    )
   })
 
   itScripted(
@@ -2620,7 +2635,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.failProcesses(new Error('kaboom'))
 
     await expect(
-      executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
+      executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: SCENARIO_BUDGET_MS })
     ).rejects.toThrow('kaboom')
 
     expect(fixture.teardowns()).toBe(1)
@@ -2633,7 +2648,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     await executeInSandbox({
       code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     expect(mockRecordSandboxTeardownFailure).toHaveBeenCalledWith({
@@ -2964,7 +2979,7 @@ describe('custom dependency sets', () => {
     await executeInSandbox({
       code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       workspaceId: 'ws-1',
       sandboxId: 'sbx-1',
     })
@@ -2989,7 +3004,7 @@ describe('custom dependency sets', () => {
     await executeInSandbox({
       code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       sandboxKind: 'doc',
       workspaceId: 'ws-1',
       sandboxId: 'sbx-1',
@@ -3073,7 +3088,7 @@ describe('custom dependency sets', () => {
     await executeInSandbox({
       code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
     })
 
     fixture.expectCreatedWithImage(fixture.images.function)
@@ -3093,13 +3108,13 @@ describe('custom dependency sets', () => {
       await executeInSandbox({
         code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         sandboxKind: 'mothership',
       })
       await executeShellInSandbox({
         code: 'echo ready',
         envs: {},
-        timeoutMs: 1000,
+        timeoutMs: SCENARIO_BUDGET_MS,
         sandboxKind: 'mothership',
       })
 
@@ -3306,10 +3321,10 @@ describe('custom dependency sets', () => {
     await executeInSandbox({
       code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
-      timeoutMs: 1000,
+      timeoutMs: 10_000,
     })
 
-    fixture.expectCommandBudget(1000, 0)
+    fixture.expectCommandBudget(10_000, 0)
   })
 })
 
@@ -3401,7 +3416,7 @@ describe('provider selection', () => {
     await executeInSandbox({
       code: `console.log(${JSON.stringify(`${SIM_RESULT_PREFIX}null`)})`,
       language: CodeLanguage.JavaScript,
-      timeoutMs: 1000,
+      timeoutMs: SCENARIO_BUDGET_MS,
       runtimeBindings: [{ name: '__opaque_intrinsic', kind: 'javascript-runtime' }],
     })
 
