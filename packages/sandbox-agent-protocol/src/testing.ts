@@ -20,7 +20,6 @@ const READY_TIMEOUT_MS = 15_000
 const READY_POLL_MS = 50
 /** How long {@link stop} keeps sweeping before it reports a process it could not kill. */
 const SWEEP_TIMEOUT_MS = 5_000
-const SWEEP_POLL_MS = 10
 
 /**
  * A real agent process on a loopback port, with a private scratch directory as its HOME. Without
@@ -105,30 +104,35 @@ function sigkill(target: number): void {
 /**
  * Pod deletion ends every process in the pod; a bare SIGKILL of the agent would orphan the
  * processes it started, each in its own group, to outlive the test. The agent is frozen first so
- * it cannot start another while the sweep runs. A process in the agent's own group (the test
- * runner's) is killed alone, never by group.
+ * it cannot start another while the sweep runs, and the sweep is synchronous (each `ps` paces the
+ * next pass) so no test code runs against a frozen agent: a request body still uploading to it
+ * would otherwise buffer without bound. A process in the agent's own group (the test runner's) is
+ * killed alone, never by group. Ends with the agent SIGKILLed.
  */
-async function killAgentProcessTree(agentPid: number): Promise<void> {
+function killAgentProcessTree(agentPid: number): void {
   try {
     process.kill(agentPid, 'SIGSTOP')
   } catch {
     return
   }
-  const deadline = Date.now() + SWEEP_TIMEOUT_MS
-  for (;;) {
-    const processes = listProcesses()
-    const agentGroup = processes.find((row) => row.pid === agentPid)?.pgid
-    const survivors = descendantsOf(agentPid, processes)
-    if (survivors.length === 0) return
-    if (Date.now() > deadline) {
-      throw new Error(
-        `Sandbox agent processes survived teardown: ${survivors.map(({ pid }) => pid).join(', ')}`
-      )
+  try {
+    const deadline = Date.now() + SWEEP_TIMEOUT_MS
+    for (;;) {
+      const processes = listProcesses()
+      const agentGroup = processes.find((row) => row.pid === agentPid)?.pgid
+      const survivors = descendantsOf(agentPid, processes)
+      if (survivors.length === 0) return
+      if (Date.now() > deadline) {
+        throw new Error(
+          `Sandbox agent processes survived teardown: ${survivors.map(({ pid }) => pid).join(', ')}`
+        )
+      }
+      for (const { pid, pgid } of survivors) {
+        sigkill(agentGroup !== undefined && pgid !== agentGroup && pgid > 1 ? -pgid : pid)
+      }
     }
-    for (const { pid, pgid } of survivors) {
-      sigkill(agentGroup !== undefined && pgid !== agentGroup && pgid > 1 ? -pgid : pid)
-    }
-    await delay(SWEEP_POLL_MS)
+  } finally {
+    sigkill(agentPid)
   }
 }
 
@@ -182,7 +186,7 @@ export async function startTestAgent(
   const stop = async () => {
     try {
       if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
-        await killAgentProcessTree(child.pid)
+        killAgentProcessTree(child.pid)
       }
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
