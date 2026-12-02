@@ -230,14 +230,18 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
         type='button'
         aria-pressed={isActive}
         aria-label='Show this thread'
-        className='min-w-0 self-start truncate pr-8 text-left text-[var(--text-muted)] text-caption'
+        className='flex min-w-0 pr-8 text-left'
       >
         {isDetached ? (
           <span className={badgeVariants({ variant: 'gray-secondary', size: 'sm' })}>
             Text removed
           </span>
         ) : (
-          thread.anchor.exact
+          <OverflowText
+            label={thread.anchor.exact}
+            focusTarget='nearest-interactive'
+            className='min-w-0 text-[var(--text-muted)] text-caption'
+          />
         )}
       </button>
       {shown.map((comment, index) => (

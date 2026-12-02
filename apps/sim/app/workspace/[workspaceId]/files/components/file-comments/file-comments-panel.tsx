@@ -9,6 +9,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
   toast,
@@ -155,7 +156,10 @@ export function FileCommentsPanel() {
       >
         {draft && (
           <div className='flex flex-col gap-2 rounded-lg bg-[var(--surface-4)] p-2.5'>
-            <p className='truncate text-[var(--text-muted)] text-caption'>{draft.exact}</p>
+            <OverflowText
+              label={draft.exact}
+              className='min-w-0 text-[var(--text-muted)] text-caption'
+            />
             <CommentComposer
               key={`${draft.prefix}\u0000${draft.exact}\u0000${draft.suffix}`}
               members={comments.members}

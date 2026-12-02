@@ -19,6 +19,10 @@ interface PersonMentionNotificationsProps {
   editor: Editor
 }
 
+/**
+ * Emails a member when someone tags them in the document body (never the person tagging). Renders
+ * nothing; a child of the editor so the notify mutation's query client is in reach.
+ */
 export function PersonMentionNotifications({ editor }: PersonMentionNotificationsProps) {
   const actions = useFileCommentActions()
   const { mutate } = useNotifyFileMention()

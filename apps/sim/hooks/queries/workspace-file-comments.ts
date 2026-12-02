@@ -14,6 +14,7 @@ import {
   resolveWorkspaceFileCommentThreadContract,
 } from '@/lib/api/contracts/workspace-file-comments'
 
+/** Query keys for file comment threads, one list per file. */
 export const fileCommentKeys = {
   all: ['workspaceFileComments'] as const,
   lists: () => [...fileCommentKeys.all, 'list'] as const,

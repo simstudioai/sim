@@ -31,6 +31,10 @@ const KIND_PRIORITY: readonly FileCommentEmailKind[] = [
   'reply',
 ]
 
+/**
+ * One comment event's emails: who acted, and the people to tell by why (mentioned in a comment,
+ * tagged in the document, or replied to). Each person gets one email, for their strongest reason.
+ */
 export interface FileCommentNotification {
   workspaceId: string
   workspaceOrganizationId: string | null

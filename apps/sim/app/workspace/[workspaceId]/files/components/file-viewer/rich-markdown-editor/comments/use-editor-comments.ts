@@ -18,6 +18,11 @@ interface UseEditorCommentsProps {
   editor: Editor | null
 }
 
+/**
+ * Wires the editor to the comments panel: clicking a highlight selects its thread, and the
+ * comment shortcut starts a draft. Returns the function that starts a comment on a range (the
+ * current selection by default), or `undefined` where comments are unavailable.
+ */
 export function useEditorComments({
   editor,
 }: UseEditorCommentsProps): ((range?: CommentRange) => void) | undefined {

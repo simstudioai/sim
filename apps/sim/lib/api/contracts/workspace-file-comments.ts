@@ -53,8 +53,11 @@ const fileCommentThreadSchema = z.object({
   comments: z.array(fileCommentSchema),
 })
 
+/** Where a thread sits: the quoted passage and the text just before and after it. */
 export type FileCommentAnchor = z.output<typeof fileCommentAnchorSchema>
+/** One comment in a thread, with its author (`null` once the author's account is deleted). */
 export type FileComment = z.output<typeof fileCommentSchema>
+/** A thread on a file: its anchor, resolution state and comments, oldest first. */
 export type FileCommentThread = z.output<typeof fileCommentThreadSchema>
 
 const threadResponseSchema = z.object({ thread: fileCommentThreadSchema })

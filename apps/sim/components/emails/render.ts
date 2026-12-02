@@ -169,6 +169,7 @@ export async function renderPermissionAccessRequestEmail(params: {
   return await render(PermissionAccessRequestEmail(params))
 }
 
+/** The email telling someone they were mentioned in a file or its comments, or got a reply. */
 export async function renderFileCommentEmail(params: {
   kind: FileCommentEmailKind
   recipientName?: string

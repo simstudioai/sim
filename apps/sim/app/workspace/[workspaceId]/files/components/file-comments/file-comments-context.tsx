@@ -92,6 +92,11 @@ export function useFileCommentsContext(): (FileCommentActions & FileCommentsStat
   return actions && state ? { ...actions, ...state } : null
 }
 
+/**
+ * The document order of the file's threads as the editor last reported it: open threads whose
+ * passage was found, in reading order, and the threads whose passage is gone. Empty until the
+ * editor has anchored them.
+ */
 export function useFileCommentLayout(): FileCommentLayout {
   return useContext(FileCommentLayoutContext)
 }

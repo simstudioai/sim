@@ -34,6 +34,7 @@ interface FileCommentRecord {
   editedAt: Date | null
 }
 
+/** A thread as stored: its anchor, who opened and resolved it, and its comments oldest first. */
 export interface FileCommentThreadRecord {
   id: string
   anchor: WorkspaceFileCommentAnchor

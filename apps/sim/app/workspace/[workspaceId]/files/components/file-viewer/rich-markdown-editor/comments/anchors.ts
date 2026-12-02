@@ -36,6 +36,10 @@ export interface FlattenedDocument {
   segments: BlockSegment[]
 }
 
+/**
+ * The document's text as one string, blocks separated by a newline, with the segments needed to
+ * map a string index back to a document position. Anchors are captured and resolved against it.
+ */
 export function flattenDocument(doc: ProseMirrorNode): FlattenedDocument {
   let text = ''
   const segments: BlockSegment[] = []
@@ -75,6 +79,7 @@ function positionOfIndex(flat: FlattenedDocument, index: number): number {
   return last ? last.docStart + last.length : 0
 }
 
+/** An anchor for a selection, or why the selection cannot take a comment. */
 export type CaptureAnchorResult =
   | { status: 'ok'; anchor: FileCommentAnchor }
   | { status: 'empty' }
@@ -120,6 +125,7 @@ function commonPrefixLength(a: string, b: string): number {
   return length
 }
 
+/** A passage as document positions, `from` inclusive and `to` exclusive. */
 export interface CommentRange {
   from: number
   to: number
