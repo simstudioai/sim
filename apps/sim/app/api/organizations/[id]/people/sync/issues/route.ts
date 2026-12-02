@@ -9,9 +9,12 @@ import {
 import { listPeopleSyncIssues } from '@/lib/people/application/directory-sync'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
-/** A cursor resumes only the issue list of the organization it came from. */
-const cursorScope = (id: string) =>
-  cursorScopeKey(cursorRoute(listPeopleSyncIssuesContract, { id }))
+/** A cursor resumes only the category and search of the organization it came from. */
+const cursorScope = (id: string, category: string, search = '') =>
+  cursorScopeKey(cursorRoute(listPeopleSyncIssuesContract, { id }), {
+    category,
+    search: search.trim(),
+  })
 
 export const GET = defineInternalJsonRoute({
   contract: listPeopleSyncIssuesContract,
@@ -23,7 +26,14 @@ export const GET = defineInternalJsonRoute({
   rateLimit: internalRateLimits.user({ bucketName: 'people-sync-issues' }),
   mapInput: ({ params, query }) => ({
     organizationId: params.id,
-    cursorKeys: readSortedCursor(query.cursor, 'section', 'asc', cursorScope(params.id)),
+    category: query.category,
+    search: query.search,
+    cursorKeys: readSortedCursor(
+      query.cursor,
+      'section',
+      'asc',
+      cursorScope(params.id, query.category, query.search)
+    ),
   }),
   present: ({ data, nextCursorKeys }, { input }) => ({
     issues: data,
@@ -31,7 +41,7 @@ export const GET = defineInternalJsonRoute({
       nextCursorKeys,
       'section',
       'asc',
-      cursorScope(input.organizationId)
+      cursorScope(input.organizationId, input.category, input.search)
     ),
   }),
 })

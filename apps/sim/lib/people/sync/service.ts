@@ -6,12 +6,15 @@ import {
   scimConnection,
   peopleDirectorySync as sync,
 } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { escapeLikePattern } from '@sim/utils/string'
+import { and, eq, type SQL, sql } from 'drizzle-orm'
 import {
   type DirectoryIssueField,
   directoryIssueFieldSchema,
+  PEOPLE_SYNC_ISSUE_CATEGORIES,
   type PeopleSyncConfig,
   type PeopleSyncIssue,
+  type PeopleSyncIssueCategory,
   type PeopleSyncStatus,
 } from '@/lib/api/contracts/people-sync'
 import {
@@ -56,6 +59,7 @@ function issueSummary(organizationId: string) {
   return db.execute<PeopleSyncStatus['issueCounts'] & { peopleCount: number }>(sql`
     SELECT (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}) AS "peopleCount",
       count(DISTINCT email) FILTER (WHERE kind = 'duplicate_email' AND resolution = 'needs_review')::int AS "needsReview",
+      count(DISTINCT email) FILTER (WHERE kind = 'duplicate_email' AND resolution = 'auto')::int AS resolved,
       count(*) FILTER (WHERE kind = 'invalid_email' AND kept_previous)::int AS kept,
       count(*) FILTER (WHERE kind = 'invalid_email' AND NOT kept_previous)::int AS skipped,
       count(DISTINCT external_id) FILTER (WHERE kind IN ('field_cleared', 'manager_cleared'))::int AS changed
@@ -99,6 +103,7 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     peopleCount: summary.peopleCount,
     issueCounts: {
       needsReview: summary.needsReview,
+      resolved: summary.resolved,
       kept: summary.kept,
       skipped: summary.skipped,
       changed: summary.changed,
@@ -127,14 +132,32 @@ function issueFields(field: string | null): DirectoryIssueField[] {
   })
 }
 
-/** One page of the issues the organization's last publish recorded, grouped by section and email. */
-export async function listDirectorySyncIssues(
+interface IssueQuery {
+  /** Every category when absent, in list order. */
+  category?: PeopleSyncIssueCategory
+  search?: string
+}
+
+/** The issues the last publish recorded, each section by email then account, after a keyset. */
+function selectIssues(
   organizationId: string,
-  cursorKeys?: CursorKey[]
-): Promise<KeysetPage<PeopleSyncIssue>> {
-  const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
+  query: IssueQuery,
+  after: SQL | undefined,
+  limit: number
+) {
   const order = sql.join(keysetOrderBy(ISSUE_KEYS, 'asc'), sql`, `)
-  const rows = await db.execute<IssueRow>(sql`
+  const term = query.search?.trim()
+  const pattern = term ? `%${escapeLikePattern(term)}%` : null
+  const filters = [
+    query.category === undefined
+      ? undefined
+      : sql`i.section = ${PEOPLE_SYNC_ISSUE_CATEGORIES.indexOf(query.category)}`,
+    pattern
+      ? sql`(i.name ILIKE ${pattern} OR i.login ILIKE ${pattern} OR i.email ILIKE ${pattern})`
+      : undefined,
+    after,
+  ].filter((filter): filter is SQL => filter !== undefined)
+  return db.execute<IssueRow>(sql`
     WITH i AS (
       SELECT t.*, coalesce(t.email, '') AS sort_email,
         CASE WHEN t.kind = 'duplicate_email' AND t.resolution = 'needs_review' THEN 0
@@ -150,26 +173,62 @@ export async function listDirectorySyncIssues(
         SELECT e.name FROM ${entry} e WHERE e.organization_id = ${organizationId} AND e.email = i.email
         ORDER BY e.external_id LIMIT 1
       ) END AS "chosenName"
-    FROM i ${after ? sql`WHERE ${after}` : sql``}
-    ORDER BY ${order} LIMIT ${ISSUE_PAGE_SIZE + 1}
+    FROM i ${filters.length ? sql`WHERE ${sql.join(filters, sql` AND `)}` : sql``}
+    ORDER BY ${order} LIMIT ${limit}
   `)
+}
+
+function toIssue(row: IssueRow): PeopleSyncIssue {
+  return {
+    kind: row.kind,
+    externalId: row.externalId,
+    email: row.email,
+    login: row.login,
+    name: row.name,
+    title: row.title,
+    fields: issueFields(row.field),
+    resolution: row.resolution,
+    keptPrevious: row.keptPrevious,
+    since: row.since,
+    chosenName: row.chosenName,
+  }
+}
+
+/** One page of one category of the issues the organization's last publish recorded. */
+export async function listDirectorySyncIssues(
+  organizationId: string,
+  query: IssueQuery & { category: PeopleSyncIssueCategory },
+  cursorKeys?: CursorKey[]
+): Promise<KeysetPage<PeopleSyncIssue>> {
+  const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
+  const rows = await selectIssues(organizationId, query, after, ISSUE_PAGE_SIZE + 1)
   const page = keysetPage(ISSUE_KEYS, [...rows], ISSUE_PAGE_SIZE)
   return {
-    data: page.data.map((row) => ({
-      kind: row.kind,
-      externalId: row.externalId,
-      email: row.email,
-      login: row.login,
-      name: row.name,
-      title: row.title,
-      fields: issueFields(row.field),
-      resolution: row.resolution,
-      keptPrevious: row.keptPrevious,
-      since: row.since,
-      chosenName: row.chosenName,
-    })),
+    data: page.data.map(toIssue),
     nextCursorKeys: page.nextCursorKeys,
   }
+}
+
+const EXPORT_PAGE_SIZE = 1_000
+const EXPORT_MAX_ISSUES = 100_000
+
+/** The issues matching the query in list order, up to a bound, with the source that holds them. */
+export async function readDirectorySyncIssues(organizationId: string, query: IssueQuery) {
+  const [config] = await db
+    .select({ source: sync.source, sourceTarget: sync.sourceTarget })
+    .from(sync)
+    .where(eq(sync.organizationId, organizationId))
+  const issues: Array<PeopleSyncIssue & { category: PeopleSyncIssueCategory }> = []
+  let cursorKeys: CursorKey[] | undefined
+  do {
+    const after = resumeKeyset(ISSUE_KEYS, cursorKeys, 'asc')
+    const rows = await selectIssues(organizationId, query, after, EXPORT_PAGE_SIZE + 1)
+    const page = keysetPage(ISSUE_KEYS, [...rows], EXPORT_PAGE_SIZE)
+    for (const row of page.data)
+      issues.push({ category: PEOPLE_SYNC_ISSUE_CATEGORIES[row.section], ...toIssue(row) })
+    cursorKeys = page.nextCursorKeys ?? undefined
+  } while (cursorKeys && issues.length < EXPORT_MAX_ISSUES)
+  return { source: config ?? null, issues, truncated: cursorKeys !== undefined }
 }
 
 async function storedConfig(organizationId: string, config: PeopleSyncConfig) {

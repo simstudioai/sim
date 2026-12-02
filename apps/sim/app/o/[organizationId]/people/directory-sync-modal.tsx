@@ -11,10 +11,11 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { useRouter } from 'next/navigation'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-sync-form'
-import { DirectorySyncIssues } from '@/app/o/[organizationId]/people/directory-sync-issues'
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
@@ -59,6 +60,7 @@ function syncSummary({ peopleCount, issueCounts }: PeopleSyncStatus) {
     title: `Synced ${count(peopleCount, 'person', 'people')}`,
     issues: [
       issueCounts.needsReview > 0 && count(issueCounts.needsReview, 'needs review', 'need review'),
+      issueCounts.resolved > 0 && `${issueCounts.resolved.toLocaleString()} resolved`,
       issueCounts.kept > 0 && `${issueCounts.kept.toLocaleString()} showing previous details`,
       issueCounts.skipped > 0 && `${issueCounts.skipped.toLocaleString()} skipped`,
       issueCounts.changed > 0 && `${issueCounts.changed.toLocaleString()} changed`,
@@ -166,9 +168,8 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
   const canProvision = features.scim && (!hosted || settingsFeatures.hasEnterprisePlan)
   const query = usePeopleSyncStatus(organizationId)
   const actions = usePeopleSyncActions(organizationId)
-  const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | 'issues' | null>(
-    null
-  )
+  const router = useRouter()
+  const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | null>(null)
   const status = isDirectorySyncAccessError(query.error) ? undefined : query.data
   const sync = status?.sync ?? null
   const activeMode = status ? mode : null
@@ -193,16 +194,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
         <ChipModalError>{actions.error?.message}</ChipModalError>
       </ChipConfirmModal>
     )
-  if (activeMode === 'issues' && sync)
-    return (
-      <DirectorySyncIssues
-        organizationId={organizationId}
-        sourceName={SOURCES[sync.source].name}
-        onBack={goBack}
-        onClose={onClose}
-      />
-    )
-  if (activeMode && activeMode !== 'issues')
+  if (activeMode)
     return (
       <DirectorySyncForm
         key={activeMode}
@@ -241,7 +233,10 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
                 ? 'SCIM provisioning is disabled. Re-enable it in organization settings to resume updates. Your last published chart remains available.'
                 : 'People updates from this directory automatically. You can also start a sync now.'}
             </ChipModalDescription>
-            <SyncStatus sync={sync} onOpenIssues={() => setMode('issues')} />
+            <SyncStatus
+              sync={sync}
+              onOpenIssues={() => router.push(organizationRoutes(organizationId).peopleSyncIssues)}
+            />
             <div className='flex flex-wrap gap-1 px-2'>
               {sync.source !== 'scim' && (
                 <Chip

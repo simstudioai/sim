@@ -16,6 +16,7 @@ import {
   getPeopleSyncContract,
   listPeopleSyncIssuesContract,
   type PeopleSyncConfig,
+  type PeopleSyncIssueFilters,
   type PeopleSyncStatus,
   runPeopleSyncContract,
 } from '@/lib/api/contracts/people-sync'
@@ -31,6 +32,8 @@ const syncKeys = {
   actions: (organizationId: string) =>
     [...syncKeys.organization(organizationId), 'action'] as const,
   issues: (organizationId: string) => [...syncKeys.organization(organizationId), 'issues'] as const,
+  issueList: (organizationId: string, filters: PeopleSyncIssueFilters) =>
+    [...syncKeys.issues(organizationId), filters.category, filters.search ?? ''] as const,
 }
 
 type SyncResult = ContractJsonResponse<typeof getPeopleSyncContract>
@@ -76,16 +79,20 @@ export function usePeopleSyncStatus(organizationId: string, enabled = true) {
   })
 }
 
-/** The accounts the last publish skipped, kept or changed, a page at a time. */
-export function usePeopleSyncIssues(organizationId: string, enabled = true) {
+/** One category of the accounts the last publish skipped, kept or changed, a page at a time. */
+export function usePeopleSyncIssues(
+  organizationId: string,
+  filters: PeopleSyncIssueFilters,
+  enabled = true
+) {
   return useInfiniteQuery({
     enabled,
-    queryKey: syncKeys.issues(organizationId),
+    queryKey: syncKeys.issueList(organizationId, filters),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ signal, pageParam }) =>
       requestJson(listPeopleSyncIssuesContract, {
         params: { id: organizationId },
-        query: { cursor: pageParam },
+        query: { ...filters, search: filters.search || undefined, cursor: pageParam },
         signal,
       }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,

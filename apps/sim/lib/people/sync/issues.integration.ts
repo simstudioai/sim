@@ -19,6 +19,7 @@ import {
   disconnectDirectorySync,
   getDirectorySync,
   listDirectorySyncIssues,
+  readDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 
@@ -101,8 +102,9 @@ async function chart() {
   return new Map(rows.map((row) => [row.externalId, row]))
 }
 
+/** Every category, in the order the issues page and the export list them. */
 async function issues() {
-  return (await listDirectorySyncIssues(organizationId)).data
+  return (await readDirectorySyncIssues(organizationId, {})).issues
 }
 
 const email = (id: string) => `${id}@example.test`
@@ -129,7 +131,7 @@ it('settles an email shared across pages by the account whose login is that emai
   ])
   expect(status).toMatchObject({
     peopleCount: 1,
-    issueCounts: { needsReview: 0, kept: 0, skipped: 0, changed: 0 },
+    issueCounts: { needsReview: 0, resolved: 1, kept: 0, skipped: 0, changed: 0 },
   })
 })
 
@@ -158,7 +160,13 @@ it('holds a shared email no login settles for review, keeping the account alread
       login: 'pat.login@example.test',
     }),
   ])
-  expect(status.issueCounts).toEqual({ needsReview: 1, kept: 0, skipped: 0, changed: 0 })
+  expect(status.issueCounts).toEqual({
+    needsReview: 1,
+    resolved: 0,
+    kept: 0,
+    skipped: 0,
+    changed: 0,
+  })
 })
 
 it('keeps an account already in the chart that becomes unreadable, with its public ID and reports, and skips a new one', async () => {
@@ -190,7 +198,13 @@ it('keeps an account already in the chart that becomes unreadable, with its publ
       email: 'not an email',
     }),
   ])
-  expect(status.issueCounts).toEqual({ needsReview: 0, kept: 1, skipped: 1, changed: 0 })
+  expect(status.issueCounts).toEqual({
+    needsReview: 0,
+    resolved: 0,
+    kept: 1,
+    skipped: 1,
+    changed: 0,
+  })
 })
 
 it('removes a kept account whose previous email now belongs to a freshly read account', async () => {
@@ -228,7 +242,13 @@ it('leaves the chart intact when most of the directory loses its email', async (
       email: row.email,
       managerExternalId: row.managerExternalId,
     })
-  expect(status.issueCounts).toEqual({ needsReview: 0, kept: 50, skipped: 0, changed: 0 })
+  expect(status.issueCounts).toEqual({
+    needsReview: 0,
+    resolved: 0,
+    kept: 50,
+    skipped: 0,
+    changed: 0,
+  })
 })
 
 it('publishes an account whose field is over 2,048 characters, keeping the last good value for one already in the chart', async () => {
@@ -272,4 +292,32 @@ it('replaces the issue list on every publish, carrying forward when an issue beg
     email: 'still no address',
   })
   expect(new Date(current.get('c')?.since ?? 0).getTime()).toBeGreaterThan(firstSeen.getTime())
+})
+
+it('lists one category at a time and matches a search literally against name, username and email', async () => {
+  await sync([
+    { id: 'pat', email: 'team@example.test', login: 'pat.login@example.test' },
+    { id: 'sam', email: 'team@example.test', login: 'sam.login@example.test' },
+    { id: 'pct', login: '50%off' },
+    { id: 'raw', login: 'raw' },
+  ])
+
+  const review = await listDirectorySyncIssues(organizationId, { category: 'review' })
+  expect(review.data.map((row) => row.externalId)).toEqual(['pat', 'sam'])
+  const skipped = await listDirectorySyncIssues(organizationId, { category: 'skipped' })
+  expect(skipped.data.map((row) => row.externalId)).toEqual(['pct', 'raw'])
+
+  const percent = await listDirectorySyncIssues(organizationId, {
+    category: 'skipped',
+    search: '%',
+  })
+  expect(percent.data.map((row) => row.externalId)).toEqual(['pct'])
+  const byLogin = await readDirectorySyncIssues(organizationId, { search: 'SAM.LOGIN' })
+  expect(byLogin.issues).toEqual([
+    expect.objectContaining({ externalId: 'sam', category: 'review' }),
+  ])
+  expect(byLogin).toMatchObject({
+    source: { source: 'okta', sourceTarget: 'issues.okta.com' },
+    truncated: false,
+  })
 })
