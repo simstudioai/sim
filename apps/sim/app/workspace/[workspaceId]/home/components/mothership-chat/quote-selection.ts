@@ -64,6 +64,48 @@ function trimToVisibleText(range: Range, container: Element): Range {
   return trimmed
 }
 
+/** Cuts `count` visible characters, and the whitespace around them, off one end of `text`. */
+function dropVisibleCharacters(text: string, count: number, fromEnd: boolean): string {
+  let remaining = count
+  if (fromEnd) {
+    let end = text.length
+    while (remaining > 0 && end > 0) {
+      end--
+      if (!/\s/.test(text[end])) remaining--
+    }
+    return text.slice(0, end).trimEnd()
+  }
+  let start = 0
+  while (remaining > 0 && start < text.length) {
+    if (!/\s/.test(text[start])) remaining--
+    start++
+  }
+  return text.slice(start).trimStart()
+}
+
+/**
+ * The quoted text, read from the selection because it keeps the breaks between
+ * blocks that the source range's raw text runs together. A browser that also
+ * serializes unselectable text adds the ignored element's on the side of the
+ * source it lies on; when the selection holds exactly the source's visible
+ * characters plus the ignored element's, those are cut off again.
+ */
+function readQuoteText(
+  selection: Selection,
+  source: Element,
+  sourceLength: number,
+  ignore: Element | null | undefined,
+  ignoredLength: number
+): string {
+  const text = selection.toString().trim()
+  if (!ignore || !ignoredLength) return text
+  if (withoutWhitespace(text).length !== sourceLength + ignoredLength) return text
+  const ignoreFollows = Boolean(
+    source.compareDocumentPosition(ignore) & Node.DOCUMENT_POSITION_FOLLOWING
+  )
+  return dropVisibleCharacters(text, ignoredLength, ignoreFollows)
+}
+
 function readQuoteRole(row: Element): QuoteSelection['sourceRole'] | null {
   const role = row.getAttribute(QUOTE_ROLE_ATTRIBUTE)
   return role === 'user' || role === 'assistant' ? role : null
@@ -115,7 +157,9 @@ export function resolveQuoteSelection(
     quote: {
       sourceMessageId,
       sourceRole,
-      text: truncateSelectionText(selection.toString().trim()),
+      text: truncateSelectionText(
+        readQuoteText(selection, source, sourceLength, ignore, ignoredLength)
+      ),
     },
     range: trimToVisibleText(sourceRange, source),
   }

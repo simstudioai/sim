@@ -50,9 +50,11 @@ function isSameQuote(a: QuoteSelection, b: QuoteSelection): boolean {
  * coarse pointer it always sits below, since the platform's own selection
  * menu takes the space above and the touch-sized chip is taller.
  *
- * Pressing the chip (attached through `replyChipRef`) holds the quote until it
- * is used or another press begins: a touch browser may dismiss the selection
- * on that tap before the click arrives, and the quote must outlive it.
+ * Pressing the chip (attached through `replyChipRef`) holds the quote until its
+ * click uses it: a touch browser may dismiss the selection on that tap before
+ * the click arrives, and the quote must outlive it. A press that cannot end in
+ * that click lets go at once: it is cancelled, released off the chip, or
+ * interrupted by a key, or another press begins.
  */
 export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQuoteSelectionProps) {
   const replyChipRef = useRef<HTMLButtonElement>(null)
@@ -120,10 +122,30 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       )
     }
 
-    const handlePointerRelease = () => {
+    /** A release over the chip is followed by the chip's click. */
+    const isOverReplyChip = (event: PointerEvent) => {
+      const chip = replyChipRef.current
+      if (!chip) return false
+      const bounds = chip.getBoundingClientRect()
+      return (
+        event.clientX >= bounds.left &&
+        event.clientX <= bounds.right &&
+        event.clientY >= bounds.top &&
+        event.clientY <= bounds.bottom
+      )
+    }
+
+    const handlePointerRelease = (event: PointerEvent) => {
       pointerHeld = false
-      if (replyPressedRef.current) return
+      if (replyPressedRef.current) {
+        if (event.type === 'pointerup' && isOverReplyChip(event)) return
+        replyPressedRef.current = false
+      }
       scheduleMeasure()
+    }
+
+    const handleKeyDown = () => {
+      replyPressedRef.current = false
     }
 
     const handleSelectionChange = () => {
@@ -150,6 +172,7 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
     document.addEventListener('pointerup', handlePointerRelease)
     document.addEventListener('pointercancel', handlePointerRelease)
     document.addEventListener('selectionchange', handleSelectionChange)
+    document.addEventListener('keydown', handleKeyDown)
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(settleTimer)
@@ -158,6 +181,7 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       document.removeEventListener('pointerup', handlePointerRelease)
       document.removeEventListener('pointercancel', handlePointerRelease)
       document.removeEventListener('selectionchange', handleSelectionChange)
+      document.removeEventListener('keydown', handleKeyDown)
       clear()
     }
   }, [clear, commit, enabled, scrollElementRef, sizerRef])

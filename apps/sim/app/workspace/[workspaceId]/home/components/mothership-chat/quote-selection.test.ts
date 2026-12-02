@@ -29,6 +29,13 @@ function select(start: Node, startOffset: number, end: Node, endOffset: number) 
   return selection
 }
 
+/** jsdom serializes a selection with its unselectable text, as some browsers do. */
+function replyChip(): HTMLButtonElement {
+  const chip = document.createElement('button')
+  chip.textContent = 'Reply'
+  return chip
+}
+
 function textOf(root: HTMLElement, id: string): Text {
   const node = root.querySelector(`#${id}`)?.firstChild
   if (!(node instanceof Text)) throw new Error(`Missing text in #${id}`)
@@ -71,8 +78,7 @@ describe('resolveQuoteSelection', () => {
     const last = root.querySelector('[data-quote-source="assistant-2"]')
     if (!last) throw new Error('Missing assistant-2 row')
     last.append('\n  ')
-    const chip = document.createElement('button')
-    chip.textContent = 'Reply'
+    const chip = replyChip()
     root.appendChild(chip)
     const composer = document.createElement('p')
     composer.textContent = 'Composer draft'
@@ -80,12 +86,22 @@ describe('resolveQuoteSelection', () => {
     const selection = select(textOf(root, 'later'), 0, composer.firstChild as Text, 0)
 
     const resolved = resolveQuoteSelection(selection, root, chip)
-    expect(resolved?.quote).toMatchObject({
+    expect(resolved?.quote).toEqual({
       sourceMessageId: 'assistant-2',
       sourceRole: 'assistant',
+      text: 'Done.',
     })
     expect(resolved?.range.toString()).toBe('Done.')
     expect(resolveQuoteSelection(selection, root)).toBeNull()
+  })
+
+  it('leaves the Reply chip out of the quote when the selection starts before it', () => {
+    const root = renderTranscript()
+    const chip = replyChip()
+    root.prepend(chip)
+    const selection = select(root, 0, textOf(root, 'ask'), 12)
+
+    expect(resolveQuoteSelection(selection, root, chip)?.quote.text).toBe('Which index?')
   })
 
   it.each([
