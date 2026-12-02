@@ -146,3 +146,90 @@ export function describeInFlightWork(work: InFlightWork): string[] {
   }
   return sentences
 }
+
+export interface QuitGuardDeps {
+  /** Sentences naming the work quitting would interrupt; empty when there is none. */
+  describeWork: () => Promise<string[]>
+  /** Asks whether to quit anyway; true to quit. */
+  confirm: (work: readonly string[]) => Promise<boolean>
+  /** Starts the quit again once it may go through. */
+  quit: () => void
+  onCancel?: () => void
+}
+
+export interface QuitGuard {
+  /**
+   * Called from every `before-quit`: true when this quit must wait while the guard checks for
+   * work, false when it was cleared to go through. A cleared quit is let through once. `bypass`
+   * lets through a quit the guard must not hold (a committed relaunch, or one resuming after
+   * account teardown); it still uses up a clearance, so none carries over to a later quit.
+   */
+  holdQuit: (options?: { bypass?: boolean }) => boolean
+  /** Whether the user chose to quit despite work in progress, so unload guards need not ask again. */
+  isInterruptionConfirmed: () => boolean
+  /** Forgets a cleared quit after something else cancelled it. */
+  reset: () => void
+}
+
+/**
+ * Holds a quit until it is known not to interrupt anything, asking once when it would. A prompt
+ * that cannot be shown lets the quit through: the user asked to quit, and must always be able to.
+ */
+export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
+  let checking = false
+  let cleared = false
+  let interruptionConfirmed = false
+
+  const check = async () => {
+    let work: string[]
+    try {
+      work = await deps.describeWork()
+    } catch (error) {
+      logger.warn('Could not check for work quitting would interrupt', {
+        message: getErrorMessage(error, 'unknown'),
+      })
+      work = ["Sim couldn't check whether quitting would interrupt any work."]
+    }
+    let proceed = work.length === 0
+    if (!proceed) {
+      try {
+        proceed = await deps.confirm(work)
+        interruptionConfirmed = proceed
+      } catch (error) {
+        // Unanswered, so each window's own unsaved-changes prompt still asks.
+        logger.warn('Could not ask before quitting with work in progress', {
+          message: getErrorMessage(error, 'unknown'),
+        })
+        proceed = true
+      }
+    }
+    checking = false
+    if (proceed) {
+      cleared = true
+      deps.quit()
+    } else {
+      deps.onCancel?.()
+    }
+  }
+
+  return {
+    holdQuit({ bypass = false } = {}) {
+      if (cleared || bypass) {
+        cleared = false
+        return false
+      }
+      if (!checking) {
+        checking = true
+        // A new quit asks afresh; an earlier Quit Anyway answered a quit that did not happen.
+        interruptionConfirmed = false
+        void check()
+      }
+      return true
+    },
+    isInterruptionConfirmed: () => interruptionConfirmed,
+    reset() {
+      cleared = false
+      interruptionConfirmed = false
+    },
+  }
+}

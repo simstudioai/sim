@@ -28,6 +28,7 @@ import {
   reportClientToolCompletionOnPageExit,
 } from '@/lib/mothership/tools/client/completion'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
+import { trackUpload } from '@/stores/in-flight-uploads/store'
 
 const logger = createLogger('DesktopLocalFiles')
 
@@ -55,8 +56,19 @@ async function invoke(
   }
 }
 
-/** The manifest is produced from canonical pending-tool arguments in Electron, never renderer paths. */
-export async function importNativeFiles(
+/**
+ * The manifest is produced from canonical pending-tool arguments in Electron, never renderer paths.
+ * The import counts as an upload until it ends, so closing or quitting asks first.
+ */
+export function importNativeFiles(
+  toolCallId: string,
+  manifest: DesktopLocalFileManifest,
+  signal?: AbortSignal
+): Promise<DesktopLocalFileImportResult> {
+  return trackUpload(() => materializeManifest(toolCallId, manifest, signal))
+}
+
+async function materializeManifest(
   toolCallId: string,
   manifest: DesktopLocalFileManifest,
   signal?: AbortSignal
