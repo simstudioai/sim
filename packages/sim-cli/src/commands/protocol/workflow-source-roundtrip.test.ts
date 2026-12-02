@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -324,6 +325,25 @@ describe('sim workflows source get --dir → apply --dir', () => {
     expect(existsSync(join(dir, '.sim/lock.json'))).toBe(true)
     expect(JSON.parse(read('.sim/base.json'))).toEqual(baseFor(NEW_WORKFLOW_ID, SECOND))
     await expect(apply()).rejects.toThrow(`holds the source of workflow ${NEW_WORKFLOW_ID}`)
+  })
+  it('names the typed workflow as one shell word in the recovery command for a mismatched apply', async () => {
+    await get()
+
+    const error = await sim(
+      'workflows',
+      'source',
+      'apply',
+      'Lead Router',
+      '--dir',
+      dir,
+      '--yes'
+    ).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(Error)
+    const typed = /`sim workflows source get (.+) --dir <dir>`/.exec((error as Error).message)?.[1]
+    expect(typed).toBeDefined()
+    const words = execFileSync('sh', ['-c', `printf '%s\\n' ${typed}`], { encoding: 'utf8' })
+    expect(words.split('\n').filter(Boolean)).toEqual(['Lead Router'])
   })
 })
 

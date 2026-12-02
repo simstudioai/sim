@@ -63,7 +63,7 @@ function argumentSyntax(command: Command): string {
     .join(' ')
 }
 
-function commandPath(command: Command): string {
+function commandLabel(command: Command): string {
   const names: string[] = []
   let current: Command | null = command
   while (current) {
@@ -134,7 +134,7 @@ function longFlagSyntax(option: Option): string {
 
 /** The command line with its positionals and every required flag, as `--help` would read it. */
 function usageExample(command: Command): string {
-  const parts = [commandPath(command), argumentSyntax(command)]
+  const parts = [commandLabel(command), argumentSyntax(command)]
   for (const option of command.options) if (option.mandatory) parts.push(longFlagSyntax(option))
   return parts.filter(Boolean).join(' ')
 }
@@ -142,8 +142,8 @@ function usageExample(command: Command): string {
 function optionList(command: Command): string {
   const flags = command.options.filter((option) => !option.hidden).map((option) => option.flags)
   return flags.length > 0
-    ? `Options for ${commandPath(command)}: ${flags.join(', ')}`
-    : `${commandPath(command)} takes no options.`
+    ? `Options for ${commandLabel(command)}: ${flags.join(', ')}`
+    : `${commandLabel(command)} takes no options.`
 }
 
 /** What each guided command's own option parse left unknown, recorded by {@link addParseErrorGuidance}. */
@@ -181,7 +181,7 @@ function unknownBesideMissing(command: Command): string | undefined {
   const typed = token.split('=', 1)[0]
   const missing = missingMandatory(command).flatMap((option) => (option.long ? [option.long] : []))
   const suggestion = didYouMean(typed, missing)
-  return `${typed} is not an option of ${commandPath(command)}.${suggestion ? ` (${suggestion})` : ''}`
+  return `${typed} is not an option of ${commandLabel(command)}.${suggestion ? ` (${suggestion})` : ''}`
 }
 
 /**
@@ -308,7 +308,7 @@ function siblingsDeclaring(command: Command, flag: string): string[] {
     .filter((candidate) =>
       candidate.options.some((option) => option.long === flag || option.short === flag)
     )
-    .map((owner) => `  ${commandPath(owner)} — ${owner.description().split('\n', 1)[0]}`)
+    .map((owner) => `  ${commandLabel(owner)} — ${owner.description().split('\n', 1)[0]}`)
 }
 
 /**
@@ -358,7 +358,7 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
       const token = unknownOptionToken(command)
       if (!token) return []
       if (looksLikeAnId(token) && command.registeredArguments.length > 0) {
-        return [`Example: ${commandPath(command)} -- ${token}`]
+        return [`Example: ${commandLabel(command)} -- ${token}`]
       }
       const flag = token.split('=', 1)[0]
       if (flag === '--json') return [optionList(command), 'For JSON output, pass --output json.']
