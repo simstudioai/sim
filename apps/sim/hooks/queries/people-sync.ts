@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import {
   type QueryClient,
-  useInfiniteQuery,
   useIsMutating,
   useMutation,
   useQuery,
@@ -14,10 +13,9 @@ import {
   configurePeopleSyncContract,
   disconnectPeopleSyncContract,
   getPeopleSyncContract,
-  listPeopleSyncIssuesContract,
   type PeopleSyncConfig,
-  type PeopleSyncIssueFilters,
   type PeopleSyncStatus,
+  previewPeopleSyncIssuesContract,
   runPeopleSyncContract,
 } from '@/lib/api/contracts/people-sync'
 import { peopleKeys } from '@/hooks/queries/people'
@@ -32,8 +30,6 @@ const syncKeys = {
   actions: (organizationId: string) =>
     [...syncKeys.organization(organizationId), 'action'] as const,
   issues: (organizationId: string) => [...syncKeys.organization(organizationId), 'issues'] as const,
-  issueList: (organizationId: string, filters: PeopleSyncIssueFilters) =>
-    [...syncKeys.issues(organizationId), filters.category, filters.search ?? ''] as const,
 }
 
 type SyncResult = ContractJsonResponse<typeof getPeopleSyncContract>
@@ -79,23 +75,14 @@ export function usePeopleSyncStatus(organizationId: string, enabled = true) {
   })
 }
 
-/** One category of the accounts the last publish skipped, kept or changed, a page at a time. */
-export function usePeopleSyncIssues(
-  organizationId: string,
-  filters: PeopleSyncIssueFilters,
-  enabled = true
-) {
-  return useInfiniteQuery({
+/** The first few accounts of each kind of sync warning; the status holds the full counts. */
+export function usePeopleSyncIssues(organizationId: string, enabled = true) {
+  return useQuery({
     enabled,
-    queryKey: syncKeys.issueList(organizationId, filters),
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      requestJson(listPeopleSyncIssuesContract, {
-        params: { id: organizationId },
-        query: { ...filters, search: filters.search || undefined, cursor: pageParam },
-        signal,
-      }),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    queryKey: syncKeys.issues(organizationId),
+    queryFn: ({ signal }) =>
+      requestJson(previewPeopleSyncIssuesContract, { params: { id: organizationId }, signal }),
+    select: (data) => data.issues,
     staleTime: SYNC_ISSUES_STALE_TIME,
   })
 }

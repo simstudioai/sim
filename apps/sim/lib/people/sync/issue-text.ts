@@ -15,9 +15,8 @@ export const DIRECTORY_SOURCE_TEXT: Record<DirectorySource, string> = {
 }
 
 export const ISSUE_CATEGORY_LABELS: Record<PeopleSyncIssueCategory, string> = {
-  review: 'Needs review',
   resolved: 'Resolved automatically',
-  kept: 'Showing previous details',
+  kept: 'Frozen since last sync',
   skipped: 'Skipped',
   changed: 'Changed',
 }
@@ -31,6 +30,13 @@ const FIELD_LABELS: Record<DirectoryIssueField, string> = {
 
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' })
 
+/** Why the sync could not publish an account by its email. */
+export function emailProblem(issue: PeopleSyncIssue, sourceText: string): string {
+  if (issue.kind === 'duplicate_email')
+    return `Shares ${issue.email ?? 'an email'} with another account`
+  return issue.email ? `Email not valid: ${issue.email}` : `No email in ${sourceText}`
+}
+
 /** What is wrong with the account in the source, and what the sync did about it. */
 export function describeIssue(
   issue: PeopleSyncIssue,
@@ -38,11 +44,6 @@ export function describeIssue(
   source: DirectorySource
 ): { problem: string; outcome: string } {
   switch (category) {
-    case 'review':
-      return {
-        problem: `Shares ${issue.email ?? 'an email'}`,
-        outcome: issue.keptPrevious ? 'Showing details from the last sync' : 'Left out',
-      }
     case 'resolved':
       return {
         problem: `Shares ${issue.email ?? 'an email'}`,
@@ -53,10 +54,8 @@ export function describeIssue(
     case 'kept':
     case 'skipped':
       return {
-        problem: issue.email
-          ? `Email not valid: ${issue.email}`
-          : `No email in ${DIRECTORY_SOURCE_TEXT[source]}`,
-        outcome: category === 'kept' ? 'Showing details from the last sync' : 'Left out',
+        problem: emailProblem(issue, DIRECTORY_SOURCE_TEXT[source]),
+        outcome: category === 'kept' ? 'Kept with details from the last sync' : 'Left out',
       }
     case 'changed':
       return issue.kind === 'manager_cleared'

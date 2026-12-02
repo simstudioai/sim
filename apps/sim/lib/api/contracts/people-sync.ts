@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
-import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 
 const params = z.object({ id: organizationIdSchema })
 const path = '/api/organizations/[id]/people/sync'
@@ -59,13 +58,14 @@ const status = z.object({
   peopleCount: z.number().int().nonnegative(),
   /** What the last publish could not take as the source gave it. */
   issueCounts: z.object({
-    /** Shared emails no account's login settles. */
-    needsReview: z.number().int().nonnegative(),
     /** Shared emails settled by the account whose login matches. */
     resolved: z.number().int().nonnegative(),
-    /** Unreadable accounts the chart still shows with their last published details. */
+    /**
+     * Accounts with no usable email, or sharing one no login settles, that the chart still shows
+     * with their last published details.
+     */
     kept: z.number().int().nonnegative(),
-    /** Unreadable accounts left out of the chart. */
+    /** Accounts with no usable email, or sharing one no login settles, left out of the chart. */
     skipped: z.number().int().nonnegative(),
     /** Accounts published without a field or a manager link. */
     changed: z.number().int().nonnegative(),
@@ -73,22 +73,12 @@ const status = z.object({
 })
 export type PeopleSyncStatus = z.infer<typeof status>
 
-/** The sections of the issue list, in the order an administrator works through them. */
-export const PEOPLE_SYNC_ISSUE_CATEGORIES = [
-  'review',
-  'resolved',
-  'kept',
-  'skipped',
-  'changed',
-] as const
+/** The sections of the sync warnings, in the order the dialog and the export list them. */
+export const PEOPLE_SYNC_ISSUE_CATEGORIES = ['resolved', 'kept', 'skipped', 'changed'] as const
 export type PeopleSyncIssueCategory = (typeof PEOPLE_SYNC_ISSUE_CATEGORIES)[number]
 
-const issueFilters = z.object({
-  category: z.enum(PEOPLE_SYNC_ISSUE_CATEGORIES).default('review'),
-  /** Matches the account's name, source username or email. */
-  search: z.string().max(PEOPLE_SEARCH_MAX_LENGTH).optional(),
-})
-export type PeopleSyncIssueFilters = z.output<typeof issueFilters>
+/** How many shared emails or accounts the preview shows from each category. */
+export const PEOPLE_SYNC_ISSUE_PREVIEW_SIZE = 3
 
 /** One account the last publish skipped, kept or changed, and why. */
 const syncIssue = z.object({
@@ -131,25 +121,21 @@ export const runPeopleSyncContract = defineRouteContract({
   params,
   response: { mode: 'json', schema: z.object({ sync: status }) },
 })
-/** One category of issues, by email, optionally narrowed by a search. */
-export const listPeopleSyncIssuesContract = defineRouteContract({
+/**
+ * The first few shared emails or accounts of each category; the status's `issueCounts` says how
+ * many each has in all.
+ */
+export const previewPeopleSyncIssuesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/people/sync/issues',
   params,
-  query: issueFilters.extend({ cursor: z.string().min(1).max(1024).optional() }),
-  response: {
-    mode: 'json',
-    schema: z.object({ issues: z.array(syncIssue), nextCursor: z.string().nullable() }),
-  },
+  response: { mode: 'json', schema: z.object({ issues: z.array(syncIssue) }) },
 })
-/** Every issue as CSV, one category or all of them, for working through at the source. */
+/** Every issue as CSV, for working through at the source. */
 export const exportPeopleSyncIssuesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/people/sync/issues/export',
   params,
-  query: issueFilters.extend({
-    category: z.enum(PEOPLE_SYNC_ISSUE_CATEGORIES).optional(),
-  }),
   response: { mode: 'binary' },
 })
 export const disconnectPeopleSyncContract = defineRouteContract({

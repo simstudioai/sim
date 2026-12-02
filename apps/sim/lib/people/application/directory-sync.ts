@@ -1,6 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import type { PeopleSyncConfig, PeopleSyncIssueFilters } from '@/lib/api/contracts/people-sync'
-import type { CursorKey } from '@/lib/api/list-query'
+import type { PeopleSyncConfig } from '@/lib/api/contracts/people-sync'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -13,7 +12,7 @@ import {
   configureDirectorySync,
   disconnectDirectorySync,
   getDirectorySync,
-  listDirectorySyncIssues,
+  previewDirectorySyncIssues,
   readDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
@@ -40,8 +39,8 @@ export const getPeopleSync = defineAuthorizedOrganizationUseCase({
   },
 })
 
-/** The accounts the last publish skipped, kept or changed, for administrators to correct at the source. */
-export const listPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
+/** A few accounts from each kind of sync warning, for administrators to see what the counts mean. */
+export const previewPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
   // permission-group-exempt: administrators manage directory sources independently of member-directory visibility.
   operation: defineOrganizationOperation({
     id: 'organization.people.sync.issues.list',
@@ -49,16 +48,8 @@ export const listPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
     ...admin,
   }),
   authorizeResource: authorizePeople,
-  async execute({
-    input,
-  }: OrganizationUseCaseContext<
-    OrganizationInput & PeopleSyncIssueFilters & { cursorKeys?: CursorKey[] }
-  >) {
-    return listDirectorySyncIssues(
-      input.organizationId,
-      { category: input.category, search: input.search },
-      input.cursorKeys
-    )
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
+    return { issues: await previewDirectorySyncIssues(input.organizationId) }
   },
 })
 
@@ -75,11 +66,7 @@ const ISSUE_CSV_HEADER = toCsvRow([
   'Admin console',
 ])
 
-type ExportIssuesInput = OrganizationInput &
-  Partial<Pick<PeopleSyncIssueFilters, 'category'>> &
-  Pick<PeopleSyncIssueFilters, 'search'>
-
-/** Every issue as CSV, so administrators can work through them at the source. */
+/** Every sync warning as CSV, so administrators can work through them at the source. */
 export const exportPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
   // permission-group-exempt: administrators manage directory sources independently of member-directory visibility.
   operation: defineOrganizationOperation({
@@ -88,11 +75,8 @@ export const exportPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
     ...admin,
   }),
   authorizeResource: authorizePeople,
-  async execute({ input }: OrganizationUseCaseContext<ExportIssuesInput>) {
-    const { source, issues, truncated } = await readDirectorySyncIssues(input.organizationId, {
-      category: input.category,
-      search: input.search,
-    })
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
+    const { source, issues, truncated } = await readDirectorySyncIssues(input.organizationId)
     const lines = [ISSUE_CSV_HEADER]
     for (const issue of issues) {
       const { problem, outcome } = source
@@ -121,11 +105,9 @@ export const exportPeopleSyncIssues = defineAuthorizedOrganizationUseCase({
     action: AuditAction.ORG_PEOPLE_SYNC_ISSUES_EXPORTED,
     resourceType: AuditResourceType.ORGANIZATION,
     resourceId: input.organizationId,
-    description: 'Exported people directory sync issues',
+    description: 'Exported people directory sync warnings',
     metadata: {
       format: 'csv',
-      category: input.category ?? 'all',
-      searched: Boolean(input.search?.trim()),
       rowCount: result.rowCount,
       truncated: result.truncated,
     },

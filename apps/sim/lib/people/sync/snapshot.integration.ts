@@ -459,7 +459,7 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     name: 'SCIM formatted report',
     manager: { memberId: lead.id },
   })
-  expect((await readDirectorySyncIssues(organizationId, {})).issues).toEqual([
+  expect((await readDirectorySyncIssues(organizationId)).issues).toEqual([
     expect.objectContaining({
       kind: 'duplicate_email',
       externalId: suspended.id,

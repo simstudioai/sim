@@ -18,7 +18,7 @@ import {
   configureDirectorySync,
   disconnectDirectorySync,
   getDirectorySync,
-  listDirectorySyncIssues,
+  previewDirectorySyncIssues,
   readDirectorySyncIssues,
   requestDirectorySync,
 } from '@/lib/people/sync/service'
@@ -102,9 +102,9 @@ async function chart() {
   return new Map(rows.map((row) => [row.externalId, row]))
 }
 
-/** Every category, in the order the issues page and the export list them. */
+/** Every category, in the order the dialog and the export list them. */
 async function issues() {
-  return (await readDirectorySyncIssues(organizationId, {})).issues
+  return (await readDirectorySyncIssues(organizationId)).issues
 }
 
 const email = (id: string) => `${id}@example.test`
@@ -131,11 +131,11 @@ it('settles an email shared across pages by the account whose login is that emai
   ])
   expect(status).toMatchObject({
     peopleCount: 1,
-    issueCounts: { needsReview: 0, resolved: 1, kept: 0, skipped: 0, changed: 0 },
+    issueCounts: { resolved: 1, kept: 0, skipped: 0, changed: 0 },
   })
 })
 
-it('holds a shared email no login settles for review, keeping the account already in the chart as it was', async () => {
+it('skips a new account sharing an email no login settles, keeping the account already in the chart as it was', async () => {
   await sync([{ id: 'pat', email: email('pat'), login: 'pat.login@example.test', title: 'Lead' }])
   const before = (await chart()).get('pat')
 
@@ -148,25 +148,21 @@ it('holds a shared email no login settles for review, keeping the account alread
   expect(published.get('pat')).toMatchObject({ id: before?.id, title: 'Lead' })
   expect(await issues()).toEqual([
     expect.objectContaining({
-      externalId: 'contractor',
-      resolution: 'needs_review',
-      keptPrevious: false,
-      title: 'Temp',
-    }),
-    expect.objectContaining({
+      category: 'kept',
       externalId: 'pat',
       resolution: 'needs_review',
       keptPrevious: true,
       login: 'pat.login@example.test',
     }),
+    expect.objectContaining({
+      category: 'skipped',
+      externalId: 'contractor',
+      resolution: 'needs_review',
+      keptPrevious: false,
+      title: 'Temp',
+    }),
   ])
-  expect(status.issueCounts).toEqual({
-    needsReview: 1,
-    resolved: 0,
-    kept: 0,
-    skipped: 0,
-    changed: 0,
-  })
+  expect(status.issueCounts).toEqual({ resolved: 0, kept: 1, skipped: 1, changed: 0 })
 })
 
 it('keeps an account already in the chart that becomes unreadable, with its public ID and reports, and skips a new one', async () => {
@@ -199,7 +195,6 @@ it('keeps an account already in the chart that becomes unreadable, with its publ
     }),
   ])
   expect(status.issueCounts).toEqual({
-    needsReview: 0,
     resolved: 0,
     kept: 1,
     skipped: 1,
@@ -243,7 +238,6 @@ it('leaves the chart intact when most of the directory loses its email', async (
       managerExternalId: row.managerExternalId,
     })
   expect(status.issueCounts).toEqual({
-    needsReview: 0,
     resolved: 0,
     kept: 50,
     skipped: 0,
@@ -263,8 +257,18 @@ it('publishes an account whose field is over 2,048 characters, keeping the last 
   expect(published.get('veteran')).toMatchObject({ title: 'Lead', department: 'Sales' })
   expect(published.get('hire')).toMatchObject({ title: null, department: 'Ops' })
   expect(await issues()).toEqual([
-    expect.objectContaining({ kind: 'field_cleared', externalId: 'hire', fields: ['title'] }),
-    expect.objectContaining({ kind: 'field_cleared', externalId: 'veteran', fields: ['title'] }),
+    expect.objectContaining({
+      kind: 'field_cleared',
+      externalId: 'hire',
+      fields: ['title'],
+      keptPrevious: false,
+    }),
+    expect.objectContaining({
+      kind: 'field_cleared',
+      externalId: 'veteran',
+      fields: ['title'],
+      keptPrevious: true,
+    }),
   ])
   expect(status.issueCounts.changed).toBe(2)
 })
@@ -294,29 +298,24 @@ it('replaces the issue list on every publish, carrying forward when an issue beg
   expect(new Date(current.get('c')?.since ?? 0).getTime()).toBeGreaterThan(firstSeen.getTime())
 })
 
-it('lists one category at a time and matches a search literally against name, username and email', async () => {
-  await sync([
-    { id: 'pat', email: 'team@example.test', login: 'pat.login@example.test' },
-    { id: 'sam', email: 'team@example.test', login: 'sam.login@example.test' },
-    { id: 'pct', login: '50%off' },
-    { id: 'raw', login: 'raw' },
-  ])
+it('previews only the first skipped and kept accounts, and exports every warning', async () => {
+  const shared = ['s1', 's2', 's3', 's4'].flatMap((key) =>
+    ['a', 'b', 'c'].map((suffix) => ({
+      id: `${key}-${suffix}`,
+      email: `${key}@example.test`,
+      login: suffix === 'a' ? `${key}@example.test` : `${key}.${suffix}@example.test`,
+    }))
+  )
+  const unreadable = ['u1', 'u2', 'u3', 'u4'].map((id) => ({ id, login: 'no address' }))
+  const status = await sync([...shared, ...unreadable])
+  expect(status.issueCounts).toMatchObject({ resolved: 4, skipped: 4 })
 
-  const review = await listDirectorySyncIssues(organizationId, { category: 'review' })
-  expect(review.data.map((row) => row.externalId)).toEqual(['pat', 'sam'])
-  const skipped = await listDirectorySyncIssues(organizationId, { category: 'skipped' })
-  expect(skipped.data.map((row) => row.externalId)).toEqual(['pct', 'raw'])
+  const preview = await previewDirectorySyncIssues(organizationId)
+  expect(preview.map((row) => row.externalId)).toEqual(['u1', 'u2', 'u3'])
 
-  const percent = await listDirectorySyncIssues(organizationId, {
-    category: 'skipped',
-    search: '%',
-  })
-  expect(percent.data.map((row) => row.externalId)).toEqual(['pct'])
-  const byLogin = await readDirectorySyncIssues(organizationId, { search: 'SAM.LOGIN' })
-  expect(byLogin.issues).toEqual([
-    expect.objectContaining({ externalId: 'sam', category: 'review' }),
-  ])
-  expect(byLogin).toMatchObject({
+  const exported = await readDirectorySyncIssues(organizationId)
+  expect(exported.issues).toHaveLength(12)
+  expect(exported).toMatchObject({
     source: { source: 'okta', sourceTarget: 'issues.okta.com' },
     truncated: false,
   })

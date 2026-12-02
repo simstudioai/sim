@@ -47,7 +47,6 @@ export function organizationRoutes(organizationId: string) {
     simLinks: `${root}/links`,
     people: `${root}/people`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
-    peopleSyncIssues: `${root}/people/sync-issues`,
     organizationSecrets: `${root}/settings/integrations/secrets`,
     skills: `${root}/skills`,
     settings: `${root}/settings`,

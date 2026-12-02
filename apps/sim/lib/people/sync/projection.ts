@@ -160,7 +160,8 @@ export async function publishStagedSnapshot(
       resolution: null,
       keptPrevious: keptIds.has(row.externalId),
     })
-  await tx.execute(sql`
+  // A field the source gave unreadably keeps its value from the chart for an account already in it.
+  const restored = await tx.execute<{ externalId: string }>(sql`
     UPDATE ${stage} s SET
       title = CASE WHEN 'title' = ANY(string_to_array(s.issue_field, ',')) THEN e.title ELSE s.title END,
       department = CASE WHEN 'department' = ANY(string_to_array(s.issue_field, ',')) THEN e.department ELSE s.department END,
@@ -170,7 +171,9 @@ export async function publishStagedSnapshot(
     FROM ${entry} e
     WHERE s.organization_id = ${run.organizationId} AND s.run_id = ${run.runId} AND s.issue = 'field_cleared'
       AND e.organization_id = s.organization_id AND e.external_id = s.external_id
+    RETURNING s.external_id AS "externalId"
   `)
+  const restoredIds = new Set(restored.map((row) => row.externalId))
   await tx.execute(
     sql`DELETE FROM ${stage} WHERE ${inRun} AND issue IN ('invalid_email', 'duplicate_email')`
   )
@@ -244,7 +247,7 @@ export async function publishStagedSnapshot(
       kind: 'field_cleared',
       title: null,
       resolution: null,
-      keptPrevious: false,
+      keptPrevious: restoredIds.has(row.externalId),
     })
 
   await tx.execute(sql`
