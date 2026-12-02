@@ -165,6 +165,7 @@
     "hono": "4.13.18",
     "image-size": "2.0.4",
     "ip-address": "10.7.4",
+    "katex": "0.18.2",
     "postcss": "8.5.32",
     "prosemirror-model": "1.25.12",
     "prosemirror-state": "1.4.4",
