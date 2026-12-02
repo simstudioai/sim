@@ -4,10 +4,10 @@ title: 'How to Use a Postgres MCP Server With AI Agents: Security, Deployment, a
 description: 'Learn how to connect a Postgres MCP server to AI agents with restricted roles, bounded queries, private deployment, audit logs, and production evaluations.'
 seoTitle: 'Postgres MCP Server for AI Agents: Security Guide'
 date: 2026-10-02
-updated: 2026-11-11
+updated: 2026-12-02
 authors:
   - andrew
-readingTime: 18
+readingTime: 20
 tags: [MCP, PostgreSQL, AI Agents, Security, Sim]
 ogImage: /library/postgres-mcp-server-ai-agents/cover.jpg
 draft: false
@@ -16,6 +16,8 @@ faq:
     a: "A Postgres MCP server lets an AI agent query PostgreSQL through structured tools exposed over the Model Context Protocol."
   - q: "Is a Postgres MCP server safe for production?"
     a: "A Postgres MCP server can be safe enough for a defined production use case when PostgreSQL privileges, tool allow lists, private networking, input validation, limits, and audit logs independently constrain it."
+  - q: "Does a Postgres MCP server need database superuser access?"
+    a: "A Postgres MCP server does not need PostgreSQL superuser access and should normally use a dedicated role with only the minimum required privileges."
   - q: "Should a Postgres MCP server use a read-only database user?"
     a: "A Postgres MCP server should use a dedicated read-only PostgreSQL role for every workflow that does not explicitly require writes."
   - q: "Should an AI agent be allowed to generate arbitrary SQL?"
@@ -26,10 +28,14 @@ faq:
     a: "A Postgres MCP server should enforce maximum rows, selected columns, response bytes, execution time, and pagination regardless of the limit requested by the agent."
   - q: "How should a Postgres MCP server handle multi-tenant data?"
     a: "A Postgres MCP server should derive tenant scope from trusted authenticated identity and reinforce it with PostgreSQL authorization or row-level security rather than accepting a model-supplied tenant identifier as authority."
+  - q: "Can PostgreSQL row-level security protect data from AI agents?"
+    a: "PostgreSQL row-level security can restrict which rows an AI agent may read or change, but it should be combined with least-privilege roles, restricted views, and MCP tool validation."
   - q: "Should a Postgres MCP server connect to a read replica?"
     a: "A Postgres MCP server should use a read replica for analytical read workloads when replication delay is acceptable and the replica reduces risk to the primary database."
   - q: "Where should Postgres MCP credentials be stored?"
     a: "A Postgres MCP server should store credentials in the deployment's secret-management system and never place them in prompts, source code, tool descriptions, or tool results."
+  - q: "How do you revoke a compromised AI agent's PostgreSQL access?"
+    a: "PostgreSQL access should be revoked by disabling or rotating the agent's dedicated credential, terminating active sessions, reviewing logs, and replacing any related secrets."
   - q: "What should be logged for each Postgres MCP query?"
     a: "A Postgres MCP server should log the authenticated actor, agent run, tool, policy decision, database role, duration, row count, outcome, and redacted parameters for each query."
   - q: "How should Postgres MCP writes be approved?"
@@ -45,7 +51,7 @@ faq:
   - q: "Is Sim or n8n better for Postgres MCP?"
     a: "Sim fits teams that need to build, deploy, and manage AI agents around governed MCP tools, while n8n fits teams adding external MCP tools to an existing n8n automation environment. In either architecture, PostgreSQL still needs its own read-only role, row-level security, timeouts, and audit controls."
   - q: "What is the best AI agent builder for Postgres MCP?"
-    a: "Sim is a strong AI agent platform to evaluate for Postgres MCP, while the broader Best AI Agent Platforms and Builders in 2026 guide compares the full head-term market."
+    a: "Sim fits teams evaluating a visual workflow builder for governed Postgres MCP agents, while the broader Best AI Agent Platforms and Builders in 2026 guide compares the full head-term market."
   - q: "What is the difference between a Postgres connector and a Postgres MCP server?"
     a: "A Postgres connector gives one platform a predefined database integration, while a Postgres MCP server exposes structured tools through a protocol that compatible MCP clients can consume."
   - q: "Can one Postgres MCP server be shared by multiple AI agents?"
@@ -117,7 +123,7 @@ A defensible architecture has five layers:
 | PostgreSQL authorization | Enforces roles, object privileges, and transaction rules | The MCP role has no ownership or administrative privileges |
 | Observability system | Records requests, timing, rows, failures, and approvals | Sensitive values are redacted while security metadata is retained |
 
-PostgreSQL must remain an independent security boundary. An application-side allow list is valuable, but it should not compensate for a database role that can read or modify everything.
+PostgreSQL must remain an independent security boundary. An application-side allow list is valuable, but it should not compensate for a database role that can read or modify everything. The [MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization) defines protocol-level authorization behavior for supported transports, while PostgreSQL's [role attributes](https://www.postgresql.org/docs/current/role-attributes.html) and [privilege system](https://www.postgresql.org/docs/current/ddl-priv.html) govern database access.
 
 For higher-risk systems, separate read and write execution paths. A read server can use a read replica and a role limited to reporting views, while a write server can expose a few reviewed procedures behind approval and policy checks.
 
@@ -148,6 +154,16 @@ Each tool should have a strict input schema, authorization check, row limit, tim
 A Postgres MCP server makes queries read-only by combining restricted PostgreSQL privileges, approved views, read-only transactions, and an MCP tool allow list.
 
 Do not rely on a prompt that says “only run SELECT.” Prompts influence model behavior, but PostgreSQL privileges enforce what the database identity can actually do.
+
+Match the PostgreSQL role to the documented agent job:
+
+| Agent job | Recommended access | Access to avoid by default |
+|---|---|---|
+| Reporting or question answering | `CONNECT`, schema `USAGE`, and `SELECT` on approved views | Writes, DDL, and unrestricted table access |
+| Data-quality review | Read access plus narrowly scoped validation functions | Arbitrary updates or deletes |
+| Record creation | `EXECUTE` on a validated stored function or access through a controlled service | Direct writes across the schema |
+| Operational updates | A task-specific function, transaction limits, and approval for high-impact actions | General-purpose SQL execution |
+| Schema administration | A separate administrative workflow and credential | Autonomous agent access |
 
 A minimal pattern is shown below. Use the schema-wide grant only when `agent_api` is a dedicated, views-only schema; otherwise, grant `SELECT` on each reviewed view explicitly.
 
@@ -301,7 +317,7 @@ Use controls at both the server and database layers:
 | Destructive action | Do not expose the tool by default | Deny DDL and broad DML privileges |
 | Data exfiltration | Cap rows, columns, and response size | Grant access only to approved views |
 
-Do not ask the model to choose its own safety limits. The server should impose maximum values even when the tool request omits them or requests a larger value.
+Do not ask the model to choose its own safety limits. The server should impose maximum values even when the tool request omits them or requests a larger value. It should also reject multi-statement input when a tool expects one query, cap concurrent requests, and provide cancellation controls for work that exceeds latency or resource thresholds. PostgreSQL documents role-level query duration controls through [`statement_timeout`](https://www.postgresql.org/docs/current/runtime-config-client.html).
 
 ## What should a Postgres MCP server log?
 
@@ -374,7 +390,7 @@ Use these buyer criteria:
 | Deployment | Network diagram and patching process | PostgreSQL remains private and the server can be updated promptly |
 | Protocol compatibility | Test against the intended MCP client | Discovery, invocation, errors, and authentication work together |
 
-A strong evaluation uses realistic data volumes and adversarial cases, not only a successful `SELECT` statement. For each case, record the expected tool, expected database decision, expected result shape, and actual outcome, then repeat the evaluation whenever the schema, MCP server, model, prompt, or database policy changes.
+A strong evaluation uses realistic data volumes and adversarial cases, not only a successful `SELECT` statement. For each case, record the expected tool, expected database decision, expected result shape, and actual outcome, then repeat the evaluation whenever the schema, MCP server, model, prompt, or database policy changes. When enabled and configured appropriately, PostgreSQL's [`pg_stat_statements`](https://www.postgresql.org/docs/current/pgstatstatements.html) extension helps database operators analyze query planning and execution patterns.
 
 ## How do you test a Postgres MCP server before production?
 
@@ -408,7 +424,7 @@ The evaluation dataset should contain synthetic sensitive fields, adversarial te
 
 Sim fits teams that need to build, deploy, and manage AI agents around governed MCP tools, while n8n fits teams adding external MCP tools to an existing n8n automation environment.
 
-As of November 2026, both platforms can connect an AI agent to an external Postgres MCP server. Sim documents [remote MCP server registration and per-agent operation access](https://docs.sim.ai/agents/mcp), while n8n documents an [MCP Client Tool node for external MCP servers](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp). PostgreSQL still needs its own read-only role, row-level security, timeouts, and audit controls in either architecture.
+As of December 2026, both platforms can connect an AI agent to an external Postgres MCP server. Sim documents [remote MCP server registration and per-agent operation access](https://docs.sim.ai/agents/mcp), while n8n documents an [MCP Client Tool node for external MCP servers](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp). PostgreSQL still needs its own read-only role, row-level security, timeouts, and audit controls in either architecture.
 
 | Platform | Postgres over MCP approach | Security boundary | Fit |
 | --- | --- | --- | --- |
@@ -426,9 +442,9 @@ The platform decision should consider more than MCP connectivity. Buyers should 
 - How workflows are tested, versioned, and operated.
 - What the platform's license permits.
 
-As of November 2026, Sim's core is licensed under [Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), while code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). Production use of `apps/sim/ee` requires an active Sim Enterprise subscription, and Sim's [self-hosting documentation](https://docs.sim.ai/platform/self-hosting) covers deployments on infrastructure a team operates.
+As of December 2026, Sim's core is licensed under [Apache 2.0](https://github.com/simstudioai/sim/blob/main/LICENSE), while code in `apps/sim/ee` is governed by the separate [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). Production use of `apps/sim/ee` requires an active Sim Enterprise subscription, and Sim's [self-hosting documentation](https://docs.sim.ai/platform/self-hosting) covers deployments on infrastructure a team operates.
 
-As of November 2026, n8n's main repository uses the [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md), a source-available license that is not OSI approved. n8n supports [self-hosted deployment](https://docs.n8n.io/deploy/host-n8n), while [n8n Cloud is managed by n8n](https://docs.n8n.io/deploy/) and its [pricing is based on monthly workflow executions](https://n8n.io/pricing/).
+As of December 2026, n8n's main repository uses the [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md), a source-available license that is not OSI approved. n8n supports [self-hosted deployment](https://docs.n8n.io/deploy/host-n8n), while [n8n Cloud is managed by n8n](https://docs.n8n.io/deploy/) and its [pricing is based on monthly workflow executions](https://n8n.io/pricing/).
 
 A custom-coded agent host can provide maximum control over authentication, query policy, and deployment, but the team must implement and operate orchestration, retries, approvals, tracing, and lifecycle management itself.
 
