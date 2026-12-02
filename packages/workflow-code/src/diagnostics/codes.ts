@@ -174,8 +174,8 @@ const COMPILE_EDGE_CODES = [
   'W_SUBFLOW_HANDLE_SCOPE',
   /**
    * Wiring that closes a cycle among enabled blocks (a self-loop included). The executor makes each
-   * block wait for every incoming edge, so no block on a cycle ever runs; repeat work with loop.forEach()/loop.for() or
-   * parallel().
+   * block wait for every incoming edge, so no block on a cycle ever runs; repeat work with
+   * loop.forEach()/loop.for() or parallel().
    */
   'E_EDGE_CYCLE',
   /**

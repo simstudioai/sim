@@ -89,7 +89,7 @@ Ctrl-C. If the CLI says a write may have happened, `status` shows whether it did
 
 ### `E_UNSUPPORTED_SYNTAX` [#e-unsupported-syntax]
 
-The file holds a form Sim cannot read without running it, such as a helper function, an `if`, a loop that creates blocks, or an import from anything but `@sim/workflow-sdk`. Write each block as its own `const`, use `loop()`, `parallel()`, `condition` or `router` blocks for control flow, and put logic inside function code. The hint names the supported form; [File syntax](/workflows/code/syntax) lists them all.
+The file holds a form Sim cannot read without running it, such as a helper function, an `if`, a loop that creates blocks, or an import from anything but `@sim/workflow-sdk`. Write each block as its own `const`, use `loop.forEach()`/`loop.for()`, `parallel()`, `condition` or `router` blocks for control flow, and put logic inside function code. The hint names the supported form; [File syntax](/workflows/code/syntax) lists them all.
 
 ### `E_UNKNOWN_BUILDER` and `E_UNKNOWN_PARAM` [#e-unknown-param]
 
@@ -139,7 +139,7 @@ Your role in the workspace, or a workspace API key, does not allow the change. T
 
 ### `E_EDGE_CYCLE` [#e-edge-cycle]
 
-The wiring closes a cycle, so no block on it would ever run. Remove the edge the finding points at, and repeat work with `loop()` instead.
+The wiring closes a cycle, so no block on it would ever run. Remove the edge the finding points at, and repeat work with `loop.forEach()`/`loop.for()` or `parallel()` instead.
 
 ### `E_STORED_VALUE_MISSING` [#e-stored-value-missing]
 
