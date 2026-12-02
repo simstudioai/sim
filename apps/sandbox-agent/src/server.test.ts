@@ -8,7 +8,7 @@ import {
 } from '@sim/sandbox-agent-protocol'
 import { generateId } from '@sim/utils/id'
 import { describe, expect, it, vi } from 'vitest'
-import { isAlive, startTestAgent } from '@/test-agent'
+import { isAlive, readEvents, startTestAgent } from '@/test-agent'
 
 describe('authentication', () => {
   it('serves /healthz without a token and refuses every other route without the right one', async () => {
@@ -95,38 +95,43 @@ describe('request limits', () => {
 })
 
 describe('lifetime', () => {
-  it('never shortens the deadline', async () => {
+  it('extends by a relative duration and never shortens the deadline', async () => {
     const agent = await startTestAgent()
     try {
-      const extend = async (expiresAtMs: number) => {
+      const extend = async (ttlMs: number) => {
         const response = await agent.request(SANDBOX_AGENT_ROUTES.lifetime, {
           method: 'POST',
-          body: JSON.stringify({ expiresAtMs }),
+          body: JSON.stringify({ ttlMs }),
         })
-        return ((await response.json()) as { expiresAtMs: number }).expiresAtMs
+        return ((await response.json()) as { remainingMs: number }).remainingMs
       }
-      const later = Date.now() + 3_600_000
-      expect(await extend(later)).toBe(later)
-      expect(await extend(later - 60_000)).toBe(later)
+      const first = await extend(3_600_000)
+      expect(first).toBeGreaterThan(3_590_000)
+      expect(first).toBeLessThanOrEqual(3_600_000)
+      expect(await extend(60_000)).toBeGreaterThan(3_500_000)
     } finally {
       await agent.stop()
     }
   })
 
-  it('kills every process group and exits 0 when the deadline passes', async () => {
+  it('reports lifetime expiry to attached clients, kills every group, and exits 0', async () => {
     const agent = await startTestAgent({
       env: { [SANDBOX_AGENT_EXPIRES_AT_ENV]: String(Date.now() + 3_000) },
     })
     try {
       const pidFile = path.join(agent.root, `survivor-${generateId()}`)
-      void agent.startProcess({
-        shell: `sleep 600 & echo $! > ${pidFile}; wait`,
-        timeoutMs: 60_000,
-      })
+      const stream = agent
+        .startProcess({ shell: `sleep 600 & echo $! > ${pidFile}; wait`, timeoutMs: 60_000 })
+        .then(readEvents)
       await vi.waitFor(() => expect(readFileSync(pidFile, 'utf8')).toMatch(/^\d+\n$/), {
         timeout: 5_000,
       })
       const grandchild = Number(readFileSync(pidFile, 'utf8'))
+      expect((await stream).at(-1)).toMatchObject({
+        type: 'exit',
+        exitCode: 137,
+        lifetimeExpired: true,
+      })
       expect(await agent.exited).toBe(0)
       await vi.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 })
     } finally {

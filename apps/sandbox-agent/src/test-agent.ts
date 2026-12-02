@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -132,12 +132,20 @@ export function stdoutOf(events: StreamEvent[]): string {
   return events.map((event) => (event.type === 'stdout' ? event.data : '')).join('')
 }
 
-/** True while a process with this pid exists (a zombie counts until it is reaped). */
+/**
+ * True while a process with this pid is running. A zombie counts as gone: it has exited and only
+ * waits for a parent to reap it, which in a container without an init can be never.
+ */
 export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
-    return true
   } catch {
     return false
+  }
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'
+  } catch {
+    return true
   }
 }

@@ -21,13 +21,18 @@ export class Lifetime {
     return this.deadlineMs
   }
 
-  /** Moves the deadline to `expiresAtMs` unless it is already later; returns the deadline in force. */
-  extend(expiresAtMs: number): number {
-    if (this.deadlineMs === undefined || expiresAtMs > this.deadlineMs) {
-      this.deadlineMs = expiresAtMs
+  /**
+   * Keeps the sandbox alive at least `ttlMs` from now, unless the deadline is already later, and
+   * returns the milliseconds remaining. Durations rather than instants keep the app's and the
+   * pod's clocks from having to agree.
+   */
+  extend(ttlMs: number): number {
+    const requested = Date.now() + ttlMs
+    if (this.deadlineMs === undefined || requested > this.deadlineMs) {
+      this.deadlineMs = requested
       this.arm()
     }
-    return this.deadlineMs
+    return Math.max(0, this.deadlineMs - Date.now())
   }
 
   private arm(): void {

@@ -11,6 +11,7 @@ import {
 } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { Accounts } from '@/accounts'
+import { COMMAND_MARKER_ENV, reapCommandProcesses } from '@/descendants'
 import { verifyCliAsUser } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgentProcesses')
@@ -20,6 +21,11 @@ export type RecordedEvent = Exclude<ProcessEvent, { type: 'heartbeat' }>
 
 /** Exit status reported when the agent's own timeout stopped the process (as E2B reports it). */
 const TIMEOUT_EXIT_CODE = 124
+
+/** Exit status reported for a process the sandbox's lifetime ended (SIGKILL's shell code). */
+const LIFETIME_EXIT_CODE = 137
+
+/** How long a signal for a key no start has named keeps that key refused. */
 
 /**
  * How long a finished process's output pipes may stay open after the process itself exited.
@@ -50,10 +56,20 @@ export class ProcessRecord {
   private child?: ChildProcess
   private cancelled = false
 
+  /**
+   * @param fingerprint Digest of the start request, or null for a tombstone: a key signalled
+   *   before any start arrived, which any later start attaches to and finds already refused.
+   * @param reapDescendants Whether the command's whole process tree dies with it (sessions).
+   */
   constructor(
     readonly key: string,
-    readonly fingerprint: string
+    readonly fingerprint: string | null,
+    readonly reapDescendants = false
   ) {}
+
+  get pid(): number | undefined {
+    return this.child?.pid
+  }
 
   get finished(): boolean {
     return this.state === 'finished'
@@ -114,6 +130,25 @@ export class ProcessRecord {
     }
     return killGroup(this.child?.pid, signal)
   }
+
+  /**
+   * Ends the record because the sandbox's lifetime ran out: kills its processes and reports a
+   * final `exit` flagged `lifetimeExpired` (or, before launch, a `cancelled` refusal) right away,
+   * so attached clients learn the outcome before the agent exits.
+   */
+  expire(): void {
+    if (this.finished) return
+    if (this.state === 'launching') {
+      this.cancelled = true
+      this.emit({ type: 'rejected', reason: 'cancelled' })
+      return
+    }
+    killGroup(this.child?.pid, 'SIGKILL')
+    if (this.reapDescendants && this.child?.pid !== undefined) {
+      reapCommandProcesses(this.child.pid, this.key)
+    }
+    this.emit({ type: 'exit', exitCode: LIFETIME_EXIT_CODE, lifetimeExpired: true })
+  }
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -141,6 +176,12 @@ function fingerprintOf(request: StartProcessRequest): string {
   return createHash('sha256').update(JSON.stringify(request)).digest('hex')
 }
 
+/**
+ * Login shell, as E2B's `commands.run` invokes it (`/bin/bash -l -c`), so profile scripts the
+ * image installs apply exactly as they do there.
+ */
+const SHELL = ['/bin/bash', '-l', '-c'] as const
+
 export type StartOutcome =
   | { record: ProcessRecord }
   | { error: 'process_key_conflict' | 'too_many_processes' }
@@ -152,9 +193,16 @@ export type StartOutcome =
 export class ProcessTable {
   private readonly records = new Map<string, ProcessRecord>()
 
+  /**
+   * @param reapAsUser Repeats a command's descendant sweep as the sandbox user. The root daemon
+   *   runs without CAP_SYS_PTRACE, so it cannot read another uid's `/proc/<pid>/environ`; the
+   *   sandbox user can read its own processes', which is how a `setsid` escapee running as the
+   *   user is still found by its marker.
+   */
   constructor(
     private readonly accounts: Accounts,
-    private readonly baseEnvironment: Record<string, string>
+    private readonly baseEnvironment: Record<string, string>,
+    private readonly reapAsUser: (leaderPid: number, marker: string) => Promise<void>
   ) {}
 
   get(key: string): ProcessRecord | undefined {
@@ -165,7 +213,7 @@ export class ProcessTable {
     const fingerprint = fingerprintOf(request)
     const existing = this.records.get(request.processKey)
     if (existing) {
-      return existing.fingerprint === fingerprint
+      return existing.fingerprint === fingerprint || existing.fingerprint === null
         ? { record: existing }
         : { error: 'process_key_conflict' }
     }
@@ -174,7 +222,11 @@ export class ProcessTable {
     if (active >= MAX_RUNNING_PROCESSES || this.records.size >= MAX_RECORDED_PROCESSES) {
       return { error: 'too_many_processes' }
     }
-    const record = new ProcessRecord(request.processKey, fingerprint)
+    const record = new ProcessRecord(
+      request.processKey,
+      fingerprint,
+      request.reapDescendants === true
+    )
     this.records.set(request.processKey, record)
     void this.launch(record, request).catch((error: unknown) => {
       logger.error('Process launch failed', { error: getErrorMessage(error) })
@@ -183,9 +235,25 @@ export class ProcessTable {
     return { record }
   }
 
-  /** Kills every running process group; used when the sandbox's lifetime ends. */
-  killAll(): void {
-    for (const record of this.records.values()) record.signal('SIGKILL')
+  /**
+   * Signals a process by key. A key no start has named yet gets a tombstone: a finished record
+   * refused as `cancelled`, which a start racing in afterwards attaches to instead of launching,
+   * so a Stop that overtakes its own start still prevents the run. Returns whether a live process
+   * (or pending launch) was signalled.
+   */
+  signal(key: string, signal: 'SIGTERM' | 'SIGKILL'): boolean {
+    const record = this.records.get(key)
+    if (record) return record.signal(signal)
+    this.evictFinished()
+    const tombstone = new ProcessRecord(key, null)
+    tombstone.emit({ type: 'rejected', reason: 'cancelled' })
+    this.records.set(key, tombstone)
+    return false
+  }
+
+  /** Ends every live record; used when the sandbox's lifetime ends or the pod is stopping. */
+  expireAll(): void {
+    for (const record of this.records.values()) record.expire()
   }
 
   private evictFinished(): void {
@@ -223,7 +291,7 @@ export class ProcessTable {
     }
     if (record.wasCancelled) return this.reject(record, 'cancelled')
 
-    const [file, ...args] = request.argv ?? ['/bin/bash', '-c', request.shell ?? '']
+    const [file, ...args] = request.argv ?? [...SHELL, request.shell ?? '']
     const child = spawn(file, args, {
       cwd: request.cwd ?? identity.home,
       env: {
@@ -232,6 +300,7 @@ export class ProcessTable {
         USER: identity.name,
         LOGNAME: identity.name,
         ...request.envs,
+        ...(request.reapDescendants ? { [COMMAND_MARKER_ENV]: request.processKey } : {}),
       },
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -246,7 +315,7 @@ export class ProcessTable {
     }
     record.attach(child)
     record.emit({ type: 'started', pid })
-    superviseProcess(record, child, pid, request)
+    superviseProcess(record, child, pid, request, this.reapAsUser)
   }
 }
 
@@ -255,9 +324,12 @@ function superviseProcess(
   record: ProcessRecord,
   child: ChildProcess,
   pid: number,
-  request: StartProcessRequest
+  request: StartProcessRequest,
+  reapAsUser: (leaderPid: number, marker: string) => Promise<void>
 ): void {
   let timedOut = false
+  /** Settles once a reaped command's descendants are gone; the exit is reported after it. */
+  let reaped: Promise<void> = Promise.resolve()
   let outputLimitExceeded = false
   let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined
   let drainTimer: ReturnType<typeof setTimeout> | undefined
@@ -327,8 +399,10 @@ function superviseProcess(
   const flushStdout = forward(child.stdout, 'stdout')
   const flushStderr = forward(child.stderr, 'stderr')
 
-  const finish = () => {
+  const finish = async () => {
     if (record.finished || !exit) return
+    await reaped
+    if (record.finished) return
     flushStdout()
     flushStderr()
     clearTimeout(timeoutTimer)
@@ -347,11 +421,18 @@ function superviseProcess(
 
   child.on('exit', (code, signal) => {
     exit = { code, signal }
+    if (record.reapDescendants) {
+      killGroup(pid, 'SIGKILL')
+      reapCommandProcesses(pid, record.key)
+      reaped = reapAsUser(pid, record.key).catch((error: unknown) => {
+        logger.warn('Sandbox-user descendant sweep failed', { error: getErrorMessage(error) })
+      })
+    }
     drainTimer = setTimeout(() => {
       child.stdout?.destroy()
       child.stderr?.destroy()
-      finish()
+      void finish()
     }, PIPE_DRAIN_GRACE_MS)
   })
-  child.on('close', finish)
+  child.on('close', () => void finish())
 }

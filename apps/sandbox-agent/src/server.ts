@@ -209,15 +209,15 @@ async function route(request: Request, url: URL, deps: AgentServerDependencies) 
   const processRoute = /^\/v1\/processes\/([^/]+)\/(events|signal)$/.exec(pathname)
   if (processRoute) {
     const key = parse(sandboxAgentProcessKeySchema, decodeURIComponent(processRoute[1]))
-    const record = deps.processes.get(key)
-    if (!record) throw new RequestError('not_found', 'No process has this processKey')
     if (processRoute[2] === 'events') {
       if (method !== 'GET') throw new RequestError('method_not_allowed', 'Use GET')
+      const record = deps.processes.get(key)
+      if (!record) throw new RequestError('not_found', 'No process has this processKey')
       return eventStream(record, parseSeq(url.searchParams.get('from')))
     }
     if (method !== 'POST') throw new RequestError('method_not_allowed', 'Use POST')
     const { signal } = parse(signalProcessRequestSchema, await readJson(request))
-    return json({ delivered: record.signal(signal) })
+    return json({ delivered: deps.processes.signal(key, signal) })
   }
 
   const files = (user: 'root' | 'user') => (user === 'root' ? ROOT_FILES : deps.userFiles)
@@ -260,8 +260,8 @@ async function route(request: Request, url: URL, deps: AgentServerDependencies) 
 
   if (pathname === SANDBOX_AGENT_ROUTES.lifetime) {
     if (method !== 'POST') throw new RequestError('method_not_allowed', 'Use POST')
-    const { expiresAtMs } = parse(lifetimeRequestSchema, await readJson(request))
-    return json({ expiresAtMs: deps.lifetime.extend(expiresAtMs) })
+    const { ttlMs } = parse(lifetimeRequestSchema, await readJson(request))
+    return json({ remainingMs: deps.lifetime.extend(ttlMs) })
   }
 
   throw new RequestError('not_found', 'No such route')

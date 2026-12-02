@@ -12,14 +12,24 @@ import { runCliVerifier } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgent')
 
+/** How long a stopping agent waits for clients to read the final exit events. */
+const SHUTDOWN_FLUSH_MS = 1_000
+
 async function serve(): Promise<void> {
   const config = readAgentConfig(process.env)
   const accounts = resolveAccounts()
-  const processes = new ProcessTable(accounts, config.baseEnvironment)
+  const userFiles = new FileWorker(accounts.identityFor('user'), config.baseEnvironment)
+  const processes = new ProcessTable(accounts, config.baseEnvironment, (leaderPid, marker) =>
+    userFiles.reap(leaderPid, marker)
+  )
+  let stopping = false
   const shutdown = (reason: string) => {
+    if (stopping) return
+    stopping = true
     logger.info('Sandbox agent stopping every process', { reason })
-    processes.killAll()
-    process.exit(0)
+    processes.expireAll()
+    // Attached streams get a moment to carry the final exit events before the agent is gone.
+    setTimeout(() => process.exit(0), SHUTDOWN_FLUSH_MS)
   }
   const lifetime = new Lifetime(config.expiresAtMs, () => shutdown('lifetime ended'))
   // As a container's PID 1 the agent gets no default signal handling, so a pod deletion's
@@ -30,7 +40,7 @@ async function serve(): Promise<void> {
     tokenSha256: config.tokenSha256,
     host: config.host,
     port: config.port,
-    userFiles: new FileWorker(accounts.identityFor('user'), config.baseEnvironment),
+    userFiles,
     processes,
     lifetime,
   })

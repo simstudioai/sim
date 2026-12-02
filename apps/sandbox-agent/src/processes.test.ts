@@ -69,6 +69,13 @@ describe('process launch', () => {
     expect(Object.keys(environment).filter((name) => name.startsWith('REDIS_'))).toEqual([])
   })
 
+  it('runs shell commands in a login shell, as E2B does', async () => {
+    const events = await readEvents(
+      await agent.startProcess({ shell: 'shopt -q login_shell && echo login' })
+    )
+    expect(stdoutOf(events)).toBe('login\n')
+  })
+
   it('rejects a relative working directory', async () => {
     const response = await agent.startProcess({ shell: 'true', cwd: 'relative/dir' })
     expect(response.status).toBe(400)
@@ -204,6 +211,65 @@ describe('idempotent launch and reattach', () => {
     const response = await agent.request(sandboxAgentProcessEventsPath(generateId()))
     expect(response.status).toBe(404)
   })
+})
+
+describe('Stop before start', () => {
+  it('tombstones a signalled key so a start racing in afterwards runs nothing', async () => {
+    const processKey = generateId()
+    const marker = path.join(agent.root, `ran-${generateId()}`)
+    const signal = await agent.request(sandboxAgentProcessSignalPath(processKey), {
+      method: 'POST',
+      body: JSON.stringify({ signal: 'SIGKILL' }),
+    })
+    expect(await signal.json()).toEqual({ delivered: false })
+    const events = await readEvents(
+      await agent.startProcess({ processKey, shell: `touch ${marker}` })
+    )
+    expect(events).toEqual([expect.objectContaining({ type: 'rejected', reason: 'cancelled' })])
+    expect(existsSync(marker)).toBe(false)
+  })
+})
+
+describe('session descendant cleanup', () => {
+  const hasProc = existsSync('/proc')
+  const skipped = hasProc ? '' : ' [skipped: needs /proc (Linux) to find escaped descendants]'
+  const pidsIn = (file: string) =>
+    readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(Number)
+
+  it.skipIf(!hasProc)(
+    `kills background, double-forked, and setsid descendants before reporting exit${skipped}`,
+    async () => {
+      const pidFile = path.join(agent.root, `descendants-${generateId()}`)
+      const events = await readEvents(
+        await agent.startProcess({
+          reapDescendants: true,
+          shell: [
+            `sleep 600 & echo $! >> ${pidFile}`,
+            `( sleep 600 & echo $! >> ${pidFile} ) &`,
+            `setsid sleep 600 & echo $! >> ${pidFile}`,
+            'sleep 0.3',
+          ].join('\n'),
+        })
+      )
+      expect(events.at(-1)).toMatchObject({ type: 'exit', exitCode: 0 })
+      const pids = pidsIn(pidFile)
+      expect(pids).toHaveLength(3)
+      await vi.waitFor(() => expect(pids.filter(isAlive)).toEqual([]), { timeout: 5_000 })
+    }
+  )
+
+  it.skipIf(!hasProc)(
+    `leaves a one-shot command's background process running${skipped}`,
+    async () => {
+      const pidFile = path.join(agent.root, `background-${generateId()}`)
+      await readEvents(
+        await agent.startProcess({ shell: `setsid sleep 600 & echo $! > ${pidFile}` })
+      )
+      const [pid] = pidsIn(pidFile)
+      expect(isAlive(pid)).toBe(true)
+      process.kill(pid, 'SIGKILL')
+    }
+  )
 })
 
 describe('CLI verification at launch', () => {

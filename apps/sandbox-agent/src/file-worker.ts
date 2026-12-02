@@ -10,6 +10,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
 import type { ProcessIdentity } from '@/accounts'
+import { reapCommandProcesses } from '@/descendants'
 import {
   FileOperationError,
   listDirectory,
@@ -41,6 +42,11 @@ const fileCallSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('remove'), path: z.string() }),
   z.object({ op: z.literal('read'), path: z.string(), maxBytes: z.number().int().optional() }),
   z.object({ op: z.literal('write'), path: z.string() }),
+  z.object({
+    op: z.literal('reap'),
+    leaderPid: z.number().int().positive(),
+    marker: z.string(),
+  }),
 ])
 
 type FileCall = z.infer<typeof fileCallSchema>
@@ -86,6 +92,9 @@ export async function runFileWorker(): Promise<void> {
         return settle(id, await listDirectory(call.path, call.depth))
       case 'remove':
         await removePath(call.path)
+        return settle(id, {})
+      case 'reap':
+        reapCommandProcesses(call.leaderPid, call.marker)
         return settle(id, {})
       case 'read': {
         const { size, body } = await openFileForRead(call.path, call.maxBytes)
@@ -187,6 +196,11 @@ export class FileWorker {
 
   async remove(path: string): Promise<void> {
     await this.call({ op: 'remove', path })
+  }
+
+  /** Runs a command's descendant sweep as the sandbox user (see {@link reapCommandProcesses}). */
+  async reap(leaderPid: number, marker: string): Promise<void> {
+    await this.call({ op: 'reap', leaderPid, marker })
   }
 
   async read(

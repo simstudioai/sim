@@ -90,6 +90,12 @@ export const startProcessRequestSchema = z
     timeoutMs: z.number().int().positive().max(SANDBOX_AGENT_MAX_TIMEOUT_MS),
     maxOutputBytes: z.number().int().positive().max(SANDBOX_AGENT_MAX_OUTPUT_BYTES),
     verifyCli: sandboxAgentCliVerificationSchema.optional(),
+    /**
+     * When the command's leader exits (or is stopped), also kill every process it started,
+     * including ones that left its session, before reporting `exit`. Session commands set it, to
+     * settle like E2B's namespace-launched session commands.
+     */
+    reapDescendants: z.boolean().optional(),
   })
   .refine((request) => (request.argv === undefined) !== (request.shell === undefined), {
     message: 'Exactly one of argv or shell is required',
@@ -128,6 +134,8 @@ export const processEventSchema = z.discriminatedUnion('type', [
     exitCode: z.number().int(),
     timedOut: z.boolean().optional(),
     outputLimitExceeded: z.boolean().optional(),
+    /** The sandbox's lifetime ended the process: a provider limit, not the program's outcome. */
+    lifetimeExpired: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('rejected'),
@@ -142,21 +150,26 @@ export type ProcessEvent = z.infer<typeof processEventSchema>
 
 /**
  * `POST /v1/processes/{processKey}/signal`. The signal reaches the whole process group, or
- * cancels a launch still verifying its CLI. Answers `{ delivered }`, false once the process
- * has finished.
+ * cancels a launch still verifying its CLI. Answers `{ delivered }`, false once the process has
+ * finished. A key no start has named yet is tombstoned: a later start with it is refused as
+ * `cancelled`, so a Stop that overtakes its start still prevents the run.
  */
 export const signalProcessRequestSchema = z.object({
   signal: z.enum(['SIGTERM', 'SIGKILL']),
 })
 
-/** `POST /v1/lifetime`. A request never shortens an existing deadline. */
+/**
+ * `POST /v1/lifetime`: keep the sandbox alive at least `ttlMs` from when the agent receives it.
+ * Relative, so the caller's and the pod's clocks never have to agree. A request never shortens
+ * an existing deadline.
+ */
 export const lifetimeRequestSchema = z.object({
-  expiresAtMs: z.number().int().positive(),
+  ttlMs: z.number().int().positive(),
 })
 
-/** The deadline in force after the request. */
+/** Milliseconds left on the deadline in force after the request, by the agent's clock. */
 export const lifetimeResponseSchema = z.object({
-  expiresAtMs: z.number().int().positive(),
+  remainingMs: z.number().int().nonnegative(),
 })
 
 /** `GET /v1/files/stat`. Symlinks are followed; `other` is a FIFO, socket, or device. */
