@@ -1233,7 +1233,7 @@ export class TerminalService {
    * while staying fresh enough to notice the user starting or leaving tmux.
    */
   private async resolveTmux(session: TerminalSession): Promise<TmuxAttachment | null> {
-    if (isTmuxUnavailable()) return null
+    if (isTmuxUnavailable(session.env)) return null
     const cached = this.tmuxCache.get(session.terminalId)
     if (cached && Date.now() - cached.at < TMUX_ATTACHMENT_TTL_MS) {
       return cached.attachment

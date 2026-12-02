@@ -34,7 +34,8 @@ vi.mock('@/main/terminal/tmux', async () => {
   let nextPane = 1
   return {
     ...actual,
-    isTmuxUnavailable: () => (tmuxFake.on ? false : actual.isTmuxUnavailable()),
+    isTmuxUnavailable: (env: NodeJS.ProcessEnv) =>
+      tmuxFake.on ? false : actual.isTmuxUnavailable(env),
     resolveAttachment: async (pid: number, env: NodeJS.ProcessEnv) =>
       tmuxFake.on
         ? { session: 'agent', clientTty: '/dev/ttys001' }

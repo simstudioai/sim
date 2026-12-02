@@ -17,9 +17,9 @@
  * of the shell that launched it.
  */
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { createLogger } from '@sim/logger'
 import type { TerminalPaneState } from '@sim/terminal-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -90,31 +90,49 @@ export interface TmuxAttachment {
 }
 
 /**
+ * Where tmux is commonly installed. An app opened from Finder or the Dock gets launchd's PATH
+ * (`/usr/bin:/bin:/usr/sbin:/sbin`), not the one the user's shell builds, so a Homebrew or MacPorts
+ * tmux is not on it.
+ */
+const TMUX_INSTALL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/opt/local/bin']
+
+/**
+ * The tmux binary for `env`: the first on its PATH, then the usual install directories. Looked up
+ * on every call rather than remembered, so a tmux installed while Sim runs is found; a few `stat`s
+ * cost far less than spawning a process that cannot start.
+ */
+function findTmux(env: NodeJS.ProcessEnv): string | null {
+  const dirs = [...(env.PATH ?? '').split(delimiter).filter(Boolean), ...TMUX_INSTALL_DIRS]
+  for (const dir of dirs) {
+    const candidate = join(dir, 'tmux')
+    try {
+      accessSync(candidate, constants.X_OK)
+      return candidate
+    } catch {}
+  }
+  return null
+}
+
+/** Whether no tmux can be found, so a call can skip asking which tmux session a shell runs. */
+export function isTmuxUnavailable(env: NodeJS.ProcessEnv): boolean {
+  return findTmux(env) === null
+}
+
+/**
  * Runs one tmux command. Never throws: a missing binary, a dead server, and a
  * bad target all arrive as `ok: false` with tmux's own message, which is more
  * useful to the model than an exception.
  */
-/**
- * Set once a `tmux` spawn fails with ENOENT: the binary is not installed, and
- * it will not appear mid-session, so every later call short-circuits instead
- * of paying a failed spawn. Most machines running this have no tmux at all,
- * and without this every terminal tool call spawned a doomed process.
- */
-let tmuxBinaryMissing = false
-
-export function isTmuxUnavailable(): boolean {
-  return tmuxBinaryMissing
-}
-
 export function runTmux(args: string[], env: NodeJS.ProcessEnv): Promise<TmuxCommandResult> {
   return new Promise((resolve) => {
-    if (tmuxBinaryMissing) {
+    const binary = findTmux(env)
+    if (!binary) {
       resolve({ ok: false, stdout: '', stderr: 'tmux is not installed' })
       return
     }
     let child: ReturnType<typeof spawn>
     try {
-      child = spawn('tmux', args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
+      child = spawn(binary, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (error) {
       resolve({ ok: false, stdout: '', stderr: (error as Error).message })
       return
@@ -145,7 +163,6 @@ export function runTmux(args: string[], env: NodeJS.ProcessEnv): Promise<TmuxCom
       stderr += chunk
     })
     child.on('error', (error) => {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') tmuxBinaryMissing = true
       finish({ ok: false, stdout, stderr: error.message })
     })
     child.on('close', (code) => {
