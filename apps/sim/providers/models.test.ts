@@ -320,7 +320,7 @@ describe('kimi provider definition', () => {
 })
 
 describe('fireworks static catalog (the sim-auto pool)', () => {
-  const poolModels = ['fireworks/glm-5.2', 'fireworks/kimi-k3']
+  const poolModels = ['fireworks/glm-5.3', 'fireworks/kimi-k3.1-pro', 'fireworks/kimi-k3']
 
   it('prices every pool model so hosted usage is billable', () => {
     for (const model of poolModels) {

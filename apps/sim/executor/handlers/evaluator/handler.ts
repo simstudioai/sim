@@ -210,6 +210,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
         configuredModel: evaluatorConfig.model,
         fallbackModels: inputs.fallbackModels,
         fallbackSystemPrompt,
+        autoBackups: autoRouting?.backups,
         retry: nodeMetadata?.retry,
         ctx,
         providerId,
