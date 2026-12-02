@@ -7,7 +7,7 @@ import type {
 } from '@e2b/code-interpreter'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { generateId, generateShortId } from '@sim/utils/id'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import {
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -34,7 +34,7 @@ import {
   sandboxCliToolRecipes,
   sandboxCliVerificationCommand,
 } from '@/lib/execution/remote-sandbox/cli-tools.server'
-import { processCodeFailure } from '@/lib/execution/remote-sandbox/code-failure'
+import { type CodeRunOptions, runCodeAsProcess } from '@/lib/execution/remote-sandbox/code-process'
 import {
   FUNCTION_SANDBOX_CPU_COUNT,
   FUNCTION_SANDBOX_MATERIALIZER_REVISION,
@@ -87,7 +87,6 @@ import type {
   SandboxImageMaterialization,
   SandboxKind,
   SandboxProvider,
-  SessionCliVerification,
 } from '@/lib/execution/remote-sandbox/types'
 
 const logger = createLogger('E2BSandboxProvider')
@@ -450,80 +449,26 @@ class E2BSandboxHandle implements SandboxHandle {
     if (this.sessionKey !== undefined) this.recordSessionDeadline(requestedAtMs + timeoutMs)
   }
 
-  async runCode(
-    code: string,
-    options: {
-      timeoutMs: number
-      envs?: Record<string, string>
-      javascriptPreload?: string
-      maxOutputBytes?: number
-      signal?: AbortSignal
-      verifyCli?: SessionCliVerification
-    }
-  ): Promise<SandboxCodeResult> {
-    const runId = generateShortId(12)
-    const isPython = this.language === CodeLanguage.Python
-    const codePath = `.sim-function-${runId}.${isPython ? 'py' : 'mjs'}`
-    const preloadPath = `.sim-function-${runId}.cjs`
-
-    try {
-      await this.sandbox.files.write(codePath, code)
-      if (!isPython) {
-        const preload = ['global.require = require', options.javascriptPreload]
-          .filter(Boolean)
-          .join('\n')
-        await this.sandbox.files.write(preloadPath, `${preload}\n`)
-      }
-
-      const command = isPython
-        ? 'python3 "$SIM_CODE_PATH"'
-        : 'set -e; if [ -n "$SIM_NODE_MODULES_PATH" ] && [ ! -e node_modules ]; then ln -s "$SIM_NODE_MODULES_PATH" node_modules; fi; node --require "$SIM_PRELOAD_PATH" "$SIM_CODE_PATH"'
-      const result = await this.runCommandInternal(
-        command,
-        {
-          timeoutMs: options.timeoutMs,
-          maxOutputBytes: options.maxOutputBytes,
-          signal: options.signal,
-          atMostOnce: true,
-          verifyCli: options.verifyCli,
-          envs: {
-            ...options.envs,
-            SIM_CODE_PATH: codePath,
-            ...(!isPython
-              ? {
-                  SIM_NODE_MODULES_PATH: options.envs?.NODE_PATH ?? '',
-                  SIM_PRELOAD_PATH: `./${preloadPath}`,
-                }
-              : {}),
-          },
+  async runCode(code: string, options: CodeRunOptions): Promise<SandboxCodeResult> {
+    return runCodeAsProcess(
+      {
+        writeFile: async (path, content) => {
+          await this.sandbox.files.write(path, content)
         },
-        'code'
-      )
-
-      if (result.timedOut) {
-        return { text: '', stdout: result.stdout, stderr: result.stderr, timedOut: true }
+        removeFile: async (path) => {
+          await this.sandbox.files.remove(path)
+        },
+        run: (command, runOptions) => this.runCommandInternal(command, runOptions, 'code'),
+      },
+      this.language,
+      code,
+      options,
+      {
+        name: 'E2BProviderLimitError',
+        value: E2B_PROVIDER_LIMIT_ERROR,
+        traceback: E2B_PROVIDER_LIMIT_ERROR,
       }
-      if (result.exitCode !== 0) {
-        if (result.providerFailure === 'provider_limit') {
-          return {
-            text: '',
-            stdout: result.stdout,
-            stderr: result.stderr,
-            error: {
-              name: 'E2BProviderLimitError',
-              value: E2B_PROVIDER_LIMIT_ERROR,
-              traceback: E2B_PROVIDER_LIMIT_ERROR,
-            },
-            providerFailure: result.providerFailure,
-          }
-        }
-        return processCodeFailure(result)
-      }
-      return { text: '', stdout: result.stdout, stderr: result.stderr }
-    } finally {
-      await this.sandbox.files.remove(codePath).catch(() => {})
-      if (!isPython) await this.sandbox.files.remove(preloadPath).catch(() => {})
-    }
+    )
   }
 
   async runCommand(command: string, options: RunCommandOptions): Promise<SandboxCommandResult> {
