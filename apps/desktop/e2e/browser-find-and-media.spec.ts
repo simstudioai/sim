@@ -171,8 +171,11 @@ test.describe('the built-in browser', () => {
     if (!cameraTab) throw new Error('The camera page has no tab')
 
     await test.step('the same request from a background tab is refused', async () => {
-      await panelAction(shell, SCOPE, { action: 'new-tab' })
-      await expect.poll(async () => (await tabs(shell)).activeTabId).not.toBe(cameraTab)
+      const opened = await shell.evaluate(
+        (scope) => (globalThis as DesktopBridge).simDesktop.browserAgent.openTab?.(scope),
+        SCOPE
+      )
+      expect(opened?.activeTabId).not.toBe(cameraTab)
       await inPage(app, camera, 'startCamera()')
       await expect.poll(title).toBe('camera:3:NotAllowedError')
       expect(await mediaRequests(shell)).toHaveLength(1)

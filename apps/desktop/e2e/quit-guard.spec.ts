@@ -3,10 +3,11 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { randomInt } from '@sim/utils/random'
 import { processRunning } from './executor-sim'
 import {
-  clickAsAppExits,
+  closingPage,
   type DesktopBridge,
   expect,
   type FixtureServer,
+  ignorePageClosed,
   serve,
   test,
 } from './harness'
@@ -94,9 +95,7 @@ test.describe('quitting over a running terminal command', () => {
       await expect(prompt.locator('#dialog-message')).toContainText(/still running in a terminal\./)
       const cancel = prompt.getByRole('button', { name: 'Cancel', exact: true })
       await expect(cancel).toBeFocused()
-      const closed = prompt.waitForEvent('close')
-      await prompt.keyboard.press('Enter')
-      await closed
+      await closingPage(prompt, (page) => page.keyboard.press('Enter'))
     })
 
     await test.step('Cancel leaves the app, its window and the command running', async () => {
@@ -109,7 +108,10 @@ test.describe('quitting over a running terminal command', () => {
     await test.step('a second quit asks again, and Quit Anyway quits and stops the command', async () => {
       const prompt = await quitAndAwaitPrompt(app)
       const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
-      await clickAsAppExits(prompt, 'Quit Anyway')
+      await prompt
+        .getByRole('button', { name: 'Quit Anyway', exact: true })
+        .click()
+        .catch(ignorePageClosed)
       await exited
       await expect.poll(() => processRunning(COMMAND), { timeout: 15_000 }).toBe(false)
     })

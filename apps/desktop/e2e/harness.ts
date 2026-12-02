@@ -394,14 +394,22 @@ export async function shellDialog(app: ElectronApplication, name: string): Promi
   return found
 }
 
-/** Clicks a button whose answer ends the app, which can close the page under the click. */
-export async function clickAsAppExits(page: Page, name: string): Promise<void> {
-  await page
-    .getByRole('button', { name, exact: true })
-    .click({ noWaitAfter: true })
-    .catch((error: unknown) => {
-      if (!/closed/i.test(getErrorMessage(error))) throw error
-    })
+/**
+ * Runs an action that closes `page` (answering a dialog, quitting the app) and waits for it to
+ * close, tolerating only the error from the page closing under the action.
+ */
+export async function closingPage(
+  page: Page,
+  action: (page: Page) => Promise<void>
+): Promise<void> {
+  const closed = page.waitForEvent('close')
+  await action(page).catch(ignorePageClosed)
+  await closed
+}
+
+/** Rethrows any error but the one from a page closing under an action, e.g. as the app exits. */
+export function ignorePageClosed(error: unknown): void {
+  if (!/closed/i.test(getErrorMessage(error))) throw error
 }
 
 /** Brings the app's first window to the front and waits until the OS reports it focused. */

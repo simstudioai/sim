@@ -10,10 +10,11 @@ import {
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import {
-  clickAsAppExits,
+  closingPage,
   type DesktopApp,
   expect,
   type FixtureServer,
+  ignorePageClosed,
   serve,
   shellDialog,
   test,
@@ -35,11 +36,8 @@ const settingsPath = (userData: string) => join(userData, 'settings.json')
 const backups = (userData: string) =>
   readdirSync(userData).filter((name) => name.startsWith('settings.json.bak-'))
 
-async function answerWithDefault(prompt: Page): Promise<void> {
-  const closed = prompt.waitForEvent('close')
-  await prompt.keyboard.press('Enter')
-  await closed
-}
+const answerWithDefault = (prompt: Page) =>
+  closingPage(prompt, (page) => page.keyboard.press('Enter'))
 
 test.describe('settings file problems at launch', () => {
   let fixture: FixtureServer
@@ -92,7 +90,10 @@ test.describe('settings file problems at launch', () => {
     }, marker)
     const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
 
-    await clickAsAppExits(prompt, 'Reset Settings')
+    await prompt
+      .getByRole('button', { name: 'Reset Settings', exact: true })
+      .click()
+      .catch(ignorePageClosed)
     await exited
 
     expect(existsSync(marker)).toBe(true)
