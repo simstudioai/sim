@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { join } from 'node:path'
 import type { ComputerUsePermission } from '@sim/desktop-bridge'
@@ -166,7 +167,9 @@ function main(): void {
   app.enableSandbox()
 
   const userDataPath = app.getPath('userData')
-  const config = createConfigStore(join(userDataPath, 'settings.json'))
+  const settingsPath = join(userDataPath, 'settings.json')
+  const existingInstall = existsSync(settingsPath)
+  const config = createConfigStore(settingsPath)
   setShellTheme(config.get('themeBackground'))
   initializeAccountDataRecovery(join(userDataPath, 'account-data-teardown-required.json'))
   const recoveryOrigin = getAccountDataTeardownOrigin()
@@ -201,15 +204,15 @@ function main(): void {
       join(userDataPath, 'local-filesystem-grants.json')
     ),
   })
-  const computerNative = new NativeComputerUseClient(
-    join(
-      app.isPackaged ? process.resourcesPath : join(__dirname, 'native'),
-      'Sim Computer Use.app',
-      'Contents',
-      'MacOS',
-      'SimComputerUse'
-    ),
-    () => computerUse.invalidateSnapshots()
+  const computerHelperPath = join(
+    app.isPackaged ? process.resourcesPath : join(__dirname, 'native'),
+    'Sim Computer Use.app',
+    'Contents',
+    'MacOS',
+    'SimComputerUse'
+  )
+  const computerNative = new NativeComputerUseClient(computerHelperPath, () =>
+    computerUse.invalidateSnapshots()
   )
   let computerStopShortcutRegistered = false
   const computerStopShortcut = 'CommandOrControl+Shift+Escape'
@@ -217,6 +220,7 @@ function main(): void {
     config,
     supported: process.platform === 'darwin' && Number.parseInt(release(), 10) >= 23,
     native: computerNative,
+    createStatusProbe: () => new NativeComputerUseClient(computerHelperPath, () => {}),
     openPermissionSettings: (permission) =>
       shell.openExternal(
         `x-apple.systempreferences:com.apple.preference.security?${PRIVACY_PANES[permission]}`
@@ -727,6 +731,7 @@ function main(): void {
 
   const desktopSettings = createDesktopSettingsService({
     config,
+    existingInstall,
     onFullFileAccessChanged: (preferences) => {
       broadcast('desktop:settings:full-file-access-changed', preferences)
     },

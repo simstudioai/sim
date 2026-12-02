@@ -21,6 +21,11 @@ interface ComputerUseServiceDeps {
   config: Pick<ConfigStore, 'get' | 'set' | 'flush'>
   supported: boolean
   native: ComputerUseNativeClient
+  /**
+   * Starts a second, short-lived helper to re-read Screen Recording: macOS caches that check per
+   * process, so the long-lived helper keeps reporting it off after the user grants it.
+   */
+  createStatusProbe?: () => ComputerUseNativeClient
   approveApp: (
     app: ComputerUseAppPermission,
     signal: AbortSignal
@@ -67,6 +72,9 @@ const APP_COMMAND_APPS: Record<AppCommand['name'], string> = {
 }
 
 const PRIORITY_NAMES: Record<number, string> = { 1: 'High', 5: 'Medium', 9: 'Low' }
+
+/** How long one fresh-helper Screen Recording read answers status checks. */
+const SCREEN_RECORDING_PROBE_INTERVAL_MS = 10_000
 
 /** The app a call operates; an app command operates the app its data belongs to. */
 function workBundleId(input: ComputerUseWithAppCommandsInput): string | undefined {
@@ -256,6 +264,9 @@ export class ComputerUseService {
   private tail: Promise<void> = Promise.resolve()
   private queued = new Map<string, ToolWork>()
   private snapshots = new Map<string, SnapshotOwnership>()
+  /** Set once a fresh helper sees Screen Recording granted; the running one restarts to see it too. */
+  private helperRestartPending = false
+  private screenRecordingProbe: { at: number; granted: Promise<boolean> } | null = null
   private activity: ComputerUseActivity | null = null
   private taskGrants = new Map<string, Map<string, string>>()
   /** App names from the helper's app list, so an unprompted action can name its app without listing apps again. */
@@ -288,7 +299,7 @@ export class ComputerUseService {
     if (native.kind !== 'status') throw new Error('Computer Use permission status is unavailable.')
     status.permissions = {
       accessibility: native.accessibility,
-      screenCapture: native.screenRecording,
+      screenCapture: native.screenRecording || (await this.screenRecordingGrantedSinceStart()),
       reminders: native.reminders === 'granted',
       calendars: native.calendars === 'granted',
       contacts: native.contacts === 'granted',
@@ -296,6 +307,41 @@ export class ComputerUseService {
     status.enabled = this.isEnabled()
     status.activeAction = this.activity
     return status
+  }
+
+  /**
+   * Reads Screen Recording in a fresh helper. When it is now granted, the running helper restarts
+   * before the next observation (see {@link restartHelperIfPending}), so its screenshots pick up
+   * the grant. Status is read on every tool call while access stays off, so one probe answers
+   * for {@link SCREEN_RECORDING_PROBE_INTERVAL_MS}.
+   */
+  private screenRecordingGrantedSinceStart(): Promise<boolean> {
+    const now = Date.now()
+    if (
+      this.screenRecordingProbe &&
+      now - this.screenRecordingProbe.at < SCREEN_RECORDING_PROBE_INTERVAL_MS
+    ) {
+      return this.screenRecordingProbe.granted
+    }
+    const granted = this.probeScreenRecording()
+    this.screenRecordingProbe = { at: now, granted }
+    return granted
+  }
+
+  private async probeScreenRecording(): Promise<boolean> {
+    const probe = this.deps.createStatusProbe?.()
+    if (!probe) return false
+    let fresh: ComputerUseResult
+    try {
+      fresh = await probe.request('status', {})
+    } catch {
+      return false
+    } finally {
+      probe.stop()
+    }
+    const granted = fresh.kind === 'status' && fresh.screenRecording
+    if (granted) this.helperRestartPending = true
+    return granted
   }
 
   async setEnabled(enabled: boolean): Promise<ComputerUseStatus> {
@@ -503,6 +549,7 @@ export class ComputerUseService {
       const params = isMutation
         ? omit(fields, ['action', 'observeAfter', 'includeScreenshot'])
         : omit(fields, ['action'])
+      if (!isMutation) this.restartHelperIfPending()
       let result: ComputerUseResult
       try {
         result = await this.deps.native.request(input.action, params)
@@ -527,6 +574,7 @@ export class ComputerUseService {
         )
           throw new Error('Computer Use returned an action for a different target.')
         try {
+          this.restartHelperIfPending()
           const observation = await this.deps.native.request('get_app_state', {
             bundleId: input.bundleId,
             ...(windowId ? { windowId } : {}),
@@ -701,6 +749,16 @@ export class ComputerUseService {
       message: `No list, calendar or group has this id; call ${destination.list}.`,
       dispatchState: 'not_started',
     })
+  }
+
+  /**
+   * Applies a pending helper restart. Called only right before an observation: a restart drops
+   * the helper's snapshots, and an observation is when they are replaced anyway.
+   */
+  private restartHelperIfPending(): void {
+    if (this.helperRestartPending && this.deps.native.restartIfIdle()) {
+      this.helperRestartPending = false
+    }
   }
 
   private rememberSnapshot(work: ToolWork, snapshot: ComputerUseSnapshot, windowId?: string): void {

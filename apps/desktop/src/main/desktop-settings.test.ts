@@ -12,6 +12,7 @@ function service(
   config = new Map<string, unknown>()
 ) {
   return createDesktopSettingsService({
+    existingInstall: false,
     config: {
       get: (key: string) => config.get(key),
       set: (key: string, value: unknown) => config.set(key, value),
@@ -153,5 +154,36 @@ describe('launch at login on a packaged Mac', () => {
     } as never)
     expect(wasOpenedAtLogin('darwin')).toBe(false)
     expect(wasOpenedAtLogin('linux')).toBe(false)
+  })
+})
+
+describe('quick chat shortcut', () => {
+  it('claims no system-wide chord on a first run', () => {
+    expect(service(null, { platform: 'darwin' }).getPreferences().quickChatShortcut).toBeNull()
+  })
+
+  it('keeps ⌥Space for an existing Mac install that never picked a shortcut', () => {
+    const settings = service(null, { existingInstall: true, platform: 'darwin' })
+    expect(settings.getPreferences().quickChatShortcut).toBe('Alt+Space')
+  })
+
+  it('records a first run as off, so a later launch is not mistaken for a legacy install', () => {
+    const stored = new Map<string, unknown>()
+    service(null, { platform: 'darwin' }, stored)
+    expect(stored.get('quickChatShortcut')).toBeNull()
+    const relaunched = service(null, { existingInstall: true, platform: 'darwin' }, stored)
+    expect(relaunched.getPreferences().quickChatShortcut).toBeNull()
+  })
+
+  it('leaves the shortcut off on an existing install that turned it off', () => {
+    const stored = new Map<string, unknown>([['quickChatShortcut', null]])
+    const settings = service(null, { existingInstall: true, platform: 'darwin' }, stored)
+    expect(settings.getPreferences().quickChatShortcut).toBeNull()
+  })
+
+  it('keeps the chord the user picked', () => {
+    const settings = service(null, { platform: 'darwin' })
+    settings.setQuickChatShortcut('Alt+Space')
+    expect(settings.getPreferences().quickChatShortcut).toBe('Alt+Space')
   })
 })
