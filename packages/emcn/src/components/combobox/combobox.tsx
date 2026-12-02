@@ -84,10 +84,17 @@ function optionMatchesQuery(option: ComboboxOption, query: string): boolean {
   )
 }
 
-/** Muted secondary text rendered after an option's label. */
-function OptionDetail({ detail, className }: { detail: string; className?: string }) {
+interface OptionDetailProps extends HTMLAttributes<HTMLSpanElement> {
+  detail: string
+}
+
+/**
+ * Muted secondary text rendered after an option's label, such as the host serving a model.
+ * Exported for editable fields that draw their own `overlayContent`.
+ */
+export function OptionDetail({ detail, className, ...props }: OptionDetailProps) {
   return (
-    <span className={cn('shrink-0 text-[var(--text-muted)] text-caption', className)}>
+    <span className={cn('shrink-0 text-[var(--text-muted)] text-caption', className)} {...props}>
       {detail}
     </span>
   )
@@ -263,6 +270,7 @@ const Combobox = memo(
       ref
     ) => {
       const listboxId = useId()
+      const selectedDetailId = useId()
       const [open, setOpen] = useState(false)
       const [highlightedIndex, setHighlightedIndex] = useState(-1)
       const [searchQuery, setSearchQueryState] = useState('')
@@ -725,6 +733,14 @@ const Combobox = memo(
       }, [effectiveHighlightedIndex, optionVirtualizer, virtualizeOptions])
 
       const SelectedIcon = selectedOption?.icon
+      /**
+       * An editable field's visible detail sits in an overlay the input does not own, so the
+       * selection's detail is announced through `aria-describedby` while the input names it.
+       */
+      const describedDetail =
+        editable && selectedOption?.detail && value === selectedOption.label
+          ? selectedOption.detail
+          : undefined
       const visualLabel =
         overlayLabel ?? multiSelectLabel ?? (selectedOption ? selectedOption.label : placeholder)
       const isLoadingContinuation = isLoadingMore || isLoadingAll
@@ -833,7 +849,11 @@ const Combobox = memo(
                       disabled={disabled}
                       aria-label={ariaLabel}
                       aria-labelledby={ariaLabelledBy}
-                      aria-describedby={ariaDescribedBy}
+                      aria-describedby={
+                        [ariaDescribedBy, describedDetail && selectedDetailId]
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
                       aria-required={ariaRequired}
                       aria-invalid={ariaInvalid}
                       {...inputProps}
@@ -851,6 +871,11 @@ const Combobox = memo(
                       aria-controls={listboxId}
                       aria-autocomplete='list'
                     />
+                    {describedDetail && (
+                      <span id={selectedDetailId} className='sr-only'>
+                        {describedDetail}
+                      </span>
+                    )}
                     {(overlayContent || SelectedIcon) && (
                       <div
                         className={cn(
@@ -868,7 +893,11 @@ const Combobox = memo(
                               className='text-[var(--text-primary)]'
                             />
                             {selectedOption?.detail && (
-                              <OptionDetail detail={selectedOption.detail} className='ml-2' />
+                              <OptionDetail
+                                detail={selectedOption.detail}
+                                className='ml-2'
+                                aria-hidden
+                              />
                             )}
                           </>
                         )}
