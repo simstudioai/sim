@@ -40,6 +40,7 @@ import {
   FUNCTION_SANDBOX_MATERIALIZER_REVISION,
   FUNCTION_SANDBOX_MEMORY_MB,
 } from '@/lib/execution/remote-sandbox/function-resources'
+import { preserveLoginShellPath } from '@/lib/execution/remote-sandbox/login-shell'
 import {
   recordSandboxProcess,
   reportUnsettledSandboxProcess,
@@ -160,22 +161,6 @@ function isE2BExecutionTimeout(error: unknown): boolean {
         : ''
 
   return name === 'TimeoutError' && E2B_TIMEOUT_MESSAGE_PATTERN.test(message)
-}
-
-function prepareE2BCommand(
-  command: string,
-  envs: Record<string, string> | undefined
-): { command: string; envs?: Record<string, string> } {
-  if (!envs || !Object.hasOwn(envs, 'PATH')) return { command, ...(envs ? { envs } : {}) }
-
-  let pathAlias = E2B_COMMAND_PATH_ALIAS_PREFIX
-  while (Object.hasOwn(envs, pathAlias)) pathAlias += '_'
-
-  const { PATH, ...rest } = envs
-  return {
-    command: `export PATH="$${pathAlias}"; unset ${pathAlias}\n${command}`,
-    envs: { ...rest, [pathAlias]: PATH },
-  }
 }
 
 /** Only a command whose own timeout would outlive the cap can have been ended by it. */
@@ -565,7 +550,7 @@ class E2BSandboxHandle implements SandboxHandle {
         processRecorded = true
         options.signal?.throwIfAborted()
       }
-      const prepared = prepareE2BCommand(command, options.envs)
+      const prepared = preserveLoginShellPath(command, options.envs, E2B_COMMAND_PATH_ALIAS_PREFIX)
       const processOptions = {
         ...(prepared.envs ? { envs: prepared.envs } : {}),
         timeoutMs: e2bTimeoutMs(options.timeoutMs),

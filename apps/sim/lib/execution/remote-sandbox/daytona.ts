@@ -29,6 +29,7 @@ import {
   tailStreamedSandboxOutput,
 } from '@/lib/execution/remote-sandbox/output-limits'
 import { resolveSandboxDirectoryEntryPath } from '@/lib/execution/remote-sandbox/paths'
+import { assertSafeProcessEnvironment } from '@/lib/execution/remote-sandbox/process-environment'
 import type {
   CreateSandboxOptions,
   RunCommandOptions,
@@ -57,21 +58,6 @@ function toSeconds(timeoutMs: number): number {
 function isDaytonaExecutionTimeout(error: unknown): boolean {
   if (typeof error !== 'object' || error === null || !('name' in error)) return false
   return error.name === 'DaytonaTimeoutError' || error.name === 'TimeoutError'
-}
-
-const ENVIRONMENT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
-
-function assertSafeProcessEnvironment(envs: Record<string, string> | undefined): void {
-  for (const [name, value] of Object.entries(envs ?? {})) {
-    if (!ENVIRONMENT_NAME_PATTERN.test(name)) {
-      throw new Error(
-        'Sandbox environment variable names must start with a letter or underscore and contain only letters, numbers, and underscores'
-      )
-    }
-    if (value.includes('\0')) {
-      throw new Error('Sandbox environment variable values may not contain null bytes')
-    }
-  }
 }
 
 function snapshotFor(kind: SandboxKind, imageRef?: string): string {
