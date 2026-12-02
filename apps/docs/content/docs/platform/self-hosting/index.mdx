@@ -63,7 +63,7 @@ The editor and execution engine run within your deployment. Configure these depe
 | --- | --- |
 | Knowledge bases | An OpenAI, Azure OpenAI, OpenRouter, or Gemini embedding key, or your own Ollama server. `KB_EMBEDDING_MODEL` selects the model (`text-embedding-3-small` by default); `EMBEDDING_OUTPUT_DIMS` selects the stored vector width. Use `ollama/<model>` and `OLLAMA_URL` for local embeddings. |
 | Agent blocks | A model provider key or a self-hosted compatible endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. |
-| Chat | `COPILOT_API_KEY` for the default Sim service. Set `NEXT_PUBLIC_CHAT_DISABLED=true` to hide Chat when it is not configured. |
+| Chat | `COPILOT_API_KEY` for the Sim-hosted Chat service, or your own Mothership; see [Chat service](/platform/self-hosting/chat). Set `NEXT_PUBLIC_CHAT_DISABLED=true` to hide Chat when it is not configured. |
 | OAuth integrations | Your provider app and credentials for each OAuth service you use. API-key integrations take keys in their blocks. |
 | Remote Function or Pi execution | An E2B or Daytona provider key and the appropriate immutable image. Function and Pi use separate images. |
 

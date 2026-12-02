@@ -2,6 +2,7 @@
 
 import { ChipLink } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { STATUS_PAGE_URL } from '@/lib/status-page'
 import { useStatusPage } from '@/hooks/queries/status-page'
 
@@ -39,7 +40,9 @@ function StatusAlert() {
 }
 
 export function StatusNotice({ preview = false }: StatusNoticeProps) {
-  const { data } = useStatusPage({ enabled: !preview })
+  // status.sim.ai reports Sim Cloud, so a self-hosted deployment neither polls nor shows it.
+  const { hosted } = useDeploymentShape()
+  const { data } = useStatusPage({ enabled: hosted && !preview })
 
   const status = preview ? PREVIEW_STATUS : data?.status
 
