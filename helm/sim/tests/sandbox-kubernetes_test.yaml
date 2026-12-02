@@ -96,6 +96,9 @@ tests:
             - apiGroups: [""]
               resources: ["pods/log"]
               verbs: ["get"]
+            - apiGroups: [""]
+              resources: ["events"]
+              verbs: ["list"]
       - notContains:
           path: rules
           content:

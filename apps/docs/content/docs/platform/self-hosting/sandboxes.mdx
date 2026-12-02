@@ -197,7 +197,7 @@ Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app
 With the provider enabled, the chart renders:
 
 - **The sandbox namespace**, labeled `pod-security.kubernetes.io/enforce=baseline`. With `namespace.create: false`, create and label it yourself. It must not be the release namespace.
-- **A Role in the sandbox namespace** allowing `pods` create, get, list, watch, delete, and patch, plus `pods/log` get. There is no `pods/exec` and no access to Secrets. It is bound to the app's ServiceAccount, which then must not be `default`.
+- **A Role in the sandbox namespace** allowing `pods` create, get, list, watch, delete, and patch, plus `pods/log` get and `events` list (read while a pod starts, to fail fast on a node with no runtime for the RuntimeClass). There is no `pods/exec` and no access to Secrets. It is bound to the app's ServiceAccount, which then must not be `default`.
 - **A ClusterRole** allowing `get` on the configured RuntimeClass only, so the app can check its handler.
 - **A NetworkPolicy** that selects every pod in the sandbox namespace (see [Network access](#network-access)).
 - **A ResourceQuota and LimitRange** (see [Capacity and cost](#capacity-and-cost)).
