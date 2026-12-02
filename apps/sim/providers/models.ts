@@ -263,6 +263,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/kimi-k3.1-pro',
+        openModel: 'kimi-k3.1-pro',
         pricing: {
           input: 2.0,
           cachedInput: 0.2,
@@ -276,6 +277,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/minimax-m3.1-flash',
+        openModel: 'minimax-m3.1-flash',
         pricing: {
           input: 0.15,
           cachedInput: 0.015,
@@ -289,6 +291,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/hy4-flash',
+        openModel: 'hy4-flash',
         pricing: {
           input: 0.07,
           cachedInput: 0.003,
@@ -302,6 +305,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/deepseek-v4.1-flash-1017',
+        openModel: 'deepseek-v4.1-flash-1017',
         pricing: {
           input: 0.3,
           cachedInput: 0.006,
@@ -315,6 +319,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/deepseek-v4.1-flash',
+        openModel: 'deepseek-v4.1-flash',
         pricing: {
           input: 0.3,
           cachedInput: 0.006,
@@ -328,6 +333,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/glm-5.3-flash',
+        openModel: 'glm-5.3-flash',
         pricing: {
           input: 0.15,
           cachedInput: 0.03,
@@ -391,6 +397,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4.1-Flash',
+        openModel: 'deepseek-v4.1-flash',
         pricing: { input: 0.3, output: 1.2, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: false, nativeStructuredOutputs: false },
         contextWindow: 1048000,
@@ -605,6 +612,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'minimax/minimax-m3.1-flash',
+        openModel: 'minimax-m3.1-flash',
         pricing: { input: 0.15, cachedInput: 0.015, output: 0.6, updatedAt: '2026-12-01' },
         capabilities: {
           reasoningEffort: {
@@ -618,6 +626,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'minimax/minimax-m3',
+        openModel: 'minimax-m3',
         pricing: {
           input: 0.3,
           cachedInput: 0.06,
@@ -701,6 +710,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'qwen3.8-27b',
+        openModel: 'qwen3.8-27b',
         pricing: { input: 0.5, cachedInput: 0.1, output: 3.0, updatedAt: '2026-12-01' },
         capabilities: {
           reasoningEffort: { values: ['none', 'low', 'medium', 'xhigh'] },
@@ -734,6 +744,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'together/moonshotai/Kimi-K3.1-Pro',
+        openModel: 'kimi-k3.1-pro',
         pricing: {
           input: 2.0,
           cachedInput: 0.2,
@@ -747,6 +758,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'together/MiniMaxAI/MiniMax-M3.1-Flash',
+        openModel: 'minimax-m3.1-flash',
         pricing: {
           input: 0.15,
           cachedInput: 0.015,
@@ -760,6 +772,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'together/deepseek-ai/DeepSeek-V4.1-Flash-1017',
+        openModel: 'deepseek-v4.1-flash-1017',
         pricing: {
           input: 0.3,
           cachedInput: 0.006,
@@ -773,6 +786,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'together/deepseek-ai/DeepSeek-V4.1-Flash',
+        openModel: 'deepseek-v4.1-flash',
         pricing: {
           input: 0.3,
           cachedInput: 0.006,
@@ -786,6 +800,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'together/zai-org/GLM-5.3',
+        openModel: 'glm-5.3',
         pricing: {
           input: 1.4,
           cachedInput: 0.26,
@@ -799,6 +814,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'together/zai-org/GLM-5.3-Flash',
+        openModel: 'glm-5.3-flash',
         pricing: {
           input: 0.15,
           cachedInput: 0.03,
@@ -837,6 +853,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'baseten/moonshotai/Kimi-K3.1-Pro',
+        openModel: 'kimi-k3.1-pro',
         pricing: {
           input: 2.0,
           cachedInput: 0.2,
@@ -850,6 +867,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'baseten/deepseek-ai/DeepSeek-V4.1-Flash-1017',
+        openModel: 'deepseek-v4.1-flash-1017',
         pricing: {
           input: 0.3,
           cachedInput: 0.007,
@@ -864,6 +882,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'baseten/deepseek-ai/DeepSeek-V4.1-Flash',
+        openModel: 'deepseek-v4.1-flash',
         pricing: {
           input: 0.3,
           cachedInput: 0.007,
@@ -878,6 +897,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'baseten/zai-org/GLM-5.3',
+        openModel: 'glm-5.3',
         pricing: {
           input: 1.4,
           cachedInput: 0.14,
@@ -892,6 +912,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'baseten/zai-org/GLM-5.3-Flash',
+        openModel: 'glm-5.3-flash',
         pricing: {
           input: 0.15,
           cachedInput: 0.03,
@@ -906,6 +927,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'baseten/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B',
+        openModel: 'nemotron-3-ultra',
         pricing: {
           input: 0.6,
           cachedInput: 0.12,
@@ -4959,6 +4981,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'kimi-k3.1-pro',
+        openModel: 'kimi-k3.1-pro',
         pricing: {
           input: 2.0,
           cachedInput: 0.2,

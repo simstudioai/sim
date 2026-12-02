@@ -29,11 +29,16 @@ export const OPEN_MODELS = {
   'glm-5.3-flash': { name: 'GLM 5.3 Flash', lab: 'Z.ai', labProviderId: 'zai' },
   'glm-5.2': { name: 'GLM 5.2', lab: 'Z.ai', labProviderId: 'zai' },
   'glm-5': { name: 'GLM 5', lab: 'Z.ai', labProviderId: 'zai' },
+  'kimi-k3.1-pro': { name: 'Kimi K3.1 Pro', lab: 'Moonshot', labProviderId: 'kimi' },
   'kimi-k3': { name: 'Kimi K3', lab: 'Moonshot', labProviderId: 'kimi' },
-  'minimax-m3': { name: 'MiniMax M3', lab: 'MiniMax' },
+  'minimax-m3.1-flash': { name: 'MiniMax M3.1 Flash', lab: 'MiniMax', labProviderId: 'minimax' },
+  'minimax-m3': { name: 'MiniMax M3', lab: 'MiniMax', labProviderId: 'minimax' },
+  'deepseek-v4.1-flash-1017': { name: 'DeepSeek V4.1 Flash 1017', lab: 'DeepSeek' },
+  'deepseek-v4.1-flash': { name: 'DeepSeek V4.1 Flash', lab: 'DeepSeek' },
+  'hy4-flash': { name: 'Hy4 Flash', lab: 'Tencent' },
   'gpt-oss-120b': { name: 'gpt-oss-120b', lab: 'OpenAI' },
   'gpt-oss-20b': { name: 'gpt-oss-20b', lab: 'OpenAI' },
-  'qwen3.8-27b': { name: 'Qwen3.8 27B', lab: 'Qwen' },
+  'qwen3.8-27b': { name: 'Qwen3.8 27B', lab: 'Qwen', labProviderId: 'alibaba' },
   'nemotron-3-ultra': { name: 'Nemotron 3 Ultra', lab: 'NVIDIA', labProviderId: 'nvidia' },
 } as const satisfies Record<string, OpenModelDefinition>
 
