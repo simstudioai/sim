@@ -1,13 +1,20 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import {
   directoryEntrySchema,
   SANDBOX_AGENT_FILE_SIZE_HEADER,
   SANDBOX_AGENT_MAX_LIST_ENTRIES,
   SANDBOX_AGENT_ROUTES,
-  sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
-import { readEvents, startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
+import { startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -65,32 +72,19 @@ describe('file reads', () => {
 
   it('never sends more than the size at open while the file keeps growing', async () => {
     const target = path.join(agent.root, `growing-${generateId()}`)
-    const maxBytes = 64 * 1024 * 1024
-    writeFileSync(target, Buffer.alloc(32 * 1024 * 1024, 'a'))
-    const writerKey = generateId()
-    const writer = await agent.startProcess({
-      processKey: writerKey,
-      shell: `while true; do head -c 1048576 /dev/zero >> ${target}; done`,
-      user: 'root',
-      timeoutMs: 20_000,
-    })
-    try {
-      const response = await agent.request(
-        fileRoute(SANDBOX_AGENT_ROUTES.files, { path: target, maxBytes: String(maxBytes) })
-      )
-      expect(response.status).toBe(200)
-      const declared = Number(response.headers.get(SANDBOX_AGENT_FILE_SIZE_HEADER))
-      const body = Buffer.from(await response.arrayBuffer())
-      expect(body.byteLength).toBe(declared)
-      expect(body.byteLength).toBeLessThanOrEqual(maxBytes)
-      expect(statSync(target).size).toBeGreaterThan(body.byteLength)
-    } finally {
-      await agent.request(sandboxAgentProcessSignalPath(writerKey), {
-        method: 'POST',
-        body: JSON.stringify({ signal: 'SIGKILL' }),
-      })
-      await readEvents(writer)
-    }
+    const sizeAtOpen = 32 * 1024 * 1024
+    writeFileSync(target, Buffer.alloc(sizeAtOpen, 'a'))
+    const response = await agent.request(
+      fileRoute(SANDBOX_AGENT_ROUTES.files, { path: target, maxBytes: String(64 * 1024 * 1024) })
+    )
+    expect(response.status).toBe(200)
+    const declared = Number(response.headers.get(SANDBOX_AGENT_FILE_SIZE_HEADER))
+    appendFileSync(target, Buffer.alloc(8 * 1024 * 1024, 'b'))
+
+    const body = Buffer.from(await response.arrayBuffer())
+    expect(declared).toBe(sizeAtOpen)
+    expect(body.byteLength).toBe(declared)
+    expect(body.includes('b')).toBe(false)
   })
 
   it('refuses to read a directory as a file', async () => {
