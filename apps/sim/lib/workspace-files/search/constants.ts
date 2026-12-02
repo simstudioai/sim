@@ -112,6 +112,15 @@ export const FILE_SEARCH_DISPATCH_LOCK_TIMEOUT_MS = 2 * 1000
 export const FILE_SEARCH_DISPATCH_TRANSACTION_TIMEOUT_MS = 20 * 1000
 export const FILE_SEARCH_INDEX_MAX_DURATION_SECONDS = 15 * 60
 export const FILE_SEARCH_INDEX_STALE_DISPATCH_MS = 6 * 60 * 60 * 1000
+/**
+ * Runs of one revision that may be killed inside a build before it is marked failed. A killed run
+ * (out of memory, past its maximum duration) skips every failure hook, so without this cap Trigger.dev
+ * retries and then the stale-claim reaper requeue a file that kills its worker, forever. One kill is
+ * retried, since a lost worker also kills a healthy build.
+ */
+export const FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS = 2
+/** Failure reason of a revision stopped at {@link FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS}. */
+export const FILE_SEARCH_BUILD_ABANDONED_REASON = 'build_abandoned'
 export const FILE_SEARCH_INDEX_STALE_REAP_LIMIT = 100
 export const FILE_SEARCH_BACKFILL_PAGE_SIZE = 1000
 

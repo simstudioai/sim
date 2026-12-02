@@ -3,7 +3,7 @@ import { sniffFileKind } from '@/lib/file-parsers/sniff'
 import type { FileParseResult } from '@/lib/file-parsers/types'
 import {
   assertOoxmlArchiveWithinLimits,
-  DEFAULT_OOXML_SIZE_LIMITS,
+  WORDPROCESSING_OOXML_LIMITS,
 } from '@/lib/file-parsers/zip-guard'
 import { NATIVE_RESPONSE_MAX_BYTES, NativeSearchError } from '@/lib/sim-search/live/http'
 
@@ -11,7 +11,7 @@ import { NATIVE_RESPONSE_MAX_BYTES, NativeSearchError } from '@/lib/sim-search/l
 export const MAX_FILE_TEXT_BYTES = 1024 * 1024
 const MAX_FILE_PDF_PAGES = 100
 const FILE_DOCX_LIMITS = {
-  ...DEFAULT_OOXML_SIZE_LIMITS,
+  ...WORDPROCESSING_OOXML_LIMITS,
   maxTotalUncompressedBytes: 10 * 1024 * 1024,
   maxEntryUncompressedBytes: 4 * 1024 * 1024,
 }

@@ -3883,6 +3883,20 @@ export const workspaceFileSearchRevision = pgTable(
      * made before this column existed, which fall back to the stale-dispatch window.
      */
     handoffExpiresAt: timestamp('handoff_expires_at'),
+    /**
+     * When the run now inside a build began it; the run clears it however it leaves, unless it is
+     * killed (out of memory, past its maximum duration). The next run to begin a build finds it set
+     * and counts its predecessor as killed.
+     */
+    buildStartedAt: timestamp('build_started_at'),
+    /** Runs of this revision killed inside a build; reset when its inputs change. */
+    abandonedBuilds: integer('abandoned_builds').notNull().default(0),
+    /**
+     * The compiled artifact the latest build bound, NULL for a build of stored bytes. A revision
+     * stopped by killed builds stays stopped for this artifact; a different one means its inputs
+     * changed, which earns a fresh count.
+     */
+    lastBuildArtifactKey: text('last_build_artifact_key'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => ({
