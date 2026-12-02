@@ -75,14 +75,19 @@ import { createApprovalNotifier } from '@/main/desktop-executor/approval-notifie
 import { createDesktopToolRunner } from '@/main/desktop-executor/runner'
 import { createDesktopExecutorService } from '@/main/desktop-executor/service'
 import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
-import { createDesktopSettingsService } from '@/main/desktop-settings'
+import { createDesktopSettingsService, wasOpenedAtLogin } from '@/main/desktop-settings'
+import { showShellDialog } from '@/main/dialogs'
 import { attachDownloadHandling, countProgressingAppDownloads } from '@/main/downloads'
 import { createAuthFlow, createConnectFlow, createHandoffManager } from '@/main/handoff'
 import {
   installDocumentationHelpSearch,
   uninstallDocumentationHelpSearch,
 } from '@/main/help-search'
-import { countWindowsWithUnsavedChanges, describeInFlightWork } from '@/main/in-flight-work'
+import {
+  countWindowsWithUnsavedChanges,
+  createQuitGuard,
+  describeInFlightWork,
+} from '@/main/in-flight-work'
 import { registerIpcHandlers } from '@/main/ipc'
 import { attachLoadHealth, type LoadHealthHandle } from '@/main/load-health'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
@@ -503,12 +508,12 @@ function main(): void {
     return ses
   }
 
-  async function ensureMainWindow(): Promise<BrowserWindow> {
+  async function ensureMainWindow(background?: 'hidden' | 'minimized'): Promise<BrowserWindow> {
     const existing = getMainWindow()
     if (existing) return existing
     if (ensureWindowCreation) return ensureWindowCreation
 
-    const pending = createAndLoadAppWindow({ restorePosition: true })
+    const pending = createAndLoadAppWindow({ restorePosition: true, background })
     ensureWindowCreation = pending
     try {
       return await pending
@@ -544,7 +549,7 @@ function main(): void {
         if (activate) void opened.then(showMainWindow)
       },
       allowHttpLocalhost: allowHttpLocalhost(),
-      isCommittedRelaunchPending: () => committedRelaunchPending,
+      isCommittedRelaunchPending: isExitCommitted,
     }
   }
 
@@ -555,9 +560,11 @@ function main(): void {
   async function createAndLoadAppWindow({
     route: requestedRouteOverride,
     restorePosition = false,
+    background,
   }: {
     route?: string
     restorePosition?: boolean
+    background?: 'hidden' | 'minimized'
   } = {}): Promise<BrowserWindow> {
     const origin = appOrigin()
     const ses = ensureAppSession()
@@ -574,7 +581,8 @@ function main(): void {
       preloadPath,
       isPackaged: app.isPackaged,
       restorePosition,
-      isCommittedRelaunchPending: () => committedRelaunchPending,
+      background,
+      isExitCommitted,
       onFullScreenChange: (isFullScreen) => {
         if (!win.isDestroyed()) {
           win.webContents.send('desktop:window-state:changed', { isFullScreen })
@@ -907,6 +915,58 @@ function main(): void {
     void sessionLifecycle?.signOut()
   }
 
+  /** Names the work a quit or restart would interrupt; empty when there is none. */
+  async function describeWorkInProgress(): Promise<string[]> {
+    // Native activity is read after the window probes so work started meanwhile still counts.
+    const quickChatPage = quickChat.webContents()
+    const windows = await countWindowsWithUnsavedChanges([
+      ...getWindows().map((win) => win.webContents),
+      ...(quickChatPage ? [quickChatPage] : []),
+    ])
+    const terminalWork = await terminal.runningWork()
+    const computerUseActivity = computerUse.getActivity()
+    return describeInFlightWork({
+      terminalCommands: terminalWork.commands,
+      uncheckedTerminalCount: terminalWork.uncheckedCount,
+      computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
+      browserToolRunning: isBrowserToolRunning(),
+      agentWorkRunning,
+      downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
+      ...windows,
+    })
+  }
+
+  const quitGuard = createQuitGuard({
+    describeWork: describeWorkInProgress,
+    confirm: async (work) => {
+      const options = {
+        type: 'warning' as const,
+        title: 'Quit Sim?',
+        message: work.join(' '),
+        detail: 'Quitting now stops this work.',
+        buttons: ['Quit Anyway', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+      }
+      // A sheet on a hidden or minimized window would be a prompt nobody can see.
+      const win = getMainWindow()
+      const { response } = await (win?.isVisible() && !win.isMinimized()
+        ? showShellDialog(win, options)
+        : showShellDialog(options))
+      return response === 0
+    },
+    quit: () => app.quit(),
+    onCancel: () => {
+      // Closing the last window quit Sim on Windows and Linux; staying means keeping a window.
+      if (process.platform !== 'darwin' && getWindows().length === 0) void ensureMainWindow()
+    },
+  })
+
+  /** A committed restart, or a quit confirmed over work in progress, needs no unload prompt. */
+  function isExitCommitted(): boolean {
+    return committedRelaunchPending || quitGuard.isInterruptionConfirmed()
+  }
+
   app.on('second-instance', () => {
     void (startupReady ?? app.whenReady()).then(() => createAndLoadAppWindow())
   })
@@ -939,11 +999,18 @@ function main(): void {
       })
       return
     }
+    // A committed relaunch has already asked about, or deliberately skipped, the work it
+    // interrupts, and a quit resuming after teardown was already let through.
+    if (!committedRelaunchPending && !resumingQuitAfterTeardown && quitGuard.holdQuit()) {
+      event.preventDefault()
+      return
+    }
     // A committed relaunch is requested only after its prerequisite teardown has
     // succeeded. The ordinary quit guard must not strand that committed process;
     // any retained marker is startup retry metadata.
     if (!committedRelaunchPending && !prepareAccountDataTeardownForQuit()) {
       event.preventDefault()
+      quitGuard.reset()
       logger.error('Quit cancelled because account-data recovery could not be persisted')
       return
     }
@@ -968,7 +1035,10 @@ function main(): void {
   app.on('activate', () => {
     if (!app.isReady()) return
     void (startupReady ?? app.whenReady()).then(() => {
-      if (!getMainWindow()) return ensureMainWindow()
+      const win = getMainWindow()
+      if (!win) return ensureMainWindow()
+      // A window opened hidden at login has nothing on screen for the Dock click to raise.
+      if (!win.isVisible() && !win.isMinimized()) showMainWindow(win)
     })
   })
 
@@ -1197,7 +1267,15 @@ function main(): void {
       })
       desktopExecutor.start()
     }
-    await ensureMainWindow()
+    // Opened by the OS at login: start in the background rather than in front of whatever the
+    // user opened first, hidden in the menu bar when the tray is on.
+    await ensureMainWindow(
+      wasOpenedAtLogin()
+        ? (config.get('trayEnabled') ?? true)
+          ? 'hidden'
+          : 'minimized'
+        : undefined
+    )
     installApplicationMenu({
       config,
       getMainWindow,
@@ -1234,25 +1312,7 @@ function main(): void {
         committedRelaunchPending = pending
         rememberWindowsForRelaunch(pending)
       },
-      describeInFlightWork: async () => {
-        // Native activity is read after the window probes so work started meanwhile still counts.
-        const quickChatPage = quickChat.webContents()
-        const windows = await countWindowsWithUnsavedChanges([
-          ...getWindows().map((win) => win.webContents),
-          ...(quickChatPage ? [quickChatPage] : []),
-        ])
-        const terminalWork = await terminal.runningWork()
-        const computerUseActivity = computerUse.getActivity()
-        return describeInFlightWork({
-          terminalCommands: terminalWork.commands,
-          uncheckedTerminalCount: terminalWork.uncheckedCount,
-          computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
-          browserToolRunning: isBrowserToolRunning(),
-          agentWorkRunning,
-          downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
-          ...windows,
-        })
-      },
+      describeInFlightWork: describeWorkInProgress,
       beforeInstall: async () => {
         if (!prepareAccountDataTeardownForQuit()) {
           throw new Error(

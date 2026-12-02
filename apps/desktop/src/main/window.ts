@@ -22,6 +22,12 @@ const ROUTE_SAVE_DELAY_MS = 500
 /** The events Electron's own per-window `visibilityChanged` listener subscribes to. */
 const VISIBILITY_EVENTS = ['show', 'hide', 'minimize', 'maximize', 'restore'] as const
 
+/** Saved bounds are the window's normal size; the flags say how it was last shown over them. */
+interface SavedWindowBounds extends WindowBounds {
+  maximized?: boolean
+  fullScreen?: boolean
+}
+
 /**
  * Makes Electron's own per-window visibility listener skip a destroyed window.
  * macOS can deliver a window's `show` (an occlusion change) after the window
@@ -195,9 +201,9 @@ export function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): 
 export function handleWillPreventUnload(
   win: BrowserWindow,
   event: Event,
-  committedRelaunchPending: boolean
+  exitCommitted: boolean
 ): void {
-  if (committedRelaunchPending) {
+  if (exitCommitted) {
     event.preventDefault()
     return
   }
@@ -222,8 +228,11 @@ export interface CreateMainWindowDeps {
   preloadPath: string
   isPackaged: boolean
   onClosed: () => void
-  /** A committed process restart must not be cancelled by a renderer's beforeunload handler. */
-  isCommittedRelaunchPending: () => boolean
+  /**
+   * A committed restart, or a quit the user already confirmed over unsaved work, must not be
+   * cancelled or asked about again by a renderer's beforeunload handler.
+   */
+  isExitCommitted: () => boolean
   onFullScreenChange?: (isFullScreen: boolean) => void
   /**
    * Restores the persisted screen position for the first window. Secondary
@@ -231,6 +240,11 @@ export interface CreateMainWindowDeps {
    * window at the exact same coordinates.
    */
   restorePosition?: boolean
+  /**
+   * Opens the window without showing it or taking focus, as when the OS opens Sim at login:
+   * kept hidden (the tray reopens it) or minimized.
+   */
+  background?: 'hidden' | 'minimized'
   /** Injectable for platform-specific window behavior tests. */
   platform?: NodeJS.Platform
 }
@@ -241,7 +255,8 @@ export interface CreateMainWindowDeps {
  * last-route tracking for relaunch restore.
  */
 export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
-  const bounds = sanitizeBounds(deps.config.get('windowBounds'))
+  const saved: SavedWindowBounds | undefined = deps.config.get('windowBounds')
+  const bounds = sanitizeBounds(saved)
   const restorePosition = deps.restorePosition ?? true
   let restoredBounds = bounds
   if (restorePosition && bounds?.x !== undefined && bounds.y !== undefined) {
@@ -279,7 +294,14 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
   })
 
   win.once('ready-to-show', () => {
+    if (deps.background === 'hidden') return
+    if (deps.background === 'minimized') {
+      win.minimize()
+      return
+    }
+    if (restorePosition && saved?.maximized === true) win.maximize()
     win.show()
+    if (restorePosition && saved?.fullScreen === true) win.setFullScreen(true)
   })
 
   attachShellTheme(win)
@@ -299,21 +321,37 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
   const persistBounds = () => {
     clearTimeout(boundsTimer)
     boundsTimer = setTimeout(() => {
-      if (win.isDestroyed() || win.isFullScreen() || win.isMaximized()) {
-        return
+      if (win.isDestroyed()) return
+      const maximized = win.isMaximized()
+      const fullScreen = win.isFullScreen()
+      // A maximized or full-screen window keeps the normal size it restores to.
+      const previous: SavedWindowBounds | undefined = deps.config.get('windowBounds')
+      const normal =
+        ((maximized || fullScreen) && sanitizeBounds(previous)) || win.getNormalBounds()
+      const next: SavedWindowBounds = {
+        x: normal.x,
+        y: normal.y,
+        width: normal.width,
+        height: normal.height,
+        ...(maximized ? { maximized } : {}),
+        ...(fullScreen ? { fullScreen } : {}),
       }
-      deps.config.set('windowBounds', win.getNormalBounds())
+      deps.config.set('windowBounds', next)
     }, BOUNDS_SAVE_DELAY_MS)
   }
   win.on('resize', persistBounds)
   win.on('move', persistBounds)
+  win.on('maximize', persistBounds)
+  win.on('unmaximize', persistBounds)
   win.on('enter-full-screen', () => {
+    persistBounds()
     if (platform === 'darwin') {
       win.setTitle('')
     }
     deps.onFullScreenChange?.(true)
   })
   win.on('leave-full-screen', () => {
+    persistBounds()
     if (platform === 'darwin') {
       win.setTitle(WINDOW_TITLE)
     }
@@ -327,7 +365,7 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
   })
 
   win.webContents.on('will-prevent-unload', (event) => {
-    handleWillPreventUnload(win, event, deps.isCommittedRelaunchPending())
+    handleWillPreventUnload(win, event, deps.isExitCommitted())
   })
 
   let recoveryDialog: 'crash' | 'hang' | null = null

@@ -1,13 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
 import type { BrowserWindow } from 'electron'
-import { createDesktopSettingsService } from '@/main/desktop-settings'
-import { Notification } from '@/test/electron-mock'
+import { createDesktopSettingsService, wasOpenedAtLogin } from '@/main/desktop-settings'
+import { app, Notification } from '@/test/electron-mock'
 
-function service(window: { url: string; focused: boolean } | null) {
-  const config = new Map<string, unknown>()
+function service(
+  window: { url: string; focused: boolean } | null,
+  overrides: Partial<Parameters<typeof createDesktopSettingsService>[0]> = {},
+  config = new Map<string, unknown>()
+) {
   return createDesktopSettingsService({
     config: {
       get: (key: string) => config.get(key),
@@ -34,6 +37,7 @@ function service(window: { url: string; focused: boolean } | null) {
     isQuickChatShortcutAvailable: () => true,
     getDefaultBrowserDownloadDirectory: () => '/tmp',
     chooseBrowserDownloadDirectory: async () => null,
+    ...overrides,
   })
 }
 
@@ -90,5 +94,56 @@ describe('desktop notifications in the default "background only" mode', () => {
 
     expect(shown).toBe(false)
     expect(Notification.instances).toHaveLength(0)
+  })
+})
+
+describe('launch at login on a packaged Mac', () => {
+  beforeEach(() => {
+    app.isPackaged = true
+    vi.mocked(app.setLoginItemSettings).mockClear()
+  })
+  afterEach(() => {
+    app.isPackaged = false
+    vi.mocked(app.getLoginItemSettings).mockReset()
+    vi.mocked(app.getLoginItemSettings).mockReturnValue({ openAtLogin: false } as never)
+  })
+
+  it('reads the switch from the OS, so turning Sim off in System Settings shows Off', () => {
+    vi.mocked(app.getLoginItemSettings).mockReturnValue({ openAtLogin: false } as never)
+    const config = new Map<string, unknown>([['launchAtLogin', true]])
+
+    const settings = service(null, { platform: 'darwin' }, config)
+
+    expect(settings.getPreferences().launchAtLogin).toBe(false)
+  })
+
+  it('never re-registers itself at startup after the user turned it off in the OS', () => {
+    vi.mocked(app.getLoginItemSettings).mockReturnValue({ openAtLogin: false } as never)
+    const config = new Map<string, unknown>([['launchAtLogin', true]])
+
+    service(null, { platform: 'darwin' }, config).applySystemPreferences()
+
+    expect(app.setLoginItemSettings).not.toHaveBeenCalled()
+  })
+
+  it('registers with the OS when switched on in Sim', () => {
+    service(null, { platform: 'darwin' }).setPreference('launchAtLogin', true)
+
+    expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
+  })
+
+  it('tells a launch the OS made at login from one the user made', () => {
+    vi.mocked(app.getLoginItemSettings).mockReturnValue({
+      openAtLogin: true,
+      wasOpenedAtLogin: true,
+    } as never)
+    expect(wasOpenedAtLogin('darwin')).toBe(true)
+
+    vi.mocked(app.getLoginItemSettings).mockReturnValue({
+      openAtLogin: true,
+      wasOpenedAtLogin: false,
+    } as never)
+    expect(wasOpenedAtLogin('darwin')).toBe(false)
+    expect(wasOpenedAtLogin('linux')).toBe(false)
   })
 })

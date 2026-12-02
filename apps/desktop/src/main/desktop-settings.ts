@@ -83,6 +83,21 @@ interface DesktopSettingsServiceDeps {
   getDefaultBrowserDownloadDirectory: () => string
   /** Shows the OS folder picker, initially focused on the current location. */
   chooseBrowserDownloadDirectory: (defaultPath: string) => Promise<string | null>
+  /** Injectable for platform-specific login item tests. */
+  platform?: NodeJS.Platform
+}
+
+/**
+ * Whether the OS owns the login item Sim reads back: only a packaged macOS app, whose item the
+ * user can also turn off in System Settings without Sim. Elsewhere the stored preference stands.
+ */
+function osOwnsLoginItem(platform: NodeJS.Platform): boolean {
+  return app.isPackaged && platform === 'darwin'
+}
+
+/** Whether the OS opened this launch at login, rather than the user opening Sim. */
+export function wasOpenedAtLogin(platform: NodeJS.Platform = process.platform): boolean {
+  return osOwnsLoginItem(platform) && app.getLoginItemSettings().wasOpenedAtLogin === true
 }
 
 /**
@@ -157,10 +172,17 @@ function showsRoute(window: BrowserWindow, route: string | undefined): boolean {
 export function createDesktopSettingsService(
   deps: DesktopSettingsServiceDeps
 ): DesktopSettingsService {
-  const read = (): DesktopPreferences => ({
-    ...readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory()),
-    quickChatShortcutAvailable: deps.isQuickChatShortcutAvailable(),
-  })
+  const platform = deps.platform ?? process.platform
+  const read = (): DesktopPreferences => {
+    const preferences = readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
+    return {
+      ...preferences,
+      launchAtLogin: osOwnsLoginItem(platform)
+        ? app.getLoginItemSettings().openAtLogin
+        : preferences.launchAtLogin,
+      quickChatShortcutAvailable: deps.isQuickChatShortcutAvailable(),
+    }
+  }
 
   const applyLaunchAtLogin = (enabled: boolean) => {
     // Registering an unpackaged Electron binary at login is surprising and
@@ -300,7 +322,6 @@ export function createDesktopSettingsService(
     },
     applySystemPreferences() {
       const preferences = read()
-      applyLaunchAtLogin(preferences.launchAtLogin)
       deps.setAutoDownloadUpdates(preferences.autoDownloadUpdates)
       deps.setBrowserTheme(preferences.browserTheme)
       deps.setBrowserDefaultZoom(preferences.browserDefaultZoom)
