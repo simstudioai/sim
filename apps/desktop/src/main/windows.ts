@@ -121,7 +121,7 @@ function attachBlankChildGuards(
     if (action === 'internal') {
       deps.openAppWindow(url)
     } else if (action === 'external') {
-      void openExternalSafe(url, deps.allowHttpLocalhost)
+      void openExternalSafe(url, deps.allowHttpLocalhost, { allowHttp: true })
     }
     if (!child.isDestroyed()) {
       child.close()

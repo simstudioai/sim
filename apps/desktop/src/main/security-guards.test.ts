@@ -96,6 +96,14 @@ describe('attachNavigationGuards', () => {
     expect(shell.openExternal).toHaveBeenCalledWith('http://intranet.example/page')
   })
 
+  it('keeps a redirect to plain http out of the system browser', () => {
+    const contents = makeContents(`${APP}/workspace/ws1`)
+    attachNavigationGuards(contents as unknown as WebContents, makeDeps())
+    const preventDefault = fire(contents, 'will-redirect', 'http://intranet.example/page')
+    expect(preventDefault).toHaveBeenCalled()
+    expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
   it('asks before opening a link to another app from the app window', () => {
     mockOpenAppLinkWithConsent.mockClear()
     const contents = makeContents(`${APP}/workspace/ws1`)

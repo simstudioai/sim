@@ -43,7 +43,7 @@ export function ProviderSignIn({ provider, callbackURL }: ProviderSignInProps) {
       if (!result.error) return
       message = result.error.message || fallback
     } catch (error) {
-      message = getErrorMessage(error) || fallback
+      message = getErrorMessage(error, fallback) || fallback
     }
     setErrorMessage(message)
     setWorking(false)

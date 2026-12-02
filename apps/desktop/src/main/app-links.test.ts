@@ -33,6 +33,14 @@ describe('openAppLinkWithConsent', () => {
     expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith('zoommtg://zoom.us/join?confno=1')
   })
 
+  it('shows the app name without control or bidi-override characters', async () => {
+    getApplicationNameForProtocol.mockReturnValue('Zoom\u202e\nexe.')
+    await openAppLinkWithConsent('zoommtg://zoom.us/join', contents)
+    expect(mockShowShellDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Open Zoom exe.?' })
+    )
+  })
+
   it('opens nothing when the user cancels', async () => {
     mockShowShellDialog.mockResolvedValue({ response: 1, checkboxChecked: false })
     await expect(openAppLinkWithConsent('tel:+15555550100', contents)).resolves.toBe(false)

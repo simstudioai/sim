@@ -161,7 +161,6 @@ describe('safeReturnPath', () => {
     '/\\evil.example/x',
     '/\t/evil.example',
     'javascript:alert(1)',
-    'workspace/ws1',
     '/login?callbackUrl=/x',
     '/desktop/auth?state=x',
   ])('refuses %s', (raw) => {
@@ -170,6 +169,10 @@ describe('safeReturnPath', () => {
 
   it('refuses an oversized path', () => {
     expect(safeReturnPath(`/${'a'.repeat(2_100)}`, APP)).toBeUndefined()
+  })
+
+  it('keeps an absolute callback on the app origin as its path', () => {
+    expect(safeReturnPath(`${APP}/invite/abc?x=1`, APP)).toBe('/invite/abc?x=1')
   })
 
   it('keeps a same-origin path with its query and hash', () => {

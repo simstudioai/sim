@@ -42,7 +42,8 @@ export interface GuardDeps {
 export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): void {
   const handle = (
     event: { preventDefault(): void; isMainFrame?: boolean; initiator?: WebFrameMain | null },
-    url: string
+    url: string,
+    isRedirect: boolean
   ) => {
     if (isAgentWebContents(contents)) {
       const hasAllowedAgentBrowserScheme = /^https?:/i.test(url)
@@ -66,7 +67,7 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
         return
       case 'external':
         event.preventDefault()
-        void openExternalSafe(url, deps.allowHttpLocalhost(), { allowHttp: true })
+        void openExternalSafe(url, deps.allowHttpLocalhost(), { allowHttp: !isRedirect })
         return
       case 'app-link':
         event.preventDefault()
@@ -85,8 +86,8 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
         logger.warn('Denied navigation', { url: scrubUrl(url) })
     }
   }
-  contents.on('will-navigate', handle)
-  contents.on('will-redirect', handle)
+  contents.on('will-navigate', (event, url) => handle(event, url, false))
+  contents.on('will-redirect', (event, url) => handle(event, url, true))
 }
 
 /**

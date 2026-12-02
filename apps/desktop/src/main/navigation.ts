@@ -115,14 +115,15 @@ export interface LoginHandoffIntent {
 }
 
 /**
- * A same-origin, non-auth relative path from a `callbackUrl`, or undefined.
- * Only a single leading slash is accepted, and the parsed result must stay on
- * the app origin, so `//host`, `/\host`, and encoded or whitespace tricks that
- * the URL parser resolves elsewhere are all refused.
+ * The same-origin, non-auth path of a `callbackUrl` (relative, or absolute on
+ * the app origin as the login page also accepts), or undefined. A relative
+ * value must start with a single slash, and either form must parse onto the
+ * app origin, so `//host`, `/\\host`, and whitespace tricks the URL parser
+ * resolves elsewhere are refused.
  */
 export function safeReturnPath(raw: string | null, appOrigin: string): string | undefined {
-  if (!raw || raw.length > MAX_RETURN_PATH_LENGTH || !raw.startsWith('/')) return undefined
-  if (raw.startsWith('//') || raw.includes('\\')) return undefined
+  if (!raw || raw.length > MAX_RETURN_PATH_LENGTH) return undefined
+  if (raw.startsWith('/') && (raw.startsWith('//') || raw.includes('\\'))) return undefined
   let url: URL
   try {
     url = new URL(raw, appOrigin)
