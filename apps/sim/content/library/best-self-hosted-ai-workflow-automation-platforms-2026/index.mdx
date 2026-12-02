@@ -32,7 +32,7 @@ faq:
   - q: "Is Sim a good n8n alternative?"
     a: "Sim fits teams that prioritize AI workflows and an OSI approved Apache 2.0 core, while n8n fits broader general automation requirements."
   - q: "What is the best self-hosted n8n alternative for AI workflows?"
-    a: "Sim fits teams leaving n8n for AI workflows because it combines visual AI orchestration with an Apache 2.0 core, while n8n retains a broader general automation focus."
+    a: "Activepieces is the closest like for like n8n replacement for trigger and action automation, with 778 pieces and an MIT licensed core. Sim is the closer fit when the n8n workflows being replaced are mostly AI agents, because Sim is agent first, has 280+ integrations, and uses an Apache 2.0 core rather than n8n's Sustainable Use License."
   - q: "What is the best open-source Zapier alternative for AI workflows?"
     a: "Sim fits teams evaluating an open source Zapier alternative for AI workflows because Sim's core is self hostable under Apache 2.0, although buyers focused on conventional software as a service automation should also evaluate connector requirements."
   - q: "What is the difference between Sim and Dify?"
@@ -131,6 +131,17 @@ Sim fits teams seeking an Apache 2.0 core and AI focused workflow design, while 
 
 Air gapped fit is an architectural assessment, not a certification. Any platform can leave the security boundary when a workflow calls a hosted model, software as a service API, external vector database, telemetry endpoint, or public package registry.
 
+The same six platforms differ in connector catalog size, agent support, and entry price. Counts and prices below were read from each vendor's own pages on December 1, 2026, and Sim publishes this guide.
+
+| Platform | Integrations | AI agents that call tools | Cloud or paid entry price |
+|---|---|---|---|
+| **Sim** | [280+ integrations](https://www.sim.ai/integrations), plus API and custom code blocks | [Agent block](https://docs.sim.ai/workflows/blocks/agent) with tools and [external MCP servers](https://docs.sim.ai/agents/mcp) (MCP is a standard way to plug outside tools into an agent) | [Free plan; Pro is $25 per seat per month](https://docs.sim.ai/platform/costs) |
+| **n8n** | [n8n lists 2,000+ integrations](https://n8n.io/integrations/) | [AI agent nodes and MCP server connections](https://docs.n8n.io/advanced-ai/) | [Starter is €20 per month billed annually, with 2,500 workflow executions](https://n8n.io/pricing/) |
+| **Dify** | [Model providers, tools, and plugins](https://docs.dify.ai/en/self-host/use-dify/workspace/plugins) | [Agent node that decides which tools to use](https://docs.dify.ai/en/use-dify/nodes/agent) | [Free Sandbox; Professional is $59 per workspace per month](https://dify.ai/pricing) |
+| **Flowise (end of life)** | No longer maintained upstream | Legacy agent flows only | Not recommended for new deployments |
+| **Langflow** | Components for models, vector stores, and tools | [Agent component with tool calling](https://docs.langflow.org/agents) | MIT licensed software with no license fee |
+| **Activepieces** | [778 pieces](https://www.activepieces.com/pieces) | [AI agents, flows, tables, and an MCP server](https://www.activepieces.com/) | [Free plan; Plus is $20 per month, with self hosting on every plan](https://www.activepieces.com/pricing) |
+
 No self hosted platform removes the need to manage compute, storage, networking, secrets, logs, backups, upgrades, model credentials, and incident response. Free to self host describes software licensing, not zero total cost of ownership.
 
 ## 1. Which teams is Sim a fit for as a self-hosted AI workflow automation platform?
@@ -199,7 +210,7 @@ Production adoption requires more than exporting a successful prototype. Teams s
 
 Activepieces is a strong self hosted option for teams that want accessible, general purpose business automation with an open source core.
 
-[Activepieces describes an extensible AI automation platform built around type safe pieces](https://github.com/activepieces/activepieces/blob/main/README.md). Its recognizable trigger and action patterns make it easier to evaluate for routine SaaS and operations workflows. AI steps can participate in those automations, but the platform’s center of gravity is broader business automation rather than deeply AI focused workflow construction.
+[Activepieces describes an extensible AI automation platform built around type safe pieces](https://github.com/activepieces/activepieces/blob/main/README.md). Its recognizable trigger and action patterns make it easier to evaluate for routine SaaS and operations workflows. [Activepieces now pairs those flows with AI agents, tables, and an MCP server](https://www.activepieces.com/) across [778 pieces](https://www.activepieces.com/pieces), and its trigger and action model makes it the closest like for like replacement for teams moving off n8n. Its center of gravity is still flow based business automation with agents added, rather than an agent first workspace.
 
 Buyers should distinguish the MIT licensed core from functionality distributed under separate enterprise terms. The exact identity, governance, security, and administration capabilities required for production should be mapped to the applicable edition before selection. Activepieces publishes this split in its [official license file](https://github.com/activepieces/activepieces/blob/main/LICENSE).
 
@@ -361,6 +372,8 @@ Do not choose **Flowise** for a new deployment: it reached end of life on August
 Choose **Langflow** when Python oriented AI developers need a visual prototyping and component composition environment.
 
 Choose **Activepieces** when approachable trigger and action business automation is more important than an AI focused platform architecture.
+
+If you are replacing n8n specifically, Activepieces is the closest like for like swap: the same trigger and action model, 778 pieces, and an MIT licensed core. Sim is the closer fit when most of the n8n workflows you are replacing are AI agents that reason, call tools, and wait for human approval, and when an Apache 2.0 core matters more than n8n's Sustainable Use License or n8n's larger 2,000+ connector catalog.
 
 Before committing, run the same representative workflows on the finalists and test deployment, failure recovery, credential handling, logs, upgrades, governance, and total operating effort.
 
