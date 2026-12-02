@@ -12,6 +12,10 @@ import type {
   DownloadWorkspaceFileItemsResult,
 } from '@/lib/workspace-files/application/download-workspace-file-items'
 import type {
+  FileCommentThreadResult,
+  ResolveFileCommentThreadInput,
+} from '@/lib/workspace-files/application/file-comments'
+import type {
   CreateWorkspaceFileFolderInput,
   DeleteWorkspaceFileFolderInput,
   RestoreWorkspaceFileFolderInput,
@@ -27,7 +31,46 @@ interface InternalSuccessArgs<I = unknown, R = unknown> {
   result: R
 }
 
+/** A comment use case's result: the workspace it ran in, resolved from the file itself. */
+interface FileCommentResult {
+  workspaceId: string
+}
+
+/** Records a new comment or reply, with how many people it mentions. */
+function commentPosted(event: 'file_comment_created' | 'file_comment_replied') {
+  return ({ principal, result }: InternalSuccessArgs<unknown, FileCommentThreadResult>) => {
+    captureServerEvent(
+      principal.userId,
+      event,
+      { workspace_id: result.workspaceId, mention_count: result.mentions.length },
+      { groups: { workspace: result.workspaceId } }
+    )
+  }
+}
+
 export const internalFileAnalytics = {
+  commentCreated: commentPosted('file_comment_created'),
+  commentReplied: commentPosted('file_comment_replied'),
+  commentResolved({
+    principal,
+    input,
+    result,
+  }: InternalSuccessArgs<Pick<ResolveFileCommentThreadInput, 'resolved'>, FileCommentResult>) {
+    captureServerEvent(
+      principal.userId,
+      'file_comment_resolved',
+      { workspace_id: result.workspaceId, resolved: input.resolved },
+      { groups: { workspace: result.workspaceId } }
+    )
+  },
+  personMentioned({ principal, result }: InternalSuccessArgs<unknown, FileCommentResult>) {
+    captureServerEvent(
+      principal.userId,
+      'file_person_mentioned',
+      { workspace_id: result.workspaceId },
+      { groups: { workspace: result.workspaceId } }
+    )
+  },
   renamed({ principal, result }: InternalSuccessArgs<unknown, RenameWorkspaceFileResult>) {
     captureServerEvent(
       principal.userId,

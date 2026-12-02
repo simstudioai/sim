@@ -13,6 +13,7 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  MessageSquareText,
   Pilcrow,
   Strikethrough,
   TextQuote,
@@ -121,6 +122,8 @@ interface EditorBubbleMenuProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
   /** Adds the current selection to Chat as a reference. Omit to hide the action. */
   onAddToChat?: () => void
+  /** Starts a comment on the current selection. Omit where the surface offers no comments. */
+  onComment?: () => void
 }
 
 /**
@@ -133,6 +136,7 @@ export function EditorBubbleMenu({
   editor,
   scrollContainerRef,
   onAddToChat,
+  onComment,
 }: EditorBubbleMenuProps) {
   const [linkValue, setLinkValue] = useState<string | null>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
@@ -373,16 +377,17 @@ export function EditorBubbleMenu({
         ) : (
           <>
             {onAddToChat && (
-              <>
-                <ToolbarButton
-                  icon={Blimp}
-                  iconSize='compact'
-                  label='Add to Chat'
-                  onClick={onAddToChat}
-                />
-                <ToolbarDivider />
-              </>
+              <ToolbarButton
+                icon={Blimp}
+                iconSize='compact'
+                label='Add to Chat'
+                onClick={onAddToChat}
+              />
             )}
+            {onComment && (
+              <ToolbarButton icon={MessageSquareText} label='Comment' onClick={onComment} />
+            )}
+            {(onAddToChat || onComment) && <ToolbarDivider />}
             <ToolbarMenu
               editor={editor}
               label='Text style'

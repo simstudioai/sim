@@ -6,6 +6,7 @@ import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useSkills } from '@/hooks/queries/skills'
 import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkflows } from '@/hooks/queries/workflows'
+import { useWorkspaceMembersQuery } from '@/hooks/queries/workspace'
 import { useWorkspaceFileFolders } from '@/hooks/queries/workspace-file-folders'
 import { useWorkspaceFilePickerOptions } from '@/hooks/queries/workspace-files'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
@@ -25,7 +26,7 @@ const NO_MENTION_ITEMS: MentionItem[] = []
 
 export function useMarkdownMentions(
   workspaceId: string | undefined,
-  options: { enabled: boolean; fileQuery?: string }
+  options: { enabled: boolean; fileQuery?: string; includePeople?: boolean }
 ): MentionMenuData {
   const active = options.enabled && Boolean(workspaceId)
   // When inactive, `ws` is undefined and `wsStr` is '' so every query stays disabled until the first
@@ -46,6 +47,7 @@ export function useMarkdownMentions(
   const knowledgeBases = useKnowledgeBasesQuery(ws, { enabled: active })
   const workflows = useWorkflows(ws)
   const skills = useSkills(wsStr)
+  const members = useWorkspaceMembersQuery(options.includePeople ? ws : undefined)
   const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId, { enabled: active })
 
   // Rebuilt only when the access policy changes, never on a resource refetch.
@@ -66,6 +68,14 @@ export function useMarkdownMentions(
     if (!active) return NO_MENTION_ITEMS
     const items: MentionItem[] = []
 
+    for (const member of members.data ?? [])
+      items.push({
+        kind: 'user',
+        id: member.userId,
+        label: member.name,
+        group: 'People',
+        image: member.image,
+      })
     for (const file of files ?? [])
       items.push({
         kind: 'file',
@@ -120,6 +130,7 @@ export function useMarkdownMentions(
     return items
   }, [
     active,
+    members.data,
     files,
     matchedQuery,
     folders.data,

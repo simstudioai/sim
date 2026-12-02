@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { Editor } from '@tiptap/core'
+import { UserAvatar } from '@/app/workspace/[workspaceId]/components/user-avatar/user-avatar'
 import { SuggestionList } from '../menus/suggestion-list'
 import {
   type SuggestionKeyDownHandler,
@@ -49,6 +50,7 @@ const MAX_WHEN_FILTERED = 50
 
 /** Category heading order in the menu. */
 const GROUP_ORDER = [
+  'People',
   'Files',
   'Folders',
   'Tables',
@@ -125,7 +127,11 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(funct
         const Icon = item.icon
         return (
           <>
-            {Icon && <Icon />}
+            {item.kind === 'user' ? (
+              <UserAvatar userId={item.id} name={item.label} image={item.image} />
+            ) : (
+              Icon && <Icon />
+            )}
             <span>{item.label}</span>
           </>
         )

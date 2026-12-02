@@ -41,6 +41,12 @@ const DIRECT_PRINCIPAL_POLICY = {
   principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'workspace_api_key'],
 } as const
 const UPLOAD_PRINCIPAL_POLICY = ALL_COPILOT_PRINCIPAL_POLICY
+/**
+ * Comments carry a person's words and notify the people they mention, so only a signed-in person
+ * writes them; no key or agent acts as a commenter. Any member who can read the file may comment, as
+ * in a document editor's "can comment" access, so these sit at the `read` role.
+ */
+const COMMENT_POLICY = { workspaceApiKey: 'deny', principalKinds: ['session'] } as const
 
 export const fileOperations = {
   list: defineWorkspaceOperation({
@@ -343,6 +349,40 @@ export const fileOperations = {
     capability: 'files.use',
     contentDelivery: 'none',
     ...UPLOAD_PRINCIPAL_POLICY,
+  }),
+  listComments: defineWorkspaceOperation({
+    id: 'files.comments.list',
+    minimumRole: 'read',
+    capability: 'files.use',
+    ...COMMENT_POLICY,
+  }),
+  /** Opening a thread or replying to one. */
+  postComment: defineWorkspaceOperation({
+    id: 'files.comments.post',
+    minimumRole: 'read',
+    capability: 'files.use',
+    ...COMMENT_POLICY,
+  }),
+  /** Editing or deleting a comment; the use case admits only its author. */
+  changeComment: defineWorkspaceOperation({
+    id: 'files.comments.change',
+    minimumRole: 'read',
+    capability: 'files.use',
+    ...COMMENT_POLICY,
+  }),
+  /** Resolving or reopening a thread; the use case admits its opener and the file's writers. */
+  resolveComment: defineWorkspaceOperation({
+    id: 'files.comments.resolve',
+    minimumRole: 'read',
+    capability: 'files.use',
+    ...COMMENT_POLICY,
+  }),
+  /** Telling a member they were `@`-mentioned in the file's body, which only its writers edit. */
+  notifyMention: defineWorkspaceOperation({
+    id: 'files.mentions.notify',
+    minimumRole: 'write',
+    capability: 'files.use',
+    ...COMMENT_POLICY,
   }),
 } as const
 

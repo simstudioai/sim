@@ -14,6 +14,12 @@ export type MentionKind =
   | 'workflow'
   | 'skill'
   | 'integration'
+  /**
+   * A workspace member. File-only: only the file viewer offers people (inserting one notifies
+   * them), and `parseChipLinks()` does not accept `sim:user/` links, so chat never treats a copied
+   * person mention as a context chip.
+   */
+  | 'user'
 
 /** A single selectable entry in the `@` menu. */
 export interface MentionItem {
@@ -26,6 +32,8 @@ export interface MentionItem {
   group: string
   /** Optional per-item icon (emcn category icon or a brand block icon). */
   icon?: ComponentType<{ className?: string }>
+  /** A person's profile photo (people only); they are shown by their avatar instead of an icon. */
+  image?: string | null
   /**
    * The query this item is one of the server's ranked matches for (files only). The menu keeps
    * it listed for that query rather than re-filtering it by substring.

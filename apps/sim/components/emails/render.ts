@@ -30,6 +30,8 @@ import {
 } from '@/components/emails/invitations'
 import {
   DeprecatedModelEmail,
+  FileCommentEmail,
+  type FileCommentEmailKind,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
@@ -165,6 +167,19 @@ export async function renderPermissionAccessRequestEmail(params: {
   requestLink: string
 }): Promise<string> {
   return await render(PermissionAccessRequestEmail(params))
+}
+
+/** The email telling someone they were mentioned in a file or its comments, or got a reply. */
+export async function renderFileCommentEmail(params: {
+  kind: FileCommentEmailKind
+  recipientName?: string
+  actorName: string
+  fileName: string
+  quote?: string
+  commentText?: string
+  link: string
+}): Promise<string> {
+  return await render(FileCommentEmail(params))
 }
 
 export async function renderScheduleDisabledEmail(params: {

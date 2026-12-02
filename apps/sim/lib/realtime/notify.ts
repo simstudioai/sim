@@ -34,7 +34,7 @@ const APPLY_EDIT_TIMEOUT_MS = FILE_DOC_TIMEOUTS.applyEditMs
  */
 async function postListChanged(
   endpoint: string,
-  target: { workspaceId: string } | { projectId: string }
+  target: { workspaceId: string; fileId?: string } | { projectId: string }
 ): Promise<void> {
   try {
     const response = await fetch(`${getSocketServerUrl()}/api/${endpoint}`, {
@@ -63,6 +63,14 @@ async function postListChanged(
  */
 export function notifyWorkspaceFilesChanged(workspaceId: string): Promise<void> {
   return postListChanged('workspace-files-changed', { workspaceId })
+}
+
+/**
+ * Best-effort signal to everyone with a workspace file open that its comment threads changed, so
+ * their panels refetch. Lossy and never throws, like every {@link postListChanged} signal.
+ */
+export function notifyFileCommentsChanged(workspaceId: string, fileId: string): Promise<void> {
+  return postListChanged('file-doc/comments-changed', { workspaceId, fileId })
 }
 
 const FILE_LIST_NOTIFIERS: FileOwnerAdapters<(id: string) => Promise<void>> = {

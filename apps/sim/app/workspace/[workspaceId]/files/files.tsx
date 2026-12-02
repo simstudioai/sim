@@ -103,6 +103,11 @@ import {
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
+import {
+  FileCommentsPanel,
+  FileCommentsProvider,
+  FileCommentsToggle,
+} from '@/app/workspace/[workspaceId]/files/components/file-comments'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
 import type { PreviewMode } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import {
@@ -2144,19 +2149,22 @@ function FilesContent() {
   }
 
   if (selectedFile) {
-    return (
-      <>
-        {/* The room provider scopes "who's in this file" presence to the open document: the
-            editor (inside FileViewer) publishes the server-authenticated roster and the
-            header's FileDocAvatars reads it — both must be descendants. */}
-        <FileDocRoomProvider>
-          <Resource>
-            <Resource.Header
-              icon={FILES_HEADER.rootIcon}
-              breadcrumbs={fileDetailBreadcrumbs}
-              actions={fileActions}
-              aside={<FileDocAvatars />}
-            />
+    const commentsEnabled = isMarkdownFile(selectedFile)
+    const fileView = (
+      <Resource>
+        <Resource.Header
+          icon={FILES_HEADER.rootIcon}
+          breadcrumbs={fileDetailBreadcrumbs}
+          actions={fileActions}
+          aside={
+            <>
+              <FileDocAvatars />
+              <FileCommentsToggle />
+            </>
+          }
+        />
+        <div className='relative flex min-h-0 flex-1'>
+          <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
             <FileViewer
               key={selectedFile.id}
               file={selectedFile}
@@ -2173,17 +2181,40 @@ function FilesContent() {
               onDeriveTitleFromHeading={handleDeriveTitleFromHeading}
               enableFind
             />
+          </div>
+          <FileCommentsPanel />
+        </div>
 
-            <ChipConfirmModal
-              open={showUnsavedChangesAlert}
-              onOpenChange={setShowUnsavedChangesAlert}
-              srTitle='Unsaved Changes'
-              title='Unsaved Changes'
-              text='You have unsaved changes. Are you sure you want to discard them?'
-              dismissLabel='Keep editing'
-              confirm={{ label: 'Discard Changes', onClick: handleDiscardChanges }}
-            />
-          </Resource>
+        <ChipConfirmModal
+          open={showUnsavedChangesAlert}
+          onOpenChange={setShowUnsavedChangesAlert}
+          srTitle='Unsaved Changes'
+          title='Unsaved Changes'
+          text='You have unsaved changes. Are you sure you want to discard them?'
+          dismissLabel='Keep editing'
+          confirm={{ label: 'Discard Changes', onClick: handleDiscardChanges }}
+        />
+      </Resource>
+    )
+    return (
+      <>
+        {/* The room provider scopes "who's in this file" presence to the open document: the
+            editor (inside FileViewer) publishes the server-authenticated roster and the
+            header's FileDocAvatars reads it — both must be descendants. The comments provider
+            likewise spans the header's toggle, the editor's highlights, and the panel. */}
+        <FileDocRoomProvider>
+          {commentsEnabled ? (
+            <FileCommentsProvider
+              key={selectedFile.id}
+              workspaceId={workspaceId}
+              fileId={selectedFile.id}
+              canEdit={canEdit}
+            >
+              {fileView}
+            </FileCommentsProvider>
+          ) : (
+            fileView
+          )}
         </FileDocRoomProvider>
 
         <DeleteConfirmModal

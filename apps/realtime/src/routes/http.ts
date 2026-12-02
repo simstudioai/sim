@@ -1,5 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'http'
-import { FILE_DOC_EVENTS, type FileDocInvalidated } from '@sim/realtime-protocol/file-doc'
+import {
+  FILE_DOC_EVENTS,
+  type FileDocCommentsChanged,
+  type FileDocInvalidated,
+} from '@sim/realtime-protocol/file-doc'
 import {
   fileDocAdmissionRoom,
   fileDocRoom,
@@ -278,6 +282,23 @@ export function createHttpHandler(roomManager: IRoomManager, logger: Logger) {
       } catch (error) {
         logger.error('Error invalidating live file-doc:', error)
         sendError(res, 'Failed to invalidate live document')
+      }
+      return
+    }
+
+    if (req.method === 'POST' && req.url === '/api/file-doc/comments-changed') {
+      try {
+        const body = await readRequestBody(req)
+        const target = parseFileDocTarget(JSON.parse(body))
+        if (!target) return sendError(res, 'Invalid file target', 400)
+        const payload: FileDocCommentsChanged = { fileId: target.fileId }
+        roomManager.io
+          .to([roomName(fileDocRoom(target)), fileDocAdmissionRoom(target)])
+          .emit(FILE_DOC_EVENTS.COMMENTS_CHANGED, payload)
+        sendSuccess(res)
+      } catch (error) {
+        logger.error('Error relaying file comment change:', error)
+        sendError(res, 'Failed to relay comment change')
       }
       return
     }

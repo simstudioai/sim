@@ -36,6 +36,7 @@ export function MentionChipView({ node, editor }: ReactNodeViewProps) {
   const router = useRouter()
   const params = useParams()
   const { kind, id, label } = node.attrs as MentionAttrs
+  const isPerson = kind === 'user'
   const Icon = mentionIcon(kind, id, label) as StyleableIcon | undefined
   const navigable = editor.storage.mentionMenu?.navigable === true
   const workspaceId = typeof params.workspaceId === 'string' ? params.workspaceId : undefined
@@ -55,7 +56,9 @@ export function MentionChipView({ node, editor }: ReactNodeViewProps) {
       title={label}
     >
       {Icon && <BrandIcon icon={Icon} />}
-      <span>{label}</span>
+      <span className={isPerson ? 'text-[var(--selection)]' : undefined}>
+        {isPerson ? `@${label}` : label}
+      </span>
     </NodeViewWrapper>
   )
 }

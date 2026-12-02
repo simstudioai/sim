@@ -110,6 +110,13 @@ export const AuditAction = {
   FILE_REVERTED: 'file.reverted',
   /** A superseded version of a file's content was permanently deleted. */
   FILE_VERSION_DELETED: 'file.version_deleted',
+  /** A comment thread was opened on a passage of a file. */
+  FILE_COMMENT_CREATED: 'file.comment_created',
+  /** A comment's text changed, or a reply was added to a thread. */
+  FILE_COMMENT_UPDATED: 'file.comment_updated',
+  FILE_COMMENT_DELETED: 'file.comment_deleted',
+  /** A comment thread was marked resolved or reopened. */
+  FILE_COMMENT_RESOLVED: 'file.comment_resolved',
 
   FOLDER_CREATED: 'folder.created',
   FOLDER_UPDATED: 'folder.updated',

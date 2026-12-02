@@ -21,6 +21,11 @@ export interface MentionStorage {
   store: MentionStore
   onOpen: (() => void) | null
   onQuery: ((query: string) => void) | null
+  /**
+   * Called after a person is inserted from the menu, with the text of the block they were tagged
+   * in, so the host can notify them. Typed or pasted `sim:user/` links never call it.
+   */
+  onInsertPerson: ((person: { userId: string; name: string }, excerpt: string) => void) | null
   enabled: boolean
   navigable: boolean
 }
@@ -48,6 +53,7 @@ export const Mention = Extension.create<Record<string, never>, MentionStorage>({
       store: createMentionStore(),
       onOpen: null,
       onQuery: null,
+      onInsertPerson: null,
       enabled: true,
       navigable: false,
     }
@@ -84,6 +90,16 @@ export const Mention = Extension.create<Record<string, never>, MentionStorage>({
               { type: 'text', text: ' ' },
             ])
             .run()
+          if (props.kind === 'user') {
+            const block = editor.state.selection.$from.parent
+            const excerpt = block.textBetween(0, block.content.size, ' ', (leaf) =>
+              leaf.type.name === 'mention' ? `@${leaf.attrs.label}` : ''
+            )
+            editor.storage.mentionMenu.onInsertPerson?.(
+              { userId: props.id, name: props.label },
+              excerpt
+            )
+          }
         },
         render: createSuggestionPopupRenderer({
           component: MentionList,

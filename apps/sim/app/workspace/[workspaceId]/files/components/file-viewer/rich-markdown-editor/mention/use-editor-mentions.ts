@@ -7,6 +7,11 @@ interface UseEditorMentionsOptions {
   navigable?: boolean
   /** Force the `@` insertion menu off even with a workspace; existing tags still render. */
   disableTagging?: boolean
+  /**
+   * Offers the workspace's members in the menu. Set only where tagging a person notifies them
+   * (the editor's `mentionMenu.onInsertPerson`), so elsewhere the menu lists only resources.
+   */
+  includePeople?: boolean
 }
 
 /**
@@ -22,7 +27,11 @@ export function useEditorMentions(
 ): void {
   const [active, setActive] = useState(false)
   const [query, setQuery] = useState('')
-  const menu = useMarkdownMentions(workspaceId, { enabled: active, fileQuery: query })
+  const menu = useMarkdownMentions(workspaceId, {
+    enabled: active,
+    fileQuery: query,
+    includePeople: options?.includePeople ?? false,
+  })
   const navigable = options?.navigable ?? false
   const disableTagging = options?.disableTagging ?? false
 
