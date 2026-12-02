@@ -5,7 +5,7 @@ description: 'Compare the 7 best free AI agent builders in 2026, including Sim, 
 seoTitle: 'Free AI Agent Builder: The 7 Best Picks in 2026'
 seoDescription: 'The 7 best free AI agent builders in 2026, compared on recurring limits, self-hosting, and what you still pay for, from Make and Zapier to n8n, Dify, and Sim.'
 date: 2026-11-05
-updated: 2026-11-27
+updated: 2026-12-01
 authors:
   - sim
 readingTime: 7
@@ -38,10 +38,10 @@ faq:
   - q: "Which free AI agent builder is easiest for beginners?"
     a: "Hosted free plans such as Zapier, Make, and MindStudio avoid server setup, so they are the easier starting point for someone who has never run infrastructure."
   - q: "Do free plans include model costs?"
-    a: "Not always: MindStudio bills usage on top of its $0 plan, Dify's credits run out and then need your own API key, and self-hosted tools leave model costs to you."
+    a: "Not always: MindStudio bills usage on top of its $0 plan, Dify's credits run out and then need your own API key, Sim's Free plan runs models on your own provider keys so you pay the provider directly, and self-hosted tools leave model costs to you."
 ---
 
-The best free AI agent builders in 2026 are Make and MindStudio for a recurring hosted free plan, Zapier for a few simple automations, and n8n, Dify, Langflow, and Sim for self-hosting with no license fee on eligible use. The right pick depends on whether you would rather spend time running a server or stay inside a monthly limit.
+The best free AI agent builders in 2026 are Make and MindStudio for a recurring hosted free plan, Zapier for a few simple automations, and n8n, Dify, Langflow, and Sim for self-hosting with no license fee on eligible use. Sim also has a hosted Free plan with 1,000 one-time credits and no card. The right pick depends on whether you would rather spend time running a server or stay inside a monthly limit.
 
 This article is published by Sim, and Sim is one of the seven products covered. Plan details were checked against each vendor's pricing page or repository in November 2026, except Make, whose figures come from a capture of its pricing page dated October 6, 2026. Prices change, so confirm them before you commit.
 
@@ -50,6 +50,8 @@ This article is published by Sim, and Sim is one of the seven products covered. 
 > **Choose n8n or Langflow when** you are comfortable running software yourself and want workflow-builder depth for no license fee.
 >
 > **Choose Sim when** you want to build visually, in Chat, or with code, on an Apache 2.0 core you can self-host, and you may later bring in teammates on the same agents.
+>
+> **Choose Sim over n8n when** you want both a hosted free plan to start on and a self-hosted edition under an OSI-approved license, since n8n Cloud is a trial rather than a free plan and n8n's Community Edition uses the Sustainable Use License.
 
 ## What does a free AI agent builder actually cost?
 
@@ -65,7 +67,7 @@ For an agent that handles a steady task, such as triaging a support inbox and up
 
 | Builder | Free option | Recurring limit | What you still pay for |
 | --- | --- | --- | --- |
-| **Sim** | Cloud Free plan, or self-host the Apache 2.0 core | 1,000 credits, one-time, on Cloud; none set by a license when self-hosted | Models beyond the credits; your server when self-hosted |
+| **Sim** | Cloud Free plan, or self-host the Apache 2.0 core | 1,000 credits, one-time, on Cloud; none set by a license when self-hosted | Models, billed by your provider on your own keys; your server when self-hosted |
 | **n8n** | Self-hosted Community Edition | Cloud is a free trial, not a free plan | Your server and models |
 | **Make** | Hosted Free plan | 1,000 credits a month, 15-minute minimum interval | Models, depending on setup |
 | **Zapier** | Hosted Free plan | 100 tasks a month, two-step Zaps | Upgrades as volume grows |
@@ -81,7 +83,7 @@ Sim, the publisher, is listed first; the other six follow, with the trade-off fo
 
 **Best for:** Builders who want to work visually, in Chat, or with code, and keep the option to self-host.
 
-**Free option:** Sim Cloud's Free plan is $0 with 1,000 one-time credits, one workspace, two concurrent executions, and 30-day log retention. The core is open source under Apache 2.0, so you can self-host it with Docker Compose or Kubernetes for no license fee, and connect local models through Ollama or vLLM. New Pro subscribers can also start a 14-day free trial with 2,000 credits, including Sim-hosted models and tools; a card is required at checkout, and Pro is charged when the trial ends unless you cancel first.
+**Free option:** Sim Cloud's Free plan is $0 with 1,000 one-time credits, one workspace, two concurrent executions, and 30-day log retention, and needs no credit card. On Free, models and tools run on your own provider keys, so you pay the provider directly and each run uses a 1-credit base charge. The core is open source under Apache 2.0, so you can self-host it with Docker Compose or Kubernetes for no license fee, and connect local models through Ollama or vLLM. New Pro subscribers can also start a 14-day free trial with 2,000 credits, including Sim-hosted models and tools; a card is required at checkout, and Pro is charged when the trial ends unless you cancel first.
 
 **Limitations:** The Cloud credits do not renew, so a steady agent will eventually need a paid plan or a self-hosted deployment. The self-hosting docs suggest about 12 GiB of memory for evaluation, as a starting point rather than a minimum, so actual needs depend on the workload. Enterprise features need a separate license.
 
