@@ -46,7 +46,7 @@ vi.mock('@/stores/providers/store', () => ({
   useProvidersStore: { getState: vi.fn() },
 }))
 
-import { getApiKeyWithBYOK, getBYOKKey } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, getBYOKKey, hasHostedModelKey } from '@/lib/api-key/byok'
 import { useProvidersStore } from '@/stores/providers/store'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
@@ -228,6 +228,69 @@ describe('getBYOKKey', () => {
       isBYOK: true,
       scope: 'organization',
     })
+  })
+})
+
+describe('hasHostedModelKey', () => {
+  const HOSTED_MODEL = 'fireworks/glm-5.3'
+
+  beforeEach(() => {
+    resetDbChainMock()
+    mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
+      decrypted: encrypted.replace('encrypted-', 'decrypted-'),
+    }))
+    mockIsOrganizationBYOKEntitled.mockResolvedValue(true)
+    mockGetHostedModels.mockReturnValue([HOSTED_MODEL])
+    mockMayUseHostedKey.mockResolvedValue(true)
+  })
+  afterEach(() => setEnvFlags({ isHosted: true }))
+
+  it("answers from the payer's hosted-key access without a BYOK lookup", async () => {
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
+      true
+    )
+    expect(dbChainMockFns.orderBy).not.toHaveBeenCalled()
+  })
+
+  it("finds a refused payer's BYOK key without decrypting it or advancing its rotation", async () => {
+    mockMayUseHostedKey.mockResolvedValue(false)
+    const workspaceId = uniqueWorkspaceId()
+    dbChainMockFns.orderBy.mockResolvedValue([storedKey('key-1'), storedKey('key-2')])
+
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(true)
+
+    expect(mockDecryptSecret).not.toHaveBeenCalled()
+    await expect(getBYOKKey(workspaceId, 'fireworks')).resolves.toMatchObject({
+      apiKey: 'decrypted-key-1',
+    })
+  })
+
+  it("follows the organization pool's entitlement like getBYOKKey", async () => {
+    mockMayUseHostedKey.mockResolvedValue(false)
+    const organizationId = uniqueOrganizationId()
+    dbChainMockFns.orderBy
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([storedOrganizationKey(organizationId, 'org-key')])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([storedOrganizationKey(organizationId, 'org-key')])
+    mockIsOrganizationBYOKEntitled.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
+      true
+    )
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, uniqueWorkspaceId())).resolves.toBe(
+      false
+    )
+  })
+
+  it('refuses a model outside the hosted catalog and self-hosted Sim', async () => {
+    const workspaceId = uniqueWorkspaceId()
+    await expect(hasHostedModelKey('fireworks', 'fireworks/custom', workspaceId)).resolves.toBe(
+      false
+    )
+    setEnvFlags({ isHosted: false })
+    await expect(hasHostedModelKey('fireworks', HOSTED_MODEL, workspaceId)).resolves.toBe(false)
+    expect(mockMayUseHostedKey).not.toHaveBeenCalled()
   })
 })
 

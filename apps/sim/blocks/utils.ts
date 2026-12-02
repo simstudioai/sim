@@ -306,11 +306,12 @@ export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>
  * Self-hosted deployments have no Auto, so they keep the declared default.
  */
 export function getModelFieldDefaults(
-  subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>,
-  hosted: boolean = getDeploymentShape().hosted
+  subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>
 ): string[] {
   const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
-  return hosted && offersAutoModel(subBlock) ? [SIM_AUTO_MODEL_ID, ...declared] : declared
+  return getDeploymentShape().hosted && offersAutoModel(subBlock)
+    ? [SIM_AUTO_MODEL_ID, ...declared]
+    : declared
 }
 
 function buildModelOptions({

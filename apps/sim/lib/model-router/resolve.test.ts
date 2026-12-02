@@ -39,7 +39,7 @@ const mockGetMothershipBaseURL = mothershipAgentUrlMockFns.mockGetMothershipBase
 
 const mockGetProviderFromModel = providersUtilsMockFns.mockGetProviderFromModel
 const mockValidateModelProvider = permissionCheckMockFns.mockValidateModelProvider
-const mockGetApiKeyWithBYOK = apiKeyByokMockFns.mockGetApiKeyWithBYOK
+const mockHasHostedModelKey = apiKeyByokMockFns.mockHasHostedModelKey
 
 /** The providers the pool and fallback chain actually span, by model id. */
 function providerOf(model: string): string {
@@ -50,12 +50,9 @@ function providerOf(model: string): string {
   throw new Error(`unknown model ${model}`)
 }
 
-/** Lets the key resolver serve only these providers, as a free payer's BYOK keys would. */
-function keysFor(...providers: string[]) {
-  mockGetApiKeyWithBYOK.mockImplementation(async (provider: string) => {
-    if (!providers.includes(provider)) throw new Error(`no key for ${provider}`)
-    return { apiKey: 'k', isBYOK: true }
-  })
+/** A free payer, refused Sim's hosted keys, holding BYOK keys for only these providers. */
+function freePayerWithKeysFor(...providers: string[]) {
+  mockHasHostedModelKey.mockImplementation(async (provider: string) => providers.includes(provider))
 }
 
 setEnvFlags({ isHosted: true })
@@ -109,7 +106,7 @@ describe('resolveAutoModel', () => {
     mockGetMothershipBaseURL.mockResolvedValue('https://copilot.test')
     mockValidateModelProvider.mockResolvedValue(undefined)
     mockGetProviderFromModel.mockImplementation(providerOf)
-    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'k', isBYOK: false })
+    mockHasHostedModelKey.mockResolvedValue(true)
   })
 
   /** The full pool, exactly as specified: media kind → tier → model. */
@@ -309,7 +306,7 @@ describe('resolveAutoModel', () => {
 
   it('skips a backup this run cannot serve', async () => {
     mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
-    keysFor('fireworks', 'openai')
+    freePayerWithKeysFor('fireworks', 'openai')
     const result = await resolveAutoModel({
       ctx,
       blockId: 'b1',
@@ -320,26 +317,26 @@ describe('resolveAutoModel', () => {
     expect(result.backups).toEqual(['gpt-6-luna'])
   })
 
-  it('routes a payer without a Fireworks key to a model they hold a key for', async () => {
-    // A free payer is refused Sim's hosted keys and holds only an OpenAI key of their own.
+  it('routes a payer without a Fireworks key to a model they hold a key for, without routing', async () => {
     mockFetchWorker.mockResolvedValue(routerResponse({ choice: '2' }))
-    keysFor('openai')
+    freePayerWithKeysFor('openai')
     const result = await resolveAutoModel({
       ctx,
       blockId: 'b1',
       signals: makeSignals(),
       fallbackModel: 'claude-sonnet-5',
     })
+    // Nothing in the text column is servable, so the router's answer could not be used.
+    expect(mockFetchWorker).not.toHaveBeenCalled()
     expect(result.model).toBe('gpt-6-luna')
     expect(result.decidedBy).toBe('fallback')
     expect(result.backups).toEqual([])
   })
 
-  it('serves the next pool candidate of a tier when the first has no key', async () => {
+  it('serves the next pool candidate of a tier when the first is not permitted', async () => {
     mockFetchWorker.mockResolvedValue(routerResponse({ choice: '3' }))
-    mockGetApiKeyWithBYOK.mockImplementation(async (_provider: string, model: string) => {
-      if (model === 'fireworks/kimi-k3.1-pro') throw new Error('not served')
-      return { apiKey: 'k', isBYOK: false }
+    mockValidateModelProvider.mockImplementation(async (_u, _w, model: string) => {
+      if (model === 'fireworks/kimi-k3.1-pro') throw new Error('model denied')
     })
     const result = await resolveAutoModel({
       ctx,
@@ -362,10 +359,51 @@ describe('resolveAutoModel', () => {
       })
       // The block's only key is the one its API Key field asks for: the default model's.
       expect(mockFetchWorker).not.toHaveBeenCalled()
-      expect(mockGetApiKeyWithBYOK).not.toHaveBeenCalled()
+      expect(mockHasHostedModelKey).not.toHaveBeenCalled()
       expect(result).toMatchObject({ model: 'caller-fallback', decidedBy: 'fallback', backups: [] })
     } finally {
       setEnvFlags({ isHosted: true })
     }
+  })
+  it('keeps the routed model when its key check fails instead of dropping to the fallback', async () => {
+    // A database blip, or a payer balance that cannot be read, is not a missing key.
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    mockHasHostedModelKey.mockRejectedValue(new Error('connection terminated'))
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'caller-fallback',
+    })
+    expect(result).toMatchObject({ model: 'fireworks/glm-5.3', decidedBy: 'llm' })
+  })
+
+  it('checks each model at most once per resolution', async () => {
+    // Tier 1 walks the same models the any-servable pre-check already asked about.
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals(),
+      fallbackModel: 'caller-fallback',
+    })
+    const modelsChecked = mockHasHostedModelKey.mock.calls.map(([, model]) => model)
+    expect(modelsChecked.length).toBeGreaterThan(0)
+    expect(modelsChecked).toEqual([...new Set(modelsChecked)])
+  })
+
+  it('routes up the column when nothing at or below the chosen tier is servable', async () => {
+    // Gemini (image tier 1) is denied, so a tier-1 image task takes the Kimi tier above it.
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
+    mockValidateModelProvider.mockImplementation(async (_u, _w, model: string) => {
+      if (model === 'gemini-3.8-flash') throw new Error('model denied')
+    })
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals({ mediaKind: 'image' }),
+      fallbackModel: 'caller-fallback',
+    })
+    expect(result).toMatchObject({ model: 'fireworks/kimi-k3.1-pro', tier: '1', decidedBy: 'llm' })
   })
 })
