@@ -8,7 +8,6 @@ import { Lifetime } from '@/lifetime'
 import { ProcessTable } from '@/processes'
 import { AGENT_MODE_ENV, AGENT_MODES } from '@/self'
 import { SANDBOX_AGENT_VERSION, startAgentServer } from '@/server'
-import { runCliVerifier } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgent')
 
@@ -18,10 +17,8 @@ const SHUTDOWN_FLUSH_MS = 1_000
 async function serve(): Promise<void> {
   const config = readAgentConfig(process.env)
   const accounts = resolveAccounts()
-  const userFiles = new FileWorker(accounts.identityFor('user'), config.baseEnvironment)
-  const processes = new ProcessTable(accounts, config.baseEnvironment, (leaderPid, marker) =>
-    userFiles.reap(leaderPid, marker)
-  )
+  const fileWorker = new FileWorker(accounts.identityFor('user'), config.baseEnvironment)
+  const processes = new ProcessTable(accounts, config.baseEnvironment, fileWorker)
   let stopping = false
   const shutdown = (reason: string) => {
     if (stopping) return
@@ -40,7 +37,7 @@ async function serve(): Promise<void> {
     tokenSha256: config.tokenSha256,
     host: config.host,
     port: config.port,
-    userFiles,
+    files: fileWorker,
     processes,
     lifetime,
   })
@@ -58,11 +55,6 @@ async function serve(): Promise<void> {
   })
 }
 
-async function verify(): Promise<void> {
-  const input = await new Response(Bun.stdin.stream()).text()
-  process.exit(await runCliVerifier(input))
-}
-
 async function install(): Promise<void> {
   const destination = process.argv[3]
   if (!destination) throw new Error('Usage: sim-sandbox-agent install <destination>')
@@ -70,15 +62,12 @@ async function install(): Promise<void> {
   logger.info('Installed sandbox agent', { destination })
 }
 
-const helperMode = process.env[AGENT_MODE_ENV]
 const mode =
-  helperMode === AGENT_MODES.verifyCli
-    ? verify
-    : helperMode === AGENT_MODES.fileWorker
-      ? runFileWorker
-      : process.argv[2] === 'install'
-        ? install
-        : serve
+  process.env[AGENT_MODE_ENV] === AGENT_MODES.fileWorker
+    ? runFileWorker
+    : process.argv[2] === 'install'
+      ? install
+      : serve
 mode().catch((error: unknown) => {
   logger.error('Sandbox agent failed', { error: getErrorMessage(error) })
   process.exit(1)

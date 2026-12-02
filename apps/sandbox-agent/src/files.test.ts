@@ -7,14 +7,16 @@ import {
   SANDBOX_AGENT_ROUTES,
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
+import { readEvents, startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { readEvents, startTestAgent, type TestAgent } from '@/test-agent'
+
+const AGENT_ENTRY = path.resolve(__dirname, 'main.ts')
 
 let agent: TestAgent
 
 beforeAll(async () => {
-  agent = await startTestAgent()
+  agent = await startTestAgent(AGENT_ENTRY)
 })
 
 afterAll(async () => {
@@ -26,13 +28,25 @@ const fileRoute = (route: string, query: Record<string, string>) =>
 
 describe('path validation', () => {
   it.each([
-    ['a relative path', 'tmp/file'],
     ['a NUL byte', '/tmp/a\0b'],
-    ['a parent segment', '/tmp/../etc/passwd'],
+    ['a relative NUL byte', 'a\0b'],
+    ['an absolute parent segment', '/tmp/../etc/passwd'],
   ])('refuses %s', async (_, target) => {
     const response = await agent.request(fileRoute(SANDBOX_AGENT_ROUTES.fileStat, { path: target }))
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ error: { code: 'invalid_path' } })
+  })
+
+  it("resolves a relative path against the sandbox user's home, as envd does", async () => {
+    const name = `relative-${generateId()}`
+    const written = await agent.request(
+      fileRoute(SANDBOX_AGENT_ROUTES.files, { path: `sub/../${name}` }),
+      { method: 'PUT', body: 'home-relative' }
+    )
+    expect(written.status).toBe(204)
+    expect(readFileSync(path.join(agent.root, name), 'utf8')).toBe('home-relative')
+    const read = await agent.request(fileRoute(SANDBOX_AGENT_ROUTES.files, { path: name }))
+    expect(await read.text()).toBe('home-relative')
   })
 })
 
@@ -178,16 +192,6 @@ describe('directory listing', () => {
 describe('file identity', () => {
   const uid = process.getuid?.()
   const isRoot = uid === 0
-
-  it('runs a user=root write in the daemon itself', async () => {
-    const target = path.join(agent.root, `as-root-${generateId()}`)
-    const response = await agent.request(
-      fileRoute(SANDBOX_AGENT_ROUTES.files, { path: target, user: 'root' }),
-      { method: 'PUT', body: 'root write' }
-    )
-    expect(response.status).toBe(204)
-    expect(readFileSync(target, 'utf8')).toBe('root write')
-  })
 
   it.skipIf(!isRoot)(
     `refuses a user write steered through a symlinked parent into a root-owned directory${isRoot ? '' : ` [skipped: needs root to run the file worker as uid 1000; this run is uid ${uid}]`}`,

@@ -1,21 +1,36 @@
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import {
-  NdjsonDecoder,
-  processEventSchema,
+  readProcessEvents,
   SANDBOX_AGENT_ROUTES,
   sandboxAgentProcessEventsPath,
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
+import {
+  isAlive,
+  readEvents,
+  startTestAgent,
+  stdoutOf,
+  type TestAgent,
+} from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { isAlive, readEvents, startTestAgent, stdoutOf, type TestAgent } from '@/test-agent'
+
+const AGENT_ENTRY = path.resolve(__dirname, 'main.ts')
 
 let agent: TestAgent
 
 beforeAll(async () => {
-  agent = await startTestAgent({
+  agent = await startTestAgent(AGENT_ENTRY, {
     env: {
       IMAGE_DEFINED: 'from-image',
       APP_PORT: '8080',
@@ -183,18 +198,14 @@ describe('idempotent launch and reattach', () => {
       processKey,
       shell: 'echo one; sleep 0.5; echo two; sleep 0.5; echo three',
     })
-    const reader = response.body?.getReader()
-    const decoder = new NdjsonDecoder()
+    if (!response.body) throw new Error('No event stream')
     let firstOutput: number | undefined
-    while (firstOutput === undefined && reader) {
-      const { value, done } = await reader.read()
-      if (done) break
-      for (const raw of decoder.push(value)) {
-        const event = processEventSchema.parse(raw)
-        if (event.type === 'stdout') firstOutput = event.seq
+    for await (const event of readProcessEvents(response.body)) {
+      if (event.type === 'stdout') {
+        firstOutput = event.seq
+        break
       }
     }
-    await reader?.cancel()
     expect(firstOutput).toBeDefined()
 
     const resumed = await readEvents(
@@ -287,6 +298,32 @@ describe('CLI verification at launch', () => {
     )
     expect(events).toEqual([expect.objectContaining({ type: 'rejected', reason: 'cli_stale' })])
     expect(existsSync(marker)).toBe(false)
+  })
+
+  it('re-hashes an artifact rewritten in place even when its size and mtime are restored', async () => {
+    const cli = path.join(agent.root, `cli-${generateId()}`)
+    const pinnedTime = 1_700_000_000
+    writeFileSync(cli, 'release-a')
+    utimesSync(cli, pinnedTime, pinnedTime)
+    // The agent never remembers a file changed in the last two seconds (timestamps are coarse).
+    await vi.waitFor(() => expect(Date.now() - statSync(cli).ctimeMs).toBeGreaterThan(2_100), {
+      timeout: 5_000,
+      interval: 100,
+    })
+    const check = async () =>
+      readEvents(
+        await agent.startProcess({
+          shell: 'true',
+          verifyCli: { path: cli, artifacts: { [cli]: sha256('release-a') } },
+        })
+      )
+    expect((await check()).at(-1)).toMatchObject({ type: 'exit', exitCode: 0 })
+
+    writeFileSync(cli, 'release-b')
+    utimesSync(cli, pinnedTime, pinnedTime)
+    expect(await check()).toEqual([
+      expect.objectContaining({ type: 'rejected', reason: 'cli_stale' }),
+    ])
   })
 
   it('refuses a symlinked artifact even when its target matches', async () => {

@@ -6,13 +6,15 @@ import {
   type ProcessEvent,
   SANDBOX_AGENT_MAX_EVENT_DATA_BYTES,
   SANDBOX_AGENT_OUTPUT_EVENT_OVERHEAD_BYTES,
+  type SandboxAgentCliVerification,
   type SandboxAgentRejectionReason,
   type StartProcessRequest,
 } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { Accounts } from '@/accounts'
 import { COMMAND_MARKER_ENV, reapCommandProcesses } from '@/descendants'
-import { verifyCliAsUser } from '@/verify-cli'
+import type { FileWorker } from '@/file-worker'
+import type { CliVerdict } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgentProcesses')
 
@@ -24,8 +26,6 @@ const TIMEOUT_EXIT_CODE = 124
 
 /** Exit status reported for a process the sandbox's lifetime ended (SIGKILL's shell code). */
 const LIFETIME_EXIT_CODE = 137
-
-/** How long a signal for a key no start has named keeps that key refused. */
 
 /**
  * How long a finished process's output pipes may stay open after the process itself exited.
@@ -43,6 +43,16 @@ const MAX_RUNNING_PROCESSES = 64
 const MAX_RECORDED_PROCESSES = 1024
 /** Output retained across finished processes before the oldest are forgotten. */
 const MAX_FINISHED_OUTPUT_BYTES = 64 * 1024 * 1024
+
+/** A launch's CLI check that has not answered by then counts as one that could not complete. */
+const VERIFY_CLI_TIMEOUT_MS = 30_000
+
+/**
+ * What the agent runs as the sandbox user on a process's behalf, in its file worker: the root
+ * daemon lacks CAP_SYS_PTRACE (so cannot read another uid's `/proc/<pid>/environ`) and must not
+ * follow user-planted symlinks while checking a CLI.
+ */
+type SandboxUserTasks = Pick<FileWorker, 'reap' | 'verifyCli'>
 
 type ProcessState = 'launching' | 'running' | 'finished'
 
@@ -145,7 +155,9 @@ export class ProcessRecord {
     }
     killGroup(this.child?.pid, 'SIGKILL')
     if (this.reapDescendants && this.child?.pid !== undefined) {
-      reapCommandProcesses(this.child.pid, this.key)
+      void reapCommandProcesses(this.child.pid, this.key).catch((error: unknown) => {
+        logger.warn('Descendant sweep failed', { error: getErrorMessage(error) })
+      })
     }
     this.emit({ type: 'exit', exitCode: LIFETIME_EXIT_CODE, lifetimeExpired: true })
   }
@@ -194,15 +206,14 @@ export class ProcessTable {
   private readonly records = new Map<string, ProcessRecord>()
 
   /**
-   * @param reapAsUser Repeats a command's descendant sweep as the sandbox user. The root daemon
-   *   runs without CAP_SYS_PTRACE, so it cannot read another uid's `/proc/<pid>/environ`; the
-   *   sandbox user can read its own processes', which is how a `setsid` escapee running as the
-   *   user is still found by its marker.
+   * @param asUser Checks a launch's CLI, and repeats a command's descendant sweep, as the sandbox
+   *   user. The sandbox user can read its own processes' environments, which is how a `setsid`
+   *   escapee running as the user is still found by its marker.
    */
   constructor(
     private readonly accounts: Accounts,
     private readonly baseEnvironment: Record<string, string>,
-    private readonly reapAsUser: (leaderPid: number, marker: string) => Promise<void>
+    private readonly asUser: SandboxUserTasks
   ) {}
 
   get(key: string): ProcessRecord | undefined {
@@ -280,11 +291,7 @@ export class ProcessTable {
   private async launch(record: ProcessRecord, request: StartProcessRequest): Promise<void> {
     const identity = this.accounts.identityFor(request.user)
     if (request.verifyCli) {
-      const verdict = await verifyCliAsUser(
-        request.verifyCli,
-        this.accounts.identityFor('user'),
-        this.baseEnvironment
-      )
+      const verdict = await this.verifyCli(request.verifyCli)
       if (record.wasCancelled) return this.reject(record, 'cancelled')
       if (verdict === 'stale') return this.reject(record, 'cli_stale')
       if (verdict === 'failed') return this.reject(record, 'cli_check_failed')
@@ -315,7 +322,26 @@ export class ProcessTable {
     }
     record.attach(child)
     record.emit({ type: 'started', pid })
-    superviseProcess(record, child, pid, request, this.reapAsUser)
+    superviseProcess(record, child, pid, request, this.asUser)
+  }
+
+  /** The CLI check's verdict; a worker failure or a check past its timeout is `failed`. */
+  private async verifyCli(verification: SandboxAgentCliVerification): Promise<CliVerdict> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<'failed'>((resolve) => {
+      timer = setTimeout(() => resolve('failed'), VERIFY_CLI_TIMEOUT_MS)
+    })
+    try {
+      return await Promise.race([
+        this.asUser.verifyCli(verification).catch((error: unknown) => {
+          logger.warn('CLI check failed in the file worker', { error: getErrorMessage(error) })
+          return 'failed' as const
+        }),
+        timedOut,
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 }
 
@@ -325,7 +351,7 @@ function superviseProcess(
   child: ChildProcess,
   pid: number,
   request: StartProcessRequest,
-  reapAsUser: (leaderPid: number, marker: string) => Promise<void>
+  asUser: SandboxUserTasks
 ): void {
   let timedOut = false
   /** Settles once a reaped command's descendants are gone; the exit is reported after it. */
@@ -423,10 +449,16 @@ function superviseProcess(
     exit = { code, signal }
     if (record.reapDescendants) {
       killGroup(pid, 'SIGKILL')
-      reapCommandProcesses(pid, record.key)
-      reaped = reapAsUser(pid, record.key).catch((error: unknown) => {
-        logger.warn('Sandbox-user descendant sweep failed', { error: getErrorMessage(error) })
-      })
+      // The daemon's sweep and the sandbox user's see different processes' environments, so
+      // they run side by side; the exit is reported once both are done.
+      reaped = Promise.all([
+        reapCommandProcesses(pid, record.key).catch((error: unknown) => {
+          logger.warn('Descendant sweep failed', { error: getErrorMessage(error) })
+        }),
+        asUser.reap(pid, record.key).catch((error: unknown) => {
+          logger.warn('Sandbox-user descendant sweep failed', { error: getErrorMessage(error) })
+        }),
+      ]).then(() => {})
     }
     drainTimer = setTimeout(() => {
       child.stdout?.destroy()

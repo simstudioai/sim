@@ -5,6 +5,9 @@ import {
   fileStatResponseSchema,
   type ListFilesResponse,
   listFilesResponseSchema,
+  resolveSandboxAgentFilePath,
+  type SandboxAgentCliVerification,
+  sandboxAgentCliVerificationSchema,
   sandboxAgentErrorBodySchema,
 } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -33,6 +36,7 @@ import {
   pumpData,
 } from '@/ipc'
 import { AGENT_MODE_ENV, AGENT_MODES, selfCommand } from '@/self'
+import { type CliVerdict, verifyCli } from '@/verify-cli'
 
 const logger = createLogger('SandboxAgentFileWorker')
 
@@ -47,11 +51,14 @@ const fileCallSchema = z.discriminatedUnion('op', [
     leaderPid: z.number().int().positive(),
     marker: z.string(),
   }),
+  z.object({ op: z.literal('verifyCli'), verification: sandboxAgentCliVerificationSchema }),
 ])
 
 type FileCall = z.infer<typeof fileCallSchema>
 
 const readResultSchema = z.object({ size: z.number().int().nonnegative() })
+
+const verifyResultSchema = z.object({ verdict: z.enum(['verified', 'stale', 'failed']) })
 
 function errorPayload(error: unknown) {
   if (error instanceof FileOperationError) {
@@ -94,8 +101,10 @@ export async function runFileWorker(): Promise<void> {
         await removePath(call.path)
         return settle(id, {})
       case 'reap':
-        reapCommandProcesses(call.leaderPid, call.marker)
+        await reapCommandProcesses(call.leaderPid, call.marker)
         return settle(id, {})
+      case 'verifyCli':
+        return settle(id, { verdict: await verifyCli(call.verification) })
       case 'read': {
         const { size, body } = await openFileForRead(call.path, call.maxBytes)
         const gate = new CreditGate()
@@ -174,6 +183,8 @@ interface PendingCall {
 /**
  * The daemon side: one long-lived worker process running as `identity`, restarted on demand if
  * it dies. Every reply is validated, since the worker's uid is one sandbox code can also hold.
+ * A relative path resolves against the identity's home, as E2B's `envd` resolves it against the
+ * user's.
  */
 export class FileWorker {
   private child?: ChildProcess
@@ -187,20 +198,31 @@ export class FileWorker {
   ) {}
 
   async stat(path: string): Promise<FileStatResponse> {
-    return fileStatResponseSchema.parse(await this.call({ op: 'stat', path }))
+    return fileStatResponseSchema.parse(await this.call({ op: 'stat', path: this.resolve(path) }))
   }
 
   async list(path: string, depth: number): Promise<ListFilesResponse> {
-    return listFilesResponseSchema.parse(await this.call({ op: 'list', path, depth }))
+    return listFilesResponseSchema.parse(
+      await this.call({ op: 'list', path: this.resolve(path), depth })
+    )
   }
 
   async remove(path: string): Promise<void> {
-    await this.call({ op: 'remove', path })
+    await this.call({ op: 'remove', path: this.resolve(path) })
   }
 
   /** Runs a command's descendant sweep as the sandbox user (see {@link reapCommandProcesses}). */
   async reap(leaderPid: number, marker: string): Promise<void> {
     await this.call({ op: 'reap', leaderPid, marker })
+  }
+
+  /** Runs a launch's CLI check as the sandbox user (see {@link verifyCli}). */
+  async verifyCli(verification: SandboxAgentCliVerification): Promise<CliVerdict> {
+    return verifyResultSchema.parse(await this.call({ op: 'verifyCli', verification })).verdict
+  }
+
+  private resolve(path: string): string {
+    return resolveSandboxAgentFilePath(path, this.identity.home)
   }
 
   async read(
@@ -216,9 +238,11 @@ export class FileWorker {
       }
     )
     const result = readResultSchema.parse(
-      await this.call({ op: 'read', path, ...(maxBytes !== undefined ? { maxBytes } : {}) }, id, {
-        download,
-      })
+      await this.call(
+        { op: 'read', path: this.resolve(path), ...(maxBytes !== undefined ? { maxBytes } : {}) },
+        id,
+        { download }
+      )
     )
     return { size: result.size, body: download.stream }
   }
@@ -226,7 +250,7 @@ export class FileWorker {
   async write(path: string, body: ReadableStream<Uint8Array> | null): Promise<void> {
     const id = this.nextId++
     const upload = new CreditGate()
-    const settled = this.call({ op: 'write', path }, id, { upload })
+    const settled = this.call({ op: 'write', path: this.resolve(path) }, id, { upload })
     const source = body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() })
     const pumped = pumpData(source, upload, (frame) => this.send(frame), id).catch(
       (error: unknown) => {

@@ -1,4 +1,5 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
+import { sandboxAgentTokenDigest } from '@sim/sandbox-agent-protocol'
 
 /**
  * Checks an RFC 6750 `Authorization: Bearer <token>` header against the configured digest.
@@ -10,6 +11,5 @@ export function isAuthorized(header: string | null, expectedSha256: Buffer): boo
   // RFC 6750 auth schemes are case-insensitive.
   const match = /^Bearer ([\x21-\x7e]+)$/i.exec(header)
   if (!match) return false
-  const presented = createHash('sha256').update(match[1], 'utf8').digest()
-  return timingSafeEqual(presented, expectedSha256)
+  return timingSafeEqual(Buffer.from(sandboxAgentTokenDigest(match[1]), 'hex'), expectedSha256)
 }

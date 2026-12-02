@@ -1,13 +1,13 @@
 import { createLogger } from '@sim/logger'
 import {
-  NdjsonDecoder,
-  processEventSchema,
+  readProcessEvents,
   type SandboxAgentErrorCode,
   sandboxAgentErrorBodySchema,
   sandboxAgentProcessEventsPath,
   sandboxAgentProcessSignalPath,
 } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
 
 const logger = createLogger('SandboxAgentClient')
@@ -62,25 +62,6 @@ async function toRequestError(response: Response): Promise<SandboxAgentRequestEr
   return new SandboxAgentRequestError(response.status, code, message, observedBytes)
 }
 
-/** Waits `ms`, ending early (with the abort reason) when `signal` aborts. */
-export function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason)
-      return
-    }
-    const onAbort = () => {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
 /** Authenticated requests to one sandbox's agent. */
 export class SandboxAgentClient {
   constructor(
@@ -120,7 +101,8 @@ export class SandboxAgentClient {
           route,
           attempt,
         })
-        await abortableSleep(backoffWithJitter(attempt, null, RETRY_BACKOFF), options.signal)
+        await interruptibleSleep(backoffWithJitter(attempt, null, RETRY_BACKOFF), options.signal)
+        options.signal?.throwIfAborted()
         continue
       }
       if (response.ok) return response
@@ -155,12 +137,8 @@ export class SandboxAgentClient {
         timeout: false,
       })
       if (!events.body) return false
-      const decoder = new NdjsonDecoder()
-      for await (const chunk of events.body) {
-        for (const value of decoder.push(chunk)) {
-          const event = processEventSchema.parse(value)
-          if (event.type === 'exit' || event.type === 'rejected') return true
-        }
+      for await (const event of readProcessEvents(events.body)) {
+        if (event.type === 'exit' || event.type === 'rejected') return true
       }
       return false
     } catch (error) {

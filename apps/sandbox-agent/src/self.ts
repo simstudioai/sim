@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 export const AGENT_MODE_ENV = 'SIM_SANDBOX_AGENT_MODE'
 
 /** Helper modes the agent re-executes itself in, always as the sandbox user. */
-export const AGENT_MODES = { verifyCli: 'verify-cli', fileWorker: 'file-worker' } as const
+export const AGENT_MODES = { fileWorker: 'file-worker' } as const
 
 /** True when running as a `bun build --compile` binary rather than from source. */
 export function isCompiledBinary(): boolean {

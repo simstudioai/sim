@@ -6,13 +6,15 @@ import {
   SANDBOX_AGENT_EXPIRES_AT_ENV,
   SANDBOX_AGENT_ROUTES,
 } from '@sim/sandbox-agent-protocol'
+import { isAlive, readEvents, startTestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { describe, expect, it, vi } from 'vitest'
-import { isAlive, readEvents, startTestAgent } from '@/test-agent'
+
+const AGENT_ENTRY = path.resolve(__dirname, 'main.ts')
 
 describe('authentication', () => {
   it('serves /healthz without a token and refuses every other route without the right one', async () => {
-    const agent = await startTestAgent()
+    const agent = await startTestAgent(AGENT_ENTRY)
     try {
       const health = await fetch(`${agent.baseUrl}${SANDBOX_AGENT_ROUTES.healthz}`)
       expect(healthzResponseSchema.parse(await health.json())).toMatchObject({ protocol: 1 })
@@ -42,7 +44,7 @@ describe('authentication', () => {
 
 describe('request limits', () => {
   it('refuses an oversized chunked JSON body while it is still arriving', async () => {
-    const agent = await startTestAgent()
+    const agent = await startTestAgent(AGENT_ENTRY)
     try {
       const chunk = new TextEncoder().encode(' '.repeat(64 * 1024))
       const endless = new ReadableStream<Uint8Array>({
@@ -65,7 +67,7 @@ describe('request limits', () => {
   })
 
   it('refuses requests beyond the in-flight cap before authenticating them', async () => {
-    const agent = await startTestAgent()
+    const agent = await startTestAgent(AGENT_ENTRY)
     const sockets: Socket[] = []
     try {
       // Raw sockets, so no client connection pool limits how many requests reach the agent: each
@@ -96,7 +98,7 @@ describe('request limits', () => {
 
 describe('lifetime', () => {
   it('extends by a relative duration and never shortens the deadline', async () => {
-    const agent = await startTestAgent()
+    const agent = await startTestAgent(AGENT_ENTRY)
     try {
       const extend = async (ttlMs: number) => {
         const response = await agent.request(SANDBOX_AGENT_ROUTES.lifetime, {
@@ -115,7 +117,7 @@ describe('lifetime', () => {
   })
 
   it('reports lifetime expiry to attached clients, kills every group, and exits 0', async () => {
-    const agent = await startTestAgent({
+    const agent = await startTestAgent(AGENT_ENTRY, {
       env: { [SANDBOX_AGENT_EXPIRES_AT_ENV]: String(Date.now() + 3_000) },
     })
     try {

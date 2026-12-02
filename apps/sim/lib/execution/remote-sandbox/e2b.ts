@@ -36,16 +36,18 @@ import {
 } from '@/lib/execution/remote-sandbox/cli-tools.server'
 import { type CodeRunOptions, runCodeAsProcess } from '@/lib/execution/remote-sandbox/code-process'
 import {
+  providerLimitCommandResult,
+  settleClaimedSandboxProcess,
+  throwIfLaunchIndeterminate,
+  timedOutCommandResult,
+} from '@/lib/execution/remote-sandbox/command-process'
+import {
   FUNCTION_SANDBOX_CPU_COUNT,
   FUNCTION_SANDBOX_MATERIALIZER_REVISION,
   FUNCTION_SANDBOX_MEMORY_MB,
 } from '@/lib/execution/remote-sandbox/function-resources'
 import { preserveLoginShellPath } from '@/lib/execution/remote-sandbox/login-shell'
-import {
-  recordSandboxProcess,
-  reportUnsettledSandboxProcess,
-  settleSandboxProcess,
-} from '@/lib/execution/remote-sandbox/observer'
+import { recordSandboxProcess } from '@/lib/execution/remote-sandbox/observer'
 import {
   assertSandboxProcessOutputWithinLimit,
   isSandboxOutputLimitError,
@@ -601,9 +603,7 @@ class E2BSandboxHandle implements SandboxHandle {
         ) {
           throw error
         }
-        if (options.atMostOnce) {
-          throw new SandboxLaunchIndeterminateError('E2B', { cause: error })
-        }
+        throwIfLaunchIndeterminate('E2B', error, options.atMostOnce)
         throw error
       }
 
@@ -673,12 +673,7 @@ class E2BSandboxHandle implements SandboxHandle {
         reachedE2BProviderLimit(error, this.providerLimitAtMs, commandDeadlineAtMs, options.signal)
       ) {
         recordSandboxProviderLimit({ provider: 'e2b', operation })
-        return {
-          stdout: '',
-          stderr: E2B_PROVIDER_LIMIT_ERROR,
-          exitCode: 1,
-          providerFailure: 'provider_limit',
-        }
+        return providerLimitCommandResult(E2B_PROVIDER_LIMIT_ERROR)
       }
       // A short workbench run hands the command its whole budget, so the caller's deadline can
       // stop it before E2B's own timeout replies; a Stop stays a cancellation.
@@ -711,14 +706,13 @@ class E2BSandboxHandle implements SandboxHandle {
         // The SDK's timeout error carries no streams; the callbacks observed the run's output.
         const stdout = mergeObservedOutput(observedStdout, failure.stdout ?? '')
         const stderr = mergeObservedOutput(observedStderr, failure.stderr ?? '')
-        return {
-          stdout: retainStdout ? stdout : tailStreamedSandboxOutput(stdout),
-          stderr:
-            (retainStderr ? stderr : tailStreamedSandboxOutput(stderr)) ||
-            `Command timed out after ${options.timeoutMs}ms`,
-          exitCode: 124,
-          timedOut: true,
-        }
+        return timedOutCommandResult(
+          {
+            stdout: retainStdout ? stdout : tailStreamedSandboxOutput(stdout),
+            stderr: retainStderr ? stderr : tailStreamedSandboxOutput(stderr),
+          },
+          options.timeoutMs
+        )
       }
       const failureStdout = tailIfStreamed(failure.stdout, retainStdout)
       const failureStderr = tailIfStreamed(failure.stderr, retainStderr)
@@ -731,11 +725,7 @@ class E2BSandboxHandle implements SandboxHandle {
       options.signal?.removeEventListener('abort', onAbort)
       /** The named SDK process can exit before its namespace; only the kernel receipt settles it. */
       if (processId && processRecorded) {
-        const receipt = await stopCommand().catch((error: unknown) => {
-          reportUnsettledSandboxProcess(processId)
-          throw error
-        })
-        await settleSandboxProcess(processId)
+        const receipt = await settleClaimedSandboxProcess(processId, stopCommand)
         if (receipt) onReceipt(receipt)
       }
     }

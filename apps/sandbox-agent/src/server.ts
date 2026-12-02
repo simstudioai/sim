@@ -1,9 +1,8 @@
 import { createLogger } from '@sim/logger'
+import packageJson from '@sim/sandbox-agent/package.json'
 import {
-  type FileStatResponse,
   fileStatResponseSchema,
   type HealthzResponse,
-  type ListFilesResponse,
   lifetimeRequestSchema,
   listFilesQuerySchema,
   NDJSON_CONTENT_TYPE,
@@ -22,21 +21,15 @@ import { getErrorMessage } from '@sim/utils/errors'
 import type { z } from 'zod'
 import { isAuthorized } from '@/auth'
 import { processEventStream } from '@/event-stream'
-import {
-  FileOperationError,
-  listDirectory,
-  openFileForRead,
-  removePath,
-  statFile,
-  writeFileAtomically,
-} from '@/files'
+import type { FileWorker } from '@/file-worker'
+import { FileOperationError } from '@/files'
 import type { Lifetime } from '@/lifetime'
 import type { ProcessRecord, ProcessTable } from '@/processes'
 
 const logger = createLogger('SandboxAgentServer')
 
-/** Version reported by `/healthz`; tracks this package's version. */
-export const SANDBOX_AGENT_VERSION = '0.1.0'
+/** Version reported by `/healthz`: this package's version. */
+export const SANDBOX_AGENT_VERSION = packageJson.version
 
 /** Largest JSON request body the agent reads. */
 const MAX_JSON_BODY_BYTES = 1024 * 1024
@@ -80,30 +73,13 @@ export interface AgentServerDependencies {
   tokenSha256: Buffer
   host: string
   port: number
-  /** File operations for `user=user` requests: the unprivileged file worker. */
-  userFiles: FileAccess
+  /**
+   * Every file route's operations: the unprivileged file worker, running as the sandbox user as
+   * E2B's files API does.
+   */
+  files: Pick<FileWorker, 'stat' | 'list' | 'remove' | 'read' | 'write'>
   processes: ProcessTable
   lifetime: Lifetime
-}
-
-/** One identity's file operations; the daemon's own (root) or the file worker's. */
-interface FileAccess {
-  stat(path: string): Promise<FileStatResponse>
-  list(path: string, depth: number): Promise<ListFilesResponse>
-  remove(path: string): Promise<void>
-  read(
-    path: string,
-    maxBytes: number | undefined
-  ): Promise<{ size: number; body: ReadableStream<Uint8Array> }>
-  write(path: string, body: ReadableStream<Uint8Array> | null): Promise<void>
-}
-
-const ROOT_FILES: FileAccess = {
-  stat: statFile,
-  list: listDirectory,
-  remove: removePath,
-  read: openFileForRead,
-  write: writeFileAtomically,
 }
 
 class RequestError extends Error {
@@ -220,24 +196,22 @@ async function route(request: Request, url: URL, deps: AgentServerDependencies) 
     return json({ delivered: deps.processes.signal(key, signal) })
   }
 
-  const files = (user: 'root' | 'user') => (user === 'root' ? ROOT_FILES : deps.userFiles)
-
   if (pathname === SANDBOX_AGENT_ROUTES.fileStat) {
     if (method !== 'GET') throw new RequestError('method_not_allowed', 'Use GET')
-    const { path, user } = parse(pathQuerySchema, queryOf(url))
-    return json(fileStatResponseSchema.parse(await files(user).stat(path)))
+    const { path } = parse(pathQuerySchema, queryOf(url))
+    return json(fileStatResponseSchema.parse(await deps.files.stat(path)))
   }
 
   if (pathname === SANDBOX_AGENT_ROUTES.fileList) {
     if (method !== 'GET') throw new RequestError('method_not_allowed', 'Use GET')
-    const { path, depth, user } = parse(listFilesQuerySchema, queryOf(url))
-    return json(await files(user).list(path, depth))
+    const { path, depth } = parse(listFilesQuerySchema, queryOf(url))
+    return json(await deps.files.list(path, depth))
   }
 
   if (pathname === SANDBOX_AGENT_ROUTES.files) {
     if (method === 'GET') {
-      const { path, maxBytes, user } = parse(readFileQuerySchema, queryOf(url))
-      const { size, body } = await files(user).read(path, maxBytes)
+      const { path, maxBytes } = parse(readFileQuerySchema, queryOf(url))
+      const { size, body } = await deps.files.read(path, maxBytes)
       return new Response(body, {
         headers: {
           'Content-Type': 'application/octet-stream',
@@ -246,13 +220,13 @@ async function route(request: Request, url: URL, deps: AgentServerDependencies) 
       })
     }
     if (method === 'PUT') {
-      const { path, user } = parse(pathQuerySchema, queryOf(url))
-      await files(user).write(path, request.body)
+      const { path } = parse(pathQuerySchema, queryOf(url))
+      await deps.files.write(path, request.body)
       return new Response(null, { status: 204 })
     }
     if (method === 'DELETE') {
-      const { path, user } = parse(pathQuerySchema, queryOf(url))
-      await files(user).remove(path)
+      const { path } = parse(pathQuerySchema, queryOf(url))
+      await deps.files.remove(path)
       return new Response(null, { status: 204 })
     }
     throw new RequestError('method_not_allowed', 'Use GET, PUT, or DELETE')

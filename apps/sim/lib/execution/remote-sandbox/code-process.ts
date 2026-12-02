@@ -12,11 +12,15 @@ import type {
 /** The options {@link SandboxHandle.runCode} accepts. */
 export type CodeRunOptions = Parameters<SandboxHandle['runCode']>[1]
 
-/** The three sandbox operations a code run needs, supplied by the provider adapter. */
+/** The sandbox operations a code run needs, supplied by the provider adapter. */
 interface CodeProcessIo {
   /** Writes a file at a path relative to the sandbox user's home, the command's working directory. */
   writeFile(path: string, content: string): Promise<void>
-  removeFile(path: string): Promise<void>
+  /**
+   * Removes a file the run wrote. Omitted by a provider whose sandbox is discarded after this one
+   * run, which takes the files with it.
+   */
+  removeFile?(path: string): Promise<void>
   /** Runs the launch command at most once, as the sandbox user, from its home directory. */
   run(command: string, options: RunCommandOptions): Promise<SandboxCommandResult>
 }
@@ -31,7 +35,7 @@ const JAVASCRIPT_COMMAND =
  * starts `python3` or `node --require` on it. The result travels on stdout, and a failure is
  * parsed from the traceback by {@link processCodeFailure}. Every process-backed provider shares
  * this so `runCode` behaves the same whichever runs it. The files are removed afterwards whatever
- * the outcome.
+ * the outcome, unless the provider supplies no `removeFile`.
  *
  * @param providerLimitError Reported in place of the traceback when the provider ended the run at
  *   its own lifetime cap (`providerFailure: 'provider_limit'`).
@@ -92,7 +96,13 @@ export async function runCodeAsProcess(
     }
     return { text: '', stdout: result.stdout, stderr: result.stderr }
   } finally {
-    await io.removeFile(codePath).catch(() => {})
-    if (!isPython) await io.removeFile(preloadPath).catch(() => {})
+    const { removeFile } = io
+    if (removeFile) {
+      await Promise.all(
+        (isPython ? [codePath] : [codePath, preloadPath]).map((path) =>
+          removeFile(path).catch(() => {})
+        )
+      )
+    }
   }
 }

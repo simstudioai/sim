@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
 
 /**
  * Environment variable the agent sets on every reaped command, carrying its processKey. It is how
@@ -42,34 +43,40 @@ function markerOf(environment: Buffer): string | null {
  * (`setsid`) is not found. It can only affect the caller's own session and ends with the
  * sandbox's lifetime or the pod. Without `/proc` (a developer machine) only the group kill applies.
  */
-export function reapCommandProcesses(leaderPid: number, marker: string): void {
+export async function reapCommandProcesses(leaderPid: number, marker: string): Promise<void> {
   if (!existsSync('/proc')) return
   for (let sweep = 0; sweep < MAX_SWEEPS; sweep++) {
-    let killed = 0
-    for (const name of readdirSync('/proc')) {
-      if (!/^\d+$/.test(name)) continue
-      const pid = Number(name)
-      if (pid === process.pid) continue
-      let stat: string
-      let environment: Buffer
-      try {
-        stat = readFileSync(`/proc/${name}/stat`, 'utf8')
-        environment = readFileSync(`/proc/${name}/environ`)
-      } catch {
-        continue
-      }
-      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
-      if (fields[0] === 'Z') continue
-      const carried = markerOf(environment)
-      const belongs =
-        carried === marker ||
-        (carried === null && (Number(fields[2]) === leaderPid || Number(fields[3]) === leaderPid))
-      if (!belongs) continue
-      try {
-        process.kill(pid, 'SIGKILL')
-        killed += 1
-      } catch {}
-    }
-    if (killed === 0) return
+    const pids = (await readdir('/proc')).filter((name) => /^\d+$/.test(name)).map(Number)
+    const killed = await Promise.all(
+      pids.map((pid) => pid !== process.pid && killIfBelongs(pid, leaderPid, marker))
+    )
+    if (!killed.includes(true)) return
+  }
+}
+
+/** SIGKILLs `pid` when it belongs to the command; true when it was killed. */
+async function killIfBelongs(pid: number, leaderPid: number, marker: string): Promise<boolean> {
+  let environment: Buffer
+  let fields: string[]
+  try {
+    // `stat` first, so a zombie (most of what a sweep after a group kill finds) costs no
+    // environment read.
+    const stat = await readFile(`/proc/${pid}/stat`, 'utf8')
+    fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    if (fields[0] === 'Z') return false
+    environment = await readFile(`/proc/${pid}/environ`)
+  } catch {
+    return false
+  }
+  const carried = markerOf(environment)
+  const belongs =
+    carried === marker ||
+    (carried === null && (Number(fields[2]) === leaderPid || Number(fields[3]) === leaderPid))
+  if (!belongs) return false
+  try {
+    process.kill(pid, 'SIGKILL')
+    return true
+  } catch {
+    return false
   }
 }

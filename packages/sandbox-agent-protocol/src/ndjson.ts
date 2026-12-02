@@ -1,4 +1,5 @@
 import { SANDBOX_AGENT_MAX_NDJSON_LINE_BYTES } from './constants'
+import { type ProcessEvent, processEventSchema } from './schemas'
 
 /** One NDJSON line: compact JSON plus a newline. JSON escapes every newline inside a string. */
 export function encodeNdjson(value: unknown): string {
@@ -59,4 +60,20 @@ export class NdjsonDecoder {
       throw new NdjsonDecodeError('NDJSON line is not valid JSON')
     }
   }
+}
+
+/**
+ * Decodes and validates a process event stream (`POST /v1/processes`, `GET .../events`) one event
+ * at a time. A malformed line throws {@link NdjsonDecodeError}, an event outside the protocol a
+ * `ZodError`, and a stream that ends mid-line throws once it is exhausted. Breaking out of the
+ * loop early returns the source iterator, which cancels a response body.
+ */
+export async function* readProcessEvents(
+  body: AsyncIterable<Uint8Array>
+): AsyncGenerator<ProcessEvent, void, undefined> {
+  const decoder = new NdjsonDecoder()
+  for await (const chunk of body) {
+    for (const value of decoder.push(chunk)) yield processEventSchema.parse(value)
+  }
+  decoder.finish()
 }

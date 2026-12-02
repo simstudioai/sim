@@ -5,7 +5,7 @@ import {
   SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_PROTOCOL_VERSION,
 } from './constants'
-import { sandboxAgentPathError } from './paths'
+import { sandboxAgentFilePathError, sandboxAgentPathError } from './paths'
 
 /** Closed set of error codes an agent response may carry. */
 const SANDBOX_AGENT_ERROR_CODES = [
@@ -43,6 +43,12 @@ export type SandboxAgentErrorBody = z.infer<typeof sandboxAgentErrorBodySchema>
 /** An absolute sandbox path without NUL bytes or `..` segments. */
 const sandboxAgentPathSchema = z.string().superRefine((path, context) => {
   const problem = sandboxAgentPathError(path)
+  if (problem) context.addIssue({ code: 'custom', message: problem })
+})
+
+/** A file-API path: absolute as above, or relative to the file identity's home. */
+const sandboxAgentFilePathSchema = z.string().superRefine((path, context) => {
+  const problem = sandboxAgentFilePathError(path)
   if (problem) context.addIssue({ code: 'custom', message: problem })
 })
 
@@ -181,23 +187,20 @@ export const fileStatResponseSchema = z.object({
 export type FileStatResponse = z.infer<typeof fileStatResponseSchema>
 
 /**
- * Identity a file operation runs as, on every file route. `user` (the default, matching E2B's
- * files API) runs it in the agent's file worker as the sandbox user, so the kernel's permission
- * checks apply to every path component; `root` runs it in the daemon. New files and parents are
- * owned by that identity.
+ * `GET /v1/files/list`. Every file route runs as the sandbox user, in the agent's unprivileged
+ * file worker (matching E2B's files API), so the kernel's permission checks apply to every path
+ * component and new files and parents are owned by that user. `depth` counts path segments below
+ * the listed directory: `a/b/leaf.txt` is depth 3.
  */
-const fileUserSchema = z.enum(['root', 'user']).default('user')
-
-/** `depth` counts path segments below the listed directory: `a/b/leaf.txt` is depth 3. */
 export const listFilesQuerySchema = z.object({
-  path: sandboxAgentPathSchema,
+  path: sandboxAgentFilePathSchema,
   depth: z.coerce.number().int().min(1).max(SANDBOX_AGENT_MAX_LIST_DEPTH).default(1),
-  user: fileUserSchema,
 })
 
 /**
  * One listed entry, with its absolute path. Symlinks are followed and reported as what they
- * resolve to; dangling links and non-regular, non-directory entries are omitted.
+ * resolve to; dangling links and non-regular, non-directory entries are omitted. A directory's
+ * `size` is 0.
  */
 export const directoryEntrySchema = z.object({
   path: z.string(),
@@ -213,13 +216,12 @@ export type ListFilesResponse = z.infer<typeof listFilesResponseSchema>
 
 /** `GET /v1/files`. Without `maxBytes` the read is unbounded (session snapshots stream it). */
 export const readFileQuerySchema = z.object({
-  path: sandboxAgentPathSchema,
+  path: sandboxAgentFilePathSchema,
   maxBytes: z.coerce.number().int().nonnegative().optional(),
-  user: fileUserSchema,
 })
 
 /** `PUT /v1/files`, `DELETE /v1/files`, and `GET /v1/files/stat`. */
-export const pathQuerySchema = z.object({ path: sandboxAgentPathSchema, user: fileUserSchema })
+export const pathQuerySchema = z.object({ path: sandboxAgentFilePathSchema })
 
 export const healthzResponseSchema = z.object({
   ok: z.literal(true),

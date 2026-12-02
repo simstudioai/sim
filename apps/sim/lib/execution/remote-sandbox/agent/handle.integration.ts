@@ -1,26 +1,16 @@
-import { type ChildProcess, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-} from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer, type Server, Socket } from 'node:net'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SANDBOX_AGENT_EXPIRES_AT_ENV } from '@sim/sandbox-agent-protocol'
 import {
-  SANDBOX_AGENT_EXPIRES_AT_ENV,
-  SANDBOX_AGENT_HOST_ENV,
-  SANDBOX_AGENT_PORT_ENV,
-  SANDBOX_AGENT_ROUTES,
-  SANDBOX_AGENT_TOKEN_SHA256_ENV,
-} from '@sim/sandbox-agent-protocol'
+  freePort,
+  isAlive,
+  startTestAgent,
+  type TestAgent,
+} from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
@@ -47,88 +37,16 @@ const AGENT_ENTRY = path.resolve(
   '../../../../../sandbox-agent/src/main.ts'
 )
 
-interface RunningAgent {
-  port: number
-  home: string
-  child: ChildProcess
-  exited: Promise<number | null>
-}
-
-const token = generateId()
-let agent: RunningAgent
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address()
-      server.close(() =>
-        typeof address === 'object' && address
-          ? resolve(address.port)
-          : reject(new Error('no port'))
-      )
-    })
-  })
-}
-
-async function startAgent(env: Record<string, string> = {}): Promise<RunningAgent> {
-  const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'sim-agent-handle-')))
-  const port = await freePort()
-  const child = spawn('bun', [AGENT_ENTRY], {
-    env: {
-      PATH: process.env.PATH ?? '/usr/bin:/bin',
-      HOME: home,
-      NODE_ENV: process.env.NODE_ENV,
-      [SANDBOX_AGENT_TOKEN_SHA256_ENV]: createHash('sha256').update(token).digest('hex'),
-      [SANDBOX_AGENT_PORT_ENV]: String(port),
-      [SANDBOX_AGENT_HOST_ENV]: '127.0.0.1',
-      ...env,
-    },
-    stdio: 'ignore',
-  })
-  const exited = new Promise<number | null>((resolve) => child.once('exit', resolve))
-  await vi.waitFor(
-    async () => {
-      const response = await fetch(`http://127.0.0.1:${port}${SANDBOX_AGENT_ROUTES.healthz}`)
-      if (!response.ok) throw new Error('agent not ready')
-    },
-    { timeout: 15_000, interval: 50 }
-  )
-  return { port, home, child, exited }
-}
-
-async function stopAgent(running: RunningAgent): Promise<void> {
-  if (running.child.exitCode === null && running.child.signalCode === null) {
-    running.child.kill('SIGKILL')
-  }
-  await running.exited
-  rmSync(running.home, { recursive: true, force: true })
-}
+let agent: TestAgent
 
 function connection(overrides: Partial<AgentSandboxConnection> = {}): AgentSandboxConnection {
   return {
     sandboxId: 'sbx-test',
-    baseUrl: `http://127.0.0.1:${agent.port}`,
-    token,
+    baseUrl: agent.baseUrl,
+    token: agent.token,
     expiresAtMs: Date.now() + 600_000,
-    userHome: agent.home,
     kill: async () => {},
     ...overrides,
-  }
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-  } catch {
-    return false
-  }
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
-    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'
-  } catch {
-    return true
   }
 }
 
@@ -188,16 +106,18 @@ function startDroppingProxy(options: { drops: number; after: string }) {
 }
 
 beforeAll(async () => {
-  agent = await startAgent()
+  agent = await startTestAgent(AGENT_ENTRY)
 }, 30_000)
 
 afterAll(async () => {
-  await stopAgent(agent)
+  await agent.stop()
 })
 
 describe('runCode over the agent', () => {
-  it('runs Python from a home-relative file and removes it afterwards', async () => {
-    const sandbox = createAgentSandboxHandle(connection({ language: CodeLanguage.Python }))
+  it('runs Python from a home-relative file, which a session sandbox removes afterwards', async () => {
+    const sandbox = createAgentSandboxHandle(
+      connection({ language: CodeLanguage.Python, sessionKey: 'session-a' })
+    )
     const result = await sandbox.runCode(
       'import json, os\nprint("__SIM_RESULT__=" + json.dumps({"cwd": os.getcwd(), "v": os.environ["MINE"]}))',
       { timeoutMs: 20_000, envs: { MINE: 'set' } }
@@ -205,10 +125,10 @@ describe('runCode over the agent', () => {
     expect(result.error).toBeUndefined()
     const marker = result.stdout.trim().split('\n').at(-1) ?? ''
     expect(JSON.parse(marker.slice('__SIM_RESULT__='.length))).toEqual({
-      cwd: agent.home,
+      cwd: agent.root,
       v: 'set',
     })
-    expect(readdirSync(agent.home).filter((name) => name.startsWith('.sim-function-'))).toEqual([])
+    expect(readdirSync(agent.root).filter((name) => name.startsWith('.sim-function-'))).toEqual([])
   })
 
   it('runs JavaScript through the CommonJS preload with require and runtime bindings', async () => {
@@ -286,7 +206,7 @@ describe('commands over the agent', () => {
 
   it('stops the process group when the caller aborts', async () => {
     const sandbox = createAgentSandboxHandle(connection())
-    const pidFile = path.join(agent.home, `pid-${generateId()}`)
+    const pidFile = path.join(agent.root, `pid-${generateId()}`)
     const controller = new AbortController()
     const run = sandbox.runCommand(`echo $$ > ${pidFile}; exec sleep 30`, {
       timeoutMs: 60_000,
@@ -315,7 +235,7 @@ describe('at-most-once commands over a failing network', () => {
   it('reattaches after the stream drops mid-run and runs the command exactly once', async () => {
     const proxy = await startDroppingProxy({ drops: 1, after: '"type":"started"' })
     try {
-      const marker = path.join(agent.home, `runs-${generateId()}`)
+      const marker = path.join(agent.root, `runs-${generateId()}`)
       const sandbox = createAgentSandboxHandle(connection({ baseUrl: proxy.baseUrl }))
       const result = await sandbox.runCommand(
         `echo run >> ${marker}; sleep 0.5; echo first; sleep 0.5; echo second`,
@@ -331,7 +251,7 @@ describe('at-most-once commands over a failing network', () => {
   it('fails indeterminate, never rerunning, when the outcome cannot be observed', async () => {
     const proxy = await startDroppingProxy({ drops: 1_000, after: 'HTTP/1.1' })
     try {
-      const marker = path.join(agent.home, `runs-${generateId()}`)
+      const marker = path.join(agent.root, `runs-${generateId()}`)
       const sandbox = createAgentSandboxHandle(connection({ baseUrl: proxy.baseUrl }))
       const outcome = await sandbox
         .runCommand(`echo run >> ${marker}; sleep 2`, { timeoutMs: 20_000, atMostOnce: true })
@@ -366,7 +286,7 @@ describe('at-most-once commands over a failing network', () => {
 describe('files over the agent', () => {
   it('round-trips buffered and streamed files and lists them relative to the directory', async () => {
     const sandbox = createAgentSandboxHandle(connection())
-    const directory = path.join(agent.home, `out-${generateId()}`)
+    const directory = path.join(agent.root, `out-${generateId()}`)
     await sandbox.writeFile(path.join(directory, 'a.txt'), 'alpha')
     await sandbox.writeFileStream(
       path.join(directory, 'nested', 'b.bin'),
@@ -399,18 +319,18 @@ describe('files over the agent', () => {
   it('normalizes an absolute path with parent segments, as E2B accepts it', async () => {
     const sandbox = createAgentSandboxHandle(connection())
     const name = `dotted-${generateId()}`
-    await sandbox.writeFile(`${agent.home}/sub/../${name}`, 'normalized')
-    expect(readFileSync(path.join(agent.home, name), 'utf8')).toBe('normalized')
+    await sandbox.writeFile(`${agent.root}/sub/../${name}`, 'normalized')
+    expect(readFileSync(path.join(agent.root, name), 'utf8')).toBe('normalized')
   })
 
   it('refuses a file over the read limit and a directory read as a file', async () => {
     const sandbox = createAgentSandboxHandle(connection())
-    const target = path.join(agent.home, `large-${generateId()}`)
+    const target = path.join(agent.root, `large-${generateId()}`)
     await sandbox.writeFile(target, 'x'.repeat(100))
     await expect(
       sandbox.readFileWithLimit(target, { maxBytes: 10, encoding: 'utf8' })
     ).rejects.toMatchObject({ code: 'sandbox_output_limit_exceeded' })
-    await expect(sandbox.getFileSize(agent.home)).rejects.toMatchObject({
+    await expect(sandbox.getFileSize(agent.root)).rejects.toMatchObject({
       code: 'sandbox_output_file_invalid',
     })
   })
@@ -420,7 +340,7 @@ describe('files over the agent', () => {
       chunk.replace(/(X-Sim-File-Size|x-sim-file-size): 5\r\n/, '$1: 9\r\n')
     )
     try {
-      const target = path.join(agent.home, `short-${generateId()}`)
+      const target = path.join(agent.root, `short-${generateId()}`)
       const sandbox = createAgentSandboxHandle(connection({ baseUrl: proxy.baseUrl }))
       await sandbox.writeFile(target, 'hello')
       const stream = await sandbox.readFileStream(target, { signal: AbortSignal.timeout(10_000) })
@@ -432,7 +352,7 @@ describe('files over the agent', () => {
 
   it('aborts a streamed upload without leaving a partial file', async () => {
     const sandbox = createAgentSandboxHandle(connection())
-    const target = path.join(agent.home, `aborted-${generateId()}`)
+    const target = path.join(agent.root, `aborted-${generateId()}`)
     const controller = new AbortController()
     let sent = 0
     const stalled = new ReadableStream<Uint8Array>({
@@ -456,7 +376,7 @@ describe('files over the agent', () => {
 
   it('cancels a streamed read without disturbing later requests', async () => {
     const sandbox = createAgentSandboxHandle(connection())
-    const target = path.join(agent.home, `cancelled-${generateId()}`)
+    const target = path.join(agent.root, `cancelled-${generateId()}`)
     await sandbox.writeFile(target, 'y'.repeat(4 * 1024 * 1024))
     const stream = await sandbox.readFileStream(target, { signal: AbortSignal.timeout(10_000) })
     const reader = stream.getReader()
@@ -479,8 +399,8 @@ describe('session semantics', () => {
 
   it('refuses a command whose CLI is stale, running nothing', async () => {
     const sandbox = createAgentSandboxHandle(connection({ sessionKey: 'session-a' }))
-    const cli = path.join(agent.home, `cli-${generateId()}`)
-    const marker = path.join(agent.home, `ran-${generateId()}`)
+    const cli = path.join(agent.root, `cli-${generateId()}`)
+    const marker = path.join(agent.root, `ran-${generateId()}`)
     await sandbox.writeFile(cli, 'current')
     await expect(
       sandbox.runCommand(`touch ${marker}`, {
@@ -493,7 +413,7 @@ describe('session semantics', () => {
 
   it('reports a CLI check that cannot complete as a verification failure', async () => {
     const sandbox = createAgentSandboxHandle(connection({ sessionKey: 'session-a' }))
-    const directory = path.join(agent.home, `locked-${generateId()}`)
+    const directory = path.join(agent.root, `locked-${generateId()}`)
     const cli = path.join(directory, 'sim-9')
     await sandbox.writeFile(cli, 'release')
     chmodSync(directory, 0o555)
@@ -541,7 +461,7 @@ describe('session semantics', () => {
     `kills a session command's background and setsid descendants before returning${existsSync('/proc') ? '' : ' [skipped: needs /proc (Linux) to find escaped descendants]'}`,
     async () => {
       const sandbox = createAgentSandboxHandle(connection({ sessionKey: 'session-a' }))
-      const pidFile = path.join(agent.home, `descendants-${generateId()}`)
+      const pidFile = path.join(agent.root, `descendants-${generateId()}`)
       await sandbox.runCommand(
         `sleep 600 & echo $! >> ${pidFile}; setsid sleep 600 & echo $! >> ${pidFile}; sleep 0.3`,
         { timeoutMs: 10_000 }
@@ -555,17 +475,16 @@ describe('session semantics', () => {
 
 describe('sandbox lifetime', () => {
   it('reports a command the lifetime ends as a provider limit, as E2B does', async () => {
-    const expiring = await startAgent({
-      [SANDBOX_AGENT_EXPIRES_AT_ENV]: String(Date.now() + 3_000),
+    const expiring = await startTestAgent(AGENT_ENTRY, {
+      env: { [SANDBOX_AGENT_EXPIRES_AT_ENV]: String(Date.now() + 3_000) },
     })
     try {
       const sandbox = createAgentSandboxHandle({
         sandboxId: 'sbx-expiring',
-        baseUrl: `http://127.0.0.1:${expiring.port}`,
-        token,
+        baseUrl: expiring.baseUrl,
+        token: expiring.token,
         language: CodeLanguage.Python,
         expiresAtMs: Date.now() + 3_000,
-        userHome: expiring.home,
         kill: async () => {},
       })
       const result = await sandbox.runCode('import time\ntime.sleep(60)', { timeoutMs: 60_000 })
@@ -574,7 +493,7 @@ describe('sandbox lifetime', () => {
         error: { name: 'SandboxLifetimeLimitError' },
       })
     } finally {
-      await stopAgent(expiring)
+      await expiring.stop()
     }
   })
 })

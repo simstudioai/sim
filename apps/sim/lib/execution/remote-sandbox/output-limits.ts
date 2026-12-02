@@ -66,11 +66,48 @@ export function tailStreamedSandboxOutput(
  * threshold compares UTF-16 length rather than bytes because it only decides *when* to collapse —
  * {@link tailStreamedSandboxOutput} does the byte-exact cut.
  */
-export function appendStreamedSandboxOutput(current: string, chunk: string): string {
+function appendStreamedSandboxOutput(current: string, chunk: string): string {
   const next = current + chunk
   return next.length > MAX_SANDBOX_STREAMED_OUTPUT_TAIL_BYTES * 2
     ? tailStreamedSandboxOutput(next)
     : next
+}
+
+/** One command output stream as a provider accumulates it for the result. */
+export interface StreamedOutputCollector {
+  /**
+   * Everything retained so far: the whole stream when it is retained, otherwise a tail band that
+   * {@link StreamedOutputCollector.result} cuts exactly. Assignable, for a provider that replaces
+   * the accumulation with a replayed copy of the same stream.
+   */
+  value: string
+  append(chunk: string): void
+  /** The stream as the command result carries it. */
+  result(): string
+}
+
+/**
+ * Accumulates one output stream. A stream with no caller callback is retained whole (the process
+ * budget bounds it); one the caller consumed itself keeps only the diagnostic tail, collapsed as
+ * it grows ({@link appendStreamedSandboxOutput}) and cut to size at the end
+ * ({@link tailStreamedSandboxOutput}), so it comes back the same length on every provider.
+ */
+export function createStreamedOutputCollector(retain: boolean): StreamedOutputCollector {
+  let value = ''
+  return {
+    get value() {
+      return value
+    },
+    set value(next) {
+      value = next
+    },
+    append(chunk) {
+      value = retain ? value + chunk : appendStreamedSandboxOutput(value, chunk)
+    },
+    result() {
+      return retain ? value : tailStreamedSandboxOutput(value)
+    },
+  }
 }
 
 export const SANDBOX_OUTPUT_LIMIT_CODE = 'sandbox_output_limit_exceeded' as const

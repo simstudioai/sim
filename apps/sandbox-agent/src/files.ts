@@ -1,4 +1,4 @@
-import { constants } from 'node:fs'
+import { constants, type Dirent } from 'node:fs'
 import { type FileHandle, mkdir, open, opendir, rename, rm, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import {
@@ -130,8 +130,7 @@ function sizedFileStream(handle: FileHandle, size: number): ReadableStream<Uint8
 /**
  * Streams `body` into a sibling temp file and renames it over `target`, so a reader never sees
  * a partial file and a failed upload leaves the previous content. Missing parents are created.
- * The file is mode 0644, owned by whoever runs this: the file worker (the sandbox user) or, for
- * an explicit `user=root` request, the daemon.
+ * The file is mode 0644, owned by the file worker's identity (the sandbox user).
  */
 export async function writeFileAtomically(
   target: string,
@@ -159,8 +158,8 @@ export async function writeFileAtomically(
   }
 }
 
+/** Removes a file or a whole directory tree; a missing path is `not_found` (`rm` without `force`). */
 export async function removePath(target: string): Promise<void> {
-  await stat(target).catch((error: unknown) => translate(error, target))
   await rm(target, { recursive: true }).catch((error: unknown) => translate(error, target))
 }
 
@@ -168,6 +167,7 @@ export async function removePath(target: string): Promise<void> {
  * Lists `root` to `depth` levels, following symlinks and reporting what they resolve to. A
  * dangling link or an entry that is neither a file nor a directory is skipped. Directories are
  * included, since one at the depth limit is the caller's only evidence the walk was cut short.
+ * A directory reports size 0: its on-disk size says nothing to a caller.
  */
 export async function listDirectory(root: string, depth: number): Promise<ListFilesResponse> {
   const info = await stat(root).catch((error: unknown) => translate(error, root))
@@ -189,17 +189,35 @@ export async function listDirectory(root: string, depth: number): Promise<ListFi
         )
       }
       const entryPath = path.join(directory, dirent.name)
-      const entryInfo = await stat(entryPath).catch(() => null)
-      if (!entryInfo || (!entryInfo.isFile() && !entryInfo.isDirectory())) continue
-      const isDirectory = entryInfo.isDirectory()
-      entries.push({
-        path: entryPath,
-        kind: isDirectory ? 'directory' : 'file',
-        size: entryInfo.size,
-      })
-      if (isDirectory && level < depth) await walk(entryPath, level + 1)
+      const entry = await describeEntry(dirent, entryPath)
+      if (!entry) continue
+      entries.push({ path: entryPath, ...entry })
+      if (entry.kind === 'directory' && level < depth) await walk(entryPath, level + 1)
     }
   }
   await walk(root, 1)
   return { entries }
+}
+
+/**
+ * What a listed name is and its size, following a symlink; null for anything else or a dangling
+ * link. The directory entry's own type settles directories and special files without a `stat`;
+ * a file needs one for its size, and a symlink (or a filesystem that reports no type) to resolve.
+ */
+async function describeEntry(
+  dirent: Dirent,
+  entryPath: string
+): Promise<{ kind: 'file' | 'directory'; size: number } | null> {
+  if (dirent.isDirectory()) return { kind: 'directory', size: 0 }
+  if (
+    dirent.isFIFO() ||
+    dirent.isSocket() ||
+    dirent.isBlockDevice() ||
+    dirent.isCharacterDevice()
+  ) {
+    return null
+  }
+  const info = await stat(entryPath).catch(() => null)
+  if (info?.isDirectory()) return { kind: 'directory', size: 0 }
+  return info?.isFile() ? { kind: 'file', size: info.size } : null
 }
