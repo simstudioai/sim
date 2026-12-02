@@ -536,8 +536,10 @@ describe('LocalFilesystemService', () => {
   it('forgets a remembered grant whose folder was replaced on the same volume', async () => {
     const grantStore = new MemoryGrantStore()
     await mount(new LocalFilesystemService({ chooseDirectory: async () => root, grantStore }))
+    // Created before the original is removed, so the filesystem cannot hand it the same inode.
+    await mkdir(`${root}-replacement`)
     await rm(root, { recursive: true })
-    await mkdir(root)
+    await rename(`${root}-replacement`, root)
 
     const restarted = new LocalFilesystemService({ grantStore })
     await restarted.initialize()
