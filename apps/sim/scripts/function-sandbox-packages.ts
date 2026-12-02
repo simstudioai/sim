@@ -1,9 +1,11 @@
 /**
  * Single source of truth for the dedicated Function sandbox base.
  *
- * Both provider renderers consume these lists:
+ * Every renderer consumes these lists:
  * - `build-function-e2b-template.ts` layers them onto E2B's code-interpreter base.
  * - `build-function-daytona-snapshot.ts` builds the equivalent Daytona snapshot.
+ * - `generate-sandbox-dockerfiles.ts` renders `docker/sandbox-function.Dockerfile`
+ *   for the self-hosted Kubernetes provider, pinned by `function-sandbox-manifest.json`.
  *
  * Mothership, document generation, and Pi deliberately own separate images and
  * package manifests. A change here affects only Function code, Shell, and custom
@@ -32,6 +34,15 @@ export const FUNCTION_DAYTONA_NODE_INSTALL = [
   `tar -xJf '/tmp/${FUNCTION_DAYTONA_NODE_ARCHIVE}' -C /usr/local --strip-components=1`,
   `rm -f '/tmp/${FUNCTION_DAYTONA_NODE_ARCHIVE}'`,
 ].join(' && ')
+
+/**
+ * Checksums of the pinned Node archive per architecture, keyed by Node's archive
+ * suffix, for the multi-arch self-hosted image. x64 is the Daytona archive.
+ */
+export const FUNCTION_NODE_ARCHIVE_SHA256 = {
+  x64: FUNCTION_DAYTONA_NODE_SHA256,
+  arm64: '73093db209e4e9e09dd7d15a47aeaab1b74833830df03efa5f942a1122c5fa71',
+} as const
 
 /**
  * Universal command-line utilities available to JavaScript, Python, and Shell.
