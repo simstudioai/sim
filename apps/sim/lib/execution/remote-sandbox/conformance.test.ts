@@ -1,13 +1,29 @@
 /**
- * Provider conformance: the same input must produce the same
- * `SandboxExecutionResult` on E2B and on Daytona. A divergence here is exactly
- * what would surface as a broken failover mid-incident, so every scenario runs
- * twice — once per provider — from a single table.
+ * Provider conformance: the same input must produce the same `SandboxExecutionResult` on every
+ * provider. A divergence here is exactly what would surface as a broken failover mid-incident, so
+ * every shared scenario runs once per provider from a single table.
+ *
+ * E2B and Daytona run against their mocked SDKs. Kubernetes runs its real provider against a
+ * stand-in cluster whose kubelet starts the real `sim-sandbox-agent` for every pod, so its runs
+ * execute real programs on this machine. A scenario therefore runs code that really produces what
+ * its `stub*` calls describe: the SDK fixtures script that outcome, and the agent fixture leaves
+ * it to the program. Needs `bun`, `python3`, `node`, and `curl` on PATH.
  */
+import { chmodSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { Readable } from 'node:stream'
+import { fileURLToPath } from 'node:url'
+import type { V1Pod } from '@kubernetes/client-node'
+import { SANDBOX_AGENT_ROUTES, type StartProcessRequest } from '@sim/sandbox-agent-protocol'
+import { startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
+import type { SandboxAgentClient } from '@/lib/execution/remote-sandbox/agent/client'
+import type { SandboxCluster } from '@/lib/execution/remote-sandbox/kubernetes/cluster'
 import { SANDBOX_OUTPUT_DIR_SENTINEL } from '@/lib/execution/remote-sandbox/paths'
 
 const {
@@ -44,6 +60,7 @@ const {
   mockDeleteSession,
   mockRecordSandboxProviderLimit,
   mockRecordSandboxTeardownFailure,
+  kubernetesStandIns,
 } = vi.hoisted(() => ({
   mockResolveSandbox: vi.fn(),
   mockProvisionRuntime: vi.fn(),
@@ -78,6 +95,12 @@ const {
   mockDeleteSession: vi.fn(),
   mockRecordSandboxProviderLimit: vi.fn(),
   mockRecordSandboxTeardownFailure: vi.fn(),
+  kubernetesStandIns: {
+    cluster: null as SandboxCluster | null,
+    /** Pod IP to the base URL of the agent the kubelet stand-in started for that pod. */
+    agentUrls: new Map<string, string>(),
+    interceptAgentRequest: ((_route, _options, proceed) => proceed()) as AgentRequestInterceptor,
+  },
 }))
 
 vi.mock('@e2b/code-interpreter', () => ({ Sandbox: { create: mockE2BCreate } }))
@@ -96,6 +119,34 @@ vi.mock('@/lib/execution/remote-sandbox/resolve', () => ({
   invalidateSandboxResolution: vi.fn(),
   RUNTIME_INSTALL_TIMEOUT_MS: 240_000,
 }))
+
+/**
+ * The Kubernetes provider's two outside boundaries, standing in for a cluster: its API (the
+ * {@link StandInCluster} below) and the pod network, which routes a pod IP to the loopback port
+ * its agent listens on (a real pod's agent always binds the protocol's fixed port, which two
+ * agents on one machine cannot share). Every agent request also passes the fixture's recorder.
+ */
+vi.mock('@/lib/execution/remote-sandbox/kubernetes/cluster', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/execution/remote-sandbox/kubernetes/cluster')>()),
+  loadDefaultKubeConfig: async () => ({}),
+  openSandboxCluster: async () => kubernetesStandIns.cluster,
+}))
+vi.mock('@/lib/execution/remote-sandbox/kubernetes/pod', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/execution/remote-sandbox/kubernetes/pod')>()),
+  agentBaseUrl: (pod: V1Pod) => kubernetesStandIns.agentUrls.get(pod.status?.podIP ?? '') ?? null,
+}))
+vi.mock('@/lib/execution/remote-sandbox/agent/client', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/execution/remote-sandbox/agent/client')>()
+  class RecordedSandboxAgentClient extends actual.SandboxAgentClient {
+    override request(route: string, options: AgentRequestOptions = {}): Promise<Response> {
+      return kubernetesStandIns.interceptAgentRequest(route, options, () =>
+        super.request(route, options)
+      )
+    }
+  }
+  return { ...actual, SandboxAgentClient: RecordedSandboxAgentClient }
+})
 
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import {
@@ -127,6 +178,96 @@ import {
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import type { SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
 
+/**
+ * Where scenarios put the files they name. The real agent shares this machine's filesystem, so
+ * these stand for sandbox paths (`/out`, `/mnt`, `/tmp/sim/outputs`) the test user can write.
+ */
+const SANDBOX_DIR = realpathSync(mkdtempSync(path.join(tmpdir(), 'sim-conformance-')))
+// A root agent runs sandbox-user operations as uid 1000, which must be able to write here too.
+if (process.getuid?.() === 0) chmodSync(SANDBOX_DIR, 0o777)
+const OUT_DIR = `${SANDBOX_DIR}/out`
+const MOUNT_DIR = `${SANDBOX_DIR}/mnt`
+const OUTPUTS_DIR = `${SANDBOX_DIR}/outputs`
+
+/** Text a scenario's program writes: literal, or one string repeated past what is worth inlining. */
+type ProgramText = string | { repeat: string; times: number; suffix?: string }
+
+/** What a scenario's program does, in the order listed. */
+interface ProgramEffects {
+  directories?: string[]
+  files?: Record<string, ProgramText>
+  fifos?: string[]
+  stdout?: ProgramText
+  stderr?: ProgramText
+  sleepSeconds?: number
+  exitCode?: number
+}
+
+function pythonText(text: ProgramText): string {
+  if (typeof text === 'string') return JSON.stringify(text)
+  const repeated = `${JSON.stringify(text.repeat)} * ${text.times}`
+  return text.suffix ? `${repeated} + ${JSON.stringify(text.suffix)}` : repeated
+}
+
+/**
+ * Python source with exactly these effects: what a real agent runs where an SDK fixture scripts
+ * the same outcome. JSON string literals are valid Python string literals.
+ */
+function pythonProgram(effects: ProgramEffects): string {
+  const lines = ['import os, sys, time']
+  for (const directory of effects.directories ?? []) {
+    lines.push(`os.makedirs(${JSON.stringify(directory)}, exist_ok=True)`)
+  }
+  for (const [file, text] of Object.entries(effects.files ?? {})) {
+    lines.push(
+      `os.makedirs(os.path.dirname(${JSON.stringify(file)}), exist_ok=True)`,
+      `open(${JSON.stringify(file)}, "w").write(${pythonText(text)})`
+    )
+  }
+  for (const fifo of effects.fifos ?? []) {
+    lines.push(
+      `os.makedirs(os.path.dirname(${JSON.stringify(fifo)}), exist_ok=True)`,
+      `os.mkfifo(${JSON.stringify(fifo)})`
+    )
+  }
+  if (effects.stdout !== undefined) {
+    lines.push(`sys.stdout.write(${pythonText(effects.stdout)})`, 'sys.stdout.flush()')
+  }
+  if (effects.stderr !== undefined) {
+    lines.push(`sys.stderr.write(${pythonText(effects.stderr)})`, 'sys.stderr.flush()')
+  }
+  if (effects.sleepSeconds !== undefined) lines.push(`time.sleep(${effects.sleepSeconds})`)
+  if (effects.exitCode !== undefined) lines.push(`sys.exit(${effects.exitCode})`)
+  return lines.join('\n')
+}
+
+/**
+ * Answers every request with `status` and `body` on loopback, standing in for the presigned URL a
+ * mounted file is fetched from. A 404 fails `curl -f` at once, where an unreachable host would
+ * spend its retries.
+ */
+async function serveMountedFile(
+  status: number,
+  body: string
+): Promise<{ url: string; close(): Promise<void> }> {
+  const server = createServer((_request, response) => response.writeHead(status).end(body))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}/presigned?x=1`,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      }),
+  }
+}
+
+/** A shell command with the effects of {@link pythonProgram}. */
+function shellProgram(effects: ProgramEffects): string {
+  return `python3 -c '${pythonProgram(effects).replaceAll("'", `'\\''`)}'`
+}
+
 interface CapturedSandboxWrite {
   path: string
   content: unknown
@@ -142,24 +283,21 @@ interface OutputDirListingEntry {
 /**
  * Everything a shared conformance scenario needs to drive or observe one provider. Adding a
  * provider is one entry in {@link CONFORMANCE_PROVIDERS}; a scenario never branches on the id.
+ *
+ * `stub*` hooks describe what the scenario's program does. An SDK fixture scripts that outcome;
+ * the agent fixture runs the program, so there they do nothing (beyond an `onRead` callback).
+ * `fail*`, `stall*`, and `replace*` hooks inject a fault at the provider's own boundary: the SDK
+ * call for an SDK fixture, the agent request or cluster call for the agent fixture.
  */
 interface ConformanceProviderFixture {
   /** Images the env configures for each kind, as the provider's create call names them. */
   images: { function: string; mothership: string; doc: string }
   /** A failed command's stderr also reaches stdout. */
   mergesStderrIntoStdout: boolean
-  createMock: Mock
-  killMock: Mock
-  writeMock: Mock
-  readMock: Mock
-  inspectMock: Mock
-  listMock: Mock
-  removeMock: Mock
-  /** Starts a process inside the sandbox. */
-  launchMock: Mock
-  /** Settles a started process: its output callbacks and its outcome. */
-  processMock: Mock
-  timeoutError(): Error
+  /** The provider prices sandbox time above zero; an operator-paid one prices it at zero. */
+  billsUsage: boolean
+  /** The fixture scripts a provider SDK, so it can report output no program produced. */
+  scriptsSdk: boolean
   stubCodeRun(stdout: string): void
   stubShellCommand(stdout: string, stderr: string, exitCode: number): void
   /** Streams one chunk from the next started process after the stream handshake. */
@@ -167,6 +305,8 @@ interface ConformanceProviderFixture {
   /** Streams one chunk to a Pi runner's stdout and completes it successfully. */
   stubPiStdoutOnce(chunk: string): void
   stubPiStderrOnce(chunk: string): void
+  /** The next process runs past its budget. */
+  stubTimeoutOnce(): void
   /** Runs `effect` inside the next process, which then ends as timed out. */
   stubTimedOutProcessAfterOnce(effect: () => void): void
   stubMountFetchFailure(): void
@@ -174,8 +314,28 @@ interface ConformanceProviderFixture {
   stubNonRegularOutputFile(): void
   stubOutputFileRead(content: string | Uint8Array, onRead?: () => void): void
   stubOutputDirListing(entries: OutputDirListingEntry[]): void
-  /** The object a stalled create resolves with after the caller gave up. */
-  lateSandbox(): unknown
+  /** The next process start runs `before`, then rejects with `error`. */
+  failNextProcess(error: Error, before?: () => void): void
+  /** Every process start rejects with `error`. */
+  failProcesses(error: Error): void
+  /** The write after the next `after` writes (default 0) rejects with `error`. */
+  failNextWrite(error: Error, options?: { after?: number }): void
+  /** The next write runs `effect` instead of writing, and reports success. */
+  replaceNextWrite(effect: () => void): void
+  stallNextWrite(): void
+  failNextInspect(error: Error): void
+  stallNextInspect(): void
+  failNextRead(error: Error): void
+  /** Holds the next create until the returned release runs, which completes it. */
+  stallNextCreate(): () => void
+  failNextTeardown(error: Error): void
+  /** Vitest's global call order of the first create. */
+  createdAt(): number
+  teardowns(): number
+  launches(): number
+  reads(): number
+  listings(): number
+  removedPaths(): string[]
   /** Every file write in call order, including the runtime's own files. */
   writes(): CapturedSandboxWrite[]
   launchedCommands(): string[]
@@ -194,27 +354,133 @@ interface ConformanceProviderFixture {
   expectJavaScriptPreloadLaunch(): void
 }
 
+/** The SDK mocks an SDK fixture's generic fault and observation hooks are written over. */
+interface SdkMocks {
+  create: Mock
+  kill: Mock
+  write: Mock
+  read: Mock
+  inspect: Mock
+  list: Mock
+  remove: Mock
+  /** Starts a process inside the sandbox. */
+  launch: Mock
+  /** Settles a started process: its output callbacks and its outcome. */
+  process: Mock
+  timeoutError(): Error
+  /** The object a stalled create resolves with after the caller gave up. */
+  lateSandbox(): unknown
+}
+
+/** A fixture over a mocked SDK, which also exposes the SDK's own error and late sandbox. */
+type MockedSdkFixture = ConformanceProviderFixture & Pick<SdkMocks, 'timeoutError' | 'lateSandbox'>
+
+type SdkHooks = Pick<
+  ConformanceProviderFixture,
+  | 'stubTimeoutOnce'
+  | 'failNextProcess'
+  | 'failProcesses'
+  | 'failNextWrite'
+  | 'replaceNextWrite'
+  | 'stallNextWrite'
+  | 'failNextInspect'
+  | 'stallNextInspect'
+  | 'failNextRead'
+  | 'stallNextCreate'
+  | 'failNextTeardown'
+  | 'createdAt'
+  | 'teardowns'
+  | 'launches'
+  | 'reads'
+  | 'listings'
+  | 'removedPaths'
+>
+
+function sdkHooks(mocks: SdkMocks): SdkHooks {
+  return {
+    stubTimeoutOnce() {
+      mocks.process.mockRejectedValueOnce(mocks.timeoutError())
+    },
+    failNextProcess(error, before) {
+      mocks.process.mockImplementationOnce(async () => {
+        before?.()
+        throw error
+      })
+    },
+    failProcesses(error) {
+      mocks.process.mockRejectedValue(error)
+    },
+    failNextWrite(error, options) {
+      for (let index = 0; index < (options?.after ?? 0); index++) {
+        mocks.write.mockResolvedValueOnce(undefined)
+      }
+      mocks.write.mockRejectedValueOnce(error)
+    },
+    replaceNextWrite(effect) {
+      mocks.write.mockImplementationOnce(async () => {
+        effect()
+      })
+    },
+    stallNextWrite() {
+      mocks.write.mockImplementationOnce(() => new Promise<void>(() => {}))
+    },
+    failNextInspect(error) {
+      mocks.inspect.mockRejectedValueOnce(error)
+    },
+    stallNextInspect() {
+      mocks.inspect.mockImplementationOnce(() => new Promise<unknown>(() => {}))
+    },
+    failNextRead(error) {
+      mocks.read.mockRejectedValueOnce(error)
+    },
+    stallNextCreate() {
+      let resolveCreate: (value: unknown) => void = () => {}
+      mocks.create.mockReturnValueOnce(
+        new Promise<unknown>((resolve) => {
+          resolveCreate = resolve
+        })
+      )
+      return () => resolveCreate(mocks.lateSandbox())
+    },
+    failNextTeardown(error) {
+      mocks.kill.mockRejectedValueOnce(error)
+    },
+    createdAt: () => mocks.create.mock.invocationCallOrder[0],
+    teardowns: () => mocks.kill.mock.calls.length,
+    launches: () => mocks.launch.mock.calls.length,
+    reads: () => mocks.read.mock.calls.length,
+    listings: () => mocks.list.mock.calls.length,
+    removedPaths: () => mocks.remove.mock.calls.map(([removed]) => String(removed)),
+  }
+}
+
 function daytonaEnvironmentFile(fixture: ConformanceProviderFixture): string | undefined {
   const environmentWrite = fixture.writes().find((write) => write.path.startsWith('/tmp/.sim-env-'))
   return environmentWrite ? sandboxWriteBuffer(environmentWrite.content).toString() : undefined
 }
 
-const e2bFixture: ConformanceProviderFixture = {
+const e2bFixture: MockedSdkFixture = {
   images: {
     function: 'sim-function:f47ac10b-58cc-4372-a567-0e02b2c3d479',
     mothership: 'mothership-shell',
     doc: 'mothership-docs',
   },
   mergesStderrIntoStdout: false,
-  createMock: mockE2BCreate,
-  killMock: mockE2BKill,
-  writeMock: mockE2BFilesWrite,
-  readMock: mockE2BFilesRead,
-  inspectMock: mockE2BFilesGetInfo,
-  listMock: mockE2BFilesList,
-  removeMock: mockE2BFilesRemove,
-  launchMock: mockE2BCommandsRun,
-  processMock: mockE2BCommandsRun,
+  billsUsage: true,
+  scriptsSdk: true,
+  ...sdkHooks({
+    create: mockE2BCreate,
+    kill: mockE2BKill,
+    write: mockE2BFilesWrite,
+    read: mockE2BFilesRead,
+    inspect: mockE2BFilesGetInfo,
+    list: mockE2BFilesList,
+    remove: mockE2BFilesRemove,
+    launch: mockE2BCommandsRun,
+    process: mockE2BCommandsRun,
+    timeoutError: () => e2bFixture.timeoutError(),
+    lateSandbox: () => e2bFixture.lateSandbox(),
+  }),
   timeoutError() {
     const error = new Error('Execution timed out — the timeoutMs option was reached')
     error.name = 'TimeoutError'
@@ -351,22 +617,28 @@ function daytonaRoundedBudget(budgetMs: number): { ttlMinutes: number; commandSe
   return rounded
 }
 
-const daytonaFixture: ConformanceProviderFixture = {
+const daytonaFixture: MockedSdkFixture = {
   images: {
     function: '7d9d12d6-5f2a-44df-9cc2-a20203f3813b',
     mothership: 'mothership-shell:v1',
     doc: 'mothership-docs:v1',
   },
   mergesStderrIntoStdout: true,
-  createMock: mockDaytonaCreate,
-  killMock: mockDelete,
-  writeMock: mockUploadFile,
-  readMock: mockDownloadFileStream,
-  inspectMock: mockGetFileDetails,
-  listMock: mockListFiles,
-  removeMock: mockDeleteFile,
-  launchMock: mockExecuteSessionCommand,
-  processMock: mockGetSessionCommandLogs,
+  billsUsage: true,
+  scriptsSdk: true,
+  ...sdkHooks({
+    create: mockDaytonaCreate,
+    kill: mockDelete,
+    write: mockUploadFile,
+    read: mockDownloadFileStream,
+    inspect: mockGetFileDetails,
+    list: mockListFiles,
+    remove: mockDeleteFile,
+    launch: mockExecuteSessionCommand,
+    process: mockGetSessionCommandLogs,
+    timeoutError: () => daytonaFixture.timeoutError(),
+    lateSandbox: () => daytonaFixture.lateSandbox(),
+  }),
   timeoutError() {
     const error = new Error('Execution timed out: operation exceeded the configured timeout')
     error.name = 'DaytonaTimeoutError'
@@ -549,22 +821,396 @@ const daytonaFixture: ConformanceProviderFixture = {
   },
 }
 
+const AGENT_ENTRY = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../sandbox-agent/src/main.ts'
+)
+
+/** A started sandbox pod: its record, and the real agent the kubelet stand-in runs for it. */
+class StandInPod {
+  readonly createdAtMs = Date.now()
+  readonly running: Promise<V1Pod | null>
+  private agent: TestAgent | null = null
+  private removed = false
+
+  constructor(
+    public pod: V1Pod,
+    podIP: string
+  ) {
+    this.running = this.start(podIP)
+  }
+
+  /** The kubelet stand-in: runs the agent with the pod's env, then reports the pod Running. */
+  private async start(podIP: string): Promise<V1Pod | null> {
+    const environment = Object.fromEntries(
+      (this.pod.spec?.containers[0]?.env ?? []).map(({ name, value }) => [name, value ?? ''])
+    )
+    const agent = await startTestAgent(AGENT_ENTRY, { env: environment })
+    if (this.removed) {
+      await agent.stop()
+      return null
+    }
+    this.agent = agent
+    kubernetesStandIns.agentUrls.set(podIP, agent.baseUrl)
+    this.pod = {
+      ...this.pod,
+      status: {
+        phase: 'Running',
+        podIP,
+        startTime: new Date(),
+        containerStatuses: [
+          {
+            name: this.pod.spec?.containers[0]?.name ?? '',
+            image: this.pod.spec?.containers[0]?.image ?? '',
+            imageID: '',
+            ready: true,
+            restartCount: 0,
+            state: { running: {} },
+          },
+        ],
+      },
+    }
+    return this.pod
+  }
+
+  async stop(): Promise<void> {
+    this.removed = true
+    await this.running.catch(() => null)
+    await this.agent?.stop()
+  }
+}
+
+/** Rejects with the signal's reason once it aborts. */
+function whenAborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+}
+
 /**
- * Providers whose SDK this suite mocks. Kubernetes has no SDK to mock: its conformance is proven
- * against a fake API server and a stand-in agent (`kubernetes/provider.test.ts`), the real agent
- * (`agent/handle.integration.ts`), and a real cluster (`kubernetes.live.test.ts`).
+ * The cluster the Kubernetes provider talks to: pods are records here, and each create starts a
+ * real agent with the token digest and deadline from the pod's env, as the kubelet would run the
+ * pod. Create and delete are mocks, so a scenario can count or fault them like an SDK's calls.
  */
-type MockedSdkProviderId = Exclude<SandboxProviderId, 'kubernetes'>
+class StandInCluster implements SandboxCluster {
+  readonly namespace = 'sim-sandboxes'
+  readonly createPod = vi.fn((pod: V1Pod) => this.schedule(pod))
+  readonly deletePod = vi.fn((name: string) => this.remove(name))
+  /** Every pod created since the last {@link reset}, deleted ones included. */
+  readonly created: StandInPod[] = []
+  private readonly pods = new Map<string, StandInPod>()
+  private podCount = 0
+
+  async schedule(pod: V1Pod): Promise<V1Pod> {
+    const name = pod.metadata?.name ?? ''
+    this.podCount++
+    const podIP = `10.244.${Math.floor(this.podCount / 250)}.${(this.podCount % 250) + 1}`
+    const started = new StandInPod(
+      {
+        ...pod,
+        metadata: {
+          ...pod.metadata,
+          uid: `uid-${name}`,
+          resourceVersion: '1',
+          creationTimestamp: new Date(),
+        },
+        status: { phase: 'Pending' },
+      },
+      podIP
+    )
+    this.pods.set(name, started)
+    this.created.push(started)
+    return started.pod
+  }
+
+  async remove(name: string): Promise<void> {
+    const pod = this.pods.get(name)
+    if (!pod) return
+    this.pods.delete(name)
+    await pod.stop()
+  }
+
+  async readRuntimeClassHandler(): Promise<string | null> {
+    return 'runsc'
+  }
+
+  async readPod(name: string): Promise<V1Pod | null> {
+    return this.pods.get(name)?.pod ?? null
+  }
+
+  async listPods(labelSelector: string): Promise<V1Pod[]> {
+    const terms = labelSelector.split(',').map((term) => term.split('='))
+    return [...this.pods.values()]
+      .map(({ pod }) => pod)
+      .filter((pod) => terms.every(([key, value]) => pod.metadata?.labels?.[key] === value))
+  }
+
+  async listPodEvents(): Promise<[]> {
+    return []
+  }
+
+  async watchPod(
+    name: string,
+    _resourceVersion: string | undefined,
+    onUpdate: (pod: V1Pod) => boolean,
+    signal: AbortSignal
+  ): Promise<'matched' | 'deleted' | 'ended'> {
+    signal.throwIfAborted()
+    const pod = this.pods.get(name)
+    if (!pod) return 'deleted'
+    const running = await Promise.race([pod.running, whenAborted(signal)])
+    if (!running || !this.pods.has(name)) return 'deleted'
+    return onUpdate(running) ? 'matched' : 'ended'
+  }
+
+  async setExpiresAt(name: string, expiresAtMs: number): Promise<void> {
+    const pod = this.pods.get(name)
+    if (!pod) return
+    pod.pod = {
+      ...pod.pod,
+      metadata: {
+        ...pod.pod.metadata,
+        annotations: { ...pod.pod.metadata?.annotations, 'sim.ai/expires-at': String(expiresAtMs) },
+      },
+    }
+  }
+
+  /** Deletes every pod a scenario left behind and forgets the history. */
+  async reset(): Promise<void> {
+    await Promise.all([...this.pods.keys()].map((name) => this.remove(name)))
+    this.created.length = 0
+  }
+}
+
+const kubernetesCluster = new StandInCluster()
+kubernetesStandIns.cluster = kubernetesCluster
+
+type AgentRequestOptions = NonNullable<Parameters<SandboxAgentClient['request']>[1]>
+
+type AgentRequestInterceptor = (
+  route: string,
+  options: AgentRequestOptions,
+  proceed: () => Promise<Response>
+) => Promise<Response>
+
+/** The agent requests a scenario observes or faults, by what they do. */
+type AgentCall = 'write' | 'read' | 'inspect' | 'list' | 'remove' | 'process'
+
+function agentCallOf(route: string, method: string): AgentCall | null {
+  if (route === SANDBOX_AGENT_ROUTES.files) {
+    return method === 'PUT' ? 'write' : method === 'DELETE' ? 'remove' : 'read'
+  }
+  if (route === SANDBOX_AGENT_ROUTES.fileStat) return 'inspect'
+  if (route === SANDBOX_AGENT_ROUTES.fileList) return 'list'
+  if (route === SANDBOX_AGENT_ROUTES.processes && method === 'POST') return 'process'
+  return null
+}
+
+interface AgentRequestRecord {
+  call: AgentCall
+  path?: string
+  body?: unknown
+  process?: StartProcessRequest
+}
+
+/** Every agent request a scenario made, in Vitest's global call order with every other mock. */
+const agentRequests = vi.fn<(request: AgentRequestRecord) => void>()
+
+interface AgentFault {
+  call: AgentCall
+  respond(proceed: () => Promise<Response>): Promise<Response>
+  /** Applies to every matching request rather than the next one. */
+  persistent?: boolean
+}
+
+const agentFaults: AgentFault[] = []
+
+kubernetesStandIns.interceptAgentRequest = (route, options, proceed) => {
+  const call = agentCallOf(route, options.method ?? 'GET')
+  if (!call) return proceed()
+  agentRequests({
+    call,
+    ...(options.query?.path !== undefined ? { path: options.query.path } : {}),
+    ...(options.body !== undefined ? { body: options.body } : {}),
+    ...(call === 'process' ? { process: options.json as StartProcessRequest } : {}),
+  })
+  const index = agentFaults.findIndex((fault) => fault.call === call)
+  if (index === -1) return proceed()
+  const fault = agentFaults[index]
+  if (!fault.persistent) agentFaults.splice(index, 1)
+  return fault.respond(proceed)
+}
+
+function recordedAgentRequests(call: AgentCall): Array<AgentRequestRecord & { order: number }> {
+  return agentRequests.mock.calls.flatMap(([request], index) =>
+    request.call === call
+      ? [{ ...request, order: agentRequests.mock.invocationCallOrder[index] }]
+      : []
+  )
+}
+
+function launchedProcesses(): Array<StartProcessRequest & { order: number }> {
+  return recordedAgentRequests('process').flatMap(({ process, order }) =>
+    process ? [{ ...process, order }] : []
+  )
+}
+
+function rejectAgentRequest(error: Error): () => Promise<Response> {
+  return async () => {
+    throw error
+  }
+}
+
+const neverSettles = () => new Promise<Response>(() => {})
+
+/**
+ * The real Kubernetes provider over the stand-in cluster, with a real agent per pod. Its `stub*`
+ * hooks do nothing: the scenario's program produces the outcome they describe.
+ */
+const kubernetesFixture: ConformanceProviderFixture = {
+  images: {
+    function: 'registry.test/sim-function:conformance',
+    mothership: 'registry.test/mothership-shell:conformance',
+    doc: 'registry.test/mothership-docs:conformance',
+  },
+  mergesStderrIntoStdout: false,
+  billsUsage: false,
+  scriptsSdk: false,
+  stubCodeRun() {},
+  stubShellCommand() {},
+  stubStreamedStdoutOnce() {},
+  stubPiStdoutOnce() {},
+  stubPiStderrOnce() {},
+  stubTimeoutOnce() {},
+  stubTimedOutProcessAfterOnce() {},
+  stubMountFetchFailure() {},
+  stubOutputFileSizes() {},
+  stubNonRegularOutputFile() {},
+  stubOutputFileRead(_content, onRead) {
+    if (!onRead) return
+    agentFaults.push({
+      call: 'read',
+      respond(proceed) {
+        onRead()
+        return proceed()
+      },
+    })
+  },
+  stubOutputDirListing() {},
+  failNextProcess(error, before) {
+    agentFaults.push({
+      call: 'process',
+      async respond() {
+        before?.()
+        throw error
+      },
+    })
+  },
+  failProcesses(error) {
+    agentFaults.push({ call: 'process', respond: rejectAgentRequest(error), persistent: true })
+  },
+  failNextWrite(error, options) {
+    for (let index = 0; index < (options?.after ?? 0); index++) {
+      agentFaults.push({ call: 'write', respond: (proceed) => proceed() })
+    }
+    agentFaults.push({ call: 'write', respond: rejectAgentRequest(error) })
+  },
+  replaceNextWrite(effect) {
+    agentFaults.push({
+      call: 'write',
+      async respond() {
+        effect()
+        return new Response(null)
+      },
+    })
+  },
+  stallNextWrite() {
+    agentFaults.push({ call: 'write', respond: neverSettles })
+  },
+  failNextInspect(error) {
+    agentFaults.push({ call: 'inspect', respond: rejectAgentRequest(error) })
+  },
+  stallNextInspect() {
+    agentFaults.push({ call: 'inspect', respond: neverSettles })
+  },
+  failNextRead(error) {
+    agentFaults.push({ call: 'read', respond: rejectAgentRequest(error) })
+  },
+  stallNextCreate() {
+    let release: () => void = () => {}
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    kubernetesCluster.createPod.mockImplementationOnce(async (pod) => {
+      await released
+      return kubernetesCluster.schedule(pod)
+    })
+    return release
+  },
+  failNextTeardown(error) {
+    kubernetesCluster.deletePod.mockRejectedValueOnce(error)
+  },
+  createdAt: () => kubernetesCluster.createPod.mock.invocationCallOrder[0],
+  teardowns: () => kubernetesCluster.deletePod.mock.calls.length,
+  launches: () => recordedAgentRequests('process').length,
+  reads: () => recordedAgentRequests('read').length,
+  listings: () => recordedAgentRequests('list').length,
+  removedPaths: () => recordedAgentRequests('remove').map(({ path: removed }) => removed ?? ''),
+  writes() {
+    return recordedAgentRequests('write').map(({ path: written, body, order }) => ({
+      path: written ?? '',
+      content: body,
+      order,
+    }))
+  },
+  launchedCommands() {
+    return launchedProcesses().map((process) => process.shell ?? process.argv?.join(' ') ?? '')
+  },
+  expectCommandEnvironment(expected, secret) {
+    const [first] = launchedProcesses()
+    expect(first?.envs).toMatchObject(expected)
+    if (secret !== undefined) expect(JSON.stringify(first?.envs)).not.toContain(secret)
+    return { deliveredAt: first?.order ?? 0, launchedAt: first?.order ?? 0 }
+  },
+  expectCommandEnvironmentLacks(name) {
+    expect(launchedProcesses()[0]?.envs?.[name]).toBe(undefined)
+  },
+  expectCreatedWithImage(image, nth) {
+    const images = kubernetesCluster.createPod.mock.calls.map(
+      ([pod]) => pod.spec?.containers[0]?.image
+    )
+    if (nth === undefined) expect(images).toContain(image)
+    else expect(images[nth - 1]).toBe(image)
+  },
+  expectLifetimeBudget(budgetMs) {
+    const [pod] = kubernetesCluster.created
+    const lifetimeMs =
+      Number(pod?.pod.metadata?.annotations?.['sim.ai/expires-at']) - (pod?.createdAtMs ?? 0)
+    expect(lifetimeMs).toBeGreaterThan(budgetMs - 1000)
+    expect(lifetimeMs).toBeLessThanOrEqual(budgetMs)
+  },
+  expectCommandBudget(budgetMs, exclusiveFloorMs) {
+    const commandTimeoutMs = launchedProcesses().at(-1)?.timeoutMs
+    expect(commandTimeoutMs).toBeGreaterThan(exclusiveFloorMs)
+    expect(commandTimeoutMs).toBeLessThanOrEqual(budgetMs)
+  },
+  expectJavaScriptPreloadLaunch() {
+    expect(launchedProcesses().at(-1)?.envs?.SIM_PRELOAD_PATH).toMatch(
+      /^\.\/\.sim-function-[A-Za-z0-9_-]+\.cjs$/
+    )
+  },
+}
 
 const CONFORMANCE_PROVIDERS = {
   e2b: e2bFixture,
   daytona: daytonaFixture,
-} satisfies Record<MockedSdkProviderId, ConformanceProviderFixture>
+  kubernetes: kubernetesFixture,
+} satisfies Record<SandboxProviderId, ConformanceProviderFixture>
 
-const PROVIDERS = Object.keys(CONFORMANCE_PROVIDERS) as MockedSdkProviderId[]
+const PROVIDERS = Object.keys(CONFORMANCE_PROVIDERS) as SandboxProviderId[]
 
 /** Points the shared layer at one provider via the SANDBOX_PROVIDER env var. */
-function useProvider(provider: MockedSdkProviderId) {
+function useProvider(provider: SandboxProviderId) {
   mockEnv.SANDBOX_PROVIDER = provider
 }
 
@@ -594,9 +1240,9 @@ function expectPrivateInputsUseSandboxTeardown(fixture: ConformanceProviderFixtu
     write.path.startsWith('/tmp/.sim-private-input-')
   )
   expect(writes.length).toBeGreaterThan(0)
-  const removed = fixture.removeMock.mock.calls.filter(([path]) =>
-    String(path).startsWith('/tmp/.sim-private-input-')
-  )
+  const removed = fixture
+    .removedPaths()
+    .filter((removedPath) => removedPath.startsWith('/tmp/.sim-private-input-'))
   expect(removed).toEqual([])
 }
 
@@ -615,9 +1261,7 @@ describe('provider-effective sandbox lifetimes', () => {
 
     expect(onProviderRequestStarted).toHaveBeenCalledOnce()
     expect(onProviderRequestStarted).toHaveBeenCalledWith(expect.any(Number))
-    expect(onProviderRequestStarted.mock.invocationCallOrder[0]).toBeLessThan(
-      fixture.createMock.mock.invocationCallOrder[0]
-    )
+    expect(onProviderRequestStarted.mock.invocationCallOrder[0]).toBeLessThan(fixture.createdAt())
   })
 })
 
@@ -636,6 +1280,10 @@ setEnv({
   DAYTONA_SHELL_SNAPSHOT_ID: 'mothership-shell:v1',
   DAYTONA_DOC_SNAPSHOT_ID: 'mothership-docs:v1',
   DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
+  SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+  SANDBOX_K8S_FUNCTION_IMAGE: kubernetesFixture.images.function,
+  SANDBOX_K8S_MOTHERSHIP_IMAGE: kubernetesFixture.images.mothership,
+  SANDBOX_K8S_DOC_IMAGE: kubernetesFixture.images.doc,
 })
 const mockEnv = envMock.env
 
@@ -702,6 +1350,17 @@ beforeEach(() => {
   mockExecuteSessionCommand.mockResolvedValue({ cmdId: 'cmd_1' })
   mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
   mockSendSessionCommandInput.mockResolvedValue(undefined)
+
+  agentFaults.length = 0
+  for (const directory of [OUT_DIR, MOUNT_DIR, OUTPUTS_DIR]) {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+afterEach(() => kubernetesCluster.reset())
+
+afterAll(() => {
+  rmSync(SANDBOX_DIR, { recursive: true, force: true })
 })
 
 /** Headroom for the note `tailStreamedSandboxOutput` prepends when it truncates. */
@@ -711,11 +1370,24 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   const fixture = CONFORMANCE_PROVIDERS[provider]
   beforeEach(() => useProvider(provider))
 
+  /**
+   * A scenario that needs a provider to report something no program makes a real agent report;
+   * `reason` says what. Skipped, under a name carrying the reason, for the agent fixture.
+   */
+  function itScripted(reason: string, name: string, scenario: () => Promise<void>) {
+    if (fixture.scriptsSdk) it(name, scenario)
+    else it.skip(`${name} (needs a scripted SDK: ${reason})`, scenario)
+  }
+
+  const BUDGET_SPENT_STARTING =
+    "a 25 ms budget, which runs out while a real pod's agent is starting"
+
   it('parses the __SIM_RESULT__ marker and strips it from stdout', async () => {
-    fixture.stubCodeRun(`hello\n${SIM_RESULT_PREFIX}{"ok":true}`)
+    const stdout = `hello\n${SIM_RESULT_PREFIX}{"ok":true}`
+    fixture.stubCodeRun(stdout)
 
     const res = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
     })
@@ -727,13 +1399,14 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('adds provider cost to a metered successful code result', async () => {
-    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}{"ok":true}`)
+    const stdout = `${SIM_RESULT_PREFIX}{"ok":true}`
+    fixture.stubCodeRun(stdout)
     let now = 1_800_000_000_000
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => ++now)
 
     try {
       const res = await executeInSandbox({
-        code: 'x',
+        code: pythonProgram({ stdout }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
         meterUsage: true,
@@ -745,7 +1418,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         total: expect.any(Number),
         raw: expect.any(Number),
       })
-      expect(res.cost?.total).toBeGreaterThan(0)
+      if (fixture.billsUsage) expect(res.cost?.total).toBeGreaterThan(0)
+      else expect(res.cost?.total).toBe(0)
     } finally {
       nowSpy.mockRestore()
     }
@@ -758,7 +1432,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
     try {
       const res = await executeShellInSandbox({
-        code: 'echo ok',
+        code: 'printf ok',
         envs: {},
         timeoutMs: 1000,
         meterUsage: true,
@@ -770,19 +1444,19 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         total: expect.any(Number),
         raw: expect.any(Number),
       })
-      expect(res.cost?.total).toBeGreaterThan(0)
+      if (fixture.billsUsage) expect(res.cost?.total).toBeGreaterThan(0)
+      else expect(res.cost?.total).toBe(0)
     } finally {
       nowSpy.mockRestore()
     }
   })
 
   it('takes the LAST marker so user output cannot shadow the real result', async () => {
-    fixture.stubCodeRun(
-      `${SIM_RESULT_PREFIX}{"decoy":true}\nnoise\n${SIM_RESULT_PREFIX}{"real":true}`
-    )
+    const stdout = `${SIM_RESULT_PREFIX}{"decoy":true}\nnoise\n${SIM_RESULT_PREFIX}{"real":true}`
+    fixture.stubCodeRun(stdout)
 
     const res = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
     })
@@ -791,10 +1465,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('refuses to return a corrupted marker payload', async () => {
-    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}{"truncated":`)
+    const stdout = `${SIM_RESULT_PREFIX}{"truncated":`
+    fixture.stubCodeRun(stdout)
 
     const res = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
       meterUsage: true,
@@ -807,10 +1482,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('survives a large single-line payload without chunk corruption', async () => {
     const blob = 'x'.repeat(200_000)
-    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}${JSON.stringify({ blob })}`)
+    const stdout = `${SIM_RESULT_PREFIX}${JSON.stringify({ blob })}`
+    fixture.stubCodeRun(stdout)
 
     const res = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
     })
@@ -819,11 +1495,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('terminates code execution when streamed process output exceeds the byte budget', async () => {
-    const oversized = 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1)
-    fixture.stubStreamedStdoutOnce(oversized)
+    const oversized = { repeat: 'x', times: MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1 }
+    fixture.stubStreamedStdoutOnce('x'.repeat(oversized.times))
 
     const error = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout: oversized }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
       meterUsage: true,
@@ -835,16 +1511,20 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       limitBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
     })
     expect(readTrustedSandboxOutputCost(error)).toBeUndefined()
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it('keeps only a diagnostic tail from a caller-consumed stream', async () => {
-    const streamedOutput = 'x'.repeat(MAX_SANDBOX_STREAMED_OUTPUT_TAIL_BYTES + 1024)
-    fixture.stubPiStdoutOnce(`${streamedOutput}TAIL_MARKER`)
+    const streamed = {
+      repeat: 'x',
+      times: MAX_SANDBOX_STREAMED_OUTPUT_TAIL_BYTES + 1024,
+      suffix: 'TAIL_MARKER',
+    }
+    fixture.stubPiStdoutOnce(`${'x'.repeat(streamed.times)}${streamed.suffix}`)
 
     let streamedBytes = 0
     const result = await withPiSandbox({}, (runner) =>
-      runner.run('pi run', {
+      runner.run(shellProgram({ stdout: streamed }), {
         timeoutMs: 1000,
         onStdout: (chunk) => {
           streamedBytes += chunk.length
@@ -872,7 +1552,10 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.stubPiStdoutOnce(midBand)
 
     const result = await withPiSandbox({}, (runner) =>
-      runner.run('pi run', { timeoutMs: 1000, onStdout: () => {} })
+      runner.run(shellProgram({ stdout: { repeat: 'y', times: midBand.length } }), {
+        timeoutMs: 1000,
+        onStdout: () => {},
+      })
     )
 
     expect(Buffer.byteLength(result.stdout)).toBeLessThanOrEqual(
@@ -882,12 +1565,14 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('still bounds a stream the caller does not consume', async () => {
-    const oversized = 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1)
-    fixture.stubPiStderrOnce(oversized)
+    const oversized = { repeat: 'x', times: MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1 }
+    fixture.stubPiStderrOnce('x'.repeat(oversized.times))
 
     /** A stdout callback must not exempt unconsumed stderr from the process-output budget. */
     await expect(
-      withPiSandbox({}, (runner) => runner.run('pi run', { timeoutMs: 1000, onStdout: () => {} }))
+      withPiSandbox({}, (runner) =>
+        runner.run(shellProgram({ stderr: oversized }), { timeoutMs: 1000, onStdout: () => {} })
+      )
     ).rejects.toMatchObject({ code: 'sandbox_output_limit_exceeded', outputKind: 'process' })
   })
 
@@ -913,19 +1598,23 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('normalizes Python code budget expiry to a typed timeout abort', async () => {
-    fixture.processMock.mockRejectedValueOnce(fixture.timeoutError())
+    fixture.stubTimeoutOnce()
 
     await expect(
-      executeInSandbox({ code: 'sleep()', language: CodeLanguage.Python, timeoutMs: 1000 })
+      executeInSandbox({
+        code: pythonProgram({ sleepSeconds: 30 }),
+        language: CodeLanguage.Python,
+        timeoutMs: 1000,
+      })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
   })
 
   it('normalizes JavaScript code budget expiry to a typed timeout abort', async () => {
-    fixture.processMock.mockRejectedValueOnce(fixture.timeoutError())
+    fixture.stubTimeoutOnce()
 
     await expect(
       executeInSandbox({
-        code: 'await new Promise(() => {})',
+        code: 'await new Promise(() => setInterval(() => {}, 1000))',
         language: CodeLanguage.JavaScript,
         timeoutMs: 1000,
       })
@@ -934,11 +1623,9 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('preserves request cancellation when sandbox teardown rejects code execution', async () => {
     const controller = new AbortController()
-    const rejectAfterCancellation = async () => {
+    fixture.failNextProcess(new Error('sandbox deleted'), () => {
       controller.abort(new DOMException('user', 'AbortError'))
-      throw new Error('sandbox deleted')
-    }
-    fixture.processMock.mockImplementationOnce(rejectAfterCancellation)
+    })
 
     await expect(
       executeInSandbox({
@@ -951,57 +1638,64 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('fetches url-mounted files inside the sandbox and never inlines the url', async () => {
+    const server = await serveMountedFile(200, 'a,b\n1')
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
-    await executeInSandbox({
-      code: 'x',
-      language: CodeLanguage.Python,
-      timeoutMs: 1000,
-      sandboxFiles: [
-        { type: 'url', path: '/mnt/data/in.csv', url: 'https://example/presigned?x=1' },
-      ],
-    })
+    try {
+      await executeInSandbox({
+        code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
+        language: CodeLanguage.Python,
+        timeoutMs: 1000,
+        sandboxFiles: [{ type: 'url', path: `${MOUNT_DIR}/data/in.csv`, url: server.url }],
+      })
+    } finally {
+      await server.close()
+    }
 
     const [command] = fixture.launchedCommands()
     expect(command).toContain('curl')
     // The presigned URL must travel as an env var, never interpolated into the shell.
     expect(command).not.toContain('presigned')
-    fixture.expectCommandEnvironment({
-      URL: 'https://example/presigned?x=1',
-      DST: '/mnt/data/in.csv',
-    })
+    fixture.expectCommandEnvironment({ URL: server.url, DST: `${MOUNT_DIR}/data/in.csv` })
   })
 
   it('throws rather than running user code against a missing mount', async () => {
+    const server = await serveMountedFile(404, 'not found')
     fixture.stubMountFetchFailure()
 
-    await expect(
-      executeInSandbox({
-        code: 'x',
-        language: CodeLanguage.Python,
-        timeoutMs: 1000,
-        sandboxFiles: [{ type: 'url', path: '/mnt/data/in.csv', url: 'https://example/f' }],
-      })
-    ).rejects.toThrow(/Failed to fetch mounted file/)
+    try {
+      await expect(
+        executeInSandbox({
+          code: pythonProgram({}),
+          language: CodeLanguage.Python,
+          timeoutMs: 1000,
+          sandboxFiles: [{ type: 'url', path: `${MOUNT_DIR}/data/in.csv`, url: server.url }],
+        })
+      ).rejects.toThrow(/Failed to fetch mounted file/)
+    } finally {
+      await server.close()
+    }
   })
 
   it('bills a completed run whose harvest produced more files than it can export', async () => {
     // The sandbox executed and was paid for; the refusal is about what the code
     // wrote, so it belongs with the post-completion export failures rather than
     // the provider failures the policy absorbs.
-    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
-    fixture.stubOutputDirListing(
-      Array.from({ length: MAX_SANDBOX_OUTPUT_FILES + 1 }, (_, index) => ({
-        path: `/tmp/sim/outputs/file-${index}.txt`,
-        size: 1,
-      }))
+    const harvested = Array.from(
+      { length: MAX_SANDBOX_OUTPUT_FILES + 1 },
+      (_, index) => `${OUTPUTS_DIR}/file-${index}.txt`
     )
+    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    fixture.stubOutputDirListing(harvested.map((file) => ({ path: file, size: 1 })))
 
     const error = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({
+        files: Object.fromEntries(harvested.map((file) => [file, 'x'])),
+        stdout: `${SIM_RESULT_PREFIX}null`,
+      }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxDir: '/tmp/sim/outputs',
+      outputSandboxDir: OUTPUTS_DIR,
       meterUsage: true,
     }).catch((error: unknown) => error)
 
@@ -1015,14 +1709,15 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('creates the output directory before user code runs', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    fixture.stubCodeRun(stdout)
     fixture.stubOutputDirListing([])
 
     await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxDir: '/tmp/sim/outputs',
+      outputSandboxDir: OUTPUTS_DIR,
     })
 
     // Regression guard. `outputSandboxDir` is this layer's contract, so this
@@ -1032,7 +1727,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     // ENOENT. The sentinel must be written before the code file that runs.
     const writtenPaths = fixture.writes().map((write) => write.path)
     const sentinelIndex = writtenPaths.findIndex((path: string) =>
-      path?.includes('/tmp/sim/outputs/.sim-keep')
+      path?.includes(`${OUTPUTS_DIR}/.sim-keep`)
     )
     const codeIndex = writtenPaths.findIndex((path: string) => path?.includes('.sim-function-'))
     expect(sentinelIndex).toBeGreaterThanOrEqual(0)
@@ -1041,40 +1736,42 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('keeps the directory sentinel out of the harvest', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    fixture.stubCodeRun(stdout)
     fixture.stubOutputDirListing([
-      { path: `/tmp/sim/outputs/${SANDBOX_OUTPUT_DIR_SENTINEL}`, size: 0 },
-      { path: '/tmp/sim/outputs/real.txt', size: 4 },
+      { path: `${OUTPUTS_DIR}/${SANDBOX_OUTPUT_DIR_SENTINEL}`, size: 0 },
+      { path: `${OUTPUTS_DIR}/real.txt`, size: 4 },
     ])
     fixture.stubOutputFileSizes(4)
     fixture.stubOutputFileRead('real')
 
     const result = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ files: { [`${OUTPUTS_DIR}/real.txt`]: 'real' }, stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxDir: '/tmp/sim/outputs',
+      outputSandboxDir: OUTPUTS_DIR,
     })
 
     expect(result.collectedFiles?.map((file) => file.relativePath)).toEqual(['real.txt'])
   })
 
   it('harvests files written to the output directory', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
-    fixture.stubOutputDirListing([{ path: '/tmp/sim/outputs/report.csv', size: 5 }])
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    fixture.stubCodeRun(stdout)
+    fixture.stubOutputDirListing([{ path: `${OUTPUTS_DIR}/report.csv`, size: 5 }])
     fixture.stubOutputFileSizes(5)
     fixture.stubOutputFileRead('a,b\n1')
 
     const result = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ files: { [`${OUTPUTS_DIR}/report.csv`]: 'a,b\n1' }, stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxDir: '/tmp/sim/outputs',
+      outputSandboxDir: OUTPUTS_DIR,
     })
 
     expect(result.collectedFiles).toEqual([
       {
-        path: '/tmp/sim/outputs/report.csv',
+        path: `${OUTPUTS_DIR}/report.csv`,
         relativePath: 'report.csv',
         // Always base64, so an arbitrary harvested filename can never be
         // decoded as utf8 and silently corrupted.
@@ -1085,54 +1782,62 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('excludes directories from the harvest', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
-    fixture.stubOutputDirListing([{ path: '/tmp/sim/outputs/nested', size: 0, kind: 'dir' }])
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    fixture.stubCodeRun(stdout)
+    fixture.stubOutputDirListing([{ path: `${OUTPUTS_DIR}/nested`, size: 0, kind: 'dir' }])
 
     const result = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ directories: [`${OUTPUTS_DIR}/nested`], stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxDir: '/tmp/sim/outputs',
+      outputSandboxDir: OUTPUTS_DIR,
     })
 
     expect(result.collectedFiles).toBeUndefined()
   })
 
   it('refuses a harvest whose nesting outran the listing depth', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    fixture.stubCodeRun(stdout)
     // A directory reported at the traversal limit still holds unlisted files.
     // Returning the shallow ones would drop the rest without a word.
     const deep = Array.from({ length: 12 }, (_, index) => `l${index + 1}`).join('/')
     fixture.stubOutputDirListing([
-      { path: '/tmp/sim/outputs/shallow.txt', size: 4 },
-      { path: `/tmp/sim/outputs/${deep}`, size: 0, kind: 'dir' },
+      { path: `${OUTPUTS_DIR}/shallow.txt`, size: 4 },
+      { path: `${OUTPUTS_DIR}/${deep}`, size: 0, kind: 'dir' },
     ])
 
     await expect(
       executeInSandbox({
-        code: 'x',
+        code: pythonProgram({
+          files: {
+            [`${OUTPUTS_DIR}/shallow.txt`]: 'flat',
+            [`${OUTPUTS_DIR}/${deep}/unlisted.txt`]: 'deep',
+          },
+          stdout,
+        }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
-        outputSandboxDir: '/tmp/sim/outputs',
+        outputSandboxDir: OUTPUTS_DIR,
       })
     ).rejects.toThrow(/nested deeper than 12 levels/)
   })
 
   it('refuses a harvest over the output file count rather than truncating it', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
-    fixture.stubOutputDirListing(
-      Array.from({ length: 21 }, (_, index) => ({
-        path: `/tmp/sim/outputs/file-${index}.txt`,
-        size: 1,
-      }))
-    )
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    const harvested = Array.from({ length: 21 }, (_, index) => `${OUTPUTS_DIR}/file-${index}.txt`)
+    fixture.stubCodeRun(stdout)
+    fixture.stubOutputDirListing(harvested.map((file) => ({ path: file, size: 1 })))
 
     await expect(
       executeInSandbox({
-        code: 'x',
+        code: pythonProgram({
+          files: Object.fromEntries(harvested.map((file) => [file, 'x'])),
+          stdout,
+        }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
-        outputSandboxDir: '/tmp/sim/outputs',
+        outputSandboxDir: OUTPUTS_DIR,
       })
     ).rejects.toThrow(/over the 20-file export limit/)
   })
@@ -1140,22 +1845,26 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   it('spends one file ceiling across declared and harvested outputs', async () => {
     // The limit is what an execution exports, not what one directory holds, so a
     // request that both declares and harvests cannot take 20 of each.
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
-    fixture.stubOutputFileSizes(1, 1)
-    fixture.stubOutputDirListing(
-      Array.from({ length: MAX_SANDBOX_OUTPUT_FILES - 1 }, (_, index) => ({
-        path: `/tmp/sim/outputs/file-${index}.txt`,
-        size: 1,
-      }))
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    const declared = [`${OUT_DIR}/first.txt`, `${OUT_DIR}/second.txt`]
+    const harvested = Array.from(
+      { length: MAX_SANDBOX_OUTPUT_FILES - 1 },
+      (_, index) => `${OUTPUTS_DIR}/file-${index}.txt`
     )
+    fixture.stubCodeRun(stdout)
+    fixture.stubOutputFileSizes(1, 1)
+    fixture.stubOutputDirListing(harvested.map((file) => ({ path: file, size: 1 })))
 
     await expect(
       executeInSandbox({
-        code: 'x',
+        code: pythonProgram({
+          files: Object.fromEntries([...declared, ...harvested].map((file) => [file, 'x'])),
+          stdout,
+        }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
-        outputSandboxPaths: ['/out/first.txt', '/out/second.txt'],
-        outputSandboxDir: '/tmp/sim/outputs',
+        outputSandboxPaths: declared,
+        outputSandboxDir: OUTPUTS_DIR,
       })
     ).rejects.toThrow(/produced 21 files .* over the 20-file export limit/)
   })
@@ -1163,44 +1872,48 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   it('does not charge a declared path inside the harvest directory to the ceiling twice', async () => {
     // The directory holds exactly the limit and the request names one of those
     // files. Charging it on both sides would refuse a run exporting 20 files.
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    const harvested = Array.from(
+      { length: MAX_SANDBOX_OUTPUT_FILES },
+      (_, index) => `${OUTPUTS_DIR}/file-${index}.txt`
+    )
+    fixture.stubCodeRun(stdout)
     // One inspection for the declared path, then one per file actually read.
     fixture.stubOutputFileSizes(...Array.from({ length: MAX_SANDBOX_OUTPUT_FILES + 1 }, () => 1))
-    fixture.stubOutputDirListing(
-      Array.from({ length: MAX_SANDBOX_OUTPUT_FILES }, (_, index) => ({
-        path: `/tmp/sim/outputs/file-${index}.txt`,
-        size: 1,
-      }))
-    )
+    fixture.stubOutputDirListing(harvested.map((file) => ({ path: file, size: 1 })))
     for (let index = 0; index < MAX_SANDBOX_OUTPUT_FILES; index += 1) {
       fixture.stubOutputFileRead('x')
     }
 
     const result = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({
+        files: Object.fromEntries(harvested.map((file) => [file, 'x'])),
+        stdout,
+      }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxPath: '/tmp/sim/outputs/file-0.txt',
-      outputSandboxDir: '/tmp/sim/outputs',
+      outputSandboxPath: `${OUTPUTS_DIR}/file-0.txt`,
+      outputSandboxDir: OUTPUTS_DIR,
     })
 
     // Exported once as a declared path, rather than a second time as a harvest.
-    expect(Object.keys(result.exportedFiles ?? {})).toEqual(['/tmp/sim/outputs/file-0.txt'])
+    expect(Object.keys(result.exportedFiles ?? {})).toEqual([`${OUTPUTS_DIR}/file-0.txt`])
     expect(result.collectedFiles).toHaveLength(MAX_SANDBOX_OUTPUT_FILES - 1)
     expect(result.collectedFiles?.map((file) => file.relativePath)).not.toContain('file-0.txt')
   })
 
   it('does not list the output directory when no harvest was requested', async () => {
-    fixture.stubCodeRun(`__SIM_RESULT__=${JSON.stringify('done')}`)
+    const stdout = `__SIM_RESULT__=${JSON.stringify('done')}`
+    fixture.stubCodeRun(stdout)
 
     const result = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
     })
 
     expect(result.collectedFiles).toBeUndefined()
-    expect(fixture.listMock).not.toHaveBeenCalled()
+    expect(fixture.listings()).toBe(0)
   })
 
   it('materializes private code inputs after dependencies and user files', async () => {
@@ -1221,10 +1934,10 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 60_000,
-      sandboxFiles: [{ path: '/mnt/user-input.txt', content: 'user-input' }],
+      sandboxFiles: [{ path: `${MOUNT_DIR}/user-input.txt`, content: 'user-input' }],
       privateInputs: [
         { environmentVariable: 'PRIVATE_TEXT_PATH', content: privateText },
         { environmentVariable: 'PRIVATE_BYTES_PATH', content: privateBytes },
@@ -1232,7 +1945,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     })
 
     const writes = capturedSandboxWrites(fixture)
-    const userWrite = writes.find((write) => write.path === '/mnt/user-input.txt')
+    const userWrite = writes.find((write) => write.path === `${MOUNT_DIR}/user-input.txt`)
     const privateWrites = writes.filter((write) =>
       /^\/tmp\/\.sim-private-input-[A-Za-z0-9_-]+-[01]$/.test(write.path)
     )
@@ -1260,7 +1973,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     expect(userWrite?.order).toBeLessThan(privateTextWrite?.order ?? 0)
     expect(privateBytesWrite?.order).toBeLessThan(executionOrder)
     expectPrivateInputsUseSandboxTeardown(fixture)
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it('passes private shell input paths after selected and caller environment values', async () => {
@@ -1285,12 +1998,12 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
         CALLER_ONLY: 'caller-value',
       },
       timeoutMs: 60_000,
-      sandboxFiles: [{ path: '/mnt/shell-user-input.txt', content: 'shell-user-input' }],
+      sandboxFiles: [{ path: `${MOUNT_DIR}/shell-user-input.txt`, content: 'shell-user-input' }],
       privateInputs: [{ environmentVariable: 'PRIVATE_HEREDOC_PATH', content: privateContent }],
     })
 
     const writes = capturedSandboxWrites(fixture)
-    const userWrite = writes.find((write) => write.path === '/mnt/shell-user-input.txt')
+    const userWrite = writes.find((write) => write.path === `${MOUNT_DIR}/shell-user-input.txt`)
     const privateWrite = writes.find((write) =>
       /^\/tmp\/\.sim-private-input-[A-Za-z0-9_-]+-0$/.test(write.path)
     )
@@ -1312,15 +2025,14 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     expect(privateWrite?.order).toBeLessThan(deliveredAt)
     expect(deliveredAt).toBeLessThanOrEqual(launchedAt)
     expectPrivateInputsUseSandboxTeardown(fixture)
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it('tears down without running code when private input materialization is aborted', async () => {
     const controller = new AbortController()
-    const abortWrite = async () => {
+    fixture.replaceNextWrite(() => {
       controller.abort(new DOMException('private input cancelled', 'AbortError'))
-    }
-    fixture.writeMock.mockImplementationOnce(abortWrite)
+    })
 
     await expect(
       executeInSandbox({
@@ -1334,13 +2046,13 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
     expectPrivateInputsUseSandboxTeardown(fixture)
 
-    expect(fixture.launchMock).not.toHaveBeenCalled()
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.launches()).toBe(0)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it('tears down without running code when a private input write fails', async () => {
     const writeError = new Error('private input write failed')
-    fixture.writeMock.mockRejectedValueOnce(writeError)
+    fixture.failNextWrite(writeError)
 
     await expect(
       executeInSandbox({
@@ -1353,16 +2065,14 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
     expectPrivateInputsUseSandboxTeardown(fixture)
 
-    expect(fixture.launchMock).not.toHaveBeenCalled()
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.launches()).toBe(0)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it.each(['code', 'shell'])(
     'uses one-shot sandbox teardown for failed private uploads before %s can start',
     async (kind) => {
-      fixture.writeMock
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('Upload acknowledgement lost'))
+      fixture.failNextWrite(new Error('Upload acknowledgement lost'), { after: 1 })
       const request = {
         code: 'must not execute',
         timeoutMs: 10_000,
@@ -1377,19 +2087,21 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
           : executeShellInSandbox({ ...request, envs: {} })
       ).rejects.toThrow('Upload acknowledgement lost')
       expectPrivateInputsUseSandboxTeardown(fixture)
-      expect(fixture.killMock).toHaveBeenCalledTimes(1)
-      expect(fixture.launchMock).not.toHaveBeenCalled()
+      expect(fixture.teardowns()).toBe(1)
+      expect(fixture.launches()).toBe(0)
     }
   )
 
   it.each(['code', 'shell'])(
     'preserves the one-shot %s environment when collecting exported files',
     async (kind) => {
-      const outputSandboxDir = '/tmp/sim/outputs/call-specific'
+      const outputSandboxDir = `${OUTPUTS_DIR}/call-specific`
       if (kind === 'code') fixture.stubCodeRun(`${SIM_RESULT_PREFIX}true`)
       else fixture.stubShellCommand('', '', 0)
       fixture.stubOutputDirListing([])
-      const request = { code: 'export', outputSandboxDir, timeoutMs: 10_000 }
+      const code =
+        kind === 'code' ? pythonProgram({ stdout: `${SIM_RESULT_PREFIX}true` }) : 'export'
+      const request = { code, outputSandboxDir, timeoutMs: 10_000 }
       if (kind === 'code') await executeInSandbox({ ...request, language: CodeLanguage.Python })
       else await executeShellInSandbox({ ...request, envs: { SIM_OUTPUT_DIR: 'caller-override' } })
       if (kind === 'shell') {
@@ -1404,7 +2116,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const stdout = `${SIM_RESULT_PREFIX}PLAIN_STATUS`
     fixture.stubShellCommand(stdout, '', 0)
 
-    const res = await executeShellInSandbox({ code: 'echo hi', envs: {}, timeoutMs: 1000 })
+    const res = await executeShellInSandbox({
+      code: shellProgram({ stdout }),
+      envs: {},
+      timeoutMs: 1000,
+    })
 
     expect(res.result).toBe('PLAIN_STATUS')
     expect(res.error).toBeUndefined()
@@ -1415,7 +2131,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.stubShellCommand(stdout, '', 0)
 
     const res = await executeShellInSandbox({
-      code: 'kubectl version --client',
+      code: shellProgram({ stdout }),
       envs: {},
       timeoutMs: 1000,
     })
@@ -1433,7 +2149,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.stubShellCommand(fixture.mergesStderrIntoStdout ? 'boom detail' : '', 'boom detail', 3)
 
     const res = await executeShellInSandbox({
-      code: 'false',
+      code: shellProgram({ stderr: 'boom detail', exitCode: 3 }),
       envs: {},
       timeoutMs: 1000,
       meterUsage: true,
@@ -1454,7 +2170,11 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     const warning = 'Warning: You are sending unauthenticated requests to the HF Hub.'
     fixture.stubShellCommand(fixture.mergesStderrIntoStdout ? warning : '', warning, 137)
 
-    const res = await executeShellInSandbox({ code: 'python train.py', envs: {}, timeoutMs: 1000 })
+    const res = await executeShellInSandbox({
+      code: shellProgram({ stderr: warning, exitCode: 137 }),
+      envs: {},
+      timeoutMs: 1000,
+    })
 
     expect(res.error).toBe(
       `Process exited with code 137 (the exit code of SIGKILL, usually out of memory): ${warning}`
@@ -1463,24 +2183,28 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('terminates shell execution when streamed process output exceeds the byte budget', async () => {
-    const oversized = 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1)
-    fixture.stubStreamedStdoutOnce(oversized)
+    const oversized = { repeat: 'x', times: MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1 }
+    fixture.stubStreamedStdoutOnce('x'.repeat(oversized.times))
 
     await expect(
-      executeShellInSandbox({ code: 'echo forever', timeoutMs: 1000 })
+      executeShellInSandbox({
+        code: shellProgram({ stdout: oversized }),
+        envs: {},
+        timeoutMs: 1000,
+      })
     ).rejects.toMatchObject({
       code: 'sandbox_output_limit_exceeded',
       outputKind: 'process',
       limitBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
     })
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it('normalizes shell command budget expiry to a typed timeout abort', async () => {
-    fixture.processMock.mockRejectedValueOnce(fixture.timeoutError())
+    fixture.stubTimeoutOnce()
 
     await expect(
-      executeShellInSandbox({ code: 'sleep infinity', timeoutMs: 1000 })
+      executeShellInSandbox({ code: 'sleep 30', envs: {}, timeoutMs: 1000 })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
   })
 
@@ -1488,7 +2212,8 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.stubShellCommand('user selected exit 124', '', 124)
 
     const result = await executeShellInSandbox({
-      code: 'exit 124',
+      code: shellProgram({ stdout: 'user selected exit 124', exitCode: 124 }),
+      envs: {},
       timeoutMs: 10_000,
     })
 
@@ -1500,7 +2225,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     fixture.stubShellCommand('', 'IntentionalError: user exit 124', 124)
 
     const result = await executeInSandbox({
-      code: 'raise SystemExit(124)',
+      code: pythonProgram({ stderr: 'IntentionalError: user exit 124', exitCode: 124 }),
       language: CodeLanguage.Python,
       timeoutMs: 10_000,
     })
@@ -1509,42 +2234,56 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
     expect(result.stdout).toContain('IntentionalError: user exit 124')
   })
 
-  it('classifies an abort observed after a shell command instead of returning a provider error', async () => {
-    const controller = new AbortController()
-    fixture.stubTimedOutProcessAfterOnce(() => {
-      controller.abort(new DOMException('user', 'AbortError'))
-    })
+  itScripted(
+    'a timed-out result that arrives after the caller aborted',
+    'classifies an abort observed after a shell command instead of returning a provider error',
+    async () => {
+      const controller = new AbortController()
+      fixture.stubTimedOutProcessAfterOnce(() => {
+        controller.abort(new DOMException('user', 'AbortError'))
+      })
 
-    await expect(
-      executeShellInSandbox({ code: 'sleep 10', timeoutMs: 10_000, signal: controller.signal })
-    ).rejects.toMatchObject({ name: 'AbortError', message: 'user' })
-  })
+      await expect(
+        executeShellInSandbox({
+          code: 'sleep 10',
+          envs: {},
+          timeoutMs: 10_000,
+          signal: controller.signal,
+        })
+      ).rejects.toMatchObject({ name: 'AbortError', message: 'user' })
+    }
+  )
 
   it('exports binary output files as base64', async () => {
+    const report = `${OUT_DIR}/report.xlsx`
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     fixture.stubOutputFileSizes(6, 6)
     fixture.stubOutputFileRead('BASE64')
 
     const res = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ files: { [report]: 'BASE64' }, stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxPath: '/out/report.xlsx',
+      outputSandboxPath: report,
     })
 
     expect(res.exportedFileContent).toBe('QkFTRTY0')
-    expect(res.exportedFiles).toEqual({ '/out/report.xlsx': 'QkFTRTY0' })
+    expect(res.exportedFiles).toEqual({ [report]: 'QkFTRTY0' })
   })
 
   it('rejects an oversized output before reading provider file bytes', async () => {
+    const report = `${OUT_DIR}/report.txt`
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     fixture.stubOutputFileSizes(MAX_SANDBOX_OUTPUT_BYTES + 1)
 
     const error = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({
+        files: { [report]: { repeat: 'x', times: MAX_SANDBOX_OUTPUT_BYTES + 1 } },
+        stdout: `${SIM_RESULT_PREFIX}null`,
+      }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxPath: '/out/report.txt',
+      outputSandboxPath: report,
       meterUsage: true,
     }).catch((error: unknown) => error)
 
@@ -1560,20 +2299,26 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       raw: expect.any(Number),
     })
 
-    expect(fixture.readMock).not.toHaveBeenCalled()
+    expect(fixture.reads()).toBe(0)
   })
 
   it('rejects cumulative output size before reading any provider file bytes', async () => {
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     const fileSize = MAX_SANDBOX_OUTPUT_BYTES / 2 + 1
+    const declared = [`${OUT_DIR}/first.txt`, `${OUT_DIR}/second.txt`]
     fixture.stubOutputFileSizes(fileSize, fileSize)
 
     await expect(
       executeInSandbox({
-        code: 'x',
+        code: pythonProgram({
+          files: Object.fromEntries(
+            declared.map((file) => [file, { repeat: 'x', times: fileSize }])
+          ),
+          stdout: `${SIM_RESULT_PREFIX}null`,
+        }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
-        outputSandboxPaths: ['/out/first.txt', '/out/second.txt'],
+        outputSandboxPaths: declared,
       })
     ).rejects.toMatchObject({
       code: 'sandbox_output_limit_exceeded',
@@ -1581,37 +2326,42 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       limitBytes: MAX_SANDBOX_OUTPUT_BYTES,
     })
 
-    expect(fixture.readMock).not.toHaveBeenCalled()
+    expect(fixture.reads()).toBe(0)
   })
 
-  it('enforces the file limit while reading when a file grows after inspection', async () => {
-    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
-    fixture.stubOutputFileSizes(1, 1)
-    fixture.stubOutputFileRead(Buffer.alloc(MAX_SANDBOX_OUTPUT_BYTES + 1, 97))
+  itScripted(
+    'a file that grows between its inspection and its read',
+    'enforces the file limit while reading when a file grows after inspection',
+    async () => {
+      fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+      fixture.stubOutputFileSizes(1, 1)
+      fixture.stubOutputFileRead(Buffer.alloc(MAX_SANDBOX_OUTPUT_BYTES + 1, 97))
 
-    await expect(
-      executeInSandbox({
-        code: 'x',
-        language: CodeLanguage.Python,
-        timeoutMs: 1000,
-        outputSandboxPath: '/out/growing.txt',
+      await expect(
+        executeInSandbox({
+          code: 'x',
+          language: CodeLanguage.Python,
+          timeoutMs: 1000,
+          outputSandboxPath: '/out/growing.txt',
+        })
+      ).rejects.toMatchObject({
+        code: 'sandbox_output_limit_exceeded',
+        attemptedBytes: MAX_SANDBOX_OUTPUT_BYTES + 1,
+        limitBytes: MAX_SANDBOX_OUTPUT_BYTES,
       })
-    ).rejects.toMatchObject({
-      code: 'sandbox_output_limit_exceeded',
-      attemptedBytes: MAX_SANDBOX_OUTPUT_BYTES + 1,
-      limitBytes: MAX_SANDBOX_OUTPUT_BYTES,
-    })
-  })
+    }
+  )
 
   it('rejects symlinks and other non-regular output paths', async () => {
+    const nonRegular = `${OUT_DIR}/link.txt`
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     fixture.stubNonRegularOutputFile()
 
     const error = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ fifos: [nonRegular], stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxPath: '/out/link.txt',
+      outputSandboxPath: nonRegular,
       meterUsage: true,
     }).catch((error: unknown) => error)
 
@@ -1622,12 +2372,13 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       total: expect.any(Number),
       raw: expect.any(Number),
     })
-    expect(fixture.readMock).not.toHaveBeenCalled()
+    expect(fixture.reads()).toBe(0)
   })
 
   it.each(['oversized', 'non-regular'] as const)(
     'retains metered shell cost for a completed execution with %s output',
     async (failure) => {
+      const output = `${OUT_DIR}/result.txt`
       fixture.stubShellCommand('', '', 0)
       if (failure === 'oversized') {
         fixture.stubOutputFileSizes(MAX_SANDBOX_OUTPUT_BYTES + 1)
@@ -1636,10 +2387,14 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
       }
 
       const error = await executeShellInSandbox({
-        code: 'echo done',
+        code: shellProgram(
+          failure === 'oversized'
+            ? { files: { [output]: { repeat: 'x', times: MAX_SANDBOX_OUTPUT_BYTES + 1 } } }
+            : { fifos: [output] }
+        ),
         envs: {},
         timeoutMs: 1000,
-        outputSandboxPath: '/out/result.txt',
+        outputSandboxPath: output,
         meterUsage: true,
       }).catch((error: unknown) => error)
 
@@ -1657,16 +2412,17 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   )
 
   it('does not attach cost to a generic provider failure during output collection', async () => {
+    const output = `${OUT_DIR}/result.txt`
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     fixture.stubOutputFileSizes(1, 1)
     const failure = new Error('provider file read failed')
-    fixture.readMock.mockRejectedValueOnce(failure)
+    fixture.failNextRead(failure)
 
     const error = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ files: { [output]: 'x' }, stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxPath: '/out/result.txt',
+      outputSandboxPath: output,
       meterUsage: true,
     }).catch((error: unknown) => error)
 
@@ -1675,15 +2431,16 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
   })
 
   it('does not attach cost to a generic provider failure during output inspection', async () => {
+    const output = `${OUT_DIR}/result.txt`
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     const failure = new Error('provider file metadata failed')
-    fixture.inspectMock.mockRejectedValueOnce(failure)
+    fixture.failNextInspect(failure)
 
     const error = await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ files: { [output]: 'x' }, stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
-      outputSandboxPath: '/out/result.txt',
+      outputSandboxPath: output,
       meterUsage: true,
     }).catch((error: unknown) => error)
 
@@ -1693,6 +2450,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('does not return code results when cancellation arrives during output collection', async () => {
     const controller = new AbortController()
+    const report = `${OUT_DIR}/report.txt`
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     fixture.stubOutputFileSizes(6, 6)
     fixture.stubOutputFileRead('report', () => {
@@ -1701,10 +2459,10 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
     await expect(
       executeInSandbox({
-        code: 'x',
+        code: pythonProgram({ files: { [report]: 'report' }, stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
-        outputSandboxPath: '/out/report.txt',
+        outputSandboxPath: report,
         signal: controller.signal,
       })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'user' })
@@ -1712,6 +2470,7 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
   it('does not return shell results when cancellation arrives during output collection', async () => {
     const controller = new AbortController()
+    const report = `${OUT_DIR}/report.txt`
     fixture.stubShellCommand('', '', 0)
     fixture.stubOutputFileSizes(6, 6)
     fixture.stubOutputFileRead('report', () => {
@@ -1720,109 +2479,123 @@ describe.each(PROVIDERS)('sandbox conformance [%s]', (provider) => {
 
     await expect(
       executeShellInSandbox({
-        code: 'true',
+        code: shellProgram({ files: { [report]: 'report' } }),
+        envs: {},
         timeoutMs: 1000,
-        outputSandboxPath: '/out/report.txt',
+        outputSandboxPath: report,
         signal: controller.signal,
       })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'user' })
   })
 
   it('enforces the wall-clock budget while creating the sandbox', async () => {
-    let resolveCreate!: (value: unknown) => void
-    const stalledCreate = new Promise<unknown>((resolve) => {
-      resolveCreate = resolve
-    })
-    fixture.createMock.mockReturnValueOnce(stalledCreate)
+    const releaseCreate = fixture.stallNextCreate()
 
     await expect(
       executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
     ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
 
-    resolveCreate(fixture.lateSandbox())
+    releaseCreate()
     await vi.waitFor(() => {
-      expect(fixture.killMock).toHaveBeenCalledTimes(1)
+      expect(fixture.teardowns()).toBe(1)
     })
   })
 
-  it('enforces the wall-clock budget while materializing mounted files', async () => {
-    const stalledWrite = () => new Promise<void>(() => {})
-    fixture.writeMock.mockImplementationOnce(stalledWrite)
+  itScripted(
+    BUDGET_SPENT_STARTING,
+    'enforces the wall-clock budget while materializing mounted files',
+    async () => {
+      fixture.stallNextWrite()
 
-    await expect(
-      executeInSandbox({
-        code: 'x',
+      await expect(
+        executeInSandbox({
+          code: 'x',
+          language: CodeLanguage.Python,
+          timeoutMs: 25,
+          sandboxFiles: [{ path: `${MOUNT_DIR}/input.txt`, content: 'input' }],
+        })
+      ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
+      expect(fixture.teardowns()).toBe(1)
+    }
+  )
+
+  itScripted(
+    BUDGET_SPENT_STARTING,
+    'enforces the wall-clock budget while writing provider runtime files',
+    async () => {
+      fixture.stallNextWrite()
+
+      await expect(
+        executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
+      ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
+      expect(fixture.teardowns()).toBe(1)
+    }
+  )
+
+  itScripted(
+    BUDGET_SPENT_STARTING,
+    'enforces the wall-clock budget while provisioning dependencies',
+    async () => {
+      mockResolveSandbox.mockResolvedValue({
+        id: 'sbx-budget',
+        name: 'budget',
         language: CodeLanguage.Python,
-        timeoutMs: 25,
-        sandboxFiles: [{ path: '/mnt/input.txt', content: 'input' }],
+        dependencies: ['requests'],
+        strategy: 'runtime',
       })
-    ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
-  })
+      mockProvisionRuntime.mockImplementationOnce(() => new Promise<void>(() => {}))
 
-  it('enforces the wall-clock budget while writing provider runtime files', async () => {
-    const stalledWrite = () => new Promise<void>(() => {})
-    fixture.writeMock.mockImplementationOnce(stalledWrite)
+      await expect(
+        executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
+      ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
+      expect(fixture.teardowns()).toBe(1)
+    }
+  )
 
-    await expect(
-      executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
-    ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
-  })
+  itScripted(
+    BUDGET_SPENT_STARTING,
+    'enforces the wall-clock budget while collecting output files',
+    async () => {
+      fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+      fixture.stallNextInspect()
 
-  it('enforces the wall-clock budget while provisioning dependencies', async () => {
-    mockResolveSandbox.mockResolvedValue({
-      id: 'sbx-budget',
-      name: 'budget',
-      language: CodeLanguage.Python,
-      dependencies: ['requests'],
-      strategy: 'runtime',
-    })
-    mockProvisionRuntime.mockImplementationOnce(() => new Promise<void>(() => {}))
-
-    await expect(
-      executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 25 })
-    ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('enforces the wall-clock budget while collecting output files', async () => {
-    fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
-    const stalledInspection = () => new Promise<unknown>(() => {})
-    fixture.inspectMock.mockImplementationOnce(stalledInspection)
-
-    await expect(
-      executeInSandbox({
-        code: 'x',
-        language: CodeLanguage.Python,
-        timeoutMs: 25,
-        outputSandboxPath: '/out/report.txt',
-      })
-    ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
-  })
+      await expect(
+        executeInSandbox({
+          code: 'x',
+          language: CodeLanguage.Python,
+          timeoutMs: 25,
+          outputSandboxPath: `${OUT_DIR}/report.txt`,
+        })
+      ).rejects.toMatchObject({ name: 'AbortError', message: 'timeout' })
+      expect(fixture.teardowns()).toBe(1)
+    }
+  )
 
   it('always kills the sandbox, even when execution throws', async () => {
-    fixture.processMock.mockRejectedValue(new Error('kaboom'))
+    fixture.failProcesses(new Error('kaboom'))
 
     await expect(
       executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
     ).rejects.toThrow('kaboom')
 
-    expect(fixture.killMock).toHaveBeenCalledTimes(1)
+    expect(fixture.teardowns()).toBe(1)
   })
 
   it('records a bounded metric when best-effort teardown fails', async () => {
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
-    fixture.killMock.mockRejectedValueOnce(new Error('teardown failed'))
+    fixture.failNextTeardown(new Error('teardown failed'))
 
-    await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
+    await executeInSandbox({
+      code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
+      language: CodeLanguage.Python,
+      timeoutMs: 1000,
+    })
 
     expect(mockRecordSandboxTeardownFailure).toHaveBeenCalledWith({
       provider,
       reason: 'cleanup',
     })
-    expect(fixture.killMock).toHaveBeenCalledTimes(2)
+    expect(fixture.teardowns()).toBe(2)
   })
 })
 
@@ -2144,7 +2917,7 @@ describe('custom dependency sets', () => {
     })
 
     await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
       workspaceId: 'ws-1',
@@ -2169,7 +2942,7 @@ describe('custom dependency sets', () => {
     })
 
     await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
       sandboxKind: 'doc',
@@ -2196,7 +2969,7 @@ describe('custom dependency sets', () => {
 
       // Well under the 240s ceiling, so the caller's budget is what binds.
       await executeInSandbox({
-        code: 'x',
+        code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
         timeoutMs: 60_000,
         workspaceId: 'ws-1',
@@ -2232,7 +3005,7 @@ describe('custom dependency sets', () => {
       })
 
       await executeInSandbox({
-        code: 'x',
+        code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
         timeoutMs: 900_000,
         workspaceId: 'ws-1',
@@ -2252,7 +3025,11 @@ describe('custom dependency sets', () => {
     const fixture = CONFORMANCE_PROVIDERS[provider]
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
-    await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
+    await executeInSandbox({
+      code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
+      language: CodeLanguage.Python,
+      timeoutMs: 1000,
+    })
 
     fixture.expectCreatedWithImage(fixture.images.function)
     // No selection means no install step, on either strategy. Code itself now
@@ -2269,13 +3046,14 @@ describe('custom dependency sets', () => {
       fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
       await executeInSandbox({
-        code: 'x',
+        code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
         timeoutMs: 1000,
         sandboxKind: 'mothership',
       })
       await executeShellInSandbox({
         code: 'echo ready',
+        envs: {},
         timeoutMs: 1000,
         sandboxKind: 'mothership',
       })
@@ -2465,7 +3243,7 @@ describe('custom dependency sets', () => {
       fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
       await executeInSandbox({
-        code: 'x',
+        code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
         language: CodeLanguage.Python,
         timeoutMs: 46_000,
       })
@@ -2481,7 +3259,7 @@ describe('custom dependency sets', () => {
     fixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     await executeInSandbox({
-      code: 'x',
+      code: pythonProgram({ stdout: `${SIM_RESULT_PREFIX}null` }),
       language: CodeLanguage.Python,
       timeoutMs: 1000,
     })
@@ -2576,7 +3354,7 @@ describe('provider selection', () => {
     fixture.stubShellCommand(`${SIM_RESULT_PREFIX}null`, '', 0)
 
     await executeInSandbox({
-      code: 'return null',
+      code: `console.log(${JSON.stringify(`${SIM_RESULT_PREFIX}null`)})`,
       language: CodeLanguage.JavaScript,
       timeoutMs: 1000,
       runtimeBindings: [{ name: '__opaque_intrinsic', kind: 'javascript-runtime' }],
