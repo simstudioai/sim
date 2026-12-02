@@ -10,6 +10,7 @@ vi.mock('@/main/dialogs', () => ({ showShellDialog: vi.fn() }))
 import { createConfigStore, DEFAULT_ORIGIN } from '@/main/config'
 import { showShellDialog } from '@/main/dialogs'
 import { offerSettingsRepair } from '@/main/settings-repair'
+import { app } from '@/test/electron-mock'
 
 const dialog = vi.mocked(showShellDialog)
 
@@ -84,5 +85,30 @@ describe('offerSettingsRepair', () => {
 
     expect(dialog.mock.calls[0]).toHaveLength(1)
     expect(dialog.mock.calls[1]).toHaveLength(2)
+  })
+
+  it('lets a quit answer the open prompt instead of waiting on it', async () => {
+    const { config } = storeWith('[]')
+    dialog.mockImplementation((...args: unknown[]) => {
+      const options = args[args.length - 1] as MessageBoxOptions
+      return new Promise((resolve) =>
+        options.signal?.addEventListener('abort', () =>
+          resolve({ response: options.cancelId ?? 0, checkboxChecked: false })
+        )
+      )
+    })
+    const setOrigin = vi.fn()
+    const offered = offerSettingsRepair({
+      config,
+      getWindow: () => null,
+      setOrigin,
+      defaultOrigin: DEFAULT_ORIGIN,
+    })
+
+    const [event, onQuit] = vi.mocked(app.once).mock.calls.at(-1) as [string, () => void]
+    expect(event).toBe('before-quit')
+    onQuit()
+    await offered
+    expect(setOrigin).not.toHaveBeenCalled()
   })
 })

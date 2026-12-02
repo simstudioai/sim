@@ -26,6 +26,7 @@ export const app = {
   moveToApplicationsFolder: vi.fn(() => true),
   on: vi.fn(),
   once: vi.fn(),
+  removeListener: vi.fn(),
   quit: vi.fn(),
   exit: vi.fn(),
   relaunch: vi.fn(),

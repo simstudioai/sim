@@ -1,7 +1,7 @@
 import type { DesktopServerChangeResult } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import type { BrowserWindow, MessageBoxOptions } from 'electron'
-import { shell } from 'electron'
+import { app, shell } from 'electron'
 import type { ConfigStore, SettingsLoadProblem } from '@/main/config'
 import { showShellDialog } from '@/main/dialogs'
 
@@ -50,12 +50,19 @@ function describeReset(problem: SettingsLoadProblem, defaultOrigin: string): str
 export async function offerSettingsRepair(deps: SettingsRepairDeps): Promise<void> {
   const problem = deps.config.getLoadProblem()
   if (!problem) return
-  const show = (options: MessageBoxOptions) => {
+  const show = (prompt: MessageBoxOptions) => {
+    // Quitting answers the prompt with its cancel button; an open prompt would otherwise hold the quit.
+    const quit = new AbortController()
+    const abort = () => quit.abort()
+    app.once('before-quit', abort)
+    const options = { ...prompt, signal: quit.signal }
     // A launch at login starts hidden; a sheet on a hidden window is never seen.
     const win = deps.getWindow()
-    return win?.isVisible() && !win.isMinimized()
-      ? showShellDialog(win, options)
-      : showShellDialog(options)
+    return (
+      win?.isVisible() && !win.isMinimized()
+        ? showShellDialog(win, options)
+        : showShellDialog(options)
+    ).finally(() => app.removeListener('before-quit', abort))
   }
   const message = `${describeProblem(problem)} ${SESSION_ONLY}`
 

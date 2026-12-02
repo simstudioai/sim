@@ -409,9 +409,14 @@ async function offerMoveToApplications(
   }
   // A launch at login starts hidden; a sheet on a hidden window is never seen.
   const win = getWindow()
+  // Quitting answers the prompt as Not Now; an open prompt would otherwise hold the quit.
+  const quit = new AbortController()
+  const abort = () => quit.abort()
+  app.once('before-quit', abort)
   const { response } = await (win?.isVisible() && !win.isMinimized()
-    ? showShellDialog(win, options)
-    : showShellDialog(options))
+    ? showShellDialog(win, { ...options, signal: quit.signal })
+    : showShellDialog({ ...options, signal: quit.signal })
+  ).finally(() => app.removeListener('before-quit', abort))
   if (response !== 0) return
   try {
     app.moveToApplicationsFolder({
@@ -836,8 +841,6 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
       if (version === null || state.status !== 'downloading') return
       pendingStagingVersion = null
       stagedVersion = version
-      consecutiveFailures = 0
-      retryNotBefore = 0
       if (deps.installStatePath) {
         try {
           writeJsonFileAtomicallySync(deps.installStatePath, { version })

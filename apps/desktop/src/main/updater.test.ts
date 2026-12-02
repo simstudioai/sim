@@ -708,6 +708,28 @@ describe('initUpdater state machine', () => {
     expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps backing off when an update stages but then fails to install', async () => {
+    const { handle } = await createUpdater()
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    emit('update-downloaded', { version: '2.0.0' })
+    emitSquirrel('error', new Error('Squirrel could not replace the app'))
+
+    handle.check()
+    await vi.advanceTimersByTimeAsync(0)
+    emit('update-available', { version: '2.0.0' })
+    emit('update-downloaded', { version: '2.0.0' })
+    emitSquirrel('update-downloaded')
+    handle.install()
+    await vi.advanceTimersByTimeAsync(0)
+    emitSquirrel('error', new Error('Squirrel could not replace the app'))
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(90 * 60 * 1000)
+    expect(autoUpdaterMock.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
   it('gives a requested check the outcome of the background check already running', async () => {
     const probes: Array<(result: boolean | 'no-release') => void> = []
     const { handle } = await createUpdater({
