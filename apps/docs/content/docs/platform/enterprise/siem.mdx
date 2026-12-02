@@ -13,7 +13,7 @@ Sim sends logs to a SIEM through [data drains](/platform/enterprise/data-drains)
 | --- | --- |
 | Microsoft Sentinel | **Microsoft Sentinel** destination. Sim writes to a custom Log Analytics table through the Logs Ingestion API. |
 | Datadog Cloud SIEM | **Datadog** destination. Sim writes to Datadog Logs. |
-| Splunk | **Amazon S3** destination, then the Splunk Add-on for AWS reads the objects. Sim has no native Splunk destination. |
+| Splunk | **Splunk** destination. Sim writes to the HTTP Event Collector (HEC). |
 | Other SIEMs | **Amazon S3**, **Google Cloud Storage**, **Azure Blob Storage**, or **HTTPS webhook**, then your SIEM's collector for that source. |
 
 ## Choose sources
@@ -28,7 +28,7 @@ Create one drain per source. Most security teams start with audit logs.
 | **Chats** | Chat conversation snapshots. |
 | **Chat runs** | Finished Chat runs, with agent, model, provider, status, and error. |
 
-Workflow logs and Chats can contain large payloads. Sentinel rejects a row whose `Data` exceeds 64,000 bytes, so send those sources to object storage if rows are large.
+Workflow logs and Chats can contain large payloads. Sentinel rejects a row whose `Data` exceeds 64,000 bytes, and Sim rejects a Splunk event over 1,000,000 bytes (Splunk Cloud Platform's HEC limit), so send those sources to object storage if rows are large.
 
 ## Set up a drain
 
@@ -50,13 +50,11 @@ Each source row becomes one log. Top-level row fields become log attributes. Sim
 
 ### Splunk
 
-Splunk has no native destination in Sim. Use an S3 drain and the [Splunk Add-on for AWS SQS-based S3 input](https://splunk.github.io/splunk-add-on-for-amazon-web-services/SQS-basedS3/):
+Create an HTTP Event Collector token, then choose **Splunk** and enter the **HEC URL** and **HEC token**. **Index** defaults to the token's default index, and **Source type** defaults to `sim:<source>`, for example `sim:audit_logs`.
 
-1. Create an **Amazon S3** drain for each source.
-2. In AWS, send the bucket's object-create notifications to SNS and an SQS queue, as the add-on's guide describes.
-3. In Splunk, add an SQS-based S3 input for that queue. Objects are newline-delimited JSON, so configure a custom sourcetype that parses one JSON event per line.
+Each source row becomes one HEC event. `event` holds the full source row, `time` is the row's event time (`createdAt` or `startedAt`), and the indexed fields `sim_drain_id`, `sim_run_id`, and `sim_source` identify the drain. Search with `index=<index> sourcetype="sim:audit_logs"`.
 
-The SQS-based S3 input only reads objects that produce notifications. Set up the notification before creating the drain so the backfill is collected.
+Splunk Enterprise serves HEC on port 8088 by default. Splunk Cloud Platform serves it on 443. See [Splunk](/platform/enterprise/data-drains#splunk) for batching limits, large events, and indexer acknowledgment.
 
 ### Object storage and webhooks
 
@@ -110,7 +108,7 @@ Drains are scheduled batch export, not real-time streaming; see [Cadence and lat
 
 ## Deduplicate on `id`
 
-Delivery is at least once. A retry, a partial acceptance, or a crash after delivery can send the same row twice. Deduplicate on the row's `id` together with the source. In Sentinel, use `Source` and `RecordId`.
+Delivery is at least once. A retry, a partial acceptance, or a crash after delivery can send the same row twice. Deduplicate on the row's `id` together with the source. In Sentinel, use `Source` and `RecordId`. In Splunk, use `sim_source` and `event.id`.
 
 ## Retries and checkpoints
 
@@ -121,7 +119,7 @@ A failed run resumes after the last accepted chunk and never skips a row; see [C
 Sim connects to the destination from its own servers. Allow Sim's outbound traffic through your firewall and the destination's network rules.
 
 <Callout type="info">
-If your organization sends outbound traffic through a dedicated egress gateway, destinations must use HTTPS on port 443. A webhook or storage endpoint on another port, or over plain HTTP, fails.
+If your organization sends outbound traffic through a dedicated egress gateway, destinations must use HTTPS on port 443. A webhook, Splunk, or storage endpoint on another port, or over plain HTTP, fails, including Splunk Enterprise's default HEC port 8088.
 </Callout>
 
 Self-hosted deployments also apply their [outbound-network policy](/platform/self-hosting/security#the-ssrf-boundary).

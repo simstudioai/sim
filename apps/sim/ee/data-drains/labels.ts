@@ -14,6 +14,7 @@ export const DESTINATION_LABELS: Record<(typeof DESTINATION_TYPES)[number], stri
   azure_blob: 'Azure Blob Storage',
   sentinel: 'Microsoft Sentinel',
   datadog: 'Datadog',
+  splunk: 'Splunk',
   bigquery: 'Google BigQuery',
   snowflake: 'Snowflake',
   webhook: 'HTTPS webhook',

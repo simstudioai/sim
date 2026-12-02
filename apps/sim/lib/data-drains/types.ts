@@ -16,6 +16,7 @@ export const DESTINATION_TYPES = [
   'azure_blob',
   'sentinel',
   'datadog',
+  'splunk',
   'bigquery',
   'snowflake',
   'webhook',

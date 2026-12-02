@@ -2558,6 +2558,7 @@ export const GENERATED_SCHEMA_ENUMS = {
     'azure_blob',
     'sentinel',
     'datadog',
+    'splunk',
     'bigquery',
     'snowflake',
     'webhook',

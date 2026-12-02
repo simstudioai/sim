@@ -1,6 +1,6 @@
 ---
 title: Data drains
-description: Export retained logs and Chat data to storage, a warehouse, Microsoft Sentinel, Datadog, or a webhook endpoint.
+description: Export retained logs and Chat data to storage, a warehouse, Microsoft Sentinel, Datadog, Splunk, or a webhook endpoint.
 ---
 
 import { Callout } from '@/components/ui/callout'
@@ -191,6 +191,16 @@ Choose **Site** from `us1`, `us3`, `us5`, `eu1`, `ap1`, `ap2`, or `gov`. Supply 
 Sim posts to v2 logs intake, exposes top-level row fields as log attributes, and adds `sim_drain_id:`, `sim_run_id:`, and `sim_source:` tags. It sets the reserved `ddsource`, `service`, `ddtags`, and `message` fields, overriding source fields with those names.
 
 Expanded entries are split before compression. Requests are limited to **5,000,000 uncompressed bytes**, **1,000 entries**, and **1,000,000 bytes per entry**, with a defensive 6 MiB wire-size cap. Payloads larger than 1,024 bytes use gzip.
+
+### Splunk
+
+Create an HTTP Event Collector (HEC) token in Splunk, then supply the **HEC URL** and **HEC token**. Enter the HEC base URL, such as `https://http-inputs-<stack>.splunkcloud.com` for Splunk Cloud Platform or `https://splunk.example.com:8088` for Splunk Enterprise; Sim appends `/services/collector/event`, and a URL that already ends in `/services/collector` or `/services/collector/event` is accepted. Any path in front of it is kept, for HEC served behind a reverse proxy. **Index** is optional and defaults to the token's default index; it must be in the token's allowed indexes. **Source type** is optional and defaults to `sim:<source>`, for example `sim:audit_logs`.
+
+Each source row becomes one HEC event with the full row under `event`, `source` set to `sim`, and indexed fields `sim_drain_id`, `sim_run_id`, and `sim_source`. `time` is the row's own event time: `createdAt` for audit logs and Chats, and `startedAt` for workflow logs, job logs, and Chat runs. A row without a parseable time uses the drain run start. Search with `index=<index> sourcetype="sim:audit_logs"`; Splunk extracts the JSON fields at search time.
+
+Sim batches events into requests of at most **1,000,000 bytes**, within Splunk Cloud Platform's 1 MB HEC limit. An event larger than one request fails the run; send large workflow logs or Chats to object storage instead. If large events appear cut off in search, raise `TRUNCATE` in `props.conf` for the source type. Each session sends a fresh `X-Splunk-Request-Channel`, so tokens with indexer acknowledgment enabled are accepted; Sim treats HTTP 200 as delivered and does not poll acknowledgments.
+
+**Test connection writes one probe event** with `event: {"sim":"connection-test"}` and indexed field `sim_probe=1` to the configured index. Invalid tokens, disabled tokens, and indexes the token may not write fail immediately with Splunk's reason; `429`, `503`, and other `5xx` responses retry with backoff. Like the webhook, the URL must use HTTPS and resolve to public addresses on Sim Cloud, Sim pins the resolved address for the run, and redirects are refused. HEC certificates must be trusted by Sim's TLS store.
 
 ### HTTPS webhook
 
