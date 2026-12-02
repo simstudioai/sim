@@ -1148,8 +1148,11 @@ export function MothershipChat({
                   leftIcon={TextQuote}
                   onPointerDown={preventSelectionLoss}
                   onClick={handleReplyToSelection}
-                  className='-translate-x-1/2 absolute z-10 select-none'
-                  style={{ top: pendingQuote.top, left: pendingQuote.left }}
+                  className={cn(
+                    '-translate-x-1/2 absolute z-10 select-none',
+                    pendingQuote.side === 'above' && '-translate-y-full'
+                  )}
+                  style={{ top: pendingQuote.y, left: pendingQuote.left }}
                 >
                   Reply
                 </Chip>

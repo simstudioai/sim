@@ -6,11 +6,20 @@ import {
   resolveQuoteSelection,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/quote-selection'
 
-/** Matches the emcn `Chip` height on a fine pointer, where the chip can sit above the selection. */
+/** Matches the emcn `Chip` height on a fine pointer. */
 const REPLY_BUTTON_HEIGHT = 30
+/** The emcn `Chip` touch target, the tallest the chip gets on a coarse pointer. */
+const REPLY_BUTTON_TOUCH_HEIGHT = 44
 const REPLY_BUTTON_GAP = 6
 /** Keeps a touch chip clear of the native selection handles hanging below the last line. */
 const REPLY_BUTTON_TOUCH_GAP = 24
+/**
+ * Keeps a touch chip placed above the selection clear of the platform's own
+ * selection menu, which takes the space above the first line when it can.
+ */
+const REPLY_BUTTON_TOUCH_MENU_GAP = 72
+/** Keeps the chip out of the transcript's 16px scroll-edge fade (`overflowFadeSizeClass`). */
+const REPLY_BUTTON_EDGE_INSET = 16
 /** Keeps the centered chip from overhanging the transcript's edges. */
 const REPLY_BUTTON_HALF_WIDTH = 40
 /**
@@ -19,10 +28,14 @@ const REPLY_BUTTON_HALF_WIDTH = 40
  */
 const SELECTION_SETTLE_MS = 150
 
-export interface PendingQuote {
+interface ChipPlacement {
+  /** `above` puts the chip's bottom edge at `y`; `below` puts its top edge there. */
+  side: 'above' | 'below'
+  y: number
+}
+
+export interface PendingQuote extends ChipPlacement {
   quote: QuoteSelection
-  /** The chip's top edge, in sizer coordinates. */
-  top: number
   /** The chip's horizontal center, in sizer coordinates. */
   left: number
 }
@@ -39,16 +52,41 @@ function isSameQuote(a: QuoteSelection, b: QuoteSelection): boolean {
 }
 
 /**
+ * Places the chip, in viewport coordinates, on the selection's preferred side
+ * when it fits inside the visible transcript, else on the other side, else at
+ * the bottom of the visible transcript. A fine pointer prefers above; a coarse
+ * pointer prefers below, since the platform's selection menu takes the space
+ * above, and clears that menu when it has to go above.
+ */
+function placeReplyChip(
+  selection: DOMRect,
+  firstLine: DOMRect,
+  viewport: DOMRect,
+  coarse: boolean
+): ChipPlacement {
+  const height = coarse ? REPLY_BUTTON_TOUCH_HEIGHT : REPLY_BUTTON_HEIGHT
+  const visibleTop = viewport.top + REPLY_BUTTON_EDGE_INSET
+  const visibleBottom = viewport.bottom - REPLY_BUTTON_EDGE_INSET
+  const above = firstLine.top - (coarse ? REPLY_BUTTON_TOUCH_MENU_GAP : REPLY_BUTTON_GAP)
+  const below = selection.bottom + (coarse ? REPLY_BUTTON_TOUCH_GAP : REPLY_BUTTON_GAP)
+  const fitsAbove = above - height >= visibleTop
+  const fitsBelow = below + height <= visibleBottom
+  if (fitsAbove && !(coarse && fitsBelow)) return { side: 'above', y: above }
+  if (fitsBelow) return { side: 'below', y: below }
+  return { side: 'above', y: visibleBottom }
+}
+
+/**
  * Tracks a finished text selection inside one transcript message and where to
  * offer the Reply chip for it.
  *
  * The chip appears once a selection settles (the pointer is released, or the
  * selection holds still with no pointer pressed), so it never chases a drag,
  * and disappears as soon as the selection changes away from the quoted text.
- * With a fine pointer it sits above the selection's first line, or below its
- * last when the first line is too close to the top of the viewport. With a
- * coarse pointer it always sits below, since the platform's own selection
- * menu takes the space above and the touch-sized chip is taller.
+ * It stays inside the visible transcript: with a fine pointer it sits above
+ * the selection's first line, or below its last when there is no room above;
+ * with a coarse pointer it sits below, or above, clear of the platform's
+ * selection menu, when there is no room below.
  *
  * Pressing the chip (attached through `replyChipRef`) holds the quote until its
  * click uses it: a touch browser may dismiss the selection on that tap before
@@ -89,23 +127,18 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       const bounds = range.getBoundingClientRect()
       const firstLine = range.getClientRects()[0] ?? bounds
       const sizerRect = sizer.getBoundingClientRect()
-      const below = bounds.bottom - sizerRect.top
-      let top: number
-      if (window.matchMedia('(pointer: coarse)').matches) {
-        top = below + REPLY_BUTTON_TOUCH_GAP
-      } else {
-        const roomAbove = firstLine.top - scroller.getBoundingClientRect().top
-        top =
-          roomAbove >= REPLY_BUTTON_HEIGHT + REPLY_BUTTON_GAP
-            ? firstLine.top - sizerRect.top - REPLY_BUTTON_HEIGHT - REPLY_BUTTON_GAP
-            : below + REPLY_BUTTON_GAP
-      }
+      const { side, y } = placeReplyChip(
+        bounds,
+        firstLine,
+        scroller.getBoundingClientRect(),
+        window.matchMedia('(pointer: coarse)').matches
+      )
       const center = bounds.left + bounds.width / 2 - sizerRect.left
       const left = Math.min(
         Math.max(center, REPLY_BUTTON_HALF_WIDTH),
         sizerRect.width - REPLY_BUTTON_HALF_WIDTH
       )
-      return { quote, top, left }
+      return { quote, side, y: y - sizerRect.top, left }
     }
 
     const scheduleMeasure = () => {

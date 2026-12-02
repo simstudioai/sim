@@ -12,6 +12,9 @@ import {
 const CHIP_BOUNDS = new DOMRect(0, 0, 80, 30)
 const ON_CHIP = { clientX: 40, clientY: 15 }
 const OFF_CHIP = { clientX: 400, clientY: 300 }
+/** The transcript's visible area, and its content scrolled 400px down inside it. */
+const SCROLLER_BOUNDS = new DOMRect(0, 0, 800, 600)
+const SIZER_BOUNDS = new DOMRect(0, -400, 800, 2000)
 
 class ResizeObserverStub {
   observe() {}
@@ -22,11 +25,20 @@ let latest: ReturnType<typeof useQuoteSelection>
 let sizer: HTMLDivElement
 let chip: HTMLButtonElement
 let root: Root
+let coarsePointer: boolean
+/** The selected text's line boxes, in viewport coordinates. */
+let selectedLines: DOMRect[]
 const sizerRef: { current: HTMLElement | null } = { current: null }
+const scrollerRef: { current: HTMLElement | null } = { current: null }
 
 function Surface() {
-  latest = useQuoteSelection({ enabled: true, sizerRef, scrollElementRef: sizerRef })
+  latest = useQuoteSelection({ enabled: true, sizerRef, scrollElementRef: scrollerRef })
   return null
+}
+
+/** One line of selected text, 20px tall, starting `top` pixels down the viewport. */
+function line(top: number): DOMRect {
+  return new DOMRect(100, top, 200, 20)
 }
 
 function textOf(id: string): Text {
@@ -83,22 +95,35 @@ function quotePartial() {
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('ResizeObserver', ResizeObserverStub)
-  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  coarsePointer = false
+  selectedLines = [line(300)]
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(pointer: coarse)' && coarsePointer,
+  }))
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
   })
-  Range.prototype.getBoundingClientRect = () => new DOMRect()
-  Range.prototype.getClientRects = () => document.createElement('div').getClientRects()
+  Range.prototype.getBoundingClientRect = () => {
+    const top = Math.min(...selectedLines.map((rect) => rect.top))
+    const bottom = Math.max(...selectedLines.map((rect) => rect.bottom))
+    return new DOMRect(100, top, 200, bottom - top)
+  }
+  Range.prototype.getClientRects = () => selectedLines as unknown as DOMRectList
 
+  const scroller = document.createElement('div')
+  vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue(SCROLLER_BOUNDS)
   sizer = document.createElement('div')
+  vi.spyOn(sizer, 'getBoundingClientRect').mockReturnValue(SIZER_BOUNDS)
   sizer.innerHTML =
     '<div data-quote-source="assistant-1" data-quote-role="assistant"><p id="answer">Use a partial index.</p></div>'
   chip = document.createElement('button')
   chip.textContent = 'Reply'
   vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue(CHIP_BOUNDS)
   sizer.appendChild(chip)
-  document.body.appendChild(sizer)
+  scroller.appendChild(sizer)
+  document.body.appendChild(scroller)
   sizerRef.current = sizer
+  scrollerRef.current = scroller
 
   root = createRoot(document.createElement('div'))
   act(() => root.render(<Surface />))
@@ -147,5 +172,50 @@ describe('useQuoteSelection', () => {
     settle()
 
     expect(pendingText(latest.pendingQuote)).toBe('partial')
+  })
+})
+
+describe('Reply chip placement', () => {
+  it.each([
+    ['a mouse selection sits 6px above its first line', false, [line(300)], 'above', 294],
+    [
+      'a mouse selection too near the top of the visible transcript sits 6px below',
+      false,
+      [line(45)],
+      'below',
+      71,
+    ],
+    [
+      'a touch selection sits 24px below, clear of the selection handles',
+      true,
+      [line(300)],
+      'below',
+      344,
+    ],
+    [
+      'a touch selection too near the bottom of the visible transcript goes above, clear of the platform selection menu',
+      true,
+      [line(540)],
+      'above',
+      468,
+    ],
+    [
+      'a selection with no room on either side is pinned inside the visible transcript',
+      true,
+      [line(30), line(560)],
+      'above',
+      584,
+    ],
+  ] as const)('%s', (_name, coarse, lines, side, viewportY) => {
+    coarsePointer = coarse
+    selectedLines = [...lines]
+    selectAnswer(6, 13)
+    settle()
+
+    expect(latest.pendingQuote).toMatchObject({
+      side,
+      y: viewportY - SIZER_BOUNDS.top,
+      left: 200,
+    })
   })
 })
