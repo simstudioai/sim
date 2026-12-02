@@ -23,12 +23,11 @@ import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 
 /**
  * Workflow source read path (`GET /api/v2/workflows/{workflowId}/source`) against a running local
- * app and a disposable database. The app must run with the `workflow-code` flag on
- * (`WORKFLOW_CODE=true`). It creates a workflow through the v2 create and operations routes, then
- * proves that the printed source compiles with zero errors to the canonical model of the stored
- * state, that the fingerprint follows semantic edits and ignores position-only ones, that a
- * workspace API key reads it, that a key for another workspace is answered 404, and that the
- * canvas route returns the same source under a session.
+ * app and a disposable database. It creates a workflow through the v2 create and operations routes,
+ * then proves that the printed source compiles with zero errors to the canonical model of the
+ * stored state, that the fingerprint follows semantic edits and ignores position-only ones, that a
+ * workspace API key reads it, that a key for another workspace is answered 404, and that the canvas
+ * route returns the same source under a session.
  *
  *   WORKFLOW_SOURCE_E2E_BASE_URL=http://127.0.0.1:3000 \
  *   WORKFLOW_SOURCE_E2E_DATABASE_URL=postgres://…/sim_test \

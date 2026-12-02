@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Badge, Button, Tooltip, useCopyToClipboard } from '@sim/emcn'
+import { Button, Tooltip, useCopyToClipboard } from '@sim/emcn'
 import { BookOpen, Check, TerminalWindow } from '@sim/emcn/icons'
 import { BLOCK_OPERATIONS, BLOCKS_OPERATIONS } from '@sim/realtime-protocol/constants'
 import { slugify } from '@sim/utils/string'
@@ -34,13 +34,19 @@ const GEOMETRY_OPERATIONS: ReadonlySet<string> = new Set([
  * Remote edits arrive as store writes, not operations: a `workflow-updated` reloads the workflow
  * store, and a collaborator's field edit writes only the subblock store, so each store is watched.
  * It keeps running while the tab is hidden: invalidating a disabled query only marks it stale, so
- * the next open refetches.
+ * the next open refetches. A copy cached before it started (a "Download as code" read, or a read
+ * of this workflow before switching away) may predate an edit it never saw, so it is revalidated.
  */
 function useRefreshWhenDraftSettles(workflowId: string | null) {
   const queryClient = useQueryClient()
 
   useEffect(() => {
     if (!workflowId) return
+    const queryKey = workflowSourceKeys.detail(workflowId)
+    const cached = queryClient.getQueryState(queryKey)
+    if (cached?.data !== undefined && cached.fetchStatus === 'idle') {
+      queryClient.invalidateQueries({ queryKey })
+    }
     let timer: ReturnType<typeof setTimeout> | undefined
     const isPrintable = (operation: QueuedOperation) =>
       operation.workflowId === workflowId && !GEOMETRY_OPERATIONS.has(operation.operation.operation)
@@ -87,7 +93,7 @@ interface CodeHeaderProps {
 }
 
 /**
- * The tab's title row: the preview label, a copy of the CLI command that writes this workflow into
+ * The tab's title row: the file name, a copy of the CLI command that writes this workflow into
  * a local directory (named after the workflow, so it is shell-safe), and the docs.
  */
 function CodeHeader({ workflowId, workflowName }: CodeHeaderProps) {
@@ -96,12 +102,7 @@ function CodeHeader({ workflowId, workflowName }: CodeHeaderProps) {
 
   return (
     <div className='mx-[-1px] flex shrink-0 items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-      <div className='flex min-w-0 items-center gap-2'>
-        <h2 className='text-[var(--text-primary)] text-sm'>workflow.ts</h2>
-        <Badge variant='gray-secondary' size='sm'>
-          Preview
-        </Badge>
-      </div>
+      <h2 className='min-w-0 text-[var(--text-primary)] text-sm'>workflow.ts</h2>
       <div className='flex shrink-0 items-center gap-2'>
         {workflowId && (
           <Tooltip.Root>

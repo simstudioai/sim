@@ -331,8 +331,7 @@ command-specific codes: [Exit codes](https://docs.sim.ai/cli/scripting#exit-code
 ## Workflows and workspaces as code
 
 A workflow can be read and saved as a TypeScript file, and a whole workspace as a
-directory. These commands are in preview: they work once workflows as code is
-enabled on your Sim deployment.
+directory.
 
 ```bash
 sim workflows source get <workflowId> --dir ./support-triage   # write workflow.ts, types and .sim/

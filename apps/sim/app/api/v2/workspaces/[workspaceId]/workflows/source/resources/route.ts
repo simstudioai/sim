@@ -9,8 +9,7 @@ export const revalidate = 0
 
 /**
  * GET /api/v2/workspaces/{workspaceId}/workflows/source/resources — the tables, knowledge bases,
- * credentials, workflows and env names workflow source can name, by key. Answers 403 while the
- * `workflow-code` flag is off.
+ * credentials, workflows and env names workflow source can name, by key.
  *
  * `headSafe: false` because listing a resource that has no key yet allocates one
  * (`workspace_resource_key`), so a `HEAD` probe must not run it.

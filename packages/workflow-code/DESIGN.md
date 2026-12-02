@@ -480,8 +480,7 @@ one pipeline (`source-pipeline/`): `planSource` loads the target and evaluates, 
 previews the plan (`previewSource`) and a write commits it (`commitSource`). A workspace apply
 plans and commits each workflow through the same steps (`workflowSourceUpdate`,
 `workflowSourceCreate`), the commit refusing a plan made for another workflow or principal. Create uses an empty graph as the stored draft, so every block is new and no
-fingerprint is checked. Both are gated on the `workflow-code` flag (see Rollout) and change only the draft;
-deploy is separate.
+fingerprint is checked. Both change only the draft; deploy is separate.
 
 ```
  request ─► base.workflowId matches? ─► fingerprint fresh? (409) ─► evaluate ─► commit
@@ -609,31 +608,6 @@ Beside it:
   step.
 - **SDK examples** (`sdk-examples.test.ts`): the five `@sim/workflow-sdk` examples compile against
   the real catalog with no diagnostics.
-
-## Rollout
-
-Every surface (the v2 source routes and their MCP operations, the CLI `workflows source` and
-`workspaces source` commands, the Code tab, and the Mothership source commands) gates on one
-runtime flag, `workflow-code` (`apps/sim/lib/workflows/code/feature-flag.ts`). Each use case checks
-it against the workspace it runs in: that workspace's organization, the workspace itself, or the
-acting user. A refused call answers `403`, and a chat without the flag is not granted the
-`workflow-code` entitlement, so the worker hides the source commands from it.
-
-Turning it on:
-
-- **Hosted (AppConfig).** Edit the `workflow-code` entry of the `feature-flags` profile and deploy
-  it like any other flag change. `orgIds`, `workspaceIds` and `userIds` allowlist one tenant at a
-  time; `enabled: true` turns it on for everyone. No code change or redeploy of the app.
-- **Self-hosted, or AppConfig off.** Set `WORKFLOW_CODE=true` in the app's environment: it turns
-  the feature on for the whole deployment, with no per-organization scoping.
-
-Stages, each held until the previous one is quiet (no unexpected `403`s, refusals or apply
-failures in `workflow_source_applied`, `workflow_source_dry_run` and `workspace_source_applied`):
-
-1. **Internal.** Our own organization by `orgIds`; dogfood the CLI, MCP and chat paths.
-2. **Design partners.** Add each partner's organization to `orgIds` as it opts in.
-3. **GA.** `enabled: true`. Once it has held, delete the flag, its `WORKFLOW_CODE` fallback, the
-   entitlement and every call site.
 
 ## Known limitations
 

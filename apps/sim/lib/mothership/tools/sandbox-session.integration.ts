@@ -68,7 +68,7 @@ describe('workbench entitlements for a Mothership Function execution', () => {
   beforeAll(async () => {
     setEnvFlags({ isAppConfigEnabled: true })
     mockFetchProfile.mockImplementation(async (_ids: unknown, parse: (doc: unknown) => unknown) =>
-      parse({ 'workflow-code': { enabled: false, orgIds: [tenant.orgId] } })
+      parse({ dashboards: { enabled: false, orgIds: [tenant.orgId] } })
     )
     mothershipAgentUrlMockFns.mockGetMothershipBaseURL.mockResolvedValue('https://worker.test')
     mothershipWorkerFetchMockFns.mockFetchWorker.mockImplementation(async () =>
@@ -143,7 +143,7 @@ describe('workbench entitlements for a Mothership Function execution', () => {
     resetEnvFlagsMock()
   })
 
-  it('grants a workspace chat workflow-code through its Function delegation', async () => {
+  it('grants a workspace chat dashboards through its Function delegation', async () => {
     const session = await buildMothershipSandboxSession({
       sessionKey: chatId,
       workspaceId: tenant.workspaceId,
@@ -151,10 +151,10 @@ describe('workbench entitlements for a Mothership Function execution', () => {
       principal: workspaceExecutionPrincipal(),
     })
     expect(session.envs?.SIM_WORKSPACE).toBe(tenant.workspaceId)
-    expect((session.envs?.SIM_ENTITLEMENTS ?? '').split(',')).toContain('workflow-code')
+    expect((session.envs?.SIM_ENTITLEMENTS ?? '').split(',')).toContain('dashboards')
   })
 
-  it('grants an organization chat workflow-code through its Function delegation', async () => {
+  it('grants an organization chat dashboards through its Function delegation', async () => {
     const session = await buildMothershipSandboxSession({
       sessionKey: chatId,
       organizationId: tenant.orgId,
@@ -170,10 +170,10 @@ describe('workbench entitlements for a Mothership Function execution', () => {
       ),
     })
     expect(session.envs?.SIM_ORGANIZATION_ID).toBe(tenant.orgId)
-    expect((session.envs?.SIM_ENTITLEMENTS ?? '').split(',')).toContain('workflow-code')
+    expect((session.envs?.SIM_ENTITLEMENTS ?? '').split(',')).toContain('dashboards')
   })
 
-  it('omits workflow-code where the workspace is not rolled out', async () => {
+  it('omits dashboards where the workspace is not rolled out', async () => {
     const session = await buildMothershipSandboxSession({
       sessionKey: chatId,
       workspaceId: notRolledOut.workspaceId,
@@ -181,6 +181,6 @@ describe('workbench entitlements for a Mothership Function execution', () => {
       principal: workspaceExecutionPrincipal(notRolledOut),
     })
     expect(session.envs?.SIM_WORKSPACE).toBe(notRolledOut.workspaceId)
-    expect(session.envs?.SIM_ENTITLEMENTS ?? '').not.toContain('workflow-code')
+    expect((session.envs?.SIM_ENTITLEMENTS ?? '').split(',')).not.toContain('dashboards')
   })
 })

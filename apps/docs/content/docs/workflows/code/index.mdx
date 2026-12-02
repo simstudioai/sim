@@ -3,13 +3,9 @@ title: Workflows as code
 description: Read and edit workflows and whole workspaces as TypeScript files, check them before saving, and review changes as diffs.
 ---
 
-import { Callout } from '@/components/ui/callout'
-
 Every workflow can be read and written as one TypeScript file, and a whole workspace as a directory of files. The file and the workflow builder show the same workflow: edit either one and the other follows. Use it to review agent changes as a diff, keep workflows in git, or let a coding agent such as Claude Code build and change them for you.
 
-<Callout type="info">
-Workflows as code is in preview. When it is enabled, the workflow builder shows a read-only **Code** tab and the [CLI](/cli) gains the `sim workflows source` and `sim workspaces source` commands. On a self-hosted deployment, set [`WORKFLOW_CODE`](/platform/self-hosting/environment-variables#preview-features). On Sim Cloud it is enabled per organization, workspace or user. Where it is off, the **Code** tab is not shown and a source command answers `403` with "Workflows as code is in preview and not enabled for this workspace".
-</Callout>
+The workflow builder shows the file in a read-only **Code** tab, and the [CLI](/cli) reads and saves it with the `sim workflows source` and `sim workspaces source` commands.
 
 ## Workflow or workspace
 

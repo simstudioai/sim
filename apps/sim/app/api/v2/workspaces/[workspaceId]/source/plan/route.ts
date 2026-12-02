@@ -20,7 +20,7 @@ export const revalidate = 0
  * status never spends the source-write budget an apply needs. Plans run in their own slots: a
  * server already running as many plans as it allows answers 429, and applies never wait on them;
  * so does a caller already sending a cap's worth of bodies. A body not received by its deadline
- * answers 408. Answers 403 while the `workflow-code` flag is off.
+ * answers 408.
  */
 export const POST = defineV2JsonRoute({
   contract: v2PlanWorkspaceSourceContract,

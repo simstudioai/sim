@@ -85,9 +85,6 @@ vi.mock('@/lib/workflow-tests/application/availability', () => ({
 vi.mock('@/lib/changelog/application/availability', () => ({
   readChangelogAvailability: { execute: vi.fn(async () => false) },
 }))
-vi.mock('@/lib/workflows/application/code-availability', () => ({
-  readWorkflowCodeAvailability: { execute: vi.fn(async () => false) },
-}))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 const mockGetHighestPrioritySubscription =
   billingSubscriptionMockFns.mockGetHighestPrioritySubscription
@@ -430,7 +427,9 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(enabled ? ['dashboards'] : [])
+      expect(payload.entitlements).toEqual(
+        enabled ? ['dashboards', 'workflow-code'] : ['workflow-code']
+      )
       expect(payload.clientCapabilities).toEqual([
         'workflow-tool-pickup',
         TOOL_DEADLINE_CAPABILITY,
@@ -462,7 +461,9 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(enabled ? [entitlement] : [])
+      expect(payload.entitlements).toEqual(
+        enabled ? [entitlement, 'workflow-code'] : ['workflow-code']
+      )
       expect(featureFlagsMockFns.mockIsFeatureEnabled).toHaveBeenCalledWith(rolloutFlag, {
         orgId: 'org-1',
       })

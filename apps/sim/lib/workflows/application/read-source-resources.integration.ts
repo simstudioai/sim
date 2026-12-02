@@ -31,7 +31,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
+import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -100,9 +100,6 @@ async function withholdInGroup(config: Record<string, boolean>) {
 
 describe('source resources manifest', () => {
   beforeAll(async () => {
-    featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
-      async (flag: string) => flag === 'workflow-code'
-    )
     const now = new Date()
     await db.insert(user).values(
       [adminId, readerId, tokenOwnerId].map((id) => ({
