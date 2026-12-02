@@ -13,6 +13,7 @@ import { readFileWithinLimitSync, writeJsonFileAtomicallySync } from '@/main/ato
 import { showShellDialog } from '@/main/dialogs'
 import { isSafeExternalUrl, openExternalSafe } from '@/main/navigation'
 import type { EventRecorder } from '@/main/observability'
+import { showShellDialogOver } from '@/main/visible-dialog'
 
 const logger = createLogger('DesktopUpdater')
 
@@ -407,16 +408,7 @@ async function offerMoveToApplications(
     defaultId: 0,
     cancelId: 1,
   }
-  // A launch at login starts hidden; a sheet on a hidden window is never seen.
-  const win = getWindow()
-  // Quitting answers the prompt as Not Now; an open prompt would otherwise hold the quit.
-  const quit = new AbortController()
-  const abort = () => quit.abort()
-  app.once('before-quit', abort)
-  const { response } = await (win?.isVisible() && !win.isMinimized()
-    ? showShellDialog(win, { ...options, signal: quit.signal })
-    : showShellDialog({ ...options, signal: quit.signal })
-  ).finally(() => app.removeListener('before-quit', abort))
+  const { response } = await showShellDialogOver(getWindow(), options, { dismissOnQuit: true })
   if (response !== 0) return
   try {
     app.moveToApplicationsFolder({
@@ -612,10 +604,7 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
             defaultId: 0,
             cancelId: 1,
           }
-          const win = deps.getWindow()
-          const { response } = await (win
-            ? showShellDialog(win, options)
-            : showShellDialog(options))
+          const { response } = await showShellDialogOver(deps.getWindow(), options)
           if (response !== 0) return
         }
         if (state.status === 'ready') quitAndInstall()

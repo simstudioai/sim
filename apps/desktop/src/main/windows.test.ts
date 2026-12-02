@@ -41,7 +41,7 @@ describe('attachWindowOpenPolicy', () => {
       appOrigin: () => APP,
       openAppWindow,
       allowHttpLocalhost,
-      isCommittedRelaunchPending: () => false,
+      isExitCommitted: () => false,
     })
     return { contents, openAppWindow }
   }

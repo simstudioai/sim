@@ -651,12 +651,7 @@ export class TerminalService {
     confirmCloseRunning?: (running: string) => boolean | Promise<boolean>
   ): boolean {
     // Hard reload and history have no terminal meaning — leave them to the Browser or shell.
-    if (
-      shortcut === 'focus-omnibox' ||
-      shortcut === 'hard-reload' ||
-      shortcut === 'back' ||
-      shortcut === 'forward'
-    ) {
+    if (shortcut === 'hard-reload' || shortcut === 'back' || shortcut === 'forward') {
       return false
     }
     const visibleTabShortcut =

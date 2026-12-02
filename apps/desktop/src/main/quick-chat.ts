@@ -94,7 +94,7 @@ export function createQuickChat(deps: QuickChatDeps): QuickChat {
     // A crashed page cannot recover in place; the next toggle builds a fresh window instead.
     created.webContents.on('render-process-gone', () => created.destroy())
     created.webContents.on('will-prevent-unload', (event) => {
-      handleWillPreventUnload(created, event, deps.windowPolicy.isCommittedRelaunchPending())
+      handleWillPreventUnload(created, event, deps.windowPolicy.isExitCommitted())
     })
     attachWindowOpenPolicy(created.webContents, deps.windowPolicy)
     attachContextMenu(created.webContents, deps.contextMenu)

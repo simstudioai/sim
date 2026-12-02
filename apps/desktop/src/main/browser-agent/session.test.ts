@@ -2502,25 +2502,30 @@ describe('browser-agent session', () => {
     expect(readdirSync(directory)).toEqual([])
   })
 
-  it('sweeps staging files a previous run left behind, and nothing else', async () => {
+  it('sweeps staging files a previous run abandoned, and nothing else', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
     const stale = [
       '.sim-download-abcDEF123_-xyzABCDEFG',
       '.sim-download-abcDEF123_-xyzABCDEFG.crdownload',
     ]
+    // The other release channel may be downloading into the same folder right now.
+    const recent = '.sim-download-otherChannel123456789.crdownload'
     const kept = ['.sim-download-notes.txt', '.hidden', 'report.csv']
-    const longAgo = new Date(Date.now() - 60_000)
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
     for (const name of [...stale, ...kept]) {
       writeFileSync(join(directory, name), 'x')
-      utimesSync(join(directory, name), longAgo, longAgo)
+      utimesSync(join(directory, name), twoDaysAgo, twoDaysAgo)
     }
+    const aMinuteAgo = new Date(Date.now() - 60_000)
+    writeFileSync(join(directory, recent), 'x')
+    utimesSync(join(directory, recent), aMinuteAgo, aMinuteAgo)
 
     session = freshSession(win, {}, undefined, {
       getDirectory: () => directory,
       getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
     })
 
-    await vi.waitFor(() => expect(readdirSync(directory).sort()).toEqual([...kept].sort()))
+    await vi.waitFor(() => expect(readdirSync(directory).sort()).toEqual([...kept, recent].sort()))
   })
 
   it('cancels every active download on profile wipe without reviving late work', async () => {

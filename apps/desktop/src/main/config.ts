@@ -269,15 +269,6 @@ const DEFAULT_SETTINGS: DesktopSettings = {
  */
 export interface SettingsLoadProblem {
   kind: 'read-error' | 'unparseable' | 'invalid-origin'
-  /** The usable server URL the rejected file names, when one can be read from it. */
-  storedOrigin: string | null
-}
-
-/** Finds the server a damaged file still names, so a repair can say what it replaces. */
-function findStoredOrigin(raw: string): string | null {
-  const match = /"origin"\s*:\s*"([^"]*)"/.exec(raw)
-  const validated = match ? validateOriginInput(match[1]) : null
-  return validated?.ok ? canonicalOrigin(validated.origin) : null
 }
 
 export interface ConfigStore {
@@ -334,7 +325,7 @@ export function createConfigStore(
     raw = readFileSync(filePath, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      loadProblem = { kind: 'read-error', storedOrigin: null }
+      loadProblem = { kind: 'read-error' }
     }
   }
   if (raw !== null) {
@@ -345,7 +336,7 @@ export function createConfigStore(
       parsed = null
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      loadProblem = { kind: 'unparseable', storedOrigin: findStoredOrigin(raw) }
+      loadProblem = { kind: 'unparseable' }
     } else {
       const loadedSettings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<DesktopSettings>) }
       const validated =
@@ -355,7 +346,6 @@ export function createConfigStore(
       if (!validated?.ok) {
         loadProblem = {
           kind: typeof loadedSettings.origin === 'string' ? 'invalid-origin' : 'unparseable',
-          storedOrigin: null,
         }
       } else {
         const loaded = validated.origin
@@ -392,8 +382,9 @@ export function createConfigStore(
   /** Changes a failed write left only in memory; every later write retries them. */
   let unsavedChanges = false
   /**
-   * Sticky for the session: account-bearing stores were gated on persistence
-   * when they opened, so a write that recovers does not re-admit them mid-run.
+   * Set by a failed write and cleared only when `setOrigin` writes: account-bearing stores were
+   * gated on persistence when they opened, so an ordinary write that recovers does not re-admit
+   * them mid-run.
    */
   let writeFailedThisSession = false
 

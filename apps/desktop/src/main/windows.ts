@@ -46,7 +46,7 @@ export interface WindowPolicyDeps {
   appOrigin: () => string
   openAppWindow: (url: string) => void
   allowHttpLocalhost: boolean
-  isCommittedRelaunchPending: () => boolean
+  isExitCommitted: () => boolean
 }
 
 /**
@@ -90,7 +90,7 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
     registerPopupContents(child.webContents)
     attachWindowOpenPolicy(child.webContents, deps)
     child.webContents.on('will-prevent-unload', (event) => {
-      handleWillPreventUnload(child, event, deps.isCommittedRelaunchPending())
+      handleWillPreventUnload(child, event, deps.isExitCommitted())
     })
     const kind = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
     if (kind === 'popup-blank') {

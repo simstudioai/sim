@@ -907,8 +907,15 @@ function removeBrowserDownloadPlaceholder(active: ActiveBrowserDownload): void {
 const STAGING_FILE_PATTERN = /^\.sim-download-[A-Za-z0-9_-]{21}(?:\.crdownload)?$/
 
 /**
+ * How long a staging file must sit untouched before it counts as abandoned. A shorter cutoff
+ * could delete an in-flight download of this run or of the other release channel, which
+ * stages into the same Downloads folder.
+ */
+const ABANDONED_STAGING_AGE_MS = 24 * 60 * 60 * 1000
+
+/**
  * Deletes staging files an earlier run left when it quit or crashed mid-download. Files modified
- * since `before` may belong to a download this run has started, so they stay.
+ * since `before` may belong to a download still in progress, so they stay.
  */
 async function removeStaleBrowserDownloadStaging(
   directories: readonly string[],
@@ -1241,7 +1248,10 @@ export function initSession(
   const downloadDirectories = new Set([app.getPath('downloads')])
   const configuredDownloadDirectory = downloadSettings?.getDirectory()
   if (configuredDownloadDirectory) downloadDirectories.add(configuredDownloadDirectory)
-  void removeStaleBrowserDownloadStaging([...downloadDirectories], Date.now())
+  void removeStaleBrowserDownloadStaging(
+    [...downloadDirectories],
+    Date.now() - ABANDONED_STAGING_AGE_MS
+  )
   setPagePromptHost({
     tabContext: (contents) => {
       const scoped = scopedTabForContents(contents)
@@ -4161,13 +4171,10 @@ export function handleFocusedShortcut(
   // Accelerators and mouse buttons arrive before any chat has opened a browser.
   if (!getActiveBrowserScopeId()) return false
   // Tab-management accelerators belong to the visible Browser even after
-  // focus moves into Sim chrome. Otherwise Cmd-T/L/Shift-T silently stop
+  // focus moves into Sim chrome. Otherwise Cmd-T/Shift-T silently stop
   // behaving like browser shortcuts, and Cmd-W becomes especially unsafe.
   const visibleBrowserShortcut =
-    shortcut === 'close-tab' ||
-    shortcut === 'new-tab' ||
-    shortcut === 'reopen-closed-tab' ||
-    shortcut === 'focus-omnibox'
+    shortcut === 'close-tab' || shortcut === 'new-tab' || shortcut === 'reopen-closed-tab'
   const shortcutTab =
     focusedTabForShortcut(ownerWindow) ??
     (visibleBrowserShortcut ? visibleActiveTab(ownerWindow) : null)
@@ -4190,9 +4197,6 @@ export function handleFocusedShortcut(
     }
     case 'close-tab':
       closeTabFromUser(shortcutTab.id)
-      return true
-    case 'focus-omnibox':
-      focusRendererOmnibox('select')
       return true
     case 'reload-or-clear':
       userNavigate(shortcutTab.view.webContents, 'reload')
