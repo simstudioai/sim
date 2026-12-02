@@ -10,6 +10,7 @@ import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
 import { isSandboxLaunchIndeterminateError } from '@/lib/execution/non-retryable-error'
+import { SandboxAgentClient } from '@/lib/execution/remote-sandbox/agent/client'
 import {
   type AgentSandboxConnection,
   createAgentSandboxHandle,
@@ -489,6 +490,47 @@ describe('sandbox lifetime', () => {
       })
     } finally {
       await expiring.stop()
+    }
+  })
+
+  it('reports a launch the lifetime cancels before it starts as a provider limit', async () => {
+    // The agent's answer to a start still in its CLI check when the sandbox's lifetime runs out.
+    const server = createHttpServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
+      response.end(`${JSON.stringify({ type: 'rejected', seq: 0, reason: 'cancelled' })}\n`)
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const { port } = server.address() as AddressInfo
+      const sandbox = createAgentSandboxHandle(
+        connection({ baseUrl: `http://127.0.0.1:${port}`, expiresAtMs: Date.now() - 1 })
+      )
+      const result = await sandbox.runCommand('true', { timeoutMs: 10_000 })
+      expect(result).toMatchObject({ providerFailure: 'provider_limit' })
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+})
+
+describe('agent client', () => {
+  it('surfaces a cancellation that lands while an error response is still arriving', async () => {
+    // Sends an error status, then holds the body open, as a slow agent or network would.
+    const server = createHttpServer((_request, response) => {
+      response.writeHead(500, { 'Content-Type': 'application/json' })
+      response.write('{"error":')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const { port } = server.address() as AddressInfo
+      const client = new SandboxAgentClient(`http://127.0.0.1:${port}`, 'token')
+      const controller = new AbortController()
+      const reason = new Error('caller stopped')
+      setTimeout(() => controller.abort(reason), 200)
+      await expect(client.request('/v1/files', { signal: controller.signal })).rejects.toBe(reason)
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
     }
   })
 })

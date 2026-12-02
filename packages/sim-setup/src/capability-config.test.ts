@@ -4,7 +4,12 @@ import {
   envField,
 } from '@sim/deployment-config/env-capabilities'
 import { describe, expect, it } from 'vitest'
-import { CAPABILITY_SETUPS, defineCapabilitySetup } from './capability-config'
+import {
+  CAPABILITY_SETUPS,
+  defineCapabilitySetup,
+  matchesSetupCondition,
+  SANDBOX_SETUP,
+} from './capability-config'
 
 describe('capability setup configuration', () => {
   it('maps every runtime capability and provider exactly once', () => {
@@ -57,5 +62,21 @@ describe('capability setup configuration', () => {
         optionOrder: ['remote'],
       })
     ).toThrow(/unknown: MISSPELLED_REMOTE_KEY/)
+  })
+
+  it('keeps existing Kubernetes overrides selected, so accepting the wizard never drops them', () => {
+    const overrides = SANDBOX_SETUP.providers.kubernetes.prompts.find(
+      (prompt) => prompt.type === 'choice' && prompt.id === 'kubernetes-overrides'
+    )
+    const custom =
+      overrides?.type === 'choice'
+        ? overrides.options.find((option) => option.id === 'custom')
+        : undefined
+    const currentWhen = custom?.currentWhen
+    expect(currentWhen).toBeDefined()
+    if (!currentWhen) return
+    expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_MEMORY: '4Gi' })).toBe(true)
+    expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_IMAGE_PULL_SECRET: 'ghcr' })).toBe(true)
+    expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_RUNTIME_CLASS: 'gvisor' })).toBe(false)
   })
 })

@@ -1084,18 +1084,121 @@ export const STORAGE_CAPABILITY = defineCapability({
  * the cluster API. The provider also refuses at runtime inside a worker; this reports the
  * conflict before any sandbox is requested.
  */
-function kubernetesSandboxConflicts(
+/**
+ * A Kubernetes resource quantity (`resource.Quantity`): a signed decimal (`1`, `0.5`, `.5`, `5.`)
+ * with an optional binary suffix (`Ki` to `Ei`), decimal SI suffix (`m` to `E`), or decimal
+ * exponent (`1e3`).
+ */
+const KUBERNETES_QUANTITY_PATTERN =
+  /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:([eE][+-]?\d+)|(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E))?$/
+
+const KUBERNETES_QUANTITY_SUFFIXES: Readonly<Record<string, number>> = {
+  m: 1e-3,
+  k: 1e3,
+  M: 1e6,
+  G: 1e9,
+  T: 1e12,
+  P: 1e15,
+  E: 1e18,
+  Ki: 2 ** 10,
+  Mi: 2 ** 20,
+  Gi: 2 ** 30,
+  Ti: 2 ** 40,
+  Pi: 2 ** 50,
+  Ei: 2 ** 60,
+}
+
+/** A Kubernetes quantity's value in its base unit (cores or bytes), or null when it is not one. */
+export function kubernetesQuantityValue(quantity: string): number | null {
+  const match = KUBERNETES_QUANTITY_PATTERN.exec(quantity)
+  if (!match) return null
+  const [, mantissa, exponent = '', suffix] = match
+  return Number(`${mantissa}${exponent}`) * (suffix ? KUBERNETES_QUANTITY_SUFFIXES[suffix] : 1)
+}
+
+const KUBERNETES_QUANTITY_KEYS = [
+  'SANDBOX_K8S_CPU',
+  'SANDBOX_K8S_MEMORY',
+  'SANDBOX_K8S_EPHEMERAL_STORAGE',
+] as const
+const TOLERATION_OPERATORS = new Set(['Exists', 'Equal'])
+const TOLERATION_EFFECTS = new Set(['NoSchedule', 'PreferNoSchedule', 'NoExecute'])
+
+function parsedJson(values: EnvCapabilityValues, key: string): unknown {
+  try {
+    return JSON.parse(String(readValue(values, key)))
+  } catch {
+    return undefined
+  }
+}
+
+/** A toleration the provider accepts: each field it reads has the type and value it expects. */
+function isValidToleration(entry: unknown): boolean {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return false
+  const { key, operator, value, effect, tolerationSeconds } = entry as Record<string, unknown>
+  return (
+    (key === undefined || typeof key === 'string') &&
+    (value === undefined || typeof value === 'string') &&
+    (operator === undefined || TOLERATION_OPERATORS.has(String(operator))) &&
+    (effect === undefined || TOLERATION_EFFECTS.has(String(effect))) &&
+    (tolerationSeconds === undefined || Number.isInteger(tolerationSeconds))
+  )
+}
+
+/**
+ * The Kubernetes settings the provider would refuse at its first sandbox request, reported up
+ * front: a Trigger.dev deployment, a non-positive or malformed resource quantity, and a node
+ * selector or toleration of the wrong shape.
+ */
+function kubernetesSandboxIssues(
   values: EnvCapabilityValues
 ): readonly EnvProviderValidationIssue[] {
-  if (!isTruthyValue(values, 'TRIGGER_DEV_ENABLED')) return []
-  return [
-    {
+  const issues: EnvProviderValidationIssue[] = []
+  if (isTruthyValue(values, 'TRIGGER_DEV_ENABLED')) {
+    issues.push({
       kind: 'invalid',
       fields: ['TRIGGER_DEV_ENABLED'],
       message:
         'Kubernetes sandboxes run only in the Sim app, which Trigger.dev workers cannot reach them from; unset TRIGGER_DEV_ENABLED so executions run on the database-backed job queue',
-    },
-  ]
+    })
+  }
+  for (const key of KUBERNETES_QUANTITY_KEYS) {
+    if (!hasValue(values, key)) continue
+    const quantity = kubernetesQuantityValue(String(readValue(values, key)).trim())
+    if (quantity === null || quantity <= 0) {
+      issues.push({
+        kind: 'invalid',
+        fields: [key],
+        message: `${key} must be a positive Kubernetes quantity, such as 1, 500m, or 2Gi`,
+      })
+    }
+  }
+  if (hasValue(values, 'SANDBOX_K8S_NODE_SELECTOR')) {
+    const selector = parsedJson(values, 'SANDBOX_K8S_NODE_SELECTOR')
+    if (
+      typeof selector === 'object' &&
+      selector !== null &&
+      Object.values(selector).some((label) => typeof label !== 'string')
+    ) {
+      issues.push({
+        kind: 'invalid',
+        fields: ['SANDBOX_K8S_NODE_SELECTOR'],
+        message: 'SANDBOX_K8S_NODE_SELECTOR must map each node label key to a string value',
+      })
+    }
+  }
+  if (hasValue(values, 'SANDBOX_K8S_TOLERATIONS')) {
+    const tolerations = parsedJson(values, 'SANDBOX_K8S_TOLERATIONS')
+    if (Array.isArray(tolerations) && !tolerations.every(isValidToleration)) {
+      issues.push({
+        kind: 'invalid',
+        fields: ['SANDBOX_K8S_TOLERATIONS'],
+        message:
+          'SANDBOX_K8S_TOLERATIONS entries need string key and value, operator Exists or Equal, effect NoSchedule, PreferNoSchedule, or NoExecute, and integer tolerationSeconds',
+      })
+    }
+  }
+  return issues
 }
 
 export const SANDBOX_CAPABILITY = defineCapability({
@@ -1188,7 +1291,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
         envField('SANDBOX_K8S_IMAGE_PULL_SECRET'),
         envField('SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS'),
       ],
-      validate: kubernetesSandboxConflicts,
+      validate: kubernetesSandboxIssues,
     },
   ],
 } as const)
@@ -1271,7 +1374,7 @@ export function isSandboxKindAvailable(
   if (kind === 'function') return selected.state === 'ready'
   return (
     selected.active &&
-    (selected.id !== 'kubernetes' || kubernetesSandboxConflicts(values).length === 0) &&
+    (selected.id !== 'kubernetes' || selected.invalidFields.length === 0) &&
     inspectRequirement(SANDBOX_IMAGE_KIND_REQUIREMENTS[selected.id][kind], values).ready
   )
 }

@@ -35,6 +35,7 @@ const fileRoute = (route: string, query: Record<string, string>) =>
 
 describe('path validation', () => {
   it.each([
+    ['an empty path', ''],
     ['a NUL byte', '/tmp/a\0b'],
     ['a relative NUL byte', 'a\0b'],
     ['an absolute parent segment', '/tmp/../etc/passwd'],

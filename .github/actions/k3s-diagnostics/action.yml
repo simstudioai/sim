@@ -37,5 +37,5 @@ runs:
           kubectl logs --namespace "$APP_NAMESPACE" deploy/sim-app --tail=2000 > "$out/app.log" 2>&1
         fi
         kubectl get events --all-namespaces --sort-by=.lastTimestamp > "$out/events.txt" 2>&1
-        sudo journalctl --unit k3s --no-pager --lines 2000 | tee "$out/k3s.log" > /dev/null
+        sudo journalctl --unit k3s --no-pager --lines 2000 > "$out/k3s.log" 2>&1
         df -h / > "$out/disk.txt" 2>&1

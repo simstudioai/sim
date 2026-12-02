@@ -8,8 +8,10 @@ import {
   type SandboxAgentErrorCode,
 } from '@sim/sandbox-agent-protocol'
 import { generateShortId } from '@sim/utils/id'
+import { MAX_FRAME_PAYLOAD_BYTES } from '@/ipc'
 
 const READ_CHUNK_BYTES = 64 * 1024
+const LISTING_ENVELOPE_BYTES = Buffer.byteLength(JSON.stringify({ entries: [] }))
 
 /** A file operation failure the server maps to an HTTP status and protocol error code. */
 export class FileOperationError extends Error {
@@ -167,7 +169,8 @@ export async function removePath(target: string): Promise<void> {
  * Lists `root` to `depth` levels, following symlinks and reporting what they resolve to. A
  * dangling link or an entry that is neither a file nor a directory is skipped. Directories are
  * included, since one at the depth limit is the caller's only evidence the walk was cut short.
- * A directory reports size 0: its on-disk size says nothing to a caller.
+ * A directory reports size 0: its on-disk size says nothing to a caller. The serialized listing
+ * must fit one IPC frame, so long paths are bounded by bytes as well as by entry count.
  */
 export async function listDirectory(root: string, depth: number): Promise<ListFilesResponse> {
   const info = await stat(root).catch((error: unknown) => translate(error, root))
@@ -178,6 +181,8 @@ export async function listDirectory(root: string, depth: number): Promise<ListFi
   // Every name read counts, including the ones skipped, so a directory of dangling links or
   // sockets cannot make the walk unbounded while returning nothing.
   let visited = 0
+  /** Serialized size so far: the `{"entries":[]}` envelope plus each entry and its comma. */
+  let listingBytes = LISTING_ENVELOPE_BYTES
   const walk = async (directory: string, level: number): Promise<void> => {
     const handle = await opendir(directory).catch((error: unknown) => translate(error, directory))
     for await (const dirent of handle) {
@@ -191,7 +196,12 @@ export async function listDirectory(root: string, depth: number): Promise<ListFi
       const entryPath = path.join(directory, dirent.name)
       const entry = await describeEntry(dirent, entryPath)
       if (!entry) continue
-      entries.push({ path: entryPath, ...entry })
+      const listed = { path: entryPath, ...entry }
+      listingBytes += Buffer.byteLength(JSON.stringify(listed)) + 1
+      if (listingBytes > MAX_FRAME_PAYLOAD_BYTES) {
+        throw new FileOperationError('too_large', 'Listing exceeds the response size limit')
+      }
+      entries.push(listed)
       if (entry.kind === 'directory' && level < depth) await walk(entryPath, level + 1)
     }
   }

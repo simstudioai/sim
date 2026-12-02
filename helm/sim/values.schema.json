@@ -1501,6 +1501,12 @@
                   "type": "string",
                   "enum": ["internet", "restricted"]
                 },
+                "dns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
                 "blockedCidrs": {
                   "type": "array",
                   "items": {

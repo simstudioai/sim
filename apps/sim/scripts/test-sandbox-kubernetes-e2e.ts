@@ -21,6 +21,8 @@ import { getErrorMessage } from '@sim/utils/errors'
  * Before running it on EKS:
  * - Install the Helm chart's sandbox resources (namespace, RBAC, NetworkPolicies), and run this
  *   with a context bound to the app's service account so the suite proves that RBAC is enough.
+ *   The suite also inspects nodes and pod specs, which that account may not read: point
+ *   `SANDBOX_K8S_E2E_ADMIN_KUBECONFIG` at credentials that can, as the CI workflow does.
  * - Run it from inside the cluster VPC (a bastion or a pod): like the app, the provider talks to
  *   each sandbox's agent at its pod IP, and the sandbox NetworkPolicy must admit this machine on
  *   port 49983.

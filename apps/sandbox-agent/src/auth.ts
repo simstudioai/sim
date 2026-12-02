@@ -8,8 +8,8 @@ import { sandboxAgentTokenDigest } from '@sim/sandbox-agent-protocol'
  */
 export function isAuthorized(header: string | null, expectedSha256: Buffer): boolean {
   if (!header) return false
-  // RFC 6750 auth schemes are case-insensitive.
-  const match = /^Bearer ([\x21-\x7e]+)$/i.exec(header)
+  // RFC 6750: a case-insensitive scheme, then one or more spaces before the token.
+  const match = /^Bearer +([\x21-\x7e]+)$/i.exec(header)
   if (!match) return false
   return timingSafeEqual(Buffer.from(sandboxAgentTokenDigest(match[1]), 'hex'), expectedSha256)
 }

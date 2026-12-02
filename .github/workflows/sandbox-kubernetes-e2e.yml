@@ -132,6 +132,7 @@ jobs:
               - 'helm/sim/templates/sandbox-kubernetes.yaml'
               - 'helm/sim/templates/sandbox-admission-policy.yaml'
               - 'helm/sim/templates/networkpolicy.yaml'
+              - 'helm/sim/templates/_helpers.tpl'
               - '.github/sandbox-kubernetes-e2e/**'
               - '.github/actions/k3s-*/**'
               - '.github/workflows/sandbox-kubernetes-e2e.yml'

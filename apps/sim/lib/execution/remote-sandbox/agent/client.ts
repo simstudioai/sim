@@ -106,7 +106,10 @@ export class SandboxAgentClient {
         continue
       }
       if (response.ok) return response
-      throw await toRequestError(response)
+      const requestError = await toRequestError(response)
+      // Reading the error body swallows a cancellation, which must still surface as one.
+      options.signal?.throwIfAborted()
+      throw requestError
     }
   }
 

@@ -76,6 +76,14 @@ export function describeKubernetesApiFailure(error: unknown): KubernetesApiFailu
   }
 }
 
+/** The API server refused Sim's credentials outright (HTTP 401), on any call. */
+export function credentialsRejectedError(options?: ErrorOptions): KubernetesSandboxConfigError {
+  return new KubernetesSandboxConfigError(
+    "The Kubernetes API server rejected Sim's credentials (401). Fix the KUBECONFIG Sim runs with, or the service-account token mounted into its pod.",
+    options
+  )
+}
+
 /** Throttled or server-side failures; an unanswered request (no status) is retryable too. */
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504])
 
@@ -90,6 +98,7 @@ export function isRetryableKubernetesFailure(failure: KubernetesApiFailure): boo
  * keeps the API server's own message.
  */
 export function toPodCreateError(failure: KubernetesApiFailure, namespace: string): Error {
+  if (failure.status === 401) return credentialsRejectedError()
   if (failure.status === 403 && /exceeded quota/i.test(failure.message)) {
     return new KubernetesSandboxCapacityError(
       `The Kubernetes sandbox namespace "${namespace}" has reached its ResourceQuota, so no new sandbox can start until running ones finish. Raise the quota or lower concurrent sandbox use. Cluster detail: ${failure.message}`

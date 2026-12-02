@@ -31,6 +31,8 @@ spec:
     message: "Sandbox pods must not use the host network, PID, or IPC namespace."
   - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
     message: "Sandbox pods must set automountServiceAccountToken: false."
+  - expression: "object.spec.?volumes.orValue([]).all(v, v.?projected.?sources.orValue([]).all(s, !has(s.serviceAccountToken)))"
+    message: "Sandbox pods must not mount a projected service account token."
   - expression: >-
       object.spec.containers.all(c, !c.?securityContext.?privileged.orValue(false)) &&
       (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !c.?securityContext.?privileged.orValue(false))) &&

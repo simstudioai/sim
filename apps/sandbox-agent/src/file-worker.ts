@@ -237,14 +237,19 @@ export class FileWorker {
         this.send(encodeFrame(FRAME_KIND.cancel, id))
       }
     )
-    const result = readResultSchema.parse(
+    const result = readResultSchema.safeParse(
       await this.call(
         { op: 'read', path: this.resolve(path), ...(maxBytes !== undefined ? { maxBytes } : {}) },
         id,
         { download }
       )
     )
-    return { size: result.size, body: download.stream }
+    if (!result.success) {
+      // Cancelling unregisters the read and tells the worker to stop streaming it.
+      await download.stream.cancel()
+      throw new FileOperationError('internal', 'The file worker sent an invalid read result')
+    }
+    return { size: result.data.size, body: download.stream }
   }
 
   async write(path: string, body: ReadableStream<Uint8Array> | null): Promise<void> {
@@ -305,8 +310,9 @@ export class FileWorker {
         child.kill('SIGKILL')
       }
     })
-    child.on('exit', () => {
-      if (this.child === child) this.child = undefined
+    const settleAll = () => {
+      if (this.child !== child) return
+      this.child = undefined
       const failure = new FileOperationError('internal', 'The file worker exited')
       for (const pending of this.pending.values()) {
         pending.reject(failure)
@@ -314,6 +320,13 @@ export class FileWorker {
         pending.upload?.close()
       }
       this.pending.clear()
+    }
+    child.on('exit', settleAll)
+    // A worker that could not be spawned emits `error` and never `exit`.
+    child.on('error', (error) => {
+      logger.error('File worker failed', { error: getErrorMessage(error) })
+      child.kill('SIGKILL')
+      settleAll()
     })
     return child
   }
@@ -322,13 +335,17 @@ export class FileWorker {
     const pending = this.pending.get(frame.id)
     if (!pending) return
     switch (frame.kind) {
-      case FRAME_KIND.result:
+      case FRAME_KIND.result: {
+        // Decoded before the call is unregistered: a malformed reply restarts the worker, whose
+        // exit must still find this call to reject it.
+        const value = decodeJson(frame.payload)
         if (!pending.download) this.pending.delete(frame.id)
-        pending.resolve(decodeJson(frame.payload))
+        pending.resolve(value)
         return
+      }
       case FRAME_KIND.error: {
-        this.pending.delete(frame.id)
         const parsed = sandboxAgentErrorBodySchema.safeParse(decodeJson(frame.payload))
+        this.pending.delete(frame.id)
         const failure = parsed.success
           ? new FileOperationError(
               parsed.data.error.code,

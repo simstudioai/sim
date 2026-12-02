@@ -792,7 +792,41 @@ describe('sandbox kind availability', () => {
     {
       name: 'Kubernetes with tolerations that are not an array of objects',
       values: { ...KUBERNETES_FULL, SANDBOX_K8S_TOLERATIONS: '{"key":"sandbox"}' },
-      expected: { function: false, mothership: true, doc: true, pi: true },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a toleration operator the API does not have',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_TOLERATIONS: '[{"key":"sandbox","operator":"Matches"}]',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a node selector whose label value is not a string',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_NODE_SELECTOR: '{"pool":1}' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a memory limit that is not a quantity',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_MEMORY: 'lots' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a zero CPU limit',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_CPU: '0' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with quantities in every grammar form',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_CPU: '.5',
+        SANDBOX_K8S_MEMORY: '1.5Gi',
+        SANDBOX_K8S_EPHEMERAL_STORAGE: '4e9',
+        SANDBOX_K8S_NODE_SELECTOR: '{"pool":"sandboxes"}',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
     },
     {
       name: 'Kubernetes with an array of tolerations',

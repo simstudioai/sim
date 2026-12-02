@@ -153,6 +153,13 @@ describe('sandbox pod resources', () => {
     expect(halfQuantity('0.1Mi', 'bytes')).toBe('52429')
   })
 
+  it('accepts every form of the Kubernetes quantity grammar', () => {
+    expect(halfQuantity('.5Gi', 'bytes')).toBe('268435456')
+    expect(halfQuantity('2.', 'cpu')).toBe('1000m')
+    expect(halfQuantity('1e3', 'bytes')).toBe('500')
+    expect(halfQuantity('1E', 'bytes')).toBe('500000000000000000')
+  })
+
   it('gives the agent installer explicit requests and limits, so quota never sizes it by default', () => {
     const installer = build().spec?.initContainers?.[0]
     for (const bound of [installer?.resources?.requests, installer?.resources?.limits]) {

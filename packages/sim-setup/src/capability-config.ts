@@ -540,6 +540,51 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
 })
 
 /** Sandboxes are disabled while no provider's activation keys switch it on. */
+/** Every override the Kubernetes Customize choice prompts for; any one set makes it current. */
+const KUBERNETES_OVERRIDE_PROMPTS = [
+  { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
+  { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
+  { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_CPU',
+    input: 'text',
+    hint: 'CPU limit, default 1',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_MEMORY',
+    input: 'text',
+    hint: 'memory limit, default 2Gi',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_EPHEMERAL_STORAGE',
+    input: 'text',
+    hint: 'disk limit, default 4Gi',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_NODE_SELECTOR',
+    input: 'text',
+    validate: true,
+    hint: 'JSON object of node labels',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_TOLERATIONS',
+    input: 'text',
+    validate: true,
+    hint: 'JSON array of tolerations',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_IMAGE_PULL_SECRET',
+    input: 'text',
+    hint: 'pull secret in the sandbox namespace, for private images',
+  },
+] as const satisfies readonly SetupFieldPrompt[]
+
 const NO_SANDBOX_PROVIDER_ACTIVE: SetupCondition = {
   kind: 'all',
   conditions: SANDBOX_CAPABILITY.providers.flatMap((provider): SetupCondition[] =>
@@ -664,49 +709,14 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
               id: 'custom',
               label: 'Customize',
               hint: 'leave any prompt empty to keep its default',
-              prompts: [
-                { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
-                { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
-                { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
-                {
-                  type: 'field',
-                  key: 'SANDBOX_K8S_CPU',
-                  input: 'text',
-                  hint: 'CPU limit, default 1',
-                },
-                {
-                  type: 'field',
-                  key: 'SANDBOX_K8S_MEMORY',
-                  input: 'text',
-                  hint: 'memory limit, default 2Gi',
-                },
-                {
-                  type: 'field',
-                  key: 'SANDBOX_K8S_EPHEMERAL_STORAGE',
-                  input: 'text',
-                  hint: 'disk limit, default 4Gi',
-                },
-                {
-                  type: 'field',
-                  key: 'SANDBOX_K8S_NODE_SELECTOR',
-                  input: 'text',
-                  validate: true,
-                  hint: 'JSON object of node labels',
-                },
-                {
-                  type: 'field',
-                  key: 'SANDBOX_K8S_TOLERATIONS',
-                  input: 'text',
-                  validate: true,
-                  hint: 'JSON array of tolerations',
-                },
-                {
-                  type: 'field',
-                  key: 'SANDBOX_K8S_IMAGE_PULL_SECRET',
-                  input: 'text',
-                  hint: 'pull secret in the sandbox namespace, for private images',
-                },
-              ],
+              currentWhen: {
+                kind: 'any',
+                conditions: KUBERNETES_OVERRIDE_PROMPTS.map(({ key }) => ({
+                  kind: 'present' as const,
+                  key,
+                })),
+              },
+              prompts: KUBERNETES_OVERRIDE_PROMPTS,
             },
           ],
         },

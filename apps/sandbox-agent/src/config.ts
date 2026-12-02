@@ -40,7 +40,10 @@ function childBaseEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
     if (value === undefined || name.startsWith(SANDBOX_AGENT_ENV_PREFIX)) continue
     if (ORCHESTRATOR_VARIABLE.test(name)) {
       const isBarePort =
-        !name.startsWith('KUBERNETES_') && /_PORT$/.test(name) && !/_SERVICE_PORT$/.test(name)
+        !name.startsWith('KUBERNETES_') &&
+        /_PORT$/.test(name) &&
+        !/_SERVICE_PORT$/.test(name) &&
+        !/_PORT_\d+_(TCP|UDP|SCTP)_PORT$/.test(name)
       if (!isBarePort || /^(tcp|udp|sctp):\/\//.test(value)) continue
     }
     base[name] = value

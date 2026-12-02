@@ -342,7 +342,11 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
         try {
           return { pod: await cluster.createPod(build(name, digest), { signal }), name, token }
         } catch (error) {
-          if (!(error instanceof KubernetesApiError)) throw error
+          if (!(error instanceof KubernetesApiError)) {
+            // An aborted request may still have reached the API server.
+            if (signal.aborted) maybeCreated.add(name)
+            throw error
+          }
           const { failure } = error
           if (failure.status === 409) {
             if (maybeCreated.has(name)) {
@@ -535,20 +539,13 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       )
       // A pod too close to its cap for this lease is retired rather than left eligible for
       // shorter leases, so the session's files never split across two pods. Its agent keeps
-      // running until its own deadline; the reaper deletes it after the grace period.
-      const retiring = exhausted.flatMap((retired) =>
-        retired.metadata?.name ? [retired.metadata.name] : []
+      // running until its own deadline; the reaper deletes it after the grace period. A pod that
+      // could not be retired fails the lookup, since a later, shorter lease would pick it again.
+      await Promise.all(
+        exhausted.flatMap((retired) =>
+          retired.metadata?.name ? [cluster.setExpiresAt(retired.metadata.name, nowMs)] : []
+        )
       )
-      const retirements = await Promise.allSettled(
-        retiring.map((name) => cluster.setExpiresAt(name, nowMs))
-      )
-      retirements.forEach((outcome, index) => {
-        if (outcome.status === 'fulfilled') return
-        logger.warn('Failed to retire a session pod near its lifetime cap', {
-          name: retiring[index],
-          error: getErrorMessage(outcome.reason),
-        })
-      })
       const name = pod?.metadata?.name
       const baseUrl = pod ? agentBaseUrl(pod) : null
       if (!pod || !name || !baseUrl) return null
@@ -569,17 +566,23 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       const pod = await cluster.readPod(process.sandboxId, { signal })
       const baseUrl = pod ? agentBaseUrl(pod) : null
       const { token, digest } = podAgentCredentials(settings.tokenSecret, process.sandboxId)
-      // Only the session's own running, Sim-made pod, started with this deployment's token, can
-      // still hold the process; anything else means the recorded sandbox is gone.
+      // Only the session's own running, Sim-made pod can still hold the process; anything else
+      // means the recorded sandbox is gone.
       if (
         !pod ||
         !baseUrl ||
         pod.status?.phase !== 'Running' ||
         !isSimManagedPod(pod) ||
-        pod.metadata?.labels?.[SESSION_LABEL] !== sessionLabelValue(process.sessionKey) ||
-        podTokenDigest(pod) !== digest
+        pod.metadata?.labels?.[SESSION_LABEL] !== sessionLabelValue(process.sessionKey)
       ) {
         return
+      }
+      // A pod started before a secret rotation can no longer be asked to stop, yet may still be
+      // running the command. Deleting it is the only stop left; the receipt stays open until a
+      // later attempt finds the pod gone.
+      if (podTokenDigest(pod) !== digest) {
+        await cluster.deletePod(process.sandboxId, { signal })
+        throw new Error('Sandbox command exit is unconfirmed until its pre-rotation pod is gone')
       }
       // The agent tombstones a key it has not seen, so a recorded command whose start never
       // arrived is confirmed too; only an unanswered or unconfirmed stop leaves the receipt open.

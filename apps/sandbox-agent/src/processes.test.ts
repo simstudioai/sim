@@ -41,6 +41,7 @@ beforeAll(async () => {
       REDIS_SERVICE_PORT: '6379',
       REDIS_PORT: 'tcp://10.0.0.9:6379',
       REDIS_PORT_6379_TCP_ADDR: '10.0.0.9',
+      REDIS_PORT_6379_TCP_PORT: '6379',
     },
   })
 })
@@ -160,6 +161,14 @@ describe('process budgets', () => {
     await vi.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 })
   })
 
+  it('reports an exit that beat the timeout even while a background holder drains the pipe', async () => {
+    const events = await readEvents(
+      await agent.startProcess({ shell: 'sleep 3 & exit 0', timeoutMs: 500 })
+    )
+    expect(events.at(-1)).toEqual(expect.objectContaining({ type: 'exit', exitCode: 0 }))
+    expect(events.at(-1)).not.toHaveProperty('timedOut')
+  })
+
   it('signals the whole group on request', async () => {
     const processKey = generateId()
     const response = await agent.startProcess({ processKey, shell: 'sleep 600' })
@@ -224,6 +233,12 @@ describe('idempotent launch and reattach', () => {
   it('answers 404 for an unknown processKey', async () => {
     const response = await agent.request(sandboxAgentProcessEventsPath(generateId()))
     expect(response.status).toBe(404)
+  })
+
+  it('answers 400 for a processKey with malformed percent-encoding', async () => {
+    const response = await agent.request('/v1/processes/%E0%A4%A/events')
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: 'invalid_request' } })
   })
 })
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import path from 'node:path'
 import {
@@ -24,7 +24,7 @@ describe('authentication', () => {
         {},
         { Authorization: `Bearer ${agent.token}x` },
         { Authorization: `Basic ${agent.token}` },
-        { Authorization: `Bearer  ${agent.token}` },
+        { Authorization: `Bearer${agent.token}` },
       ]
       for (const headers of attempts) {
         const response = await fetch(route, { headers })
@@ -36,6 +36,9 @@ describe('authentication', () => {
       expect(authorized.status).toBe(200)
       const lowercase = await fetch(route, { headers: { Authorization: `bearer ${agent.token}` } })
       expect(lowercase.status).toBe(200)
+      // RFC 6750 allows one or more spaces between the scheme and the token.
+      const spaced = await fetch(route, { headers: { Authorization: `Bearer   ${agent.token}` } })
+      expect(spaced.status).toBe(200)
     } finally {
       await agent.stop()
     }
@@ -146,6 +149,34 @@ describe('lifetime', () => {
       })
       expect(await agent.exited).toBe(0)
       await vi.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 5_000 })
+    } finally {
+      await agent.stop()
+    }
+  })
+
+  it('refuses starts and renewals once the lifetime has ended, during the exit flush', async () => {
+    const agent = await startTestAgent(AGENT_ENTRY, {
+      env: { [SANDBOX_AGENT_EXPIRES_AT_ENV]: String(Date.now() + 2_000) },
+    })
+    try {
+      const expiring = await readEvents(
+        await agent.startProcess({ shell: 'sleep 600', timeoutMs: 60_000 })
+      )
+      expect(expiring.at(-1)).toMatchObject({ lifetimeExpired: true })
+
+      const pidFile = path.join(agent.root, `late-${generateId()}`)
+      const late = await readEvents(
+        await agent.startProcess({ shell: `echo $$ > ${pidFile}; sleep 600`, timeoutMs: 60_000 })
+      )
+      expect(late).toEqual([expect.objectContaining({ type: 'rejected', reason: 'cancelled' })])
+      expect(existsSync(pidFile)).toBe(false)
+
+      const renewal = await agent.request(SANDBOX_AGENT_ROUTES.lifetime, {
+        method: 'POST',
+        body: JSON.stringify({ ttlMs: 3_600_000 }),
+      })
+      expect(await renewal.json()).toEqual({ remainingMs: 0 })
+      expect(await agent.exited).toBe(0)
     } finally {
       await agent.stop()
     }

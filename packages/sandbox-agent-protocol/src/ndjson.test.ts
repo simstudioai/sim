@@ -17,6 +17,13 @@ describe('NdjsonDecoder', () => {
     expect(() => decoder.push(bytes(`"${'x'.repeat(32)}`))).toThrow(NdjsonDecodeError)
   })
 
+  it('measures the bound in bytes, so multi-byte characters cannot stretch it', () => {
+    const line = `"${'€'.repeat(8)}"`
+    expect(line.length).toBeLessThanOrEqual(16)
+    expect(() => new NdjsonDecoder(16).push(bytes(`${line}\n`))).toThrow(NdjsonDecodeError)
+    expect(() => new NdjsonDecoder(16).push(bytes(line))).toThrow(NdjsonDecodeError)
+  })
+
   it('treats a stream that ends mid-line as truncated', () => {
     const decoder = new NdjsonDecoder()
     decoder.push(bytes('{"type":"exit"'))

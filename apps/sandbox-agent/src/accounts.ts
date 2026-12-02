@@ -51,7 +51,8 @@ function findPasswdEntry(passwd: string, name: string): SandboxUserEntry | null 
 
 /**
  * Creates the sandbox user's home when it is missing and sits directly under `homeRoot`, handing
- * it to the user. An existing home is left as the image (or volume) made it, and a home elsewhere
+ * it to the user, and creates `homeRoot` itself (left to root) for an image that has none. An
+ * existing home is left as the image (or volume) made it, and a home elsewhere
  * is never created: chowning a path an image chose could give the user a system directory.
  */
 export function prepareSandboxHome(entry: SandboxUserEntry, homeRoot = '/home'): void {
@@ -62,6 +63,7 @@ export function prepareSandboxHome(entry: SandboxUserEntry, homeRoot = '/home'):
     })
     return
   }
+  mkdirSync(homeRoot, { recursive: true })
   try {
     mkdirSync(entry.home)
   } catch (error) {

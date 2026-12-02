@@ -6,6 +6,8 @@ export function encodeNdjson(value: unknown): string {
   return `${JSON.stringify(value)}\n`
 }
 
+const NEWLINE = 0x0a
+
 /** A line exceeded the decoder's bound, or the stream ended mid-line. */
 export class NdjsonDecodeError extends Error {
   constructor(message: string) {
@@ -16,44 +18,64 @@ export class NdjsonDecodeError extends Error {
 
 /**
  * Incremental NDJSON decoder over a byte stream. Chunks may split lines and multi-byte
- * characters anywhere. A line longer than `maxLineBytes` throws instead of buffering without
- * bound, and {@link finish} throws when the stream ended mid-line, since a truncated final event
- * is a transport failure rather than an event.
+ * characters anywhere. Lines are split on the newline byte, which never occurs inside a UTF-8
+ * multi-byte sequence, so the bound is measured in bytes: a line longer than `maxLineBytes`
+ * throws instead of buffering without bound, and {@link finish} throws when the stream ended
+ * mid-line, since a truncated final event is a transport failure rather than an event.
  */
 export class NdjsonDecoder {
   private readonly decoder = new TextDecoder('utf-8', { fatal: true })
-  private pending = ''
+  private pending: Uint8Array[] = []
+  private pendingBytes = 0
 
   constructor(private readonly maxLineBytes = SANDBOX_AGENT_MAX_NDJSON_LINE_BYTES) {}
 
   /** Returns every value completed by this chunk, in order. */
   push(chunk: Uint8Array): unknown[] {
-    this.pending += this.decoder.decode(chunk, { stream: true })
     const values: unknown[] = []
-    let newline = this.pending.indexOf('\n')
-    while (newline !== -1) {
-      const line = this.pending.slice(0, newline)
-      this.pending = this.pending.slice(newline + 1)
+    let start = 0
+    for (let newline = chunk.indexOf(NEWLINE); newline !== -1; ) {
+      const line = this.takeLine(chunk.subarray(start, newline))
       if (line.trim()) values.push(this.parse(line))
-      newline = this.pending.indexOf('\n')
+      start = newline + 1
+      newline = chunk.indexOf(NEWLINE, start)
     }
-    if (this.pending.length > this.maxLineBytes) {
-      throw new NdjsonDecodeError(`NDJSON line exceeds ${this.maxLineBytes} bytes`)
+    const rest = chunk.subarray(start)
+    if (rest.byteLength > 0) {
+      this.charge(rest.byteLength)
+      this.pending.push(rest.slice())
     }
     return values
   }
 
   /** Asserts the stream ended on a line boundary. */
   finish(): void {
-    this.pending += this.decoder.decode()
-    if (this.pending.trim()) throw new NdjsonDecodeError('NDJSON stream ended mid-line')
-    this.pending = ''
+    const rest = this.takeLine(new Uint8Array(0))
+    if (rest.trim()) throw new NdjsonDecodeError('NDJSON stream ended mid-line')
+  }
+
+  private charge(bytes: number): void {
+    this.pendingBytes += bytes
+    if (this.pendingBytes > this.maxLineBytes) {
+      throw new NdjsonDecodeError(`NDJSON line exceeds ${this.maxLineBytes} bytes`)
+    }
+  }
+
+  /** Joins the buffered start of a line with its final piece and decodes it. */
+  private takeLine(tail: Uint8Array): string {
+    this.charge(tail.byteLength)
+    const line = new Uint8Array(this.pendingBytes)
+    let offset = 0
+    for (const part of [...this.pending, tail]) {
+      line.set(part, offset)
+      offset += part.byteLength
+    }
+    this.pending = []
+    this.pendingBytes = 0
+    return this.decoder.decode(line)
   }
 
   private parse(line: string): unknown {
-    if (line.length > this.maxLineBytes) {
-      throw new NdjsonDecodeError(`NDJSON line exceeds ${this.maxLineBytes} bytes`)
-    }
     try {
       return JSON.parse(line)
     } catch {

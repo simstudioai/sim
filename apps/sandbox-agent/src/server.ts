@@ -151,6 +151,15 @@ function eventStream(record: ProcessRecord, from: number): Response {
   })
 }
 
+/** A percent-decoded path segment; malformed escapes are the client's error, not the agent's. */
+function decodePathSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    throw new RequestError('invalid_request', 'Path segment is not valid percent-encoding')
+  }
+}
+
 function parseSeq(value: string | null): number {
   if (value === null) return 0
   const seq = Number(value)
@@ -181,7 +190,7 @@ async function route(request: Request, url: URL, deps: AgentServerDependencies) 
 
   const processRoute = /^\/v1\/processes\/([^/]+)\/(events|signal)$/.exec(pathname)
   if (processRoute) {
-    const key = parse(sandboxAgentProcessKeySchema, decodeURIComponent(processRoute[1]))
+    const key = parse(sandboxAgentProcessKeySchema, decodePathSegment(processRoute[1]))
     if (processRoute[2] === 'events') {
       if (method !== 'GET') throw new RequestError('method_not_allowed', 'Use GET')
       const record = deps.processes.get(key)

@@ -90,7 +90,7 @@ type WatchStep =
   | { kind: 'error-event'; code: number }
 
 /** How the next pod create is answered; unscripted creates succeed. */
-type CreateStep = 'store-then-drop' | 'conflict' | 'quota' | 'forbidden'
+type CreateStep = 'store-then-drop' | 'store-then-hang' | 'conflict' | 'quota' | 'forbidden'
 
 interface Watcher {
   name: string
@@ -127,6 +127,10 @@ class FakeKubernetes {
   readonly deleteQueries: string[] = []
   /** When set, RuntimeClass reads are accepted but never answered. */
   hangRuntimeClassReads = false
+  /** When set, every pod patch is refused as forbidden. */
+  refusePatches = false
+  /** When set, every request is refused as unauthenticated, as for a revoked token. */
+  rejectCredentials = false
   private hung: ServerResponse[] = []
   /** The API may return fewer items than `limit`; a small page exercises `continue`. */
   maxPageSize = Number.POSITIVE_INFINITY
@@ -168,6 +172,8 @@ class FakeKubernetes {
     this.watchStartedAt.length = 0
     this.deleteQueries.length = 0
     this.hangRuntimeClassReads = false
+    this.refusePatches = false
+    this.rejectCredentials = false
     for (const response of this.hung) response.destroy()
     this.hung = []
     this.log = []
@@ -246,6 +252,7 @@ class FakeKubernetes {
     const json = (code: number, body: unknown) => {
       response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
     }
+    if (this.rejectCredentials) return json(401, statusBody(401, 'Unauthorized', 'Unauthorized'))
 
     const runtimeClass = /^\/apis\/node\.k8s\.io\/v1\/runtimeclasses\/([^/]+)$/.exec(url.pathname)
     if (runtimeClass && method === 'GET') {
@@ -315,6 +322,8 @@ class FakeKubernetes {
       this.onCreate(name)
       // The pod exists, but the client never hears so: the create's outcome is ambiguous.
       if (step === 'store-then-drop') return void request.socket.destroy()
+      // The pod exists, and the client gives up waiting before any answer arrives.
+      if (step === 'store-then-hang') return void this.hung.push(response)
       return json(201, stored)
     }
     if (url.pathname === collection && method === 'GET') {
@@ -350,6 +359,9 @@ class FakeKubernetes {
         return json(200, this.pods.get(item[1]))
       }
       if (method === 'PATCH') {
+        if (this.refusePatches) {
+          return json(403, statusBody(403, 'Forbidden', 'pods is forbidden: patch refused'))
+        }
         if (request.headers['content-type'] !== MERGE_PATCH) {
           return json(415, statusBody(415, 'UnsupportedMediaType', 'unsupported patch type'))
         }
@@ -653,6 +665,17 @@ describe('create', () => {
     expect(String(error)).toMatch(/SANDBOX_K8S_NAMESPACE/)
   })
 
+  it('reports credentials the API server rejects as configuration, with or without a RuntimeClass', async () => {
+    cluster.rejectCredentials = true
+    for (const isolation of [{}, { runtimeClass: '', allowUnisolated: true }]) {
+      const error = await configure(isolation)
+        .create('code', { lifetimeMs: 60_000 })
+        .catch((caught: unknown) => caught)
+      expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+      expect(String(error)).toMatch(/rejected Sim's credentials/)
+    }
+  })
+
   it('adopts its own pod when the create it retries had already succeeded', async () => {
     cluster.createScript.push('store-then-drop')
     cluster.onCreate = (name) => startPod(name)
@@ -674,6 +697,12 @@ describe('create', () => {
     await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
       /ResourceQuota/
     )
+    await vi.waitFor(() => expect(cluster.pods.size).toBe(0))
+  })
+
+  it('deletes a pod whose create was still unanswered when the create deadline passed', async () => {
+    cluster.createScript.push('store-then-hang')
+    await expect(configure().create('code', { lifetimeMs: 1_000 })).rejects.toThrow()
     await vi.waitFor(() => expect(cluster.pods.size).toBe(0))
   })
 
@@ -979,6 +1008,20 @@ describe('findSessionSandbox', () => {
     expect(short?.sandboxId).toBe('fresh')
   })
 
+  it('fails the lookup when a pod near its cap cannot be retired', async () => {
+    seedPod({
+      name: 'near-cap',
+      createdAgoMs: 23.9 * HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+    })
+    seedPod({ name: 'fresh', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    cluster.refusePatches = true
+    await expect(
+      configure().findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
+    ).rejects.toThrow(/patch refused/)
+  })
+
   it('resolves null when the session has no live pod', async () => {
     seedPod({ name: 'expired', createdAgoMs: HOUR_MS, expiresInMs: -1_000, sessionKey: 'chat' })
     await expect(configure().findSessionSandbox?.('chat', {})).resolves.toBeNull()
@@ -1009,7 +1052,7 @@ describe('stopSessionProcess', () => {
     ).rejects.toThrow(/unconfirmed/)
   })
 
-  it('never signals a pod of another session, not made by Sim, or started with another token', async () => {
+  it('never signals a pod of another session or not made by Sim', async () => {
     seedPod({ name: 'other-session', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'x' })
     seedPod({
       name: 'not-ours',
@@ -1018,23 +1061,35 @@ describe('stopSessionProcess', () => {
       sessionKey: 'chat',
       managed: false,
     })
-    seedPod({
-      name: 'foreign-token',
-      createdAgoMs: HOUR_MS,
-      expiresInMs: HOUR_MS,
-      sessionKey: 'chat',
-      secret: OTHER_SECRET,
-    })
-    // The stand-in agent would accept every token here, so only the provider's checks stop a call.
-    agent.accepted.add(digestFor('foreign-token'))
     const sandboxes = configure()
-    for (const sandboxId of ['other-session', 'not-ours', 'foreign-token', 'missing']) {
+    for (const sandboxId of ['other-session', 'not-ours', 'missing']) {
       await sandboxes.stopSessionProcess?.(
         { id: 'process-1', sandboxId, sessionKey: 'chat' },
         AbortSignal.timeout(5_000)
       )
     }
     expect(agent.log).toEqual([])
+    expect([...cluster.pods.keys()].sort()).toEqual(['not-ours', 'other-session'])
+  })
+
+  it('deletes a pre-rotation pod it cannot signal, confirming the stop only once it is gone', async () => {
+    seedPod({
+      name: 'pre-rotation',
+      createdAgoMs: HOUR_MS,
+      expiresInMs: HOUR_MS,
+      sessionKey: 'chat',
+      secret: OTHER_SECRET,
+    })
+    const sandboxes = configure()
+    const stop = () =>
+      sandboxes.stopSessionProcess?.(
+        { id: 'process-1', sandboxId: 'pre-rotation', sessionKey: 'chat' },
+        AbortSignal.timeout(5_000)
+      )
+    await expect(stop()).rejects.toThrow(/unconfirmed/)
+    expect(agent.log).toEqual([])
+    await vi.waitFor(() => expect(cluster.pods.has('pre-rotation')).toBe(false))
+    await expect(stop()).resolves.toBeUndefined()
   })
 })
 

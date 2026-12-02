@@ -24,9 +24,11 @@ export class Lifetime {
   /**
    * Keeps the sandbox alive at least `ttlMs` from now, unless the deadline is already later, and
    * returns the milliseconds remaining. Durations rather than instants keep the app's and the
-   * pod's clocks from having to agree.
+   * pod's clocks from having to agree. Once the deadline has passed the sandbox is shutting down,
+   * so a renewal changes nothing and reports 0.
    */
   extend(ttlMs: number): number {
+    if (this.expired) return 0
     const requested = Date.now() + ttlMs
     if (this.deadlineMs === undefined || requested > this.deadlineMs) {
       this.deadlineMs = requested

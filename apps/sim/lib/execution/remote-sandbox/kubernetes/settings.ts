@@ -1,4 +1,5 @@
 import type { V1Toleration } from '@kubernetes/client-node'
+import { kubernetesQuantityValue } from '@sim/deployment-config/env-capabilities'
 import { z } from 'zod'
 import { type env, isTruthy } from '@/lib/core/config/env'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
@@ -71,26 +72,6 @@ const DEFAULT_RESOURCES: KubernetesSandboxResources = {
   ephemeralStorage: '4Gi',
 }
 
-/** Kubernetes resource quantity: a decimal number with an optional SI or binary suffix. */
-const QUANTITY_PATTERN = /^(\d+(?:\.\d+)?)(m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$/
-
-const QUANTITY_MULTIPLIERS: Record<string, number> = {
-  '': 1,
-  m: 1e-3,
-  k: 1e3,
-  M: 1e6,
-  G: 1e9,
-  T: 1e12,
-  P: 1e15,
-  E: 1e18,
-  Ki: 2 ** 10,
-  Mi: 2 ** 20,
-  Gi: 2 ** 30,
-  Ti: 2 ** 40,
-  Pi: 2 ** 50,
-  Ei: 2 ** 60,
-}
-
 const tolerationsSchema = z.array(
   z.object({
     key: z.string().optional(),
@@ -103,19 +84,12 @@ const tolerationsSchema = z.array(
 
 const nodeSelectorSchema = z.record(z.string(), z.string())
 
-/** Value of a quantity in its base unit (cores or bytes), or null when it is not one. */
-function quantityValue(quantity: string): number | null {
-  const match = QUANTITY_PATTERN.exec(quantity)
-  if (!match) return null
-  return Number(match[1]) * QUANTITY_MULTIPLIERS[match[2] ?? '']
-}
-
 /**
  * Half of a resource limit, for the request that pairs with it: CPU in whole milli-cores, bytes
  * rounded up to a whole byte, so the request is always a valid quantity and never rounds to zero.
  */
 export function halfQuantity(quantity: string, unit: 'cpu' | 'bytes'): string {
-  const value = quantityValue(quantity)
+  const value = kubernetesQuantityValue(quantity)
   if (value === null) throw new Error(`Invalid Kubernetes quantity: ${quantity}`)
   // Rounded to whole units before halving, so binary-fraction noise (0.3 * 1000) cannot add one.
   return unit === 'cpu'
@@ -125,7 +99,7 @@ export function halfQuantity(quantity: string, unit: 'cpu' | 'bytes'): string {
 
 function readQuantity(name: string, value: string | undefined, fallback: string): string {
   const quantity = value?.trim() || fallback
-  const parsed = quantityValue(quantity)
+  const parsed = kubernetesQuantityValue(quantity)
   if (parsed === null || parsed <= 0) {
     throw new KubernetesSandboxConfigError(
       `${name} must be a positive Kubernetes quantity such as ${fallback}, not "${quantity}".`

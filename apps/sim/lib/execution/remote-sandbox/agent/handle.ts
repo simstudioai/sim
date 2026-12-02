@@ -477,6 +477,10 @@ class AgentSandboxHandle implements SandboxHandle {
         if (terminal.reason === 'cli_stale') throw new SessionCliStaleError()
         if (terminal.reason === 'cli_check_failed') throw new SessionCliVerificationError()
         options.signal?.throwIfAborted()
+        // The agent cancels a launch still in progress when the sandbox's lifetime runs out.
+        if (terminal.reason === 'cancelled' && Date.now() >= this.deadlineAtMs) {
+          return providerLimitCommandResult(SANDBOX_LIFETIME_LIMIT_ERROR)
+        }
         throw new Error(
           `Sandbox command did not start (${terminal.reason})${terminal.message ? `: ${terminal.message}` : ''}`
         )

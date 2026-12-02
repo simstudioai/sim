@@ -3,7 +3,10 @@ import {
   isKubernetesStatus,
   type SandboxCluster,
 } from '@/lib/execution/remote-sandbox/kubernetes/cluster'
-import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
+import {
+  credentialsRejectedError,
+  KubernetesSandboxConfigError,
+} from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import type { KubernetesSandboxSettings } from '@/lib/execution/remote-sandbox/kubernetes/settings'
 
 const logger = createLogger('KubernetesSandboxIsolation')
@@ -89,6 +92,7 @@ export class IsolationGuard {
     try {
       handler = await this.cluster.readRuntimeClassHandler(runtimeClassName, { signal })
     } catch (error) {
+      if (isKubernetesStatus(error, 401)) throw credentialsRejectedError({ cause: error })
       if (isKubernetesStatus(error, 403)) {
         throw new KubernetesSandboxConfigError(
           `Sim's service account may not read RuntimeClass "${runtimeClassName}". Grant it get on runtimeclasses (a ClusterRole), so the isolation of SANDBOX_K8S_RUNTIME_CLASS can be verified.`,

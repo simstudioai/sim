@@ -204,6 +204,8 @@ export type StartOutcome =
  */
 export class ProcessTable {
   private readonly records = new Map<string, ProcessRecord>()
+  /** Set by {@link expireAll}; a start arriving afterwards is refused instead of launched. */
+  private expired = false
 
   /**
    * @param asUser Checks a launch's CLI, and repeats a command's descendant sweep, as the sandbox
@@ -239,6 +241,10 @@ export class ProcessTable {
       request.reapDescendants === true
     )
     this.records.set(request.processKey, record)
+    if (this.expired) {
+      record.expire()
+      return { record }
+    }
     void this.launch(record, request).catch((error: unknown) => {
       logger.error('Process launch failed', { error: getErrorMessage(error) })
       record.emit({ type: 'rejected', reason: 'spawn_failed', message: getErrorMessage(error) })
@@ -262,8 +268,12 @@ export class ProcessTable {
     return false
   }
 
-  /** Ends every live record; used when the sandbox's lifetime ends or the pod is stopping. */
+  /**
+   * Ends every live record and refuses every later start; used when the sandbox's lifetime ends
+   * or the pod is stopping, so nothing launched during the shutdown flush outlives the agent.
+   */
   expireAll(): void {
+    this.expired = true
     for (const record of this.records.values()) record.expire()
   }
 
@@ -448,6 +458,8 @@ function superviseProcess(
 
   child.on('exit', (code, signal) => {
     exit = { code, signal }
+    // Exited in time: the descendant sweep and pipe drain must not turn it into a timeout.
+    clearTimeout(timeoutTimer)
     if (record.reapDescendants) {
       killGroup(pid, 'SIGKILL')
       // The daemon's sweep and the sandbox user's see different processes' environments, so

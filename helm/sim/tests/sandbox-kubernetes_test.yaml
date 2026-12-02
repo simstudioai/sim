@@ -433,12 +433,20 @@ tests:
           path: spec.egress
           count: 2
       - equal:
-          path: spec.egress[0].ports
+          path: spec.egress[0]
           value:
-            - protocol: UDP
-              port: 53
-            - protocol: TCP
-              port: 53
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+                podSelector:
+                  matchLabels:
+                    k8s-app: kube-dns
+            ports:
+              - protocol: UDP
+                port: 53
+              - protocol: TCP
+                port: 53
       - equal:
           path: spec.egress[1]
           value:
@@ -458,6 +466,62 @@ tests:
       - lengthEqual:
           path: spec.egress
           count: 1
+
+  - it: sends DNS only to the configured resolvers, and none when they are empty
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.egress.profile: restricted
+      sandbox.kubernetes.egress.dns: []
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - isNullOrEmpty:
+          path: spec.egress
+
+  - it: refuses namespace labels that would replace the Pod Security level
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.namespace.labels:
+        pod-security.kubernetes.io/enforce: privileged
+    asserts:
+      - failedTemplate:
+          errorPattern: "must not set \"pod-security.kubernetes.io/enforce\""
+
+  - it: refuses sandbox resources below the agent init container's limits
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.resources.memory: 64Mi
+    asserts:
+      - failedTemplate:
+          errorPattern: "resources.memory \"64Mi\" is below 128Mi"
+
+  - it: compares resource floors by quantity, not by text
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.resources.cpu: "0.1"
+      sandbox.kubernetes.resources.memory: 0.125Gi
+      sandbox.kubernetes.resources.ephemeralStorage: 32Mi
+    documentSelector:
+      path: kind
+      value: LimitRange
+    asserts:
+      - equal:
+          path: spec.limits[0].max.memory
+          value: 0.125Gi
+
+  - it: skips the resource floors without a LimitRange
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.limitRange.enabled: false
+      sandbox.kubernetes.resources.memory: 64Mi
+    asserts:
+      - notFailedTemplate: {}
 
   - it: caps concurrent sandboxes and their resources with a quota
     template: sandbox-kubernetes.yaml
@@ -622,6 +686,8 @@ tests:
               message: "Sandbox pods must not use the host network, PID, or IPC namespace."
             - expression: "object.spec.?automountServiceAccountToken.orValue(true) == false"
               message: "Sandbox pods must set automountServiceAccountToken: false."
+            - expression: "object.spec.?volumes.orValue([]).all(v, v.?projected.?sources.orValue([]).all(s, !has(s.serviceAccountToken)))"
+              message: "Sandbox pods must not mount a projected service account token."
             - expression: >-
                 object.spec.containers.all(c, !c.?securityContext.?privileged.orValue(false)) &&
                 (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !c.?securityContext.?privileged.orValue(false))) &&
@@ -640,7 +706,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.validations
-          count: 3
+          count: 4
       - equal:
           path: spec.validations[0].message
           value: "Sandbox pods must not use the host network, PID, or IPC namespace."

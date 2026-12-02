@@ -164,8 +164,10 @@ jobs:
               exit 1
             fi
             verification_changed=false
+            # grep reads the whole listing: -q would close the pipe at the first match
+            # and fail the pipeline under pipefail while gh is still paging.
             if gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename' \
-              | grep -qE '^(\.github/workflows/sandbox-images\.yml|\.github/actions/image/.*|apps/sim/scripts/(verify-sandbox-image|function-sandbox-parity-manifest)\.ts)$'; then
+              | grep -E '^(\.github/workflows/sandbox-images\.yml|\.github/actions/image/.*|apps/sim/scripts/(verify-sandbox-image|function-sandbox-parity-manifest)\.ts)$' > /dev/null; then
               verification_changed=true
             fi
           else
@@ -293,8 +295,10 @@ jobs:
           sbom-image: ${{ env.ARCH_REF }}
 
   # Joins the two architectures under the content tag the app references, then signs
-  # and attests that index. A kind whose architecture legs did not both publish
-  # fails here instead of exposing a single-architecture reference.
+  # and attests that index. Runs after a failed build leg too, so the other kinds and
+  # the index-only retry still publish; a kind joins only when both architectures are
+  # published and signed by this workflow, so a leg that pushed but failed to attest
+  # or sign is never exposed, and the next run rebuilds it.
   publish:
     name: publish (${{ matrix.kind }})
     needs: [plan, build]
@@ -327,15 +331,28 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
       - name: Publish the multi-arch content tag
         id: index
         env:
           REF: ${{ matrix.ref }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           for arch in amd64 arm64; do
             if ! docker buildx imagetools inspect "${REF}-${arch}" > /dev/null; then
               echo "::error::${REF}-${arch} is not published; not publishing ${REF}"
+              exit 1
+            fi
+            # The build leg signs last, after both attestations, so a signature means
+            # the leg finished.
+            if ! cosign verify \
+              --certificate-identity-regexp "^https://github\\.com/${REPO}/\\.github/workflows/sandbox-images\\.yml@refs/heads/.+$" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              "${REF}-${arch}" > /dev/null; then
+              echo "::error::${REF}-${arch} is not signed by this workflow; not publishing ${REF}"
               exit 1
             fi
           done

@@ -100,8 +100,9 @@ export interface SandboxCluster {
   ): Promise<PodWatchEnd>
   setExpiresAt(name: string, expiresAtMs: number, options?: CallOptions): Promise<void>
   /**
-   * Deletes the pod with its own termination grace period. Resolves when the pod is gone or was
-   * never there.
+   * Deletes the pod with its own termination grace period. Resolves once the API server accepts
+   * the delete (or the pod was never there); its containers may still be stopping, so a caller
+   * that must know the process ended re-reads the pod until it is gone.
    */
   deletePod(name: string, options?: CallOptions): Promise<void>
 }

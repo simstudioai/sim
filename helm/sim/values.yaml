@@ -1307,8 +1307,8 @@ sandbox:
 
     # A ValidatingAdmissionPolicy on the sandbox namespace that refuses any pod not
     # under the sandbox RuntimeClass (unless allowUnisolated with no RuntimeClass),
-    # with host networking, PID, or IPC, a privileged container, or without
-    # automountServiceAccountToken: false. It backs the app's own pod spec against
+    # with host networking, PID, or IPC, a privileged container, a projected
+    # service account token, or without automountServiceAccountToken: false. It backs the app's own pod spec against
     # anything else that creates pods there. Needs Kubernetes 1.30+
     # (admissionregistration.k8s.io/v1); disable it on older clusters.
     admissionPolicy:
@@ -1321,6 +1321,17 @@ sandbox:
       # internet: any public address on any port, as E2B sandboxes get.
       # restricted: DNS plus allowedCidrs only.
       profile: internet
+      # NetworkPolicy peers sandbox pods may query on port 53 in either profile.
+      # The default is the cluster DNS pods (CoreDNS and kube-dns both carry
+      # k8s-app=kube-dns). With NodeLocal DNSCache, add an ipBlock for its listen
+      # address (169.254.20.10/32) and for the kube-dns Service IP. Empty allows no DNS.
+      dns:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
       # Excluded from the internet profile: RFC 1918, CGNAT, link-local, and IPv6
       # unique-local and link-local. Those cover the cloud metadata endpoints
       # (169.254.169.254, and fd00:ec2::254 on AWS).
@@ -1350,7 +1361,8 @@ sandbox:
 
     # Keeps the function image on every sandbox node so a sandbox does not pull it
     # on first use. Needs images.function.tag or digest, so it holds exactly the
-    # image the app runs. Each node runs one idle pod under the sandbox RuntimeClass,
+    # image the app runs. It runs in the release namespace, so it pulls with
+    # global.imagePullSecrets, not imagePullSecret. Each node runs one idle pod under the sandbox RuntimeClass,
     # so it schedules where sandboxes do and pulls the way they do.
     prePull:
       enabled: false

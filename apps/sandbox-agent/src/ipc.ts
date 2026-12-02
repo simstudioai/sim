@@ -151,8 +151,12 @@ export class CreditGate {
   private waiter?: () => void
   private closed = false
 
+  /**
+   * Adds credit, capped at the window: an honest receiver only returns what it consumed, so a
+   * larger grant comes from a misbehaving peer and must not unbound the sender's buffering.
+   */
   grant(bytes: number): void {
-    this.available += bytes
+    this.available = Math.min(INITIAL_CREDIT_BYTES, this.available + bytes)
     this.waiter?.()
   }
 
@@ -257,7 +261,7 @@ export class InboundStream {
   push(chunk: Uint8Array): boolean {
     this.outstanding += chunk.byteLength
     if (this.outstanding > INITIAL_CREDIT_BYTES) return false
-    if (this.ended) return true
+    if (this.ended || chunk.byteLength === 0) return true
     this.queue.push(chunk)
     this.wake?.()
     return true

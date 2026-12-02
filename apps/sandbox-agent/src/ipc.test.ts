@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CreditGate,
   encodeFrame,
   FRAME_KIND,
   FrameDecoder,
@@ -37,5 +38,26 @@ describe('InboundStream', () => {
     )
     expect(inbound.push(new Uint8Array(INITIAL_CREDIT_BYTES))).toBe(true)
     expect(inbound.push(new Uint8Array(1))).toBe(false)
+  })
+
+  it('never queues an empty data frame, which carries no credit cost', async () => {
+    const inbound = new InboundStream(
+      () => {},
+      () => {}
+    )
+    for (let index = 0; index < 3; index++) inbound.push(new Uint8Array(0))
+    inbound.push(Uint8Array.of(1))
+    inbound.end()
+    const chunks: Uint8Array[] = []
+    for await (const chunk of inbound.stream) chunks.push(chunk)
+    expect(chunks.map((chunk) => [...chunk])).toEqual([[1]])
+  })
+})
+
+describe('CreditGate', () => {
+  it('caps credit at the window however much a peer grants', async () => {
+    const gate = new CreditGate()
+    gate.grant(2 ** 32 - 1)
+    expect(await gate.acquire(Number.MAX_SAFE_INTEGER)).toBe(INITIAL_CREDIT_BYTES)
   })
 })

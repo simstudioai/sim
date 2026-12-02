@@ -5835,7 +5835,6 @@
   "packages/sim-setup/src/capability-config.ts#KNOWLEDGE_SETUP",
   "packages/sim-setup/src/capability-config.ts#OAUTH_CLIENT_SETUP_FIELDS",
   "packages/sim-setup/src/capability-config.ts#ProviderSetupDefinition",
-  "packages/sim-setup/src/capability-config.ts#SANDBOX_SETUP",
   "packages/sim-setup/src/capability-config.ts#SetupChoiceOption",
   "packages/sim-setup/src/capability-config.ts#SetupChoicePrompt",
   "packages/sim-setup/src/capability-config.ts#SetupConfirmPrompt",

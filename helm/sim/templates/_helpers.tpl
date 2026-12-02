@@ -950,6 +950,20 @@ refuse or that would weaken isolation.
 {{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart does not create a runc or crun RuntimeClass" $handler) -}}
 {{- end -}}
 {{- end -}}
+{{- range $key, $_ := $sbx.namespace.labels -}}
+{{- if hasPrefix "pod-security.kubernetes.io/" $key -}}
+{{- fail (printf "sandbox.kubernetes.namespace.labels must not set %q: the chart sets the sandbox namespace's Pod Security labels" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if $sbx.limitRange.enabled -}}
+{{- /* The agent init container's limits (pod.ts agentInstallerContainer); the LimitRange max applies to it too. */ -}}
+{{- range $field, $floor := dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi" -}}
+{{- $value := toString (index $sbx.resources $field) -}}
+{{- if lt (float64 (include "sim.quantity" $value)) (float64 (include "sim.quantity" $floor)) -}}
+{{- fail (printf "sandbox.kubernetes.resources.%s %q is below %s, the agent init container's limit: the sandbox LimitRange would refuse every sandbox pod" $field $value $floor) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- if not (has (toString $sbx.egress.profile) (list "internet" "restricted")) -}}
 {{- fail (printf "sandbox.kubernetes.egress.profile %q is not one of internet, restricted" (toString $sbx.egress.profile)) -}}
 {{- end -}}
@@ -960,6 +974,20 @@ refuse or that would weaken isolation.
 {{- fail "sandbox.kubernetes.prePull.enabled=true needs sandbox.kubernetes.images.function.tag or .digest, so the DaemonSet holds the exact image the app runs" -}}
 {{- end -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+A Kubernetes quantity in base units, for comparison. Takes the grammar
+values.schema.json admits for sandbox resources: a decimal with an optional suffix.
+*/}}
+{{- define "sim.quantity" -}}
+{{- $number := regexFind "^[0-9]+(\\.[0-9]+)?" . -}}
+{{- $suffix := trimPrefix $number . -}}
+{{- $multipliers := dict "" 1.0 "m" 0.001 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "P" 1e15 "E" 1e18 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 "Pi" 1125899906842624.0 "Ei" 1152921504606846976.0 -}}
+{{- if or (not $number) (not (hasKey $multipliers $suffix)) -}}
+{{- fail (printf "%q is not a Kubernetes quantity" .) -}}
+{{- end -}}
+{{- mulf (float64 $number) (get $multipliers $suffix) -}}
 {{- end }}
 
 {{/*

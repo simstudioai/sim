@@ -66,6 +66,13 @@ describe('prepareSandboxHome', () => {
     expect(statSync(home).isDirectory()).toBe(true)
   })
 
+  it('creates a missing home root for an image that has none', () => {
+    const homeRoot = path.join(root, 'home')
+    const home = path.join(homeRoot, 'user')
+    prepareSandboxHome({ uid, gid, home }, homeRoot)
+    expect(statSync(home).isDirectory()).toBe(true)
+  })
+
   it('leaves an existing home with its owner', () => {
     const home = path.join(root, 'existing')
     mkdirSync(home)

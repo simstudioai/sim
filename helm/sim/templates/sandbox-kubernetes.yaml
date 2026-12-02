@@ -147,13 +147,16 @@ spec:
     - protocol: TCP
       port: {{ include "sim.sandbox.agentPort" . }}
   egress:
-  # DNS resolution
-  - to: []
+  {{- with $sbx.egress.dns }}
+  # DNS, to the cluster resolvers only: port 53 elsewhere would bypass the profile
+  - to:
+    {{- toYaml . | nindent 4 }}
     ports:
     - protocol: UDP
       port: 53
     - protocol: TCP
       port: 53
+  {{- end }}
   {{- if eq $sbx.egress.profile "internet" }}
   {{- $blocked := concat $sbx.egress.blockedCidrs $sbx.egress.clusterCidrs }}
   {{- $blockedV4 := list }}

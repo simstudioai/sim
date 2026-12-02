@@ -56,7 +56,6 @@ export async function reapCommandProcesses(leaderPid: number, marker: string): P
 
 /** SIGKILLs `pid` when it belongs to the command; true when it was killed. */
 async function killIfBelongs(pid: number, leaderPid: number, marker: string): Promise<boolean> {
-  let environment: Buffer
   let fields: string[]
   try {
     // `stat` first, so a zombie (most of what a sweep after a group kill finds) costs no
@@ -64,11 +63,13 @@ async function killIfBelongs(pid: number, leaderPid: number, marker: string): Pr
     const stat = await readFile(`/proc/${pid}/stat`, 'utf8')
     fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
     if (fields[0] === 'Z') return false
-    environment = await readFile(`/proc/${pid}/environ`)
   } catch {
     return false
   }
-  const carried = markerOf(environment)
+  // An environment this sweep may not read carries no marker it can see, so the process is
+  // matched by session and group alone.
+  const environment = await readFile(`/proc/${pid}/environ`).catch(() => null)
+  const carried = environment ? markerOf(environment) : null
   const belongs =
     carried === marker ||
     (carried === null && (Number(fields[2]) === leaderPid || Number(fields[3]) === leaderPid))

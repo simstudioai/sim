@@ -1,7 +1,7 @@
 # ========================================
 # Carrier image for sim-sandbox-agent, the daemon inside every self-hosted sandbox.
 #
-# Holds one file, /sim-sandbox-agent, compiled for the platform being built
+# Holds /sim-sandbox-agent, compiled for the platform being built
 # (`docker buildx build --platform linux/amd64,linux/arm64`). It never runs as a
 # sandbox itself: a Kubernetes init container runs
 # `/sim-sandbox-agent install /opt/sim-agent/sim-sandbox-agent` to copy the
@@ -51,9 +51,11 @@ RUN cd apps/sandbox-agent && \
     rm /out/verified-copy
 
 # ========================================
-# Runner Stage: The binary alone
+# Runner Stage: The binary on a shell-less glibc runtime. A compiled Bun binary
+# is dynamically linked against glibc, so `scratch` (no loader) cannot exec it.
+# Distroless cc matches the builder's Debian release and is pinned by digest.
 # ========================================
-FROM scratch
+FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
 
 COPY --from=builder /out/sim-sandbox-agent /sim-sandbox-agent
 
