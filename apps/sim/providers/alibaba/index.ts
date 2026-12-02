@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
-import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
@@ -13,10 +12,9 @@ import {
   type ChatCompletionPayload,
   executeChatCompletionRequest,
 } from '@/providers/openai-compat/chat-completions'
-import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
+import { applyPromptSchema } from '@/providers/openai-compat/prompt-schema'
 import { openAICompatTransport } from '@/providers/transport'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
-import { generateSchemaInstructions } from '@/providers/utils'
 
 const logger = createLogger('AlibabaProvider')
 
@@ -26,42 +24,37 @@ const logger = createLogger('AlibabaProvider')
  */
 const MODEL_STUDIO_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 
-/** Native `json_schema` on the models that document it; the open Qwen3.8 models get prompt instructions. */
-async function applyResponseFormat(
-  payload: ChatCompletionPayload,
-  messages: ChatCompletionMessageParam[],
-  responseFormat: NonNullable<ProviderRequest['responseFormat']>,
-  model: string
-): Promise<ChatCompletionMessageParam[]> {
-  if (getModelCapabilities(model)?.nativeStructuredOutputs) {
-    payload.response_format = buildJsonSchemaResponseFormat(responseFormat)
-    return messages
-  }
-  return [
-    ...messages,
-    {
-      role: 'user',
-      content: generateSchemaInstructions(responseFormat.schema, responseFormat.name),
-    },
-  ]
-}
-
 type ReasoningEffort = NonNullable<ChatCompletionPayload['reasoning_effort']>
 
 /**
- * Maps the Agent block's thinking settings onto Model Studio's request fields. Qwen models
- * reject a named `tool_choice` while thinking, so a request that forces a tool turns thinking
- * off for every call it makes.
+ * Open-weight Qwen models that think only on streaming calls: Model Studio rejects a
+ * non-streaming call with thinking on ("parameter.enable_thinking only support stream call").
+ * Their non-streaming calls (the tool loop, the structured-output and iteration-cap final
+ * calls, and every `stream: false` request) turn thinking off, trading reasoning on those
+ * calls for a request that cannot fail on the mode.
+ */
+const STREAM_ONLY_THINKING_MODELS: ReadonlySet<string> = new Set(['qwen3.8-27b'])
+
+/**
+ * Maps the Agent block's thinking settings onto Model Studio's request fields for one call.
+ * Qwen models reject a named `tool_choice` while thinking, so a request that forces a tool
+ * turns thinking off for every call it makes. Effort `none` always becomes
+ * `enable_thinking: false`, never `reasoning_effort: 'none'`.
  */
 function buildThinkingFields(
   request: ProviderRequest,
-  forcesTool: boolean
+  forcesTool: boolean,
+  stream: boolean
 ): { enable_thinking?: boolean; reasoning_effort?: ReasoningEffort } {
   if (forcesTool) return { enable_thinking: false }
+  if (!stream && STREAM_ONLY_THINKING_MODELS.has(request.model.toLowerCase())) {
+    return { enable_thinking: false }
+  }
 
   const capabilities = getModelCapabilities(request.model)
   const effort = request.reasoningEffort
   if (effort && capabilities?.reasoningEffort?.values.includes(effort)) {
+    if (effort === 'none') return { enable_thinking: false }
     return { reasoning_effort: effort as ReasoningEffort }
   }
   if (capabilities?.thinking) {
@@ -75,6 +68,11 @@ function buildThinkingFields(
  * Alibaba Cloud Model Studio (DashScope) Qwen models over the shared Chat Completions path.
  * Thinking streams on `reasoning_content`, separate from the answer in `content`. Models that
  * always think (`forcedToolUse: false`) run forced tools with automatic tool choice instead.
+ *
+ * Structured output always travels as prompt instructions, never `response_format`: Model
+ * Studio's structured-output guide says JSON Schema is not yet supported for Singapore-region
+ * models (the only region this endpoint serves), contradicting the per-model pages, and
+ * image input silently downgrades `json_schema` to unconstrained `json_object`.
  */
 export const alibabaProvider: ProviderConfig = {
   id: 'alibaba',
@@ -112,10 +110,10 @@ export const alibabaProvider: ProviderConfig = {
         requestedModel: request.model,
         reportedModel: request.model,
         logger,
-        applyResponseFormat,
+        applyResponseFormat: applyPromptSchema,
         reasoningFields: ['reasoning_content'],
         recordPendingUsage: true,
-        requestFields: buildThinkingFields(request, forcesTool),
+        requestFields: ({ stream }) => buildThinkingFields(request, forcesTool, stream),
       }
     )
   },

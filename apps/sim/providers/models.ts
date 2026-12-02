@@ -669,7 +669,6 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         id: 'qwen4-max',
         pricing: { input: 1.5, output: 4.5, updatedAt: '2026-12-01' },
         capabilities: {
-          nativeStructuredOutputs: true,
           reasoningEffort: { values: ['none', 'low', 'high', 'xhigh'] },
           maxOutputTokens: 262144,
         },
@@ -687,7 +686,6 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           updatedAt: '2026-12-01',
         },
         capabilities: {
-          nativeStructuredOutputs: true,
           thinking: { levels: ['enabled'], default: 'enabled' },
           maxOutputTokens: 131072,
         },
@@ -698,24 +696,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         id: 'qwen3.8-flash',
         pricing: { input: 0.15, cachedInput: 0.016, output: 0.47, updatedAt: '2026-12-01' },
         capabilities: {
-          nativeStructuredOutputs: true,
           reasoningEffort: { values: ['none', 'low', 'medium', 'xhigh'] },
           maxOutputTokens: 131072,
         },
         contextWindow: 1000000,
         releaseDate: '2026-08-26',
         speedOptimized: true,
-      },
-      {
-        id: 'qwen3.8-2.4t-a95b',
-        pricing: { input: 2.0, cachedInput: 0.25, output: 6.0, updatedAt: '2026-12-01' },
-        capabilities: {
-          forcedToolUse: false,
-          reasoningEffort: { values: ['low', 'medium', 'xhigh'] },
-          maxOutputTokens: 131072,
-        },
-        contextWindow: 1000000,
-        releaseDate: '2026-08-12',
       },
       {
         id: 'qwen3.8-27b',
