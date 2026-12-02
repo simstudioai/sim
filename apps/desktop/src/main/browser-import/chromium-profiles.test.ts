@@ -173,6 +173,22 @@ describe('listAllBrowserProfiles', () => {
     }
   })
 
+  it('counts cookie writes still in the write-ahead log as activity', async () => {
+    // In WAL mode SQLite appends commits to `Cookies-wal` and leaves the main
+    // file's mtime behind until a checkpoint.
+    await addProfile(ARC, 'Default')
+    await addProfile(DIA, 'Default')
+    await setLastActivity(ARC, 'Default', new Date('2026-03-01'))
+    await setLastActivity(DIA, 'Default', new Date('2026-01-01'))
+    const wal = join(userDataDirFor(DIA, home), 'Default', 'Network', 'Cookies-wal')
+    await writeFile(wal, '')
+    await utimes(wal, new Date('2026-06-01'), new Date('2026-06-01'))
+
+    const profiles = await listAllBrowserProfiles({ sources: [ARC, DIA], home })
+
+    expect(profiles.map(({ id }) => id)).toEqual(['dia:Default', 'arc:Default'])
+  })
+
   it('does not let one broken browser hide the others', async () => {
     await addProfile(CHROME, 'Default')
     const broken: BrowserSource = {

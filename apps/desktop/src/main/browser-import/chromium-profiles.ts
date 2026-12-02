@@ -228,18 +228,22 @@ export async function listBrowserProfiles(
   return profiles
 }
 
-/** When the browser last wrote any of its profiles' cookies; 0 when unknown. */
-async function lastActivityMs(profiles: readonly BrowserProfile[]): Promise<number> {
-  const times = await Promise.all(
-    profiles.map(({ cookiesPath }) =>
-      cookiesPath
-        ? stat(cookiesPath).then(
-            ({ mtimeMs }) => mtimeMs,
-            () => 0
-          )
-        : 0
-    )
+async function modifiedAtMs(path: string): Promise<number> {
+  return stat(path).then(
+    ({ mtimeMs }) => mtimeMs,
+    () => 0
   )
+}
+
+/**
+ * When the browser last wrote any of its profiles' cookies; 0 when unknown.
+ * A WAL-mode database commits to its `-wal` file first, so that counts too.
+ */
+async function lastActivityMs(profiles: readonly BrowserProfile[]): Promise<number> {
+  const paths = profiles.flatMap(({ cookiesPath }) =>
+    cookiesPath ? [cookiesPath, `${cookiesPath}-wal`] : []
+  )
+  const times = await Promise.all(paths.map(modifiedAtMs))
   return Math.max(0, ...times)
 }
 
