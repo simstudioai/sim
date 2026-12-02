@@ -100,12 +100,14 @@ export const workflowOperations = {
     ...ALL_WORKFLOW_PRINCIPAL_POLICY,
   }),
   /**
-   * The workspace resources workflow source can name, by key. A read: any member may list them,
-   * as any member may read the source that names them; a workspace API key and Copilot may too,
+   * The workspace resources workflow source can name (most by key, files by path). A read: any
+   * member may list them, as any member may read the source that names them; a workspace API key
+   * and Copilot may too,
    * like `workflows.source.catalog.read`. Listing allocates keys for resources that have none,
    * which changes no resource (see `readSourceResources`). The result is names, ids, keys, table
    * column schemas and env names, never stored content, so `contentDelivery` is `none`. Its
-   * sections (env names, credentials, skills, custom tools, MCP servers, tables, knowledge bases)
+   * sections (env names, credentials, skills, custom tools, MCP servers, tables, knowledge bases,
+   * files)
    * are gated inside the use case, not here, so a member whose group hides one still gets the rest
    * of the manifest.
    */

@@ -261,9 +261,9 @@ export const SDK_RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set<string>([
 
 /**
  * Whether the SDK declares a builder's agent-tool form, `namespace.tool.method(params, options)`:
- * a namespaced builder outside trigger mode of a block the agent tool picker offers (a
- * tools-category block, or a built-in one marked `agentTool`). SDK codegen emits exactly these,
- * and the printer writes any other tool as `raw(tool)`.
+ * a namespaced builder outside trigger mode of a tools-category block or a built-in one marked
+ * `agentTool`, hidden legacy versions included. SDK codegen emits exactly these, and the printer
+ * writes any other tool as `raw(tool)`.
  */
 export function hasToolForm(
   path: string,
