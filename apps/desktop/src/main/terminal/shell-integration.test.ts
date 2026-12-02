@@ -13,6 +13,23 @@ import {
 
 const NONCE = 'testnonce'
 
+/**
+ * Whether bash can run a temp home's startup files here. The generated rc reads /etc/profile as a
+ * login shell does, and on some CI images an interactive shell's /etc/profile moves HOME or never
+ * returns, so a temp home's files would never run whatever the rc did.
+ */
+function bashKeepsHome(): boolean {
+  if (!existsSync('/bin/bash')) return false
+  const home = mkdtempSync(join(tmpdir(), 'sim-shell-home-'))
+  const result = spawnSync(
+    '/bin/bash',
+    ['-i', '-c', '[ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1; printf %s "$HOME"'],
+    { env: { PATH: '/usr/bin:/bin', HOME: home }, input: '', encoding: 'utf8' }
+  )
+  return result.stdout === home
+}
+const BASH_KEEPS_HOME = bashKeepsHome()
+
 function osc(body: string): string {
   return `\u001b]633;${body}\u0007`
 }
@@ -173,7 +190,7 @@ describe('startup marker', () => {
     }
   )
 
-  it.skipIf(!existsSync('/bin/bash'))("bash sends it before the user's files", () => {
+  it.skipIf(!BASH_KEEPS_HOME)("bash sends it before the user's files", () => {
     const home = userHome('.bashrc')
     const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home }
     const launch = buildShellLaunch('bash', mkdtempSync(join(tmpdir(), 'sim-bash-')), NONCE, env)
@@ -193,7 +210,7 @@ describe('startup marker', () => {
  * Lines are fed on stdin to an interactive shell, which runs PROMPT_COMMAND and the DEBUG trap the
  * way it does at a terminal.
  */
-describe.skipIf(!existsSync('/bin/bash'))('bash integration', () => {
+describe.skipIf(!BASH_KEEPS_HOME)('bash integration', () => {
   function runBash(files: Record<string, string>, input: string) {
     const home = mkdtempSync(join(tmpdir(), 'sim-shell-home-'))
     for (const [name, content] of Object.entries(files)) writeFileSync(join(home, name), content)
