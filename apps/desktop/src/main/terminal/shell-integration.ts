@@ -347,21 +347,21 @@ fi
 }
 
 /**
- * `LANG` for a shell whose environment sets no locale, as an app opened from Finder or the Dock
- * gets none: without one, programs run in the C locale and print `é` as `<00e9>` or `?`. Built
+ * `LANG` for a shell on macOS whose environment sets no locale, as an app opened from Finder or the
+ * Dock gets none: without one, programs run in the C locale and print `é` as `<00e9>` or `?`. Built
  * from the app's locale (`en-US` becomes `en_US.UTF-8`), falling back to `en_US.UTF-8` when the
- * system has no such locale. A locale the user set is left alone.
+ * system has no such locale. A locale the user set is left alone, as is every other platform, whose
+ * desktop session passes one on.
  */
 export function localeEnv(env: Record<string, string>, appLocale: string): Record<string, string> {
-  if (env.LANG || env.LC_ALL || env.LC_CTYPE) return {}
+  if (process.platform !== 'darwin' || env.LANG || env.LC_ALL || env.LC_CTYPE) return {}
   const [language, ...rest] = appLocale.split(/[-_]/)
   const region = rest.reverse().find((part) => /^[A-Za-z]{2}$/.test(part))
   const candidate =
     language && region ? `${language.toLowerCase()}_${region.toUpperCase()}.UTF-8` : null
-  const available =
-    candidate !== null &&
-    (process.platform !== 'darwin' || existsSync(join('/usr/share/locale', candidate)))
-  return { LANG: available ? candidate : 'en_US.UTF-8' }
+  return {
+    LANG: candidate && existsSync(join('/usr/share/locale', candidate)) ? candidate : 'en_US.UTF-8',
+  }
 }
 
 export interface ShellLaunch {

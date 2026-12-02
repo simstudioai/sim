@@ -263,7 +263,7 @@ describe.skipIf(!existsSync('/bin/bash'))('bash integration', () => {
   })
 })
 
-describe('the locale the shell starts with', () => {
+describe.skipIf(process.platform !== 'darwin')('the locale the shell starts with on macOS', () => {
   const charCount = (env: Record<string, string>) =>
     spawnSync('/bin/sh', ['-c', "printf 'é' | wc -m"], { env, encoding: 'utf8' }).stdout.trim()
 
