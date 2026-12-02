@@ -1286,4 +1286,5 @@ export const e2bProvider: SandboxProvider = {
     }
     return Sandbox.kill(sandbox.sandboxId, requestOptions)
   },
+  stopSessionProcess: stopE2BSessionProcess,
 }

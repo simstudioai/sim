@@ -13,13 +13,13 @@ import {
   hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
-  isTruthyEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
   type OAuthClientCapabilityId,
   OCR_CAPABILITY,
   type ProviderConfigurationState,
+  type ProviderId,
   type ProviderInspection,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
@@ -63,8 +63,18 @@ export interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
   providers: readonly ProviderInspection<(typeof STORAGE_CAPABILITY.providers)[number]['id']>[]
 }
 
+type SandboxProviderId = ProviderId<typeof SANDBOX_CAPABILITY>
+
+const SANDBOX_CAPABILITY_PROVIDER_IDS: readonly string[] = SANDBOX_CAPABILITY.providers.map(
+  (provider) => provider.id
+)
+
+function isSandboxProviderId(value: string): value is SandboxProviderId {
+  return SANDBOX_CAPABILITY_PROVIDER_IDS.includes(value)
+}
+
 export interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
-  providerId: 'disabled' | 'e2b' | 'daytona' | null
+  providerId: 'disabled' | SandboxProviderId | null
 }
 
 export interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
@@ -236,8 +246,11 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
   const requestedProvider =
     readConfiguredString(values, SANDBOX_CAPABILITY.selectorKey) ??
     SANDBOX_CAPABILITY.defaultProvider.id
+  const selectedProvider = inspection.providers.find(
+    (provider) => provider.id === inspection.providerId
+  )
   const providerId =
-    inspection.providerId === 'e2b' && !isTruthyEnvCapabilityValue(values, 'E2B_ENABLED')
+    selectedProvider && !selectedProvider.active && selectedProvider.state === 'absent'
       ? 'disabled'
       : inspection.providerId
 
@@ -249,11 +262,9 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
     }
   }
 
-  const knownProvider = requestedProvider === 'e2b' || requestedProvider === 'daytona'
-  const selectedProvider = inspection.providers.find(
-    (provider) => provider.id === requestedProvider
-  )
-  const state = !knownProvider || selectedProvider?.state === 'invalid' ? 'invalid' : 'missing'
+  const knownProvider = isSandboxProviderId(requestedProvider)
+  const requested = inspection.providers.find((provider) => provider.id === requestedProvider)
+  const state = !knownProvider || requested?.state === 'invalid' ? 'invalid' : 'missing'
 
   return {
     ...featureMetadata('sandbox'),
@@ -264,7 +275,7 @@ function inspectSandbox(values: EnvCapabilityValues): SandboxCapabilityStatus {
       inspection.error,
       knownProvider
         ? inspection.error.message
-        : 'Unknown SANDBOX_PROVIDER. Expected one of: e2b, daytona'
+        : `Unknown SANDBOX_PROVIDER. Expected one of: ${SANDBOX_CAPABILITY_PROVIDER_IDS.join(', ')}`
     ),
   }
 }

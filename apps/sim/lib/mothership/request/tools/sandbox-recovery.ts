@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { stopE2BSessionProcess } from '@/lib/execution/remote-sandbox/e2b'
+import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import type { SessionProcessIdentity } from '@/lib/execution/remote-sandbox/session-process'
 import { settleSimSandboxProcess } from '@/lib/mothership/async-runs/repository'
 
@@ -15,7 +15,11 @@ export async function recoverSandboxProcesses(
     processes.map(async (process) => {
       try {
         signal.throwIfAborted()
-        await stopE2BSessionProcess(process, signal)
+        const provider = resolveProvider()
+        if (!provider.stopSessionProcess) {
+          throw new Error(`The ${provider.id} sandbox provider cannot stop session commands`)
+        }
+        await provider.stopSessionProcess(process, signal)
         await settleSimSandboxProcess(process.toolCallId, process.id)
       } catch (error) {
         logger.warn('Sandbox command remains unresolved', {

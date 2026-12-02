@@ -539,6 +539,19 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
   optionOrder: ['local', 's3', 'azure', 'gcs'],
 })
 
+/** Sandboxes are disabled while no provider's activation keys switch it on. */
+const NO_SANDBOX_PROVIDER_ACTIVE: SetupCondition = {
+  kind: 'all',
+  conditions: SANDBOX_CAPABILITY.providers.flatMap((provider): SetupCondition[] =>
+    provider.activation.mode === 'enabled'
+      ? [{ kind: 'not', condition: { kind: 'truthy', key: provider.activation.key } }]
+      : provider.activation.keys.map((key) => ({
+          kind: 'not',
+          condition: { kind: 'present', key },
+        }))
+  ),
+}
+
 export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
   label: 'Function sandboxes',
   message: 'Function sandbox provider?',
@@ -546,20 +559,7 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
     disabled: {
       label: 'Disabled',
       hint: 'local JavaScript execution only',
-      currentWhen: {
-        kind: 'all',
-        conditions: [
-          { kind: 'not', condition: { kind: 'truthy', key: 'E2B_ENABLED' } },
-          {
-            kind: 'not',
-            condition: { kind: 'present', key: 'DAYTONA_API_KEY' },
-          },
-          {
-            kind: 'not',
-            condition: { kind: 'present', key: 'DAYTONA_FUNCTION_SNAPSHOT_ID' },
-          },
-        ],
-      },
+      currentWhen: NO_SANDBOX_PROVIDER_ACTIVE,
     },
   },
   providers: {
@@ -606,7 +606,7 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
       ],
     },
   },
-  optionOrder: ['disabled', 'e2b', 'daytona'],
+  optionOrder: ['disabled', ...SANDBOX_CAPABILITY.providers.map((provider) => provider.id)],
 })
 
 export const JOBS_SETUP = defineCapabilitySetup(ASYNC_JOBS_CAPABILITY, {

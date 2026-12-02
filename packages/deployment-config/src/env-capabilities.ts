@@ -1120,6 +1120,61 @@ export const SANDBOX_CAPABILITY = defineCapability({
   ],
 } as const)
 
+/**
+ * Sandbox kinds that run on a dedicated image beyond the Function base. Each is
+ * optional: a deployment configures its image separately, and the feature that
+ * needs it stays off until it does.
+ */
+type DedicatedSandboxImageKind = 'mothership' | 'doc' | 'pi'
+
+/**
+ * What each provider needs, on top of its own activation, to serve each
+ * dedicated image kind. Keyed by every declared {@link SANDBOX_CAPABILITY}
+ * provider, so a new provider does not type-check until it states what it
+ * can run.
+ *
+ * E2B's Pi entry is empty on purpose: Pi cloud has always shown whenever E2B is
+ * enabled, and the adapter reports a missing `E2B_PI_TEMPLATE_ID` when the
+ * sandbox is created.
+ */
+const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
+  e2b: {
+    mothership: allOf(envField('E2B_API_KEY'), envField('MOTHERSHIP_E2B_TEMPLATE_ID')),
+    doc: allOf(envField('E2B_API_KEY'), envField('MOTHERSHIP_E2B_DOC_TEMPLATE_ID')),
+    pi: allOf(),
+  },
+  daytona: {
+    mothership: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_SHELL_SNAPSHOT_ID')),
+    doc: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_DOC_SNAPSHOT_ID')),
+    pi: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_PI_SNAPSHOT_ID')),
+  },
+} as const satisfies Record<
+  DeclaredProviderId<typeof SANDBOX_CAPABILITY>,
+  Record<DedicatedSandboxImageKind, EnvRequirement>
+>
+
+/**
+ * Whether the selected sandbox provider can serve `kind` with this environment.
+ *
+ * `function` is the selected provider being fully configured, credential and
+ * immutable Function base included. A dedicated image kind needs only the
+ * selected provider to be active plus that kind's own requirements, because the
+ * Function and dedicated images have separate release and rollout lifecycles.
+ */
+export function isSandboxKindAvailable(
+  values: EnvCapabilityValues,
+  kind: 'function' | DedicatedSandboxImageKind
+): boolean {
+  const inspection = inspectCapability(SANDBOX_CAPABILITY, values)
+  const selected = inspection.providers.find((provider) => provider.id === inspection.providerId)
+  if (!selected) return false
+  if (kind === 'function') return selected.state === 'ready'
+  return (
+    selected.active &&
+    inspectRequirement(SANDBOX_IMAGE_KIND_REQUIREMENTS[selected.id][kind], values).ready
+  )
+}
+
 export const ASYNC_JOBS_CAPABILITY = defineCapability({
   strategy: 'selected',
   id: 'jobs',

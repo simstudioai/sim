@@ -51,7 +51,7 @@ interface EnvFlagsMockState {
   isOllamaConfigured: boolean
   isAzureConfigured: boolean
   isCohereConfigured: boolean
-  isE2bEnabled: boolean
+  isPiCloudEnabled: boolean
   isInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
   isGoogleAuthDisabled: boolean
@@ -104,7 +104,7 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isOllamaConfigured: false,
   isAzureConfigured: false,
   isCohereConfigured: false,
-  isE2bEnabled: false,
+  isPiCloudEnabled: false,
   isInvitationsDisabled: false,
   isPublicApiDisabled: false,
   isGoogleAuthDisabled: false,

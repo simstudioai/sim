@@ -47,7 +47,18 @@ interface ProviderPricing extends Pick<SandboxPricing, 'resources' | 'rates'> {
   resourcesByKind?: Partial<Record<SandboxKind, SandboxPricing['resources']>>
 }
 
-const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing> = {
+/**
+ * A provider the operator runs on their own infrastructure: Sim still meters its
+ * duration, but the operator already pays for the machines, so every rate is zero.
+ */
+type OperatorPaid = 'operator-paid'
+
+const ZERO_COST_PRICING: ProviderPricing = {
+  resources: { vcpu: 0, memoryGiB: 0, diskGiB: 0 },
+  rates: { cpuUsdPerVcpuSecond: 0, memoryUsdPerGiBSecond: 0, diskUsdPerGiBSecond: 0 },
+}
+
+const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing | OperatorPaid> = {
   e2b: {
     resources: {
       vcpu: FUNCTION_SANDBOX_CPU_COUNT,
@@ -95,7 +106,8 @@ export function createSandboxPricing(
   if (!Number.isFinite(multiplier) || multiplier < 0) {
     throw new Error('Sandbox pricing multiplier must be a finite nonnegative number')
   }
-  const pricing = PRICING_BY_PROVIDER[provider]
+  const declared = PRICING_BY_PROVIDER[provider]
+  const pricing = declared === 'operator-paid' ? ZERO_COST_PRICING : declared
   const resources = pricing.resourcesByKind?.[kind] ?? pricing.resources
   return {
     provider,

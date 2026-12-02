@@ -8,11 +8,18 @@ import { inspectCapability, SANDBOX_CAPABILITY } from '@sim/deployment-config/en
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
 import { getMaxExecutionTimeout, getRemainingExecutionMs } from '@/lib/core/execution-limits'
+import type { SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
 
 const logger = createLogger('PiSandboxLifetime')
 
-/** E2B's documented continuous-runtime ceiling for a single sandbox. */
-const E2B_PI_SANDBOX_PROVIDER_LIMIT_MS = 24 * 60 * 60 * 1000
+/**
+ * Each provider's documented continuous-runtime ceiling for a single sandbox, or
+ * `null` when it imposes none below the platform ceiling.
+ */
+const PROVIDER_SANDBOX_LIFETIME_LIMIT_MS: Record<SandboxProviderId, number | null> = {
+  e2b: 24 * 60 * 60 * 1000,
+  daytona: null,
+}
 
 /**
  * The platform-wide ceiling for one workflow execution. Provider-specific
@@ -21,10 +28,12 @@ const E2B_PI_SANDBOX_PROVIDER_LIMIT_MS = 24 * 60 * 60 * 1000
 export const PI_SANDBOX_MAX_LIFETIME_MS = getMaxExecutionTimeout()
 
 function providerLifetimeCeilingMs(): number {
-  const providerId = inspectCapability(SANDBOX_CAPABILITY, env).providerId
-  return providerId === 'daytona'
+  const providerId =
+    inspectCapability(SANDBOX_CAPABILITY, env).providerId ?? SANDBOX_CAPABILITY.defaultProvider.id
+  const providerLimitMs = PROVIDER_SANDBOX_LIFETIME_LIMIT_MS[providerId]
+  return providerLimitMs === null
     ? PI_SANDBOX_MAX_LIFETIME_MS
-    : Math.min(PI_SANDBOX_MAX_LIFETIME_MS, E2B_PI_SANDBOX_PROVIDER_LIMIT_MS)
+    : Math.min(PI_SANDBOX_MAX_LIFETIME_MS, providerLimitMs)
 }
 
 /**

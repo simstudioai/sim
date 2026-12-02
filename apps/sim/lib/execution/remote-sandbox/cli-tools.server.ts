@@ -1,11 +1,12 @@
+import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import {
   canonicalizeSandboxCliTools,
   SANDBOX_CLI_TOOLS,
   type SandboxCliToolId,
 } from '@/lib/execution/remote-sandbox/cli-tools'
+import type { SandboxProviderId } from '@/lib/execution/remote-sandbox/types'
 
-type SandboxProvider = 'e2b' | 'daytona'
-type SandboxProviderCompatibility = readonly [SandboxProvider, ...SandboxProvider[]]
+type SandboxProviderCompatibility = readonly [SandboxProviderId, ...SandboxProviderId[]]
 
 interface SandboxCliToolRecipe<Id extends SandboxCliToolId = SandboxCliToolId> {
   id: Id
@@ -53,7 +54,8 @@ export const SANDBOX_SYSTEM_PATH =
   '/usr/local/sbin:/usr/local/bin:/usr/local/games:/usr/sbin:/usr/bin:/usr/games:/sbin:/bin:/root/.local/bin'
 
 const SIM_CLI_ROOT = '/opt/sim-cli'
-const DEFAULT_SUPPORTED_PROVIDERS = ['e2b', 'daytona'] as const
+/** Recipes run on every provider unless they narrow `supportedProviders`. */
+const DEFAULT_SUPPORTED_PROVIDERS = SANDBOX_PROVIDER_IDS
 
 function defineVerifiedRecipe<const Id extends SandboxCliToolId>(
   id: Id,
@@ -423,7 +425,7 @@ export function sandboxCliToolRecipes(
 
 export function assertSandboxCliToolsSupported(
   cliTools: readonly string[] | null | undefined,
-  provider: SandboxProvider
+  provider: SandboxProviderId
 ): void {
   for (const recipe of sandboxCliToolRecipes(cliTools)) {
     if (!recipe.supportedProviders.includes(provider)) {
