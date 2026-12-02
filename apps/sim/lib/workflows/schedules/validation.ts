@@ -41,7 +41,10 @@ function isValidTimeValue(value: string | null | undefined): boolean {
  * Check if a schedule type has valid configuration
  * Uses raw block values to avoid false positives from default parsing
  */
-function hasValidScheduleConfig(scheduleType: string | undefined, block: BlockState): boolean {
+export function hasValidScheduleConfig(
+  scheduleType: string | undefined,
+  block: BlockState
+): boolean {
   switch (scheduleType) {
     case 'minutes': {
       const rawValue = getSubBlockValue(block, 'minutesInterval')
@@ -114,6 +117,27 @@ function getMissingConfigError(scheduleType: string): string {
 }
 
 /**
+ * Get human-readable error message for schedule configuration that is filled in but cannot
+ * schedule (an out-of-range number or a time that is not HH:MM)
+ */
+function getInvalidConfigError(scheduleType: string): string {
+  switch (scheduleType) {
+    case 'minutes':
+      return 'Minutes interval must be between 1 and 1440 for minute-based schedules'
+    case 'hourly':
+      return 'Minute value must be between 0 and 59 for hourly schedules'
+    case 'daily':
+      return 'Time must be HH:MM for daily schedules'
+    case 'weekly':
+      return 'Time must be HH:MM for weekly schedules'
+    case 'monthly':
+      return 'Day must be between 1 and 31 and time must be HH:MM for monthly schedules'
+    default:
+      return getMissingConfigError(scheduleType)
+  }
+}
+
+/**
  * Find schedule blocks in a workflow's blocks
  * Only returns enabled schedule blocks (disabled blocks are skipped)
  */
@@ -150,7 +174,7 @@ export function validateScheduleBlock(block: BlockState): ScheduleValidationResu
       })
     return {
       isValid: false,
-      error: getMissingConfigError(scheduleType),
+      error: missing ? getMissingConfigError(scheduleType) : getInvalidConfigError(scheduleType),
       reason: missing ? 'missing' : 'invalid',
       scheduleType,
     }
