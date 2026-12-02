@@ -11,11 +11,18 @@ export type MainNavigationAction =
   | 'idp-system-login'
   | 'idp-system-connect'
   | 'external'
+  | 'app-link'
   | 'deny'
 
-export type WindowOpenAction = 'popup-mcp' | 'popup-blank' | 'popup-internal' | 'external' | 'deny'
+export type WindowOpenAction =
+  | 'popup-mcp'
+  | 'popup-blank'
+  | 'popup-internal'
+  | 'external'
+  | 'app-link'
+  | 'deny'
 
-export type BlankChildAction = 'internal' | 'external' | 'ignore' | 'deny'
+export type BlankChildAction = 'internal' | 'popup' | 'external' | 'ignore' | 'deny'
 
 export interface NavigationContext {
   appOrigin: string
@@ -89,6 +96,70 @@ export function isAuthSurfacePath(pathname: string): boolean {
   )
 }
 
+/** How the user chose to sign in, carried into the browser so it does not ask again. */
+type LoginProvider = 'google' | 'github' | 'microsoft' | 'sso'
+
+const SOCIAL_LOGIN_HOSTS: ReadonlyArray<readonly [LoginProvider, readonly string[]]> = [
+  ['google', ['accounts.google.com']],
+  ['github', ['github.com']],
+  ['microsoft', ['login.microsoftonline.com', 'login.live.com']],
+]
+
+const MAX_RETURN_PATH_LENGTH = 2_048
+
+/** What a sign-in started in the app window asks the browser handoff to preserve. */
+export interface LoginHandoffIntent {
+  /** Same-origin path to open once signed in (the login page's `callbackUrl`). */
+  returnPath?: string
+  provider?: LoginProvider
+}
+
+/**
+ * The same-origin, non-auth path of a `callbackUrl` (relative, or absolute on
+ * the app origin as the login page also accepts), or undefined. A relative
+ * value must start with a single slash, and either form must parse onto the
+ * app origin, so `//host`, `/\\host`, and whitespace tricks the URL parser
+ * resolves elsewhere are refused.
+ */
+export function safeReturnPath(raw: string | null, appOrigin: string): string | undefined {
+  if (!raw || raw.length > MAX_RETURN_PATH_LENGTH) return undefined
+  if (raw.startsWith('/') && (raw.startsWith('//') || raw.includes('\\'))) return undefined
+  let url: URL
+  try {
+    url = new URL(raw, appOrigin)
+  } catch {
+    return undefined
+  }
+  if (url.origin !== appOrigin || isAuthSurfacePath(url.pathname)) return undefined
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
+/**
+ * Reads the sign-in the user started in the app window: where the login page
+ * would have returned them, and which provider they picked (from the identity
+ * provider the page was heading to, or the SSO page it left from).
+ */
+export function loginHandoffIntent(
+  currentUrl: string,
+  targetUrl: string,
+  appOrigin: string
+): LoginHandoffIntent {
+  const current = parseHttpUrl(currentUrl)
+  if (!current || current.origin !== appOrigin) return {}
+  const returnPath = safeReturnPath(current.searchParams.get('callbackUrl'), appOrigin)
+  const target = parseHttpUrl(targetUrl)
+  const provider =
+    current.pathname === '/sso' || current.pathname.startsWith('/sso/')
+      ? 'sso'
+      : target
+        ? SOCIAL_LOGIN_HOSTS.find(([, hosts]) => matchesHostList(target.hostname, hosts))?.[0]
+        : undefined
+  return {
+    ...(returnPath ? { returnPath } : {}),
+    ...(provider ? { provider } : {}),
+  }
+}
+
 /**
  * Classifies a top-level navigation (will-navigate / will-redirect).
  *
@@ -118,7 +189,7 @@ export function classifyNavigation(rawUrl: string, ctx: NavigationContext): Main
   }
   const url = parseHttpUrl(rawUrl)
   if (!url) {
-    return 'deny'
+    return !ctx.isPopup && appLinkTarget(rawUrl) ? 'app-link' : 'deny'
   }
   if (url.origin === ctx.appOrigin) {
     return 'in-app'
@@ -158,7 +229,7 @@ export function classifyWindowOpen(
   }
   const url = parseHttpUrl(rawUrl)
   if (!url) {
-    return 'deny'
+    return appLinkTarget(rawUrl) ? 'app-link' : 'deny'
   }
   if (url.origin === appOrigin) {
     if (frameName.startsWith(MCP_POPUP_NAME_PREFIX)) {
@@ -178,15 +249,26 @@ export function classifyWindowOpen(
 
 /**
  * Classifies the first real navigation of an about:blank child window created
- * by the blank-then-assign pattern.
+ * by the blank-then-assign pattern. The MCP OAuth popup opens blank inside the
+ * click (so it is not popup-blocked) and is then assigned the provider's
+ * authorization URL; that first navigation stays in the popup under the same
+ * rule {@link classifyWindowOpen} applies to a direct `popup-mcp` open.
  */
-export function classifyBlankChildNavigation(rawUrl: string, appOrigin: string): BlankChildAction {
+export function classifyBlankChildNavigation(
+  rawUrl: string,
+  appOrigin: string,
+  frameName = ''
+): BlankChildAction {
   if (isBlankPopupUrl(rawUrl)) {
     return 'ignore'
   }
   const url = parseHttpUrl(rawUrl)
   if (!url) {
     return 'deny'
+  }
+  const keepsMcpPopup = url.origin === appOrigin || url.protocol === 'https:'
+  if (frameName.startsWith(MCP_POPUP_NAME_PREFIX) && keepsMcpPopup) {
+    return 'popup'
   }
   if (url.origin === appOrigin) {
     return 'internal'
@@ -244,10 +326,15 @@ function isSafeMailtoUrl(raw: string): boolean {
 
 /**
  * Validates a URL for handing to the system browser: https always, http only
- * for loopback hosts when explicitly allowed, never credentials in the URL,
- * never non-web schemes.
+ * when explicitly allowed (any host for a link the user clicked, loopback
+ * hosts for the dev/self-host origin), never credentials in the URL, never
+ * non-web schemes.
  */
-export function isSafeExternalUrl(raw: string, allowHttpLocalhost = false): boolean {
+export function isSafeExternalUrl(
+  raw: string,
+  allowHttpLocalhost = false,
+  allowHttp = false
+): boolean {
   let url: URL
   try {
     url = new URL(raw)
@@ -261,7 +348,7 @@ export function isSafeExternalUrl(raw: string, allowHttpLocalhost = false): bool
     return true
   }
   if (url.protocol === 'http:') {
-    return allowHttpLocalhost && isLoopbackHostname(url.hostname)
+    return allowHttp || (allowHttpLocalhost && isLoopbackHostname(url.hostname))
   }
   return false
 }
@@ -311,6 +398,7 @@ const DENIED_APP_LINK_SCHEMES: ReadonlySet<string> = new Set([
   'search',
   'search-ms',
   'shell',
+  'sim',
   'sim-shell',
   'smb',
   'vbscript',
@@ -359,16 +447,18 @@ export function appLinkTarget(raw: unknown): { url: string; scheme: string } | n
 
 /**
  * Opens a URL in the system browser, a `mailto:` in the system mail client, or, with
- * `appLink`, a validated link to another app, after validation. Every openExternal in the
- * app goes through here — menu items, IPC, navigation policy, and browser-tab app links.
+ * `appLink`, a validated link to another app, after validation. `allowHttp` admits plain
+ * http for a link the user clicked; URLs the app builds itself stay https-only. Every
+ * openExternal in the app goes through here — menu items, IPC, navigation policy, and
+ * browser-tab app links.
  */
 export async function openExternalSafe(
   raw: string,
   allowHttpLocalhost = false,
-  { appLink = false }: { appLink?: boolean } = {}
+  { appLink = false, allowHttp = false }: { appLink?: boolean; allowHttp?: boolean } = {}
 ): Promise<boolean> {
   if (
-    !isSafeExternalUrl(raw, allowHttpLocalhost) &&
+    !isSafeExternalUrl(raw, allowHttpLocalhost, allowHttp) &&
     !isSafeMailtoUrl(raw) &&
     !(appLink && appLinkTarget(raw)?.url === raw)
   ) {

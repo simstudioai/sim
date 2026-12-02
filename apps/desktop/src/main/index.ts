@@ -394,7 +394,7 @@ function main(): void {
     isPackaged: app.isPackaged,
     allowHttpLocalhost,
     isPopupContents,
-    onLoginHandoff: () => void authFlow.beginLoginHandoff().catch(reportHandoffFailure),
+    onLoginHandoff: (intent) => void authFlow.beginLoginHandoff(intent).catch(reportHandoffFailure),
     onConnectIntercept: (contents) => void handleConnectIntercept(contents, allowHttpLocalhost()),
   })
 

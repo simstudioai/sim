@@ -15,6 +15,10 @@ const COPY = {
     title: 'Connection finished',
     description: 'Return to the Sim desktop app — you can close this tab.',
   },
+  stale: {
+    title: 'This link is no longer active',
+    description: 'Return to the Sim desktop app. If it didn’t finish, start again from there.',
+  },
 } as const
 
 type HandoffKind = keyof typeof COPY
@@ -30,7 +34,9 @@ interface DesktopDonePageProps {
  * hand-rolled page inlined in the Electron main process.
  *
  * Purely informational — by the time it renders, the handoff has already
- * completed in the app, and the app has focused itself.
+ * completed in the app, and the app has focused itself. `stale` is the one
+ * exception: the app had moved on (a newer sign-in or connect, a restart), so
+ * this tab's handoff was not taken and the user starts again from the app.
  */
 export default async function DesktopDonePage({ searchParams }: DesktopDonePageProps) {
   const params = await searchParams

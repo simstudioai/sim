@@ -8,6 +8,7 @@ import type { BrowserWindow } from 'electron'
 import { app } from 'electron'
 import { APP_ENTRY_ROUTE } from '@/main/app-routes'
 import { showShellDialog } from '@/main/dialogs'
+import type { LoginHandoffIntent } from '@/main/navigation'
 import type { EventRecorder } from '@/main/observability'
 
 const logger = createLogger('DesktopHandoff')
@@ -75,10 +76,15 @@ export interface ConnectScope {
   chatAttemptId?: string
 }
 
+/** The validated sign-in intent a consumed login handoff hands back. */
+interface LoginScope {
+  returnPath?: string
+}
+
 export interface HandoffManager {
-  begin(): Promise<boolean>
+  begin(intent?: LoginHandoffIntent): Promise<boolean>
   beginConnect(providerId: string, scope?: ConnectScope): Promise<boolean>
-  consume(state: string, kind: HandoffKind): boolean
+  consumeLogin(state: string): LoginScope | null
   consumeConnect(state: string): ConnectScope | null
   prepareSourceConnect(): string
   cancelSourceConnect(requestId: string): boolean
@@ -108,6 +114,7 @@ export function createHandoffManager(
     createdAt: number
     kind: HandoffKind
     connectScope?: ConnectScope
+    returnPath?: string
   } | null = null
 
   const stopLoopback = () => {
@@ -208,12 +215,14 @@ export function createHandoffManager(
       // Check the state BEFORE tearing anything down. Previously any request
       // with a well-formed state killed this one-shot server, so a local
       // process — or any page the user had open — could cancel a sign-in it
-      // could not otherwise touch.
+      // could not otherwise touch. A superseded or expired tab gets the
+      // "start again from the app" page instead of a bare error.
+      const done = new URL(DONE_PATH, deps.origin())
       if (!matchesPending(callback.state)) {
-        response.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden')
+        done.searchParams.set('kind', 'stale')
+        response.writeHead(302, { Location: done.toString() }).end()
         return
       }
-      const done = new URL(DONE_PATH, deps.origin())
       done.searchParams.set('kind', route.kind === 'login' ? 'auth' : 'connect')
       response.writeHead(302, { Location: done.toString() }).end()
       stopLoopback()
@@ -262,8 +271,9 @@ export function createHandoffManager(
     kind: HandoffKind,
     landingPath: string,
     params: Record<string, string>,
-    connectScope?: ConnectScope
+    scope: { connectScope?: ConnectScope; returnPath?: string } = {}
   ): Promise<boolean> => {
+    const { connectScope, returnPath } = scope
     if (pending?.connectScope?.sourceRequestId)
       callbacks.onConnect({ state: pending.state, error: 'superseded' })
     const revision = ++flowRevision
@@ -283,6 +293,7 @@ export function createHandoffManager(
       createdAt: now(),
       kind,
       ...(connectScope ? { connectScope: { ...connectScope } } : {}),
+      ...(returnPath ? { returnPath } : {}),
     }
     if (connectScope?.sourceRequestId) {
       clearTimeout(loopbackTimer)
@@ -307,8 +318,13 @@ export function createHandoffManager(
   }
 
   return {
-    begin() {
-      return beginFlow('login', '/desktop/auth', {})
+    begin(intent: LoginHandoffIntent = {}) {
+      return beginFlow(
+        'login',
+        '/desktop/auth',
+        intent.provider ? { provider: intent.provider } : {},
+        intent.returnPath ? { returnPath: intent.returnPath } : {}
+      )
     },
     async beginConnect(providerId: string, scope: ConnectScope = {}) {
       if (!PROVIDER_ID_PATTERN.test(providerId)) {
@@ -344,11 +360,13 @@ export function createHandoffManager(
           ...(scope.draftId ? { draftId: scope.draftId } : {}),
           ...(scope.sourceRequestId ? { sourceRequestId: scope.sourceRequestId } : {}),
         },
-        scope
+        { connectScope: scope }
       )
     },
-    consume(state: string, kind: HandoffKind) {
-      return consumePending(state, kind) !== null
+    consumeLogin(state: string) {
+      const consumed = consumePending(state, 'login')
+      if (!consumed) return null
+      return consumed.returnPath ? { returnPath: consumed.returnPath } : {}
     },
     consumeConnect(state: string) {
       const consumed = consumePending(state, 'connect')
@@ -446,7 +464,7 @@ export interface AuthFlowDeps {
 }
 
 export interface AuthFlow {
-  beginLoginHandoff(): Promise<void>
+  beginLoginHandoff(intent?: LoginHandoffIntent): Promise<void>
   handleCallback(callback: HandoffCallback): Promise<void>
 }
 
@@ -495,8 +513,8 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
   }
 
   return {
-    async beginLoginHandoff() {
-      const opened = await deps.handoff.begin()
+    async beginLoginHandoff(intent?: LoginHandoffIntent) {
+      const opened = await deps.handoff.begin(intent)
       if (!opened) {
         const win = await resolveWindow('begin_window')
         if (!win) return
@@ -510,7 +528,8 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
     async handleCallback(callback: HandoffCallback) {
       const win = await resolveWindow('callback_window')
       if (!win) return
-      if (!deps.handoff.consume(callback.state, 'login')) {
+      const login = deps.handoff.consumeLogin(callback.state)
+      if (!login) {
         await failInWindow(win, 'state')
         return
       }
@@ -522,7 +541,7 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
       }
       deps.events.record('handoff_redeem_ok')
       try {
-        await win.loadURL(`${origin}${APP_ENTRY_ROUTE}`)
+        await win.loadURL(`${origin}${login.returnPath ?? APP_ENTRY_ROUTE}`)
       } catch {}
       win.show()
       win.focus()
