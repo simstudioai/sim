@@ -1316,13 +1316,7 @@
               "properties": {
                 "preset": {
                   "type": "string",
-                  "enum": [
-                    "",
-                    "isolated-sandbox",
-                    "gvisor",
-                    "kata",
-                    "custom"
-                  ]
+                  "enum": ["", "isolated-sandbox", "gvisor", "kata", "custom"]
                 },
                 "name": {
                   "type": "string"
@@ -1496,10 +1490,7 @@
               "properties": {
                 "profile": {
                   "type": "string",
-                  "enum": [
-                    "internet",
-                    "restricted"
-                  ]
+                  "enum": ["internet", "restricted"]
                 },
                 "blockedCidrs": {
                   "type": "array",
