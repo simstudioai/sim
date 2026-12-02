@@ -4,6 +4,7 @@ import { openAppLinkWithConsent } from '@/main/app-links'
 import {
   classifyBlankChildNavigation,
   classifyWindowOpen,
+  isBlankPopupUrl,
   openExternalSafe,
 } from '@/main/navigation'
 import { scrubUrl } from '@/main/observability'
@@ -54,11 +55,15 @@ export interface WindowPolicyDeps {
  * open as full, independently navigable Sim windows; MCP OAuth popups and
  * blank-then-assign children are allowed in the same partition so
  * window.opener/postMessage keep working; everything else goes to the system
- * browser.
+ * browser. Plain http and links to other apps are honoured only from Sim's own
+ * windows, never from a popup's third-party page.
  */
 export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicyDeps): void {
   contents.setWindowOpenHandler((details) => {
-    const action = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
+    const isPopup = isPopupContents(contents)
+    const action = classifyWindowOpen(details.url, details.frameName, deps.appOrigin(), {
+      isPopup,
+    })
     switch (action) {
       case 'popup-mcp':
       case 'popup-blank':
@@ -71,7 +76,7 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
         return { action: 'deny' }
       }
       case 'external':
-        void openExternalSafe(details.url, deps.allowHttpLocalhost, { allowHttp: true })
+        void openExternalSafe(details.url, deps.allowHttpLocalhost, { allowHttp: !isPopup })
         return { action: 'deny' }
       case 'app-link':
         void openAppLinkWithConsent(details.url, contents)
@@ -88,9 +93,8 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
     child.webContents.on('will-prevent-unload', (event) => {
       handleWillPreventUnload(child, event, deps.isCommittedRelaunchPending())
     })
-    const kind = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
-    if (kind === 'popup-blank') {
-      attachBlankChildGuards(child, deps, details.frameName)
+    if (isBlankPopupUrl(details.url)) {
+      attachBlankChildGuards(child, deps, details.frameName, isPopupContents(contents))
     }
   })
 }
@@ -106,7 +110,8 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
 function attachBlankChildGuards(
   child: BrowserWindow,
   deps: WindowPolicyDeps,
-  frameName: string
+  frameName: string,
+  openedFromPopup: boolean
 ): void {
   const onWillNavigate = (event: Electron.Event, url: string) => {
     const action = classifyBlankChildNavigation(url, deps.appOrigin(), frameName)
@@ -121,7 +126,7 @@ function attachBlankChildGuards(
     if (action === 'internal') {
       deps.openAppWindow(url)
     } else if (action === 'external') {
-      void openExternalSafe(url, deps.allowHttpLocalhost, { allowHttp: true })
+      void openExternalSafe(url, deps.allowHttpLocalhost, { allowHttp: !openedFromPopup })
     }
     if (!child.isDestroyed()) {
       child.close()
