@@ -954,6 +954,9 @@ export const GENERATED_SCHEMA_TABLES = {
     'chunkCount',
     'dispatchedAt',
     'handoffExpiresAt',
+    'buildStartedAt',
+    'abandonedBuilds',
+    'lastBuildArtifactKey',
     'updatedAt',
   ],
   workspaceFileSearchChunk: [

@@ -16,7 +16,10 @@ import { parseOfficeText } from '@/lib/file-parsers/officeparser-module'
 import { isEncryptedOoxmlContainer } from '@/lib/file-parsers/ooxml-encryption'
 import type { FileParseOptions, FileParseResult, FileParser } from '@/lib/file-parsers/types'
 import { sanitizeTextForUTF8 } from '@/lib/file-parsers/utils'
-import { assertOoxmlArchiveWithinLimits } from '@/lib/file-parsers/zip-guard'
+import {
+  assertOoxmlArchiveWithinLimits,
+  WORDPROCESSING_OOXML_LIMITS,
+} from '@/lib/file-parsers/zip-guard'
 
 const logger = createLogger('DocxParser')
 
@@ -118,7 +121,7 @@ export class DocxParser implements FileParser {
         throw new FileParserError('empty_input', 'Empty buffer provided')
       }
 
-      assertOoxmlArchiveWithinLimits(buffer)
+      assertOoxmlArchiveWithinLimits(buffer, WORDPROCESSING_OOXML_LIMITS)
       const maxTextBytes =
         options.docxTextMode === 'complete'
           ? (options.maxTextBytes ?? MAX_DOCX_CONVERSION_BYTES)

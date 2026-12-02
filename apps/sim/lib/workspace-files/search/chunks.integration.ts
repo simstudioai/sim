@@ -33,9 +33,11 @@ vi.mock('@/lib/file-parsers', () => ({ parseBuffer: vi.fn(), isSupportedFileType
 
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import {
+  FILE_SEARCH_BUILD_ABANDONED_REASON,
   FILE_SEARCH_CLEANUP_BATCH_ROWS,
   FILE_SEARCH_CLEANUP_BUDGET_MS,
   FILE_SEARCH_CLEANUP_MAX_BATCHES,
+  FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS,
   FILE_SEARCH_INSERT_BATCH_TRIGRAM_KEYS,
   FILE_SEARCH_QUERY_GLOBAL_CONCURRENCY,
   FILE_SEARCH_QUERY_WORKSPACE_CONCURRENCY,
@@ -50,6 +52,7 @@ import {
   appendFileSearchChunks,
   beginFileSearchBuild,
   cleanupFileSearchBuilds,
+  endFileSearchBuildClaim,
   type FileSearchRevision,
   failFileSearchRevision,
   publishFileSearchBuild,
@@ -188,6 +191,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
         /\bCREATE OR REPLACE FUNCTION workspace_file_search_mark_pending\b/.test(statement) ||
         /\bDROP TABLE IF EXISTS "workspace_file_search_/.test(statement)
     )
+    await applyMigration('0485_file_search_killed_builds.sql')
     database.current = drizzle(connection)
     database.search = drizzle(searchConnection, {
       logger: {
@@ -664,6 +668,51 @@ describe('chunked workspace file search on PostgreSQL', () => {
     expect(await handoff()).not.toBeNull()
     expect(await beginFileSearchBuild(revision, newer.toISOString())).not.toBeNull()
     expect(await handoff()).toBeNull()
+  })
+
+  describe('runs killed inside a build', () => {
+    const claim = '2026-01-01T02:00:00.000Z'
+    const state = async () =>
+      (
+        await connection`SELECT status, failure_reason, build_id, abandoned_builds,
+          build_started_at IS NOT NULL AS in_build FROM workspace_file_search_revision`
+      )[0]
+
+    it('counts a killed run when the next one begins, and stops the revision at the cap', async () => {
+      await connection`UPDATE workspace_file_search_revision SET dispatched_at = ${claim}::timestamp`
+      const left = await beginFileSearchBuild(revision, claim)
+      if (!left) throw new Error('The current claim begins a build')
+      await endFileSearchBuildClaim({ ...left, id: 'another-build' })
+      expect(await state()).toMatchObject({ in_build: true })
+      await endFileSearchBuildClaim(left)
+      expect(await state()).toMatchObject({ in_build: false })
+
+      // A run that left its build is not counted; one killed inside it is, by its retry.
+      expect(await beginFileSearchBuild(revision, claim)).not.toBeNull()
+      expect(await state()).toMatchObject({ abandoned_builds: 0, in_build: true })
+      for (let killed = 1; killed < FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS; killed++) {
+        expect(await beginFileSearchBuild(revision, claim)).not.toBeNull()
+        expect(await state()).toMatchObject({
+          status: 'pending',
+          abandoned_builds: killed,
+          in_build: true,
+        })
+      }
+
+      expect(await beginFileSearchBuild(revision, claim)).toBeNull()
+      expect(await state()).toMatchObject({
+        status: 'failed',
+        failure_reason: FILE_SEARCH_BUILD_ABANDONED_REASON,
+        build_id: null,
+        abandoned_builds: FILE_SEARCH_INDEX_MAX_ABANDONED_BUILDS,
+        in_build: false,
+      })
+    })
+
+    it('clears the stamp of a build that publishes', async () => {
+      await index('needle')
+      expect(await state()).toMatchObject({ status: 'ready', in_build: false })
+    })
   })
 
   async function withOccupiedPool(client: postgres.Sql, count: number, run: () => Promise<void>) {

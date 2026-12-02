@@ -145,6 +145,8 @@ describe('workspace file search dispatch PostgreSQL deadlines', () => {
       build_id text, failure_reason text, line_count integer NOT NULL DEFAULT 0,
       indexed_bytes integer NOT NULL DEFAULT 0, chunk_count integer NOT NULL DEFAULT 0,
       dispatched_at timestamp, handoff_expires_at timestamp,
+      build_started_at timestamp, abandoned_builds integer NOT NULL DEFAULT 0,
+      last_build_artifact_key text,
       updated_at timestamp NOT NULL DEFAULT now()
     )`
     await connection`CREATE INDEX workspace_files_workspace_active_keyset_idx
