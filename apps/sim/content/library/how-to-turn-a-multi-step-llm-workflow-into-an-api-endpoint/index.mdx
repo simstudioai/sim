@@ -201,7 +201,7 @@ Stop polling on `completed`, `failed`, or `cancelled`. A `paused` run is waiting
 
 **A middle ground.** `waitTimeoutSeconds` makes a synchronous call wait up to that many seconds. If the run is still going, it keeps running in the background and you get the same `202` receipt as async. It cannot be combined with `async` or `stream`, and it needs a full-access API key or an OAuth token with `api:write`.
 
-**Safe retries.** Send your own `X-Run-Id` to name the run. Reusing it returns `409` instead of starting a duplicate. After a lost response, check that run ID before trying again.
+**Safe retries.** With an API key or OAuth token, send your own `X-Run-Id` to name the run; anonymous calls to a public endpoint can't set it. Reusing the ID returns `409` instead of starting a duplicate. After a lost response, check that run ID before trying again, and don't start a new run just because the check comes back empty: a missing record doesn't prove no work started.
 
 **Time limits.** On Sim Cloud, a synchronous run can take up to 5 minutes on Community and 50 minutes on Pro, Max, Team, and Enterprise. Async runs can take up to 90 minutes, and Enterprise can configure up to 7 days. See [how long a run can take](https://docs.sim.ai/workflows/how-it-runs) for the current table.
 
@@ -296,4 +296,4 @@ That is the easy part. To match what a deployed endpoint needs, you also build:
 - Anyone changing the workflow knows edits go live only on **Update**.
 - You have opened a real run in **Logs** and read its trace.
 
-Other ways to expose the same workflow: [turn it into an MCP tool](https://www.sim.ai/library/how-to-turn-a-workflow-into-a-reusable-mcp-tool) for AI assistants, or deploy it as a chat. For the full request reference, see Sim's [API deployment docs](https://docs.sim.ai/workflows/deployment/api), [API getting started](https://docs.sim.ai/api-reference/getting-started), and [authentication](https://docs.sim.ai/api-reference/authentication). To get started, open [Sim](https://www.sim.ai), build the workflow, and deploy it.
+Other ways to expose the same workflow: [turn it into an MCP tool](https://www.sim.ai/library/how-to-turn-a-workflow-into-a-reusable-mcp-tool), which AI assistants can discover and call through the Model Context Protocol (an open standard for connecting AI apps to tools), or deploy it as a chat. For the full request reference, see Sim's [API deployment docs](https://docs.sim.ai/workflows/deployment/api), [API getting started](https://docs.sim.ai/api-reference/getting-started), and [authentication](https://docs.sim.ai/api-reference/authentication). To get started, open [Sim](https://www.sim.ai), build the workflow, and deploy it.
