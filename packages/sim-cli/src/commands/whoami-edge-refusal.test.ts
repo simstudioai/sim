@@ -112,6 +112,16 @@ describe('whoami behind an edge that answers HTML', () => {
     expectUnreachable(await whoami('sk-test'), true)
   }, 60_000)
 
+  it('does not blame the network when the workspace read answers an HTML 5xx', async () => {
+    metaPassesEdge = true
+    edgeStatus = 502
+    const run = await whoami('sk-test')
+    const result = JSON.parse(run.stdout)
+    expect(result.verification.status).toBe('unreachable')
+    expect(result.verification.detail).not.toContain('blocked before reaching Sim')
+    expect(run.exitCode).toBe(2)
+  }, 60_000)
+
   it('reports an OAuth refresh the edge blocked as unreachable, not rejected', async () => {
     writeConfigProfile('default', { endpoint })
     writeCredentialsProfile('default', {

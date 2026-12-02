@@ -1056,7 +1056,9 @@ async function verifyProfile(
     }
   } catch (error) {
     if (!(error instanceof SimApiError)) throw error
-    if (error.nonJsonBody) return blockedBeforeSim(error, authenticated, facts)
+    if (error.nonJsonBody && PROFILE_REJECTION_STATUSES.has(error.status)) {
+      return blockedBeforeSim(error, authenticated, facts)
+    }
     return {
       status: PROFILE_REJECTION_STATUSES.has(error.status) ? 'rejected' : 'unreachable',
       authenticated: error.status === 401 ? false : authenticated,

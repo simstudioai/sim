@@ -818,18 +818,18 @@ export class SimClient {
     if (!response.ok) {
       const raw = await readResponseText(response)
       const refused = toApiError(url, response, raw)
-      const error =
-        response.status === 401
-          ? new SimApiError(
-              `${refused.message} — ${this.credentialRemedy()}`,
-              refused.status,
-              refused.code ?? AUTH_REQUIRED_CODE,
-              refused.details,
-              AUTH_REQUIRED_EXIT_CODE,
-              refused.requestId
-            )
-          : refused
-      error.nonJsonBody = refused.nonJsonBody
+      let error = refused
+      if (response.status === 401) {
+        error = new SimApiError(
+          `${refused.message} — ${this.credentialRemedy()}`,
+          refused.status,
+          refused.code ?? AUTH_REQUIRED_CODE,
+          refused.details,
+          AUTH_REQUIRED_EXIT_CODE,
+          refused.requestId
+        )
+        error.nonJsonBody = refused.nonJsonBody
+      }
       error.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), 300_000)
       if (namesKeyScopeRefusal(error)) {
         error.message = `${error.message} — this operation does not support workspace API keys; use an OAuth login or personal API key: ${this.credentialRemedy()}`
