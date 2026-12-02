@@ -38,6 +38,8 @@ vi.mock('@/main/browser-import/chromium-crypto', async (importOriginal) => ({
 const { openInBrowserProfile } = await import('@/main/browser-import/browser-launch')
 const { listAllBrowserProfiles } = await import('@/main/browser-import/chromium-profiles')
 const { readBrowserCookies } = await import('@/main/browser-import/chromium-cookies')
+const { readSafeStoragePassword } = await import('@/main/browser-import/chromium-crypto')
+const { importAgentCookies } = await import('@/main/browser-agent/session')
 const {
   bringSignInBack,
   cancelSignIn,
@@ -167,13 +169,71 @@ describe('bringSignInBack', () => {
   })
 
   it('keeps the handoff pending when nothing came back, so the user can retry', async () => {
+    vi.useFakeTimers()
+    try {
+      await continueSignIn('chat-a', request())
+      readsCookies(0)
+
+      const broughtBack = bringSignInBack('chat-a')
+      await vi.runAllTimersAsync()
+      await expect(broughtBack).resolves.toMatchObject({
+        result: { cookiesImported: 0, cookiesSkipped: 0 },
+      })
+      expect(getPendingSignIn('chat-a')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('looks once more after a short wait, since browsers save a new sign-in late', async () => {
+    vi.useFakeTimers()
+    try {
+      await continueSignIn('chat-a', request())
+      vi.mocked(readBrowserCookies).mockResolvedValueOnce({
+        cookies: [],
+        skipped: emptySkipCounts(),
+        rowsSeen: 0,
+      })
+
+      const broughtBack = bringSignInBack('chat-a')
+      await vi.runAllTimersAsync()
+
+      await expect(broughtBack).resolves.toMatchObject({ result: { cookiesImported: 2 } })
+      expect(readBrowserCookies).toHaveBeenCalledTimes(2)
+      // The second look reuses the key: no second Keychain prompt.
+      expect(readSafeStoragePassword).toHaveBeenCalledOnce()
+      expect(getPendingSignIn('chat-a')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not look again when the cookies were found but could not be stored', async () => {
     await continueSignIn('chat-a', request())
-    readsCookies(0)
+    vi.mocked(importAgentCookies).mockResolvedValueOnce({ imported: 0, failed: 2 })
 
     await expect(bringSignInBack('chat-a')).resolves.toMatchObject({
-      result: { cookiesImported: 0, cookiesSkipped: 0 },
+      result: { cookiesImported: 0, cookiesSkipped: 2 },
     })
-    expect(getPendingSignIn('chat-a')).not.toBeNull()
+    expect(readBrowserCookies).toHaveBeenCalledOnce()
+  })
+
+  it('does not look again once the handoff is cancelled during the wait', async () => {
+    vi.useFakeTimers()
+    try {
+      await continueSignIn('chat-a', request())
+      readsCookies(0)
+
+      const broughtBack = bringSignInBack('chat-a')
+      await vi.waitFor(() => expect(readBrowserCookies).toHaveBeenCalledOnce())
+      cancelSignIn('chat-a')
+      await vi.runAllTimersAsync()
+
+      await expect(broughtBack).resolves.toMatchObject({ current: false })
+      expect(readBrowserCookies).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps a newer handoff that replaced the one being brought back', async () => {

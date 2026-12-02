@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { createDecipheriv, createHash, pbkdf2Sync } from 'node:crypto'
 import { promisify } from 'node:util'
+import { isRecordLike } from '@sim/utils/object'
+import { ImportFailure } from '@/main/browser-import/types'
 
 /**
  * Chrome's macOS value encryption (Chromium's `OSCrypt`, scheme `v10`).
@@ -46,9 +48,13 @@ const readKeychainItem: KeychainPasswordReader = async (service, account) => {
   return stdout.trim()
 }
 
+/** `security` exits with the low byte of `errSecItemNotFound` (-25300). */
+const SECURITY_ITEM_NOT_FOUND_EXIT_CODE = 44
+
 /**
  * The Safe Storage password for one browser's Keychain item, or null when the
- * item does not exist or the user refused access.
+ * user refused access. A missing item throws `keychain-item-missing` instead:
+ * no prompt will ever grant it, so asking the user to allow one again is wrong.
  *
  * Each browser names its own item (`Arc Safe Storage`, `Brave Safe Storage`,
  * and so on), so the item is passed in rather than guessed at: asking for the
@@ -64,8 +70,11 @@ export async function readSafeStoragePassword(
   try {
     const password = (await read(item.service, item.account)).trim()
     return password.length > 0 ? password : null
-  } catch {
-    // Item absent, or access denied. Fail closed.
+  } catch (error) {
+    if (isRecordLike(error) && error.code === SECURITY_ITEM_NOT_FOUND_EXIT_CODE) {
+      throw new ImportFailure('keychain-item-missing', 'The Safe Storage item does not exist.')
+    }
+    // Access denied, or the read failed. Fail closed.
     return null
   }
 }

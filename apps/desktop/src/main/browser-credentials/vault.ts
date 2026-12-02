@@ -45,6 +45,12 @@ export interface CredentialRecord {
   icon?: string
   createdAt: string
   updatedAt: string
+  /**
+   * When the source browser last changed this password, when it said. Absent
+   * on records imported before this was kept, whose `updatedAt` is only when
+   * Sim imported them.
+   */
+  passwordChangedAt?: string
   source: 'chrome' | 'manual'
 }
 
@@ -56,6 +62,8 @@ export interface ImportCandidate {
   username: string
   password: string
   icon?: string
+  /** When the source last changed this password (ISO); absent when it does not say. */
+  modifiedAt?: string
 }
 
 export interface ImportOutcome {
@@ -99,8 +107,34 @@ function isCredentialRecord(value: unknown): value is CredentialRecord {
     typeof record.updatedAt === 'string' &&
     record.updatedAt.length <= MAX_CREDENTIAL_TIMESTAMP_LENGTH &&
     Number.isFinite(Date.parse(record.updatedAt)) &&
+    (record.passwordChangedAt === undefined ||
+      (typeof record.passwordChangedAt === 'string' &&
+        record.passwordChangedAt.length <= MAX_CREDENTIAL_TIMESTAMP_LENGTH &&
+        Number.isFinite(Date.parse(record.passwordChangedAt)))) &&
     (record.source === 'chrome' || record.source === 'manual')
   )
+}
+
+/**
+ * A source's own change time for an imported password, or null when it gave
+ * none or an unusable one. A time in the future is not trusted: it would let
+ * that copy win every later conflict.
+ */
+function importedChangeTime(modifiedAt: string | undefined, now: Date): number | null {
+  if (modifiedAt === undefined) return null
+  const time = Date.parse(modifiedAt)
+  return Number.isFinite(time) && time <= now.getTime() ? time : null
+}
+
+/**
+ * Whether an import dated `incoming` may replace a different saved password.
+ * Only a dated password can: one with no date is no evidence of being newer.
+ * A saved password with no change date yields to any dated one, which is how
+ * `replace` behaved before change dates were kept.
+ */
+function replacesSavedPassword(incoming: number | null, saved: string | undefined): boolean {
+  if (incoming === null) return false
+  return saved === undefined || incoming > Date.parse(saved)
 }
 
 function toMetadata(record: CredentialRecord): BrowserCredentialMetadata {
@@ -293,7 +327,9 @@ export class CredentialVault {
    * Identity is exact origin plus username, per the import design: the same
    * login on the same site is the same credential, and everything else is a
    * new one. A conflicting entry is kept or replaced according to `policy` —
-   * never silently duplicated.
+   * never silently duplicated. `replace` only replaces with a password the
+   * source changed more recently than the saved one, so importing from a
+   * browser the user moved away from cannot roll a password back.
    */
   async importCredentials(
     candidates: ImportCandidate[],
@@ -306,9 +342,10 @@ export class CredentialVault {
       const byIdentity = new Map(
         records.map((record) => [`${record.origin}\u0000${record.username}`, record])
       )
-      const timestamp = this.now().toISOString()
+      const now = this.now()
+      const timestamp = now.toISOString()
       const outcome: ImportOutcome = { added: 0, updated: 0, skipped: 0 }
-      let iconsAdded = false
+      let metadataChanged = false
 
       for (const candidate of candidates) {
         const origin = normalizeOrigin(candidate.origin)
@@ -328,21 +365,37 @@ export class CredentialVault {
           continue
         }
 
+        const changedAt = importedChangeTime(candidate.modifiedAt, now)
+        const passwordChangedAt = changedAt === null ? undefined : new Date(changedAt).toISOString()
         const identity = `${origin}\u0000${username}`
         const existing = byIdentity.get(identity)
         if (existing) {
-          if (policy === 'keep-existing' || existing.password === candidate.password) {
-            // A re-import still refreshes a missing icon; that is not a
-            // credential change, so it does not count as an update.
+          if (
+            policy === 'keep-existing' ||
+            existing.password === candidate.password ||
+            !replacesSavedPassword(changedAt, existing.passwordChangedAt)
+          ) {
+            // A re-import still refreshes a missing icon, and a later change
+            // date for the same password; neither is a credential change, so
+            // neither counts as an update.
             if (icon && !existing.icon) {
               existing.icon = icon
-              iconsAdded = true
+              metadataChanged = true
+            }
+            if (
+              existing.password === candidate.password &&
+              passwordChangedAt &&
+              replacesSavedPassword(changedAt, existing.passwordChangedAt)
+            ) {
+              existing.passwordChangedAt = passwordChangedAt
+              metadataChanged = true
             }
             outcome.skipped += 1
             continue
           }
           existing.password = candidate.password
           existing.updatedAt = timestamp
+          existing.passwordChangedAt = passwordChangedAt
           existing.source = 'chrome'
           if (icon) existing.icon = icon
           outcome.updated += 1
@@ -361,6 +414,7 @@ export class CredentialVault {
           ...(icon ? { icon } : {}),
           createdAt: timestamp,
           updatedAt: timestamp,
+          ...(passwordChangedAt ? { passwordChangedAt } : {}),
           source: 'chrome',
         }
         byIdentity.set(identity, record)
@@ -368,7 +422,7 @@ export class CredentialVault {
         outcome.added += 1
       }
 
-      if (outcome.added === 0 && outcome.updated === 0 && !iconsAdded) return outcome
+      if (outcome.added === 0 && outcome.updated === 0 && !metadataChanged) return outcome
       if (!(await this.write(records))) {
         return { added: 0, updated: 0, skipped: candidates.length }
       }

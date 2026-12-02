@@ -68,9 +68,17 @@ describe('readSafeStoragePassword', () => {
     expect(read).toHaveBeenCalledExactlyOnceWith('Arc Safe Storage', 'Arc')
   })
 
-  it('fails closed when the item is denied or missing', async () => {
+  it('fails closed when access is denied', async () => {
     const read = vi.fn().mockRejectedValue(new Error('User denied access'))
     await expect(readSafeStoragePassword(ARC_ITEM, read)).resolves.toBeNull()
+  })
+
+  it('tells a missing item apart from a refused prompt, so the user is not sent to retry', async () => {
+    // `security` exits with the low byte of errSecItemNotFound (-25300).
+    const read = vi.fn().mockRejectedValue(Object.assign(new Error('not found'), { code: 44 }))
+    await expect(readSafeStoragePassword(ARC_ITEM, read)).rejects.toMatchObject({
+      code: 'keychain-item-missing',
+    })
   })
 
   it('treats an empty password as unavailable', async () => {
