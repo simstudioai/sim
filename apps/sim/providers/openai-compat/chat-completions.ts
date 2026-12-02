@@ -62,7 +62,6 @@ export type ChatCompletionPayload = ChatCompletionCreateParamsNonStreaming & {
   enable_thinking?: boolean
 }
 
-/** Vendor request fields sent on every model call of a request, the final ones included. */
 type ChatCompletionRequestFields = Pick<
   ChatCompletionPayload,
   'reasoning_effort' | 'reasoning_split' | 'enable_thinking'
@@ -92,9 +91,22 @@ interface ChatCompletionExecutionConfig {
   ) => Promise<ChatCompletionMessageParam[]>
   reasoningFields: readonly OpenAICompatReasoningField[]
   preserveReasoningDetails?: boolean
-  /** Together and OpenRouter account for the pending turn when their tool loop reaches its cap. */
+  /** Records the pending turn's usage in conversation history when the tool loop hits its cap. */
   recordPendingUsage?: boolean
-  requestFields?: ChatCompletionRequestFields
+  /**
+   * Vendor fields sent on every model call of the request, the final ones included. A function
+   * receives whether the call streams, for hosts whose fields differ between the two.
+   */
+  requestFields?:
+    | ChatCompletionRequestFields
+    | ((call: { stream: boolean }) => ChatCompletionRequestFields)
+}
+
+function resolveRequestFields(
+  requestFields: ChatCompletionExecutionConfig['requestFields'],
+  stream: boolean
+): ChatCompletionRequestFields | undefined {
+  return typeof requestFields === 'function' ? requestFields({ stream }) : requestFields
 }
 
 /** Runs the shared Chat Completions request, tool loop and settled-stream lifecycle. */
@@ -136,7 +148,6 @@ export async function executeChatCompletionRequest(
   const payload: ChatCompletionPayload = {
     model: requestedModel,
     messages: formattedMessages,
-    ...config.requestFields,
   }
 
   if (request.temperature !== undefined) payload.temperature = request.temperature
@@ -170,6 +181,7 @@ export async function executeChatCompletionRequest(
     if (request.stream && (!tools || tools.length === 0 || !hasActiveTools)) {
       const streamingParams: ChatCompletionCreateParamsStreaming = {
         ...payload,
+        ...resolveRequestFields(config.requestFields, true),
         stream: true,
         stream_options: { include_usage: true },
       }
@@ -205,6 +217,7 @@ export async function executeChatCompletionRequest(
       return streamingResult
     }
 
+    Object.assign(payload, resolveRequestFields(config.requestFields, false))
     const initialCallTime = Date.now()
     const originalToolChoice = payload.tool_choice
     const forcedTools = preparedTools?.forcedTools || []
@@ -568,7 +581,7 @@ export async function executeChatCompletionRequest(
       const finalPayload: ChatCompletionPayload = {
         model: payload.model,
         messages: [...currentMessages],
-        ...config.requestFields,
+        ...resolveRequestFields(config.requestFields, false),
       }
       if (payload.temperature !== undefined) {
         finalPayload.temperature = payload.temperature

@@ -233,6 +233,23 @@ async function resolveBYOKKey(
 }
 
 /**
+ * Providers Sim never serves on a platform key, hosted or self-hosted: a request runs on the
+ * workspace's BYOK key, else the caller's own key, else fails. Values are display names.
+ */
+const BYOK_ONLY_PROVIDERS = {
+  nebius: 'Nebius',
+  thinkingmachines: 'Thinking Machines',
+  minimax: 'MiniMax',
+  alibaba: 'Alibaba Cloud',
+  'ollama-cloud': 'Ollama Cloud',
+  kie: 'Kie',
+} as const satisfies Partial<Record<BYOKProviderId, string>>
+
+function isBYOKOnlyProvider(provider: string): provider is keyof typeof BYOK_ONLY_PROVIDERS {
+  return Object.hasOwn(BYOK_ONLY_PROVIDERS, provider)
+}
+
+/**
  * Serves a catalogued hosted model: Sim's key from `keyPool` when the run's payer may use it
  * ({@link mayUseHostedKey}), otherwise the caller's own key. A caller's key is not Sim's, so it is
  * reported as `isBYOK` and its usage is never billed.
@@ -298,12 +315,12 @@ export async function getApiKeyWithBYOK(
     }
 
     /**
-     * On hosted Sim the platform Fireworks key backs the static catalog (the
-     * sim-auto pool) and nothing else, exactly as the platform Anthropic and
-     * OpenAI keys back only their catalogued models. A dynamic `fireworks/*`
-     * id a workspace configured itself carries no catalog pricing, so
-     * `shouldBillModelUsage` would return false for it — serving it on Sim's
-     * key would be unmetered inference.
+     * On hosted Sim the platform Fireworks key backs the static hosted catalog
+     * (a superset of the sim-auto pool) and nothing else, exactly as the
+     * platform Anthropic and OpenAI keys back only their catalogued models. A
+     * dynamic `fireworks/*` id a workspace configured itself carries no catalog
+     * pricing, so `shouldBillModelUsage` would return false for it — serving it
+     * on Sim's key would be unmetered inference.
      */
     if (isHosted) {
       const isModelHosted = getHostedModels().some((m) => m.toLowerCase() === model.toLowerCase())
@@ -376,81 +393,14 @@ export async function getApiKeyWithBYOK(
     throw new Error(`API key is required for Baseten ${model}`)
   }
 
-  if (provider === 'nebius') {
-    const byokResult = await getBYOKKey(workspaceId, 'nebius', { signal })
-    if (byokResult) return byokResult
-    if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for Nebius ${model}`)
-  }
-
-  if (provider === 'thinkingmachines') {
-    const byokResult = await getBYOKKey(workspaceId, 'thinkingmachines', { signal })
+  if (isBYOKOnlyProvider(provider)) {
+    const byokResult = await getBYOKKey(workspaceId, provider, { signal })
     if (byokResult) {
-      logger.info('Using BYOK key for Thinking Machines', {
-        model,
-        workspaceId,
-        scope: byokResult.scope,
-      })
+      logger.info('Using BYOK key', { provider, model, workspaceId, scope: byokResult.scope })
       return byokResult
     }
     if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for Thinking Machines ${model}`)
-  }
-
-  if (provider === 'minimax') {
-    const byokResult = await getBYOKKey(workspaceId, 'minimax', { signal })
-    if (byokResult) {
-      logger.info('Using BYOK key for MiniMax', { model, workspaceId, scope: byokResult.scope })
-      return byokResult
-    }
-    if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for MiniMax ${model}`)
-  }
-
-  if (provider === 'alibaba') {
-    const byokResult = await getBYOKKey(workspaceId, 'alibaba', { signal })
-    if (byokResult) {
-      logger.info('Using BYOK key for Alibaba Cloud', {
-        model,
-        workspaceId,
-        scope: byokResult.scope,
-      })
-      return byokResult
-    }
-    if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for Alibaba Cloud ${model}`)
-  }
-
-  if (provider === 'ollama-cloud') {
-    if (workspaceId) {
-      const byokResult = await getBYOKKey(workspaceId, 'ollama-cloud', { signal })
-      if (byokResult) {
-        logger.info('Using BYOK key for Ollama Cloud', {
-          model,
-          workspaceId,
-          scope: byokResult.scope,
-        })
-        return byokResult
-      }
-    }
-    if (userProvidedKey) {
-      return { apiKey: userProvidedKey, isBYOK: false }
-    }
-    throw new Error(`API key is required for Ollama Cloud ${model}`)
-  }
-
-  if (provider === 'kie') {
-    if (workspaceId) {
-      const byokResult = await getBYOKKey(workspaceId, 'kie', { signal })
-      if (byokResult) {
-        logger.info('Using BYOK key for Kie', { model, workspaceId, scope: byokResult.scope })
-        return byokResult
-      }
-    }
-    if (userProvidedKey) {
-      return { apiKey: userProvidedKey, isBYOK: false }
-    }
-    throw new Error(`API key is required for Kie ${model}`)
+    throw new Error(`API key is required for ${BYOK_ONLY_PROVIDERS[provider]} ${model}`)
   }
 
   if (provider === 'bedrock') {

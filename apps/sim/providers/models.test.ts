@@ -322,16 +322,20 @@ describe('kimi provider definition', () => {
   })
 })
 
-describe('fireworks static catalog (the sim-auto pool)', () => {
-  const poolModels = ['fireworks/glm-5.3', 'fireworks/kimi-k3.1-pro', 'fireworks/kimi-k3']
-
-  it('prices every pool model so hosted usage is billable', () => {
-    for (const model of poolModels) {
+describe('hosted models', () => {
+  it('prices every hosted model, so platform-key inference is always billed', () => {
+    const unpriced = getHostedModels().filter((model) => {
       const pricing = getModelPricing(model)
-      expect(pricing?.input).toBeGreaterThan(0)
-      expect(pricing?.output).toBeGreaterThan(0)
-    }
+      // Evaluation models return a score, not generated text, so they bill input only.
+      const billsOutput = !getModelCapabilities(model)?.evaluation
+      return !(pricing && pricing.input > 0 && (pricing.output > 0 || !billsOutput))
+    })
+    expect(unpriced).toEqual([])
   })
+})
+
+describe('fireworks static catalog (the hosted catalog)', () => {
+  const poolModels = ['fireworks/glm-5.3', 'fireworks/kimi-k3.1-pro', 'fireworks/kimi-k3']
 
   it('survives a dynamic model sync, which merges rather than replaces', () => {
     updateFireworksModels(['fireworks/accounts/acme/models/custom'])
@@ -378,13 +382,6 @@ describe.each([
       expect(getModelPricing(catalogModel)?.input).toBeGreaterThan(0)
     } finally {
       PROVIDER_DEFINITIONS[provider].models = originalModels
-    }
-  })
-
-  it('never enrolls an entry in hosted billing', () => {
-    const hosted = new Set(getHostedModels())
-    for (const { id } of getStaticProviderModels(provider)) {
-      expect(hosted.has(id)).toBe(false)
     }
   })
 })
