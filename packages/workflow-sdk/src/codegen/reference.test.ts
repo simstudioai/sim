@@ -105,13 +105,22 @@ function fieldsRead(sub: CatalogSubBlock): string[] {
 }
 
 /**
- * Compiles `<builder>('X', {})` for every builder and returns each `W_REQUIRED_MISSING` param the
- * builder's params facts show optional. A field whose requirement reads another field the call may
- * set (`provider`, `authType`) is not counted: the type cannot know that value.
+ * Compiles `<builder>('X', {})` for every builder and compares its `W_REQUIRED_MISSING` params with
+ * the builder's params facts: `optional` lists each refused param the facts show optional, and
+ * `accepted` each param the facts show required that the compiler let the call omit. A field whose
+ * requirement reads another field the call may set (`provider`, `authType`) is not counted as
+ * refused: the type cannot know that value.
  */
-function optionalButRefused(catalog: BlockCatalog): { refused: number; optional: string[] } {
+function requiredMismatches(catalog: BlockCatalog): {
+  refused: number
+  typedRequired: number
+  optional: string[]
+  accepted: string[]
+} {
   const optional: string[] = []
+  const accepted: string[] = []
   let refused = 0
+  let typedRequired = 0
   for (const key of catalogBuilderPaths(catalog)) {
     const reference = describeBuilder(catalog, key)
     const builder = catalogBuilder(catalog, key)
@@ -128,8 +137,10 @@ function optionalButRefused(catalog: BlockCatalog): { refused: number; optional:
       catalog,
       sdkMajor: catalog.sdkMajor,
     })
+    const missing = new Set<string>()
     for (const { code, param } of result.diagnostics) {
       if (code !== 'W_REQUIRED_MISSING' || !param) continue
+      missing.add(param)
       const declarations = block.subBlocks.filter(
         (sub) => sub.id === param || sub.canonicalParamId === param
       )
@@ -146,8 +157,15 @@ function optionalButRefused(catalog: BlockCatalog): { refused: number; optional:
         optional.push(`${key}.${param}`)
       }
     }
+    const { common, gate } = reference.params
+    const required = [
+      ...common.filter((fact) => fact.required).map((fact) => fact.key),
+      ...(gate && gate.default === undefined ? [gate.key] : []),
+    ]
+    typedRequired += required.length
+    for (const param of required) if (!missing.has(param)) accepted.push(`${key}.${param}`)
   }
-  return { refused, optional }
+  return { refused, typedRequired, optional, accepted }
 }
 
 /** The fixture catalog with Slack's required `listShareTarget` gate stripped of its default. */
@@ -174,8 +192,18 @@ describe('required params', () => {
     ['the fixture catalog', () => CATALOG],
     ['a required gate with no default', withBareRequiredGate],
   ])('marks required every param the compiler refuses to omit, over %s', (_label, catalog) => {
-    const { refused, optional } = optionalButRefused(catalog())
+    const { refused, optional } = requiredMismatches(catalog())
     expect(refused).toBeGreaterThan(0)
     expect(optional).toEqual([])
+  })
+
+  /** The reverse: a param the type shows required is one `check` refuses a call to omit. */
+  it.each([
+    ['the fixture catalog', () => CATALOG],
+    ['a required gate with no default', withBareRequiredGate],
+  ])('refuses to compile a call that omits a param typed required, over %s', (_label, catalog) => {
+    const { typedRequired, accepted } = requiredMismatches(catalog())
+    expect(typedRequired).toBeGreaterThan(0)
+    expect(accepted).toEqual([])
   })
 })

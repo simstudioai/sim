@@ -272,6 +272,37 @@ export default workflow('Lookup', {}, () => {
     expect(paramsOf(diagnostics, 'W_REQUIRED_MISSING')).toEqual([])
   })
 
+  it('types and compiles OneDrive calls that leave out the link type and file type the tools default', () => {
+    const text = `${HEADER}import { credential, onedrive, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Share', {}, () => {
+  trigger.start('Start', {})
+  onedrive.createFile('Create', {
+    credential: credential('drive'),
+    fileName: 'notes.txt',
+    content: 'hello',
+  })
+  onedrive.createSharingLink('Share', {
+    credential: credential('drive'),
+    shareLinkFileId: 'file-1',
+  })
+})
+`
+    expect(typeCheck('onedrive-defaults', text)).toBe('')
+    const compiled = compile(text)
+    expect(compiled.diagnostics.filter((d) => d.severity !== 'info')).toEqual([])
+    if (!compiled.workflow) throw new Error('OneDrive source did not compile')
+    const stored = materialize(compiled.workflow, null, {
+      catalog,
+      hooks,
+      resources: RESOURCES,
+      lockFreshness: 'none',
+    }).state
+    const byName = new Map(Object.values(stored.blocks).map((block) => [block.name, block]))
+    const created = byName.get('Create')?.subBlocks
+    expect([created?.mimeType?.value, created?.content?.value]).toEqual(['text/plain', 'hello'])
+    expect(byName.get('Share')?.subBlocks.linkType?.value).toBe('view')
+  }, 120_000)
+
   it('keeps a credential in a workflow variable out of the file and compiles it back', () => {
     const key = ['sk-proj-', 'abcdefghijklmnopqrstuvwxyz', '123456'].join('')
     const text = `${HEADER}import { trigger, workflow } from '@sim/workflow-sdk'
