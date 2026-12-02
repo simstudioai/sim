@@ -154,6 +154,7 @@ describe('createQuitGuard', () => {
 
     guard.holdQuit()
     await vi.waitFor(() => expect(deps.quit).toHaveBeenCalledTimes(1))
+    expect(guard.isInterruptionConfirmed()).toBe(false)
   })
 
   it('asks again after a confirmed quit was cancelled elsewhere', async () => {

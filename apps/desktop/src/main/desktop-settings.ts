@@ -322,6 +322,7 @@ export function createDesktopSettingsService(
     },
     applySystemPreferences() {
       const preferences = read()
+      if (!osOwnsLoginItem(platform)) applyLaunchAtLogin(preferences.launchAtLogin)
       deps.setAutoDownloadUpdates(preferences.autoDownloadUpdates)
       deps.setBrowserTheme(preferences.browserTheme)
       deps.setBrowserDefaultZoom(preferences.browserDefaultZoom)

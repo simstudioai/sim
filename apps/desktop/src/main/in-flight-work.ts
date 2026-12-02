@@ -192,13 +192,14 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
     if (!proceed) {
       try {
         proceed = await deps.confirm(work)
+        interruptionConfirmed = proceed
       } catch (error) {
+        // Unanswered, so each window's own unsaved-changes prompt still asks.
         logger.warn('Could not ask before quitting with work in progress', {
           message: getErrorMessage(error, 'unknown'),
         })
         proceed = true
       }
-      interruptionConfirmed = proceed
     }
     checking = false
     if (proceed) {

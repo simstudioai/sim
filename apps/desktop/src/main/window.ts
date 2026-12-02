@@ -293,15 +293,26 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
     webPreferences: createSecureWebPreferences(deps.partition, deps.preloadPath, deps.isPackaged),
   })
 
+  const restoreMaximized = restorePosition && saved?.maximized === true
+  const restoreFullScreen = restorePosition && saved?.fullScreen === true
+  // Maximizing shows the window, so a background window takes its saved state when first shown.
+  const restoreSavedState = () => {
+    if (restoreMaximized) win.maximize()
+    if (restoreFullScreen) win.setFullScreen(true)
+  }
   win.once('ready-to-show', () => {
-    if (deps.background === 'hidden') return
+    if (deps.background === 'hidden') {
+      win.once('show', restoreSavedState)
+      return
+    }
     if (deps.background === 'minimized') {
+      win.once('restore', restoreSavedState)
       win.minimize()
       return
     }
-    if (restorePosition && saved?.maximized === true) win.maximize()
+    if (restoreMaximized) win.maximize()
     win.show()
-    if (restorePosition && saved?.fullScreen === true) win.setFullScreen(true)
+    if (restoreFullScreen) win.setFullScreen(true)
   })
 
   attachShellTheme(win)
@@ -324,15 +335,9 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
       if (win.isDestroyed()) return
       const maximized = win.isMaximized()
       const fullScreen = win.isFullScreen()
-      // A maximized or full-screen window keeps the normal size it restores to.
-      const previous: SavedWindowBounds | undefined = deps.config.get('windowBounds')
-      const normal =
-        ((maximized || fullScreen) && sanitizeBounds(previous)) || win.getNormalBounds()
+      // Normal bounds hold the size a maximized or full-screen window restores to.
       const next: SavedWindowBounds = {
-        x: normal.x,
-        y: normal.y,
-        width: normal.width,
-        height: normal.height,
+        ...win.getNormalBounds(),
         ...(maximized ? { maximized } : {}),
         ...(fullScreen ? { fullScreen } : {}),
       }

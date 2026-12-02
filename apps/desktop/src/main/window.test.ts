@@ -306,8 +306,9 @@ describe('createMainWindow window state', () => {
 
   const NORMAL = { x: 10, y: 20, width: 1200, height: 800 }
 
-  it('remembers a maximized window and keeps the size it restores to', () => {
-    const { state, stored, emit } = openWindow({ saved: NORMAL })
+  it('remembers a maximized window with its own size to restore to', () => {
+    const { win, state, stored, emit } = openWindow({ saved: { ...NORMAL, width: 900 } })
+    vi.mocked(win.getNormalBounds).mockReturnValue(NORMAL)
 
     state.maximized = true
     emit('maximize')
@@ -317,7 +318,8 @@ describe('createMainWindow window state', () => {
   })
 
   it('remembers a full-screen window', () => {
-    const { state, stored, emit } = openWindow({ saved: NORMAL })
+    const { win, state, stored, emit } = openWindow({ saved: NORMAL })
+    vi.mocked(win.getNormalBounds).mockReturnValue(NORMAL)
 
     state.fullScreen = true
     emit('enter-full-screen')
@@ -355,5 +357,20 @@ describe('createMainWindow window state', () => {
     minimized.emit('ready-to-show')
     expect(minimized.win.show).not.toHaveBeenCalled()
     expect(minimized.win.minimize).toHaveBeenCalled()
+  })
+
+  it('takes its saved state when a background window is first shown', () => {
+    const hidden = openWindow({ saved: { ...NORMAL, maximized: true }, background: 'hidden' })
+    hidden.emit('ready-to-show')
+    hidden.emit('show')
+    expect(hidden.win.maximize).toHaveBeenCalled()
+
+    const minimized = openWindow({
+      saved: { ...NORMAL, fullScreen: true },
+      background: 'minimized',
+    })
+    minimized.emit('ready-to-show')
+    minimized.emit('restore')
+    expect(minimized.win.setFullScreen).toHaveBeenCalledWith(true)
   })
 })

@@ -126,6 +126,14 @@ describe('launch at login on a packaged Mac', () => {
     expect(app.setLoginItemSettings).not.toHaveBeenCalled()
   })
 
+  it('keeps applying the stored preference where the OS item is not read back', () => {
+    const config = new Map<string, unknown>([['launchAtLogin', true]])
+
+    service(null, { platform: 'win32' }, config).applySystemPreferences()
+
+    expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
+  })
+
   it('registers with the OS when switched on in Sim', () => {
     service(null, { platform: 'darwin' }).setPreference('launchAtLogin', true)
 
