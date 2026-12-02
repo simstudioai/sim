@@ -21,7 +21,6 @@ import {
   executeLocalFileRequest as executeApprovedLocalFileRequest,
   type LocalFileAuthorization,
 } from '@/main/local-files'
-import { osAccessDeniedMessage } from '@/main/local-filesystem'
 import { openNativeFile } from '@/main/native-directory'
 
 /** Parser and import invariants run with explicit fixture access; consent is covered through Electron. */
@@ -256,7 +255,7 @@ it('does not count skipped entries toward the 1,000-entry import limit', async (
 })
 
 it.skipIf(process.getuid?.() === 0)(
-  'explains an operating-system refusal instead of returning the raw error and path',
+  'explains a file-permission refusal without the raw error, path, or a privacy hint',
   async () => {
     const path = join(root, 'locked.txt')
     await writeFile(path, 'secret')
@@ -266,23 +265,34 @@ it.skipIf(process.getuid?.() === 0)(
         { operation: 'read' },
         { toolName: 'read_local_file', args: { path } }
       )
-    ).toEqual({ ok: false, error: osAccessDeniedMessage() })
+    ).toEqual({ ok: false, error: "You don't have permission to open this file or folder." })
   }
 )
 
-it('pages through mixed-encoding text without stopping inside a UTF-8 character', async () => {
-  const path = join(root, 'mixed.txt')
-  await writeFile(path, Buffer.from([0xe9, 0x61, 0xc3, 0xa9, 0x62]))
-  expect(
-    await executeLocalFileRequest(
+it('decodes every page of a file with the encoding its opening bytes show', async () => {
+  const read = async (path: string, offset: number, limit: number) => {
+    const result = await executeLocalFileRequest(
       { operation: 'read' },
-      { toolName: 'read_local_file', args: { path, limit: 3 } }
+      { toolName: 'read_local_file', args: { path, offset, limit } }
     )
-  ).toMatchObject({ ok: true, data: { text: 'éa', nextOffset: 2 } })
-  expect(
-    await executeLocalFileRequest(
-      { operation: 'read' },
-      { toolName: 'read_local_file', args: { path, offset: 2 } }
-    )
-  ).toMatchObject({ ok: true, data: { text: 'éb', nextOffset: 5, truncated: false } })
+    if (!result.ok || result.data.kind !== 'read') throw new Error('Expected a read')
+    return result.data
+  }
+  const utf8 = join(root, 'notes.txt')
+  await writeFile(
+    utf8,
+    Buffer.concat([Buffer.from('café '), Buffer.from([0xff]), Buffer.from(' é')])
+  )
+  expect(await read(utf8, 0, 64)).toMatchObject({ text: 'café \uFFFD é', nextOffset: 10 })
+  expect(await read(utf8, 6, 64)).not.toHaveProperty('note')
+  expect(await read(utf8, 6, 64)).toMatchObject({ text: '\uFFFD é', nextOffset: 10 })
+
+  const legacy = join(root, 'export.csv')
+  await writeFile(legacy, Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0xc3, 0xa9]))
+  expect(await read(legacy, 0, 4)).toMatchObject({ text: 'café', nextOffset: 4 })
+  expect(await read(legacy, 4, 64)).toMatchObject({
+    text: ' Ã©',
+    nextOffset: 7,
+    note: expect.stringContaining('Windows-1252'),
+  })
 })
