@@ -57,6 +57,8 @@ interface ViableModelOption {
   label: string
   value: string
   icon?: React.ComponentType<{ className?: string }>
+  detail?: string
+  searchTerms?: readonly string[]
 }
 
 interface FallbackRowProps {
@@ -307,9 +309,11 @@ export function ModelFallbackList({
           (option) => isModelUsable(option.id) && isViableFallbackModel(option.id, primaryModel)
         )
         .map((option) => ({
-          label: option.label,
+          label: option.displayLabel ?? option.label,
           value: option.id,
           ...(option.icon ? { icon: option.icon } : {}),
+          ...(option.detail ? { detail: option.detail } : {}),
+          ...(option.searchTerms ? { searchTerms: option.searchTerms } : {}),
         })),
     [primaryModel, isModelUsable, providers, deploymentShape]
   )

@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -28,6 +29,7 @@ import {
   orderModelIdsByReleaseDate,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
+import { clusterOpenModelHosts, getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
 import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
@@ -273,6 +275,20 @@ export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new
   [getModelOptionsWithAuto, { auto: true }],
 ])
 
+/**
+ * A model picker option. `label` stays the exact model id, which is what the block catalog
+ * publishes; an open model that several providers serve adds a readable `displayLabel`, a
+ * `detail` naming the host, and `searchTerms` for the lab and host, which only pickers read.
+ */
+interface ModelOption {
+  label: string
+  id: string
+  icon?: ComponentType<{ className?: string }>
+  displayLabel?: string
+  detail?: string
+  searchTerms?: readonly string[]
+}
+
 function buildModelOptions({
   includeEvaluation,
   includeAuto,
@@ -304,16 +320,26 @@ function buildModelOptions({
     ])
   )
 
-  const options = allModels
-    .filter(
+  const options: ModelOption[] = clusterOpenModelHosts(
+    allModels.filter(
       (model) =>
         getModelSunsetStatus(model) !== 'deprecated' &&
         (includeEvaluation || !isEvaluationModel(model))
     )
-    .map((model) => {
-      const icon = getProviderIcon(model)
-      return { label: model, id: model, ...(icon && { icon }) }
-    })
+  ).map((model) => {
+    const icon = getProviderIcon(model)
+    const openModel = getOpenModelPresentation(model)
+    return {
+      label: model,
+      id: model,
+      ...(icon && { icon }),
+      ...(openModel && {
+        displayLabel: openModel.name,
+        detail: openModel.host,
+        searchTerms: openModel.searchTerms,
+      }),
+    }
+  })
 
   // Hosted-only automatic model. Deliberately LAST in the list (limited
   // visibility for the initial release): available to anyone who scrolls or

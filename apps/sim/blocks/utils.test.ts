@@ -370,6 +370,30 @@ describe('model options', () => {
     expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o'])
     expect(ids(getAgentModelOptions())).toEqual(['gpt-4o'])
   })
+
+  it('clusters the hosts of an open model, lab first, without changing any stored id', () => {
+    mockProviders.value = {
+      ...mockProviders.value,
+      base: { models: ['nebius/moonshotai/Kimi-K3', 'gpt-4o', 'kimi-k3'], isLoading: false },
+      fireworks: { models: ['fireworks/kimi-k3'], isLoading: false },
+    }
+
+    const options = getModelOptions()
+
+    expect(ids(options)).toEqual([
+      'kimi-k3',
+      'nebius/moonshotai/Kimi-K3',
+      'fireworks/kimi-k3',
+      'gpt-4o',
+    ])
+    expect(options.every((option) => option.label === option.id)).toBe(true)
+    expect(options.map(({ displayLabel, detail }) => [displayLabel, detail])).toEqual([
+      ['Kimi K3', 'Moonshot'],
+      ['Kimi K3', 'via Nebius'],
+      ['Kimi K3', 'via Fireworks'],
+      [undefined, undefined],
+    ])
+  })
 })
 
 describe('resolveModelProviderId', () => {

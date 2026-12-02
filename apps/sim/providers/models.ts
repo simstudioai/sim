@@ -38,6 +38,7 @@ import {
 import { NebiusIcon } from '@/components/icons/nebius'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
+import type { OpenModelId } from '@/providers/open-models'
 import type { ModelPricing, ProviderId } from '@/providers/types'
 
 /** How a model's thinking appears on the agent-events stream. */
@@ -114,6 +115,12 @@ interface ModelDefinition {
   featured?: boolean
   recommended?: boolean
   speedOptimized?: boolean
+  /**
+   * The open-weight model this entry serves when other providers serve the same weights.
+   * Presentation only: pickers group the hosts under one readable name (`open-models.ts`);
+   * the id, routing, and billing are unchanged.
+   */
+  openModel?: OpenModelId
   /**
    * Post-availability lifecycle, mirroring `BlockConfig.sunset`. `legacy` —
    * superseded but still callable (amber); `deprecated` — the provider retired
@@ -234,6 +241,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'fireworks/glm-5.3',
+        openModel: 'glm-5.3',
         pricing: {
           input: 1.4,
           cachedInput: 0.26,
@@ -249,6 +257,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/glm-5.2',
+        openModel: 'glm-5.2',
         pricing: {
           input: 1.4,
           cachedInput: 0.14,
@@ -265,6 +274,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'fireworks/kimi-k3',
+        openModel: 'kimi-k3',
         pricing: {
           input: 3.0,
           cachedInput: 0.3,
@@ -330,6 +340,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nebius/MiniMaxAI/MiniMax-M3',
+        openModel: 'minimax-m3',
         pricing: { input: 0.3, output: 1.2, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 1048576,
@@ -350,6 +361,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nebius/moonshotai/Kimi-K3',
+        openModel: 'kimi-k3',
         pricing: { input: 3, output: 15, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 1024000,
@@ -376,6 +388,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nebius/nvidia/Nemotron-3-Ultra-550b-a55b',
+        openModel: 'nemotron-3-ultra',
         pricing: { input: 1, output: 3, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 1048576,
@@ -388,6 +401,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nebius/openai/gpt-oss-120b',
+        openModel: 'gpt-oss-120b',
         pricing: { input: 0.15, output: 0.6, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 131072,
@@ -421,6 +435,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nebius/Qwen/Qwen3.8-27B',
+        openModel: 'qwen3.8-27b',
         pricing: { input: 0.45, output: 3, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
@@ -434,18 +449,21 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nebius/zai-org/GLM-5.2',
+        openModel: 'glm-5.2',
         pricing: { input: 1.4, output: 4.4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 1048576,
       },
       {
         id: 'nebius/zai-org/GLM-5.3',
+        openModel: 'glm-5.3',
         pricing: { input: 1.4, output: 4.4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 1024000,
       },
       {
         id: 'nebius/zai-org/GLM-5.3-Flash',
+        openModel: 'glm-5.3-flash',
         pricing: { input: 0.15, output: 0.5, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 1024000,
@@ -4009,6 +4027,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'cerebras/qwen-3.8-27b',
+        openModel: 'qwen3.8-27b',
         pricing: {
           input: 0.99,
           output: 1.49,
@@ -4026,6 +4045,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'cerebras/gpt-oss-120b',
+        openModel: 'gpt-oss-120b',
         pricing: {
           input: 0.35,
           output: 0.75,
@@ -4110,6 +4130,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'groq/openai/gpt-oss-120b',
+        openModel: 'gpt-oss-120b',
         pricing: {
           input: 0.15,
           cachedInput: 0.075,
@@ -4128,6 +4149,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'groq/openai/gpt-oss-20b',
+        openModel: 'gpt-oss-20b',
         pricing: {
           input: 0.075,
           cachedInput: 0.0375,
@@ -4180,6 +4202,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'groq/qwen/qwen3.8-27b',
+        openModel: 'qwen3.8-27b',
         pricing: {
           input: 0.8,
           output: 4.0,
@@ -4475,6 +4498,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'nvidia/nemotron-3-ultra-550b-a55b',
+        openModel: 'nemotron-3-ultra',
         pricing: {
           input: 0.5,
           output: 2.2,
@@ -4555,6 +4579,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'kimi-k3',
+        openModel: 'kimi-k3',
         pricing: {
           input: 3.0,
           cachedInput: 0.3,
@@ -5103,6 +5128,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     models: [
       {
         id: 'glm-5.3',
+        openModel: 'glm-5.3',
         pricing: {
           input: 1.4,
           cachedInput: 0.26,
@@ -5144,6 +5170,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'glm-5.3-flash',
+        openModel: 'glm-5.3-flash',
         pricing: {
           input: 0.15,
           cachedInput: 0.03,
@@ -5165,6 +5192,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'glm-5.2',
+        openModel: 'glm-5.2',
         pricing: {
           input: 1.4,
           cachedInput: 0.26,
@@ -5204,6 +5232,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'glm-5',
+        openModel: 'glm-5',
         pricing: {
           input: 1.0,
           cachedInput: 0.2,
@@ -5451,6 +5480,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'zai-glm-5-3',
+        openModel: 'glm-5.3',
         pricing: {
           input: 1.4,
           cachedInput: 0.14,
@@ -5466,6 +5496,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'zai-glm-5-2',
+        openModel: 'glm-5.2',
         pricing: {
           input: 1.4,
           cachedInput: 0.14,
@@ -6253,6 +6284,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'bedrock/openai.gpt-oss-120b-1:0',
+        openModel: 'gpt-oss-120b',
         pricing: {
           input: 0.15,
           output: 0.6,
@@ -6267,6 +6299,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'bedrock/openai.gpt-oss-20b-1:0',
+        openModel: 'gpt-oss-20b',
         pricing: {
           input: 0.07,
           output: 0.3,
@@ -6295,6 +6328,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       },
       {
         id: 'bedrock/zai.glm-5',
+        openModel: 'glm-5',
         pricing: {
           input: 1,
           output: 3.2,

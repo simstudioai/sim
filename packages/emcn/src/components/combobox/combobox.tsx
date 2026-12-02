@@ -68,6 +68,29 @@ export type ComboboxOption = {
   keepOpen?: boolean
   /** Optional element rendered at the trailing end of the option (e.g. chevron for folders) */
   suffixElement?: ReactNode
+  /**
+   * Muted secondary text after the label, such as the host serving a model. Lets options
+   * share a label and still read apart; search matches it.
+   */
+  detail?: string
+  /** Additional search-only terms. These are never rendered. */
+  searchTerms?: readonly string[]
+}
+
+/** Whether an option's label, value, detail, or search terms contain the lowercased query. */
+function optionMatchesQuery(option: ComboboxOption, query: string): boolean {
+  return [option.label, option.value, option.detail, ...(option.searchTerms ?? [])].some((term) =>
+    term?.toLowerCase().includes(query)
+  )
+}
+
+/** Muted secondary text rendered after an option's label. */
+function OptionDetail({ detail, className }: { detail: string; className?: string }) {
+  return (
+    <span className={cn('shrink-0 text-[var(--text-muted)] text-caption', className)}>
+      {detail}
+    </span>
+  )
 }
 
 /**
@@ -385,29 +408,37 @@ const Combobox = memo(
 
         if (filterOptions && value && open) {
           const currentValue = value.toString().toLowerCase()
-          const exactMatch = result.find(
-            (opt) => opt.value === value || opt.label.toLowerCase() === currentValue
-          )
-          if (!exactMatch) {
-            result = result.filter((option) => {
-              const label = option.label.toLowerCase()
-              const optionValue = option.value.toLowerCase()
-              return label.includes(currentValue) || optionValue.includes(currentValue)
-            })
+          /*
+           * Text naming the selection shows the whole list. A label shared by several
+           * options (told apart by `detail`) names the selection only when the selected
+           * option is one of them; otherwise it filters like any other text.
+           */
+          const labelMatches = result.filter((opt) => opt.label.toLowerCase() === currentValue)
+          const namesSelection =
+            result.some((opt) => opt.value === value) ||
+            labelMatches.length === 1 ||
+            labelMatches.some((opt) => opt.value === effectiveSelectedValue)
+          if (!namesSelection) {
+            result = result.filter((option) => optionMatchesQuery(option, currentValue))
           }
         }
 
         if (searchable && searchMode === 'local' && searchQuery) {
           const query = searchQuery.toLowerCase()
-          result = result.filter((option) => {
-            const label = option.label.toLowerCase()
-            const optionValue = option.value.toLowerCase()
-            return label.includes(query) || optionValue.includes(query)
-          })
+          result = result.filter((option) => optionMatchesQuery(option, query))
         }
 
         return result
-      }, [allOptions, value, open, filterOptions, searchable, searchMode, searchQuery])
+      }, [
+        allOptions,
+        value,
+        open,
+        filterOptions,
+        searchable,
+        searchMode,
+        searchQuery,
+        effectiveSelectedValue,
+      ])
 
       /**
        * Filter groups based on search query (preserves group structure)
@@ -428,11 +459,7 @@ const Combobox = memo(
         return baseGroups
           .map((group) => ({
             ...group,
-            items: group.items.filter((option) => {
-              const label = option.label.toLowerCase()
-              const optionValue = option.value.toLowerCase()
-              return label.includes(query) || optionValue.includes(query)
-            }),
+            items: group.items.filter((option) => optionMatchesQuery(option, query)),
           }))
           .filter((group) => group.items.length > 0)
       }, [groups, searchable, searchMode, searchQuery])
@@ -781,6 +808,7 @@ const Combobox = memo(
                   <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
                 )}
             <OverflowText label={option.label} className='flex-1 text-[var(--text-body)]' />
+            {option.detail && <OptionDetail detail={option.detail} />}
             {option.suffixElement}
             {isSelected && <Check aria-hidden className={MENU_STYLES.selectionIcon} />}
           </div>
@@ -839,6 +867,9 @@ const Combobox = memo(
                               label={selectedOption?.label ?? ''}
                               className='text-[var(--text-primary)]'
                             />
+                            {selectedOption?.detail && (
+                              <OptionDetail detail={selectedOption.detail} className='ml-2' />
+                            )}
                           </>
                         )}
                       </div>
@@ -888,6 +919,9 @@ const Combobox = memo(
                         overlayContent && 'text-transparent'
                       )}
                     />
+                    {!overlayContent && !multiSelectLabel && selectedOption?.detail && (
+                      <OptionDetail detail={selectedOption.detail} className='ml-2' />
+                    )}
                     <ChevronDown
                       className={cn(
                         'ml-2 size-4 shrink-0 opacity-50 transition-transform',
@@ -1076,6 +1110,7 @@ const Combobox = memo(
                                   label={option.label}
                                   className='flex-1 text-[var(--text-body)]'
                                 />
+                                {option.detail && <OptionDetail detail={option.detail} />}
                                 {option.suffixElement}
                                 {isSelected && (
                                   <Check aria-hidden className={MENU_STYLES.selectionIcon} />

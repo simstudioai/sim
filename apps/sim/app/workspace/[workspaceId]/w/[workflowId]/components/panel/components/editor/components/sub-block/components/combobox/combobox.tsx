@@ -56,6 +56,12 @@ type ComboBoxOption =
       icon?: React.ComponentType<{ className?: string }>
       /** Left out of the list but still resolves a stored value to its label. */
       hidden?: boolean
+      /** Shown in place of `label`, which stays the option's published name. */
+      displayLabel?: string
+      /** Muted secondary text after the label, such as the host serving a model. */
+      detail?: string
+      /** Extra terms the search matches. */
+      searchTerms?: readonly string[]
     }
 
 /**
@@ -292,7 +298,14 @@ export const ComboBox = memo(function ComboBox({
       if (typeof option === 'string') {
         return { label: option, value: option }
       }
-      return { label: option.label, value: option.id, icon: option.icon, hidden: option.hidden }
+      return {
+        label: option.displayLabel ?? option.label,
+        value: option.id,
+        icon: option.icon,
+        hidden: option.hidden,
+        detail: option.detail,
+        searchTerms: option.searchTerms,
+      }
     })
     return createOption ? [createOption, ...mapped] : mapped
   }, [evaluatedOptions, createOption])
@@ -361,7 +374,7 @@ export const ComboBox = memo(function ComboBox({
     )
 
     if (!match) return raw
-    return typeof match === 'string' ? match : match.label
+    return typeof match === 'string' ? match : (match.displayLabel ?? match.label)
   }, [value, evaluatedOptions])
 
   const [inputValue, setInputValue] = useState(displayValue)
@@ -459,6 +472,7 @@ export const ComboBox = memo(function ComboBox({
   }, [comboboxOptions, value])
 
   const selectedOptionIcon = selectedOption?.icon
+  const selectedOptionDetail = selectedOption?.detail
 
   /**
    * Overlay content for the editable combobox
@@ -483,9 +497,23 @@ export const ComboBox = memo(function ComboBox({
             workflowSearchHighlight,
           })}
         </div>
+        {selectedOptionDetail && displayLabel === selectedOption?.label && (
+          <span className='ml-2 shrink-0 text-[var(--text-muted)] text-caption'>
+            {selectedOptionDetail}
+          </span>
+        )}
       </div>
     )
-  }, [activeSearchTarget, blockId, inputValue, accessiblePrefixes, selectedOptionIcon, subBlockId])
+  }, [
+    activeSearchTarget,
+    blockId,
+    inputValue,
+    accessiblePrefixes,
+    selectedOptionIcon,
+    selectedOptionDetail,
+    selectedOption?.label,
+    subBlockId,
+  ])
 
   const ctrlOnChangeRef = useRef<
     ((e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => void) | null
