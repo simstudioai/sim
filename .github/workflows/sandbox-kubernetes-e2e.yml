@@ -20,16 +20,27 @@ on:
   pull_request:
     branches: [main, staging, dev]
     paths:
+      # The provider, its agent handle, and the shared sandbox code the suites drive
+      # (index.ts, code-process.ts, login-shell.ts, process-environment.ts, ...).
+      - 'apps/sim/lib/execution/remote-sandbox/*.ts'
       - 'apps/sim/lib/execution/remote-sandbox/kubernetes/**'
-      - 'apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts'
       - 'apps/sim/lib/execution/remote-sandbox/agent/**'
+      - 'apps/sim/app/api/cron/cleanup-session-sandboxes/**'
       - 'apps/sim/scripts/test-sandbox-kubernetes-e2e.ts'
       - 'apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts'
+      # The sandbox images' recipes and content-addressed tags.
+      - 'apps/sim/scripts/generate-sandbox-dockerfiles.ts'
+      - 'apps/sim/scripts/function-sandbox-packages.ts'
+      - 'apps/sim/scripts/pi-sandbox-packages.ts'
       - 'apps/sandbox-agent/**'
       - 'packages/sandbox-agent-protocol/**'
       - 'docker/sandbox-*.Dockerfile'
       - 'helm/sim/templates/sandbox-kubernetes.yaml'
       - 'helm/sim/templates/**/*sandbox*'
+      - 'helm/sim/templates/networkpolicy.yaml'
+      - 'helm/sim/templates/_helpers.tpl'
+      - 'helm/sim/values.yaml'
+      - 'helm/sim/values.schema.json'
       - '.github/sandbox-kubernetes-e2e/**'
       - '.github/actions/k3s-gvisor/**'
       - '.github/actions/k3s-image/**'
