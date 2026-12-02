@@ -12,7 +12,7 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   configureDirectorySync,
@@ -277,6 +277,29 @@ it('publishes an account whose field is not text, keeping the last good value fo
     }),
   ])
   expect(status.issueCounts.changed).toBe(2)
+})
+
+it('leaves an unchanged issue row unwritten on the next publish', async () => {
+  const accounts = [
+    { id: 'a', login: 'no address' },
+    { id: 'b', login: 'no address' },
+  ]
+  const versions = async () => {
+    const rows = await db.execute<{ external_id: string; xmin: string }>(
+      sql`SELECT external_id, xmin::text FROM people_directory_issue WHERE organization_id = ${organizationId}`
+    )
+    return Object.fromEntries(rows.map((row) => [row.external_id, row.xmin]))
+  }
+  await sync(accounts)
+  const first = await versions()
+
+  await sync(accounts)
+  expect(await versions()).toEqual(first)
+
+  await sync([{ id: 'a', login: 'still no address' }, accounts[1]])
+  const changed = await versions()
+  expect(changed.a).not.toBe(first.a)
+  expect(changed.b).toBe(first.b)
 })
 
 it('replaces the issue list on every publish, carrying forward when an issue began', async () => {

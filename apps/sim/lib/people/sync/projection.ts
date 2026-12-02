@@ -276,7 +276,8 @@ export async function publishStagedSnapshot(
     WHERE c.target IS NOT NULL AND NOT c.present AND live.ctid = c.target
   `)
 
-  // An issue the previous publish also recorded keeps its first-seen time.
+  // An issue the previous publish also recorded keeps its first-seen time, and one whose details
+  // are unchanged is not rewritten, so an hourly sync of a steady directory writes no issue rows.
   await tx.execute(sql`
     WITH incoming AS (
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(issues)}::text::jsonb) AS i(
@@ -286,11 +287,14 @@ export async function publishStagedSnapshot(
       DELETE FROM ${issue} t WHERE t.organization_id = ${run.organizationId}
         AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i."externalId" = t.external_id AND i.kind = t.kind)
     )
-    INSERT INTO ${issue} (organization_id,external_id,kind,email,login,name,title,field,resolution,kept_previous)
+    INSERT INTO ${issue} AS t (organization_id,external_id,kind,email,login,name,title,field,resolution,kept_previous)
     SELECT ${run.organizationId}, "externalId", kind, email, login, name, title, field, resolution, "keptPrevious"
     FROM incoming
     ON CONFLICT (organization_id,external_id,kind) DO UPDATE SET email=excluded.email, login=excluded.login,
       name=excluded.name, title=excluded.title, field=excluded.field, resolution=excluded.resolution,
       kept_previous=excluded.kept_previous
+    WHERE (t.email, t.login, t.name, t.title, t.field, t.resolution, t.kept_previous)
+      IS DISTINCT FROM (excluded.email, excluded.login, excluded.name, excluded.title, excluded.field,
+        excluded.resolution, excluded.kept_previous)
   `)
 }
