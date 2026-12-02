@@ -8,25 +8,28 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { writeConfigProfile, writeCredentialsProfile } from '../config/profile'
 
 /** The page an AWS load balancer's WAF serves when it blocks a request before it reaches Sim. */
-const EDGE_REFUSAL = `<html>
-<head><title>403 Forbidden</title></head>
+function edgeRefusal(status: number): string {
+  return `<html>
+<head><title>${status}</title></head>
 <body>
-<center><h1>403 Forbidden</h1></center>
+<center><h1>${status}</h1></center>
 <hr><center>awselb/2.0</center>
 </body>
 </html>`
+}
 
 interface WhoamiRun {
   exitCode: number | null
   stdout: string
 }
 
-describe('whoami behind an edge that answers HTML 403', () => {
+describe('whoami behind an edge that answers HTML', () => {
   let server: Server
   let endpoint: string
   let dir: string
   /** When set, Sim answers the credential metadata read and the edge blocks only the rest. */
   let metaPassesEdge = false
+  let edgeStatus = 403
 
   beforeAll(async () => {
     server = createServer((request, response) => {
@@ -35,8 +38,8 @@ describe('whoami behind an edge that answers HTML 403', () => {
         response.end(JSON.stringify({ data: { keyType: 'personal', expiresAt: null } }))
         return
       }
-      response.writeHead(403, { 'content-type': 'text/html', server: 'awselb/2.0' })
-      response.end(EDGE_REFUSAL)
+      response.writeHead(edgeStatus, { 'content-type': 'text/html', server: 'awselb/2.0' })
+      response.end(edgeRefusal(edgeStatus))
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -49,12 +52,12 @@ describe('whoami behind an edge that answers HTML 403', () => {
 
   beforeEach(() => {
     metaPassesEdge = false
+    edgeStatus = 403
     dir = mkdtempSync(join(tmpdir(), 'sim-cli-whoami-edge-'))
     vi.stubEnv('SIM_CONFIG_DIR', dir)
   })
 
   afterEach(() => {
-    vi.unstubAllEnvs()
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -69,6 +72,7 @@ describe('whoami behind an edge that answers HTML 403', () => {
       SIM_CLI_TELEMETRY_DISABLED: '1',
       NO_PROXY: '127.0.0.1',
     }
+    Reflect.deleteProperty(env, 'SIM_PROFILE')
     if (apiKey) env.SIM_API_KEY = apiKey
     else Reflect.deleteProperty(env, 'SIM_API_KEY')
     const entrypoint = join(import.meta.dirname, '..', 'index.ts')
@@ -95,6 +99,11 @@ describe('whoami behind an edge that answers HTML 403', () => {
   }
 
   it('reports an API key the edge blocked as unreachable, not rejected', async () => {
+    expectUnreachable(await whoami('sk-test'))
+  }, 60_000)
+
+  it('reports an API key the edge answered HTML 401 as unreachable, not rejected', async () => {
+    edgeStatus = 401
     expectUnreachable(await whoami('sk-test'))
   }, 60_000)
 

@@ -427,6 +427,7 @@ function rateLimitedError(error: SimApiError, resends: number): SimApiError {
     error.requestId
   )
   refusal.retryAfterMs = error.retryAfterMs
+  refusal.nonJsonBody = error.nonJsonBody
   return refusal
 }
 
@@ -828,6 +829,7 @@ export class SimClient {
               refused.requestId
             )
           : refused
+      error.nonJsonBody = refused.nonJsonBody
       error.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), 300_000)
       if (namesKeyScopeRefusal(error)) {
         error.message = `${error.message} — this operation does not support workspace API keys; use an OAuth login or personal API key: ${this.credentialRemedy()}`
