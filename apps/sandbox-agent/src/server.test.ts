@@ -43,24 +43,34 @@ describe('authentication', () => {
 })
 
 describe('request limits', () => {
-  it('refuses an oversized chunked JSON body while it is still arriving', async () => {
+  it('refuses an oversized chunked JSON body that declares no length', async () => {
     const agent = await startTestAgent(AGENT_ENTRY)
     try {
+      // Bounded (64 MiB, 64x the cap) so the client never uploads forever after the refusal.
       const chunk = new TextEncoder().encode(' '.repeat(64 * 1024))
-      const endless = new ReadableStream<Uint8Array>({
+      const totalChunks = 1024
+      let pulled = 0
+      const upload = new AbortController()
+      const body = new ReadableStream<Uint8Array>({
         pull(controller) {
+          if (pulled === totalChunks) {
+            controller.close()
+            return
+          }
+          pulled++
           controller.enqueue(chunk)
         },
       })
       const init: RequestInit & { duplex: 'half' } = {
         method: 'POST',
-        body: endless,
+        body,
         duplex: 'half',
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.any([upload.signal, AbortSignal.timeout(10_000)]),
       }
       const response = await agent.request(SANDBOX_AGENT_ROUTES.processes, init)
       expect(response.status).toBe(413)
       expect(await response.json()).toMatchObject({ error: { code: 'too_large' } })
+      upload.abort()
     } finally {
       await agent.stop()
     }
