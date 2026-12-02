@@ -7,13 +7,13 @@ import {
   awaitRun,
   closeRunPane,
   isDescendantOf,
+  isTmuxUnavailable,
   listPanes,
   parseFormatLines,
   pollRun,
   recordedRunState,
   resolveAttachment,
   runPaneState,
-  runTmux,
   startRun,
   stopRecordedRun,
   stopRun,
@@ -418,7 +418,7 @@ describe('finding the tmux binary', () => {
   })
 
   it('finds tmux once it is installed, after a lookup that came up empty', async () => {
-    await runTmux(['-V'], { PATH: '/nonexistent' })
+    isTmuxUnavailable({ PATH: '/nonexistent' })
     const tmux = fakeTmux()
     dirs.push(tmux.dir)
 
@@ -430,10 +430,8 @@ describe('finding the tmux binary', () => {
   const homebrewTmux = ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux'].some(existsSync)
   it.skipIf(!homebrewTmux)(
     'finds a Homebrew tmux when the app was opened from Finder, without it on PATH',
-    async () => {
-      const result = await runTmux(['-V'], { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' })
-
-      expect(result).toMatchObject({ ok: true, stdout: expect.stringMatching(/^tmux /) })
+    () => {
+      expect(isTmuxUnavailable({ PATH: '/usr/bin:/bin:/usr/sbin:/sbin' })).toBe(false)
     }
   )
 })

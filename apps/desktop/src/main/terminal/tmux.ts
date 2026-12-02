@@ -123,7 +123,7 @@ export function isTmuxUnavailable(env: NodeJS.ProcessEnv): boolean {
  * bad target all arrive as `ok: false` with tmux's own message, which is more
  * useful to the model than an exception.
  */
-export function runTmux(args: string[], env: NodeJS.ProcessEnv): Promise<TmuxCommandResult> {
+function runTmux(args: string[], env: NodeJS.ProcessEnv): Promise<TmuxCommandResult> {
   return new Promise((resolve) => {
     const binary = findTmux(env)
     if (!binary) {

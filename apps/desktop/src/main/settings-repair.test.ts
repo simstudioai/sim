@@ -57,7 +57,7 @@ describe('offerSettingsRepair', () => {
     expect(config.getLoadProblem()).toBeNull()
   })
 
-  it('defaults to keeping the file and names the self-hosted server a reset leaves', async () => {
+  it('defaults to keeping the file and warns that a reset leaves a self-hosted server', async () => {
     const { config } = storeWith('{ "origin": "https://sim.example.com", }')
     dialog.mockResolvedValue({ response: 0, checkboxChecked: false })
     const setOrigin = vi.fn()
@@ -71,7 +71,7 @@ describe('offerSettingsRepair', () => {
 
     const options = optionsOf(0)
     expect(options.buttons?.[options.defaultId ?? -1]).toBe('Not Now')
-    expect(options.detail).toContain(`from https://sim.example.com back to ${DEFAULT_ORIGIN}`)
+    expect(options.detail).toContain('a self-hosted server must be entered again')
     expect(setOrigin).not.toHaveBeenCalled()
   })
 

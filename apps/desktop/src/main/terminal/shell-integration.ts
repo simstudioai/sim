@@ -247,6 +247,21 @@ add-zsh-hook precmd __sim_precmd
 }
 
 /**
+ * The startup files bash reads as a macOS terminal's login shell: /etc/profile puts the system
+ * paths on PATH, and ~/.bash_profile (which conventionally sources ~/.bashrc) is where Homebrew,
+ * nvm and PATH changes usually live. ~/.bashrc is read directly only when there is no login file.
+ */
+const MACOS_BASH_STARTUP = `[ -r /etc/profile ] && builtin source /etc/profile
+if [ -r "$HOME/.bash_profile" ]; then builtin source "$HOME/.bash_profile"
+elif [ -r "$HOME/.bash_login" ]; then builtin source "$HOME/.bash_login"
+elif [ -r "$HOME/.profile" ]; then builtin source "$HOME/.profile"
+elif [ -r "$HOME/.bashrc" ]; then builtin source "$HOME/.bashrc"
+fi`
+
+/** Terminals elsewhere, like Linux's, start non-login shells, which read only ~/.bashrc. */
+const NON_LOGIN_BASH_STARTUP = '[ -f "$HOME/.bashrc" ] && builtin source "$HOME/.bashrc"'
+
+/**
  * bash has no preexec hook, so command start is detected with a DEBUG trap and command end from
  * PROMPT_COMMAND, the way bash-preexec does it (and through bash-preexec itself when the user loads
  * it). The trap also fires for every hook the user's PROMPT_COMMAND runs at the prompt, so it only
@@ -259,15 +274,7 @@ function writeBashFile(dir: string, nonce: string): string {
     rcPath,
     `builtin printf '\\e]633;SimStartup;%s\\a' '${nonce}'
 
-# The startup files bash reads as a terminal's login shell: /etc/profile puts the system paths on
-# PATH, and ~/.bash_profile (which conventionally sources ~/.bashrc) is where Homebrew, nvm and
-# PATH changes usually live. ~/.bashrc is read directly only when there is no login file at all.
-[ -r /etc/profile ] && builtin source /etc/profile
-if [ -r "$HOME/.bash_profile" ]; then builtin source "$HOME/.bash_profile"
-elif [ -r "$HOME/.bash_login" ]; then builtin source "$HOME/.bash_login"
-elif [ -r "$HOME/.profile" ]; then builtin source "$HOME/.profile"
-elif [ -r "$HOME/.bashrc" ]; then builtin source "$HOME/.bashrc"
-fi
+${process.platform === 'darwin' ? MACOS_BASH_STARTUP : NON_LOGIN_BASH_STARTUP}
 
 __sim_nonce='${nonce}'
 __sim_in_cmd=''

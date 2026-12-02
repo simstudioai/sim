@@ -78,7 +78,6 @@ import { createDesktopToolRunner } from '@/main/desktop-executor/runner'
 import { createDesktopExecutorService } from '@/main/desktop-executor/service'
 import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
 import { createDesktopSettingsService, wasOpenedAtLogin } from '@/main/desktop-settings'
-import { showShellDialog } from '@/main/dialogs'
 import { attachDownloadHandling, countProgressingAppDownloads } from '@/main/downloads'
 import { createAuthFlow, createConnectFlow, createHandoffManager } from '@/main/handoff'
 import {
@@ -126,6 +125,7 @@ import { createRunLedger } from '@/main/terminal/run-ledger'
 import { installTray, type TrayHandle } from '@/main/tray'
 import { checkForUpdatesInteractive, initUpdater, type UpdaterHandle } from '@/main/updater'
 import { installBrowserUserAgent } from '@/main/user-agent'
+import { showShellDialogOver } from '@/main/visible-dialog'
 import {
   createMainWindow,
   guardVisibilityListenersAfterDestroy,
@@ -318,6 +318,8 @@ function main(): void {
   let appSession: Session | null = null
   let sessionLifecycle: ReturnType<typeof createSessionLifecycleCoordinator> | null = null
   let resumingQuitAfterTeardown = false
+  let quitPromptOpen = false
+  let reopeningWindowAfterQuitCancel = false
   let committedRelaunchPending = false
   let tray: TrayHandle | null = null
   let updater: UpdaterHandle | null = null
@@ -559,7 +561,7 @@ function main(): void {
         if (activate) void opened.then(showMainWindow)
       },
       allowHttpLocalhost: allowHttpLocalhost(),
-      isCommittedRelaunchPending: isExitCommitted,
+      isExitCommitted,
     }
   }
 
@@ -965,17 +967,22 @@ function main(): void {
         defaultId: 1,
         cancelId: 1,
       }
-      // A sheet on a hidden or minimized window would be a prompt nobody can see.
-      const win = getMainWindow()
-      const { response } = await (win?.isVisible() && !win.isMinimized()
-        ? showShellDialog(win, options)
-        : showShellDialog(options))
-      return response === 0
+      quitPromptOpen = true
+      try {
+        const { response } = await showShellDialogOver(getMainWindow(), options)
+        return response === 0
+      } finally {
+        quitPromptOpen = false
+      }
     },
     quit: () => app.quit(),
     onCancel: () => {
       // Closing the last window quit Sim on Windows and Linux; staying means keeping a window.
-      if (process.platform !== 'darwin' && getWindows().length === 0) void ensureMainWindow()
+      if (process.platform === 'darwin' || getWindows().length > 0) return
+      reopeningWindowAfterQuitCancel = true
+      void ensureMainWindow().finally(() => {
+        reopeningWindowAfterQuitCancel = false
+      })
     },
   })
 
@@ -989,7 +996,8 @@ function main(): void {
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+    // The quit prompt closing, or a cancelled quit's window still opening, is not a new quit.
+    if (process.platform !== 'darwin' && !quitPromptOpen && !reopeningWindowAfterQuitCancel) {
       app.quit()
     }
   })
@@ -1018,12 +1026,11 @@ function main(): void {
       })
       return
     }
-    // A committed relaunch has already asked about, or deliberately skipped, the work it
-    // interrupts, and a quit resuming after teardown was already let through. The resume is
-    // one quit only: if something cancels it, the next quit is checked again.
-    const resumedAfterTeardown = resumingQuitAfterTeardown
+    // Waiting on teardown is one quit only: if something cancels it, the next quit waits again.
     resumingQuitAfterTeardown = false
-    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || resumedAfterTeardown })) {
+    // A committed relaunch has already asked about, or deliberately skipped, the work it
+    // interrupts. Every other quit, including one resuming after teardown, is checked here.
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending })) {
       event.preventDefault()
       return
     }

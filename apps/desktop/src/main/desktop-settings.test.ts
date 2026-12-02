@@ -10,7 +10,7 @@ function service(
   window: { url: string; focused: boolean } | null,
   overrides: Partial<Parameters<typeof createDesktopSettingsService>[0]> = {},
   config = new Map<string, unknown>(),
-  store: { flush?: () => boolean; loadProblem?: { kind: 'unparseable'; storedOrigin: null } } = {}
+  store: { flush?: () => boolean; loadProblem?: { kind: 'unparseable' } } = {}
 ) {
   return createDesktopSettingsService({
     existingInstall: false,
@@ -210,7 +210,7 @@ describe('preference writes while the settings file is rejected', () => {
     const setTrayEnabled = vi.fn()
     const settings = service(null, { setTrayEnabled }, undefined, {
       flush: () => false,
-      loadProblem: { kind: 'unparseable', storedOrigin: null },
+      loadProblem: { kind: 'unparseable' },
     })
 
     expect(settings.setPreference('trayEnabled', false).trayEnabled).toBe(false)

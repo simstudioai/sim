@@ -161,8 +161,8 @@ export interface QuitGuard {
   /**
    * Called from every `before-quit`: true when this quit must wait while the guard checks for
    * work, false when it was cleared to go through. A cleared quit is let through once. `bypass`
-   * lets through a quit the guard must not hold (a committed relaunch, or one resuming after
-   * account teardown); it still uses up a clearance, so none carries over to a later quit.
+   * lets through a quit the guard must not hold (a committed relaunch); it still uses up a
+   * clearance, so none carries over to a later quit.
    */
   holdQuit: (options?: { bypass?: boolean }) => boolean
   /** Whether the user chose to quit despite work in progress, so unload guards need not ask again. */

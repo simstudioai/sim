@@ -1,15 +1,11 @@
 import { createLogger } from '@sim/logger'
-import { truncate } from '@sim/utils/string'
 import type { WebContents } from 'electron'
 import { app, BrowserWindow } from 'electron'
+import { displayText } from '@/main/browser-agent/page-prompts'
 import { showShellDialog } from '@/main/dialogs'
 import { appLinkTarget, openExternalSafe } from '@/main/navigation'
 
 const logger = createLogger('DesktopAppLinks')
-
-/** C0/C1 controls and bidi overrides: an app name must not reorder or hide the prompt text. */
-const DISPLAY_NAME_CONTROLS = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
-const MAX_APP_NAME_LENGTH = 80
 
 let promptOpen = false
 
@@ -28,14 +24,7 @@ export async function openAppLinkWithConsent(
   if (!target || promptOpen) return false
   let appName = ''
   try {
-    appName = truncate(
-      app
-        .getApplicationNameForProtocol(target.url)
-        .replace(DISPLAY_NAME_CONTROLS, ' ')
-        .replace(/\s+/g, ' ')
-        .trim(),
-      MAX_APP_NAME_LENGTH
-    )
+    appName = displayText(app.getApplicationNameForProtocol(target.url), 80)
   } catch {}
   if (!appName) {
     logger.warn('No app handles this link', { scheme: target.scheme })
