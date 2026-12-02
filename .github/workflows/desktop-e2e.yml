@@ -308,6 +308,14 @@ jobs:
           bunx electron-builder --mac dir --universal --publish never \
             -c.mac.identity=- -c.mac.hardenedRuntime=false
 
+      # Adds and reads back a uniquely named login-Keychain item. Kept to CI so a
+      # developer's machine never gets a Keychain prompt from the test runner.
+      - name: Read a throwaway Keychain item through the native addon
+        working-directory: apps/desktop
+        env:
+          SIM_KEYCHAIN_ITEM_TEST: '1'
+        run: bunx vitest run src/main/browser-import/keychain-native.test.ts
+
       - name: Run packaged Electron smoke suite
         working-directory: apps/desktop
         run: |
