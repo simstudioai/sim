@@ -103,6 +103,9 @@ Events use identifiers such as `resource.action`. These categories are represent
 | Organization | `organization.updated`, `org_member.added`, `org_member.role_changed`, `organization.sso_provider.updated` |
 | Links | `sim_link.created`, `sim_link.updated`, `sim_link.deleted` |
 | Exports and drains | `audit_logs.exported`, `data_drain.created`, `data_drain.updated`, `data_drain.ran`, `data_drain.tested` |
+| Integration tools | `tool.executed` |
+
+A built-in integration tool run directly through the v2 API or Sim's MCP server, for example from Claude Code or Cursor, records `tool.executed` when the tool changes something outside Sim, such as sending a message or creating an issue. The entry names the person, the tool (`resourceId`, such as `slack_message`), whether the provider call succeeded or failed (`metadata.status`), and the credential used (`metadata.credentialId`), and its surface is `mcp` for calls made through the MCP server. Tool inputs and outputs are not copied into the entry. Read-only tools are not recorded per call; the credential they use records `credential.accessed`.
 
 Authentication failures and password-reset requests use an anonymous actor and record the target account separately. Impersonation and administrative session revocations identify the operator and target organization. Table-row mutations record summaries and counts without copying row contents. A workflow or workspace written from source by the CLI (`workflow.created`, `workflow.updated` or `workspace.updated`) records `metadata.client` as `cli` and, when the source directory is in a git repository and `git` can read them, `metadata.gitSha` (the commit checked out) and `metadata.repo` (the `origin` remote URL, with any credentials removed). Either may be absent, for example `repo` in a repository with no `origin`.
 

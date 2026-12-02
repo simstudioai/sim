@@ -1,3 +1,4 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -298,6 +299,13 @@ function assertRequiredCallerInputsPresent(
  * under `enforceCredentialAccess`, injects a hosted API key where Sim supplies
  * one, applies the `deniedTools` denylist against the resolved id, and projects
  * secrets out of the result.
+ *
+ * A call that dispatched to a tool which changes something outside Sim is
+ * audited as `tool.executed`, whether the provider succeeded or not: the send,
+ * post or delete may have reached the third party either way. Reads are left to
+ * the credential's own `credential.accessed` trail, which keeps the audit log at
+ * human scale when a coding agent lists or searches in a loop. Inputs and outputs
+ * are never copied into the entry; they can hold message bodies and secrets.
  */
 export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
   operation: toolExecutionOperations.execute,
@@ -500,6 +508,23 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       status: result.success ? 'succeeded' : 'failed',
       output: result.output,
       error: result.success ? null : { message: result.error ?? `${toolId} did not succeed` },
+    }
+  },
+  projectAudit: ({ input, result }) => {
+    const tool = getTool(result.toolId)
+    if (tool?.effect === 'read') return []
+    const toolName = tool?.name ?? result.toolId
+    return {
+      action: AuditAction.TOOL_EXECUTED,
+      resourceType: AuditResourceType.TOOL,
+      resourceId: result.toolId,
+      resourceName: toolName,
+      description: `Ran ${toolName}${result.status === 'failed' ? ' (failed)' : ''}`,
+      metadata: {
+        toolId: result.toolId,
+        status: result.status,
+        ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+      },
     }
   },
 })

@@ -4,7 +4,7 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
-import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
   billingAttributionMock,
   billingAttributionMockFns,
@@ -117,6 +117,7 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   slack_message: {
     id: 'slack_message',
     name: 'Slack Send Message',
+    effect: 'write',
     params: {
       accessToken: { type: 'string', required: true, visibility: 'hidden' },
       text: { type: 'string', required: true, visibility: 'user-or-llm' },
@@ -126,6 +127,7 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   firecrawl_scrape: {
     id: 'firecrawl_scrape',
     name: 'Firecrawl Scrape',
+    effect: 'read',
     params: {
       url: { type: 'string', required: true, visibility: 'user-or-llm' },
       apiKey: { type: 'string', required: true, visibility: 'user-only' },
@@ -430,6 +432,54 @@ describe('executeToolForCaller', () => {
     await expect(run({ toolId: 'saved_key_call', input })).rejects.toMatchObject({
       code: 'validation',
       message: expect.stringContaining('input.accessKeyId'),
+    })
+  })
+
+  describe('audit trail', () => {
+    const sendSlack = () =>
+      run({ toolId: 'slack_message', credentialId: 'credential-1', input: { text: 'secret plan' } })
+
+    it('records a tool that changes something outside Sim, without copying its input', async () => {
+      await sendSlack()
+
+      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
+      const entry = auditMockFns.mockRecordAudit.mock.calls[0][0]
+      expect(entry).toMatchObject({
+        workspaceId: WORKSPACE_ID,
+        actorId: 'user-1',
+        action: 'tool.executed',
+        resourceType: 'tool',
+        resourceId: 'slack_message',
+        resourceName: 'Slack Send Message',
+        metadata: { toolId: 'slack_message', status: 'succeeded', credentialId: 'credential-1' },
+      })
+      expect(JSON.stringify(entry)).not.toContain('secret plan')
+    })
+
+    it('records a write the provider refused, since it may still have reached them', async () => {
+      mocks.executeRegistryTool.mockResolvedValue({ success: false, error: 'channel_not_found' })
+
+      await sendSlack()
+
+      expect(auditMockFns.mockRecordAudit.mock.calls[0][0]).toMatchObject({
+        description: 'Ran Slack Send Message (failed)',
+        metadata: { status: 'failed' },
+      })
+    })
+
+    it('leaves reads to the credential trail', async () => {
+      await run({ input: { url: 'https://example.com' } })
+
+      expect(mocks.executeRegistryTool).toHaveBeenCalled()
+      expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+    })
+
+    it('records nothing for a call refused before it dispatched', async () => {
+      await expect(run({ toolId: 'slack_message', input: { text: 'hi' } })).rejects.toMatchObject({
+        code: 'validation',
+      })
+
+      expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
     })
   })
 

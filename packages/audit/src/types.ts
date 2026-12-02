@@ -76,6 +76,12 @@ export const AuditAction = {
   DESKTOP_TOOL_CALL_CLAIMED: 'desktop_tool_call.claimed',
   DESKTOP_TOOL_CALL_COMPLETED: 'desktop_tool_call.completed',
 
+  /**
+   * A built-in integration tool run directly for a person, through the v2 API or Sim's MCP
+   * server, outside any workflow or chat. Recorded for tools that change something outside Sim.
+   */
+  TOOL_EXECUTED: 'tool.executed',
+
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
@@ -328,6 +334,8 @@ export const AuditResourceType = {
   SKILL: 'skill',
   SUBSCRIPTION: 'subscription',
   TABLE: 'table',
+  /** Not a stored resource: a built-in integration tool, identified by its tool id. */
+  TOOL: 'tool',
   USER: 'user',
   WEBHOOK: 'webhook',
   WORKFLOW: 'workflow',
