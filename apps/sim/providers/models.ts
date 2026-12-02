@@ -367,7 +367,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           maxOutputTokens: 1048576,
         },
         contextWindow: 1048576,
-        releaseDate: '2026-11-14',
+        releaseDate: '2026-10-23',
         recommended: true,
       },
       {
@@ -4960,6 +4960,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           maxOutputTokens: 1048576,
         },
         contextWindow: 1048576,
+        releaseDate: '2026-10-23',
       },
       {
         id: 'kimi-k3',

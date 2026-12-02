@@ -6,7 +6,6 @@ import {
   getModelCapabilities,
   getProviderDefaultModel,
   getProviderModels,
-  supportsForcedToolUse,
 } from '@/providers/models'
 import {
   type ChatCompletionPayload,
@@ -66,8 +65,7 @@ function buildThinkingFields(
 
 /**
  * Alibaba Cloud Model Studio (DashScope) Qwen models over the shared Chat Completions path.
- * Thinking streams on `reasoning_content`, separate from the answer in `content`. Models that
- * always think (`forcedToolUse: false`) run forced tools with automatic tool choice instead.
+ * Thinking streams on `reasoning_content`, separate from the answer in `content`.
  *
  * Structured output always travels as prompt instructions, never `response_format`: Model
  * Studio's structured-output guide says JSON Schema is not yet supported for Singapore-region
@@ -91,30 +89,21 @@ export const alibabaProvider: ProviderConfig = {
       apiKey: request.apiKey,
       baseURL: MODEL_STUDIO_BASE_URL,
     })
-    const canForceTools = supportsForcedToolUse(request.model)
-    const tools = canForceTools
-      ? request.tools
-      : request.tools?.map((tool) =>
-          tool.usageControl === 'force' ? { ...tool, usageControl: 'auto' as const } : tool
-        )
-    const forcesTool = Boolean(tools?.some((tool) => tool.usageControl === 'force'))
+    const forcesTool = Boolean(request.tools?.some((tool) => tool.usageControl === 'force'))
     if (forcesTool) {
       logger.info('Disabling Qwen thinking for a forced-tool request', { model: request.model })
     }
-    return executeChatCompletionRequest(
-      { ...request, tools },
-      {
-        providerId: 'alibaba',
-        providerName: 'Alibaba Cloud',
-        client,
-        requestedModel: request.model,
-        reportedModel: request.model,
-        logger,
-        applyResponseFormat: applyPromptSchema,
-        reasoningFields: ['reasoning_content'],
-        recordPendingUsage: true,
-        requestFields: ({ stream }) => buildThinkingFields(request, forcesTool, stream),
-      }
-    )
+    return executeChatCompletionRequest(request, {
+      providerId: 'alibaba',
+      providerName: 'Alibaba Cloud',
+      client,
+      requestedModel: request.model,
+      reportedModel: request.model,
+      logger,
+      applyResponseFormat: applyPromptSchema,
+      reasoningFields: ['reasoning_content'],
+      recordPendingUsage: true,
+      requestFields: ({ stream }) => buildThinkingFields(request, forcesTool, stream),
+    })
   },
 }
