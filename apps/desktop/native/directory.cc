@@ -358,7 +358,7 @@ static void ReadVolume(napi_env, void* data) {
     uuid_t uuid;
   } reply = {};
   if (getattrlist(request->path.c_str(), &attributes, &reply, sizeof(reply), FSOPT_NOFOLLOW) != 0) {
-    request->error = errno;
+    if (errno != ENOTSUP) request->error = errno;
     return;
   }
   if (reply.length < sizeof(reply) || uuid_is_null(reply.uuid)) return;
@@ -387,7 +387,8 @@ static void CompleteVolume(napi_env env, napi_status status, void* data) {
 }
 
 /**
- * The UUID of the volume holding a path, or null where the file system has none (and on Linux).
+ * The UUID of the volume holding a path, or null where the file system has none or cannot report
+ * one (and on Linux).
  * FAT and exFAT derive theirs from the volume serial number, so look-alike drives that reuse a
  * device number and inode still differ here.
  */

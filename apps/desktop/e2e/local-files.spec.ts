@@ -83,41 +83,39 @@ function lookAlikeDrives(root: string) {
   if (process.platform !== 'darwin') return null
   const mountPoint = join(realpathSync(root), 'Drive')
   mkdirSync(mountPoint)
+  const hdiutil = (...args: string[]) => execFileSync('hdiutil', args, { stdio: 'pipe' })
   const attach = (image: string) =>
-    execFileSync('hdiutil', [
-      'attach',
-      '-nobrowse',
-      '-noautoopen',
-      '-mountpoint',
-      mountPoint,
-      image,
-    ])
-  const detach = () => {
+    hdiutil('attach', '-nobrowse', '-noautoopen', '-mountpoint', mountPoint, image)
+  const unplug = () => {
     try {
-      execFileSync('hdiutil', ['detach', mountPoint])
+      hdiutil('detach', mountPoint)
     } catch {
-      execFileSync('hdiutil', ['detach', '-force', mountPoint])
+      try {
+        hdiutil('detach', '-force', mountPoint)
+      } catch {}
     }
   }
   try {
     const images = ['A', 'B'].map((name) => {
       const image = join(root, `${name}.dmg`)
-      execFileSync('hdiutil', [
+      hdiutil(
         'create',
-        ...['-size', '8m', '-fs', 'MS-DOS', '-volname', 'REPORTS', '-layout', 'NONE'],
-        image,
-      ])
+        '-size',
+        '8m',
+        '-fs',
+        'MS-DOS',
+        '-volname',
+        'REPORTS',
+        '-layout',
+        'NONE',
+        image
+      )
       attach(image)
       mkdirSync(join(mountPoint, 'Shared'))
       writeFileSync(join(mountPoint, 'Shared', 'report.txt'), `drive ${name}`)
-      detach()
+      unplug()
       return image
     })
-    const unplug = () => {
-      try {
-        detach()
-      } catch {}
-    }
     return {
       report: join(mountPoint, 'Shared', 'report.txt'),
       unplug,
@@ -128,6 +126,7 @@ function lookAlikeDrives(root: string) {
       },
     }
   } catch {
+    unplug()
     return null
   }
 }
