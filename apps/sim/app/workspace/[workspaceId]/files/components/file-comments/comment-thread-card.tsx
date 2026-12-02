@@ -168,7 +168,6 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
   const activate = () => {
     if (isActive) return
     comments.selectThread(thread.id)
-    if (!isDetached && !isResolved) comments.scrollToThread(thread.id)
   }
 
   const toggleResolved = () =>

@@ -6,12 +6,10 @@ import {
   type CommentRange,
   captureCommentAnchor,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/anchors'
-import { readCommentHighlightRanges } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/comments/highlights'
 
 /**
  * Connects an editor to the open file's comment actions, when the surface offers comments: a click
- * on a highlight opens its thread, the panel can scroll a thread's passage into view, and Mod-Alt-M
- * starts a comment. Reads only the stable actions, so new comments never re-render the editor; the
+ * on a highlight opens its thread, and Mod-Alt-M starts a comment. Reads only the stable actions, so new comments never re-render the editor; the
  * highlights themselves follow the threads in `CommentHighlightSync`. Returns the handler that
  * starts a comment on `range` (the editor's selection when omitted), or `undefined` where comments
  * are not offered.
@@ -25,7 +23,6 @@ export function useEditorComments({
 }: UseEditorCommentsProps): ((range?: CommentRange) => void) | undefined {
   const actions = useFileCommentActions()
   const selectThread = actions?.selectThread
-  const registerScrollHandler = actions?.registerScrollHandler
   const startDraft = actions?.startDraft
 
   useEffect(() => {
@@ -35,18 +32,6 @@ export function useEditorComments({
       editor.storage.fileCommentHighlights.onSelectThread = null
     }
   }, [editor, selectThread])
-
-  useEffect(() => {
-    if (!editor || !registerScrollHandler) return
-    return registerScrollHandler((threadId) => {
-      if (editor.isDestroyed || !editor.isInitialized) return
-      const range = readCommentHighlightRanges(editor.state).get(threadId)
-      if (!range) return
-      const { node } = editor.view.domAtPos(range.from)
-      const target = node instanceof HTMLElement ? node : node.parentElement
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    })
-  }, [editor, registerScrollHandler])
 
   const startComment = useCallback(
     (range?: CommentRange) => {

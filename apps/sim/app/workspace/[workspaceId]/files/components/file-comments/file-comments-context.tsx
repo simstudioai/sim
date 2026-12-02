@@ -7,7 +7,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react'
 import { FILE_DOC_EVENTS, type FileDocCommentsChanged } from '@sim/realtime-protocol/file-doc'
@@ -52,9 +51,6 @@ interface FileCommentActions {
   cancelDraft: () => void
   /** Set by the editor; the panel orders threads by it. */
   reportLayout: (layout: FileCommentLayout) => void
-  /** The editor registers how to bring a thread's passage into view; returns the unregister. */
-  registerScrollHandler: (handler: (threadId: string) => void) => () => void
-  scrollToThread: (threadId: string) => void
 }
 
 /** What changes as people comment: the threads, the selection, the draft and the panel. */
@@ -128,7 +124,6 @@ export function FileCommentsProvider({
   const [isPanelToggledOpen, setPanelToggledOpen] = useState(false)
   const [draft, setDraft] = useState<FileCommentAnchor | null>(null)
   const [layout, setLayout] = useState<FileCommentLayout>(EMPTY_LAYOUT)
-  const scrollHandlerRef = useRef<((threadId: string) => void) | null>(null)
 
   useEffect(() => {
     if (!socket) return
@@ -183,17 +178,6 @@ export function FileCommentsProvider({
     []
   )
 
-  const registerScrollHandler = useCallback((handler: (threadId: string) => void) => {
-    scrollHandlerRef.current = handler
-    return () => {
-      if (scrollHandlerRef.current === handler) scrollHandlerRef.current = null
-    }
-  }, [])
-
-  const scrollToThread = useCallback((threadId: string) => {
-    scrollHandlerRef.current?.(threadId)
-  }, [])
-
   const currentUserId = session?.user?.id ?? null
   const actions = useMemo<FileCommentActions>(
     () => ({
@@ -206,8 +190,6 @@ export function FileCommentsProvider({
       startDraft,
       cancelDraft,
       reportLayout,
-      registerScrollHandler,
-      scrollToThread,
     }),
     [
       workspaceId,
@@ -219,8 +201,6 @@ export function FileCommentsProvider({
       startDraft,
       cancelDraft,
       reportLayout,
-      registerScrollHandler,
-      scrollToThread,
     ]
   )
   const state = useMemo<FileCommentsState>(

@@ -15,7 +15,11 @@ const EXCERPT_MAX_CHARS = 300
  * the `@` menu. Rendered only where the file offers comments, so editors elsewhere never reach the
  * mutation; renders nothing itself.
  */
-export function PersonMentionNotifications({ editor }: { editor: Editor }) {
+interface PersonMentionNotificationsProps {
+  editor: Editor
+}
+
+export function PersonMentionNotifications({ editor }: PersonMentionNotificationsProps) {
   const actions = useFileCommentActions()
   const { mutate } = useNotifyFileMention()
   const workspaceId = actions?.workspaceId
