@@ -134,9 +134,13 @@ export interface CommentRange {
 /**
  * The best exact occurrence of the quote, judged by how much surrounding context still matches.
  * An occurrence with less than {@link MIN_MATCHING_CONTEXT_CHARS} of it (or all of it, for a
- * passage with less context than that) is a different passage, so it never wins.
+ * passage with less context than that) is a different passage, so it never wins. `isPerfect`
+ * says whether the winner's surroundings match the stored context in full.
  */
-function findExactOccurrence(flat: FlattenedDocument, anchor: FileCommentAnchor): number {
+function findExactOccurrence(
+  flat: FlattenedDocument,
+  anchor: FileCommentAnchor
+): { index: number; isPerfect: boolean } {
   const perfect = anchor.prefix.length + anchor.suffix.length
   let best = -1
   let bestScore = Math.min(MIN_MATCHING_CONTEXT_CHARS, perfect) - 1
@@ -158,7 +162,7 @@ function findExactOccurrence(flat: FlattenedDocument, anchor: FileCommentAnchor)
       if (score === perfect) break
     }
   }
-  return best
+  return { index: best, isPerfect: best !== -1 && bestScore === perfect }
 }
 
 /**
@@ -201,7 +205,8 @@ function findEditedPassage(
  * Finds the anchored passage in the document, or `null` when it no longer appears. When the quote
  * occurs more than once, the occurrence whose surroundings best match the stored context wins; when
  * the quote itself was edited (a typo fixed, a word changed), the passage is found again between
- * its unchanged surroundings.
+ * its unchanged surroundings. That edited passage beats a copy of the old words whose surroundings
+ * only partly match, since the edited one's surroundings match in full.
  */
 export function resolveCommentAnchor(
   flat: FlattenedDocument,
@@ -209,10 +214,9 @@ export function resolveCommentAnchor(
 ): CommentRange | null {
   if (!anchor.exact) return null
   const exact = findExactOccurrence(flat, anchor)
-  const span =
-    exact === -1
-      ? findEditedPassage(flat, anchor)
-      : { start: exact, end: exact + anchor.exact.length }
+  const exactSpan =
+    exact.index === -1 ? null : { start: exact.index, end: exact.index + anchor.exact.length }
+  const span = exact.isPerfect ? exactSpan : (findEditedPassage(flat, anchor) ?? exactSpan)
   if (!span) return null
   return { from: positionOfIndex(flat, span.start), to: positionOfIndex(flat, span.end) }
 }

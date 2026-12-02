@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Button,
   cn,
@@ -66,6 +66,11 @@ export function FileCommentsPanel() {
   const [listElement, setListElement] = useState<HTMLDivElement | null>(null)
   const scrollEdges = useScrollEdges(listElement)
   const createThread = useCreateFileCommentThread()
+  /** Whether the panel is open now, read when a post lands: closing it mid-post must not reopen it. */
+  const isOpenRef = useRef(false)
+  useEffect(() => {
+    isOpenRef.current = comments?.isPanelOpen ?? false
+  })
   const activeThreadId = comments?.activeThreadId ?? null
   const activeThread = comments?.threads.find((thread) => thread.id === activeThreadId)
 
@@ -177,7 +182,9 @@ export function FileCommentsPanel() {
                     body,
                   },
                   {
-                    onSuccess: ({ thread }) => comments.selectThread(thread.id),
+                    onSuccess: ({ thread }) => {
+                      if (isOpenRef.current) comments.selectThread(thread.id)
+                    },
                     onError: (error) =>
                       toast.error(getErrorMessage(error, 'Could not post the comment')),
                   }

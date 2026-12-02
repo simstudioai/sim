@@ -148,9 +148,14 @@ export function FileCommentsProvider({
     }
   }, [socket, queryClient, workspaceId, fileId])
 
-  /** A selected thread or a draft keeps the panel open; a link to a thread that is gone does not. */
+  /**
+   * A selected thread or a draft keeps the panel open; a link to a thread that is gone does not,
+   * unless the threads failed to load, when the panel opens to show that.
+   */
   const isPanelOpen =
-    isPanelToggledOpen || draft !== null || threads.some((thread) => thread.id === activeThreadId)
+    isPanelToggledOpen ||
+    draft !== null ||
+    (activeThreadId !== null && (isError || threads.some((thread) => thread.id === activeThreadId)))
 
   const setPanelOpen = useCallback(
     (open: boolean) => {

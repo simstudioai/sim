@@ -131,6 +131,16 @@ describe('comment anchors', () => {
     ).toBe('befor then.')
   })
 
+  it('follows an edited passage rather than another copy of its old words', () => {
+    const body =
+      'On Monday we ship it to everyone in the beta group today. Notes follow. On Monday we ship it again.'
+    const source = docFor(body)
+    const passage = rangeOf(source, 'ship it')
+    const edited = docFor(body.replace('ship it to', 'ship this to'))
+
+    expect(reanchor(source, passage.from, passage.to, edited)).toBe('ship this')
+  })
+
   it('finds the right repeat even past hundreds of earlier occurrences', () => {
     const filler = Array.from({ length: 260 }, (_, index) => `the step ${index}.`).join(' ')
     const doc = docFor(`${filler} Finally the target sentence.`)
