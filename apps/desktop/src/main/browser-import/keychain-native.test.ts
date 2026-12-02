@@ -1,6 +1,8 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -35,30 +37,58 @@ describe.skipIf(process.platform !== 'darwin')('keychain addon', () => {
   })
 
   /**
-   * Adding an item to the login Keychain and reading it back could prompt on a
-   * developer's machine if macOS ever asks about the test runner, so this runs
-   * only where it is asked for: the macOS CI job that packages the app.
+   * Puts a throwaway keychain on the user search list, so this runs only where
+   * it is asked for: the macOS CI job that packages the app. Items `security`
+   * creates carry its partition list, so the test runner's own code-signing
+   * partition is added; without it macOS prompts even for an `-A` item.
    */
   describe.skipIf(process.env.SIM_KEYCHAIN_ITEM_TEST !== '1')('with a throwaway item', () => {
     const service = `Sim Test ${generateId()}`
     const account = `sim-test-${generateId()}`
     const password = `pässwörd-${generateId()}`
+    const keychainPassword = generateId()
+    const directory = mkdtempSync(join(tmpdir(), 'sim-keychain-test-'))
+    const keychain = join(directory, 'sim-test.keychain-db')
+    let searchList: string[] = []
+
+    const security = (...args: string[]) =>
+      execFileSync('/usr/bin/security', args, { encoding: 'utf8', timeout: 30_000 })
+
+    function runnerPartition(): string {
+      const signature = spawnSync('/usr/bin/codesign', ['-dv', '--verbose=2', process.execPath], {
+        encoding: 'utf8',
+      }).stderr
+      const team = /^TeamIdentifier=(.+)$/m.exec(signature)?.[1]
+      if (team && team !== 'not set') return `teamid:${team}`
+      const cdhash = /^CDHash=(.+)$/m.exec(signature)?.[1]
+      if (!cdhash) throw new Error('Could not read the test runner code signature')
+      return `cdhash:${cdhash}`
+    }
 
     beforeAll(() => {
-      execFileSync('/usr/bin/security', [
-        'add-generic-password',
+      searchList = [...security('list-keychains', '-d', 'user').matchAll(/"([^"]+)"/g)].map(
+        (match) => match[1]
+      )
+      security('create-keychain', '-p', keychainPassword, keychain)
+      security('unlock-keychain', '-p', keychainPassword, keychain)
+      security('list-keychains', '-d', 'user', '-s', keychain, ...searchList)
+      security('add-generic-password', '-s', service, '-a', account, '-w', password, '-A', keychain)
+      security(
+        'set-generic-password-partition-list',
+        '-S',
+        `apple-tool:,apple:,${runnerPartition()}`,
         '-s',
         service,
-        '-a',
-        account,
-        '-w',
-        password,
-        '-A',
-      ])
+        '-k',
+        keychainPassword,
+        keychain
+      )
     })
 
     afterAll(() => {
-      execFileSync('/usr/bin/security', ['delete-generic-password', '-s', service, '-a', account])
+      security('list-keychains', '-d', 'user', '-s', ...searchList)
+      security('delete-keychain', keychain)
+      rmSync(directory, { recursive: true, force: true })
     })
 
     it('reads the password in-process, byte for byte', async () => {

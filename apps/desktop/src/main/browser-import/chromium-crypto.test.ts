@@ -119,6 +119,21 @@ describe('readSafeStoragePassword', () => {
     expect(readWithSecurityTool).not.toHaveBeenCalled()
   })
 
+  it('fails closed instead of hanging when the native read never settles', async () => {
+    vi.useFakeTimers()
+    try {
+      const { runtime, readWithSecurityTool } = nativeRuntime(
+        vi.fn().mockReturnValue(new Promise(() => {}))
+      )
+      const password = readSafeStoragePassword(ARC_ITEM, runtime)
+      await vi.advanceTimersByTimeAsync(120_000)
+      await expect(password).resolves.toBeNull()
+      expect(readWithSecurityTool).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('treats an empty password as unavailable', async () => {
     const { runtime } = nativeRuntime(
       vi.fn().mockResolvedValue({ status: 'found', password: '  ' })

@@ -16,7 +16,7 @@
  * Reads a generic-password Keychain item inside the Sim process, so the
  * Keychain prompt names Sim and "Always Allow" trusts Sim rather than a shared
  * system tool that any other process could run. Nothing here caches a secret:
- * each read copies the password once into JS and wipes the native copies.
+ * each read copies the password into JS and wipes the buffer it owns.
  */
 
 enum class ReadStatus { kFound, kMissing, kDenied, kFailed };
@@ -83,10 +83,10 @@ static void ExecuteRead(napi_env env, void* data) {
       if (result && CFGetTypeID(result) == CFDataGetTypeID()) {
         CFDataRef password = static_cast<CFDataRef>(result);
         CFIndex length = CFDataGetLength(password);
-        UInt8* bytes = const_cast<UInt8*>(CFDataGetBytePtr(password));
-        if (bytes && length > 0) {
-          request->password.assign(bytes, bytes + length);
-          memset_s(bytes, static_cast<rsize_t>(length), 0, static_cast<rsize_t>(length));
+        if (length > 0) {
+          request->password.resize(static_cast<size_t>(length));
+          CFDataGetBytes(password, CFRangeMake(0, length),
+                         reinterpret_cast<UInt8*>(request->password.data()));
         }
         request->status = ReadStatus::kFound;
       } else {

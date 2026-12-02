@@ -308,10 +308,11 @@ jobs:
           bunx electron-builder --mac dir --universal --publish never \
             -c.mac.identity=- -c.mac.hardenedRuntime=false
 
-      # Adds and reads back a uniquely named login-Keychain item. Kept to CI so a
-      # developer's machine never gets a Keychain prompt from the test runner.
+      # Reads an item from a throwaway keychain it puts on the search list, so it
+      # stays in CI. A Keychain prompt would block headlessly; the timeout fails it fast.
       - name: Read a throwaway Keychain item through the native addon
         working-directory: apps/desktop
+        timeout-minutes: 3
         env:
           SIM_KEYCHAIN_ITEM_TEST: '1'
         run: bunx vitest run src/main/browser-import/keychain-native.test.ts

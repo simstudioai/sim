@@ -39,7 +39,7 @@ const DOMAIN_HASH_LENGTH = 32
 
 /**
  * The user could sit on the Keychain prompt for a while, so this is a
- * safety net against a wedged child process, not a UI deadline.
+ * safety net against a wedged read, not a UI deadline.
  */
 const KEYCHAIN_TIMEOUT_MS = 120_000
 
@@ -88,6 +88,22 @@ function loadNativeKeychain(runtime: KeychainRuntime): NativeKeychainBridge | nu
   return null
 }
 
+/**
+ * Rejects once the read outlives `KEYCHAIN_TIMEOUT_MS`. The native read cannot
+ * be cancelled, so a late result is dropped unread.
+ */
+async function withDeadline<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Keychain read timed out')), KEYCHAIN_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([read, deadline])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function itemMissing(): ImportFailure {
   return new ImportFailure('keychain-item-missing', 'The Safe Storage item does not exist.')
 }
@@ -121,7 +137,7 @@ export async function readSafeStoragePassword(
   if (bridge) {
     let read: NativeKeychainRead
     try {
-      read = await bridge.readGenericPassword(item.service, item.account)
+      read = await withDeadline(bridge.readGenericPassword(item.service, item.account))
     } catch (error) {
       logger.warn('Native Keychain read failed', { error: getErrorMessage(error) })
       return null
