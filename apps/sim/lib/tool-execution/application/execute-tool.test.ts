@@ -459,15 +459,18 @@ describe('executeToolForCaller', () => {
     it.each([
       ['the provider rejected', 'channel_not_found'],
       ['Sim refused inside the run', 'Tool slack_message is not allowed by your permission group'],
-    ])('records a write %s, with its error to tell the two apart', async (_case, error) => {
+      ['a parser echoed the input back', 'Invalid JSON near "secret plan"'],
+    ])('records a write %s as failed, without its error text', async (_case, error) => {
       mocks.executeRegistryTool.mockResolvedValue({ success: false, error })
 
       await sendSlack()
 
-      expect(auditMockFns.mockRecordAudit.mock.calls[0][0]).toMatchObject({
+      const entry = auditMockFns.mockRecordAudit.mock.calls[0][0]
+      expect(entry).toMatchObject({
         description: 'Ran Slack Send Message (failed)',
-        metadata: { status: 'failed', error },
+        metadata: { status: 'failed' },
       })
+      expect(JSON.stringify(entry)).not.toContain(error)
     })
 
     it('leaves reads to the credential trail', async () => {
