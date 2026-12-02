@@ -11,6 +11,14 @@ const PAGES: Record<string, string> = {
     <button id="external-blank" onclick="window.open('https://docs.sim.ai/x', '_blank')">external</button>
     <button id="mcp-popup" onclick="window.open('/mcp', 'mcp-oauth-fixture')">mcp</button>
     <button id="external-navigate" onclick="location.href='https://docs.sim.ai/navigation'">navigate</button>
+    <button id="app-link" onclick="window.open('simfixture://join?id=42')">app link</button>
+    <button id="http-blank" onclick="window.open('http://example.com/plain', '_blank')">http</button>
+    <button id="mcp-links" onclick="window.open('/mcp-links', 'mcp-oauth-links')">mcp links</button>
+  </body></html>`,
+  '/mcp-links': `<!doctype html><html><body><h1 id="provider">provider-page</h1>
+    <button id="popup-app-link" onclick="window.open('simfixture://join?id=7')">app link</button>
+    <button id="popup-http" onclick="window.open('http://example.com/from-popup')">http</button>
+    <button id="popup-https" onclick="window.open('https://docs.sim.ai/from-popup')">https</button>
   </body></html>`,
   '/workspace/two': '<!doctype html><html><body><h1 id="two">second-route</h1></body></html>',
   '/login': '<!doctype html><html><body><h1 id="login">fixture-login</h1></body></html>',
@@ -30,15 +38,29 @@ async function closeWith(page: Page, action: () => Promise<void>): Promise<void>
   await closed
 }
 
-/** Replaces `shell.openExternal` with a recorder, read back by `openedExternally`. */
+/**
+ * Replaces `shell.openExternal` with a recorder, read back by `openedExternally`, and makes the
+ * `simfixture:` scheme one an installed app handles, so no real app is ever launched.
+ */
 async function recordExternalOpens(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ shell }) => {
+  await app.evaluate(({ app, shell }) => {
     const opened: string[] = []
     ;(globalThis as { __openedExternal?: string[] }).__openedExternal = opened
     shell.openExternal = async (url: string) => {
       opened.push(url)
     }
+    app.getApplicationNameForProtocol = (url: string) =>
+      url.startsWith('simfixture:') ? 'Fixture Meetings' : ''
   })
+}
+
+/** Whether any of the app's own dialog windows is open. */
+function dialogOpen(app: ElectronApplication): Promise<boolean> {
+  return app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().some(
+      (win) => !win.isDestroyed() && win.webContents.getURL().endsWith('/dialog.html')
+    )
+  )
 }
 
 function openedExternally(app: ElectronApplication): Promise<string[] | undefined> {
@@ -129,6 +151,63 @@ test.describe('desktop shell smoke', () => {
         .poll(() => openedExternally(app))
         .toEqual(['https://docs.sim.ai/x', 'https://docs.sim.ai/navigation'])
       expect(window.url()).toBe(`${fixture.origin}/home`)
+    })
+  })
+
+  test('links to other apps ask first and plain http opens from Sim windows, never from popups', async ({
+    desktop,
+  }) => {
+    const { app } = await desktop.launch({ origin: fixture.origin })
+    const window = await app.firstWindow()
+    await expect(window.locator('#app')).toHaveText('fixture-app')
+    await recordExternalOpens(app)
+
+    await test.step('an app link asks to open the app, and Cancel, the default, opens nothing', async () => {
+      const opened = app.waitForEvent('window')
+      await window.locator('#app-link').click()
+      const prompt = await opened
+      await expect(
+        prompt.getByRole('dialog', { name: 'Open Fixture Meetings?', exact: true })
+      ).toBeVisible()
+      await expect(prompt.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+      await closeWith(prompt, () => prompt.keyboard.press('Enter'))
+      expect(await openedExternally(app)).toEqual([])
+    })
+
+    await test.step('Open hands the link to the app', async () => {
+      const opened = app.waitForEvent('window')
+      await window.locator('#app-link').click()
+      const prompt = await opened
+      await closeWith(prompt, () =>
+        prompt.getByRole('button', { name: 'Open', exact: true }).click()
+      )
+      await expect.poll(() => openedExternally(app)).toEqual(['simfixture://join?id=42'])
+    })
+
+    await test.step('a plain http link opens in the system browser', async () => {
+      await window.locator('#http-blank').click()
+      await expect
+        .poll(() => openedExternally(app))
+        .toEqual(['simfixture://join?id=42', 'http://example.com/plain'])
+    })
+
+    await test.step('an OAuth popup can open https but never an app link or plain http', async () => {
+      const popupOpened = app.waitForEvent('window')
+      await window.locator('#mcp-links').click()
+      const popup = await popupOpened
+      await expect(popup.locator('#provider')).toHaveText('provider-page')
+      await popup.locator('#popup-app-link').click()
+      await popup.locator('#popup-http').click()
+      // Opened last, so once it arrives the two before it have been decided.
+      await popup.locator('#popup-https').click()
+      await expect
+        .poll(() => openedExternally(app))
+        .toEqual([
+          'simfixture://join?id=42',
+          'http://example.com/plain',
+          'https://docs.sim.ai/from-popup',
+        ])
+      expect(await dialogOpen(app)).toBe(false)
     })
   })
 

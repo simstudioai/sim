@@ -26,6 +26,7 @@ import {
 } from '@playwright/test'
 import type { BrowserToolName } from '@sim/browser-protocol'
 import type { SimDesktopApi } from '@sim/desktop-bridge'
+import { getErrorMessage } from '@sim/utils/errors'
 import { type BuildOptions, build } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
@@ -365,6 +366,42 @@ export async function serve(handler: FixtureHandler): Promise<FixtureServer> {
         server.closeAllConnections()
       }),
   }
+}
+
+/**
+ * The app's own dialog window (Sim's bundled shell dialog) showing `name`, found among the open
+ * windows rather than awaited, since a prompt shown at launch can open before a test listens.
+ */
+export async function shellDialog(app: ElectronApplication, name: string): Promise<Page> {
+  let found: Page | undefined
+  await expect
+    .poll(
+      async () => {
+        for (const page of app.windows()) {
+          if (!page.url().endsWith('/dialog.html')) continue
+          const dialog = page.getByRole('dialog', { name, exact: true })
+          if (await dialog.isVisible().catch(() => false)) {
+            found = page
+            return true
+          }
+        }
+        return false
+      },
+      { timeout: 30_000 }
+    )
+    .toBe(true)
+  if (!found) throw new Error(`No ${name} dialog`)
+  return found
+}
+
+/** Clicks a button whose answer ends the app, which can close the page under the click. */
+export async function clickAsAppExits(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('button', { name, exact: true })
+    .click({ noWaitAfter: true })
+    .catch((error: unknown) => {
+      if (!/closed/i.test(getErrorMessage(error))) throw error
+    })
 }
 
 /** Brings the app's first window to the front and waits until the OS reports it focused. */
