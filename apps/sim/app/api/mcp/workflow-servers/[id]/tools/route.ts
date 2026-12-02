@@ -95,7 +95,7 @@ export const GET = withRouteHandler(
  */
 export const POST = withRouteHandler(
   withMcpAuth<RouteParams>(
-    'write',
+    'admin',
     'deploy.mcp'
   )(
     async (

@@ -33,6 +33,7 @@
         "!scripts/test-file-*-e2e.ts",
         "!scripts/test-landing-seo-e2e.ts",
         "!scripts/test-mcp-host-e2e.ts",
+        "!scripts/test-mcp-publishing-e2e.ts",
         "!scripts/test-mobile-e2e.ts",
         "!scripts/test-markdown-viewer-e2e.ts",
         "!scripts/test-workflow-code-ui-e2e.ts",
@@ -118,6 +119,7 @@
       "inputs": [
         "scripts/test-cli-run-latency-e2e.ts",
         "scripts/test-mcp-host-e2e.ts",
+        "scripts/test-mcp-publishing-e2e.ts",
         "scripts/test-search-*-e2e.ts"
       ],
       "cache": false
