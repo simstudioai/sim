@@ -39,6 +39,7 @@ import {
   computeMentionHighlightRanges,
   extractContextTokens,
   filterContextsPresentInMessage,
+  isDetachedContext,
   prepareContextForInsert,
   restoreSkillTriggerText,
   SKILL_CHIP_TRIGGER,
@@ -48,7 +49,7 @@ import { getIntegrationMatcher } from '@/blocks/integration-matcher'
 import { type McpServer, useMcpToolServers } from '@/hooks/queries/mcp'
 import { type SkillDefinition, useSkills } from '@/hooks/queries/skills'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
-import type { ChatContext } from '@/stores/panel'
+import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
 /**
  * Computes the viewport position of a caret offset inside a textarea by
@@ -369,6 +370,7 @@ export function usePromptEditor({
   /** Restores recorded chip identities even before the resource and skill pickers load. */
   const restorePrompt = useCallback(
     (text: string, contexts: ChatMessageContext[] = []) => {
+      const detachedContexts: ChatContext[] = []
       const restoredContexts = new Map<string, ChatContext>()
       let hasUnavailableContexts = false
       for (const saved of contexts) {
@@ -379,6 +381,10 @@ export function usePromptEditor({
         const context = integration ? { ...saved, blockType: integration.blockType } : saved
         if (!isChatContext(context)) {
           hasUnavailableContexts = true
+          continue
+        }
+        if (isDetachedContext(context)) {
+          detachedContexts.push(context)
           continue
         }
         const token = extractContextTokens([context])[0]
@@ -404,7 +410,10 @@ export function usePromptEditor({
       }
       parts.push(text.slice(offset))
       const value = parts.join('')
-      const activeContexts = filterContextsPresentInMessage([...restoredContexts.values()], value)
+      const activeContexts = filterContextsPresentInMessage(
+        [...detachedContexts, ...restoredContexts.values()],
+        value
+      )
       setValue(value, { chipify: false })
       contextManagementRef.current.setSelectedContexts(activeContexts)
       return { value, contexts: activeContexts, hasUnavailableContexts }
@@ -490,6 +499,20 @@ export function usePromptEditor({
       valueRef.current = nextValue
       setValueState(nextValue)
       addContextNotified(resolvedContext)
+      focusAtEnd()
+    },
+    [addContextNotified, focusAtEnd]
+  )
+
+  /**
+   * Attaches a quoted excerpt as a card above the prompt, leaving the text
+   * untouched. Quoting the same excerpt again is a no-op; a second excerpt gets
+   * an ordinal label (`Quote (2)`) so the agent can tell them apart.
+   */
+  const attachQuote = useCallback(
+    (quote: ChatQuoteContext) => {
+      const prepared = prepareContextForInsert(quote, contextManagementRef.current.selectedContexts)
+      if (prepared) addContextNotified(prepared)
       focusAtEnd()
     },
     [addContextNotified, focusAtEnd]
@@ -1438,6 +1461,9 @@ export function usePromptEditor({
     clear,
     focusAtEnd,
     insertContext,
+    attachQuote,
+    /** Drops one context, such as a quote whose card was dismissed. */
+    removeContext: contextManagement.removeContext,
     insertResources,
     /** Inserts contexts as `@label` chips at the caret (highlight-to-chat). */
     insertContextChips,

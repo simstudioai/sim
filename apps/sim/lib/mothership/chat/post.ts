@@ -803,7 +803,9 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       (body.workflowId ||
         body.workflowName ||
         (body.fileAttachments?.length && !body.organizationId) ||
-        body.contexts?.some((context) => context.kind !== 'browser_page'))
+        body.contexts?.some(
+          (context) => context.kind !== 'browser_page' && context.kind !== 'chat_quote'
+        ))
     ) {
       return createBadRequestResponse(
         'Assistant uses the Enterprise Search index. Start a chat from Home to use workspace resources or workflows.'

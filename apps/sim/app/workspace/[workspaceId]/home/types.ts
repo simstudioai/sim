@@ -176,8 +176,11 @@ export interface ChatMessageContext {
   skillId?: string
   serverId?: string
   managedConnectorId?: ManagedMcpConnectorId
-  /** Selected passage for a `file_selection` context. */
+  /** Selected passage for a `file_selection` context, or a `chat_quote` excerpt. */
   text?: string
+  /** The message a `chat_quote` excerpt was taken from. */
+  sourceMessageId?: string
+  sourceRole?: 'user' | 'assistant'
   /** Source file name for a `file_selection` context. */
   fileName?: string
   /** 1-based inclusive line range for a `file_selection` context. */

@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react'
 import {
+  Chip,
   type ClipboardContent,
   cn,
   overflowFadeSizeClass,
@@ -20,7 +21,7 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { Calendar, Clock } from '@sim/emcn/icons'
+import { Calendar, Clock, TextQuote } from '@sim/emcn/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
@@ -57,8 +58,10 @@ import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/copyable-markdown'
+import { quoteSourceAttributes } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/quote-selection'
 import { nextSizerFloor } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/sizer-floor'
 import { useChatFind } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-chat-find'
+import { useQuoteSelection } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/use-quote-selection'
 import { QueuedMessages } from '@/app/workspace/[workspaceId]/home/components/queued-messages'
 import {
   UserInput,
@@ -207,6 +210,22 @@ interface UserMessageRowProps {
   rowClassName: string
   bubbleClassName: string
   attachmentWidthClassName: string
+  /** Index of each loaded message by id, to tell whether a quote's source can be shown. */
+  messageIndexById: ReadonlyMap<string, number>
+  onQuoteSelect: (sourceMessageId: string) => void
+}
+
+type SentQuote = ChatMessageContext & { text: string; sourceMessageId: string }
+
+function isSentQuote(context: ChatMessageContext): context is SentQuote {
+  return context.kind === 'chat_quote' && Boolean(context.text && context.sourceMessageId)
+}
+
+/** Label every quote carries into the composer; repeats are numbered on insert. */
+const QUOTE_LABEL = 'Quote'
+
+function preventSelectionLoss(event: React.MouseEvent) {
+  event.preventDefault()
 }
 
 function describeAutomatedTurn(
@@ -270,10 +289,32 @@ const UserMessageRow = memo(function UserMessageRow({
   rowClassName,
   bubbleClassName,
   attachmentWidthClassName,
+  messageIndexById,
+  onQuoteSelect,
 }: UserMessageRowProps) {
   const hasAttachments = Boolean(attachments?.length)
+  const quotes = contexts?.filter(isSentQuote) ?? []
   return (
     <div className={rowClassName}>
+      {quotes.map((quote) => {
+        const canShowSource = messageIndexById.has(quote.sourceMessageId)
+        return (
+          <button
+            key={quote.label}
+            type='button'
+            disabled={!canShowSource}
+            onClick={() => onQuoteSelect(quote.sourceMessageId)}
+            className={cn(
+              'flex min-w-0 items-start gap-1.5 text-left text-[var(--text-muted)] text-caption transition-colors',
+              canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
+              attachmentWidthClassName
+            )}
+          >
+            <TextQuote className='mt-[2px] size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
+          </button>
+        )
+      })}
       {hasAttachments && (
         <ChatMessageAttachments
           attachments={attachments ?? []}
@@ -856,6 +897,38 @@ export function MothershipChat({
     return handleEditQueued(tail.id)
   }, [handleEditQueued])
 
+  /** Keyed on ids alone so streamed content never rebuilds the index or re-renders user rows. */
+  const messageIdsKey = messages.map((message) => message.id).join('\u0000')
+  const messageIndexById = useMemo(
+    () =>
+      new Map(messageIdsKey ? messageIdsKey.split('\u0000').map((id, index) => [id, index]) : []),
+    [messageIdsKey]
+  )
+  const showQuoteSource = useCallback(
+    (sourceMessageId: string) => {
+      const index = messageIndexById.get(sourceMessageId)
+      if (index !== undefined) virtualizer.scrollToIndex(index, { align: 'start' })
+    },
+    [messageIndexById, virtualizer]
+  )
+
+  /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
+  const { pendingQuote, clearPendingQuote } = useQuoteSelection({
+    enabled: !composer && !isLoading,
+    sizerRef,
+    scrollElementRef,
+  })
+  const handleReplyToSelection = useCallback(() => {
+    if (!pendingQuote) return
+    userInputRef.current?.attachQuote({
+      kind: 'chat_quote',
+      label: QUOTE_LABEL,
+      ...pendingQuote.quote,
+    })
+    window.getSelection()?.removeAllRanges()
+    clearPendingQuote()
+  }, [clearPendingQuote, pendingQuote])
+
   /**
    * A drag-selection that overshoots a message's last line crosses the row
    * wrappers' block boundaries, which the clipboard serializer renders as
@@ -988,10 +1061,14 @@ export function MothershipChat({
                 const index = virtualItem.index
                 const msg = messages[index]
                 const isLast = index === lastIndex
+                const isQuotable =
+                  msg.role === 'assistant' ||
+                  (!msg.origin && !interactionPairing.hiddenUserByIndex[index])
                 return (
                   <div
                     key={virtualItem.key}
                     data-index={index}
+                    {...(isQuotable ? quoteSourceAttributes(msg) : {})}
                     ref={virtualizer.measureElement}
                     /* Positioned with a real `top`, NOT `top-0` + translateY:
                        text selection maps a drag's start point to a text
@@ -1029,6 +1106,8 @@ export function MothershipChat({
                             rowClassName={cn(styles.userRow, styles.rowGap)}
                             bubbleClassName={styles.userBubble}
                             attachmentWidthClassName={styles.attachmentWidth}
+                            messageIndexById={messageIndexById}
+                            onQuoteSelect={showQuoteSource}
                           />
                         )
                       ) : (
@@ -1053,6 +1132,18 @@ export function MothershipChat({
                   </div>
                 )
               })}
+              {pendingQuote && (
+                <Chip
+                  variant='border-shadow'
+                  leftIcon={TextQuote}
+                  onMouseDown={preventSelectionLoss}
+                  onClick={handleReplyToSelection}
+                  className='-translate-x-1/2 absolute z-10 select-none'
+                  style={{ top: pendingQuote.top, left: pendingQuote.left }}
+                >
+                  Reply
+                </Chip>
+              )}
             </div>
           )}
         </div>

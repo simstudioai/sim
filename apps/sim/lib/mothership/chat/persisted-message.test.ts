@@ -572,11 +572,18 @@ describe('persisted-message', () => {
     })
   })
 
-  it('round-trips browser and terminal selection snapshots', () => {
+  it('round-trips browser, terminal and chat quote snapshots', () => {
     const persisted = buildPersistedUserMessage({
       id: 'user-selection',
       content: '@Docs @Terminal',
       contexts: [
+        {
+          kind: 'chat_quote',
+          label: 'Quote',
+          text: 'Use a partial index.',
+          sourceMessageId: 'assistant-1',
+          sourceRole: 'assistant',
+        },
         {
           kind: 'browser_tab',
           label: 'Docs',
@@ -603,6 +610,13 @@ describe('persisted-message', () => {
     const normalized = normalizeMessage(persisted as unknown as Record<string, unknown>)
 
     expect(normalized.contexts).toEqual([
+      {
+        kind: 'chat_quote',
+        label: 'Quote',
+        text: 'Use a partial index.',
+        sourceMessageId: 'assistant-1',
+        sourceRole: 'assistant',
+      },
       {
         kind: 'browser_tab',
         label: 'Docs',
