@@ -1,3 +1,4 @@
+import { didYouMean } from '@sim/workflow-code'
 import { Command, type Option } from 'commander'
 import { CLI_CONTRACT } from '../contract/commands'
 import type { CommandSpec, CommandVariantSpec } from '../contract/types'
@@ -171,15 +172,16 @@ function missingMandatory(command: Command): Option[] {
 /**
  * An unknown flag typed while a required one is missing, in commander's unknown-option words.
  * Commander checks required flags before unknown ones, so its own near-spelling suggestion never
- * reaches `runs get <id> --workflow-id`. With one required flag missing, that is the one suggested.
+ * reaches `runs get <id> --workflow-id`. The missing flag spelled closest to the typed one is
+ * suggested; one spelled nothing like it (`--verbose` beside a missing `--workflow`) is not.
  */
 function unknownBesideMissing(command: Command): string | undefined {
   const token = unknownOptionToken(command)
   if (!token) return undefined
-  const missing = missingMandatory(command)
-  const suggestion =
-    missing.length === 1 && missing[0].long ? ` (Did you mean ${missing[0].long}?)` : ''
-  return `${token.split('=', 1)[0]} is not an option of ${commandPath(command)}.${suggestion}`
+  const typed = token.split('=', 1)[0]
+  const missing = missingMandatory(command).flatMap((option) => (option.long ? [option.long] : []))
+  const suggestion = didYouMean(typed, missing)
+  return `${typed} is not an option of ${commandPath(command)}.${suggestion ? ` (${suggestion})` : ''}`
 }
 
 /**
