@@ -22,33 +22,20 @@ const ERR_SEC_ITEM_NOT_FOUND = -25300
 const loadAddon = () => createRequire(__filename)(ADDON_PATH) as KeychainAddon
 
 describe.skipIf(process.platform !== 'darwin')('keychain addon', () => {
-  it('reports an item that does not exist as missing, without prompting', async () => {
-    const result = await loadAddon().readGenericPassword(
-      `Sim Test ${generateId()}`,
-      `sim-test-${generateId()}`
-    )
-    expect(result).toEqual({ status: 'missing', code: ERR_SEC_ITEM_NOT_FOUND })
-  })
-
-  it('rejects arguments that are not strings', () => {
-    const addon = loadAddon() as unknown as Record<string, (...args: unknown[]) => unknown>
-    expect(() => addon.readGenericPassword('service')).toThrow(TypeError)
-    expect(() => addon.readGenericPassword('service', 42)).toThrow(TypeError)
-  })
-
   /**
    * Puts a throwaway keychain on the user search list, so this runs only where
    * it is asked for: the macOS CI job that packages the app. Items `security`
    * creates carry its partition list, so the test runner's own code-signing
-   * partition is added; without it macOS prompts even for an `-A` item.
+   * partition is added; without it macOS prompts even for an `-A` item. It
+   * runs first: Security caches the search list on a process's first lookup.
    */
   describe.skipIf(process.env.SIM_KEYCHAIN_ITEM_TEST !== '1')('with a throwaway item', () => {
     const service = `Sim Test ${generateId()}`
     const account = `sim-test-${generateId()}`
     const password = `pässwörd-${generateId()}`
     const keychainPassword = generateId()
-    const directory = mkdtempSync(join(tmpdir(), 'sim-keychain-test-'))
-    const keychain = join(directory, 'sim-test.keychain-db')
+    let directory = ''
+    let keychain = ''
     let searchList: string[] = []
 
     const security = (...args: string[]) =>
@@ -66,6 +53,8 @@ describe.skipIf(process.platform !== 'darwin')('keychain addon', () => {
     }
 
     beforeAll(() => {
+      directory = mkdtempSync(join(tmpdir(), 'sim-keychain-test-'))
+      keychain = join(directory, 'sim-test.keychain-db')
       searchList = [...security('list-keychains', '-d', 'user').matchAll(/"([^"]+)"/g)].map(
         (match) => match[1]
       )
@@ -83,6 +72,7 @@ describe.skipIf(process.platform !== 'darwin')('keychain addon', () => {
         keychainPassword,
         keychain
       )
+      security('find-generic-password', '-s', service, '-a', account)
     })
 
     afterAll(() => {
@@ -103,5 +93,19 @@ describe.skipIf(process.platform !== 'darwin')('keychain addon', () => {
         loadAddon().readGenericPassword(service, `${account}-other`)
       ).resolves.toMatchObject({ status: 'missing' })
     })
+  })
+
+  it('reports an item that does not exist as missing, without prompting', async () => {
+    const result = await loadAddon().readGenericPassword(
+      `Sim Test ${generateId()}`,
+      `sim-test-${generateId()}`
+    )
+    expect(result).toEqual({ status: 'missing', code: ERR_SEC_ITEM_NOT_FOUND })
+  })
+
+  it('rejects arguments that are not strings', () => {
+    const addon = loadAddon() as unknown as Record<string, (...args: unknown[]) => unknown>
+    expect(() => addon.readGenericPassword('service')).toThrow(TypeError)
+    expect(() => addon.readGenericPassword('service', 42)).toThrow(TypeError)
   })
 })
