@@ -21,6 +21,11 @@ import { truncate } from '@sim/utils/string'
  * complete with each block's result, at least one sandbox pod must have run it under the expected
  * RuntimeClass, and no sandbox pod may remain once the sweep has run.
  *
+ * Function blocks run as one-shot code, which on Kubernetes (as on E2B) runs as the sandbox user,
+ * uid 1000; only one-shot shell, dependency installs, and Pi run as root. The chart leaves
+ * `TRIGGER_DEV_ENABLED` unset, so the app runs executions itself: the provider refuses to run in a
+ * Trigger.dev worker, which cannot reach sandbox pods.
+ *
  * Usage (from apps/sim, with the app port-forwarded to a loopback origin and kubectl pointed at
  * the cluster):
  *   SANDBOX_K8S_APP_E2E_BASE_URL=http://127.0.0.1:3000 \

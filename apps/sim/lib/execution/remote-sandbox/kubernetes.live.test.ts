@@ -6,9 +6,13 @@
  *
  * Proves parity with the E2B live suites (result, error, timeout, and output-cap shapes), file
  * mounts in and outputs out, sessions and their expiry, concurrency with create→first-exec
- * latency, cleanup, and the isolation properties the design promises user code: uid 1000, no agent
- * secret, no Kubernetes API, no cloud metadata, no lateral reach, and a fail-closed RuntimeClass
- * guard.
+ * latency, cleanup, and the isolation properties the design promises user code: no agent secret,
+ * no Kubernetes API, no cloud metadata, no lateral reach, a fail-closed RuntimeClass guard, and a
+ * provider that refuses to run inside a Trigger.dev worker.
+ *
+ * Identities match E2B: one-shot code (`executeInSandbox` without a session) and every session
+ * command run as the sandbox user (uid 1000, home `/home/user`, which stays on the image's own
+ * filesystem rather than an emptyDir); one-shot shell, dependency installs, and Pi run as root.
  *
  * Enable with `SANDBOX_K8S_E2E=1`. Run by `.github/workflows/sandbox-kubernetes-e2e.yml` on k3s
  * with gVisor, and by `apps/sim/scripts/test-sandbox-kubernetes-e2e.ts` against any cluster.
@@ -44,6 +48,10 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  markInsideTriggerRun,
+  resetInsideTriggerRunForTests,
+} from '@/lib/core/config/trigger-runtime'
 import { CodeLanguage } from '@/lib/execution/languages'
 import {
   executeInSandbox,
@@ -225,13 +233,12 @@ async function listSandboxPods(): Promise<SandboxPod[]> {
     .filter((pod): pod is SandboxPod => pod !== null)
 }
 
-/** Reads `sim.ai/expires-at` as epoch seconds, epoch milliseconds, or an ISO timestamp. */
+/** Reads `sim.ai/expires-at`, which the provider writes as epoch milliseconds. */
 function expiresAtMs(pod: SandboxPod): number {
   const raw = pod.annotations['sim.ai/expires-at'] ?? ''
-  const numeric = /^\d+$/.test(raw) ? Number(raw) : Number.NaN
-  const value = Number.isNaN(numeric) ? Date.parse(raw) : numeric < 1e12 ? numeric * 1000 : numeric
-  if (!Number.isFinite(value)) {
-    throw new Error(`Pod ${pod.name} has no readable sim.ai/expires-at annotation: "${raw}"`)
+  const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN
+  if (!Number.isSafeInteger(value) || value < 1e12) {
+    throw new Error(`Pod ${pod.name} has no epoch-millisecond sim.ai/expires-at: "${raw}"`)
   }
   return value
 }
@@ -381,7 +388,7 @@ for path in glob.glob('/proc/[0-9]*/environ'):
     if is_root_agent:
         readable_root_agent_environ.append(pid)
     readable_environ.append(pid)
-    if b'SIM_SANDBOX_AGENT' in data:
+    if b'SIM_SANDBOX_' in data:
         leaked_environ.append(pid)
 
 facts = {
@@ -389,7 +396,8 @@ facts = {
     'euid': os.geteuid(),
     'gid': os.getgid(),
     'home': os.path.expanduser('~'),
-    'ownEnvAgentKeys': sorted(k for k in os.environ if k.startswith('SIM_SANDBOX_AGENT')),
+    'homeOwner': os.stat(os.path.expanduser('~')).st_uid,
+    'ownEnvAgentKeys': sorted(k for k in os.environ if k.startswith('SIM_SANDBOX_')),
     'ownEnvKubernetesKeys': sorted(k for k in os.environ if k.startswith('KUBERNETES_')),
     'serviceAccountMounted': os.path.exists('/var/run/secrets/kubernetes.io/serviceaccount'),
     'rootAgentPids': root_agent_pids,
@@ -413,6 +421,7 @@ interface SecurityFacts {
   euid: number
   gid: number
   home: string
+  homeOwner: number
   ownEnvAgentKeys: string[]
   ownEnvKubernetesKeys: string[]
   serviceAccountMounted: boolean
@@ -959,6 +968,11 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
             )
             expect(response.status).toBe(200)
             const body: unknown = await response.json()
+            // The provider's reaper reports through the route's `expired` summary.
+            expect(body).toMatchObject({
+              success: true,
+              expired: { deleted: expect.any(Number), failed: 0 },
+            })
             await waitFor('the expired pods to be deleted', 90_000, async () => {
               const remaining = await listSandboxPods()
               return !remaining.some(
@@ -966,6 +980,8 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
                   (pod.name === oneShot.pod.name || pod.name === idle.pod.name) && !pod.deleting
               )
             })
+            const survivor = await findPod(extended.pod.name)
+            expect(survivor?.deleting).toBe(false)
             return { phaseBeforeSweep: before?.phase, response: body }
           } finally {
             vi.unstubAllEnvs()
@@ -1093,6 +1109,10 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
           const securityContexts = containers.map((container: unknown) =>
             isRecordLike(container) ? container.securityContext : undefined
           )
+          const sandboxMounts = toArray(
+            toRecord(containers.find((container) => toRecord(container).name === 'sandbox'))
+              .volumeMounts
+          ).map((mount) => toRecord(mount).mountPath)
           return {
             podIP: pod.podIP,
             runtimeClassName: spec.runtimeClassName,
@@ -1104,6 +1124,7 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
             projectedVolumes: volumes.filter(
               (volume: unknown) => isRecordLike(volume) && 'projected' in volume
             ).length,
+            sandboxMounts,
             securityContexts,
           }
         })
@@ -1112,6 +1133,12 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
         expect(podSpec.enableServiceLinks).toBe(false)
         expect(podSpec.restartPolicy).toBe('Never')
         expect(podSpec.projectedVolumes).toBe(0)
+        expect(podSpec.shareProcessNamespace).toBe(true)
+        expect([...podSpec.sandboxMounts].sort()).toEqual([
+          '/opt/sim-agent',
+          '/opt/sim-deps',
+          '/tmp',
+        ])
         expect(Number(podSpec.activeDeadlineSeconds)).toBeLessThanOrEqual(24 * 60 * 60)
         for (const context of podSpec.securityContexts) {
           expect(context).toMatchObject({ allowPrivilegeEscalation: false })
@@ -1183,6 +1210,8 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
         expect(facts.euid).toBe(1000)
         expect(facts.gid).toBe(1000)
         expect(facts.home).toBe('/home/user')
+        // The image's own home, not a root-owned emptyDir over it.
+        expect(facts.homeOwner).toBe(1000)
         expect(facts.ownEnvAgentKeys).toEqual([])
         expect(facts.ownEnvKubernetesKeys).toEqual([])
         expect(facts.serviceAccountMounted).toBe(false)
@@ -1257,11 +1286,41 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
           freshProviderCreate({
             SANDBOX_K8S_RUNTIME_CLASS: RUNC_RUNTIME_CLASS,
             SANDBOX_K8S_ALLOW_UNISOLATED: undefined,
+            SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: undefined,
           })
         )
         expect(outcome.created).toBe(false)
-        expect(outcome.message).toMatch(/runc|SANDBOX_K8S_ALLOW_UNISOLATED/)
+        expect(outcome.message).toMatch(/uses the "runc" handler/)
+        expect(outcome.message).toMatch(/SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS/)
         expect(outcome.podsCreated).toEqual([])
+      },
+      CASE_TIMEOUT_MS
+    )
+
+    it(
+      'runs on a handler the operator vouches for in SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS',
+      async (context) => {
+        const exists = await kubectl(['get', 'runtimeclass', RUNC_RUNTIME_CLASS]).then(
+          () => true,
+          () => false
+        )
+        if (!exists) {
+          skipped(
+            'guard honours trusted handlers',
+            `RuntimeClass ${RUNC_RUNTIME_CLASS} does not exist`
+          )
+          context.skip()
+        }
+        const outcome = await check('guard honours trusted handlers', () =>
+          freshProviderCreate({
+            SANDBOX_K8S_RUNTIME_CLASS: RUNC_RUNTIME_CLASS,
+            SANDBOX_K8S_ALLOW_UNISOLATED: undefined,
+            SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: 'runc',
+          })
+        )
+        expect(outcome.message).toBe('')
+        expect(outcome.created).toBe(true)
+        expect(outcome.podsCreated).toHaveLength(1)
       },
       CASE_TIMEOUT_MS
     )
@@ -1277,8 +1336,25 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
           })
         )
         expect(outcome.created).toBe(false)
-        expect(outcome.message).toMatch(new RegExp(`${missing}|SANDBOX_K8S_RUNTIME_CLASS`))
+        expect(outcome.message).toContain(`RuntimeClass "${missing}"`)
+        expect(outcome.message).toMatch(/does not exist/)
         expect(outcome.podsCreated).toEqual([])
+      },
+      CASE_TIMEOUT_MS
+    )
+
+    it(
+      'refuses to run inside a Trigger.dev worker, which cannot reach sandbox pods',
+      async () => {
+        markInsideTriggerRun()
+        try {
+          const outcome = await check('refuses inside Trigger.dev', () => freshProviderCreate({}))
+          expect(outcome.created).toBe(false)
+          expect(outcome.message).toMatch(/not from Trigger\.dev workers/)
+          expect(outcome.podsCreated).toEqual([])
+        } finally {
+          resetInsideTriggerRunForTests()
+        }
       },
       CASE_TIMEOUT_MS
     )
