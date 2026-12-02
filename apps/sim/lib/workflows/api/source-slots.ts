@@ -1,8 +1,9 @@
+import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { WORKSPACE_SOURCE_REQUEST_MAX_BYTES } from '@sim/workspace-code/limits'
 import type { NextRequest, NextResponse } from 'next/server'
 import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
 import { internalErrorResponse } from '@/lib/api/server/routes'
-import type { JsonErrorResponseDescriptor } from '@/lib/api/server/routes/types'
+import type { BodyReservation, JsonErrorResponseDescriptor } from '@/lib/api/server/routes/types'
 import type { ApplicationOperation, AuthorizingUseCase } from '@/lib/core/application'
 import { v2Error } from '@/app/api/v2/lib/response'
 
@@ -39,18 +40,51 @@ class SourceSlotBusyError extends Error {
 const heldSourceBodyBytes: Record<SourceLane, number> = { read: 0, editor: 0, plan: 0, apply: 0 }
 
 /**
+ * Bytes of a lane's bodies each caller holds, by {@link bodyHolderOf}. A caller may hold one body
+ * at the cap's worth in a lane (or several smaller ones), so no one caller, however many requests
+ * it sends, holds room another needs.
+ */
+const heldSourceBodyBytesByHolder: Record<SourceLane, Map<string, number>> = {
+  read: new Map(),
+  editor: new Map(),
+  plan: new Map(),
+  apply: new Map(),
+}
+
+/**
+ * The slowest a source body is read at before its reservation lapses, past a grace for the first
+ * bytes: a cap-sized body has about four minutes, under the server's request timeout, and a body
+ * that stalls releases its room instead of holding it until the socket times out.
+ */
+const SOURCE_BODY_MIN_BYTES_PER_SECOND = 256 * 1024
+const SOURCE_BODY_READ_GRACE_MS = 30_000
+
+/**
+ * Who a body is held for: the workspace a key belongs to, or the person behind any other
+ * credential. Throws for a principal with no person behind it, so no such caller shares one
+ * holder with every other.
+ */
+function bodyHolderOf(principal: Principal): string {
+  if (principal.kind === 'workspace_api_key') return `workspace:${principal.workspaceId}`
+  // actorless-unsupported: the source routes admit only session, personal key, OAuth token, and workspace key callers; an actorless caller has no holder to bound its bodies by.
+  return `user:${requirePrincipalSubjectUserId(principal)}`
+}
+
+/**
  * A route's `reserveBody` for a workspace source apply or plan, whose body is read outside the
  * proxy's 10 MiB buffer and before the use case takes a slot: room for the body in its lane
  * (`laneOf`, or the lane it picks for the request), as many bytes as the lane's slots hold bodies
  * at the cap, reserved before the body is read. A body reserves its declared length (Node never
  * delivers more than one declares), or the cap when it declares none. Refused with a `429` (see
- * {@link renderSourceSlotBusy}) when the lane's bodies already leave too little room, so a burst
- * cannot hold more bodies in memory than the lane would ever run.
+ * {@link renderSourceSlotBusy}) when the lane's bodies already leave too little room, or the
+ * caller already holds a cap's worth in the lane, so a burst cannot hold more bodies in memory
+ * than the lane would ever run and one caller cannot hold every other caller's room. The body
+ * must arrive by its deadline, which grows with its size, or it is refused and its room freed.
  */
 export function reserveWorkspaceSourceBody(
   laneOf: SourceLane | ((request: NextRequest) => SourceLane)
-): (request: NextRequest) => () => void {
-  return (request) => {
+): (args: { request: NextRequest; principal: Principal }) => BodyReservation {
+  return ({ request, principal }) => {
     const lane = typeof laneOf === 'function' ? laneOf(request) : laneOf
     const declared = Number(request.headers.get('content-length') ?? Number.NaN)
     const bytes =
@@ -58,17 +92,33 @@ export function reserveWorkspaceSourceBody(
         ? Math.min(declared, WORKSPACE_SOURCE_REQUEST_MAX_BYTES)
         : WORKSPACE_SOURCE_REQUEST_MAX_BYTES
     const budget = SOURCE_LANES[lane].max * WORKSPACE_SOURCE_REQUEST_MAX_BYTES
+    const holders = heldSourceBodyBytesByHolder[lane]
+    const holder = bodyHolderOf(principal)
+    const heldByHolder = holders.get(holder) ?? 0
+    if (heldByHolder + bytes > WORKSPACE_SOURCE_REQUEST_MAX_BYTES) {
+      throw new SourceSlotBusyError(
+        `You are already sending as many source ${SOURCE_LANES[lane].noun} as this server holds for one caller; retry once one finishes.`
+      )
+    }
     if (heldSourceBodyBytes[lane] + bytes > budget) {
       throw new SourceSlotBusyError(
         `This server is already reading as many source ${SOURCE_LANES[lane].noun} as it holds at once; retry shortly.`
       )
     }
     heldSourceBodyBytes[lane] += bytes
+    holders.set(holder, heldByHolder + bytes)
     let released = false
-    return () => {
-      if (released) return
-      released = true
-      heldSourceBodyBytes[lane] -= bytes
+    return {
+      readDeadlineMs:
+        SOURCE_BODY_READ_GRACE_MS + Math.ceil((bytes / SOURCE_BODY_MIN_BYTES_PER_SECOND) * 1000),
+      release: () => {
+        if (released) return
+        released = true
+        heldSourceBodyBytes[lane] -= bytes
+        const remaining = (holders.get(holder) ?? 0) - bytes
+        if (remaining > 0) holders.set(holder, remaining)
+        else holders.delete(holder)
+      },
     }
   }
 }

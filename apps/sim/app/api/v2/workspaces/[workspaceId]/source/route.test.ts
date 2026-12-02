@@ -5,8 +5,9 @@ import {
   v2RateLimiterModuleMock,
   v2RouteMocks,
 } from '@sim/testing'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ apply: vi.fn(), read: vi.fn(), authorizeRead: vi.fn() }))
 
@@ -55,6 +56,16 @@ function apply(
     }),
     { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) }
   )
+}
+
+/** The next request is sent with a personal key of its own user, a caller apart from `auth`'s. */
+function asCaller(userId: string) {
+  v2RouteMocks.authenticate.mockResolvedValueOnce({
+    principal: { kind: 'personal_api_key', userId, keyId: `key-${userId}`, access: 'write' },
+    rateLimitSubjectIds: [`api-key:key-${userId}`, `user:${userId}`],
+    rateLimitSubscription: null,
+    keyType: 'personal',
+  })
 }
 
 /** `count` errors of one workflow folder, as a plan refusal pins them to it. */
@@ -146,9 +157,14 @@ describe('POST /api/v2/workspaces/{workspaceId}/source', () => {
         ? new Promise((resolve) => finish.push(() => resolve(result)))
         : Promise.resolve({ ...result, dryRun: false })
     )
-    const running = Array.from({ length: 4 }, () => apply('?dry=true'))
+    // Four callers, as one caller holds no more than one body at the cap in a lane.
+    const running = Array.from({ length: 4 }, (_, caller) => {
+      asCaller(`planner-${caller}`)
+      return apply('?dry=true')
+    })
     await vi.waitFor(() => expect(finish).toHaveLength(4))
 
+    asCaller('one-more')
     expect((await apply('?dry=true')).status).toBe(429)
     expect((await apply('')).status).toBe(200)
 
@@ -260,5 +276,40 @@ describe('GET /api/v2/workspaces/{workspaceId}/source', () => {
     expect(response.status).toBe(200)
     expect(data.diagnostics).toHaveLength(1_001)
     expect(data.diagnostics.at(-1)).toMatchObject({ code: 'I_FINDINGS_TRUNCATED' })
+  })
+})
+
+describe('the workspace source routes on the dedicated MCP host', () => {
+  const MCP_HOST = 'mcp.sim.test'
+
+  beforeEach(() => {
+    setEnv({ SIM_MCP_URL: `https://${MCP_HOST}/mcp` })
+    v2RouteMocks.authenticate.mockResolvedValue(auth)
+    v2RouteMocks.preauthRate.mockResolvedValue(V2_PREAUTH_RATE_LIMIT_ALLOWED)
+    v2RouteMocks.operationRate.mockResolvedValue(V2_OPERATION_RATE_LIMIT_ALLOWED)
+  })
+
+  afterEach(() => {
+    resetEnvMock()
+  })
+
+  it('answers a get and an apply 404 before admitting the caller or reading the body', async () => {
+    const url = `http://${MCP_HOST}/api/v2/workspaces/${WORKSPACE_ID}/source`
+    const params = { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) }
+    const write = new NextRequest(url, {
+      method: 'POST',
+      headers: { 'x-api-key': 'key', 'content-type': 'application/json', host: MCP_HOST },
+      body: JSON.stringify({ files: {}, kinds: ['workflow'] }),
+    })
+
+    expect(
+      (await GET(new NextRequest(url, { headers: { 'x-api-key': 'key', host: MCP_HOST } }), params))
+        .status
+    ).toBe(404)
+    expect((await POST(write, params)).status).toBe(404)
+    expect(write.bodyUsed).toBe(false)
+    expect(v2RouteMocks.authenticate).not.toHaveBeenCalled()
+    expect(mocks.read).not.toHaveBeenCalled()
+    expect(mocks.apply).not.toHaveBeenCalled()
   })
 })

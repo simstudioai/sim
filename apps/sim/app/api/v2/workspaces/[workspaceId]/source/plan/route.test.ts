@@ -4,8 +4,9 @@ import {
   v2RateLimiterModuleMock,
   v2RouteMocks,
 } from '@sim/testing'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ plan: vi.fn() }))
 
@@ -31,6 +32,37 @@ const auth = {
   keyType: 'workspace' as const,
 }
 
+/** The next request is sent with a personal key of its own user, a caller apart from `auth`'s. */
+function asCaller(userId: string) {
+  v2RouteMocks.authenticate.mockResolvedValueOnce({
+    principal: { kind: 'personal_api_key', userId, keyId: `key-${userId}`, access: 'read' },
+    rateLimitSubjectIds: [`api-key:key-${userId}`, `user:${userId}`],
+    rateLimitSubscription: null,
+    keyType: 'personal',
+  })
+}
+
+/** A plan whose body declares no length, so it reserves a body at the cap, and never arrives. */
+function stalledPlan(onRead: () => void) {
+  return POST(
+    new NextRequest(`http://localhost:3000/api/v2/workspaces/${WORKSPACE_ID}/source/plan`, {
+      method: 'POST',
+      headers: { 'x-api-key': 'key', 'content-type': 'application/json' },
+      body: new ReadableStream(
+        {
+          pull() {
+            onRead()
+            return new Promise<void>(() => {})
+          },
+        },
+        { highWaterMark: 0 }
+      ),
+      duplex: 'half',
+    }),
+    { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) }
+  )
+}
+
 const WORKFLOW = "// @sim-sdk 1\nexport default workflow('W', () => {})\n"
 
 /** Units each limiter key was charged. */
@@ -48,6 +80,11 @@ function plan(files: Record<string, string>) {
 }
 
 describe('POST /api/v2/workspaces/{workspaceId}/source/plan', () => {
+  afterEach(() => {
+    resetEnvMock()
+    vi.useRealTimers()
+  })
+
   beforeEach(() => {
     charged.clear()
     v2RouteMocks.authenticate.mockResolvedValue(auth)
@@ -125,8 +162,11 @@ describe('POST /api/v2/workspaces/{workspaceId}/source/plan', () => {
     mocks.plan.mockImplementation(
       () => new Promise((resolve) => finish.push(() => resolve(result)))
     )
-    // No declared length, so each reserves a body at the cap.
-    const running = Array.from({ length: 4 }, () => plan({ 'workflows/a/workflow.ts': WORKFLOW }))
+    // No declared length, so each reserves a body at the cap: four callers fill the lane.
+    const running = Array.from({ length: 4 }, (_, caller) => {
+      asCaller(`filler-${caller}`)
+      return plan({ 'workflows/a/workflow.ts': WORKFLOW })
+    })
     await vi.waitFor(() => expect(finish).toHaveLength(4))
 
     let read = false
@@ -166,6 +206,64 @@ describe('POST /api/v2/workspaces/{workspaceId}/source/plan', () => {
       )
       expect(malformed.status).toBe(400)
     }
+    expect((await plan({ 'workflows/a/workflow.ts': WORKFLOW })).status).toBe(200)
+  })
+
+  it('answers 404 on the dedicated MCP host before admitting the caller or reading the body', async () => {
+    const MCP_HOST = 'mcp.sim.test'
+    setEnv({ SIM_MCP_URL: `https://${MCP_HOST}/mcp` })
+    const request = new NextRequest(
+      `http://${MCP_HOST}/api/v2/workspaces/${WORKSPACE_ID}/source/plan`,
+      {
+        method: 'POST',
+        headers: { 'x-api-key': 'key', 'content-type': 'application/json', host: MCP_HOST },
+        body: JSON.stringify({ files: {}, kinds: ['workflow'] }),
+      }
+    )
+
+    const response = await POST(request, { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) })
+
+    expect(response.status).toBe(404)
+    expect(request.bodyUsed).toBe(false)
+    expect(v2RouteMocks.authenticate).not.toHaveBeenCalled()
+    expect(mocks.plan).not.toHaveBeenCalled()
+  })
+
+  it('holds one caller to a cap’s worth of bodies, so its burst leaves room for another caller', async () => {
+    const result = await mocks.plan()
+    const finish: Array<() => void> = []
+    mocks.plan.mockImplementation(
+      () => new Promise((resolve) => finish.push(() => resolve(result)))
+    )
+    // Each declares no length, so each would reserve a body at the cap.
+    const burst = Array.from({ length: 4 }, () => plan({ 'workflows/a/workflow.ts': WORKFLOW }))
+    await vi.waitFor(() => expect(finish).toHaveLength(1))
+
+    asCaller('other')
+    const other = plan({ 'workflows/a/workflow.ts': WORKFLOW })
+    await vi.waitFor(() => expect(finish).toHaveLength(2))
+    for (const done of finish) done()
+
+    expect((await other).status).toBe(200)
+    expect((await Promise.all(burst)).map((response) => response.status).sort()).toEqual([
+      200, 429, 429, 429,
+    ])
+  })
+
+  it('refuses a body that stalls past its read deadline with 408 and frees its room', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let reading: () => void = () => {}
+    const started = new Promise<void>((resolve) => {
+      reading = resolve
+    })
+    const stalled = stalledPlan(reading)
+    await started
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+
+    expect((await stalled).status).toBe(408)
+    expect(mocks.plan).not.toHaveBeenCalled()
+    // The same caller's next body at the cap is admitted: the stalled one no longer holds its room.
     expect((await plan({ 'workflows/a/workflow.ts': WORKFLOW })).status).toBe(200)
   })
 })
