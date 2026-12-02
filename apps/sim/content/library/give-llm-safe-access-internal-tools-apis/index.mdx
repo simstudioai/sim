@@ -180,7 +180,7 @@ MCP, the Model Context Protocol, is an open standard that lets AI apps discover 
 
 Network rules stop data from leaving even when every other control fails.
 
-- Run tool code where outbound traffic is restricted to an allowlist of approved hosts: your internal APIs, your model provider, and the specific vendors each tool needs.
+- Run tool code where outbound traffic is restricted to an allowlist of approved hosts: your internal APIs, your model provider, and the specific vendors each tool needs. Enforce it in the network, with an egress proxy or firewall that denies everything else. Blocking private addresses alone still leaves every public host open.
 - Block cloud metadata addresses and internal admin networks from the agent runtime.
 - Do not follow redirects to new hosts with credentials attached.
 - Give internal APIs that agents use their own gateway, so you can rate-limit, log, and cut off agent traffic separately from human traffic.
@@ -231,15 +231,15 @@ Sim builds these controls into the workflow and workspace. The table names the f
 | 5. Argument validation | MCP arguments are validated against the discovered schema before execution; a Function block or your own API can apply business rules |
 | 6. Output validation | Agent **Response Format** takes a JSON Schema; the [Guardrails block](https://docs.sim.ai/workflows/blocks/guardrails) checks JSON validity, regex matches, grounding, and PII |
 | 7. MCP with OAuth | [MCP server registrations](https://docs.sim.ai/agents/mcp) support OAuth authorization and secret references in headers |
-| 8. Egress limits | Sim's outbound guard blocks private, loopback, and metadata addresses; self-hosted operators name allowed private hosts and approved MCP domains |
+| 8. Egress limits | Sim's outbound guard blocks private, loopback, and metadata addresses; self-hosted operators can add specific private hosts, limit MCP server domains, and route outbound traffic through an egress proxy that allowlists public hosts |
 | 9. Human approval | The [Human block](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses a run, notifies approvers, and resumes with a submitted form; a Condition enforces the decision |
-| 10. Injection containment | Separate workflows or Agent blocks for reading and acting; secret values are masked before model requests leave Sim |
+| 10. Injection containment | Separate workflows or Agent blocks for reading and acting; secret values of 8 or more characters are masked before model requests leave Sim |
 | 11. Logs and audit | [Run logs](https://docs.sim.ai/logs-debugging/logging) trace every block and tool call; [audit logs](https://docs.sim.ai/platform/enterprise/audit-logs) record configuration and security events |
 | 12. Limits | Cloud plans enforce rate, concurrency, run-time, and usage limits; a **Usage limit** under **Settings → Subscription** caps overage spend |
 
 ### Tools and credentials
 
-Custom tools run in an isolated JavaScript VM, and their `fetch` calls must satisfy the deployment's network policy. Reference a secret with `{{KEY}}` instead of pasting a key into code. Sim masks exact secret values in stored traces and replaces them before model-visible messages and tool results leave Sim, unless a secret is explicitly marked as safe to show. The Sim docs call this masking a safety net, not a boundary for arbitrary code: an encoded or transformed value can escape it, so tool code should never return or print a secret.
+Custom tools run in an isolated JavaScript VM, and their `fetch` calls must satisfy the deployment's network policy. Reference a secret with `{{KEY}}` instead of pasting a key into code. Sim masks exact secret values in stored traces and replaces them before model-visible messages and tool results leave Sim, unless a secret is explicitly marked as safe to show. Values shorter than 8 characters are not masked, so do not rely on masking for short passwords or PINs. The Sim docs call this masking a safety net, not a boundary for arbitrary code: an encoded or transformed value can escape it, so tool code should never return or print a secret.
 
 A workspace secret can be used only by workspace Admins and members with an active credential grant, and **See usage** shows Admins which runs and workflows referenced it. Use workspace secrets for production and public deployments. Personal secrets resolve against the person running the workflow or its owner, and blocks that need them can fail when that owner leaves the workspace.
 
@@ -267,11 +267,13 @@ A strong pattern for writes in Sim: the Agent returns a proposed change through 
 
 On Sim Cloud, the outbound guard blocks private, reserved, loopback, and cloud metadata addresses, and plain HTTP is refused. An internal API must therefore be reachable through a publicly routable, authenticated endpoint, such as an API gateway that accepts only the agent's credential.
 
-On a [self-hosted deployment](https://docs.sim.ai/platform/self-hosting/security), operators name the private hosts and ranges Sim may reach with `EGRESS_ALLOWED_HOSTS` and `EGRESS_ALLOWED_IP_RANGES`, and can limit MCP servers to approved hostnames with `ALLOWED_MCP_DOMAINS`. Cloud metadata endpoints stay blocked however broad the allowlist is. The Sim docs recommend naming specific hosts rather than whole private networks, because the allowlist applies to every workflow author on the instance.
+On a [self-hosted deployment](https://docs.sim.ai/platform/self-hosting/security), `EGRESS_ALLOWED_HOSTS` and `EGRESS_ALLOWED_IP_RANGES` are exceptions to that private-address block: they name the extra private hosts and ranges Sim may reach. They do not restrict public destinations, so any public HTTPS host stays reachable. Cloud metadata endpoints stay blocked however broad these settings are, and the Sim docs recommend naming specific hosts rather than whole private networks, because the exceptions apply to every workflow author on the instance. `ALLOWED_MCP_DOMAINS` limits which hostnames MCP servers can be registered on.
+
+To limit public destinations as well, route outbound traffic through an [egress proxy](https://docs.sim.ai/platform/self-hosting/networking) or firewall that allows only approved hosts. Self-hosted Sim honors `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`, and guarded requests such as the HTTP block, tools, and MCP servers pass the destination hostname to the proxy, so a proxy that allowlists by domain can enforce the list. Some traffic, such as SMTP and database connections, does not use the proxy and needs firewall or NAT rules.
 
 ### Logs and audit trails
 
-Run logs record each run's trigger, timing, cost, output, and trace spans, including Agent tool-call arguments, results, and errors, with saved secret values masked. Audit logs record the actor, time, and resource for configuration and security events, such as credential creation, permission-group changes, API key creation, and deployments, and can be exported as CSV or streamed to a data drain. Audit logs require Enterprise on Sim Cloud. Sim's docs note that the audit feed is not a complete tool-call stream, so use run logs for tool calls and audit logs for configuration changes.
+Run logs record each run's trigger, timing, cost, output, and trace spans, including Agent tool-call arguments, results, and errors, with saved secret values of 8 or more characters masked. Audit logs record the actor, time, and resource for configuration and security events, such as credential creation, permission-group changes, API key creation, and deployments, and can be exported as CSV or streamed to a data drain. Audit logs require Enterprise on Sim Cloud. Sim's docs note that the audit feed is not a complete tool-call stream, so use run logs for tool calls and audit logs for configuration changes.
 
 ## What does a safe first build look like in Sim?
 
