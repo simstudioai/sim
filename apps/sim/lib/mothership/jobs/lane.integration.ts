@@ -242,6 +242,7 @@ async function schedule(scheduleId: string) {
       nextRunAt: workflowSchedule.nextRunAt,
       runCount: workflowSchedule.runCount,
       failedCount: workflowSchedule.failedCount,
+      disabledReason: workflowSchedule.disabledReason,
     })
     .from(workflowSchedule)
     .where(eq(workflowSchedule.id, scheduleId))
@@ -755,7 +756,10 @@ describe('the scheduled job lane', () => {
     expect(await runsOf(scheduleId)).toEqual([
       expect.objectContaining({ status: 'complete', outcome: 'blocked' }),
     ])
-    expect(await schedule(scheduleId)).toMatchObject({ status: 'disabled' })
+    expect(await schedule(scheduleId)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'authorization_error',
+    })
     expect(legsFor(occurrenceId)).toHaveLength(0)
   })
 
@@ -878,6 +882,7 @@ describe('the scheduled job lane', () => {
       expect(await schedule(scheduleId)).toMatchObject({
         failedCount: failure,
         status: failure < 3 ? 'active' : 'disabled',
+        disabledReason: failure < 3 ? null : 'consecutive_failures',
       })
     }
     const outcomes = (await runsOf(scheduleId)).map((run) => run.outcome).sort()

@@ -7,6 +7,7 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { resolveOwnerAndAdminRecipients } from '@/lib/workflows/notifications/recipients'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
+import { emitScheduleDisabledEvent } from '@/lib/workspace-events/emitter'
 
 const logger = createLogger('ScheduleDisableNotifications')
 
@@ -17,8 +18,10 @@ const logger = createLogger('ScheduleDisableNotifications')
 const MAX_SCHEDULE_DISABLE_RECIPIENTS = 20
 
 /**
- * Emails the schedule's creator and the workspace admins after Sim turns a
- * schedule off on its own.
+ * Tells people after Sim turns a schedule off on its own: raises the
+ * `schedule_disabled` workspace event for a workflow schedule (a scheduled job
+ * has no workflow to watch), then emails the schedule's creator and the
+ * workspace admins. Callers invoke it once per `active -> disabled` transition.
  *
  * Best-effort by contract: this never throws, because a mail failure must not
  * fault the schedule tick that called it.
@@ -34,6 +37,7 @@ export async function notifyScheduleAutoDisabled(params: {
     const rows = await db
       .select({
         failedCount: workflowSchedule.failedCount,
+        disabledAt: workflowSchedule.updatedAt,
         workflowId: workflowSchedule.workflowId,
         workflowName: workflow.name,
         workflowUserId: workflow.userId,
@@ -58,11 +62,20 @@ export async function notifyScheduleAutoDisabled(params: {
     const workspaceId = row.workflowWorkspaceId ?? row.jobWorkspaceId
     const resourceName = row.workflowName ?? row.jobTitle ?? undefined
 
-    const recipients = await resolveOwnerAndAdminRecipients(
-      ownerUserId,
-      workspaceId,
-      MAX_SCHEDULE_DISABLE_RECIPIENTS
-    )
+    const [, recipients] = await Promise.all([
+      row.workflowId && row.workflowName && row.workflowWorkspaceId
+        ? emitScheduleDisabledEvent({
+            workflowId: row.workflowId,
+            workflowName: row.workflowName,
+            workspaceId: row.workflowWorkspaceId,
+            scheduleId,
+            disabledReason: reason,
+            failedCount: row.failedCount,
+            disabledAt: row.disabledAt,
+          })
+        : undefined,
+      resolveOwnerAndAdminRecipients(ownerUserId, workspaceId, MAX_SCHEDULE_DISABLE_RECIPIENTS),
+    ])
     if (recipients.length === 0) {
       logger.warn('Schedule auto-disabled but no recipients could be resolved', {
         scheduleId,

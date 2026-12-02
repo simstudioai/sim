@@ -14,6 +14,13 @@ vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 vi.mock('@/components/emails', () => emailTemplatesMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
+const { mockEmitScheduleDisabledEvent } = vi.hoisted(() => ({
+  mockEmitScheduleDisabledEvent: vi.fn(() => Promise.resolve()),
+}))
+vi.mock('@/lib/workspace-events/emitter', () => ({
+  emitScheduleDisabledEvent: mockEmitScheduleDisabledEvent,
+}))
+
 import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
 
 const sendEmailSpy = emailMailerMockFns.mockSendEmail
@@ -56,6 +63,42 @@ describe('notifyScheduleAutoDisabled', () => {
   beforeEach(() => {
     resetDbChainMock()
     getUsersWithPermissionsMock.mockResolvedValue([])
+  })
+
+  it('raises the schedule_disabled workspace event for a workflow schedule', async () => {
+    queueTableRows(schemaMock.workflowSchedule, [WORKFLOW_SCHEDULE_ROW])
+    queueTableRows(schemaMock.user, [CREATOR])
+
+    await notifyScheduleAutoDisabled({ scheduleId: 's-1', reason: 'paid_plan_required' })
+
+    expect(mockEmitScheduleDisabledEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        workflowId: 'wf-1',
+        workspaceId: 'ws-1',
+        scheduleId: 's-1',
+        disabledReason: 'paid_plan_required',
+      })
+    )
+  })
+
+  it('raises no workspace event for a scheduled job, which has no workflow to watch', async () => {
+    queueTableRows(schemaMock.workflowSchedule, [
+      {
+        ...WORKFLOW_SCHEDULE_ROW,
+        sourceType: 'job',
+        jobTitle: 'Weekly report',
+        sourceUserId: 'creator-1',
+        sourceWorkspaceId: 'ws-1',
+        workflowId: null,
+        workflowName: null,
+        workflowUserId: null,
+        workflowWorkspaceId: null,
+      },
+    ])
+
+    await notifyScheduleAutoDisabled({ scheduleId: 's-1', reason: 'consecutive_failures' })
+
+    expect(mockEmitScheduleDisabledEvent).not.toHaveBeenCalled()
   })
 
   it('emails the creator and the workspace admins, one send per address', async () => {

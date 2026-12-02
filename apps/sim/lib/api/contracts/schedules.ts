@@ -4,9 +4,13 @@ import {
   secretMountScopeSchema,
 } from '@/lib/api/contracts/secret-mount-policy'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { SCHEDULE_DISABLE_REASONS } from '@/lib/workflows/schedules/disable-reasons'
 
 export const scheduleStatusSchema = z.enum(['active', 'disabled', 'completed'])
 export type ScheduleStatus = z.output<typeof scheduleStatusSchema>
+
+/** Why Sim turned a schedule off on its own. */
+export const scheduleDisableReasonSchema = z.enum(SCHEDULE_DISABLE_REASONS)
 
 export const scheduleSourceTypeSchema = z.enum(['workflow', 'job'])
 export type ScheduleSourceType = z.output<typeof scheduleSourceTypeSchema>
@@ -61,6 +65,11 @@ export const workflowScheduleRowSchema = z.object({
   failedCount: z.number(),
   infraRetryCount: z.number(),
   status: scheduleStatusSchema,
+  /**
+   * Why Sim turned the schedule off. Null while it is active or completed, and
+   * when a person disabled it.
+   */
+  disabledReason: scheduleDisableReasonSchema.nullable(),
   lastFailedAt: z.string().nullable(),
   /**
    * Legacy rows pre-dating the `sourceType` column can still surface in

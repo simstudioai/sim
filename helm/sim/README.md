@@ -21,9 +21,12 @@ export INTERNAL_API_SECRET=$(openssl rand -hex 32)
 export CRON_SECRET=$(openssl rand -hex 32)
 export POSTGRES_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
 
+# Pin the newest published chart version; record it for upgrades
+export CHART_VERSION=$(helm show chart oci://ghcr.io/simstudioai/charts/sim | awk '/^version:/ {print $2}')
+
 # Install from the registry
 helm install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.9.5 \
+  --version "$CHART_VERSION" \
   --namespace sim --create-namespace \
   --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
   --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
@@ -104,11 +107,15 @@ the supported install path — no clone, no `helm repo add`, and every version i
 immutable once published.
 
 ```bash
-# List the published versions
-helm show chart oci://ghcr.io/simstudioai/charts/sim --version 1.9.5
+# The newest published version, and the Sim release (appVersion) it installs
+helm show chart oci://ghcr.io/simstudioai/charts/sim | grep -E '^(version|appVersion):'
 
+# Every published version (or `helm search repo sim/sim --versions` after adding the Helm repository below)
+crane ls ghcr.io/simstudioai/charts/sim
+
+# $CHART_VERSION is set in the TL;DR; to pin another version, export it as one listed above
 helm install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.9.5 \
+  --version "$CHART_VERSION" \
   --namespace sim --create-namespace \
   --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
   --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
@@ -119,18 +126,47 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim \
 
 Always pass `--version`. Without it Helm resolves to the newest published
 version at install time, which makes the same command produce different
-deployments on different days.
+deployments on different days. Every example in this README uses the
+`$CHART_VERSION` set in the [TL;DR](#tldr).
+
+### Air-gapped installs
 
 To mirror the chart into an internal registry — the usual requirement for an
 air-gapped or internal-only cluster:
 
 ```bash
-helm pull oci://ghcr.io/simstudioai/charts/sim --version 1.9.5
-helm push sim-1.9.5.tgz oci://registry.internal.example.com/charts
+helm pull oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
+helm push "sim-${CHART_VERSION}.tgz" oci://registry.internal.example.com/charts
 ```
 
-The container images the chart references are listed in
-[`images.yaml`](./images.yaml); mirror those alongside it.
+Every container image that version can render is listed in its `images.yaml`,
+packaged inside the chart. It is also attached to the chart's GitHub release
+([`helm-chart-<version>`](https://github.com/simstudioai/sim/releases?q=helm-chart&expanded=true))
+for review without Helm; charts published before that asset existed carry it
+only in the package. Use the copy from the version you install: the publish job
+regenerates it with that chart's `appVersion`, so the first-party tags in the
+checked-in [`images.yaml`](./images.yaml) may name an older release than any
+published chart.
+
+Each entry pairs the reference to pull from (`source`) with the path the chart
+pulls once redirected (`mirror`). With [crane](https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md)
+and [yq](https://github.com/mikefarah/yq):
+
+```bash
+REGISTRY=registry.internal.example.com
+tar -xzOf "sim-${CHART_VERSION}.tgz" sim/images.yaml > images.yaml
+yq -r '.images[] | .source + " " + .mirror' images.yaml |
+  while read -r source mirror; do
+    crane copy "$source" "${REGISTRY}/${mirror}"
+  done
+```
+
+`crane copy` keeps every architecture and the original digests. Then install
+with `global.imageRegistry=$REGISTRY` and `global.useRegistryForAllImages=true`,
+and pin each image's `digest` to what your mirror resolved. Skip `busybox`
+(used only by `helm test`) and `simstudioai/copilot` (enterprise) if you do not
+use them; the header of `images.yaml` explains both, and the one image whose
+mirror path differs.
 
 ### From the Helm repository
 
@@ -142,7 +178,7 @@ helm repo add sim https://charts.sim.ai
 helm repo update
 
 helm install sim sim/sim \
-  --version 1.9.5 \
+  --version "$CHART_VERSION" \
   --namespace sim --create-namespace \
   --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
   --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
@@ -175,18 +211,18 @@ otherwise identical.
 
 ```bash
 helm install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.9.5 \
+  --version "$CHART_VERSION" \
   --namespace sim --create-namespace \
   --values my-values.yaml
 ```
 
-Run `helm template oci://ghcr.io/simstudioai/charts/sim --version 1.9.5 --values my-values.yaml | less` first to
+Run `helm template oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --values my-values.yaml | less` first to
 see what will be applied.
 
 ### Validate the install
 
 ```bash
-helm install sim oci://ghcr.io/simstudioai/charts/sim --version 1.9.5 --dry-run --debug \
+helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --dry-run --debug \
   --values my-values.yaml \
   --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 16) \
   --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 16) \
@@ -205,12 +241,12 @@ the registry next to the chart so they survive a mirror.
 
 ```bash
 # The signature: proves this chart was signed by a GitHub Actions run in this repo
-cosign verify oci://ghcr.io/simstudioai/charts/sim:1.9.5 \
+cosign verify "ghcr.io/simstudioai/charts/sim:$CHART_VERSION" \
   --certificate-identity-regexp '^https://github.com/simstudioai/sim/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # The provenance: proves which workflow, commit, and runner produced it
-gh attestation verify oci://ghcr.io/simstudioai/charts/sim:1.9.5 --repo simstudioai/sim
+gh attestation verify "oci://ghcr.io/simstudioai/charts/sim:$CHART_VERSION" --repo simstudioai/sim
 ```
 
 There is no GPG `.prov` file — signing is Sigstore-only, so there is no
@@ -272,11 +308,12 @@ Pre-built values files for common scenarios live in [`helm/sim/examples/`](https
 Use one with:
 
 ```bash
-SIM_RELEASE=v0.8.24
+# The Sim release your chart version installs, so the example matches it
+SIM_RELEASE=$(helm show chart oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" | awk '/^appVersion:/ {print $2}' | tr -d '"')
 curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/$SIM_RELEASE/helm/sim/examples/values-production.yaml"
 
 helm install sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.9.5 \
+  --version "$CHART_VERSION" \
   --namespace sim --create-namespace \
   --values values-production.yaml \
   --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
@@ -303,7 +340,7 @@ This chart is intentionally configurable. Rather than maintain a hand-curated pa
 
 ```bash
 # Print all values with comments and defaults
-helm show values oci://ghcr.io/simstudioai/charts/sim --version 1.9.5
+helm show values oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION"
 ```
 
 The JSON Schema that `helm install` validates your values against ships inside
@@ -363,7 +400,7 @@ The chart supports three ways to provide secrets, in increasing order of product
 ### 1. Inline `--set` (dev / dry-run only)
 
 ```bash
-helm install sim oci://ghcr.io/simstudioai/charts/sim --version 1.9.5 --set app.env.BETTER_AUTH_SECRET=...
+helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --set app.env.BETTER_AUTH_SECRET=...
 ```
 
 Discouraged for production — values land in `helm get values` output.
@@ -493,7 +530,7 @@ With the chart-managed Secret (the default), nulling a key the application canno
 The common case is a free-tier cap inherited from a chart release older than the one that stopped presetting them, which shipped `FREE_TABLES_LIMIT: "3"` and `FREE_TABLE_ROWS_LIMIT: "1000"` under `app.envDefaults`. With billing disabled, Sim reads an unset limit as unlimited, so nulling these lifts the cap. Verify before rolling out:
 
 ```bash
-helm template sim oci://ghcr.io/simstudioai/charts/sim --version 1.9.5 -f values.yaml | grep -A1 FREE_TABLE   # expect no output
+helm template sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" -f values.yaml | grep -A1 FREE_TABLE   # expect no output
 ```
 
 ---
@@ -548,7 +585,7 @@ Without a cluster-reachable `INTERNAL_API_BASE_URL` (it falls back to `NEXT_PUBL
 You ran `helm install` without setting required secrets. Generate them and pass with `--set`:
 
 ```bash
-helm install sim oci://ghcr.io/simstudioai/charts/sim --version 1.9.5 \
+helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
   --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 32) \
   --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 32) \

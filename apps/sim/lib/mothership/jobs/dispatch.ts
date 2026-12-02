@@ -59,7 +59,7 @@ function jobSecretAuthority(run: JobRun, userId: string): TurnSecretAuthority {
 
 async function block(run: JobRun, summary: string): Promise<JobDispatchOutcome> {
   await endUnstartedJobRun(run.executionId, 'blocked', summary)
-  if (await disableJob(run.scheduleId)) {
+  if (await disableJob(run.scheduleId, 'authorization_error')) {
     await notifyScheduleAutoDisabled({ scheduleId: run.scheduleId, reason: 'authorization_error' })
   }
   return 'blocked'

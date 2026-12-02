@@ -65,9 +65,12 @@ const logger = createLogger('ScheduleExecution')
 
 type WorkflowRecord = typeof workflow.$inferSelect
 type WorkflowScheduleInsert = typeof workflowSchedule.$inferInsert
-type WorkflowScheduleUpdate = Partial<Omit<WorkflowScheduleInsert, 'failedCount' | 'status'>> & {
+type WorkflowScheduleUpdate = Partial<
+  Omit<WorkflowScheduleInsert, 'failedCount' | 'status' | 'disabledReason'>
+> & {
   failedCount?: WorkflowScheduleInsert['failedCount'] | SQL
   status?: WorkflowScheduleInsert['status'] | SQL
+  disabledReason?: ScheduleDisableReason | null | SQL
 }
 type ExecutionCoreResult = Awaited<ReturnType<typeof executeWorkflowCore>>
 
@@ -83,6 +86,24 @@ function incrementScheduleFailedCount(): SQL {
 
 function scheduleStatusAfterFailedCountIncrement(): SQL {
   return sql`CASE WHEN COALESCE(${workflowSchedule.failedCount}, 0) + 1 >= ${MAX_CONSECUTIVE_FAILURES} THEN 'disabled' ELSE 'active' END`
+}
+
+/**
+ * The `disabledReason` write that goes with a disable-capable update: the reason
+ * when the update disables the row outright, a matching `CASE` when the status
+ * is itself computed (the failure threshold), and nothing when it never disables.
+ */
+function disabledReasonWrite(
+  status: WorkflowScheduleUpdate['status'],
+  reason: ScheduleDisableReason
+): Pick<WorkflowScheduleUpdate, 'disabledReason'> {
+  if (status === 'disabled') return { disabledReason: reason }
+  if (typeof status === 'object') {
+    return {
+      disabledReason: sql`CASE WHEN (${status}) = 'disabled' THEN ${reason} ELSE NULL END`,
+    }
+  }
+  return {}
 }
 
 function resetScheduleInfraRetryCount(): Pick<WorkflowScheduleUpdate, 'infraRetryCount'> {
@@ -228,9 +249,10 @@ async function applyScheduleUpdate(
   options: {
     expectedLastQueuedAt?: Date | null
     /**
-     * Set at call sites that can transition the row to `disabled`. Presence both
-     * opts the site into the auto-disable email and adds a `status <> 'disabled'`
-     * guard, so the transition fires exactly once per disable.
+     * Set at call sites that can transition the row to `disabled`. Presence
+     * records the reason on the row in the same write, opts the site into the
+     * auto-disable notification, and adds a `status <> 'disabled'` guard, so the
+     * transition fires exactly once per disable.
      */
     disableReason?: ScheduleDisableReason
     /** Required inside a transaction, where mail must wait for commit. */
@@ -266,7 +288,11 @@ async function applyScheduleUpdate(
 
     const updatedRows = await (options.executor ?? db)
       .update(workflowSchedule)
-      .set(updates)
+      .set(
+        options.disableReason
+          ? { ...updates, ...disabledReasonWrite(updates.status, options.disableReason) }
+          : updates
+      )
       .where(
         and(
           eq(workflowSchedule.id, scheduleId),

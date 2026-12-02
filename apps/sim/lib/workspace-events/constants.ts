@@ -6,6 +6,7 @@
  * dependencies such as the database client.
  */
 
+import { SCHEDULE_DISABLE_REASONS } from '@/lib/workflows/schedules/disable-reasons'
 import { TEST_TRIGGER } from '@/stores/logs/filters/types'
 
 /** Provider string recorded on webhook rows and execution logs for Sim trigger runs. */
@@ -27,6 +28,7 @@ export const SIM_PLAIN_EVENT_TYPES = [
   'execution_error',
   'workflow_deployed',
   'workflow_undeployed',
+  'schedule_disabled',
 ] as const
 
 /** Rule-based events ported from the legacy notification alert rules. */
@@ -52,17 +54,37 @@ export type SimEventType = (typeof SIM_EVENT_TYPES)[number]
  */
 const SIM_PLAIN_RUN_EVENT_TYPES = ['execution_success', 'execution_error'] as const
 
+type SimRunBackedRuleEventType = Exclude<SimRuleEventType, 'no_activity'>
+
 /**
  * Rule events tripped by a run completing. The run is evidence for the
  * condition rather than the event itself, so its summary nests under
  * `triggeringRun`. no_activity is excluded — it has no triggering run.
  */
 const SIM_RUN_BACKED_RULE_EVENT_TYPES = SIM_RULE_EVENT_TYPES.filter(
-  (eventType) => eventType !== 'no_activity'
+  (eventType): eventType is SimRunBackedRuleEventType => eventType !== 'no_activity'
 )
+
+/** Events a completed run raises. */
+export type SimExecutionEventType =
+  | (typeof SIM_PLAIN_RUN_EVENT_TYPES)[number]
+  | SimRunBackedRuleEventType
 
 export function isSimRuleEventType(eventType: string): eventType is SimRuleEventType {
   return (SIM_RULE_EVENT_TYPES as readonly string[]).includes(eventType)
+}
+
+/**
+ * Whether a completed run can raise this event. Deployment and schedule events
+ * fire from their own source, and no_activity from the inactivity poller.
+ */
+export function isSimExecutionEventType(
+  eventType: SimEventType
+): eventType is SimExecutionEventType {
+  return (
+    (SIM_PLAIN_RUN_EVENT_TYPES as readonly string[]).includes(eventType) ||
+    (SIM_RUN_BACKED_RULE_EVENT_TYPES as readonly string[]).includes(eventType)
+  )
 }
 
 /** Cooldown between firings of the same rule-based subscription. */
@@ -173,6 +195,29 @@ export const SIM_EVENT_PAYLOAD_FIELDS = {
     type: 'number',
     description: 'The deployment version number that was activated',
     condition: { field: 'eventType', value: 'workflow_deployed' },
+  },
+  schedule: {
+    type: 'json',
+    description: 'The schedule Sim turned off',
+    condition: { field: 'eventType', value: 'schedule_disabled' },
+    properties: {
+      id: {
+        type: 'string',
+        description: 'The schedule ID',
+      },
+      disabledReason: {
+        type: 'string',
+        description: `Why Sim turned the schedule off: ${SCHEDULE_DISABLE_REASONS.join(', ')}`,
+      },
+      failedCount: {
+        type: 'number',
+        description: 'Consecutive failed runs when the schedule was turned off',
+      },
+      disabledAt: {
+        type: 'string',
+        description: 'When the schedule was turned off, in ISO format',
+      },
+    },
   },
 } as const satisfies Record<string, SimEventPayloadField>
 

@@ -525,3 +525,23 @@ jobs:
           # Keeps chart releases visually distinct from the vX.Y.Z app releases
           # they share the list with.
           CR_RELEASE_NAME_TEMPLATE: "helm-chart-{{ .Version }}"
+
+      # Extracted from the released package, not the checkout, so the asset matches
+      # the published bytes. Uploaded only if absent, so a rerun never replaces it.
+      - name: Attach the image inventory to the chart release
+        if: steps.pages.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(awk '/^version:/ {print $2}' helm/sim/Chart.yaml)
+          tag="helm-chart-${version}"
+          existing=$(gh release view "$tag" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[] | select(.name=="images.yaml") | .name')
+          if [ -n "$existing" ]; then
+            echo "${tag} already has images.yaml."
+            exit 0
+          fi
+          workdir=$(mktemp -d)
+          gh release download "$tag" --repo "${GITHUB_REPOSITORY}" --pattern "sim-${version}.tgz" --dir "$workdir"
+          tar -xzOf "${workdir}/sim-${version}.tgz" sim/images.yaml > "${workdir}/images.yaml"
+          gh release upload "$tag" "${workdir}/images.yaml" --repo "${GITHUB_REPOSITORY}"

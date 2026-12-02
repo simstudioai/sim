@@ -42,7 +42,7 @@ migrations:
     tag: "v0.9.17"  # a tag from the releases page
 ```
 
-When `image.tag` is unset it uses the selected chart's `appVersion`. Published chart `1.11.8` uses `v0.9.17`; local checkout metadata can differ. Setting tags explicitly decouples image selection from chart upgrades. For maximum determinism, pin `image.digest` instead:
+When `image.tag` is unset it uses the selected chart's `appVersion`; `helm show chart oci://ghcr.io/simstudioai/charts/sim --version <chart-version>` prints it, and local checkout metadata can differ. Setting tags explicitly decouples image selection from chart upgrades. For maximum determinism, pin `image.digest` instead:
 
 ```yaml
 app:
@@ -131,7 +131,7 @@ Migration surprises are usually data-shaped rather than schema-shaped, so a stag
 
 ```bash
 helm upgrade sim oci://ghcr.io/simstudioai/charts/sim \
-  --version 1.11.8 \
+  --version <chart-version> \
   --namespace simstudio \
   --values my-values.yaml
 ```
@@ -139,7 +139,7 @@ helm upgrade sim oci://ghcr.io/simstudioai/charts/sim \
 Preview changed chart values before applying. The following command requires the `helm-diff` plugin:
 
 ```bash
-helm diff upgrade sim oci://ghcr.io/simstudioai/charts/sim --version 1.11.8 -n simstudio --values my-values.yaml
+helm diff upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> -n simstudio --values my-values.yaml
 ```
 
 Then watch the rollout:

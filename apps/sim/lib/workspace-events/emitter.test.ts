@@ -43,6 +43,7 @@ vi.mock('@/lib/webhooks/processor', () => webhooksProcessorMock)
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
 import {
   emitExecutionCompletedEvent,
+  emitScheduleDisabledEvent,
   emitWorkflowDeployedEvent,
 } from '@/lib/workspace-events/emitter'
 import type { SimSubscriptionConfig } from '@/lib/workspace-events/types'
@@ -202,6 +203,19 @@ describe('emitExecutionCompletedEvent', () => {
     })
   })
 
+  it('never fires deployment or schedule subscriptions from a completed run', async () => {
+    mockFetchSubscriptions.mockResolvedValueOnce(
+      (['workflow_deployed', 'workflow_undeployed', 'schedule_disabled'] as const).map(
+        (eventType) =>
+          makeSubscription(makeConfig({ eventType }), { subscriberWorkflowId: `wf-${eventType}` })
+      )
+    )
+
+    await emitExecutionCompletedEvent(makeLog({ level: 'error' }))
+
+    expect(mockProcessPolledWebhookEvent).not.toHaveBeenCalled()
+  })
+
   it('skips no_activity subscriptions before any cooldown read or rule evaluation (poller-owned)', async () => {
     const sub = makeSubscription(makeConfig({ eventType: 'no_activity' }))
     mockFetchSubscriptions.mockResolvedValueOnce([sub])
@@ -279,5 +293,44 @@ describe('emitWorkflowDeployedEvent', () => {
     await emitWorkflowDeployedEvent(deployParams)
 
     expect(mockProcessPolledWebhookEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('emitScheduleDisabledEvent', () => {
+  beforeEach(() => {
+    mockFetchSubscriptions.mockResolvedValue([])
+    mockProcessPolledWebhookEvent.mockResolvedValue({ success: true, executionId: 'exec-2' })
+  })
+
+  const disabledParams = {
+    workflowId: 'wf-source',
+    workflowName: 'Source Workflow',
+    workspaceId: 'ws-1',
+    scheduleId: 'schedule-1',
+    disabledReason: 'consecutive_failures',
+    failedCount: 100,
+    disabledAt: new Date('2026-11-30T12:00:00.000Z'),
+  } as const
+
+  it('sends schedule_disabled subscribers the schedule id, reason, failure count and disable time', async () => {
+    const disabledSub = makeSubscription(makeConfig({ eventType: 'schedule_disabled' }))
+    mockFetchSubscriptions.mockResolvedValueOnce([disabledSub])
+
+    await emitScheduleDisabledEvent(disabledParams)
+
+    expect(mockProcessPolledWebhookEvent).toHaveBeenCalledTimes(1)
+    expect(mockProcessPolledWebhookEvent.mock.calls[0][2]).toMatchObject({
+      event: 'schedule_disabled',
+      workflowId: 'wf-source',
+      workflowName: 'Source Workflow',
+      schedule: {
+        id: 'schedule-1',
+        disabledReason: 'consecutive_failures',
+        failedCount: 100,
+        disabledAt: '2026-11-30T12:00:00.000Z',
+      },
+      runId: null,
+      version: null,
+    })
   })
 })

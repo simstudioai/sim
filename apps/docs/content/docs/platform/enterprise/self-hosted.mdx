@@ -207,7 +207,7 @@ Persist the same value as `CRON_SECRET` on the application and its scheduler. Ea
 
 | Feature | Endpoint | Suggested schedule | Included in Helm and production Compose schedules |
 | --- | --- | --- | --- |
-| Data drains | `GET /api/cron/run-data-drains` | Hourly | Yes |
+| Data drains | `GET /api/cron/run-data-drains` | Every 15 minutes | Yes |
 | SCIM reconciliation | `GET /api/cron/scim-reconcile` | Hourly | Yes |
 | Retention: logs | `GET /api/logs/cleanup` | Daily | No |
 | Retention: soft deletes | `GET /api/cron/cleanup-soft-deletes` | Daily | No |
@@ -284,6 +284,7 @@ A workspace with `personal` mode or a null `organization_id` does not inherit or
 
 - [Environment variables](/platform/self-hosting/environment-variables)
 - [Single sign-on](/platform/enterprise/sso)
+- [Send logs to a SIEM](/platform/enterprise/siem)
 - [Permission groups](/platform/enterprise/access-control)
 - [Roles and permissions](/platform/permissions)
 - [Workspaces](/platform/workspaces)
