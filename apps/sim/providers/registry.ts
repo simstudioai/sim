@@ -13,6 +13,7 @@ import { kieProvider } from '@/providers/kie'
 import { kimiProvider } from '@/providers/kimi'
 import { litellmProvider } from '@/providers/litellm'
 import { metaProvider } from '@/providers/meta'
+import { minimaxProvider } from '@/providers/minimax'
 import { mistralProvider } from '@/providers/mistral'
 import { nebiusProvider } from '@/providers/nebius'
 import { nvidiaProvider } from '@/providers/nvidia'
@@ -59,6 +60,7 @@ const providerRegistry: Record<ProviderId, ProviderConfig> = {
   baseten: basetenProvider,
   nebius: nebiusProvider,
   thinkingmachines: thinkingMachinesProvider,
+  minimax: minimaxProvider,
   ollama: ollamaProvider,
   'ollama-cloud': ollamaCloudProvider,
   bedrock: bedrockProvider,

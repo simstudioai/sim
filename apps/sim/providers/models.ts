@@ -35,6 +35,7 @@ import {
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
@@ -503,6 +504,49 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2026-07-31',
+      },
+    ],
+  },
+  minimax: {
+    id: 'minimax',
+    name: 'MiniMax',
+    description: "MiniMax's M-series models via an OpenAI-compatible API",
+    defaultModel: 'minimax/minimax-m3.1-flash',
+    modelPatterns: [/^minimax\//],
+    icon: MiniMaxIcon,
+    color: '#E21680',
+    capabilities: {
+      toolUsageControl: true,
+      forcedToolUse: false,
+    },
+    models: [
+      {
+        id: 'minimax/minimax-m3.1-flash',
+        pricing: { input: 0.15, cachedInput: 0.015, output: 0.6, updatedAt: '2026-12-01' },
+        capabilities: {
+          reasoningEffort: {
+            values: ['low', 'medium', 'high', 'xhigh', 'max'],
+          },
+          maxOutputTokens: 524288,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-10-19',
+        recommended: true,
+      },
+      {
+        id: 'minimax/minimax-m3',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.06,
+          output: 1.2,
+          tiers: [{ aboveInputTokens: 512000, input: 0.6, cachedInput: 0.12, output: 2.4 }],
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          maxOutputTokens: 524288,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-06-01',
       },
     ],
   },

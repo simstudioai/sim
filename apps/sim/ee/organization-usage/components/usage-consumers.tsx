@@ -43,6 +43,7 @@ import {
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import type {
@@ -84,6 +85,7 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   kimi: KimiIcon,
   litellm: LitellmIcon,
   meta: MetaIcon,
+  minimax: MiniMaxIcon,
   mistral: MistralIcon,
   nebius: NebiusIcon,
   nvidia: NvidiaIcon,

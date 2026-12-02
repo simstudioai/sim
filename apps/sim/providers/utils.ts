@@ -172,6 +172,7 @@ export const providers: Record<ProviderId, ProviderMetadata> = {
   baseten: buildProviderMetadata('baseten'),
   nebius: buildProviderMetadata('nebius'),
   thinkingmachines: buildProviderMetadata('thinkingmachines'),
+  minimax: buildProviderMetadata('minimax'),
 }
 
 export function updateOllamaProviderModels(models: string[]): void {

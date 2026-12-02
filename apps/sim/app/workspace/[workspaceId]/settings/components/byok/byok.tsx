@@ -46,6 +46,7 @@ import {
   ZaiIcon,
   ZeroBounceIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
@@ -189,6 +190,13 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     icon: ThinkingMachinesIcon,
     description: 'LLM calls',
     placeholder: 'Enter your Thinking Machines Tinker API key',
+  },
+  {
+    id: 'minimax',
+    name: 'MiniMax',
+    icon: MiniMaxIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your MiniMax API key',
   },
   {
     id: 'falai',
@@ -392,6 +400,7 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
       'ollama-cloud',
       'kie',
       'thinkingmachines',
+      'minimax',
       'falai',
     ],
   },
