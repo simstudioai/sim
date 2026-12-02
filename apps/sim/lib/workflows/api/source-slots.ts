@@ -66,6 +66,7 @@ const SOURCE_BODY_READ_GRACE_MS = 30_000
  */
 function bodyHolderOf(principal: Principal): string {
   if (principal.kind === 'workspace_api_key') return `workspace:${principal.workspaceId}`
+  // actorless-unsupported: the source routes admit only session, personal key, OAuth token, and workspace key callers; an actorless caller has no holder to bound its bodies by.
   return `user:${requirePrincipalSubjectUserId(principal)}`
 }
 
