@@ -28,7 +28,7 @@ vi.mock('@/lib/core/config/api-keys', () => ({
 
 const { mockGetRotatingApiKey, mockHasRotatingApiKey } = vi.hoisted(() => ({
   mockGetRotatingApiKey: vi.fn(),
-  mockHasRotatingApiKey: vi.fn(() => true),
+  mockHasRotatingApiKey: vi.fn((_pool: string) => true),
 }))
 
 const { mockMayUseHostedKey } = vi.hoisted(() => ({
