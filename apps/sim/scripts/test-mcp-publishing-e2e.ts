@@ -168,6 +168,7 @@ try {
   }
 } finally {
   try {
+    await sql`delete from workspace where id = ${workspaceId}`
     await sql`delete from project where id = ${workspaceId}`
     await sql`delete from "user" where id in ${sql(actors.map((actor) => actor.id))}`
   } finally {
