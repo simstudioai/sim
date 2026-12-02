@@ -1,6 +1,7 @@
 import type { V1Container, V1Pod, V1SecurityContext } from '@kubernetes/client-node'
 import {
   SANDBOX_AGENT_EXPIRES_AT_ENV,
+  SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_PORT,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
 } from '@sim/sandbox-agent-protocol'
@@ -22,8 +23,11 @@ export const EXPIRES_AT_ANNOTATION = 'sim.ai/expires-at'
 /** Pod label selector for every sandbox pod Sim manages. */
 export const MANAGED_SELECTOR = `${MANAGED_BY_LABEL}=${MANAGED_BY_VALUE}`
 
-/** A pod never runs longer than this: E2B's continuous-runtime cap, applied as `activeDeadlineSeconds`. */
-export const SANDBOX_POD_MAX_LIFETIME_MS = 24 * 60 * 60 * 1000
+/**
+ * A pod never runs longer than this: the agent's own process ceiling (E2B's continuous-runtime
+ * cap), applied as `activeDeadlineSeconds`.
+ */
+export const SANDBOX_POD_MAX_LIFETIME_MS = SANDBOX_AGENT_MAX_TIMEOUT_MS
 
 export const SANDBOX_CONTAINER_NAME = 'sandbox'
 const AGENT_INIT_CONTAINER_NAME = 'sim-agent'
@@ -186,8 +190,8 @@ export function isSimManagedPod(pod: V1Pod): boolean {
 }
 
 /**
- * The agent's base URL, read from the pod itself: its IP and the port its sandbox container
- * declares. Null until the pod has an IP.
+ * The agent's base URL: the pod's IP and the protocol's fixed agent port. Null until the pod has
+ * an IP.
  *
  * The transport is plain HTTP on the pod network: the agent's bearer token and every command and
  * file cross it unencrypted. That is why the sandbox namespace must admit only Sim's pods on the
@@ -197,11 +201,7 @@ export function isSimManagedPod(pod: V1Pod): boolean {
 export function agentBaseUrl(pod: V1Pod): string | null {
   const ip = pod.status?.podIP
   if (!ip) return null
-  const container = pod.spec?.containers.find(({ name }) => name === SANDBOX_CONTAINER_NAME)
-  const port =
-    container?.ports?.find(({ name }) => name === AGENT_PORT_NAME)?.containerPort ??
-    SANDBOX_AGENT_PORT
-  return `http://${ip.includes(':') ? `[${ip}]` : ip}:${port}`
+  return `http://${ip.includes(':') ? `[${ip}]` : ip}:${SANDBOX_AGENT_PORT}`
 }
 
 /** The pod's `sim.ai/expires-at`, or null when it is missing or malformed. */

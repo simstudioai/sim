@@ -76,16 +76,12 @@ export function describeKubernetesApiFailure(error: unknown): KubernetesApiFailu
   }
 }
 
+/** Throttled or server-side failures; an unanswered request (no status) is retryable too. */
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504])
+
 /** True for a failed API call that a short, bounded retry may get past. */
 export function isRetryableKubernetesFailure(failure: KubernetesApiFailure): boolean {
-  return (
-    failure.status === undefined ||
-    failure.status === 429 ||
-    failure.status === 500 ||
-    failure.status === 502 ||
-    failure.status === 503 ||
-    failure.status === 504
-  )
+  return failure.status === undefined || RETRYABLE_STATUSES.has(failure.status)
 }
 
 /**

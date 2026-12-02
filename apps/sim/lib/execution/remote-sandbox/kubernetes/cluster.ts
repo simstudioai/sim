@@ -14,7 +14,7 @@ import type {
 } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import {
@@ -169,8 +169,9 @@ class ClientSandboxCluster implements SandboxCluster {
           attempt,
           status: failure.status,
         })
-        await sleep(
-          backoffWithJitter(attempt, parseRetryAfter(failure.retryAfter ?? null), RETRY_BACKOFF)
+        await interruptibleSleep(
+          backoffWithJitter(attempt, parseRetryAfter(failure.retryAfter ?? null), RETRY_BACKOFF),
+          settings.signal
         )
       }
     }

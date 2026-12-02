@@ -20,10 +20,9 @@ import {
   KubernetesSandboxCapacityError,
   KubernetesSandboxConfigError,
 } from '@/lib/execution/remote-sandbox/kubernetes/errors'
-import { kubernetesProvider } from '@/lib/execution/remote-sandbox/kubernetes/provider'
+import { createKubernetesSandboxProvider } from '@/lib/execution/remote-sandbox/kubernetes/provider'
 import {
-  deriveSandboxAgentToken,
-  sandboxAgentTokenDigest,
+  podAgentCredentials,
   sessionLabelValue,
 } from '@/lib/execution/remote-sandbox/kubernetes/token'
 
@@ -39,8 +38,8 @@ import {
  * RuntimeClass get. Its kubelet stand-in only ever writes pod status; its scheduler stand-in only
  * binds `spec.nodeName`, as the real binding subresource does.
  *
- * Each test gets its own namespace: the provider opens one cluster client, with its own
- * RuntimeClass verdict, per namespace, so a test never sees another's cached verdict.
+ * Each test configures a fresh provider: a provider reads its settings, opens its cluster client,
+ * and keeps its RuntimeClass verdict once, so a test never sees another's cached verdict.
  */
 
 const HOUR_MS = 60 * 60 * 1000
@@ -450,11 +449,11 @@ function configure(
     SANDBOX_K8S_ALLOW_UNISOLATED: isolation.allowUnisolated ? 'true' : undefined,
     SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: isolation.trustedHandlers,
   })
-  return kubernetesProvider
+  return createKubernetesSandboxProvider()
 }
 
 function digestFor(name: string, secret = env.INTERNAL_API_SECRET): string {
-  return sandboxAgentTokenDigest(deriveSandboxAgentToken(secret, name))
+  return podAgentCredentials(secret, name).digest
 }
 
 function runningStatus(startTime = new Date()): V1Pod['status'] {

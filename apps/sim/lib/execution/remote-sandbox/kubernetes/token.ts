@@ -1,23 +1,27 @@
-import { createHash, hkdfSync } from 'node:crypto'
+import { hkdfSync } from 'node:crypto'
+import { sha256Hex } from '@sim/security/hash'
 
 const TOKEN_INFO = 'sim/sandbox-agent/v1'
 const TOKEN_BYTES = 32
 
-/**
- * The bearer token for the agent in pod `podName`: HKDF-SHA256 over the app's internal secret,
- * salted with the pod name. Every app replica derives the same token for the same pod, so any of
- * them can reconnect without the token being stored anywhere; the pod only ever holds its digest.
- * The name is the salt (rather than the UID) because it is chosen before the pod exists.
- */
-export function deriveSandboxAgentToken(secret: string, podName: string): string {
-  return Buffer.from(hkdfSync('sha256', secret, podName, TOKEN_INFO, TOKEN_BYTES)).toString(
-    'base64url'
-  )
+/** The bearer token for one pod's agent, and the hex SHA-256 digest the pod is started with. */
+interface PodAgentCredentials {
+  token: string
+  digest: string
 }
 
-/** Hex SHA-256 of a token, the form the agent receives in its environment. */
-export function sandboxAgentTokenDigest(token: string): string {
-  return createHash('sha256').update(token, 'utf8').digest('hex')
+/**
+ * The credentials for the agent in pod `podName`: an HKDF-SHA256 token over the app's internal
+ * secret, salted with the pod name, and its digest. Every app replica derives the same token for
+ * the same pod, so any of them can reconnect without the token being stored anywhere; the pod
+ * only ever holds the digest. The name is the salt (rather than the UID) because it is chosen
+ * before the pod exists.
+ */
+export function podAgentCredentials(secret: string, podName: string): PodAgentCredentials {
+  const token = Buffer.from(hkdfSync('sha256', secret, podName, TOKEN_INFO, TOKEN_BYTES)).toString(
+    'base64url'
+  )
+  return { token, digest: sha256Hex(token) }
 }
 
 /**
@@ -25,5 +29,5 @@ export function sandboxAgentTokenDigest(token: string): string {
  * key itself never appears in cluster metadata and always fits a label value.
  */
 export function sessionLabelValue(sessionKey: string): string {
-  return createHash('sha256').update(sessionKey, 'utf8').digest('hex').slice(0, 40)
+  return sha256Hex(sessionKey).slice(0, 40)
 }

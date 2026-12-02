@@ -32,12 +32,17 @@ interface KubernetesSandboxResources {
   ephemeralStorage: string
 }
 
+/**
+ * How sandbox pods are isolated from the node: an isolating RuntimeClass, or the operator's
+ * explicit acceptance of a shared kernel (optionally still under a RuntimeClass).
+ */
+type KubernetesSandboxIsolation =
+  | { allowUnisolated: true; runtimeClassName?: string }
+  | { allowUnisolated: false; runtimeClassName: string }
+
 /** Everything the provider needs to place a sandbox pod, resolved from the environment. */
-export interface KubernetesSandboxSettings {
+export type KubernetesSandboxSettings = KubernetesSandboxIsolation & {
   namespace: string
-  /** Unset only when {@link allowUnisolated} is true. */
-  runtimeClassName?: string
-  allowUnisolated: boolean
   /**
    * RuntimeClass handlers the operator vouches for as isolating, beyond the ones Sim recognises
    * (a custom microVM runtime, say).
@@ -151,6 +156,19 @@ function optional(value: string | undefined): string | undefined {
   return value?.trim() || undefined
 }
 
+function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation {
+  const runtimeClassName = optional(values.SANDBOX_K8S_RUNTIME_CLASS)
+  if (isTruthy(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
+    return { allowUnisolated: true, ...(runtimeClassName ? { runtimeClassName } : {}) }
+  }
+  if (!runtimeClassName) {
+    throw new KubernetesSandboxConfigError(
+      'Kubernetes sandboxes need an isolating RuntimeClass: set SANDBOX_K8S_RUNTIME_CLASS to a gVisor, Kata, or microVM class. To run untrusted code on the node kernel instead, set SANDBOX_K8S_ALLOW_UNISOLATED=true.'
+    )
+  }
+  return { allowUnisolated: false, runtimeClassName }
+}
+
 /**
  * Resolves and validates the provider's settings. Throws {@link KubernetesSandboxConfigError}
  * naming the variable to fix, including when no isolating RuntimeClass is set and the operator
@@ -159,13 +177,7 @@ function optional(value: string | undefined): string | undefined {
 export function readKubernetesSandboxSettings(
   values: KubernetesSandboxEnv
 ): KubernetesSandboxSettings {
-  const runtimeClassName = optional(values.SANDBOX_K8S_RUNTIME_CLASS)
-  const allowUnisolated = isTruthy(values.SANDBOX_K8S_ALLOW_UNISOLATED)
-  if (!runtimeClassName && !allowUnisolated) {
-    throw new KubernetesSandboxConfigError(
-      'Kubernetes sandboxes need an isolating RuntimeClass: set SANDBOX_K8S_RUNTIME_CLASS to a gVisor, Kata, or microVM class. To run untrusted code on the node kernel instead, set SANDBOX_K8S_ALLOW_UNISOLATED=true.'
-    )
-  }
+  const isolation = readIsolation(values)
   const mothership = optional(values.SANDBOX_K8S_MOTHERSHIP_IMAGE)
   const doc = optional(values.SANDBOX_K8S_DOC_IMAGE)
   const nodeSelector = readJson(
@@ -184,9 +196,8 @@ export function readKubernetesSandboxSettings(
     .map((handler) => handler.trim())
     .filter(Boolean)
   return {
+    ...isolation,
     namespace: optional(values.SANDBOX_K8S_NAMESPACE) ?? DEFAULT_NAMESPACE,
-    ...(runtimeClassName ? { runtimeClassName } : {}),
-    allowUnisolated,
     trustedRuntimeHandlers,
     images: {
       agent: optional(values.SANDBOX_K8S_AGENT_IMAGE) ?? publishedImages.agent,

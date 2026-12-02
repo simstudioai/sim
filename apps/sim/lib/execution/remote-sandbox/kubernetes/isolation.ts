@@ -32,11 +32,11 @@ const ISOLATING_HANDLER =
 const REFUSAL_TTL_MS = 30_000
 
 /** True when `handler` runs pods on a kernel of their own. */
-function isIsolatingHandler(handler: string, settings: KubernetesSandboxSettings): boolean {
+function isIsolatingHandler(handler: string, trustedRuntimeHandlers: readonly string[]): boolean {
   const normalized = handler.trim().toLowerCase()
   return (
     ISOLATING_HANDLER.test(normalized) ||
-    settings.trustedRuntimeHandlers.some((trusted) => trusted.toLowerCase() === normalized)
+    trustedRuntimeHandlers.some((trusted) => trusted.toLowerCase() === normalized)
   )
 }
 
@@ -51,9 +51,12 @@ export class IsolationGuard {
   private verdict: Promise<void> | null = null
   private refusedAtMs = 0
 
-  constructor(private readonly cluster: SandboxCluster) {}
+  constructor(
+    private readonly cluster: SandboxCluster,
+    private readonly settings: KubernetesSandboxSettings
+  ) {}
 
-  assertIsolated(settings: KubernetesSandboxSettings, signal?: AbortSignal): Promise<void> {
+  assertIsolated(signal?: AbortSignal): Promise<void> {
     if (
       this.verdict &&
       (this.refusedAtMs === 0 || Date.now() - this.refusedAtMs < REFUSAL_TTL_MS)
@@ -61,7 +64,7 @@ export class IsolationGuard {
       return this.verdict
     }
     this.refusedAtMs = 0
-    const verdict = this.check(settings, signal)
+    const verdict = this.check(signal)
     this.verdict = verdict
     verdict.catch((error: unknown) => {
       if (this.verdict !== verdict) return
@@ -72,20 +75,16 @@ export class IsolationGuard {
     return verdict
   }
 
-  private async check(settings: KubernetesSandboxSettings, signal?: AbortSignal): Promise<void> {
-    const { runtimeClassName, allowUnisolated } = settings
-    if (allowUnisolated) {
+  private async check(signal?: AbortSignal): Promise<void> {
+    const { settings } = this
+    if (settings.allowUnisolated) {
       logger.warn(
         'SANDBOX_K8S_ALLOW_UNISOLATED is set: sandbox pods share the node kernel with untrusted code',
-        { runtimeClassName: runtimeClassName ?? null }
+        { runtimeClassName: settings.runtimeClassName ?? null }
       )
       return
     }
-    if (!runtimeClassName) {
-      throw new KubernetesSandboxConfigError(
-        'Kubernetes sandboxes need an isolating RuntimeClass: set SANDBOX_K8S_RUNTIME_CLASS, or set SANDBOX_K8S_ALLOW_UNISOLATED=true to accept a shared kernel.'
-      )
-    }
+    const { runtimeClassName } = settings
     let handler: string | null
     try {
       handler = await this.cluster.readRuntimeClassHandler(runtimeClassName, { signal })
@@ -103,7 +102,7 @@ export class IsolationGuard {
         `RuntimeClass "${runtimeClassName}" (SANDBOX_K8S_RUNTIME_CLASS) does not exist in the cluster. Install the sandbox runtime (gVisor, Kata, or a microVM runtime) and its RuntimeClass, or point SANDBOX_K8S_RUNTIME_CLASS at an existing one.`
       )
     }
-    if (!isIsolatingHandler(handler, settings)) {
+    if (!isIsolatingHandler(handler, settings.trustedRuntimeHandlers)) {
       throw new KubernetesSandboxConfigError(
         `RuntimeClass "${runtimeClassName}" (SANDBOX_K8S_RUNTIME_CLASS) uses the "${handler}" handler, which Sim does not recognise as isolating untrusted code from the node kernel. Use gVisor (runsc), Kata, or a microVM runtime; name a custom isolating handler in SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS; or set SANDBOX_K8S_ALLOW_UNISOLATED=true to accept a shared kernel.`
       )

@@ -37,18 +37,27 @@ function selectReapablePods(pods: readonly V1Pod[], nowMs: number): V1Pod[] {
   })
 }
 
-/** Deletes every reapable sandbox pod in the namespace, stopping new deletes at `deadline`. */
+/**
+ * Deletes every reapable sandbox pod in the namespace. `deadline` bounds the listing and every
+ * delete; a delete it cuts short is deferred to the next sweep.
+ */
 export async function reapSandboxPods(
   cluster: SandboxCluster,
   deadline: AbortSignal
 ): Promise<ExpiredSandboxSweep> {
-  const names = selectReapablePods(await cluster.listPods(MANAGED_SELECTOR), Date.now()).flatMap(
-    (pod) => (pod.metadata?.name ? [pod.metadata.name] : [])
+  const pods = await cluster.listPods(MANAGED_SELECTOR, { signal: deadline })
+  const names = selectReapablePods(pods, Date.now()).flatMap((pod) =>
+    pod.metadata?.name ? [pod.metadata.name] : []
   )
   const result: ExpiredSandboxSweep = { deleted: 0, deferred: 0, failed: 0 }
   const outcomes = await mapSettledWithConcurrency(names, REAP_CONCURRENCY, async (name) => {
     if (deadline.aborted) return 'deferred' as const
-    await cluster.deletePod(name)
+    try {
+      await cluster.deletePod(name, { signal: deadline })
+    } catch (error) {
+      if (deadline.aborted) return 'deferred' as const
+      throw error
+    }
     return 'deleted' as const
   })
   outcomes.forEach((outcome, index) => {

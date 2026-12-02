@@ -51,14 +51,12 @@ interface ProviderPricing extends Pick<SandboxPricing, 'resources' | 'rates'> {
  * A provider the operator runs on their own infrastructure: Sim still meters its
  * duration, but the operator already pays for the machines, so every rate is zero.
  */
-type OperatorPaid = 'operator-paid'
-
 const ZERO_COST_PRICING: ProviderPricing = {
   resources: { vcpu: 0, memoryGiB: 0, diskGiB: 0 },
   rates: { cpuUsdPerVcpuSecond: 0, memoryUsdPerGiBSecond: 0, diskUsdPerGiBSecond: 0 },
 }
 
-const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing | OperatorPaid> = {
+const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing> = {
   e2b: {
     resources: {
       vcpu: FUNCTION_SANDBOX_CPU_COUNT,
@@ -96,7 +94,7 @@ const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing | OperatorP
       diskUsdPerGiBSecond: DAYTONA_DISK_USD_PER_GIB_SECOND,
     },
   },
-  kubernetes: 'operator-paid',
+  kubernetes: ZERO_COST_PRICING,
 }
 
 export function createSandboxPricing(
@@ -107,8 +105,7 @@ export function createSandboxPricing(
   if (!Number.isFinite(multiplier) || multiplier < 0) {
     throw new Error('Sandbox pricing multiplier must be a finite nonnegative number')
   }
-  const declared = PRICING_BY_PROVIDER[provider]
-  const pricing = declared === 'operator-paid' ? ZERO_COST_PRICING : declared
+  const pricing = PRICING_BY_PROVIDER[provider]
   const resources = pricing.resourcesByKind?.[kind] ?? pricing.resources
   return {
     provider,

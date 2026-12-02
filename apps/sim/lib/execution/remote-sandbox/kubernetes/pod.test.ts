@@ -15,10 +15,7 @@ import {
   type KubernetesSandboxSettings,
   readKubernetesSandboxSettings,
 } from '@/lib/execution/remote-sandbox/kubernetes/settings'
-import {
-  deriveSandboxAgentToken,
-  sandboxAgentTokenDigest,
-} from '@/lib/execution/remote-sandbox/kubernetes/token'
+import { podAgentCredentials } from '@/lib/execution/remote-sandbox/kubernetes/token'
 
 const SECRET = 'internal-secret-internal-secret-0123456789'
 
@@ -42,7 +39,7 @@ function build(overrides: Partial<Parameters<typeof buildSandboxPod>[0]> = {}): 
     kind: 'code',
     image: 'registry/function:1',
     settings: settings(),
-    tokenDigest: sandboxAgentTokenDigest(deriveSandboxAgentToken(SECRET, name)),
+    tokenDigest: podAgentCredentials(SECRET, name).digest,
     expiresAtMs: 1_800_000_000_000,
     ...overrides,
   })
@@ -133,12 +130,10 @@ describe('sandbox pod isolation', () => {
 
   it('hands the agent only the token digest, never the token', () => {
     const name = 'sim-sbx-test'
-    const token = deriveSandboxAgentToken(SECRET, name)
+    const { token, digest } = podAgentCredentials(SECRET, name)
     const pod = build({ name })
     const env = sandboxContainer(pod).env ?? []
-    expect(env.find((entry) => entry.name === SANDBOX_AGENT_TOKEN_SHA256_ENV)?.value).toBe(
-      sandboxAgentTokenDigest(token)
-    )
+    expect(env.find((entry) => entry.name === SANDBOX_AGENT_TOKEN_SHA256_ENV)?.value).toBe(digest)
     expect(env.find((entry) => entry.name === SANDBOX_AGENT_EXPIRES_AT_ENV)?.value).toBe(
       '1800000000000'
     )
@@ -189,13 +184,13 @@ describe('Kubernetes sandbox settings', () => {
     expect(() =>
       readKubernetesSandboxSettings({
         INTERNAL_API_SECRET: SECRET,
-        SANDBOX_K8S_ALLOW_UNISOLATED: 'false',
+        SANDBOX_K8S_ALLOW_UNISOLATED: false,
       })
     ).toThrow(/SANDBOX_K8S_RUNTIME_CLASS/)
     expect(
       readKubernetesSandboxSettings({
         INTERNAL_API_SECRET: SECRET,
-        SANDBOX_K8S_ALLOW_UNISOLATED: 'true',
+        SANDBOX_K8S_ALLOW_UNISOLATED: true,
       }).allowUnisolated
     ).toBe(true)
   })
