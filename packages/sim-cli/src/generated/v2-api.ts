@@ -14160,6 +14160,14 @@ type ListWorkflowTriggersResponseRef0 = {
   provider: string | null
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -14375,6 +14383,14 @@ type ListWorkspaceSchedulesResponseRef0 = {
   blockId: string
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null
@@ -20350,6 +20366,14 @@ type UpdateWorkflowTriggerResponseRef0 = {
   provider: string | null
   enabled: boolean
   status: 'active' | 'disabled' | 'completed'
+  disabledReason:
+    | 'consecutive_failures'
+    | 'authentication_error'
+    | 'authorization_error'
+    | 'workflow_not_found'
+    | 'invalid_schedule'
+    | 'paid_plan_required'
+    | null
   failedCount: number
   lastFailedAt: string | null
   nextRunAt: string | null

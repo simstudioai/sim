@@ -1394,7 +1394,9 @@ cronjobs:
     runDataDrains:
       enabled: true
       name: run-data-drains
-      schedule: "0 * * * *"
+      # Must tick at least every 15 minutes for the "Every 15 minutes" drain cadence;
+      # a slower schedule makes those drains run at the slower rate.
+      schedule: "*/15 * * * *"
       path: "/api/cron/run-data-drains"
       concurrencyPolicy: Forbid
       successfulJobsHistoryLimit: 3

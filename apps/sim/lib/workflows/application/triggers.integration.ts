@@ -260,6 +260,7 @@ beforeAll(async () => {
     cronExpression: '0 * * * *',
     timezone: 'UTC',
     status: 'disabled',
+    disabledReason: 'consecutive_failures',
     failedCount: 100,
     infraRetryCount: 3,
     lastFailedAt: now,
@@ -472,6 +473,7 @@ check('lists only the live deployment’s rows, disabled ones included', async (
   expect(triggers.find((trigger) => trigger.blockId === 'evt')?.url).toBeNull()
   expect(triggers.find((trigger) => trigger.blockId === 'sched')).toMatchObject({
     enabled: false,
+    disabledReason: 'consecutive_failures',
     failedCount: 100,
     cronExpression: '0 * * * *',
     timezone: 'UTC',
@@ -488,15 +490,26 @@ check('enabling a schedule resets its counters and arms the next run', async () 
   const before = Date.now()
   const result = await setBlock('sched', true)
   expect(result.changes).toHaveLength(1)
-  expect(result.trigger).toMatchObject({ enabled: true, status: 'active', failedCount: 0 })
+  expect(result.trigger).toMatchObject({
+    enabled: true,
+    status: 'active',
+    disabledReason: null,
+    failedCount: 0,
+  })
 
   const live = await scheduleRow(liveScheduleId)
-  expect(live).toMatchObject({ status: 'active', failedCount: 0, infraRetryCount: 0 })
+  expect(live).toMatchObject({
+    status: 'active',
+    disabledReason: null,
+    failedCount: 0,
+    infraRetryCount: 0,
+  })
   expect(live.nextRunAt?.getTime()).toBeGreaterThan(before)
 
   for (const id of [oldScheduleId, unversionedScheduleId]) {
     expect(await scheduleRow(id)).toMatchObject({
       status: 'disabled',
+      disabledReason: 'consecutive_failures',
       failedCount: 100,
       infraRetryCount: 3,
     })
@@ -515,6 +528,7 @@ check('a no-op write records no audit, a real change records one', async () => {
   expect(disabled.changes).toHaveLength(1)
   expect(await scheduleRow(liveScheduleId)).toMatchObject({
     status: 'disabled',
+    disabledReason: null,
     nextRunAt: null,
     lastQueuedAt: null,
   })

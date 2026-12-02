@@ -45,6 +45,7 @@ export interface ScheduleInfo {
   lastRanAt: string | null
   timezone: string
   isDisabled: boolean
+  disabledReason: ScheduleData['disabledReason']
   failedCount: number
 }
 
@@ -148,6 +149,7 @@ export function useScheduleInfo(
       lastRanAt: data.lastRanAt,
       timezone,
       isDisabled: data.status === 'disabled',
+      disabledReason: data.disabledReason,
       failedCount: data.failedCount || 0,
     },
     isLoading,

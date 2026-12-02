@@ -451,6 +451,35 @@ describe('data drain durable delivery', () => {
     expect(received).toHaveLength(0)
   })
 
+  it.each([
+    { cadence: 'every_15_minutes', ageMs: 13 * 60_000, due: false },
+    { cadence: 'every_15_minutes', ageMs: 13 * 60_000 + 1000, due: true },
+    { cadence: 'hourly', ageMs: 55 * 60_000, due: false },
+    { cadence: 'hourly', ageMs: 55 * 60_000 + 1000, due: true },
+    { cadence: 'daily', ageMs: (23 * 60 + 55) * 60_000, due: false },
+    { cadence: 'daily', ageMs: (23 * 60 + 55) * 60_000 + 1000, due: true },
+  ] as const)(
+    'dispatches a $cadence drain last claimed $ageMs ms ago only when due ($due)',
+    async ({ cadence, ageMs, due }) => {
+      const now = new Date()
+      await db
+        .update(dataDrains)
+        .set({ scheduleCadence: cadence, lastRunAt: new Date(now.getTime() - ageMs) })
+        .where(eq(dataDrains.id, drainId))
+      const { dispatched } = await dispatchDueDrains(now)
+      expect(dispatched).toBe(due ? 1 : 0)
+      if (due) {
+        await vi.waitFor(async () => {
+          const [run] = await db
+            .select()
+            .from(dataDrainRuns)
+            .where(eq(dataDrainRuns.drainId, drainId))
+          expect(run.status).toBe('success')
+        })
+      }
+    }
+  )
+
   it('claims a due drain once when dispatchers race', async () => {
     await seedRows(1)
     const now = new Date()

@@ -42,7 +42,7 @@ const {
   mockReleaseScheduleLock: vi.fn().mockResolvedValue(undefined),
   mockApplyScheduleSuccessUpdate: vi.fn().mockResolvedValue(true),
   mockApplyScheduleCancellationUpdate: vi.fn().mockResolvedValue(true),
-  mockApplyScheduleFailureUpdate: vi.fn().mockResolvedValue({ updated: true, disabled: false }),
+  mockApplyScheduleFailureUpdate: vi.fn().mockResolvedValue({ updated: true, disabled: null }),
   mockNotifyScheduleAutoDisabled: vi.fn().mockResolvedValue(undefined),
   mockRegisterManualExecutionAborter: vi.fn(),
   mockUnregisterManualExecutionAborter: vi.fn(),
@@ -298,7 +298,7 @@ describe('Scheduled Workflow Execution API Route', () => {
     mockApplyScheduleCancellationUpdate.mockReset()
     mockApplyScheduleCancellationUpdate.mockResolvedValue(true)
     mockApplyScheduleFailureUpdate.mockReset()
-    mockApplyScheduleFailureUpdate.mockResolvedValue({ updated: true, disabled: false })
+    mockApplyScheduleFailureUpdate.mockResolvedValue({ updated: true, disabled: null })
     mockAssertBillingAttributionSnapshot.mockReset()
     mockAssertBillingAttributionSnapshot.mockImplementation((value: unknown) => {
       if (!value || typeof value !== 'object') {
@@ -977,7 +977,8 @@ describe('Scheduled Workflow Execution API Route', () => {
       lastQueuedAt: claimedAt,
     }
     mockResolveSystemBillingAttribution.mockRejectedValueOnce(new Error('bad setup invariant'))
-    mockApplyScheduleFailureUpdate.mockResolvedValueOnce({ updated: true, disabled: true })
+    const snapshot = { failedCount: 100, disabledAt: claimedAt }
+    mockApplyScheduleFailureUpdate.mockResolvedValueOnce({ updated: true, disabled: snapshot })
     dbChainMockFns.limit
       .mockResolvedValueOnce(SINGLE_CLAIMED_SCHEDULE_ROWS)
       .mockResolvedValueOnce([])
@@ -986,7 +987,11 @@ describe('Scheduled Workflow Execution API Route', () => {
     await runScheduleTick('test-request-id')
 
     expect(mockNotifyScheduleAutoDisabled).toHaveBeenCalledWith(
-      expect.objectContaining({ scheduleId: schedule.id, reason: 'consecutive_failures' })
+      expect.objectContaining({
+        scheduleId: schedule.id,
+        reason: 'consecutive_failures',
+        snapshot,
+      })
     )
   })
 

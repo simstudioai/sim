@@ -2768,6 +2768,7 @@
                           "provider": null,
                           "enabled": false,
                           "status": "disabled",
+                          "disabledReason": "consecutive_failures",
                           "failedCount": 100,
                           "lastFailedAt": "2026-08-09T18:04:11.000Z",
                           "nextRunAt": null,
@@ -2898,6 +2899,7 @@
                         "provider": null,
                         "enabled": true,
                         "status": "active",
+                        "disabledReason": null,
                         "failedCount": 0,
                         "lastFailedAt": "2026-08-09T18:04:11.000Z",
                         "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -3056,6 +3058,7 @@
                           "blockId": "blk_01J8ZK3QW4M6X2R9T7B5C0V4",
                           "enabled": true,
                           "status": "active",
+                          "disabledReason": null,
                           "failedCount": 0,
                           "lastFailedAt": null,
                           "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -15297,7 +15300,26 @@
           "status": {
             "type": "string",
             "enum": ["active", "disabled", "completed"],
-            "description": "`disabled` after a manual disable or an automatic one following repeated failures. `completed` applies only to schedules that have no runs left."
+            "description": "`disabled` after a manual disable or an automatic one, such as after repeated failures; `disabledReason` says why Sim disabled a schedule. `completed` applies only to schedules that have no runs left."
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "consecutive_failures",
+                  "authentication_error",
+                  "authorization_error",
+                  "workflow_not_found",
+                  "invalid_schedule",
+                  "paid_plan_required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Sim turned a schedule off on its own: consecutive_failures, authentication_error, authorization_error, workflow_not_found, invalid_schedule, paid_plan_required. Null while the trigger is active or completed, when a person disabled it, and for non-schedules."
           },
           "failedCount": {
             "type": "integer",
@@ -15382,6 +15404,7 @@
           "provider",
           "enabled",
           "status",
+          "disabledReason",
           "failedCount",
           "lastFailedAt",
           "nextRunAt",
@@ -15429,6 +15452,7 @@
                 "provider": null,
                 "enabled": false,
                 "status": "disabled",
+                "disabledReason": "consecutive_failures",
                 "failedCount": 100,
                 "lastFailedAt": "2026-08-09T18:04:11.000Z",
                 "nextRunAt": null,
@@ -15462,6 +15486,7 @@
               "provider": null,
               "enabled": true,
               "status": "active",
+              "disabledReason": null,
               "failedCount": 0,
               "lastFailedAt": "2026-08-09T18:04:11.000Z",
               "nextRunAt": "2026-08-10T09:00:00.000Z",
@@ -15505,7 +15530,26 @@
           "status": {
             "type": "string",
             "enum": ["active", "disabled", "completed"],
-            "description": "`disabled` after a manual disable or an automatic one following repeated failures. `completed` applies only to schedules that have no runs left."
+            "description": "`disabled` after a manual disable or an automatic one, such as after repeated failures; `disabledReason` says why Sim disabled a schedule. `completed` applies only to schedules that have no runs left."
+          },
+          "disabledReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "consecutive_failures",
+                  "authentication_error",
+                  "authorization_error",
+                  "workflow_not_found",
+                  "invalid_schedule",
+                  "paid_plan_required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Sim turned a schedule off on its own: consecutive_failures, authentication_error, authorization_error, workflow_not_found, invalid_schedule, paid_plan_required. Null while the trigger is active or completed, when a person disabled it, and for non-schedules."
           },
           "failedCount": {
             "type": "integer",
@@ -15577,6 +15621,7 @@
           "blockId",
           "enabled",
           "status",
+          "disabledReason",
           "failedCount",
           "lastFailedAt",
           "nextRunAt",
@@ -15625,6 +15670,7 @@
                 "blockId": "blk_01J8ZK3QW4M6X2R9T7B5C0V4",
                 "enabled": true,
                 "status": "active",
+                "disabledReason": null,
                 "failedCount": 0,
                 "lastFailedAt": null,
                 "nextRunAt": "2026-08-10T09:00:00.000Z",

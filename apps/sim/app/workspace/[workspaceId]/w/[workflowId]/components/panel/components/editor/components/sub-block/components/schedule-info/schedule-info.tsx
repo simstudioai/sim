@@ -1,4 +1,5 @@
 import { Badge } from '@sim/emcn'
+import { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 import { parseCronToHumanReadable } from '@/lib/workflows/schedules/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useRedeployWorkflowSchedule, useScheduleQuery } from '@/hooks/queries/schedules'
@@ -40,6 +41,9 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
   const timezone = scheduleTimezone || schedule?.timezone || 'UTC'
   const failedCount = schedule?.failedCount || 0
   const isDisabled = schedule?.status === 'disabled'
+  const disabledReason = schedule?.disabledReason ?? null
+  const isAutoDisabled =
+    isDisabled && (disabledReason !== null || failedCount >= MAX_CONSECUTIVE_FAILURES)
   const nextRunAt = schedule?.nextRunAt ? new Date(schedule.nextRunAt) : null
 
   return (
@@ -48,7 +52,7 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
       {(failedCount > 0 || isDisabled) && (
         <div className='space-y-1'>
           <div className='flex flex-wrap items-center gap-2'>
-            {failedCount >= MAX_CONSECUTIVE_FAILURES && isDisabled ? (
+            {isAutoDisabled ? (
               <Badge
                 variant='outline'
                 className='cursor-pointer'
@@ -72,9 +76,11 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
               </Badge>
             ) : null}
           </div>
-          {failedCount >= MAX_CONSECUTIVE_FAILURES && isDisabled && (
+          {isAutoDisabled && (
             <p className='text-[var(--text-tertiary)] text-caption'>
-              Disabled after {MAX_CONSECUTIVE_FAILURES} consecutive failures
+              {disabledReason
+                ? describeScheduleDisable(disabledReason)
+                : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`}
             </p>
           )}
           {redeployMutation.isError && (

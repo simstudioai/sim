@@ -52,7 +52,10 @@ import {
   type ClaimedWorkflowSchedule,
   claimDueWorkflowSchedules,
 } from '@/lib/workflows/schedules/claim'
-import { notifyScheduleAutoDisabled } from '@/lib/workflows/schedules/disable-notifications'
+import {
+  notifyScheduleAutoDisabled,
+  type ScheduleDisableSnapshot,
+} from '@/lib/workflows/schedules/disable-notifications'
 import {
   SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
   SCHEDULE_EXECUTION_QUEUE_NAME,
@@ -80,7 +83,7 @@ const WORKFLOW_CHUNK_SIZE = 100
  * each fanning out to every workspace admin. Cap the mail so one tick can't turn
  * into hundreds of inline sends; the remainder is logged.
  */
-const STALE_SCHEDULE_RECOVERY_NOTIFY_LIMIT = 25
+const STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT = 25
 const MAX_TICK_DURATION_MS = 3 * 60 * 1000
 /** Lease for a schedule carrier that records neither its max duration nor its execution timeout. */
 const FALLBACK_SCHEDULE_EXECUTION_LEASE_MS = getExecutionReservationTtlMs()
@@ -495,10 +498,10 @@ async function applyScheduleRecoveryAccounting(params: {
   now: Date
   requestId: string
   executor?: DbOrTx
-}): Promise<{ disabled: boolean; updated: boolean }> {
+}): Promise<{ disabled: ScheduleDisableSnapshot | null; updated: boolean }> {
   const { payload, evidence, now, requestId, executor } = params
   const claimedAt = getSchedulePayloadClaimedAt(payload)
-  if (!claimedAt) return { disabled: false, updated: false }
+  if (!claimedAt) return { disabled: null, updated: false }
 
   const nextRunAt = getScheduleNextRunAt(payload, now)
   const context = `Error reconciling schedule ${payload.scheduleId} after ${evidence.outcome} recovery`
@@ -513,7 +516,7 @@ async function applyScheduleRecoveryAccounting(params: {
       context,
       executor,
     })
-    return { disabled: false, updated }
+    return { disabled: null, updated }
   }
 
   if (evidence.outcome === 'cancelled') {
@@ -526,7 +529,7 @@ async function applyScheduleRecoveryAccounting(params: {
       context,
       executor,
     })
-    return { disabled: false, updated }
+    return { disabled: null, updated }
   }
 
   const result = await applyScheduleFailureUpdate({
@@ -553,7 +556,7 @@ async function reconcileRecoveredScheduleAccounting(params: {
   now: Date
   requestId: string
   executor: DbOrTx
-}): Promise<{ disabled: boolean; reconciled: boolean }> {
+}): Promise<{ disabled: ScheduleDisableSnapshot | null; reconciled: boolean }> {
   const firstAttempt = await applyScheduleRecoveryAccounting(params)
   if (firstAttempt.updated) {
     return { disabled: firstAttempt.disabled, reconciled: true }
@@ -562,7 +565,7 @@ async function reconcileRecoveredScheduleAccounting(params: {
   const claimedAt = getSchedulePayloadClaimedAt(params.payload)
   const scheduledFor = params.payload.scheduledFor ? new Date(params.payload.scheduledFor) : null
   if (!claimedAt || !scheduledFor || Number.isNaN(scheduledFor.getTime())) {
-    return { disabled: false, reconciled: false }
+    return { disabled: null, reconciled: false }
   }
 
   const [schedule] = await params.executor
@@ -584,11 +587,11 @@ async function reconcileRecoveredScheduleAccounting(params: {
     !schedule.nextRunAt ||
     schedule.nextRunAt.getTime() !== scheduledFor.getTime()
   ) {
-    return { disabled: false, reconciled: true }
+    return { disabled: null, reconciled: true }
   }
 
   if (schedule.lastQueuedAt) {
-    return { disabled: false, reconciled: false }
+    return { disabled: null, reconciled: false }
   }
 
   const [restored] = await params.executor
@@ -604,7 +607,7 @@ async function reconcileRecoveredScheduleAccounting(params: {
     )
     .returning({ id: workflowSchedule.id })
 
-  if (!restored) return { disabled: false, reconciled: false }
+  if (!restored) return { disabled: null, reconciled: false }
 
   const retry = await applyScheduleRecoveryAccounting(params)
   return { disabled: retry.disabled, reconciled: retry.updated }
@@ -631,6 +634,7 @@ async function markClaimedScheduleFailed(
       scheduleId: schedule.id,
       reason: 'consecutive_failures',
       requestId,
+      snapshot: disabled,
     })
   }
 }
@@ -718,6 +722,7 @@ async function reconcileExistingScheduleJob(params: {
       scheduleId: schedule.id,
       reason: 'consecutive_failures',
       requestId,
+      snapshot: disabled,
     })
   }
 }
@@ -810,8 +815,9 @@ async function recoverStaleDatabaseScheduleJobs(now: Date): Promise<void> {
    * Collected inside the transaction, flushed after it commits. Emailing inside
    * would both notify about writes a rollback discards and issue pooled-client
    * reads while the transaction still holds row locks under the advisory lock.
+   * Keyed by schedule, each with the snapshot its disabling write returned.
    */
-  const disabledScheduleIds = new Set<string>()
+  const disabledSchedules = new Map<string, ScheduleDisableSnapshot>()
 
   await db.transaction(async (tx) => {
     const acquired = await tryAcquireAdvisoryXactLock(
@@ -928,7 +934,7 @@ async function recoverStaleDatabaseScheduleJobs(now: Date): Promise<void> {
         executor: tx,
       })
 
-      if (disabled) disabledScheduleIds.add(payload.scheduleId)
+      if (disabled) disabledSchedules.set(payload.scheduleId, disabled)
 
       /**
        * `updatedAt` is bumped even when accounting was deferred. The batch is
@@ -950,20 +956,21 @@ async function recoverStaleDatabaseScheduleJobs(now: Date): Promise<void> {
     }
   })
 
-  const disabledScheduleIdList = Array.from(disabledScheduleIds)
-  const notifiable = disabledScheduleIdList.slice(0, STALE_SCHEDULE_RECOVERY_NOTIFY_LIMIT)
-  if (disabledScheduleIdList.length > notifiable.length) {
-    logger.warn('Capped schedule auto-disable notifications for stale recovery batch', {
-      disabled: disabledScheduleIdList.length,
-      notified: notifiable.length,
+  const disabledScheduleList = Array.from(disabledSchedules)
+  if (disabledScheduleList.length > STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT) {
+    logger.warn('Capped schedule auto-disable emails for stale recovery batch', {
+      disabled: disabledScheduleList.length,
+      emailed: STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT,
     })
   }
 
-  for (const scheduleId of notifiable) {
+  for (const [index, [scheduleId, snapshot]] of disabledScheduleList.entries()) {
     await notifyScheduleAutoDisabled({
       scheduleId,
       reason: 'consecutive_failures',
       requestId: 'stale-schedule-recovery',
+      snapshot,
+      email: index < STALE_SCHEDULE_RECOVERY_EMAIL_LIMIT,
     })
   }
 }

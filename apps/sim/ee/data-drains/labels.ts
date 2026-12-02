@@ -20,6 +20,7 @@ export const DESTINATION_LABELS: Record<(typeof DESTINATION_TYPES)[number], stri
 }
 
 export const CADENCE_LABELS: Record<(typeof CADENCE_TYPES)[number], string> = {
+  every_15_minutes: 'Every 15 minutes',
   hourly: 'Every hour',
   daily: 'Every day',
 }

@@ -48,7 +48,9 @@ Self-hosted deployments need an external scheduler calling the authenticated sch
 
 ## Automatic disabling
 
-A schedule disables after 100 consecutive failures. A successful run resets the counter. The block shows a disabled badge; fix the cause, then use the badge to reactivate it.
+A schedule disables after 100 consecutive failures. A successful run resets the counter. Sim also turns a schedule off right away when a run can't be authenticated or authorized, the workflow is gone, the schedule is no longer valid, or the run needs a paid plan.
+
+The block shows a disabled badge with the reason; fix the cause, then use the badge to reactivate it. The schedule APIs return the reason as `disabledReason`, and the schedule's creator and the workspace admins get an email. To react in a workflow, use the **Schedule Disabled** event of [Sim Workspace Events](/workflows/triggers/sim).
 
 When execution admission is rate-limited with HTTP `429`, the schedule defers the attempt for five minutes without counting it as a workflow failure. Other failure classes, including repeated usage-limit refusals, can contribute to automatic disabling. Scheduled runs remain subject to the deployment's execution policy.
 

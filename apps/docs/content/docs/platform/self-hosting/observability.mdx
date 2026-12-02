@@ -103,13 +103,13 @@ Alert on `kube_cronjob_status_last_successful_time` with a threshold derived fro
 
 ## Telemetry
 
-Whether telemetry runs depends on how you deploy. A Docker Compose or source deployment enables server telemetry unless you turn it off, so a deployment with an egress policy should decide about this deliberately rather than inherit the default.
+Whether telemetry runs depends on how you deploy. The Helm chart and the bundled Compose files turn it off; running the image directly with `docker run`, or running from source, enables server telemetry unless you turn it off, so a deployment with an egress policy should decide about this deliberately rather than inherit the default.
 
 Telemetry has two halves that are decided at different times.
 
 | Half | When it is decided | Default |
 |---|---|---|
-| Server SDK | Runtime | **Off** on Helm (`app.envDefaults` sets `NEXT_TELEMETRY_DISABLED: "1"`); **on** for Docker Compose and source runs, which set nothing |
+| Server SDK | Runtime | **Off** on Helm (`app.envDefaults` sets `NEXT_TELEMETRY_DISABLED: "1"`) and on Docker Compose (`docker-compose.prod.yml` and `docker-compose.local.yml` default it to `1`; set `NEXT_TELEMETRY_DISABLED=0` in `.env` to opt in); **on** for a plain `docker run` of the image and for source runs, which set nothing |
 | Browser | Server setting at page render, then browser preferences | Disabled when `NEXT_TELEMETRY_DISABLED=1`; otherwise waits for session resolution and the signed-in user's saved preference. Hosted Sim also requires the applicable analytics permission. |
 
 `NEXT_TELEMETRY_DISABLED=1` also stops `POST /api/telemetry`, the relay that forwards submitted browser events, from forwarding anything. Otherwise it posts each event to `TELEMETRY_ENDPOINT` as-is, or to the endpoint in `apps/sim/telemetry.config.ts`. Because these events are unauthenticated input, the relay never sends `OTEL_EXPORTER_OTLP_HEADERS` with them.

@@ -31,6 +31,10 @@ import {
 import { resolveDeployedWebhookUrl } from '@/lib/webhooks/deployed-urls'
 import { POLL_BACKOFF_UNTIL_KEY, POLL_SOURCE_FAILURES_KEY } from '@/lib/webhooks/polling/utils'
 import {
+  readScheduleDisableReason,
+  type ScheduleDisableReason,
+} from '@/lib/workflows/schedules/disable-reasons'
+import {
   isInternalTriggerProvider,
   isPollingWebhookProvider,
   POLLING_PROVIDERS,
@@ -52,6 +56,7 @@ export interface WorkflowTriggerHealth {
   provider: string | null
   enabled: boolean
   status: WorkflowTriggerStatus
+  disabledReason: ScheduleDisableReason | null
   failedCount: number
   lastFailedAt: Date | null
   nextRunAt: Date | null
@@ -187,6 +192,7 @@ export function toWorkflowTriggerHealth(record: LiveWorkflowTriggerRecord): Work
       provider: null,
       enabled: status === 'active',
       status,
+      disabledReason: readScheduleDisableReason(row.status, row.disabledReason),
       failedCount: row.failedCount,
       lastFailedAt: row.lastFailedAt,
       nextRunAt: row.nextRunAt,
@@ -204,6 +210,7 @@ export function toWorkflowTriggerHealth(record: LiveWorkflowTriggerRecord): Work
     provider: row.provider,
     enabled: row.isActive,
     status: row.isActive ? 'active' : 'disabled',
+    disabledReason: null,
     failedCount: row.failedCount ?? 0,
     lastFailedAt: row.lastFailedAt,
     nextRunAt: null,
@@ -325,11 +332,12 @@ class TriggerSwitchConflict extends Error {}
  * switched, since the caller's read is not written, the whole transaction rolls
  * back and the result is `null`, so a caller never commits part of a block.
  *
- * Enabling a schedule resets both failure counters and arms `nextRunAt`;
- * disabling clears the pending run and any claim. Enabling a webhook resets the
- * failure count and drops a poller's source backoff, so a re-enabled polling
- * trigger is polled on the next tick instead of waiting out a window earned
- * before it was disabled.
+ * Enabling a schedule resets both failure counters, clears the reason Sim
+ * recorded when it turned the schedule off, and arms `nextRunAt`; disabling
+ * clears the pending run and any claim, and records no reason, since a person
+ * asked for it. Enabling a webhook resets the failure count and drops a
+ * poller's source backoff, so a re-enabled polling trigger is polled on the
+ * next tick instead of waiting out a window earned before it was disabled.
  */
 export async function setLiveTriggersEnabled(input: {
   workflowId: string
@@ -350,12 +358,19 @@ export async function setLiveTriggersEnabled(input: {
             enabled
               ? {
                   status: 'active',
+                  disabledReason: null,
                   failedCount: 0,
                   infraRetryCount: 0,
                   nextRunAt: schedule.nextRunAt,
                   updatedAt: now,
                 }
-              : { status: 'disabled', nextRunAt: null, lastQueuedAt: null, updatedAt: now }
+              : {
+                  status: 'disabled',
+                  disabledReason: null,
+                  nextRunAt: null,
+                  lastQueuedAt: null,
+                  updatedAt: now,
+                }
           )
           .where(
             and(

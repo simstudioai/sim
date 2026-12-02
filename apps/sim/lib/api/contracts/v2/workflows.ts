@@ -26,6 +26,7 @@ import {
   versionNumberSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
+import { scheduleDisableReasonSchema } from '@/lib/api/contracts/schedules'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   V1_IMPORT_DESCRIPTION_MAX_LENGTH,
@@ -81,6 +82,7 @@ import { PERSISTED_WORKFLOW_EXECUTION_STATUSES } from '@/lib/logs/types'
 import { MAX_MCP_TOOL_NAME_BYTES } from '@/lib/mcp/constants'
 import { mcpOperationPolicySchema } from '@/lib/mcp/operation-policy'
 import { WORKFLOW_SKIPPED_ITEM_TYPES } from '@/lib/workflows/editing/types'
+import { SCHEDULE_DISABLE_REASONS } from '@/lib/workflows/schedules/disable-reasons'
 
 export const V2_WORKFLOW_RUN_ID_HEADER = 'X-Run-Id'
 
@@ -1388,7 +1390,12 @@ const v2WorkflowTriggerSchema = z
     status: z
       .enum(['active', 'disabled', 'completed'])
       .describe(
-        '`disabled` after a manual disable or an automatic one following repeated failures. `completed` applies only to schedules that have no runs left.'
+        '`disabled` after a manual disable or an automatic one, such as after repeated failures; `disabledReason` says why Sim disabled a schedule. `completed` applies only to schedules that have no runs left.'
+      ),
+    disabledReason: scheduleDisableReasonSchema
+      .nullable()
+      .describe(
+        `Why Sim turned a schedule off on its own: ${SCHEDULE_DISABLE_REASONS.join(', ')}. Null while the trigger is active or completed, when a person disabled it, and for non-schedules.`
       ),
     failedCount: z
       .number()
@@ -1500,6 +1507,7 @@ const v2WorkspaceScheduleSchema = v2WorkflowTriggerSchema
     blockId: true,
     enabled: true,
     status: true,
+    disabledReason: true,
     failedCount: true,
     lastFailedAt: true,
     nextRunAt: true,
