@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Button,
   badgeVariants,
@@ -165,6 +165,8 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
   const resolve = useResolveFileCommentThread()
   /** Bumped after the viewer's own reply posts, to clear the box; others' replies leave it alone. */
   const [sentReplies, setSentReplies] = useState(0)
+  /** The unsent reply, kept here because the reply box closes whenever another thread is selected. */
+  const replyDraftRef = useRef('')
   if (!comments) return null
 
   const isActive = comments.activeThreadId === thread.id
@@ -258,12 +260,19 @@ export function CommentThreadCard({ thread, isDetached }: CommentThreadCardProps
             members={comments.members}
             placeholder='Reply'
             submitLabel='Reply'
+            initialBody={replyDraftRef.current}
+            onDraftChange={(body) => {
+              replyDraftRef.current = body
+            }}
             isPending={reply.isPending}
             onSubmit={(body) =>
               reply.mutate(
                 { ...target, body },
                 {
-                  onSuccess: () => setSentReplies((count) => count + 1),
+                  onSuccess: () => {
+                    replyDraftRef.current = ''
+                    setSentReplies((count) => count + 1)
+                  },
                   onError: (error) =>
                     toast.error(getErrorMessage(error, 'Could not post the reply')),
                 }

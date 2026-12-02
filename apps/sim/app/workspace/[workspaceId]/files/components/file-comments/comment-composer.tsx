@@ -120,6 +120,8 @@ interface CommentComposerProps {
   isPending?: boolean
   onSubmit: (body: string) => void
   onCancel?: () => void
+  /** Receives the unsent body after every change, so a caller can restore it into a new composer. */
+  onDraftChange?: (body: string) => void
 }
 
 /**
@@ -137,6 +139,7 @@ export function CommentComposer({
   isPending = false,
   onSubmit,
   onCancel,
+  onDraftChange,
 }: CommentComposerProps) {
   const [initial] = useState(() => toDraft(initialBody ?? ''))
   const [text, setText] = useState(initial.text)
@@ -181,16 +184,21 @@ export function CommentComposer({
 
   const syncQuery = (value: string, caret: number) => setQuery(findMentionQuery(value, caret))
 
+  const update = (nextText: string, nextMentions: PlacedMention[]) => {
+    setText(nextText)
+    setMentions(nextMentions)
+    onDraftChange?.(toBody(nextText, nextMentions))
+  }
+
   const pick = (member: WorkspaceMember) => {
     if (!query) return
     const caret = query.start + 1 + query.query.length
     const inserted = `@${member.name} `
     const next = text.slice(0, query.start) + inserted + text.slice(caret)
-    setMentions((current) => [
-      ...carryMentions(current, text, next),
+    update(next, [
+      ...carryMentions(mentions, text, next),
       { start: query.start, name: member.name, userId: member.userId },
     ])
-    setText(next)
     setQuery(null)
     pendingCaretRef.current = query.start + inserted.length
   }
@@ -249,8 +257,7 @@ export function CommentComposer({
             )}
             onChange={(event) => {
               const next = event.target.value
-              setMentions((current) => carryMentions(current, text, next))
-              setText(next)
+              update(next, carryMentions(mentions, text, next))
               syncQuery(next, event.target.selectionStart)
             }}
             onSelect={(event) =>
