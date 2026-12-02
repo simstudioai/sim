@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
+import { connect, type Socket } from 'node:net'
 import path from 'node:path'
 import {
   healthzResponseSchema,
   SANDBOX_AGENT_EXPIRES_AT_ENV,
   SANDBOX_AGENT_ROUTES,
-  sandboxAgentProcessEventsPath,
 } from '@sim/sandbox-agent-protocol'
 import { generateId } from '@sim/utils/id'
 import { describe, expect, it, vi } from 'vitest'
@@ -66,17 +66,29 @@ describe('request limits', () => {
 
   it('refuses requests beyond the in-flight cap before authenticating them', async () => {
     const agent = await startTestAgent()
+    const sockets: Socket[] = []
     try {
-      const processKey = generateId()
-      const running = await agent.startProcess({ processKey, shell: 'sleep 30', timeoutMs: 30_000 })
-      const streams = await Promise.all(
-        Array.from({ length: 260 }, () => agent.request(sandboxAgentProcessEventsPath(processKey)))
+      // Raw sockets, so no client connection pool limits how many requests reach the agent: each
+      // sends an authorized request whose body never arrives, holding its handler in flight.
+      const port = Number(new URL(agent.baseUrl).port)
+      for (let index = 0; index < 260; index++) {
+        const socket = connect(port, '127.0.0.1')
+        socket.on('error', () => {})
+        socket.write(
+          `POST ${SANDBOX_AGENT_ROUTES.lifetime} HTTP/1.1\r\nHost: agent\r\nAuthorization: Bearer ${agent.token}\r\nContent-Length: 64\r\n\r\n`
+        )
+        sockets.push(socket)
+      }
+      await vi.waitFor(
+        async () => {
+          const refused = await fetch(`${agent.baseUrl}${SANDBOX_AGENT_ROUTES.fileStat}?path=/tmp`)
+          expect(refused.status).toBe(503)
+          expect(await refused.json()).toMatchObject({ error: { code: 'overloaded' } })
+        },
+        { timeout: 10_000, interval: 100 }
       )
-      const refused = await fetch(`${agent.baseUrl}${SANDBOX_AGENT_ROUTES.fileStat}?path=/tmp`)
-      expect(refused.status).toBe(503)
-      expect(await refused.json()).toMatchObject({ error: { code: 'overloaded' } })
-      for (const stream of [running, ...streams]) await stream.body?.cancel()
     } finally {
+      for (const socket of sockets) socket.destroy()
       await agent.stop()
     }
   })
