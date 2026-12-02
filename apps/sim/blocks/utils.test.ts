@@ -403,17 +403,22 @@ describe('getModelFieldDefaults', () => {
     options: getAgentModelOptions,
     defaultValue: DEFAULT_BLOCK_MODEL,
   }
+  afterEach(() => setEnvFlags({ isHosted: false }))
 
   it('starts a field that offers Auto on Auto on hosted Sim, then its declared default', () => {
-    expect(getModelFieldDefaults(agentModel, true)).toEqual(['sim-auto', DEFAULT_BLOCK_MODEL])
-    expect(
-      getModelFieldDefaults({ ...agentModel, options: getModelOptionsWithAuto }, true)
-    ).toEqual(['sim-auto', DEFAULT_BLOCK_MODEL])
+    setEnvFlags({ isHosted: true })
+    expect(getModelFieldDefaults(agentModel)).toEqual(['sim-auto', DEFAULT_BLOCK_MODEL])
+    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptionsWithAuto })).toEqual([
+      'sim-auto',
+      DEFAULT_BLOCK_MODEL,
+    ])
   })
 
   it('keeps the declared default on self-hosted Sim and where the field offers no Auto', () => {
-    expect(getModelFieldDefaults(agentModel, false)).toEqual([DEFAULT_BLOCK_MODEL])
-    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptions }, true)).toEqual([
+    setEnvFlags({ isHosted: false })
+    expect(getModelFieldDefaults(agentModel)).toEqual([DEFAULT_BLOCK_MODEL])
+    setEnvFlags({ isHosted: true })
+    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptions })).toEqual([
       DEFAULT_BLOCK_MODEL,
     ])
   })

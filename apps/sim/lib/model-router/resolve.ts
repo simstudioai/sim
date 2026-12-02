@@ -1,7 +1,7 @@
 import { createHash } from 'crypto'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { getApiKeyWithBYOK } from '@/lib/api-key/byok'
+import { hasHostedModelKey } from '@/lib/api-key/byok'
 import { env } from '@/lib/core/config/env'
 import { getCostMultiplier, isHosted } from '@/lib/core/config/env-flags'
 import type {
@@ -193,36 +193,40 @@ function writeDecisionCache(key: string, tier: AutoTierId): void {
 }
 
 /**
- * Whether this run can actually serve `model`: its provider resolves and is not
- * blacklisted by the deployment, the workspace's model permissions allow it,
- * and a key for it exists — asked of the same resolver the provider call uses,
- * so a free payer with no BYOK key for the provider rules the model out here
- * instead of failing the block after routing. An Auto block carries no key of
- * its own on hosted Sim, so none is passed. A run without a workspace resolves
- * its key at the provider and skips the key check.
+ * Whether this run can serve `model`: its provider resolves and is not blacklisted by the
+ * deployment, the workspace's model permissions allow it, and a key for it exists
+ * (`hasHostedModelKey`, which resolves no key). Only a confirmed refusal rules a model out: a
+ * key check that fails (a database blip, a payer balance that cannot be read) leaves the choice
+ * to the provider call instead of walking every candidate into the fallback. A run without a
+ * workspace resolves its key at the provider.
  */
 async function canServeModel(model: string, ctx: ExecutionContext): Promise<boolean> {
+  let providerId: string
   try {
-    const providerId = getProviderFromModel(model)
+    providerId = getProviderFromModel(model)
     await validateModelProvider(ctx.userId, ctx.workspaceId ?? undefined, model, ctx)
-    if (ctx.workspaceId) {
-      await getApiKeyWithBYOK(
-        providerId,
-        model,
-        ctx.workspaceId,
-        undefined,
-        ctx.abortSignal,
-        ctx.metadata?.billingAttribution
-      )
-    }
-    return true
   } catch {
-    logger.info('sim-auto candidate unavailable, trying the next one', { model })
+    logger.info('sim-auto candidate not permitted, trying the next one', { model })
     return false
+  }
+  if (!ctx.workspaceId) return true
+  try {
+    const hasKey = await hasHostedModelKey(providerId, model, ctx.workspaceId, {
+      billingAttribution: ctx.metadata?.billingAttribution,
+      signal: ctx.abortSignal,
+    })
+    if (!hasKey) logger.info('sim-auto candidate has no key for this run', { model })
+    return hasKey
+  } catch (error) {
+    logger.warn('sim-auto key check failed, leaving the key to the provider call', {
+      model,
+      error: getErrorMessage(error, 'unknown key check error'),
+    })
+    return true
   }
 }
 
-/** Memoizes {@link canServeModel} for one resolution, which asks about a model at most once. */
+/** {@link canServeModel} memoized for one resolution, which asks about each model at most once. */
 function createServeCheck(ctx: ExecutionContext): (model: string) => Promise<boolean> {
   const verdicts = new Map<string, Promise<boolean>>()
   return (model) => {
@@ -236,19 +240,20 @@ function createServeCheck(ctx: ExecutionContext): (model: string) => Promise<boo
 }
 
 /**
- * Picks the first servable model of the chosen tier, then of each lower tier
- * for the same media kind. Never crosses into another media kind's column, so a
- * text-only model can never be handed an image. Returns null when nothing in
- * the column is servable and the caller falls back.
+ * Picks the first servable model of the chosen tier, then of each lower tier, then of each
+ * higher one, for the same media kind: over-routing only costs more, while dropping to the
+ * fallback leaves the pool. Never crosses into another media kind's column, so a text-only
+ * model can never be handed an image. Returns null when nothing in the column is servable.
  */
 async function pickModelForTier(
   mediaKind: AutoMediaKind,
   tier: AutoTierId,
   canServe: (model: string) => Promise<boolean>
 ): Promise<string | null> {
-  const startIndex = TIERS.findIndex((t) => t.id === tier)
-  for (let i = startIndex; i >= 0; i--) {
-    for (const model of POOL[mediaKind][TIERS[i].id]) {
+  const tierIndex = TIERS.findIndex((t) => t.id === tier)
+  const order = [...TIERS.slice(0, tierIndex + 1).reverse(), ...TIERS.slice(tierIndex + 1)]
+  for (const { id } of order) {
+    for (const model of POOL[mediaKind][id]) {
       if (await canServe(model)) return model
     }
   }
@@ -407,6 +412,11 @@ export async function resolveAutoModel(args: {
     }
   }
 
+  // The router only picks within the media kind's column, so skip it when nothing there is
+  // servable (a free payer whose own keys are all for other providers).
+  const anyServable = await pickModelForTier(signals.mediaKind, TIERS[0].id, canServe)
+  if (!anyServable) return fallback()
+
   let decision: {
     tier: AutoTierId
     decidedBy: 'llm' | 'cache'
@@ -449,7 +459,6 @@ export async function resolveAutoModel(args: {
     return fallback()
   }
 
-  const model = await pickModelForTier(signals.mediaKind, decision.tier, canServe)
-  if (!model) return fallback()
+  const model = (await pickModelForTier(signals.mediaKind, decision.tier, canServe)) ?? anyServable
   return routed(model, decision.tier, decision.decidedBy, decision.cost, decision.usage)
 }

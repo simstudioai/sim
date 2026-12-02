@@ -18,7 +18,6 @@ import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import type { SubBlockConfig } from '@/blocks/types'
-import { getModelFieldDefaults, offersAutoModel } from '@/blocks/utils'
 import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
@@ -326,17 +325,10 @@ export const ComboBox = memo(function ComboBox({
 
   /**
    * Determines the default option value to use.
-   * Priority: Auto on hosted Sim for a model field that offers it > explicit defaultValue >
-   * DEFAULT_BLOCK_MODEL for model field > first option
+   * Priority: explicit defaultValue > DEFAULT_BLOCK_MODEL for model field > first option.
+   * Names the model an empty field runs on; a new block's Auto start is seeded at creation.
    */
   const defaultOptionValue = useMemo(() => {
-    if (offersAutoModel(config)) {
-      const autoInOptions = getModelFieldDefaults(config, deploymentShape.hosted).find((model) =>
-        evaluatedOptions.some((opt) => getOptionValue(opt) === model)
-      )
-      if (autoInOptions) return autoInOptions
-    }
-
     if (defaultValue !== undefined) {
       // Validate that the default value exists in the available (filtered) options
       const defaultInOptions = evaluatedOptions.find((opt) => getOptionValue(opt) === defaultValue)
@@ -371,7 +363,7 @@ export const ComboBox = memo(function ComboBox({
     }
 
     return undefined
-  }, [defaultValue, evaluatedOptions, subBlockId, getOptionValue, config, deploymentShape.hosted])
+  }, [defaultValue, evaluatedOptions, subBlockId, getOptionValue, config.emptyIsValid])
 
   /**
    * Resolve the user-facing text for the current stored value.
