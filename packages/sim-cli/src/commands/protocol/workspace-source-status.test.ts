@@ -644,6 +644,31 @@ describe('workspaces source status', () => {
     expect(report.diagnostics ?? []).toEqual([])
   })
 
+  it('leaves out a key-taken finding the compile pins to a line of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'Two blocks are named "Agent".',
+            file: 'workflows/ingest/workflow.ts',
+            line: 1,
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 0 })
+    expect(report.diagnostics ?? []).toEqual([])
+  })
+
   it('keeps a plan refusal about a workflow an apply sends by its base: status counts the error the apply refuses with', async () => {
     mockRequest.mockResolvedValue(
       dry(
@@ -668,6 +693,30 @@ describe('workspaces source status', () => {
     const report = printed()
     expect(report.plan).toMatchObject({ delete: 1, errors: 1 })
     expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_PLAN_REF_DELETED' })])
+  })
+
+  it('keeps a key-taken refusal pinned to the folder of a workflow an apply sends by its base', async () => {
+    mockRequest.mockResolvedValue(
+      dry(
+        [{ kind: 'workflow', key: 'ingest', action: 'noop' }],
+        [
+          {
+            code: 'E_NAME_TAKEN',
+            severity: 'error',
+            message: 'The workflow key "ingest" belongs to "Other".',
+            file: 'workflows/ingest/workflow.ts',
+            kind: 'workflow',
+            key: 'ingest',
+          },
+        ]
+      )
+    )
+
+    await run('status')
+
+    const report = printed()
+    expect(report.plan).toMatchObject({ errors: 1 })
+    expect(report.diagnostics).toEqual([expect.objectContaining({ code: 'E_NAME_TAKEN' })])
   })
 
   it('keeps lint findings on a workflow edited here, which an apply sends whole', async () => {

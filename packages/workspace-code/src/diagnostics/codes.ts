@@ -358,13 +358,14 @@ const SHARED_CODE_SET: ReadonlySet<string> = new Set(SHARED_CODES)
 
 /**
  * Whether a finding comes from evaluating a workflow folder's files (compile, lint): a workflow
- * pipeline code, or one {@link SHARED_CODES} holds pinned to a file. The server reports these only
- * for a folder sent whole; a workspace code (a plan check such as `E_PLAN_REF_DELETED`, a held
- * reference, a stale resource) can be about any folder, sent whole or by its base.
+ * pipeline code, or one {@link SHARED_CODES} holds pinned to a line of a file. The server reports
+ * these only for a folder sent whole; a workspace code (a plan check such as `E_PLAN_REF_DELETED`,
+ * a held reference, a stale resource) can be about any folder, sent whole or by its base. A
+ * workspace finding of a shared code points at the resource's file but never at a line in it.
  */
-export function isFolderEvaluationFinding(finding: { code: string; file?: string }): boolean {
+export function isFolderEvaluationFinding(finding: { code: string; line?: number }): boolean {
   if (OWN_CODE_SET.has(finding.code)) return false
-  return !SHARED_CODE_SET.has(finding.code) || finding.file !== undefined
+  return !SHARED_CODE_SET.has(finding.code) || finding.line !== undefined
 }
 
 /**
