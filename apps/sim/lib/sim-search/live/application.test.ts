@@ -1270,6 +1270,18 @@ describe('authorized live retrieval', () => {
       })
     })
 
+    it('keys a listing by the filters the caller sent, not the end date the listing implies', async () => {
+      mocks.accounts.mockResolvedValue([account])
+      await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, query: '', filters: { sortBy: 'newest' }, activitySurface: 'search' },
+      })
+
+      expect(mocks.recordSearchActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ search: ['', { sortBy: 'newest' }, undefined, undefined] })
+      )
+    })
+
     it('reports no integration it skipped, and no surface when the caller set none', async () => {
       mocks.accounts.mockResolvedValue([account, notion])
       await searchLiveKnowledge.execute({

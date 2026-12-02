@@ -1084,7 +1084,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       surface: input.activitySurface,
       userId,
       scope: resourceScopeFromOwner(input),
-      search: [input.query, input.filters, input.nativeQueries, input.involving],
+      search: [input.query, requestedFilters, input.nativeQueries, input.involving],
       integrations: integrationOutcomes(searched.map(({ status }) => status)),
     })
     return {
