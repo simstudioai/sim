@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-18",
+  "updatedAt": "2026-12-02",
   "integrations": [
     {
       "type": "onepassword",
@@ -19804,6 +19804,55 @@
       "integrationType": "commerce",
       "tags": ["automation", "data-analytics", "payments"],
       "updatedAt": "2026-08-18"
+    },
+    {
+      "type": "oracle_p6",
+      "slug": "oracle-primavera-p6",
+      "name": "Oracle Primavera P6",
+      "description": "Read and update P6 EPPM projects, activities, and schedules",
+      "longDescription": "Connect a Primavera P6 EPPM database through a saved P6 user. List projects and activities with their dates, progress, and float; read any P6 object type such as WBS, resources, assignments, relationships, codes, and UDFs; create, update, and delete objects; and run the scheduler on a project. P6 security for the connected user still applies.",
+      "bgColor": "#FFFFFF",
+      "iconName": "OracleIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/oracle_p6",
+      "operations": [
+        {
+          "name": "List Projects",
+          "description": "List projects in the P6 database with their status, data date, and key dates. Filter with a P6 filter expression."
+        },
+        {
+          "name": "List Activities",
+          "description": "List activities with their status, dates, progress, and float, optionally for one project. Filter with a P6 filter expression."
+        },
+        {
+          "name": "Query Objects",
+          "description": "Read any P6 object type (WBS, resources, assignments, relationships, codes, UDFs, and more), returning the P6 fields you name."
+        },
+        {
+          "name": "Create Objects",
+          "description": "Create one or more P6 objects of one type, such as activities, relationships, or resource assignments."
+        },
+        {
+          "name": "Update Objects",
+          "description": "Update one or more P6 objects of one type by ObjectId, such as recording activity progress with actual dates and percent complete."
+        },
+        {
+          "name": "Delete Object",
+          "description": "Delete one P6 object by ObjectId."
+        },
+        {
+          "name": "Schedule Project",
+          "description": "Run the P6 scheduler on a project, optionally moving its data date, and return the scheduling job status."
+        }
+      ],
+      "operationCount": 7,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "oracle-p6",
+      "category": "tools",
+      "integrationType": "productivity",
+      "tags": ["project-management", "scheduling"],
+      "updatedAt": "2026-12-02"
     },
     {
       "type": "otter_v2",

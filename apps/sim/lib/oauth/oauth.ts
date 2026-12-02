@@ -1445,6 +1445,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'oracle-fusion',
   },
+  'oracle-p6': {
+    name: 'Oracle Primavera P6',
+    icon: OracleIcon,
+    services: {
+      'oracle-p6': {
+        name: 'Oracle Primavera P6',
+        description: 'Connect a P6 EPPM database with a P6 user.',
+        providerId: 'oracle-p6',
+        serviceAccountProviderId: 'oracle-p6-service-account',
+        icon: OracleIcon,
+        baseProviderIcon: OracleIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'oracle-p6',
+  },
   reddit: {
     name: 'Reddit',
     icon: RedditIcon,

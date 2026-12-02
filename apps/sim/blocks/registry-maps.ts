@@ -321,6 +321,7 @@ import {
   OracleFusionFinancialsBlock,
   OracleFusionFinancialsBlockMeta,
 } from '@/blocks/blocks/oracle_fusion_financials'
+import { OracleP6Block, OracleP6BlockMeta } from '@/blocks/blocks/oracle_p6'
 import { OracleDatabaseBlock, OracleDatabaseBlockMeta } from '@/blocks/blocks/oracledb'
 import { OrganizationBlock } from '@/blocks/blocks/organization'
 import { OtterBlock, OtterBlockMeta, OtterV2Block } from '@/blocks/blocks/otter'
@@ -807,6 +808,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   onepassword: OnePasswordBlock,
   openai: OpenAIBlock,
   oracle_fusion_financials: OracleFusionFinancialsBlock,
+  oracle_p6: OracleP6Block,
   oracledb: OracleDatabaseBlock,
   organization: OrganizationBlock,
   otter: OtterBlock,
@@ -1214,6 +1216,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   onepassword: OnePasswordBlockMeta,
   openai: OpenAIBlockMeta,
   oracle_fusion_financials: OracleFusionFinancialsBlockMeta,
+  oracle_p6: OracleP6BlockMeta,
   oracledb: OracleDatabaseBlockMeta,
   otter: OtterBlockMeta,
   outlook: OutlookBlockMeta,

@@ -136,6 +136,7 @@ export const FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID = 'fivetran-service-account' a
 export const NETSUITE_SERVICE_ACCOUNT_PROVIDER_ID = 'netsuite-service-account' as const
 export const ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-epm-service-account' as const
 export const ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-fusion-service-account' as const
+export const ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-p6-service-account' as const
 export const GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID = 'greenhouse-service-account' as const
 export const JAMA_SERVICE_ACCOUNT_PROVIDER_ID = 'jama-service-account' as const
 export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account' as const
@@ -167,6 +168,7 @@ export type ClientCredentialAccountProviderId =
   | typeof FIVETRAN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JAMA_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1239,6 +1241,45 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.oracle.com/en/cloud/saas/applications-common/26b/farca/Quick_Start.html',
     helpText:
       'The application URL is validated when saved. Oracle authenticates the integration user on the first product request.',
+  },
+  [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Oracle Primavera P6',
+    connectNoun: 'P6 user',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'P6 web services URL',
+        placeholder: 'https://p6.example.com/p6ws',
+        secret: false,
+        hintPattern: /^https:\/\//i,
+        hintMessage: 'Expected the HTTPS URL of your P6 EPPM web services.',
+        hint: 'The address your P6 web services are deployed at, usually ending in /p6ws. It must be reachable from Sim over https.',
+      },
+      {
+        id: 'clientId',
+        label: 'Database name',
+        placeholder: 'PMDB',
+        secret: false,
+        hint: 'The P6 database to sign in to, as listed on the P6 sign-in page or by your P6 administrator.',
+      },
+      {
+        id: 'username',
+        label: 'Username',
+        placeholder: 'Enter the P6 username',
+        secret: false,
+      },
+      {
+        id: 'clientSecret',
+        label: 'Password',
+        placeholder: 'Enter the P6 password',
+        secret: true,
+        preserveWhitespace: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/oracle_p6',
+    helpText:
+      'Sim signs in to check these details when you save. Use a dedicated P6 user with web services access and only the project security your workflows need.',
   },
 }
 

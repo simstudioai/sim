@@ -652,6 +652,7 @@ export const blockTypeToIconMap: Record<string, IconComponent> = {
   onepassword: OnePasswordIcon,
   openai: OpenAIIcon,
   oracle_fusion_financials: OracleIcon,
+  oracle_p6: OracleIcon,
   oracledb: OracleIcon,
   organization: OrganizationSearchIcon,
   otter: OtterIcon,
