@@ -1,0 +1,213 @@
+import type { V1Container, V1Pod, V1SecurityContext } from '@kubernetes/client-node'
+import {
+  SANDBOX_AGENT_EXPIRES_AT_ENV,
+  SANDBOX_AGENT_PORT,
+  SANDBOX_AGENT_TOKEN_SHA256_ENV,
+} from '@sim/sandbox-agent-protocol'
+import {
+  halfQuantity,
+  type KubernetesSandboxSettings,
+} from '@/lib/execution/remote-sandbox/kubernetes/settings'
+import type { SandboxKind } from '@/lib/execution/remote-sandbox/types'
+
+/** Marks every pod this provider creates; the reaper and session lookup select on it. */
+const MANAGED_BY_LABEL = 'app.kubernetes.io/managed-by'
+const MANAGED_BY_VALUE = 'sim'
+const SANDBOX_KIND_LABEL = 'sim.ai/sandbox-kind'
+/** Present only on session pods; its value is {@link sessionLabelValue} of the session key. */
+export const SESSION_LABEL = 'sim.ai/session'
+/** Epoch milliseconds after which the reaper may delete the pod. */
+export const EXPIRES_AT_ANNOTATION = 'sim.ai/expires-at'
+
+/** Pod label selector for every sandbox pod Sim manages. */
+export const MANAGED_SELECTOR = `${MANAGED_BY_LABEL}=${MANAGED_BY_VALUE}`
+
+/** A pod never runs longer than this: E2B's continuous-runtime cap, applied as `activeDeadlineSeconds`. */
+export const SANDBOX_POD_MAX_LIFETIME_MS = 24 * 60 * 60 * 1000
+
+export const SANDBOX_CONTAINER_NAME = 'sandbox'
+const AGENT_INIT_CONTAINER_NAME = 'sim-agent'
+const AGENT_VOLUME = 'sim-agent'
+const AGENT_DIRECTORY = '/opt/sim-agent'
+const AGENT_BINARY = `${AGENT_DIRECTORY}/sim-sandbox-agent`
+const AGENT_PORT_NAME = 'agent'
+/** The agent binary is ~100 MB per architecture; the volume holds only it. */
+const AGENT_VOLUME_SIZE = '256Mi'
+
+/**
+ * Writable scratch the sandbox user and dependency installs need. Each is an emptyDir capped at
+ * the pod's ephemeral-storage limit, so a runaway write is evicted rather than filling the node.
+ */
+const SCRATCH_MOUNTS = [
+  { name: 'tmp', mountPath: '/tmp' },
+  { name: 'home', mountPath: '/home/user' },
+  { name: 'deps', mountPath: '/opt/sim-deps' },
+] as const
+
+/**
+ * The agent runs as root inside the sandbox runtime so it can run `root` commands and drop to
+ * uid 1000 for user code, but with only the capabilities that requires: changing file ownership
+ * and identity, reading and writing across users' files, and signalling process groups.
+ */
+const SANDBOX_CAPABILITIES = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL']
+
+/** Everything a sandbox pod is built from. */
+interface SandboxPodInput {
+  name: string
+  kind: SandboxKind
+  image: string
+  settings: KubernetesSandboxSettings
+  /** Hex SHA-256 of the agent's bearer token. */
+  tokenDigest: string
+  expiresAtMs: number
+  /** {@link sessionLabelValue} of the session key, for a session pod. */
+  sessionLabel?: string
+}
+
+function agentInstallerContainer(input: SandboxPodInput, security: V1SecurityContext): V1Container {
+  return {
+    name: AGENT_INIT_CONTAINER_NAME,
+    image: input.settings.images.agent,
+    command: ['/sim-sandbox-agent', 'install', AGENT_BINARY],
+    volumeMounts: [{ name: AGENT_VOLUME, mountPath: AGENT_DIRECTORY }],
+    // Explicit, because the namespace's ResourceQuota counts limits and a LimitRange default
+    // would otherwise size it. Copying one binary needs little CPU; the limit leaves the Bun
+    // runtime its working set.
+    resources: {
+      requests: { cpu: '10m', memory: '32Mi', 'ephemeral-storage': '32Mi' },
+      limits: { cpu: '100m', memory: '128Mi', 'ephemeral-storage': '32Mi' },
+    },
+    securityContext: { ...security, capabilities: { drop: ['ALL'] }, readOnlyRootFilesystem: true },
+  }
+}
+
+/**
+ * The pod for one sandbox. Pure, so its security properties are asserted directly:
+ *
+ * - It runs under the configured RuntimeClass (the isolation boundary) and never receives a
+ *   service-account token, Service environment, host namespace, or privilege escalation.
+ * - The agent binary comes from an init container into a volume the sandbox mounts read-only, so
+ *   any image can host the agent and user code cannot replace the binary the agent re-executes.
+ * - `shareProcessNamespace` puts the pause container at PID 1 to reap zombies the agent (a Bun
+ *   process, which cannot reap) would otherwise leave behind.
+ * - `activeDeadlineSeconds` is the hard lifetime cap, set once and never raised; the agent's own
+ *   deadline (`expiresAtMs`) ends the pod earlier, and `restartPolicy: Never` keeps it ended.
+ */
+export function buildSandboxPod(input: SandboxPodInput): V1Pod {
+  const { settings } = input
+  const { cpu, memory, ephemeralStorage } = settings.resources
+  const security: V1SecurityContext = {
+    allowPrivilegeEscalation: false,
+    privileged: false,
+    runAsUser: 0,
+    runAsGroup: 0,
+    // Kept under every runtime: admission never sees the runtime, and gVisor's runsc enforces
+    // the OCI seccomp filter inside its sandbox (its `oci-seccomp` flag defaults on) rather than
+    // refusing the container. Under runc it is the usual host-kernel filter.
+    seccompProfile: { type: 'RuntimeDefault' },
+  }
+  return {
+    apiVersion: 'v1',
+    kind: 'Pod',
+    metadata: {
+      name: input.name,
+      namespace: settings.namespace,
+      labels: {
+        [MANAGED_BY_LABEL]: MANAGED_BY_VALUE,
+        [SANDBOX_KIND_LABEL]: input.kind,
+        ...(input.sessionLabel ? { [SESSION_LABEL]: input.sessionLabel } : {}),
+      },
+      annotations: { [EXPIRES_AT_ANNOTATION]: String(input.expiresAtMs) },
+    },
+    spec: {
+      ...(settings.runtimeClassName ? { runtimeClassName: settings.runtimeClassName } : {}),
+      restartPolicy: 'Never',
+      automountServiceAccountToken: false,
+      enableServiceLinks: false,
+      shareProcessNamespace: true,
+      hostNetwork: false,
+      hostPID: false,
+      hostIPC: false,
+      activeDeadlineSeconds: SANDBOX_POD_MAX_LIFETIME_MS / 1000,
+      terminationGracePeriodSeconds: 5,
+      ...(settings.nodeSelector ? { nodeSelector: settings.nodeSelector } : {}),
+      ...(settings.tolerations ? { tolerations: settings.tolerations } : {}),
+      ...(settings.imagePullSecret
+        ? { imagePullSecrets: [{ name: settings.imagePullSecret }] }
+        : {}),
+      initContainers: [agentInstallerContainer(input, security)],
+      containers: [
+        {
+          name: SANDBOX_CONTAINER_NAME,
+          image: input.image,
+          command: [AGENT_BINARY],
+          env: [
+            { name: SANDBOX_AGENT_TOKEN_SHA256_ENV, value: input.tokenDigest },
+            { name: SANDBOX_AGENT_EXPIRES_AT_ENV, value: String(input.expiresAtMs) },
+          ],
+          ports: [{ name: AGENT_PORT_NAME, containerPort: SANDBOX_AGENT_PORT, protocol: 'TCP' }],
+          resources: {
+            limits: { cpu, memory, 'ephemeral-storage': ephemeralStorage },
+            requests: {
+              cpu: halfQuantity(cpu),
+              memory: halfQuantity(memory),
+              'ephemeral-storage': halfQuantity(ephemeralStorage),
+            },
+          },
+          securityContext: {
+            ...security,
+            capabilities: { drop: ['ALL'], add: SANDBOX_CAPABILITIES },
+          },
+          volumeMounts: [
+            { name: AGENT_VOLUME, mountPath: AGENT_DIRECTORY, readOnly: true },
+            ...SCRATCH_MOUNTS.map(({ name, mountPath }) => ({ name, mountPath })),
+          ],
+        },
+      ],
+      volumes: [
+        { name: AGENT_VOLUME, emptyDir: { sizeLimit: AGENT_VOLUME_SIZE } },
+        ...SCRATCH_MOUNTS.map(({ name }) => ({
+          name,
+          emptyDir: { sizeLimit: ephemeralStorage },
+        })),
+      ],
+    },
+  }
+}
+
+/**
+ * The agent's base URL, read from the pod itself: its IP and the port its sandbox container
+ * declares. Null until the pod has an IP.
+ */
+export function agentBaseUrl(pod: V1Pod): string | null {
+  const ip = pod.status?.podIP
+  if (!ip) return null
+  const container = pod.spec?.containers.find(({ name }) => name === SANDBOX_CONTAINER_NAME)
+  const port =
+    container?.ports?.find(({ name }) => name === AGENT_PORT_NAME)?.containerPort ??
+    SANDBOX_AGENT_PORT
+  return `http://${ip.includes(':') ? `[${ip}]` : ip}:${port}`
+}
+
+/** The pod's `sim.ai/expires-at`, or null when it is missing or malformed. */
+export function podExpiresAtMs(pod: V1Pod): number | null {
+  const raw = pod.metadata?.annotations?.[EXPIRES_AT_ANNOTATION]
+  const value = raw === undefined ? Number.NaN : Number(raw)
+  return Number.isSafeInteger(value) && value > 0 ? value : null
+}
+
+/** The token digest the pod's agent was started with. */
+export function podTokenDigest(pod: V1Pod): string | undefined {
+  return pod.spec?.containers
+    .find(({ name }) => name === SANDBOX_CONTAINER_NAME)
+    ?.env?.find(({ name }) => name === SANDBOX_AGENT_TOKEN_SHA256_ENV)?.value
+}
+
+/**
+ * When `activeDeadlineSeconds` ends the pod: counted from its start, or from its creation while
+ * it has not started (a later start only moves it later).
+ */
+export function podHardDeadlineMs(pod: V1Pod): number | null {
+  const started = pod.status?.startTime ?? pod.metadata?.creationTimestamp
+  return started ? new Date(started).getTime() + SANDBOX_POD_MAX_LIFETIME_MS : null
+}

@@ -124,6 +124,7 @@
     "@google-cloud/storage": "7.22.0",
     "@google/genai": "2.32.0",
     "@hookform/resolvers": "5.9.1",
+    "@kubernetes/client-node": "2.0.2",
     "@linear/sdk": "97.1.0",
     "@marsidev/react-turnstile": "1.6.3",
     "@modelcontextprotocol/sdk": "1.32.2",

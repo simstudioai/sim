@@ -1118,6 +1118,44 @@ export const SANDBOX_CAPABILITY = defineCapability({
         })
       ),
     },
+    {
+      id: 'kubernetes',
+      label: 'Kubernetes',
+      activation: {
+        mode: 'any-present',
+        keys: ['SANDBOX_K8S_RUNTIME_CLASS', 'SANDBOX_K8S_ALLOW_UNISOLATED'],
+      },
+      // Fails closed on isolation: a sandbox pod needs an isolating RuntimeClass (gVisor, Kata,
+      // a microVM) unless the operator explicitly accepts sharing the node kernel. Every image
+      // the Function and Pi kinds need defaults to the release's published refs.
+      requires: anyOf(
+        envField('SANDBOX_K8S_RUNTIME_CLASS'),
+        envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
+          validation: {
+            kind: 'pattern',
+            pattern: /^(?:true|1)$/i,
+            message: 'must be true to run sandboxes without SANDBOX_K8S_RUNTIME_CLASS',
+          },
+        })
+      ),
+      optionalFields: [
+        envField('SANDBOX_K8S_NAMESPACE'),
+        envField('SANDBOX_K8S_AGENT_IMAGE'),
+        envField('SANDBOX_K8S_FUNCTION_IMAGE'),
+        envField('SANDBOX_K8S_PI_IMAGE'),
+        envField('SANDBOX_K8S_CPU'),
+        envField('SANDBOX_K8S_MEMORY'),
+        envField('SANDBOX_K8S_EPHEMERAL_STORAGE'),
+        envField('SANDBOX_K8S_NODE_SELECTOR', {
+          validation: {
+            kind: 'json-object',
+            message: 'must be a JSON object of node label keys to values',
+          },
+        }),
+        envField('SANDBOX_K8S_TOLERATIONS'),
+        envField('SANDBOX_K8S_IMAGE_PULL_SECRET'),
+      ],
+    },
   ],
 } as const)
 
@@ -1136,7 +1174,9 @@ type DedicatedSandboxImageKind = 'mothership' | 'doc' | 'pi'
  *
  * E2B's Pi entry is empty on purpose: Pi cloud has always shown whenever E2B is
  * enabled, and the adapter reports a missing `E2B_PI_TEMPLATE_ID` when the
- * sandbox is created.
+ * sandbox is created. Kubernetes's is empty because its Pi image defaults to the
+ * release's published ref; Mothership and doc images are private, so they have
+ * no default.
  */
 /**
  * `unknown` when `SANDBOX_PROVIDER_IDS` (which validates `SANDBOX_PROVIDER` and types the
@@ -1161,6 +1201,11 @@ const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
     mothership: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_SHELL_SNAPSHOT_ID')),
     doc: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_DOC_SNAPSHOT_ID')),
     pi: allOf(envField('DAYTONA_API_KEY'), envField('DAYTONA_PI_SNAPSHOT_ID')),
+  },
+  kubernetes: {
+    mothership: envField('SANDBOX_K8S_MOTHERSHIP_IMAGE'),
+    doc: envField('SANDBOX_K8S_DOC_IMAGE'),
+    pi: allOf(),
   },
 } as const satisfies Record<
   DeclaredProviderId<typeof SANDBOX_CAPABILITY>,

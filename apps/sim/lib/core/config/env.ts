@@ -649,7 +649,7 @@ export const env = createEnv({
     E2B_DOMAIN:                            z.string().optional(),                  // E2B control-plane domain (defaults to e2b.app, matching the SDK); only the template-delete endpoint the SDK omits reads this
 
     // Remote Code Execution provider selection
-    SANDBOX_PROVIDER:                      z.enum(SANDBOX_PROVIDER_IDS).optional(), // Which sandbox provider serves remote executions: 'e2b' (default) or 'daytona'
+    SANDBOX_PROVIDER:                      z.enum(SANDBOX_PROVIDER_IDS).optional(), // Which sandbox provider serves remote executions: 'e2b' (default), 'daytona', or 'kubernetes'
 
     // Daytona Remote Code Execution (used when SANDBOX_PROVIDER=daytona)
     DAYTONA_API_KEY:                       z.string().optional(),                  // Daytona API key; needs write:snapshots to build images, write:sandboxes to run them
@@ -657,6 +657,22 @@ export const env = createEnv({
     DAYTONA_SHELL_SNAPSHOT_ID:             z.string().optional(),                  // Mothership code-tool snapshot; never a Function-base fallback
     DAYTONA_DOC_SNAPSHOT_ID:               z.string().optional(),                  // Daytona snapshot mirroring mothership-docs
     DAYTONA_PI_SNAPSHOT_ID:                z.string().optional(),                  // Daytona snapshot mirroring the Pi template (Create PR, its Babysit continuation, and Review Code)
+
+    // Kubernetes Remote Code Execution (used when SANDBOX_PROVIDER=kubernetes)
+    SANDBOX_K8S_NAMESPACE:                 z.string().optional(),                  // Namespace sandbox pods run in (default sim-sandboxes)
+    SANDBOX_K8S_RUNTIME_CLASS:             z.string().optional(),                  // Isolating RuntimeClass for sandbox pods (gVisor, Kata, microVM); required unless SANDBOX_K8S_ALLOW_UNISOLATED=true
+    SANDBOX_K8S_ALLOW_UNISOLATED:          z.string().optional(),                  // Run sandbox pods without an isolating RuntimeClass: untrusted code shares the node kernel
+    SANDBOX_K8S_AGENT_IMAGE:               z.string().optional(),                  // sim-sandbox-agent carrier image (defaults to this release's published ref)
+    SANDBOX_K8S_FUNCTION_IMAGE:            z.string().optional(),                  // Function code/shell image (defaults to this release's published ref)
+    SANDBOX_K8S_PI_IMAGE:                  z.string().optional(),                  // Pi image (defaults to this release's published ref)
+    SANDBOX_K8S_MOTHERSHIP_IMAGE:          z.string().optional(),                  // Mothership shell image; no default, the kind stays off until set
+    SANDBOX_K8S_DOC_IMAGE:                 z.string().optional(),                  // Mothership document image; no default, the kind stays off until set
+    SANDBOX_K8S_CPU:                       z.string().optional(),                  // CPU limit per sandbox pod (default 1); the request is half
+    SANDBOX_K8S_MEMORY:                    z.string().optional(),                  // Memory limit per sandbox pod (default 2Gi); the request is half
+    SANDBOX_K8S_EPHEMERAL_STORAGE:         z.string().optional(),                  // Ephemeral-storage limit per sandbox pod (default 4Gi); the request is half
+    SANDBOX_K8S_NODE_SELECTOR:             z.string().optional(),                  // JSON object of node labels sandbox pods are scheduled onto
+    SANDBOX_K8S_TOLERATIONS:               z.string().optional(),                  // JSON array of tolerations for sandbox pods
+    SANDBOX_K8S_IMAGE_PULL_SECRET:         z.string().optional(),                  // Image pull secret (in the sandbox namespace) for private sandbox images
 
     // Access Control (Permission Groups) - for self-hosted deployments
     ACCESS_CONTROL_ENABLED:                z.boolean().optional(),                 // Enable access control on self-hosted (bypasses plan requirements)

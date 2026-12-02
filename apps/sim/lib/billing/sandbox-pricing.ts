@@ -96,6 +96,7 @@ const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing | OperatorP
       diskUsdPerGiBSecond: DAYTONA_DISK_USD_PER_GIB_SECOND,
     },
   },
+  kubernetes: 'operator-paid',
 }
 
 export function createSandboxPricing(

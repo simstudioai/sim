@@ -524,6 +524,20 @@ export interface SandboxProvider {
    * record session processes omit it.
    */
   stopSessionProcess?(process: SessionProcessIdentity, signal: AbortSignal): Promise<void>
+  /**
+   * Deletes sandboxes the provider itself would never end: finished ones it keeps around, and
+   * ones past their recorded deadline whose owner died before killing them. Starts no delete after
+   * `deadline` aborts. Providers that reap their own sandboxes omit it.
+   */
+  reapExpiredSandboxes?(deadline: AbortSignal): Promise<ExpiredSandboxSweep>
+}
+
+/** Outcome of one {@link SandboxProvider.reapExpiredSandboxes} sweep. */
+export interface ExpiredSandboxSweep {
+  deleted: number
+  /** Left for the next sweep because the deadline passed first. */
+  deferred: number
+  failed: number
 }
 
 export interface PausedSessionSandbox {

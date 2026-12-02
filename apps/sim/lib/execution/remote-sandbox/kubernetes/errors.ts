@@ -1,0 +1,128 @@
+import { getErrorMessage } from '@sim/utils/errors'
+import { isRecordLike, toRecord } from '@sim/utils/object'
+import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
+
+/** Operator documentation for the Kubernetes sandbox provider, named in every configuration error. */
+const KUBERNETES_SANDBOX_DOCS_URL =
+  'https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party'
+
+/**
+ * The deployment is configured in a way no retry can fix: an unset or non-isolating RuntimeClass,
+ * an unset image, missing RBAC, or a namespace that rejects the pod. The message names what to
+ * change and where it is documented.
+ */
+export class KubernetesSandboxConfigError extends NonRetryableExecutionError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(`${message} See ${KUBERNETES_SANDBOX_DOCS_URL}`, options)
+    this.name = 'KubernetesSandboxConfigError'
+  }
+}
+
+/**
+ * The cluster has no room for another sandbox right now: the namespace's ResourceQuota is spent,
+ * the API server is throttling, or no node could run the pod before the create deadline. Unlike a
+ * configuration error, a later attempt may succeed.
+ */
+export class KubernetesSandboxCapacityError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'KubernetesSandboxCapacityError'
+  }
+}
+
+/** The fields Sim reads from a failed Kubernetes API call. */
+export interface KubernetesApiFailure {
+  /** HTTP status, or undefined when no response arrived. */
+  status?: number
+  /** `Status.reason` from the response body, such as `AlreadyExists` or `Forbidden`. */
+  reason?: string
+  /** `Status.message` from the response body. */
+  message: string
+  /** `Retry-After` response header, when the API server sent one. */
+  retryAfter?: string
+}
+
+function parseStatusBody(body: unknown): { reason?: string; message?: string } {
+  let parsed: unknown = body
+  if (typeof body === 'string') {
+    try {
+      parsed = JSON.parse(body)
+    } catch {
+      return { message: body.slice(0, 500) }
+    }
+  }
+  if (!isRecordLike(parsed)) return {}
+  return {
+    ...(typeof parsed.reason === 'string' ? { reason: parsed.reason } : {}),
+    ...(typeof parsed.message === 'string' ? { message: parsed.message } : {}),
+  }
+}
+
+/**
+ * Reads an `ApiException` from `@kubernetes/client-node` without its default message, which
+ * embeds the full response headers and body.
+ */
+export function describeKubernetesApiFailure(error: unknown): KubernetesApiFailure {
+  if (!isRecordLike(error) || typeof error.code !== 'number') {
+    return { message: getErrorMessage(error) }
+  }
+  const status = parseStatusBody(error.body)
+  const retryAfter = toRecord(error.headers)['retry-after']
+  return {
+    status: error.code,
+    ...(status.reason ? { reason: status.reason } : {}),
+    message: status.message ?? `Kubernetes API request failed (${error.code})`,
+    ...(typeof retryAfter === 'string' ? { retryAfter } : {}),
+  }
+}
+
+/** True for a failed API call that a short, bounded retry may get past. */
+export function isRetryableKubernetesFailure(failure: KubernetesApiFailure): boolean {
+  return (
+    failure.status === undefined ||
+    failure.status === 429 ||
+    failure.status === 500 ||
+    failure.status === 502 ||
+    failure.status === 503 ||
+    failure.status === 504
+  )
+}
+
+/**
+ * Turns a failed pod create into the error the caller and the operator act on. Quota exhaustion
+ * and throttling are capacity, an admission or RBAC refusal is configuration, and anything else
+ * keeps the API server's own message.
+ */
+export function toPodCreateError(failure: KubernetesApiFailure, namespace: string): Error {
+  if (failure.status === 403 && /exceeded quota/i.test(failure.message)) {
+    return new KubernetesSandboxCapacityError(
+      `The Kubernetes sandbox namespace "${namespace}" has reached its ResourceQuota, so no new sandbox can start until running ones finish. Raise the quota or lower concurrent sandbox use. Cluster detail: ${failure.message}`
+    )
+  }
+  if (failure.status === 429) {
+    return new KubernetesSandboxCapacityError(
+      'The Kubernetes API server is throttling sandbox creation; retry shortly.'
+    )
+  }
+  if (failure.status === 403 && /violates PodSecurity/i.test(failure.message)) {
+    return new KubernetesSandboxConfigError(
+      `The namespace "${namespace}" (SANDBOX_K8S_NAMESPACE) rejects sandbox pods under its Pod Security level. Sandbox pods run their agent as root inside the isolated runtime, so label the namespace pod-security.kubernetes.io/enforce=baseline. Cluster detail: ${failure.message}`
+    )
+  }
+  if (failure.status === 403) {
+    return new KubernetesSandboxConfigError(
+      `Sim's service account may not create pods in namespace "${namespace}" (SANDBOX_K8S_NAMESPACE). Grant it the sandbox Role. Cluster detail: ${failure.message}`
+    )
+  }
+  if (failure.status === 404) {
+    return new KubernetesSandboxConfigError(
+      `The sandbox namespace "${namespace}" does not exist. Create it or set SANDBOX_K8S_NAMESPACE.`
+    )
+  }
+  if (failure.status === 400 || failure.status === 422) {
+    return new KubernetesSandboxConfigError(
+      `The cluster rejected the sandbox pod spec; check SANDBOX_K8S_NODE_SELECTOR, SANDBOX_K8S_TOLERATIONS, and the SANDBOX_K8S_* resource settings. Cluster detail: ${failure.message}`
+    )
+  }
+  return new Error(`Kubernetes sandbox create failed: ${failure.message}`)
+}

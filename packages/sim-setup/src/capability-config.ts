@@ -605,6 +605,106 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
         },
       ],
     },
+    kubernetes: {
+      hint: 'sandbox pods in your own cluster, isolated by a RuntimeClass',
+      prompts: [
+        {
+          type: 'choice',
+          id: 'kubernetes-isolation',
+          message: 'How are sandbox pods isolated from the node?',
+          options: [
+            {
+              id: 'runtime-class',
+              label: 'Isolating RuntimeClass',
+              hint: 'gVisor, Kata, or a microVM runtime installed in the cluster',
+              currentWhen: { kind: 'present', key: 'SANDBOX_K8S_RUNTIME_CLASS' },
+              prompts: [
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_RUNTIME_CLASS',
+                  input: 'text',
+                  required: true,
+                  hint: 'RuntimeClass name, such as gvisor, kata, or isolated-sandbox',
+                },
+              ],
+            },
+            {
+              id: 'unisolated',
+              label: 'Shared node kernel (unsafe)',
+              hint: 'untrusted code runs on the node kernel; for trusted or test clusters only',
+              currentWhen: { kind: 'truthy', key: 'SANDBOX_K8S_ALLOW_UNISOLATED' },
+              env: { SANDBOX_K8S_ALLOW_UNISOLATED: 'true' },
+            },
+          ],
+        },
+        {
+          type: 'field',
+          key: 'SANDBOX_K8S_NAMESPACE',
+          input: 'text',
+          defaultValue: 'sim-sandboxes',
+          hint: 'namespace the sandbox pods run in',
+        },
+        {
+          type: 'choice',
+          id: 'kubernetes-overrides',
+          message: 'Sandbox images, resources, and scheduling?',
+          options: [
+            {
+              id: 'defaults',
+              label: 'Release defaults',
+              hint: "this release's published images, 1 CPU, 2Gi memory, 4Gi disk per sandbox",
+            },
+            {
+              id: 'custom',
+              label: 'Customize',
+              hint: 'leave any prompt empty to keep its default',
+              prompts: [
+                { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
+                { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
+                { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_CPU',
+                  input: 'text',
+                  hint: 'CPU limit, default 1',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_MEMORY',
+                  input: 'text',
+                  hint: 'memory limit, default 2Gi',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_EPHEMERAL_STORAGE',
+                  input: 'text',
+                  hint: 'disk limit, default 4Gi',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_NODE_SELECTOR',
+                  input: 'text',
+                  validate: true,
+                  hint: 'JSON object of node labels',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_TOLERATIONS',
+                  input: 'text',
+                  hint: 'JSON array of tolerations',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_IMAGE_PULL_SECRET',
+                  input: 'text',
+                  hint: 'pull secret in the sandbox namespace, for private images',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
   },
   optionOrder: ['disabled', ...SANDBOX_CAPABILITY.providers.map((provider) => provider.id)],
 })

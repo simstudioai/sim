@@ -19,6 +19,8 @@ const logger = createLogger('PiSandboxLifetime')
 const PROVIDER_SANDBOX_LIFETIME_LIMIT_MS: Record<SandboxProviderId, number | null> = {
   e2b: 24 * 60 * 60 * 1000,
   daytona: null,
+  // The pod's `activeDeadlineSeconds`, set at create and never raised.
+  kubernetes: 24 * 60 * 60 * 1000,
 }
 
 /**
