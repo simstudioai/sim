@@ -370,6 +370,15 @@ export interface SubBlockConfig {
         reactiveCondition?: SubBlockConfig['reactiveCondition']
         defaultChecked?: boolean
         description?: string
+        /**
+         * Picker-only text shown in place of `label`. `label` stays the option's published
+         * name (block catalog, Copilot); a model option keeps its exact id there.
+         */
+        displayLabel?: string
+        /** Muted secondary text after the label in a picker, such as the host serving a model. */
+        detail?: string
+        /** Extra terms a picker's search matches. Never rendered. */
+        searchTerms?: readonly string[]
       }[]
     /**
      * Options DERIVED from the block's own values — no I/O. Receives the block's current
@@ -389,6 +398,15 @@ export interface SubBlockConfig {
         reactiveCondition?: SubBlockConfig['reactiveCondition']
         defaultChecked?: boolean
         description?: string
+        /**
+         * Picker-only text shown in place of `label`. `label` stays the option's published
+         * name (block catalog, Copilot); a model option keeps its exact id there.
+         */
+        displayLabel?: string
+        /** Muted secondary text after the label in a picker, such as the host serving a model. */
+        detail?: string
+        /** Extra terms a picker's search matches. Never rendered. */
+        searchTerms?: readonly string[]
       }[])
   min?: number
   max?: number

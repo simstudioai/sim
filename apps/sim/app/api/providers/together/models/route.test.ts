@@ -1,6 +1,7 @@
 import { authMockFns, createMockRequest, resetEnvMock, setEnv } from '@sim/testing'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
@@ -19,6 +20,9 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 
 import { GET } from '@/app/api/providers/together/models/route'
+import { getStaticProviderModels } from '@/providers/models'
+
+const STATIC_MODELS = getStaticProviderModels('together').map((model) => model.id)
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
@@ -53,10 +57,12 @@ describe('GET /api/providers/together/models', () => {
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)
     mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+    setEnvFlags({ isHosted: false })
   })
 
   afterAll(() => {
     resetEnvMock()
+    resetEnvFlagsMock()
   })
 
   it('uses the BYOK key when a workspace, session, and permission are present', async () => {
@@ -66,10 +72,12 @@ describe('GET /api/providers/together/models', () => {
     mockGetBYOKKey.mockResolvedValue({ apiKey: 'byok-together-key' })
     mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['together/moonshotai/Kimi-K2-Instruct'] })
+    expect(await res.json()).toEqual({
+      models: [...STATIC_MODELS, 'together/moonshotai/Kimi-K2-Instruct'],
+    })
 
     expect(mockGetBYOKKey).toHaveBeenCalledWith('ws-1', 'together')
     expect(fetchAuthHeader()).toBe('Bearer byok-together-key')
@@ -81,11 +89,36 @@ describe('GET /api/providers/together/models', () => {
     mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
     mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ models: ['together/moonshotai/Kimi-K2-Instruct'] })
+    expect(await res.json()).toEqual({
+      models: [...STATIC_MODELS, 'together/moonshotai/Kimi-K2-Instruct'],
+    })
     expect(mockGetBYOKKey).not.toHaveBeenCalled()
     expect(fetchAuthHeader()).toBe('Bearer env-together-key')
+  })
+
+  it("never lists the catalog with Sim's env key on hosted", async () => {
+    setEnvFlags({ isHosted: true })
+    setEnv({ TOGETHER_API_KEY: 'env-together-key' })
+    mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
+    mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+    mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
+
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ models: STATIC_MODELS })
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('lists a discovered model the static catalog covers once, under its catalog id', async () => {
+    setEnv({ TOGETHER_API_KEY: 'env-together-key' })
+    mockFetch.mockResolvedValue(jsonResponse([{ id: 'zai-org/glm-5.3' }]))
+
+    const res = await GET(requestWithWorkspace(), { params: Promise.resolve({}) })
+
+    expect(await res.json()).toEqual({ models: STATIC_MODELS })
   })
 })

@@ -1,11 +1,15 @@
 /**
- * Wire model names for the static hosted Fireworks catalog entries (the
- * sim-auto pool). Catalog ids are the short `fireworks/<name>` form; the
- * Fireworks API requires the full serverless resource path. User-configured
- * dynamic ids are sent verbatim after prefix-stripping, exactly as before —
- * only ids in this map are rewritten.
+ * Wire model names for the static hosted Fireworks catalog entries. Catalog
+ * ids are the short `fireworks/<name>` form; the Fireworks API requires the
+ * full serverless resource path. User-configured dynamic ids are sent verbatim
+ * after prefix-stripping; only ids in this map are rewritten.
  */
 const FIREWORKS_WIRE_NAMES: Record<string, string> = {
+  'minimax-m3.1-flash': 'accounts/fireworks/models/minimax-m3p1-flash',
+  'hy4-flash': 'accounts/fireworks/models/hy4-flash',
+  'deepseek-v4.1-flash-1017': 'accounts/fireworks/models/deepseek-v4p1-flash-1017',
+  'deepseek-v4.1-flash': 'accounts/fireworks/models/deepseek-v4p1-flash',
+  'glm-5.3-flash': 'accounts/fireworks/models/glm-5p3-flash',
   'glm-5.3': 'accounts/fireworks/models/glm-5p3',
   'glm-5.2': 'accounts/fireworks/models/glm-5p2',
   'kimi-k3.1-pro': 'accounts/fireworks/models/kimi-k3p1-pro',
@@ -18,4 +22,17 @@ const FIREWORKS_WIRE_NAMES: Record<string, string> = {
  */
 export function resolveFireworksWireModel(strippedModel: string): string {
   return FIREWORKS_WIRE_NAMES[strippedModel] ?? strippedModel
+}
+
+const CATALOG_NAMES_BY_WIRE_NAME: ReadonlyMap<string, string> = new Map(
+  Object.entries(FIREWORKS_WIRE_NAMES).map(([catalogName, wireName]) => [wireName, catalogName])
+)
+
+/**
+ * The model id Sim lists for a model the Fireworks API names `wireName`: the static catalog's
+ * short `fireworks/<name>` id when the catalog covers it, so a discovered model and its catalog
+ * entry list once; otherwise the provider-prefixed wire name.
+ */
+export function toFireworksCatalogModelId(wireName: string): string {
+  return `fireworks/${CATALOG_NAMES_BY_WIRE_NAME.get(wireName) ?? wireName}`
 }

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { alibabaProvider } from '@/providers/alibaba'
 import { anthropicProvider } from '@/providers/anthropic'
 import { azureAnthropicProvider } from '@/providers/azure-anthropic'
 import { azureOpenAIProvider } from '@/providers/azure-openai'
@@ -13,6 +14,7 @@ import { kieProvider } from '@/providers/kie'
 import { kimiProvider } from '@/providers/kimi'
 import { litellmProvider } from '@/providers/litellm'
 import { metaProvider } from '@/providers/meta'
+import { minimaxProvider } from '@/providers/minimax'
 import { mistralProvider } from '@/providers/mistral'
 import { nebiusProvider } from '@/providers/nebius'
 import { nvidiaProvider } from '@/providers/nvidia'
@@ -59,6 +61,8 @@ const providerRegistry: Record<ProviderId, ProviderConfig> = {
   baseten: basetenProvider,
   nebius: nebiusProvider,
   thinkingmachines: thinkingMachinesProvider,
+  minimax: minimaxProvider,
+  alibaba: alibabaProvider,
   ollama: ollamaProvider,
   'ollama-cloud': ollamaCloudProvider,
   bedrock: bedrockProvider,

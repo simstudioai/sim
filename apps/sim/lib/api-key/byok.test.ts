@@ -474,41 +474,78 @@ describe('getApiKeyWithBYOK for Fireworks', () => {
   })
 })
 
-describe('getApiKeyWithBYOK for Nebius', () => {
+describe.each([
+  { provider: 'together', envVar: 'TOGETHER_API_KEY', model: 'together/moonshotai/Kimi-K3' },
+  { provider: 'baseten', envVar: 'BASETEN_API_KEY', model: 'baseten/moonshotai/Kimi-K3' },
+])('getApiKeyWithBYOK for $provider', ({ provider, envVar, model }) => {
   beforeEach(() => {
     resetDbChainMock()
+    setEnvFlags({ isHosted: true })
+    setEnv({ [envVar]: 'platform-env-key' })
+  })
+
+  afterEach(() => {
+    setEnvFlags({ isHosted: true })
+    setEnv({ [envVar]: undefined })
+  })
+
+  it("never serves Sim's env key on hosted, where no model of the provider is billed", async () => {
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      'API key is required'
+    )
+  })
+
+  it("falls back to the operator's env key when self-hosted", async () => {
+    setEnvFlags({ isHosted: false })
+
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).resolves.toEqual({
+      apiKey: 'platform-env-key',
+      isBYOK: false,
+    })
+  })
+})
+
+describe.each([
+  { provider: 'nebius', model: 'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507', name: 'Nebius' },
+  { provider: 'thinkingmachines', model: 'thinkingmachines/inkling', name: 'Thinking Machines' },
+  { provider: 'minimax', model: 'minimax/minimax-m3', name: 'MiniMax' },
+  { provider: 'alibaba', model: 'qwen4-max', name: 'Alibaba Cloud' },
+  { provider: 'ollama-cloud', model: 'ollama-cloud/glm-5.3', name: 'Ollama Cloud' },
+  { provider: 'kie', model: 'kie/custom', name: 'Kie' },
+])('getApiKeyWithBYOK for BYOK-only $provider', ({ provider, model, name }) => {
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true })
     mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
       decrypted: encrypted.replace('encrypted-', 'decrypted-'),
     }))
   })
 
   it('uses the configured workspace key instead of a caller key', async () => {
-    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('nebius-workspace')])
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey(`${provider}-workspace`)])
     await expect(
-      getApiKeyWithBYOK(
-        'nebius',
-        'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507',
-        uniqueWorkspaceId(),
-        'caller-key'
-      )
+      getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
     ).resolves.toEqual({
-      apiKey: 'decrypted-nebius-workspace',
+      apiKey: `decrypted-${provider}-workspace`,
       isBYOK: true,
       scope: 'workspace',
     })
   })
 
-  it('fails closed when a configured Nebius key cannot be decrypted', async () => {
-    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey('nebius-corrupt')])
+  it('fails closed when a configured key cannot be decrypted', async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([storedKey(`${provider}-corrupt`)])
     mockDecryptSecret.mockRejectedValueOnce(new Error('cannot decrypt'))
     await expect(
-      getApiKeyWithBYOK(
-        'nebius',
-        'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507',
-        uniqueWorkspaceId(),
-        'caller-key'
-      )
+      getApiKeyWithBYOK(provider, model, uniqueWorkspaceId(), 'caller-key')
     ).rejects.toThrow('Configured BYOK credentials are unavailable')
+  })
+
+  it('never falls back to a platform key when neither key is present', async () => {
+    dbChainMockFns.orderBy.mockResolvedValue([])
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      `API key is required for ${name} ${model}`
+    )
+    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
 })
 
