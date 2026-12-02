@@ -16,7 +16,7 @@
  * fabricated exit code. Markers whose nonce does not match are ignored.
  */
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 /** Shells we can install prompt hooks into. */
@@ -247,19 +247,31 @@ add-zsh-hook precmd __sim_precmd
 }
 
 /**
- * bash has no preexec hook, so command start is detected with a DEBUG trap and
- * command end from PROMPT_COMMAND. The trap fires once per command in a
- * pipeline, hence the in-command latch.
+ * bash has no preexec hook, so command start is detected with a DEBUG trap and command end from
+ * PROMPT_COMMAND, the way bash-preexec does it (and through bash-preexec itself when the user loads
+ * it). The trap also fires for every hook the user's PROMPT_COMMAND runs at the prompt, so it only
+ * reports a command once `__sim_prompt`, run last, has armed it; the first command disarms it,
+ * which also keeps the rest of a pipeline from reporting.
  */
 function writeBashFile(dir: string, nonce: string): string {
   const rcPath = join(dir, 'sim-bash-rc.sh')
   writeFileSync(
     rcPath,
     `builtin printf '\\e]633;SimStartup;%s\\a' '${nonce}'
-[ -f "$HOME/.bashrc" ] && builtin source "$HOME/.bashrc"
+
+# The startup files bash reads as a terminal's login shell: /etc/profile puts the system paths on
+# PATH, and ~/.bash_profile (which conventionally sources ~/.bashrc) is where Homebrew, nvm and
+# PATH changes usually live. ~/.bashrc is read directly only when there is no login file at all.
+[ -r /etc/profile ] && builtin source /etc/profile
+if [ -r "$HOME/.bash_profile" ]; then builtin source "$HOME/.bash_profile"
+elif [ -r "$HOME/.bash_login" ]; then builtin source "$HOME/.bash_login"
+elif [ -r "$HOME/.profile" ]; then builtin source "$HOME/.profile"
+elif [ -r "$HOME/.bashrc" ]; then builtin source "$HOME/.bashrc"
+fi
 
 __sim_nonce='${nonce}'
 __sim_in_cmd=''
+__sim_armed=''
 
 __sim_esc() {
   local s=\${1//\\\\/\\\\\\\\}
@@ -269,10 +281,8 @@ __sim_esc() {
 }
 
 __sim_preexec() {
-  case "$BASH_COMMAND" in __sim_*) return ;; esac
-  [ -n "$__sim_in_cmd" ] && return
   __sim_in_cmd=1
-  builtin printf '\\e]633;E;%s;%s\\a' "$(__sim_esc "$BASH_COMMAND")" "$__sim_nonce"
+  builtin printf '\\e]633;E;%s;%s\\a' "$(__sim_esc "$1")" "$__sim_nonce"
   builtin printf '\\e]633;C;%s\\a' "$__sim_nonce"
 }
 
@@ -285,15 +295,73 @@ __sim_precmd() {
     builtin printf '\\e]633;D;%s;%s\\a' "$st" "$__sim_nonce"
   fi
   __sim_in_cmd=''
-  builtin printf '\\e]633;A;%s\\a' "$__sim_nonce"
   return $st
 }
 
-trap '__sim_preexec' DEBUG
-PROMPT_COMMAND="__sim_precmd\${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+__sim_prompt() {
+  builtin printf '\\e]633;A;%s\\a' "$__sim_nonce"
+  __sim_armed=1
+}
+
+if [ -n "\${bash_preexec_imported:-}\${__bp_imported:-}" ]; then
+  __sim_bp_precmd() {
+    __sim_precmd
+    __sim_prompt
+  }
+  preexec_functions+=(__sim_preexec)
+  precmd_functions+=(__sim_bp_precmd)
+else
+  # Takes and ends on the previous command's last argument, so \`$_\` survives the trap. Every path
+  # ends in \`:\`, whose status is 0: under \`extdebug\` a non-zero status would skip the command.
+  __sim_debug() {
+    if [ -z "$__sim_armed" ] || [ -n "\${COMP_LINE:-}" ]; then
+      :
+    else
+      __sim_armed=''
+      case "$BASH_COMMAND" in
+        __sim_*) ;;
+        *) __sim_preexec "$BASH_COMMAND" ;;
+      esac
+    fi
+    : "$1"
+  }
+
+  # A DEBUG trap the user's files set keeps running, after ours.
+  __sim_prior_debug=$(builtin trap -p DEBUG)
+  __sim_prior_debug=\${__sim_prior_debug#trap -- }
+  __sim_prior_debug=\${__sim_prior_debug% DEBUG}
+  builtin eval "__sim_prior_debug=\${__sim_prior_debug:-''}"
+  builtin trap "__sim_debug \\"\\$_\\"\${__sim_prior_debug:+$'\\n'\$__sim_prior_debug}" DEBUG
+  builtin unset __sim_prior_debug
+
+  # bash 5.1 runs every element of an array PROMPT_COMMAND; earlier versions only a string.
+  if (( BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1) )); then
+    PROMPT_COMMAND=(__sim_precmd "\${PROMPT_COMMAND[@]}" __sim_prompt)
+  else
+    PROMPT_COMMAND="__sim_precmd"$'\\n'"\${PROMPT_COMMAND:-}"$'\\n'"__sim_prompt"
+  fi
+fi
 `
   )
   return rcPath
+}
+
+/**
+ * `LANG` for a shell on macOS whose environment sets no locale, as an app opened from Finder or the
+ * Dock gets none: without one, programs run in the C locale and print `é` as `<00e9>` or `?`. Built
+ * from the app's locale (`en-US` becomes `en_US.UTF-8`), falling back to `en_US.UTF-8` when the
+ * system has no such locale. A locale the user set is left alone, as is every other platform, whose
+ * desktop session passes one on.
+ */
+export function localeEnv(env: Record<string, string>, appLocale: string): Record<string, string> {
+  if (process.platform !== 'darwin' || env.LANG || env.LC_ALL || env.LC_CTYPE) return {}
+  const [language, ...rest] = appLocale.split(/[-_]/)
+  const region = rest.reverse().find((part) => /^[A-Za-z]{2}$/.test(part))
+  const candidate =
+    language && region ? `${language.toLowerCase()}_${region.toUpperCase()}.UTF-8` : null
+  return {
+    LANG: candidate && existsSync(join('/usr/share/locale', candidate)) ? candidate : 'en_US.UTF-8',
+  }
 }
 
 export interface ShellLaunch {
@@ -323,6 +391,6 @@ export function buildShellLaunch(
 
   const rcPath = writeBashFile(dir, nonce)
   // `--init-file` is honoured only by interactive non-login bash, so the login
-  // flag is deliberately omitted here; the generated file sources ~/.bashrc.
+  // flag is deliberately omitted here; the generated file reads the login files itself.
   return { args: ['--init-file', rcPath, '-i'], env: {} }
 }

@@ -35,6 +35,7 @@ import {
   buildShellLaunch,
   createNonce,
   detectShell,
+  localeEnv,
   ShellIntegrationParser,
 } from '@/main/terminal/shell-integration'
 
@@ -388,7 +389,13 @@ export class TerminalSession {
       ? buildShellLaunch(shell, integrationDir, nonce, env)
       : { args: ['-l'], env: {} }
 
-    const shellEnv = { ...env, ...launch.env, TERM: 'xterm-256color', TERM_PROGRAM: 'Sim' }
+    const shellEnv = {
+      ...env,
+      ...localeEnv(env, Intl.DateTimeFormat().resolvedOptions().locale),
+      ...launch.env,
+      TERM: 'xterm-256color',
+      TERM_PROGRAM: 'Sim',
+    }
     const pty = spawn(shellPath, launch.args, {
       name: 'xterm-256color',
       cols: options.cols,

@@ -45,7 +45,6 @@
   "apps/desktop/src/main/terminal-themes.ts#parseTerminalThemeProfiles",
   "apps/desktop/src/main/terminal/registry.ts#MAX_TERMINALS_PER_PROCESS",
   "apps/desktop/src/main/terminal/tmux.ts#parseProcessParents",
-  "apps/desktop/src/main/terminal/tmux.ts#runTmux",
   "apps/desktop/src/main/tray.ts#RecentChatStatus",
   "apps/desktop/src/main/tray.ts#addTrayEnvironmentSubscript",
   "apps/desktop/src/main/tray.ts#buildTrayMenuTemplate",
