@@ -13,8 +13,10 @@ import {
   isModelDeprecated,
   orderModelIdsByReleaseDate,
   PROVIDER_DEFINITIONS,
+  updateBasetenModels,
   updateFireworksModels,
   updateOllamaModels,
+  updateTogetherModels,
 } from '@/providers/models'
 
 describe('custom cloud model routing', () => {
@@ -305,6 +307,7 @@ describe('zai provider definition', () => {
 
 describe('kimi provider definition', () => {
   const expectedModels = [
+    { id: 'kimi-k3.1-pro', contextWindow: 1048576 },
     { id: 'kimi-k3', contextWindow: 1048576 },
     { id: 'kimi-k2.7-code', contextWindow: 262144 },
     { id: 'kimi-k2.7-code-highspeed', contextWindow: 262144 },
@@ -319,7 +322,7 @@ describe('kimi provider definition', () => {
   })
 })
 
-describe('fireworks static catalog (the sim-auto pool)', () => {
+describe('fireworks static catalog (hosted, platform key)', () => {
   const poolModels = ['fireworks/glm-5.2', 'fireworks/kimi-k3']
 
   it('prices every pool model so hosted usage is billable', () => {
@@ -347,6 +350,42 @@ describe('fireworks static catalog (the sim-auto pool)', () => {
       1
     )
     expect(getModelPricing('fireworks/glm-5.2')?.input).toBeGreaterThan(0)
+  })
+})
+
+describe.each([
+  {
+    provider: 'together',
+    update: updateTogetherModels,
+    catalogModel: 'together/moonshotai/Kimi-K3.1-Pro',
+  },
+  {
+    provider: 'baseten',
+    update: updateBasetenModels,
+    catalogModel: 'baseten/moonshotai/Kimi-K3.1-Pro',
+  },
+] as const)('$provider static catalog (BYOK-only)', ({ provider, update, catalogModel }) => {
+  it('keeps its priced entries across a dynamic sync and appends discovered ids once', () => {
+    const originalModels = PROVIDER_DEFINITIONS[provider].models
+    try {
+      update([catalogModel.toLowerCase(), `${provider}/acme/custom`])
+
+      const ids = getProviderModels(provider)
+      expect(ids.filter((id) => id.toLowerCase() === catalogModel.toLowerCase())).toEqual([
+        catalogModel,
+      ])
+      expect(ids).toContain(`${provider}/acme/custom`)
+      expect(getModelPricing(catalogModel)?.input).toBeGreaterThan(0)
+    } finally {
+      PROVIDER_DEFINITIONS[provider].models = originalModels
+    }
+  })
+
+  it('never enrolls an entry in hosted billing', () => {
+    const hosted = new Set(getHostedModels())
+    for (const { id } of getStaticProviderModels(provider)) {
+      expect(hosted.has(id)).toBe(false)
+    }
   })
 })
 

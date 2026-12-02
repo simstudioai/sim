@@ -225,11 +225,15 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     },
     contextInformationAvailable: false,
     /**
-     * Static Fireworks serverless entries: the sim-auto routing pool. These are
+     * Static Fireworks serverless entries: the hosted catalog. These are
      * hosted-billable (platform FIREWORKS_API_KEY) and priced at the Fireworks
-     * serverless rate, which differs from the vendors' native rates. Text-only:
-     * the Fireworks serving endpoints reject image inputs. User-configured
-     * `fireworks/<anything-else>` ids remain dynamic/BYO-key as before.
+     * serverless rate, which differs from the vendors' native rates. The sim-auto
+     * routing pool is a separate, explicit subset (`POOL` in
+     * `lib/model-router/resolve.ts`), so adding an entry here never changes
+     * routing. Each short id needs its serverless path in
+     * `providers/fireworks/utils.ts`. Text-only: the Fireworks adapter sends no
+     * image parts. User-configured `fireworks/<anything-else>` ids remain
+     * dynamic/BYO-key as before.
      */
     models: [
       {
@@ -244,8 +248,86 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           toolUsageControl: true,
           maxOutputTokens: 1040000,
         },
-        contextWindow: 1040000,
+        contextWindow: 1048576,
         releaseDate: '2026-08-18',
+      },
+      {
+        id: 'fireworks/kimi-k3.1-pro',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.2,
+          output: 10.0,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'fireworks/minimax-m3.1-flash',
+        pricing: {
+          input: 0.15,
+          cachedInput: 0.015,
+          output: 0.6,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'fireworks/hy4-flash',
+        pricing: {
+          input: 0.07,
+          cachedInput: 0.003,
+          output: 0.281,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 524288,
+      },
+      {
+        id: 'fireworks/deepseek-v4.1-flash-1017',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.006,
+          output: 1.2,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'fireworks/deepseek-v4.1-flash',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.006,
+          output: 1.2,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'fireworks/glm-5.3-flash',
+        pricing: {
+          input: 0.15,
+          cachedInput: 0.03,
+          output: 0.5,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
       },
       {
         id: 'fireworks/glm-5.2',
@@ -503,7 +585,91 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       toolUsageControl: true,
     },
     contextInformationAvailable: false,
-    models: [],
+    /**
+     * Static priced Together serverless entries, merged ahead of the workspace's
+     * dynamic listing by `updateTogetherModels`. BYOK-only: Together is never in
+     * `getHostedModels()`, so these are never billed or served on Sim's key.
+     */
+    models: [
+      {
+        id: 'together/moonshotai/Kimi-K3.1-Pro',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.2,
+          output: 10.0,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'together/MiniMaxAI/MiniMax-M3.1-Flash',
+        pricing: {
+          input: 0.15,
+          cachedInput: 0.015,
+          output: 0.6,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'together/deepseek-ai/DeepSeek-V4.1-Flash-1017',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.006,
+          output: 1.2,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1000000,
+      },
+      {
+        id: 'together/deepseek-ai/DeepSeek-V4.1-Flash',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.006,
+          output: 1.2,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1000000,
+      },
+      {
+        id: 'together/zai-org/GLM-5.3',
+        pricing: {
+          input: 1.4,
+          cachedInput: 0.26,
+          output: 4.4,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048575,
+      },
+      {
+        id: 'together/zai-org/GLM-5.3-Flash',
+        pricing: {
+          input: 0.15,
+          cachedInput: 0.03,
+          output: 0.5,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1048575,
+      },
+    ],
   },
   baseten: {
     id: 'baseten',
@@ -520,7 +686,98 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       toolUsageControl: true,
     },
     contextInformationAvailable: false,
-    models: [],
+    /**
+     * Static priced Baseten Model API entries, merged ahead of the workspace's
+     * dynamic listing by `updateBasetenModels`. BYOK-only: Baseten is never in
+     * `getHostedModels()`, so these are never billed or served on Sim's key.
+     * Baseten documents limits in thousands of tokens (`1048k`), so context and
+     * output caps are the documented figure, a floor of the exact limit.
+     */
+    models: [
+      {
+        id: 'baseten/moonshotai/Kimi-K3.1-Pro',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.2,
+          output: 10.0,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+        },
+        contextWindow: 1000000,
+      },
+      {
+        id: 'baseten/deepseek-ai/DeepSeek-V4.1-Flash-1017',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.007,
+          output: 1.2,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 262000,
+        },
+        contextWindow: 1048000,
+      },
+      {
+        id: 'baseten/deepseek-ai/DeepSeek-V4.1-Flash',
+        pricing: {
+          input: 0.3,
+          cachedInput: 0.007,
+          output: 1.2,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 262000,
+        },
+        contextWindow: 1048000,
+      },
+      {
+        id: 'baseten/zai-org/GLM-5.3',
+        pricing: {
+          input: 1.4,
+          cachedInput: 0.14,
+          output: 4.4,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 262000,
+        },
+        contextWindow: 1048000,
+      },
+      {
+        id: 'baseten/zai-org/GLM-5.3-Flash',
+        pricing: {
+          input: 0.15,
+          cachedInput: 0.03,
+          output: 0.5,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 262000,
+        },
+        contextWindow: 1048000,
+      },
+      {
+        id: 'baseten/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B',
+        pricing: {
+          input: 0.6,
+          cachedInput: 0.12,
+          output: 2.4,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 202000,
+        },
+        contextWindow: 202000,
+      },
+    ],
   },
   openrouter: {
     id: 'openrouter',
@@ -4554,6 +4811,23 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     },
     models: [
       {
+        id: 'kimi-k3.1-pro',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.2,
+          output: 10.0,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          reasoningEffort: {
+            values: ['low', 'high', 'max'],
+          },
+          maxOutputTokens: 1048576,
+        },
+        contextWindow: 1048576,
+      },
+      {
         id: 'kimi-k3',
         pricing: {
           input: 3.0,
@@ -7029,7 +7303,7 @@ export function getHostedModels(): string[] {
     ...getProviderModels('zai'),
     ...getProviderModels('xai'),
     ...getProviderModels('kimi'),
-    // The STATIC Fireworks catalog only (the sim-auto pool, platform key) —
+    // The STATIC Fireworks catalog only (the hosted catalog, platform key) —
     // deliberately not the live provider list, which `updateFireworksModels`
     // merges a workspace's own dynamic ids into. Those must never enter the
     // hosted set: it gates both billing and the platform-key handout.
@@ -7087,29 +7361,41 @@ export function updateLiteLLMModels(models: string[]): void {
   PROVIDER_DEFINITIONS.litellm.models = toUnpricedModels(models)
 }
 
-/**
- * The static Fireworks catalog (the hosted sim-auto pool), captured at module
- * load before any dynamic sync runs. Hosted billing, pricing, and the agent
- * block's API-key condition all key on these ids, so a workspace's own
- * Fireworks models are merged on top of them rather than replacing them —
- * unlike the other dynamic providers, whose static list is empty.
- */
-const STATIC_FIREWORKS_MODELS = PROVIDER_DEFINITIONS.fireworks.models
-
-export function updateFireworksModels(models: string[]): void {
-  const staticIds = new Set(STATIC_FIREWORKS_MODELS.map((model) => model.id.toLowerCase()))
-  PROVIDER_DEFINITIONS.fireworks.models = [
-    ...STATIC_FIREWORKS_MODELS,
-    ...toUnpricedModels(models.filter((modelId) => !staticIds.has(modelId.toLowerCase()))),
+/** The static priced entries followed by the discovered ids they do not already cover. */
+function mergeDiscoveredModels(
+  staticModels: ModelDefinition[],
+  discovered: string[]
+): ModelDefinition[] {
+  const staticIds = new Set(staticModels.map((model) => model.id.toLowerCase()))
+  return [
+    ...staticModels,
+    ...toUnpricedModels(discovered.filter((modelId) => !staticIds.has(modelId.toLowerCase()))),
   ]
 }
 
+/**
+ * The static Fireworks catalog (the hosted catalog the sim-auto pool draws
+ * from), captured at module load before any dynamic sync runs. Hosted billing,
+ * pricing, and the agent block's API-key condition all key on these ids, so a
+ * workspace's own Fireworks models are merged on top of them rather than
+ * replacing them.
+ */
+const STATIC_FIREWORKS_MODELS = PROVIDER_DEFINITIONS.fireworks.models
+
+/** Static priced Together and Baseten entries (BYOK-only), kept across dynamic syncs. */
+const STATIC_TOGETHER_MODELS = PROVIDER_DEFINITIONS.together.models
+const STATIC_BASETEN_MODELS = PROVIDER_DEFINITIONS.baseten.models
+
+export function updateFireworksModels(models: string[]): void {
+  PROVIDER_DEFINITIONS.fireworks.models = mergeDiscoveredModels(STATIC_FIREWORKS_MODELS, models)
+}
+
 export function updateTogetherModels(models: string[]): void {
-  PROVIDER_DEFINITIONS.together.models = toUnpricedModels(models)
+  PROVIDER_DEFINITIONS.together.models = mergeDiscoveredModels(STATIC_TOGETHER_MODELS, models)
 }
 
 export function updateBasetenModels(models: string[]): void {
-  PROVIDER_DEFINITIONS.baseten.models = toUnpricedModels(models)
+  PROVIDER_DEFINITIONS.baseten.models = mergeDiscoveredModels(STATIC_BASETEN_MODELS, models)
 }
 
 export function updateOllamaCloudModels(models: string[]): void {
