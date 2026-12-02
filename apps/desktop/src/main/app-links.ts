@@ -48,7 +48,7 @@ export async function openAppLinkWithConsent(
       message: `Open ${appName}?`,
       detail: 'This link opens another app on your computer.',
       buttons: ['Open', 'Cancel'],
-      defaultId: 0,
+      defaultId: 1,
       cancelId: 1,
     }
     const { response } = await (parent

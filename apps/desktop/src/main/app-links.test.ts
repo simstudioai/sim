@@ -47,6 +47,13 @@ describe('openAppLinkWithConsent', () => {
     expect(shell.openExternal).not.toHaveBeenCalled()
   })
 
+  it('makes Cancel the default, so pressing Enter on a page-triggered prompt opens nothing', async () => {
+    await openAppLinkWithConsent('zoommtg://zoom.us/join', contents)
+    expect(mockShowShellDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ buttons: ['Open', 'Cancel'], defaultId: 1, cancelId: 1 })
+    )
+  })
+
   it('never prompts for a denied scheme or one no app handles', async () => {
     await expect(openAppLinkWithConsent('file:///etc/passwd', contents)).resolves.toBe(false)
     getApplicationNameForProtocol.mockReturnValue('')
