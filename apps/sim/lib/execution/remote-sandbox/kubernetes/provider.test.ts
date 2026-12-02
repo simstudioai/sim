@@ -779,9 +779,17 @@ describe('waiting for a pod', () => {
       { kind: 'status', code: 429 },
       { kind: 'status', code: 500 }
     )
-    // Starts only after every scripted watch has been made, so each failure is followed by one.
-    cluster.onCreate = (name) => setTimeout(() => startPod(name), 2_500)
-    await configure().create('code', { lifetimeMs: 60_000 })
+    let podName = ''
+    cluster.onCreate = (name) => {
+      podName = name
+    }
+    const creating = configure().create('code', { lifetimeMs: 60_000 })
+    // The pod starts only once every scripted watch has been followed by another.
+    await vi.waitFor(() => expect(cluster.watchStartedAt.length).toBeGreaterThanOrEqual(4), {
+      timeout: 5_000,
+    })
+    startPod(podName)
+    await creating
     const starts = cluster.watchStartedAt
     const gaps = starts.slice(1, 4).map((at, index) => at - starts[index])
     expect(gaps).toHaveLength(3)
@@ -790,8 +798,17 @@ describe('waiting for a pod', () => {
 
   it('re-reads and keeps watching after its resourceVersion expires', async () => {
     cluster.watchScript.push({ kind: 'status', code: 410 }, { kind: 'error-event', code: 410 })
-    cluster.onCreate = (name) => setTimeout(() => startPod(name), 1_500)
-    const created = await configure().create('code', { lifetimeMs: 60_000 })
+    let podName = ''
+    cluster.onCreate = (name) => {
+      podName = name
+    }
+    const creating = configure().create('code', { lifetimeMs: 60_000 })
+    // The pod starts only once both expired watches have been followed by another.
+    await vi.waitFor(() => expect(cluster.watchStartedAt.length).toBeGreaterThanOrEqual(3), {
+      timeout: 5_000,
+    })
+    startPod(podName)
+    const created = await creating
     expect(cluster.pods.get(created.sandboxId)?.status?.phase).toBe('Running')
     expect(cluster.watchStartedAt.length).toBeGreaterThanOrEqual(3)
   })
