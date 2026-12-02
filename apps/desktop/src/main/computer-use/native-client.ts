@@ -20,6 +20,12 @@ interface PendingRequest {
 export interface ComputerUseNativeClient {
   request(method: string, params: Record<string, unknown>): Promise<ComputerUseResult>
   stop(): void
+  /**
+   * Stops the helper when no request is in flight, so the next request starts a fresh one, and
+   * reports whether it did. macOS caches some permission checks per process, so a running helper
+   * only sees a new grant after it restarts. A restart drops the helper's snapshots.
+   */
+  restartIfIdle(): boolean
 }
 
 /** A private stdio channel avoids an unauthenticated local control port. */
@@ -29,6 +35,7 @@ export class NativeComputerUseClient implements ComputerUseNativeClient {
   private buffer = Buffer.alloc(0)
   private stopping: Promise<void> = Promise.resolve()
   private generation = 0
+  private requestsInFlight = 0
 
   constructor(
     private readonly executable: string,
@@ -36,6 +43,25 @@ export class NativeComputerUseClient implements ComputerUseNativeClient {
   ) {}
 
   async request(method: string, params: Record<string, unknown>): Promise<ComputerUseResult> {
+    this.requestsInFlight += 1
+    try {
+      return await this.send(method, params)
+    } finally {
+      this.requestsInFlight -= 1
+    }
+  }
+
+  stop(): void {
+    this.stopWithError(new Error('Computer Use stopped. Observe the app again before continuing.'))
+  }
+
+  restartIfIdle(): boolean {
+    if (this.requestsInFlight > 0) return false
+    if (this.child) this.stopWithError(new Error('Computer Use helper restarted.'))
+    return true
+  }
+
+  private async send(method: string, params: Record<string, unknown>): Promise<ComputerUseResult> {
     const generation = this.generation
     await this.stopping
     if (generation !== this.generation) throw new Error('Computer Use stopped.')
@@ -59,10 +85,6 @@ export class NativeComputerUseClient implements ComputerUseNativeClient {
           this.stopWithError(new Error('Computer Use helper disconnected.'))
       })
     })
-  }
-
-  stop(): void {
-    this.stopWithError(new Error('Computer Use stopped. Observe the app again before continuing.'))
   }
 
   private start(): ChildProcessWithoutNullStreams {

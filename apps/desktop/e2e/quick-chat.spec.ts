@@ -11,7 +11,6 @@ import { type DesktopBridge, expect, type FixtureServer, serve, test } from './h
 
 const WORKSPACE_ROUTE = '/workspace/ws1/home'
 const QUICK_ROUTE = '/extension/ws1'
-const DEFAULT_SHORTCUT: QuickChatShortcut = 'Alt+Space'
 
 const PAGES: Record<string, string> = {
   [WORKSPACE_ROUTE]: '<!doctype html><html><body><h1 id="app">workspace</h1></body></html>',
@@ -201,7 +200,7 @@ test.describe('quick chat window', () => {
   })
 
   test('the shortcut setting and a failed first load', async ({ desktop }) => {
-    test.skip(process.platform !== 'darwin', 'Only macOS binds a shortcut by default')
+    test.skip(process.platform !== 'darwin', 'Global shortcuts are only exercised on macOS')
     const { app } = await desktop.launch({
       origin: fixture.origin,
       settings: settings({ quickChatShortcut: 'CommandOrControl+Q' }),
@@ -209,16 +208,24 @@ test.describe('quick chat window', () => {
     const main = await app.firstWindow()
     await expect(main.locator('#app')).toHaveText('workspace')
 
-    await test.step('a stored shortcut outside the presets falls back to the default', async () => {
+    await test.step('a stored shortcut outside the presets claims no chord', async () => {
       const preferences: DesktopPreferences = await main.evaluate(() =>
         (globalThis as DesktopBridge).simDesktop.settings.getPreferences()
       )
       expect(preferences).toMatchObject({
-        quickChatShortcut: DEFAULT_SHORTCUT,
+        quickChatShortcut: null,
         quickChatShortcutAvailable: true,
       })
-      expect(await isRegistered(app, DEFAULT_SHORTCUT)).toBe(true)
+      expect(await isRegistered(app, 'Alt+Space')).toBe(false)
       expect(await isRegistered(app, 'CommandOrControl+Q')).toBe(false)
+    })
+
+    await test.step('picking a shortcut binds it', async () => {
+      expect(await setShortcut(main, 'Alt+Space')).toMatchObject({
+        quickChatShortcut: 'Alt+Space',
+        quickChatShortcutAvailable: true,
+      })
+      expect(await isRegistered(app, 'Alt+Space')).toBe(true)
     })
 
     await test.step('choosing another shortcut releases the old one and binds the new', async () => {
@@ -228,7 +235,7 @@ test.describe('quick chat window', () => {
         quickChatShortcutAvailable: true,
       })
       expect(await isRegistered(app, next)).toBe(true)
-      expect(await isRegistered(app, DEFAULT_SHORTCUT)).toBe(false)
+      expect(await isRegistered(app, 'Alt+Space')).toBe(false)
     })
 
     await test.step('turning it off releases the shortcut and refuses values off the list', async () => {

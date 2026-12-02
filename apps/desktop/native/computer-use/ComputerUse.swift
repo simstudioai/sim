@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon
 import Contacts
 import EventKit
 import ScreenCaptureKit
@@ -1076,18 +1077,76 @@ func screenshot(pid: pid_t, windowID: String, observedFrame: CGRect) async throw
     guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]), data.count <= 8 * 1024 * 1024 else { throw ComputerError("capture_failed", "Screenshot encoding exceeded the allowed size.") }
     return ["base64": data.base64EncodedString(), "mimeType": "image/png", "width": image.width, "height": image.height]
 }
-func parseKey(_ key: String) throws -> (CGKeyCode, CGEventFlags) {
+/// A parsed `press_key` chord. `name` is the logical key (a lowercased character, or a named key such as
+/// "tab"), so checks like select-all read what was asked for rather than a layout-dependent key code.
+struct KeyChord: Equatable {
+    let code: CGKeyCode
+    let flags: CGEventFlags
+    let name: String
+    var isSelectAll: Bool { name == "a" && flags == .maskCommand }
+}
+/// Key positions on a US ANSI keyboard: the codes of named keys, and the fallback for a character the current layout cannot type.
+let ANSI_KEY_CODES: [String: CGKeyCode] = ["a":0,"s":1,"d":2,"f":3,"h":4,"g":5,"z":6,"x":7,"c":8,"v":9,"b":11,"q":12,"w":13,"e":14,"r":15,"y":16,"t":17,"1":18,"2":19,"3":20,"4":21,"6":22,"5":23,"9":25,"7":26,"8":28,"0":29,"=":24,"-":27,"]":30,"[":33,"o":31,"u":32,"i":34,"p":35,"return":36,"enter":36,"l":37,"j":38,"'":39,";":41,"\\":42,",":43,"/":44,".":47,"`":50,"k":40,"n":45,"m":46,"tab":48,"space":49,"backspace":51,"escape":53,"delete":117,"left":123,"right":124,"down":125,"up":126,"home":115,"end":119,"pageup":116,"pagedown":121,"f1":122,"f2":120,"f3":99,"f4":118,"f5":96,"f6":97,"f7":98,"f8":100,"f9":101,"f10":109,"f11":103,"f12":111]
+/// Key codes of the numeric keypad, whose digits would otherwise stand in for a layout's shifted top-row digits.
+let KEYPAD_KEY_CODES: Set<Int> = [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
+/// Which key types each character in a keyboard layout, unmodified and with Command held. The two differ on layouts such as
+/// Dvorak - QWERTY ⌘, and non-Latin layouts (Russian, Greek) reach Latin shortcuts only through the Command map.
+struct LayoutKeyCodes {
+    let plain: [String: CGKeyCode]
+    let command: [String: CGKeyCode]
+    /// A Command chord is matched the way the layout's Command map types it; anything else as typed unmodified.
+    func code(for character: String, flags: CGEventFlags) -> CGKeyCode? {
+        flags.contains(.maskCommand) ? command[character] ?? plain[character] : plain[character] ?? command[character]
+    }
+}
+/// Reads a layout's character-to-key tables. Keypad keys are left out; the lowest key code wins a duplicate character.
+func layoutKeyCodes(_ source: TISInputSource) -> LayoutKeyCodes? {
+    guard let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+    let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
+    return data.withUnsafeBytes { buffer -> LayoutKeyCodes? in
+        guard let layout = buffer.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return nil }
+        func table(modifierState: UInt32) -> [String: CGKeyCode] {
+            var table: [String: CGKeyCode] = [:]
+            for code in 0..<128 where !KEYPAD_KEY_CODES.contains(code) {
+                var deadKeyState: UInt32 = 0, length = 0
+                var characters = [UniChar](repeating: 0, count: 4)
+                let status = UCKeyTranslate(layout, UInt16(code), UInt16(kUCKeyActionDown), modifierState, UInt32(LMGetKbdType()), OptionBits(1 << kUCKeyTranslateNoDeadKeysBit), &deadKeyState, characters.count, &length, &characters)
+                guard status == noErr, length == 1, characters[0] > 0x20, characters[0] != 0x7F else { continue }
+                let character = String(utf16CodeUnits: characters, count: length).lowercased()
+                if table[character] == nil { table[character] = CGKeyCode(code) }
+            }
+            return table
+        }
+        return LayoutKeyCodes(plain: table(modifierState: 0), command: table(modifierState: UInt32((cmdKey >> 8) & 0xFF)))
+    }
+}
+/// The current keyboard layout's tables, rebuilt only when the user switches layout.
+@MainActor var cachedLayoutKeyCodes: (id: String, codes: LayoutKeyCodes?)?
+@MainActor func currentLayoutKeyCodes() -> LayoutKeyCodes? {
+    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+          let rawID = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return nil }
+    let id = Unmanaged<CFString>.fromOpaque(rawID).takeUnretainedValue() as String
+    if let cached = cachedLayoutKeyCodes, cached.id == id { return cached.codes }
+    let codes = layoutKeyCodes(source)
+    cachedLayoutKeyCodes = (id, codes)
+    return codes
+}
+/// Parses a chord such as "Cmd+Shift+Z". A single character is sent from the key that types it in `layout` (the current
+/// layout by default), so Cmd+Z stays undo on AZERTY and QWERTZ; named keys keep their fixed codes.
+@MainActor func parseKey(_ key: String, layout: LayoutKeyCodes? = nil) throws -> KeyChord {
     let parts = key.lowercased().split(separator: "+").map(String.init)
-            guard let name = parts.last else { throw ComputerError("invalid_arguments", "Key is empty.") }
+            guard let last = parts.last else { throw ComputerError("invalid_arguments", "Key is empty.") }
             var flags: CGEventFlags = []
             for modifier in parts.dropLast() { switch modifier { case "cmd", "command", "meta", "super": flags.insert(.maskCommand); case "shift": flags.insert(.maskShift); case "alt", "option", "opt": flags.insert(.maskAlternate); case "ctrl", "control": flags.insert(.maskControl); default: throw ComputerError("invalid_arguments", "Unknown key modifier.") } }
-            let keys: [String: CGKeyCode] = ["a":0,"s":1,"d":2,"f":3,"h":4,"g":5,"z":6,"x":7,"c":8,"v":9,"b":11,"q":12,"w":13,"e":14,"r":15,"y":16,"t":17,"1":18,"2":19,"3":20,"4":21,"6":22,"5":23,"9":25,"7":26,"8":28,"0":29,"=":24,"-":27,"]":30,"[":33,"o":31,"u":32,"i":34,"p":35,"return":36,"enter":36,"l":37,"j":38,"'":39,";":41,"\\":42,",":43,"/":44,".":47,"`":50,"k":40,"n":45,"m":46,"tab":48,"space":49,"backspace":51,"escape":53,"delete":117,"left":123,"right":124,"down":125,"up":126,"home":115,"end":119,"pageup":116,"pagedown":121,"f1":122,"f2":120,"f3":99,"f4":118,"f5":96,"f6":97,"f7":98,"f8":100,"f9":101,"f10":109,"f11":103,"f12":111]
             let aliases = ["esc": "escape", "arrowleft": "left", "arrowright": "right", "arrowup": "up", "arrowdown": "down", "forwarddelete": "delete", "pgup": "pageup", "pgdn": "pagedown", "pgdown": "pagedown", "minus": "-", "equal": "=", "equals": "=", "comma": ",", "period": ".", "slash": "/", "semicolon": ";", "quote": "'", "backslash": "\\", "backtick": "`", "grave": "`", "leftbracket": "[", "rightbracket": "]"]
-            guard let code = keys[aliases[name] ?? name] else { throw ComputerError("unsupported_key", "Unsupported key name. Use names such as Enter, Tab, Escape, Backspace, Delete (forward delete), Left, PageUp, F5, or a single character, with Cmd/Shift/Alt/Ctrl modifiers.") }; return (code, flags)
+            let name = aliases[last] ?? last
+            let layoutCode = name.count == 1 ? (layout ?? currentLayoutKeyCodes())?.code(for: name, flags: flags) : nil
+            guard let code = layoutCode ?? ANSI_KEY_CODES[name] else { throw ComputerError("unsupported_key", "Unsupported key name. Use names such as Enter, Tab, Escape, Backspace, Delete (forward delete), Left, PageUp, F5, or a single character, with Cmd/Shift/Alt/Ctrl modifiers.") }
+            return KeyChord(code: code, flags: flags, name: name)
 }
 /// The actions a batch may run; each is validated again by its own action path when it runs.
 let BATCH_ACTIONS: Set<String> = ["click", "type_text", "set_value", "press_key", "scroll", "perform_action"]
-func validateBatchSteps(_ steps: [Parameters]) throws {
+@MainActor func validateBatchSteps(_ steps: [Parameters]) throws {
     guard (2...8).contains(steps.count) else { throw ComputerError("invalid_arguments", "A batch requires 2 to 8 steps.") }
     var units = 0
     for step in steps {
@@ -1112,7 +1171,7 @@ func validateBatchSteps(_ steps: [Parameters]) throws {
     }
     guard units <= 32000 else { throw ComputerError("invalid_arguments", "Combined batch text exceeds 32000 UTF-16 units.") }
 }
-func validateInputSteps(_ steps: [Parameters]) throws {
+@MainActor func validateInputSteps(_ steps: [Parameters]) throws {
     guard (1...32).contains(steps.count) else { throw ComputerError("invalid_arguments", "Input sequence requires 1 to 32 steps.") }
     var units = 0
     for step in steps {
@@ -1122,19 +1181,20 @@ func validateInputSteps(_ steps: [Parameters]) throws {
     }
     guard units <= 32000 else { throw ComputerError("invalid_arguments", "Combined text exceeds 32000 UTF-16 units.") }
 }
-func keyMayChangeFocus(_ key: String) throws -> Bool {
-    let (code, flags) = try parseKey(key)
-    return code == 48 || code == 53 || (flags.contains(.maskCommand) && ![CGKeyCode(0), 6, 8, 9, 7].contains(code))
+/// Tab, Escape and Command shortcuts other than select-all, undo and the clipboard can move focus out of the editor.
+@MainActor func keyMayChangeFocus(_ key: String, layout: LayoutKeyCodes? = nil) throws -> Bool {
+    let chord = try parseKey(key, layout: layout)
+    return chord.name == "tab" || chord.name == "escape" || (chord.flags.contains(.maskCommand) && !["a", "z", "c", "v", "x"].contains(chord.name))
 }
-func sendEditorKey(element: AXUIElement, pid: pid_t, code: CGKeyCode, flags: CGEventFlags) throws {
-    if code == 0, flags == .maskCommand {
+func sendEditorKey(element: AXUIElement, pid: pid_t, chord: KeyChord) throws {
+    if chord.isSelectAll {
         var settable: DarwinBoolean = false
         if AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) == .success, settable.boolValue, let value = attribute(element, kAXValueAttribute) as? String {
             var range = CFRange(location: 0, length: value.utf16.count)
             if let selected = AXValueCreate(.cfRange, &range) { try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXSelectedTextRangeAttribute as CFString, selected) }; return }
         }
     }
-    try postKey(pid: pid, code: code, flags: flags)
+    try postKey(pid: pid, code: chord.code, flags: chord.flags)
 }
 func postKey(pid: pid_t, code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil) throws {
     guard let source = CGEventSource(stateID: .privateState), let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true), let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { throw ComputerError("input_failed", "Could not create keyboard event.") }
@@ -1535,7 +1595,7 @@ final class Driver {
                 // request; in a foreground app the field is focused the way a user would, by clicking it.
                 if app.isActive, attribute(root, kAXFocusedUIElementAttribute).map({ holdsFocus($0, element) }) != true {
                     // Select-all as the first step replaces the whole value, so where the click put the caret is moot.
-                    let selectsAll = try steps.first.map { $0.action == "press_key" ? try parseKey(required($0.key, "key")) == (0, .maskCommand) : false } ?? false
+                    let selectsAll = try steps.first.map { $0.action == "press_key" ? try parseKey(required($0.key, "key")).isSelectAll : false } ?? false
                     try await focusByClicking(element, pid: pid, snapshot: snapshot, caretIrrelevant: selectsAll)
                 }
             }
@@ -1578,9 +1638,9 @@ final class Driver {
                             try postKey(pid: pid, code: 0, text: String(character))
                         }
                     } else {
-                        let (code, flags) = try parseKey(step.key!)
+                        let chord = try parseKey(step.key!)
                         dispatched = true
-                        try sendEditorKey(element: element, pid: pid, code: code, flags: flags)
+                        try sendEditorKey(element: element, pid: pid, chord: chord)
                     }
                     completed += 1
                     if completed < steps.count, step.action == "press_key", try keyMayChangeFocus(step.key!) {
@@ -1626,9 +1686,9 @@ final class Driver {
             else { targets = snapshot.observedWindows() }
             guard acceptsInput(focusedWindow, observed: targets) else { throw ComputerError("focus_failed", "Another document window has keyboard focus; observe that window and target it instead.") }
             if let focused = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(focused) == AXUIElementGetTypeID() { try requireNonSecure(unsafeBitCast(focused, to: AXUIElement.self)) }
-            let (code, flags) = try parseKey(required(p.key, "key"))
+            let chord = try parseKey(required(p.key, "key"))
             var selectedAll = false
-            if code == 0, flags == .maskCommand, let rawFocused = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocused) == AXUIElementGetTypeID() {
+            if chord.isSelectAll, let rawFocused = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(rawFocused) == AXUIElementGetTypeID() {
                 let element = unsafeBitCast(rawFocused, to: AXUIElement.self)
                 var settable: DarwinBoolean = false
                 if AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) == .success, settable.boolValue, let value = attribute(element, kAXValueAttribute) as? String {
@@ -1636,7 +1696,7 @@ final class Driver {
                     if let selectedRange = AXValueCreate(.cfRange, &range) { try dispatchAX(element) { AXUIElementSetAttributeValue($0, kAXSelectedTextRangeAttribute as CFString, selectedRange) }; selectedAll = true }
                 }
             }
-            if !selectedAll { try postKey(pid: pid, code: code, flags: flags) }
+            if !selectedAll { try postKey(pid: pid, code: chord.code, flags: chord.flags) }
         case "scroll":
             try await coordinateAction { dispatch in
                 let position = try point(p, app: app, snapshot: snapshot); let dx = p.deltaX ?? 0; let dy = p.deltaY ?? 0

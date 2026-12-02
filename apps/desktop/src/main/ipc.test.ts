@@ -597,6 +597,7 @@ describe('registerIpcHandlers', () => {
           method === 'list_apps' ? { kind: 'apps', apps: [] } : status
       ),
       stop: vi.fn(),
+      restartIfIdle: vi.fn(() => true),
     }
     const approveApp = vi.fn(
       async (_app: ComputerUseAppPermission, _signal: AbortSignal): Promise<'once' | 'deny'> =>

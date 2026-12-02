@@ -46,4 +46,23 @@ describe('buildMenuTemplate', () => {
     const view = submenu(buildMenuTemplate(makeDeps()), 'View')
     expect(view.some((item) => item.role === 'toggleDevTools')).toBe(false)
   })
+
+  /**
+   * A menu accelerator reaches the menu before the page, so a chord the web app
+   * binds itself (Cmd+B bold in the editor, Cmd+K link, Cmd+L logs) must not be
+   * claimed here or the page never sees it.
+   */
+  it('leaves the web app its own Mod+B, Mod+K and Mod+L shortcuts', () => {
+    const accelerators: string[] = []
+    const collect = (items: MenuItemConstructorOptions[]) => {
+      for (const item of items) {
+        if (typeof item.accelerator === 'string') accelerators.push(item.accelerator)
+        if (Array.isArray(item.submenu)) collect(item.submenu)
+      }
+    }
+    collect(buildMenuTemplate(makeDeps()))
+    for (const owned of ['CmdOrCtrl+B', 'CmdOrCtrl+K', 'CmdOrCtrl+L']) {
+      expect(accelerators).not.toContain(owned)
+    }
+  })
 })

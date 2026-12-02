@@ -56,6 +56,8 @@ export interface DesktopSettingsService {
 
 interface DesktopSettingsServiceDeps {
   config: ConfigStore
+  /** Whether a settings file existed at launch, i.e. this is not a first run. */
+  existingInstall: boolean
   onFullFileAccessChanged?: (preferences: DesktopPreferences) => void
   getMainWindow: () => BrowserWindow | null
   openMainWindowAt: (route?: string) => void
@@ -101,18 +103,13 @@ export function wasOpenedAtLogin(platform: NodeJS.Platform = process.platform): 
 }
 
 /**
- * ⌥Space is the macOS convention for an assistant launcher. On Windows and Linux every preset is
- * already a common chord (the window menu, browser DevTools, editor hints), so the shortcut starts
- * off there rather than silently taking one system-wide; the menu and tray still open quick chat.
+ * The stored quick chat shortcut, or null when off or never chosen. Every preset is already a
+ * common chord somewhere (⌥Space for launchers and the non-breaking space), so Sim claims none
+ * system-wide until the user picks one; the menu and tray still open quick chat.
  */
-const DEFAULT_QUICK_CHAT_SHORTCUT: QuickChatShortcut | null =
-  process.platform === 'darwin' ? 'Alt+Space' : null
-
-/** The stored quick chat shortcut: null when turned off, the platform default when never chosen. */
 function readQuickChatShortcut(config: ConfigStore): QuickChatShortcut | null {
   const stored = config.get('quickChatShortcut')
-  if (stored === null) return null
-  return isQuickChatShortcut(stored) ? stored : DEFAULT_QUICK_CHAT_SHORTCUT
+  return isQuickChatShortcut(stored) ? stored : null
 }
 
 function readPreferences(
@@ -173,6 +170,16 @@ export function createDesktopSettingsService(
   deps: DesktopSettingsServiceDeps
 ): DesktopSettingsService {
   const platform = deps.platform ?? process.platform
+  // macOS once defaulted to ⌥Space without storing it. An install from then keeps the chord it
+  // already had rather than losing it on update. A first run records "off" explicitly, so its
+  // next launch, which finds a settings file, is not mistaken for one of those installs.
+  if (deps.config.get('quickChatShortcut') === undefined) {
+    deps.config.set(
+      'quickChatShortcut',
+      deps.existingInstall && platform === 'darwin' ? 'Alt+Space' : null
+    )
+  }
+
   const read = (): DesktopPreferences => {
     const preferences = readPreferences(deps.config, deps.getDefaultBrowserDownloadDirectory())
     return {
