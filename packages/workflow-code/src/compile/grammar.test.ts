@@ -607,6 +607,18 @@ describe('warnings that never block a compile', () => {
     )
     expect(result.diagnostics.map((d) => d.code)).not.toContain('W_UNKNOWN_OUTPUT_PATH')
   })
+
+  it('lists only the outputs readable from outside a container when an unknown one has no near name', () => {
+    const text = source(
+      "const l = loop.forEach('L', { collection: [] }, (p) => {})\nconst b = api('B', { url: l.value })"
+    )
+    expectDiagnostic(
+      run(text),
+      'W_UNKNOWN_OUTPUT_PATH',
+      locate(text, 'l.value'),
+      'A loop has: results, result.'
+    )
+  })
 })
 
 describe('errors, each with its code, location and hint', () => {
@@ -724,6 +736,13 @@ describe('errors, each with its code, location and hint', () => {
       'E_UNKNOWN_SUBFLOW_PROPERTY',
       'p.curentItem',
       'Did you mean p.currentItem?',
+    ],
+    [
+      'an unknown loop property with no near name',
+      "const l = loop.forEach('L', { collection: [] }, (p) => {\n  const a = api('A', { url: p.value })\n  p.to(a)\n})",
+      'E_UNKNOWN_SUBFLOW_PROPERTY',
+      'p.value',
+      'A loop has: p.index, p.currentItem, p.items, p.iteration, p.item.',
     ],
     [
       'subflow data on a block that is not a container',

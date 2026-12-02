@@ -133,7 +133,7 @@ export const SDK_VALUE_FUNCTIONS: ReadonlySet<string> = new Set([
   'vars',
 ] as const satisfies readonly SdkCoreExport[])
 
-/** Named-form container outputs (`LoopResolver` / `ParallelResolver` `KNOWN_PROPERTIES`). */
+/** Named-form container outputs (`LoopResolver` / `ParallelResolver` `OUTPUT_PROPERTIES`). */
 const CONTAINER_OUTPUTS = ['results', 'result']
 
 function rejectNode(ctx: CompileContext, node: Node, site?: ValueSite): null {
@@ -818,7 +818,18 @@ function checkOutputPath(
         'W_UNKNOWN_OUTPUT_PATH',
         `A ${containerKind} has no output ${first.name}.`,
         at,
-        { hint: () => didYouMean(first.name, known), blockKey }
+        {
+          hint: () => {
+            const readable = known.filter(
+              (name) =>
+                !readsIterationOutOfScope(blockKey, target, name, (key) => scopeNodeOf(ctx, key))
+            )
+            return (
+              didYouMean(first.name, readable) ?? `A ${containerKind} has: ${readable.join(', ')}.`
+            )
+          },
+          blockKey,
+        }
       )
     }
     if (first.kind === 'name') checkIterationScope(ctx, at, blockKey, target, first.name)
@@ -1128,7 +1139,9 @@ function subflowScopeRef(
       `A ${kind} has no property ${property ?? '(none)'}.`,
       rangeOf(ctx, node),
       {
-        hint: didYouMean(property ?? '', known, (name) => `${label}.${name}`),
+        hint:
+          didYouMean(property ?? '', known, (name) => `${label}.${name}`) ??
+          `A ${kind} has: ${known.map((name) => `${label}.${name}`).join(', ')}.`,
         blockKey: site.decl.key,
       }
     )
