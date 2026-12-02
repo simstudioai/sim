@@ -49,7 +49,8 @@ function runGate(options: GateOptions = {}) {
            repos/example/project/actions/runs)
              if [ "$LIST_STATUS" -ne 0 ]; then return "$LIST_STATUS"; fi
              if [ "$poll" -eq 0 ]; then printf '%s\\n' "$FIRST_LIST";
-             else printf '%s\\n' "$NEXT_LIST"; fi
+             elif [ "$poll" -eq 1 ]; then printf '%s\\n' "$NEXT_LIST";
+             else printf '%s\\n' "$LATER_LIST"; fi
              ;;
            repos/example/project/actions/runs/101)
              if [ "$TERMINAL_STATUS" -ne 0 ]; then return "$TERMINAL_STATUS"; fi
@@ -76,6 +77,7 @@ function runGate(options: GateOptions = {}) {
         GITHUB_SHA: sha,
         FIRST_LIST: fixtures[0],
         NEXT_LIST: fixtures[1] ?? fixtures[0],
+        LATER_LIST: fixtures[2] ?? fixtures[1] ?? fixtures[0],
         TERMINAL_RESPONSE: JSON.stringify(options.terminal ?? validation()),
         LIST_STATUS: String(options.listStatus ?? 0),
         TERMINAL_STATUS: String(options.terminalStatus ?? 0),
@@ -121,6 +123,27 @@ describe('independent push-validation admission', () => {
           workflow_runs: [validation({ status: 'in_progress', conclusion: null })],
         },
       ],
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('WATCH 101')
+  })
+
+  it('keeps waiting past two minutes for a run GitHub lists late', () => {
+    const none = { total_count: 0, workflow_runs: [] }
+    const result = runGate({
+      listings: [none, none, { total_count: 1, workflow_runs: [validation()] }],
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('WATCH 101')
+  })
+
+  it.each([
+    ['a truncated listing', { total_count: 2, workflow_runs: [validation()] }],
+    ['a missing count', { workflow_runs: [validation()] }],
+    ['malformed runs', { total_count: 1, workflow_runs: null }],
+  ])('polls again past %s and admits from the next complete one', (_name, listing) => {
+    const result = runGate({
+      listings: [listing, { total_count: 1, workflow_runs: [validation()] }],
     })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('WATCH 101')
