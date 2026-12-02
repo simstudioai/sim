@@ -29,6 +29,28 @@ import {
   sessionLabelValue,
 } from '@/lib/execution/remote-sandbox/kubernetes/token'
 
+const { podNetwork } = vi.hoisted(() => ({ podNetwork: { agentPort: 0 } }))
+
+/**
+ * The pod network: routes a pod's IP to the loopback port the stand-in agent bound. A real pod's
+ * agent listens on the protocol's fixed port, which a test cannot hold without colliding with
+ * another process on this machine.
+ */
+vi.mock('@/lib/execution/remote-sandbox/kubernetes/pod', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/execution/remote-sandbox/kubernetes/pod')>()
+  return {
+    ...actual,
+    agentBaseUrl(pod: V1Pod): string | null {
+      const baseUrl = actual.agentBaseUrl(pod)
+      if (!baseUrl) return null
+      const routed = new URL(baseUrl)
+      routed.port = String(podNetwork.agentPort)
+      return routed.origin
+    },
+  }
+})
+
 /**
  * Drives the production provider, configured through its env vars and a real `KUBECONFIG` file,
  * through the real `@kubernetes/client-node` against an in-process API server, plus a stand-in
@@ -423,14 +445,15 @@ class FakeAgent {
   }
 
   /**
-   * Binds the agent port on loopback, where the kubelet stand-in places every pod. The provider
-   * reads the port from the pod spec, which only the real scheduler and kubelet may change.
+   * Binds a free loopback port, where the kubelet stand-in places every pod, and routes the pod
+   * network there.
    */
   async start(): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       this.server.once('error', reject)
-      this.server.listen(SANDBOX_AGENT_PORT, '127.0.0.1', resolve)
+      this.server.listen(0, '127.0.0.1', resolve)
     })
+    podNetwork.agentPort = (this.server.address() as AddressInfo).port
   }
 
   async stop(): Promise<void> {
