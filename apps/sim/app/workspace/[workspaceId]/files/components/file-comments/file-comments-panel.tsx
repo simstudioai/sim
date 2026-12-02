@@ -68,7 +68,7 @@ export function FileCommentsPanel() {
     if (!activeThread || !listElement) return
     listElement
       .querySelector(`[data-comment-thread-card="${CSS.escape(activeThread.id)}"]`)
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      ?.scrollIntoView({ block: 'nearest' })
   }, [activeThread, listElement])
 
   if (!comments?.isPanelOpen) return null
@@ -83,11 +83,13 @@ export function FileCommentsPanel() {
   const detached = new Set(layout.detached)
   const draft = comments.draft
 
-  const chooseTab = (tab: ThreadFilter) =>
+  const chooseTab = (tab: ThreadFilter) => {
+    comments.setPanelOpen(true)
     void setUrlState(
       { comments: tab === 'resolved' ? 'resolved' : null, comment: null },
       { history: 'replace' }
     )
+  }
 
   const close = () => comments.setPanelOpen(false)
 

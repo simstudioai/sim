@@ -381,6 +381,11 @@ export const notifyWorkspaceFileMention = defineAuthorizedWorkspaceFileUseCase({
       actorId: principal.userId,
       recipients: { 'document-mention': [input.userId] },
       quote: input.excerpt || undefined,
+    }).catch((error: unknown) => {
+      logger.error('Failed to send document mention notification', error, {
+        workspaceId: context.workspaceId,
+        fileId: context.fileId,
+      })
     })
     return { workspaceId: context.workspaceId }
   },

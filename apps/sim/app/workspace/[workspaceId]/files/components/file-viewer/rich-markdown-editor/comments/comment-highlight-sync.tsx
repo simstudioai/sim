@@ -20,17 +20,31 @@ import {
 /** Re-anchoring waits for typing to pause; between passes the highlights follow edits on their own. */
 const REANCHOR_DELAY_MS = 300
 
-/** Scrolls a thread's passage into view when it is off screen; `false` when it is not marked yet. */
-function revealPassage(editor: Editor, threadId: string): boolean {
+/** The nearest ancestor that scrolls vertically, or the document's scroller. */
+function scrollParentOf(element: HTMLElement): HTMLElement {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if (overflowY === 'auto' || overflowY === 'scroll') return node
+  }
+  return document.documentElement
+}
+
+/**
+ * Scrolls a thread's passage into the middle of the editor's scroll box when any of it is clipped.
+ * `smooth` follows a person's own selection; a selection that arrives with the page (a link opened
+ * on a thread) jumps straight there. Returns `false` when the passage is not marked yet.
+ */
+function revealPassage(editor: Editor, threadId: string, smooth: boolean): boolean {
   if (editor.isDestroyed || !editor.isInitialized) return false
   const range = readCommentHighlightRanges(editor.state).get(threadId)
   if (!range) return false
   const { node } = editor.view.domAtPos(range.from)
   const target = node instanceof HTMLElement ? node : node.parentElement
   if (!target) return false
+  const box = scrollParentOf(target).getBoundingClientRect()
   const rect = target.getBoundingClientRect()
-  if (rect.top < 0 || rect.bottom > window.innerHeight) {
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  if (rect.top < box.top || rect.bottom > box.bottom) {
+    target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
   }
   return true
 }
@@ -83,7 +97,7 @@ export function CommentHighlightSync({ editor, contentReady }: CommentHighlightS
       const draftRange = draft ? resolveCommentAnchor(flat, draft) : null
       if (draftRange) highlights.push({ threadId: DRAFT_COMMENT_ID, ...draftRange })
       setCommentHighlights(editor.view, highlightedRef.current, highlights)
-      if (pendingRevealRef.current && revealPassage(editor, pendingRevealRef.current)) {
+      if (pendingRevealRef.current && revealPassage(editor, pendingRevealRef.current, false)) {
         pendingRevealRef.current = null
       }
       reportLayout({
@@ -111,7 +125,7 @@ export function CommentHighlightSync({ editor, contentReady }: CommentHighlightS
     if (editor.isDestroyed) return
     setCommentHighlights(editor.view, highlightedThreadId)
     const selected = highlightedThreadId === DRAFT_COMMENT_ID ? null : highlightedThreadId
-    pendingRevealRef.current = selected && !revealPassage(editor, selected) ? selected : null
+    pendingRevealRef.current = selected && !revealPassage(editor, selected, true) ? selected : null
   }, [editor, highlightedThreadId])
 
   return null
