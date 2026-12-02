@@ -114,7 +114,13 @@ export async function importNativeFiles(
       })
       files.push({ id: saved.id, name: saved.name, relativePath: entry.relativePath })
     }
-    return { success: true, workspaceId: manifest.targetWorkspaceId, files, folders }
+    return {
+      success: true,
+      workspaceId: manifest.targetWorkspaceId,
+      files,
+      folders,
+      ...(manifest.skipped ? { skipped: manifest.skipped } : {}),
+    }
   } catch (error) {
     return localFileImportFailure(
       { workspaceId: manifest.targetWorkspaceId, files, folders },

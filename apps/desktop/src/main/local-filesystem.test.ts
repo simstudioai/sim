@@ -7,6 +7,7 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises'
@@ -263,6 +264,19 @@ describe('LocalFilesystemService', () => {
     ).toBe(false)
   })
 
+  it('reads UTF-16 files by their byte-order mark and non-UTF-8 files as Windows-1252', async () => {
+    await writeFile(join(root, 'utf16.csv'), Buffer.from('\uFEFFname,café\n', 'utf16le'))
+    await writeFile(join(root, 'legacy.csv'), Buffer.from([...Buffer.from('name,caf'), 0xe9]))
+    const granted = await mount(service)
+
+    expect(
+      dataOf(await service.handle({ operation: 'read', uri: `${granted.uri}utf16.csv` }))
+    ).toMatchObject({ content: 'name,café\n' })
+    expect(
+      dataOf(await service.handle({ operation: 'read', uri: `${granted.uri}legacy.csv` }))
+    ).toMatchObject({ content: 'name,café' })
+  })
+
   it('hands back nothing from a folder forgotten while the read ran', async () => {
     const granted = await mount(service)
 
@@ -491,5 +505,79 @@ describe('LocalFilesystemService', () => {
     const nextLaunch = new LocalFilesystemService({ grantStore })
     await nextLaunch.initialize()
     expect(dataOf(await nextLaunch.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+  })
+
+  it('keeps a grant whose folder is missing at launch and restores it once the folder is back', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const canonicalRoot = await realpath(root)
+    const unplugged = `${canonicalRoot}-unplugged`
+    await rename(canonicalRoot, unplugged)
+
+    const offline = new LocalFilesystemService({ grantStore })
+    await offline.initialize()
+    expect(dataOf(await offline.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+    await expect(
+      offline.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+    ).resolves.toMatchObject({ ok: false, code: 'NOT_FOUND' })
+    expect(grantStore.grants).toMatchObject([{ id: granted.id, rootPath: canonicalRoot }])
+
+    await rename(unplugged, canonicalRoot)
+    expect(dataOf(await offline.handle({ operation: 'list_mounts' }))).toEqual({
+      mounts: [granted],
+    })
+    await expect(
+      offline.handle({ operation: 'read', uri: `${granted.uri}README.md` })
+    ).resolves.toMatchObject({ ok: true })
+  })
+
+  it('forgets a remembered grant whose folder was replaced on the same volume', async () => {
+    const grantStore = new MemoryGrantStore()
+    await mount(new LocalFilesystemService({ chooseDirectory: async () => root, grantStore }))
+    await rm(root, { recursive: true })
+    await mkdir(root)
+
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+    expect(grantStore.grants).toEqual([])
+  })
+
+  it('restores a folder on a remounted volume, whose device number changed but inode did not', async () => {
+    const grantStore = new MemoryGrantStore()
+    const granted = await mount(
+      new LocalFilesystemService({ chooseDirectory: async () => root, grantStore })
+    )
+    const [stored] = grantStore.grants
+    const remountedDev = (BigInt(String(stored.dev)) + 1n).toString()
+    grantStore.grants = [{ ...stored, dev: remountedDev }]
+
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
+      mounts: [granted],
+    })
+    expect(grantStore.grants).toMatchObject([{ id: granted.id, dev: stored.dev }])
+  })
+
+  it('keeps a volume-root grant on a new device inactive, since every root shares its inode', async () => {
+    const rootStat = await stat('/', { bigint: true })
+    const grantStore = new MemoryGrantStore()
+    grantStore.grants = [
+      {
+        id: 'volume-root',
+        name: 'Volume',
+        rootPath: '/',
+        dev: (rootStat.dev + 1n).toString(),
+        ino: rootStat.ino.toString(),
+      },
+    ]
+
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
+    expect(grantStore.grants).toMatchObject([{ id: 'volume-root' }])
   })
 })

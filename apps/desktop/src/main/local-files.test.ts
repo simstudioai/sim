@@ -1,4 +1,14 @@
-import { mkdir, mkdtemp, realpath, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  truncate,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +21,7 @@ import {
   executeLocalFileRequest as executeApprovedLocalFileRequest,
   type LocalFileAuthorization,
 } from '@/main/local-files'
+import { osAccessDeniedMessage } from '@/main/local-filesystem'
 import { openNativeFile } from '@/main/native-directory'
 
 /** Parser and import invariants run with explicit fixture access; consent is covered through Electron. */
@@ -74,10 +85,11 @@ it.each(['file', 'directory'] as const)(
       toolName: 'import_local_files',
       args: { path: source, targetWorkspaceId: 'target' },
     }
-    expect(await executeLocalFileRequest({ operation: 'manifest' }, authorization)).toMatchObject({
-      ok: false,
-      error: expect.stringContaining('outside this import source'),
-    })
+    const sourceManifest = await executeLocalFileRequest({ operation: 'manifest' }, authorization)
+    expect(sourceManifest).toMatchObject({ ok: true, data: { skipped: 1 } })
+    if (!sourceManifest.ok || sourceManifest.data.kind !== 'manifest')
+      throw new Error('Expected manifest')
+    expect(sourceManifest.data.entries.map((item) => item.relativePath)).toEqual([''])
     const outsideManifest = await executeLocalFileRequest(
       { operation: 'manifest' },
       { toolName: 'import_local_files', args: { path: target, targetWorkspaceId: 'target' } }
@@ -163,3 +175,81 @@ it('preserves a UTF-8 BOM and rejects split offsets and limits that cannot fit a
     )
   ).toMatchObject({ ok: false, error: expect.stringContaining('limit') })
 })
+
+it('decodes non-UTF-8 text as Windows-1252 and says so, keeping byte offsets exact', async () => {
+  const path = join(root, 'export.csv')
+  await writeFile(path, Buffer.from([...Buffer.from('name,caf'), 0xe9, ...Buffer.from(',x\n')]))
+  const read = await executeLocalFileRequest(
+    { operation: 'read' },
+    { toolName: 'read_local_file', args: { path, offset: 5 } }
+  )
+  expect(read).toMatchObject({
+    ok: true,
+    data: {
+      representation: 'text',
+      text: 'café,x\n',
+      nextOffset: 12,
+      truncated: false,
+      note: expect.stringContaining('Windows-1252'),
+    },
+  })
+})
+
+it('reads UTF-16 text marked by a byte-order mark instead of calling it binary', async () => {
+  const path = join(root, 'unicode-text.txt')
+  await writeFile(path, Buffer.from('\uFEFFname,café\n', 'utf16le'))
+  expect(
+    await executeLocalFileRequest(
+      { operation: 'read' },
+      { toolName: 'read_local_file', args: { path, offset: 2, limit: 8 } }
+    )
+  ).toMatchObject({
+    ok: true,
+    data: { representation: 'text', text: 'name', nextOffset: 10, truncated: true },
+  })
+  expect(
+    await executeLocalFileRequest(
+      { operation: 'read' },
+      { toolName: 'read_local_file', args: { path, offset: 3 } }
+    )
+  ).toMatchObject({ ok: false, error: expect.stringContaining('UTF-16') })
+})
+
+it('imports a folder without OS metadata, .git, node_modules, Finder aliases, or outside links', async () => {
+  const source = join(root, 'project')
+  const outside = join(root, 'outside')
+  await mkdir(join(source, '.git'), { recursive: true })
+  await mkdir(join(source, 'node_modules', 'pkg'), { recursive: true })
+  await mkdir(outside)
+  await writeFile(join(source, '.git', 'HEAD'), 'ref: refs/heads/main')
+  await writeFile(join(source, 'node_modules', 'pkg', 'index.js'), '')
+  await writeFile(join(source, 'notes.txt'), 'keep')
+  for (const name of ['.DS_Store', '._notes.txt', 'Thumbs.db', 'desktop.ini'])
+    await writeFile(join(source, name), 'metadata')
+  await writeFile(join(source, 'Report alias'), Buffer.from('book\0\0\0\0mark\0\0\0\0', 'latin1'))
+  await writeFile(join(outside, 'private.txt'), 'outside')
+  await symlink(join(outside, 'private.txt'), join(source, 'private-link.txt'))
+
+  const result = await executeLocalFileRequest(
+    { operation: 'manifest' },
+    { toolName: 'import_local_files', args: { path: source, targetWorkspaceId: 'target' } }
+  )
+  if (!result.ok || result.data.kind !== 'manifest') throw new Error('Expected manifest')
+  expect(result.data.entries.map((entry) => entry.relativePath)).toEqual(['', 'notes.txt'])
+  expect(result.data.skipped).toBe(8)
+})
+
+it.skipIf(process.getuid?.() === 0)(
+  'explains an operating-system refusal instead of returning the raw error and path',
+  async () => {
+    const path = join(root, 'locked.txt')
+    await writeFile(path, 'secret')
+    await chmod(path, 0o000)
+    expect(
+      await executeLocalFileRequest(
+        { operation: 'read' },
+        { toolName: 'read_local_file', args: { path } }
+      )
+    ).toEqual({ ok: false, error: osAccessDeniedMessage() })
+  }
+)

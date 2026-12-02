@@ -302,6 +302,8 @@ export interface DesktopLocalFileImportResult {
   workspaceId: string
   files: Array<{ id: string; name: string; relativePath: string }>
   folders: Array<{ id: string; relativePath: string }>
+  /** Entries the desktop left out of the import; see `DesktopLocalFileManifest.skipped`. */
+  skipped?: number
   error?: string
   partial?: boolean
   doNotRetry?: true

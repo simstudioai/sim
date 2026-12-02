@@ -34,6 +34,17 @@ function nativePath(value: unknown): string {
   return resolve(path)
 }
 
+/**
+ * The folder path as the consent prompt shows it: verbatim, except that direction and other
+ * control characters appear as `\uXXXX` so a name cannot reorder or hide part of the path.
+ */
+function displayPath(path: string): string {
+  return path.replace(
+    /[\p{Bidi_Control}\p{Cc}]/gu,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
+  )
+}
+
 function assertCurrent(context: LocalFilePermissionContext): void {
   context.signal.throwIfAborted()
   if (!context.isCurrent())
@@ -182,17 +193,13 @@ export class LocalFilePermissions {
     if (this.fullFileAccess() || (await this.filesystem.nativeAccess(folder))) return
     const root = await lstat(folder, { bigint: true })
     if (!root.isDirectory()) throw new Error('The folder is no longer available.')
-    const displayedPath = JSON.stringify(folder).replace(
-      /\p{Bidi_Control}/gu,
-      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
-    )
     signal.throwIfAborted()
     const parent = await context.parent()
     await this.currentContext(contexts, signal)
     const options = {
       signal,
       title: 'Allow access to this folder?',
-      message: displayedPath,
+      message: displayPath(folder),
       detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in File → Folder Access.`,
       buttons: [
         'Allow folder',
