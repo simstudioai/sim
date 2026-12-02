@@ -8,6 +8,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { countedSearchMcpCall } from '@/lib/knowledge/mcp/activity'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 
 const DAY_MS = 86_400_000
@@ -54,7 +55,7 @@ function searchMcpActivity(from: string, to: string): SQL {
       min(i.created_at) AS first_at, max(i.created_at) AS last_at
     FROM ${organizationSearchMcpInvocation} i
     JOIN ${member} mb ON mb.user_id = i.user_id AND mb.organization_id = i.organization_id
-    WHERE i.user_id IS NOT NULL AND i.outcome <> 'rate_limited'
+    WHERE i.user_id IS NOT NULL AND ${countedSearchMcpCall(sql`i.outcome`)}
       AND i.created_at >= (${from}::timestamp AT TIME ZONE 'UTC')
       AND i.created_at < (${to}::timestamp AT TIME ZONE 'UTC')
     GROUP BY 1, 2, 3, 4`

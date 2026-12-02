@@ -1150,6 +1150,27 @@ describe('website connector over real HTTP', () => {
     })
   })
 
+  it('withdraws a crawled page that is now gone, even from a crawl that could not read every page', async () => {
+    extraLinks = '<a href="/gone">Gone</a>'
+    for (const incomplete of [false, true]) {
+      lockedLink = incomplete
+      const context: Record<string, unknown> = {}
+      const listed = await websiteConnector.listDocuments(
+        `X-Api-Key: ${KEY}`,
+        { ...config(), discovery: 'links', maxDepth: '1' },
+        undefined,
+        context
+      )
+      expect(context.reconciliationUnsafe).toBe(incomplete || undefined)
+      expect(
+        listed.documents.find((document) => document.externalId === `${site}/gone`)
+      ).toMatchObject({
+        skippedReason: 'The page no longer exists on the site',
+        skippedExistingDisposition: 'replace',
+      })
+    }
+  })
+
   it('counts a page listed under the URL it redirects to once against the page cap', async () => {
     bareHome = true
     extraLinks = '<a href="/old-guide">Guide</a>'
