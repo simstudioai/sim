@@ -182,12 +182,20 @@ Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`,
 
 | Variable | Description |
 |----------|-------------|
-| `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default) or `daytona` |
+| `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, or `kubernetes` |
 | `E2B_ENABLED` / `E2B_API_KEY` | Enable E2B remote execution |
 | `DAYTONA_API_KEY` | Daytona API key (used when `SANDBOX_PROVIDER=daytona`) |
 | `E2B_FUNCTION_TEMPLATE_ID` | Immutable `<template>:<build-id>` ref for the Function base image. Required for E2B; a mutable tag is refused |
 | `E2B_FUNCTION_TEMPLATE_GENERATION` | Monotonic release generation printed by the same build. Required for E2B |
 | `DAYTONA_FUNCTION_SNAPSHOT_ID` | Immutable snapshot **ID** (not a name) for the Function base image. Required for Daytona |
+| `SANDBOX_K8S_NAMESPACE` | Namespace for sandbox pods when `SANDBOX_PROVIDER=kubernetes` (default `sim-sandboxes`). The Helm chart sets this and the other `SANDBOX_K8S_*` variables from `sandbox.kubernetes.*` |
+| `SANDBOX_K8S_RUNTIME_CLASS` | RuntimeClass for sandbox pods, e.g. `isolated-sandbox` (EKS), `gvisor` (GKE), `kata-vm-isolation` (AKS). Required unless `SANDBOX_K8S_ALLOW_UNISOLATED=true`; a RuntimeClass whose handler is `runc`, `crun`, or empty is refused |
+| `SANDBOX_K8S_ALLOW_UNISOLATED` | `true` runs sandboxes on the node's shared kernel. Only for fully trusted workflow authors |
+| `SANDBOX_K8S_AGENT_IMAGE` / `SANDBOX_K8S_FUNCTION_IMAGE` / `SANDBOX_K8S_PI_IMAGE` | Override the images published with the release (agent init container, Function and Shell, Pi) |
+| `SANDBOX_K8S_MOTHERSHIP_IMAGE` / `SANDBOX_K8S_DOC_IMAGE` | Private images for chat code tools and document generation. No default; those kinds fail closed until set |
+| `SANDBOX_K8S_IMAGE_PULL_SECRET` | docker-registry Secret in the sandbox namespace for private images |
+| `SANDBOX_K8S_CPU` / `SANDBOX_K8S_MEMORY` / `SANDBOX_K8S_EPHEMERAL_STORAGE` | Per-sandbox limits (default `1` / `2Gi` / `4Gi`); requests are half |
+| `SANDBOX_K8S_NODE_SELECTOR` / `SANDBOX_K8S_TOLERATIONS` | JSON node selector object and tolerations array for sandbox pods |
 | `E2B_PI_TEMPLATE_ID` / `DAYTONA_PI_SNAPSHOT_ID` | The image Pi runs on. Separate from the Function base — configuring the provider and Function image alone leaves Pi failing closed |
 | `SANDBOXES_ENABLED` | Enable custom sandbox entitlement through deployment configuration where supported; see the [enterprise guide](/platform/enterprise/self-hosted) for billing-mode requirements. Not sufficient on its own — a provider key **and** an immutable Function base must also be configured. The Function block's Sandbox selector appears once the server confirms both |
 | `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker is recycled |
