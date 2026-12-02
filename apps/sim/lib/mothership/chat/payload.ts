@@ -29,6 +29,7 @@ import {
 } from '@/lib/mothership/assistant/tool-policy'
 import { getBlockVisibilityForCopilot } from '@/lib/mothership/block-visibility'
 import type { AssistantImageContent } from '@/lib/mothership/chat/assistant-images'
+import { ASSISTANT_CONTEXT_KINDS } from '@/lib/mothership/chat/context-limits'
 import { buildUploadedFileContext } from '@/lib/mothership/chat/upload-context'
 import { buildWorkspaceInventory } from '@/lib/mothership/chat/workspace-inventory'
 import { computeEntitlements } from '@/lib/mothership/entitlements'
@@ -463,7 +464,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
 
   const allContexts = isAssistant
     ? [
-        ...(contexts ?? []).filter((context) => context.type === 'browser_page'),
+        ...(contexts ?? []).filter((context) => ASSISTANT_CONTEXT_KINDS.has(context.type)),
         ...(params.workspaceContext
           ? [
               {

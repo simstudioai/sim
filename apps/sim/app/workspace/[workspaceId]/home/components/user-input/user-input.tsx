@@ -615,10 +615,15 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
 
   /**
    * ArrowUp-on-empty policy: recall the queued tail message for editing. Only
-   * claims the key when there are no attachments and a queue handler exists.
+   * claims the key when there are no attachments or quotes and a queue handler exists.
    */
   const handleArrowUpOnEmpty = useCallback((): boolean => {
-    if (hasAdditionalAttachments || filesRef.current.attachedFiles.length > 0) return false
+    if (
+      hasAdditionalAttachments ||
+      filesRef.current.attachedFiles.length > 0 ||
+      editorRef.current.contexts.some(isChatQuote)
+    )
+      return false
     const onEditQueuedTail = onEditQueuedTailRef.current
     if (!onEditQueuedTail) return false
     return onEditQueuedTail()

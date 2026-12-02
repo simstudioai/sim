@@ -225,7 +225,7 @@ function isSentQuote(context: ChatMessageContext): context is SentQuote {
 /** Label every quote carries into the composer; repeats are numbered on insert. */
 const QUOTE_LABEL = 'Quote'
 
-function preventSelectionLoss(event: React.MouseEvent) {
+function preventSelectionLoss(event: React.PointerEvent) {
   event.preventDefault()
 }
 
@@ -817,7 +817,10 @@ export function MothershipChat({
     scrollElementRef,
     virtualizer,
   })
-  const { ref: autoScrollRef } = useAutoScroll(isStreamActive || lastRowAnimating, find.isOpen)
+  const { ref: autoScrollRef, release: releaseAutoScroll } = useAutoScroll(
+    isStreamActive || lastRowAnimating,
+    find.isOpen
+  )
   const setScrollElement = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElementRef.current = el
@@ -908,13 +911,15 @@ export function MothershipChat({
   const showQuoteSource = useCallback(
     (sourceMessageId: string) => {
       const index = messageIndexById.get(sourceMessageId)
-      if (index !== undefined) virtualizer.scrollToIndex(index, { align: 'start' })
+      if (index === undefined) return
+      releaseAutoScroll()
+      virtualizer.scrollToIndex(index, { align: 'start' })
     },
-    [messageIndexById, virtualizer]
+    [messageIndexById, releaseAutoScroll, virtualizer]
   )
 
   /** Quotes attach to the default composer; a surface that brings its own composer opts out. */
-  const { pendingQuote, clearPendingQuote } = useQuoteSelection({
+  const { pendingQuote, clearPendingQuote, replyChipRef } = useQuoteSelection({
     enabled: !composer && !isLoading,
     sizerRef,
     scrollElementRef,
@@ -1138,9 +1143,10 @@ export function MothershipChat({
               })}
               {pendingQuote && (
                 <Chip
+                  ref={replyChipRef}
                   variant='border-shadow'
                   leftIcon={TextQuote}
-                  onMouseDown={preventSelectionLoss}
+                  onPointerDown={preventSelectionLoss}
                   onClick={handleReplyToSelection}
                   className='-translate-x-1/2 absolute z-10 select-none'
                   style={{ top: pendingQuote.top, left: pendingQuote.left }}

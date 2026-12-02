@@ -49,8 +49,14 @@ function isSameQuote(a: QuoteSelection, b: QuoteSelection): boolean {
  * last when the first line is too close to the top of the viewport. With a
  * coarse pointer it always sits below, since the platform's own selection
  * menu takes the space above and the touch-sized chip is taller.
+ *
+ * Pressing the chip (attached through `replyChipRef`) holds the quote until it
+ * is used or another press begins: a touch browser may dismiss the selection
+ * on that tap before the click arrives, and the quote must outlive it.
  */
 export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQuoteSelectionProps) {
+  const replyChipRef = useRef<HTMLButtonElement>(null)
+  const replyPressedRef = useRef(false)
   const pendingRef = useRef<PendingQuote | null>(null)
   const [pending, setPending] = useState<PendingQuote | null>(null)
 
@@ -59,7 +65,10 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
     setPending(next)
   }, [])
 
-  const clear = useCallback(() => commit(null), [commit])
+  const clear = useCallback(() => {
+    replyPressedRef.current = false
+    commit(null)
+  }, [commit])
 
   useEffect(() => {
     if (!enabled) return
@@ -72,9 +81,9 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       const scroller = scrollElementRef.current
       const selection = window.getSelection()
       if (!sizer || !scroller || !selection) return null
-      const quote = resolveQuoteSelection(selection, sizer)
-      if (!quote) return null
-      const range = selection.getRangeAt(0)
+      const resolved = resolveQuoteSelection(selection, sizer, replyChipRef.current)
+      if (!resolved) return null
+      const { quote, range } = resolved
       const bounds = range.getBoundingClientRect()
       const firstLine = range.getClientRects()[0] ?? bounds
       const sizerRect = sizer.getBoundingClientRect()
@@ -102,21 +111,29 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       frame = requestAnimationFrame(() => commit(measure()))
     }
 
-    const handlePointerDown = () => {
+    const handlePointerDown = (event: PointerEvent) => {
       pointerHeld = true
       clearTimeout(settleTimer)
+      const chip = replyChipRef.current
+      replyPressedRef.current = Boolean(
+        chip && event.target instanceof Node && chip.contains(event.target)
+      )
     }
 
     const handlePointerRelease = () => {
       pointerHeld = false
+      if (replyPressedRef.current) return
       scheduleMeasure()
     }
 
     const handleSelectionChange = () => {
+      if (replyPressedRef.current) return
       const current = pendingRef.current
       const sizer = sizerRef.current
       if (current) {
-        const quote = sizer ? resolveQuoteSelection(window.getSelection(), sizer) : null
+        const quote = sizer
+          ? resolveQuoteSelection(window.getSelection(), sizer, replyChipRef.current)?.quote
+          : null
         if (!quote || !isSameQuote(quote, current.quote)) commit(null)
       }
       if (pointerHeld) return
@@ -125,7 +142,7 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
     }
 
     const resizeObserver = new ResizeObserver(() => {
-      if (pendingRef.current) scheduleMeasure()
+      if (pendingRef.current && !replyPressedRef.current) scheduleMeasure()
     })
     if (sizerRef.current) resizeObserver.observe(sizerRef.current)
 
@@ -141,9 +158,9 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       document.removeEventListener('pointerup', handlePointerRelease)
       document.removeEventListener('pointercancel', handlePointerRelease)
       document.removeEventListener('selectionchange', handleSelectionChange)
-      commit(null)
+      clear()
     }
-  }, [commit, enabled, scrollElementRef, sizerRef])
+  }, [clear, commit, enabled, scrollElementRef, sizerRef])
 
-  return { pendingQuote: pending, clearPendingQuote: clear }
+  return { pendingQuote: pending, clearPendingQuote: clear, replyChipRef }
 }

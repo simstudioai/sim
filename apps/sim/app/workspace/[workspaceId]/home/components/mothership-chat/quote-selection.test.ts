@@ -45,7 +45,7 @@ describe('resolveQuoteSelection', () => {
     const root = renderTranscript()
     const selection = select(textOf(root, 'first'), 4, textOf(root, 'second'), 8)
 
-    expect(resolveQuoteSelection(selection, root)).toEqual({
+    expect(resolveQuoteSelection(selection, root)?.quote).toEqual({
       sourceMessageId: 'assistant-1',
       sourceRole: 'assistant',
       text: expect.stringMatching(/^a partial index\.\s*It keeps$/),
@@ -59,11 +59,33 @@ describe('resolveQuoteSelection', () => {
     next.prepend('\n')
     const selection = select(textOf(root, 'ask'), 0, next.firstChild as Text, 1)
 
-    expect(resolveQuoteSelection(selection, root)).toEqual({
+    expect(resolveQuoteSelection(selection, root)?.quote).toEqual({
       sourceMessageId: 'user-1',
       sourceRole: 'user',
       text: 'Which index?',
     })
+  })
+
+  it('quotes a triple-click that runs on past the Reply chip, measuring only the quoted text', () => {
+    const root = renderTranscript()
+    const last = root.querySelector('[data-quote-source="assistant-2"]')
+    if (!last) throw new Error('Missing assistant-2 row')
+    last.append('\n  ')
+    const chip = document.createElement('button')
+    chip.textContent = 'Reply'
+    root.appendChild(chip)
+    const composer = document.createElement('p')
+    composer.textContent = 'Composer draft'
+    document.body.appendChild(composer)
+    const selection = select(textOf(root, 'later'), 0, composer.firstChild as Text, 0)
+
+    const resolved = resolveQuoteSelection(selection, root, chip)
+    expect(resolved?.quote).toMatchObject({
+      sourceMessageId: 'assistant-2',
+      sourceRole: 'assistant',
+    })
+    expect(resolved?.range.toString()).toBe('Done.')
+    expect(resolveQuoteSelection(selection, root)).toBeNull()
   })
 
   it.each([

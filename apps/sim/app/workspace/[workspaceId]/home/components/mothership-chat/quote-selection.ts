@@ -17,8 +17,18 @@ export function quoteSourceAttributes(message: {
   return { [QUOTE_SOURCE_ATTRIBUTE]: message.id, [QUOTE_ROLE_ATTRIBUTE]: message.role }
 }
 
+interface ResolvedQuote {
+  quote: QuoteSelection
+  /** The quoted text alone, without whatever the selection ran on into, to place the Reply chip by. */
+  range: Range
+}
+
 function withoutWhitespace(text: string): string {
   return text.replace(/\s+/g, '')
+}
+
+function visibleLength(range: Range): number {
+  return withoutWhitespace(range.toString()).length
 }
 
 function clipRangeToNode(range: Range, node: Node): Range {
@@ -33,6 +43,27 @@ function clipRangeToNode(range: Range, node: Node): Range {
   return clipped
 }
 
+/** Narrows a range inside `container` to run from its first visible character to its last. */
+function trimToVisibleText(range: Range, container: Element): Range {
+  const trimmed = range.cloneRange()
+  const walker = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+  let started = false
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!(node instanceof Text) || !range.intersectsNode(node)) continue
+    const from = node === range.startContainer ? range.startOffset : 0
+    const to = node === range.endContainer ? range.endOffset : node.length
+    const selected = node.data.slice(from, to)
+    const firstVisible = selected.search(/\S/)
+    if (firstVisible < 0) continue
+    if (!started) {
+      trimmed.setStart(node, from + firstVisible)
+      started = true
+    }
+    trimmed.setEnd(node, from + selected.trimEnd().length)
+  }
+  return trimmed
+}
+
 function readQuoteRole(row: Element): QuoteSelection['sourceRole'] | null {
   const role = row.getAttribute(QUOTE_ROLE_ATTRIBUTE)
   return role === 'user' || role === 'assistant' ? role : null
@@ -42,33 +73,50 @@ function readQuoteRole(row: Element): QuoteSelection['sourceRole'] | null {
  * Resolves the current text selection to a quotable excerpt of exactly one
  * transcript message, or null when there is nothing to quote.
  *
- * A drag that overshoots a message's last line reaches into the next row by
- * whitespace only, so a row counts only when it contributes visible text.
- * Every visible character of the selection must come from one row: a
- * selection that also takes text from an automated turn, a second message,
- * or anything outside `root` is not a quote.
+ * A drag that overshoots a message's last line, or a triple-click that selects
+ * to the start of whatever follows the paragraph, runs on by whitespace only,
+ * so a row counts only when it contributes visible text. Every visible
+ * character of the selection must come from one row: a selection that also
+ * takes text from an automated turn, a second message, or anything outside
+ * `root` is not a quote. Text inside `ignore` never counts, so the Reply chip,
+ * which sits among the rows, cannot turn the selection it offers to quote into
+ * one that is no longer a quote.
  */
 export function resolveQuoteSelection(
   selection: Selection | null,
-  root: Element
-): QuoteSelection | null {
+  root: Element,
+  ignore?: Element | null
+): ResolvedQuote | null {
   if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return null
   const range = selection.getRangeAt(0)
-  const selectedText = withoutWhitespace(range.toString())
+  const ignoredLength =
+    ignore && range.intersectsNode(ignore) ? visibleLength(clipRangeToNode(range, ignore)) : 0
+  const selectedLength = visibleLength(range) - ignoredLength
 
   let source: Element | null = null
-  let sourceText = ''
+  let sourceRange: Range | null = null
+  let sourceLength = 0
   for (const row of root.querySelectorAll(`[${QUOTE_SOURCE_ATTRIBUTE}]`)) {
     if (!range.intersectsNode(row)) continue
-    const rowText = withoutWhitespace(clipRangeToNode(range, row).toString())
-    if (!rowText) continue
+    const clipped = clipRangeToNode(range, row)
+    const length = visibleLength(clipped)
+    if (!length) continue
+    if (source) return null
     source = row
-    sourceText = rowText
+    sourceRange = clipped
+    sourceLength = length
   }
-  if (!source || sourceText !== selectedText) return null
+  if (!source || !sourceRange || sourceLength !== selectedLength) return null
 
   const sourceMessageId = source.getAttribute(QUOTE_SOURCE_ATTRIBUTE)
   const sourceRole = readQuoteRole(source)
   if (!sourceMessageId || !sourceRole) return null
-  return { sourceMessageId, sourceRole, text: truncateSelectionText(selection.toString().trim()) }
+  return {
+    quote: {
+      sourceMessageId,
+      sourceRole,
+      text: truncateSelectionText(selection.toString().trim()),
+    },
+    range: trimToVisibleText(sourceRange, source),
+  }
 }

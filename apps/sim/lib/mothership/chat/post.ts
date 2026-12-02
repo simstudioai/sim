@@ -38,7 +38,10 @@ import {
   prepareOrganizationChatAttachments,
 } from '@/lib/mothership/chat/assistant-images'
 import { buildOnComplete, buildOnError } from '@/lib/mothership/chat/completion'
-import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/mothership/chat/context-limits'
+import {
+  ASSISTANT_CONTEXT_KINDS,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '@/lib/mothership/chat/context-limits'
 import {
   DESKTOP_TERMINAL_HINT_ID_MAX_LENGTH,
   DESKTOP_TERMINAL_HINT_TEXT_MAX_LENGTH,
@@ -803,9 +806,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       (body.workflowId ||
         body.workflowName ||
         (body.fileAttachments?.length && !body.organizationId) ||
-        body.contexts?.some(
-          (context) => context.kind !== 'browser_page' && context.kind !== 'chat_quote'
-        ))
+        body.contexts?.some((context) => !ASSISTANT_CONTEXT_KINDS.has(context.kind)))
     ) {
       return createBadRequestResponse(
         'Assistant uses the Enterprise Search index. Start a chat from Home to use workspace resources or workflows.'

@@ -707,6 +707,25 @@ describe('sent prompt history', () => {
     }
   })
 
+  it('treats an attached quote as a draft, so ArrowUp on an empty prompt keeps it', () => {
+    const quote = {
+      kind: 'chat_quote',
+      label: 'Quote',
+      text: 'Use a partial index.',
+      sourceMessageId: 'assistant-1',
+      sourceRole: 'assistant',
+    } satisfies ChatContext
+    const history = renderHistoryEditor([{ id: 'first', role: 'user', content: 'sent' }])
+    try {
+      act(() => history.editor().attachQuote(quote))
+      expect(history.key('ArrowUp')).toBe(false)
+      expect(history.textarea.value).toBe('')
+      expect(history.editor().getActiveContexts()).toEqual([quote])
+    } finally {
+      history.unmount()
+    }
+  })
+
   it('preserves multiline movement and follows message identity when older history arrives', () => {
     const history = renderHistoryEditor([{ id: 'latest', role: 'user', content: 'one\ntwo' }])
     try {
