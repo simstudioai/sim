@@ -90,35 +90,28 @@ const IMAGE_REPOSITORY_PREFIX = 'ghcr.io/simstudioai/sandbox-'
 const CONTENT_TAG_LENGTH = 16
 
 /**
- * Every sandbox image and the repo paths (files or directories, as git pathspecs)
- * its build reads. Function and Pi COPY nothing, so their Dockerfile is the whole
- * input. The agent image is built from what `turbo prune @sim/sandbox-agent --docker`
- * emits: the root manifest and lockfile, `bunfig.toml` and `patches/` (both read by
- * its `bun install`; zod, which the agent bundles, is patched), `turbo.json`, and
- * the workspaces in the agent's dependency closure. Keep the list in step with
- * that prune and with `docker/sandbox-agent.Dockerfile`.
+ * Every sandbox image and what its content tag hashes. Function and Pi COPY nothing,
+ * so their Dockerfile is the whole input. The agent binary is the Bun runtime pinned
+ * by its Dockerfile plus one bundle of `apps/sandbox-agent`, so its tag hashes that
+ * Dockerfile and the bundle itself: an unrelated lockfile or shared-package change
+ * leaves the tag alone, while any change to code the agent actually ships moves it.
  */
 const SANDBOX_IMAGES = [
   { kind: 'function', inputs: ['docker/sandbox-function.Dockerfile'] },
   { kind: 'pi', inputs: ['docker/sandbox-pi.Dockerfile'] },
   {
     kind: 'agent',
-    inputs: [
-      'docker/sandbox-agent.Dockerfile',
-      '.dockerignore',
-      'package.json',
-      'bun.lock',
-      'bunfig.toml',
-      'patches',
-      'turbo.json',
-      'apps/sandbox-agent',
-      'packages/sandbox-agent-protocol',
-      'packages/logger',
-      'packages/utils',
-      'packages/tsconfig',
-    ],
+    inputs: ['docker/sandbox-agent.Dockerfile'],
+    bundle: 'apps/sandbox-agent/src/main.ts',
   },
-] as const
+] as const satisfies readonly SandboxImageInputs[]
+
+interface SandboxImageInputs {
+  kind: string
+  inputs: readonly string[]
+  /** An entrypoint whose production bundle is part of the image, hashed as built. */
+  bundle?: string
+}
 
 const APT_INSTALL = 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends'
 const CONTINUATION = ' \\\n    '
@@ -271,10 +264,28 @@ function sha256(content: string | Buffer): string {
  * The content tag of one image: a hash over each input's path and content hash.
  * Rendered Dockerfiles are hashed from memory, so the tag never lags the render.
  */
+/**
+ * The minified production bundle of an entrypoint, built the way the agent's
+ * `build` script builds it before `--compile` wraps it in the pinned runtime.
+ */
+function productionBundle(entry: string): string {
+  const result = spawnSync('bun', ['build', entry, '--target=bun', '--minify'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'production' },
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (result.status !== 0) {
+    throw new Error(`bun build ${entry} failed: ${result.stderr || result.error}`)
+  }
+  return result.stdout
+}
+
 async function contentTag(
-  pathspecs: readonly string[],
+  image: SandboxImageInputs,
   rendered: ReadonlyMap<string, string>
 ): Promise<string> {
+  const pathspecs = image.inputs
   const files = new Set(listInputFiles(pathspecs))
   for (const path of rendered.keys()) {
     if (pathspecs.includes(path)) files.add(path)
@@ -284,13 +295,16 @@ async function contentTag(
     const content = rendered.get(file) ?? (await readFile(resolve(ROOT, file)))
     digest.update(`${file}\0${sha256(content)}\n`)
   }
+  if (image.bundle) {
+    digest.update(`bundle:${image.bundle}\0${sha256(productionBundle(image.bundle))}\n`)
+  }
   return digest.digest('hex').slice(0, CONTENT_TAG_LENGTH)
 }
 
 async function renderImageRefs(rendered: ReadonlyMap<string, string>): Promise<string> {
   const refs: Record<string, string> = {}
   for (const image of SANDBOX_IMAGES) {
-    const tag = await contentTag(image.inputs, rendered)
+    const tag = await contentTag(image, rendered)
     refs[image.kind] = `${IMAGE_REPOSITORY_PREFIX}${image.kind}:${tag}`
   }
   return `${JSON.stringify(refs, null, 2)}\n`
