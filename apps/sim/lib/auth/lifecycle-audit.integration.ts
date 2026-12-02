@@ -409,6 +409,107 @@ describe('authentication audit history in PostgreSQL', () => {
     }
   })
 
+  it.each([
+    { revokeOtherSessions: true, validPassword: true, revoked: true },
+    { revokeOtherSessions: false, validPassword: true, revoked: false },
+    { revokeOtherSessions: true, validPassword: false, revoked: false },
+  ])(
+    'password change revocation=$revokeOtherSessions with validPassword=$validPassword preserves connector credentials',
+    async ({ revokeOtherSessions, validPassword, revoked }) => {
+      const current = await login()
+      await login()
+      const other = await createAdministrator()
+      const clientId = generateId()
+      const connectorId = generateId()
+      const now = new Date()
+      const expiresAt = new Date(now.getTime() + 86_400_000)
+      await db.insert(oauthClient).values({
+        id: clientId,
+        clientId,
+        name: 'Password change OAuth fixture',
+        public: true,
+        tokenEndpointAuthMethod: 'none',
+        grantTypes: ['authorization_code', 'refresh_token'],
+        redirectUris: ['http://127.0.0.1/callback'],
+      })
+      try {
+        for (const owner of [userId, other.id]) {
+          await db.insert(oauthConsent).values({
+            id: generateId(),
+            clientId,
+            userId: owner,
+            scopes: ['api:read'],
+            createdAt: now,
+            updatedAt: now,
+          })
+          await db.insert(oauthTokenFamily).values({
+            id: generateId(),
+            clientId,
+            userId: owner,
+            createdAt: now,
+            expiresAt,
+          })
+          await db.insert(oauthAccessToken).values({
+            id: generateId(),
+            token: generateId(),
+            clientId,
+            userId: owner,
+            scopes: ['api:read'],
+            createdAt: now,
+            expiresAt,
+          })
+        }
+        await db.insert(account).values({
+          id: connectorId,
+          accountId: generateId(),
+          userId,
+          providerId: 'google-meet',
+          accessToken: 'connector-access-fixture',
+          refreshToken: 'connector-refresh-fixture',
+          createdAt: now,
+          updatedAt: now,
+        })
+
+        const response = await auth.handler(
+          request(
+            '/change-password',
+            {
+              currentPassword: validPassword ? fixturePassword : 'incorrect',
+              newPassword: 'Password-change-fixture-new-38!',
+              revokeOtherSessions,
+            },
+            current.cookie
+          )
+        )
+        expect(response.status).toBe(validPassword ? 200 : 400)
+        expect(await sessionCount()).toBe(revoked ? 1 : 2)
+
+        const families = await db
+          .select()
+          .from(oauthTokenFamily)
+          .where(eq(oauthTokenFamily.clientId, clientId))
+        const accessTokens = await db
+          .select()
+          .from(oauthAccessToken)
+          .where(eq(oauthAccessToken.clientId, clientId))
+        for (const rows of [families, accessTokens]) {
+          expect(rows.filter((row) => row.userId === userId)).toHaveLength(revoked ? 0 : 1)
+          expect(rows.filter((row) => row.userId === other.id)).toHaveLength(1)
+        }
+        expect(
+          await db.select().from(oauthConsent).where(eq(oauthConsent.clientId, clientId))
+        ).toHaveLength(2)
+        const [connector] = await db.select().from(account).where(eq(account.id, connectorId))
+        expect(connector).toMatchObject({
+          accessToken: 'connector-access-fixture',
+          refreshToken: 'connector-refresh-fixture',
+        })
+      } finally {
+        await db.delete(oauthClient).where(eq(oauthClient.clientId, clientId))
+      }
+    }
+  )
+
   it('scopes an SSO admission refusal to the configured provider organization when the account belongs elsewhere', async () => {
     const providerOrganizationId = generateId()
     const providerId = generateId()
