@@ -58,7 +58,25 @@ const ACTIVITY_FIELDS = [
 /** Seconds beyond the requested job wait that the request itself may take. */
 const SCHEDULE_REQUEST_MARGIN_SECONDS = 30
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]*$/
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+
+/** True for a local `YYYY-MM-DDTHH:MM[:SS]` naming a real instant (no 2026-02-30 or 25:00). */
+function isCalendarDateTime(value: string): boolean {
+  const match = DATE_TIME.exec(value)
+  if (!match) return false
+  const [year, month, day, hour, minute, second = 0] = match
+    .slice(1)
+    .map((part) => Number(part ?? 0))
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second))
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute &&
+    date.getUTCSeconds() === second
+  )
+}
 
 const emptyToUndefined = (value: unknown) =>
   value === '' || value === null || (typeof value === 'string' && !value.trim()) ? undefined : value
@@ -137,7 +155,14 @@ const scheduleProjectSchema = connectionSchema.extend({
   projectObjectId: objectIdSchema,
   dataDate: z.preprocess(
     emptyToUndefined,
-    z.string().trim().regex(DATE_TIME, 'Data date must look like 2026-03-02T08:00:00').optional()
+    z
+      .string()
+      .trim()
+      .refine(
+        isCalendarDateTime,
+        'Data date must be a real date and time, e.g. 2026-03-02T08:00:00'
+      )
+      .optional()
   ),
   waitSeconds: z.preprocess(
     emptyToUndefined,

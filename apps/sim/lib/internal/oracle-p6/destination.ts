@@ -1,5 +1,7 @@
 /** Context root P6 EPPM deploys its web services under unless an administrator changed it. */
 const DEFAULT_CONTEXT_ROOT = '/p6ws'
+/** `URL` also accepts `https:/host` and `https:host`; only the full authority form is read reliably below. */
+const HTTPS_AUTHORITY = /^https:\/\/[^/]/i
 const PATH_SEGMENT = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$/
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/
 const MAX_DATABASE_NAME_LENGTH = 128
@@ -13,7 +15,7 @@ const MAX_DATABASE_NAME_LENGTH = 128
  */
 export function normalizeOracleP6BaseUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim()
-  if (!trimmed || trimmed.includes('\\') || trimmed.includes('%')) {
+  if (!HTTPS_AUTHORITY.test(trimmed) || trimmed.includes('\\') || trimmed.includes('%')) {
     throw new Error('Enter the HTTPS URL of your P6 EPPM web services')
   }
   let parsed: URL

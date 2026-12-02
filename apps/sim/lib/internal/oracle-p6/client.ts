@@ -194,13 +194,16 @@ async function signIn(prepared: PreparedConnection, signal?: AbortSignal): Promi
 
 async function signOut(prepared: PreparedConnection, cookie: string): Promise<void> {
   try {
-    await send(
+    const { response } = await send(
       prepared,
       `${prepared.restBase}/logout`,
       { method: 'POST', headers: { Cookie: cookie } },
       'session',
       SESSION_TIMEOUT_MS
     )
+    if (!response.ok) {
+      logger.warn('Oracle P6 sign-out was refused', { status: response.status })
+    }
   } catch (error) {
     logger.warn('Oracle P6 sign-out failed', { error: getErrorMessage(error, 'Unknown error') })
   }

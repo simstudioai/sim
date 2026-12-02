@@ -40,14 +40,15 @@ export const OracleP6Block: BlockConfig = {
       byOperation: {
         oracle_p6_list_projects: ['List projects'],
         oracle_p6_list_activities: [
-          { text: 'List activities in project', field: 'projectObjectId', core: true },
+          'List activities',
+          { text: 'in project', field: 'projectObjectId' },
         ],
         oracle_p6_query_objects: [{ text: 'Read P6', field: 'objectType', core: true }],
         oracle_p6_create_objects: [{ text: 'Create P6', field: 'objectType', core: true }],
         oracle_p6_update_objects: [{ text: 'Update P6', field: 'objectType', core: true }],
         oracle_p6_delete_object: [
           { text: 'Delete P6', field: 'objectType', core: true },
-          { text: '', field: 'objectId', core: true },
+          { text: 'object', field: 'objectId' },
         ],
         oracle_p6_schedule_project: [
           { text: 'Schedule project', field: 'projectObjectId', core: true },

@@ -17,6 +17,8 @@ describe('normalizeOracleP6BaseUrl', () => {
   it.each([
     '',
     'p6.example.com',
+    'https:/p6.example.com/p6ws',
+    'https:p6.example.com/p6ws',
     'http://p6.example.com/p6ws',
     'ftp://p6.example.com/p6ws',
     'https://user:secret@p6.example.com/p6ws',
