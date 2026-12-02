@@ -1481,7 +1481,11 @@ const DISCORD_TOOL_IDS = ['discord_send_message'] as const
 
 const LINQ_TOOL_IDS = ['linq_create_attachment'] as const
 
-const ASHBY_TOOL_IDS = ['ashby_upload_candidate_file', 'ashby_upload_resume'] as const
+const ASHBY_TOOL_IDS = [
+  'ashby_get_file',
+  'ashby_upload_candidate_file',
+  'ashby_upload_resume',
+] as const
 
 const MICROSOFT_DATAVERSE_TOOL_IDS = ['microsoft_dataverse_upload_file'] as const
 
