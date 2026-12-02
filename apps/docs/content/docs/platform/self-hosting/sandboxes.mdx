@@ -192,7 +192,7 @@ sandbox:
         effect: NoSchedule
 ```
 
-Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes` itself. On a billing-disabled deployment, also set `SANDBOXES_ENABLED=true` ([Enable sandbox access and controls](#enable-sandbox-access-and-controls)).
+Leave `SANDBOX_PROVIDER` and the `E2B_*` and `DAYTONA_*` variables unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes` itself. Leave `TRIGGER_DEV_ENABLED` unset too. Sandboxes are created by the app, which reaches each pod's agent directly, and Trigger.dev workers cannot; with it set, Sim reports the provider as misconfigured and keeps sandbox features off. On a billing-disabled deployment, also set `SANDBOXES_ENABLED=true` ([Enable sandbox access and controls](#enable-sandbox-access-and-controls)).
 
 With the provider enabled, the chart renders:
 
