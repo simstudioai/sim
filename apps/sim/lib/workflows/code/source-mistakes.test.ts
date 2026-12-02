@@ -102,7 +102,7 @@ describe('mistakes from the blind DX trial, against the real catalog', () => {
     const cycle = only(result, 'E_EDGE_CYCLE')
     expect(cycle?.span.line).toBe(27)
     expect(cycle?.hint).toBe(
-      'Remove this edge from Notify back to Ask, and repeat work with loop() or parallel() around the blocks instead.'
+      'Remove this edge from Notify back to Ask, and repeat work with loop.forEach()/loop.for() or parallel() around the blocks instead.'
     )
   })
 

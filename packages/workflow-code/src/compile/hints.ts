@@ -15,7 +15,7 @@ export const HINTS = {
   helpers:
     "Helpers aren't supported in workflow files; put logic in a function block with code: codeFile('./functions/x.js').",
   controlFlow:
-    "Control flow can't create blocks. Use condition()/router() for branching and loop()/parallel() for iteration.",
+    "Control flow can't create blocks. Use condition()/router() for branching and loop.forEach()/loop.for() or parallel() for iteration.",
   spread: 'Write each field explicitly.',
   computedKey: 'Use a literal key.',
   expressions: "Expressions aren't evaluated. Use t`` to build strings, or js`` for a condition.",
@@ -278,6 +278,7 @@ const LISTED_BUILDERS = 15
 /**
  * The hint for a builder path no catalog builder has, from most to least specific: the builder a
  * block's or builder's other spelling names (`humanInTheLoop` → `human`, with a `catalog`), the
+ * builders under a path written short (`trigger.slack` → `trigger.slack.oauth`), the
  * builder a common other name stands for (`http.request` → `api`), a builder of the same namespace whose method differs only by a synonymous verb (`postMessage` → `sendMessage`),
  * the closest path by edit distance, the one builder of the namespace whose method starts with the
  * written one, the namespace's builders listed (those it starts first), else the closest namespace.
@@ -290,6 +291,13 @@ export function suggestBuilder(
   const named = catalog ? builderNamedLike(catalog, written, paths) : []
   if (named.length > 0) {
     return `Did you mean ${named.length === 1 ? named[0] : `one of ${named.slice(0, LISTED_BUILDERS).join(', ')}`}?`
+  }
+  const under = paths.filter((path) => path.startsWith(`${written}.`))
+  if (under.length === 1) return `Did you mean ${under[0]}?`
+  if (under.length > 1) {
+    const more =
+      under.length > LISTED_BUILDERS ? `, and ${under.length - LISTED_BUILDERS} more` : ''
+    return `${written} has: ${under.slice(0, LISTED_BUILDERS).join(', ')}${more}.`
   }
   const alias = BUILDER_ALIASES[(written.split('.')[0] ?? written).toLowerCase()]
   if (alias !== undefined && paths.includes(alias)) return `Did you mean ${alias}?`

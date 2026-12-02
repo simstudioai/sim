@@ -1237,7 +1237,7 @@ describe('rejected constructs', () => {
   const HELPERS =
     "Helpers aren't supported in workflow files; put logic in a function block with code: codeFile('./functions/x.js')."
   const CONTROL =
-    "Control flow can't create blocks. Use condition()/router() for branching and loop()/parallel() for iteration."
+    "Control flow can't create blocks. Use condition()/router() for branching and loop.forEach()/loop.for() or parallel() for iteration."
   const SPREAD = 'Write each field explicitly.'
   const COMPUTED = 'Use a literal key.'
   const EXPRESSIONS =

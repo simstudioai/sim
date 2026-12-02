@@ -277,8 +277,8 @@ export class EdgeCollector {
         {
           hint:
             fresh.length === 0 && this.unreadBound
-              ? `An apply keeps this cycle only if the stored workflow already holds each of its edges. To make the blocks run, ${back.charAt(0).toLowerCase()}${back.slice(1)} and repeat work with loop() or parallel() around them.`
-              : `${back}, and repeat work with loop() or parallel() around the blocks instead.`,
+              ? `An apply keeps this cycle only if the stored workflow already holds each of its edges. To make the blocks run, ${back.charAt(0).toLowerCase()}${back.slice(1)} and repeat work with loop.forEach()/loop.for() or parallel() around them.`
+              : `${back}, and repeat work with loop.forEach()/loop.for() or parallel() around the blocks instead.`,
           blockKey: edge.from,
         }
       )

@@ -340,7 +340,7 @@ Compile also refuses or flags source the runtime would silently mishandle:
 
 - wiring that closes a cycle among enabled blocks, a self-loop included, is `E_EDGE_CYCLE`: the
   executor makes a block wait on every incoming edge, so no block on a cycle runs (a disabled block
-  is not in the run graph and breaks one); repetition is `loop()`/`parallel()`. A cycle made only
+  is not in the run graph and breaks one); repetition is `loop.forEach()`/`loop.for()` or `parallel()`. A cycle made only
   of edges the stored workflow holds is `W_EDGE_CYCLE`, so stored state keeps round-tripping
   (`storedUnread`, the CLI's offline check, which has the lock but not the stored workflow, takes
   every edge between two blocks its lock binds, by key or by ident for a block renamed in source,

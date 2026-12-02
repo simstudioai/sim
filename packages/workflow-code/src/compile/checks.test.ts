@@ -103,6 +103,26 @@ describe('cycles', () => {
     expect(findings(result, 'W_EDGE_CYCLE')).toHaveLength(1)
     expect(result.workflow).not.toBeNull()
   })
+
+  it('names only builders that exist as the way to repeat work', () => {
+    const result = run(
+      [
+        START,
+        "const a = api('A', { url: 'https://x' })",
+        "const b = api('B', { url: 'https://x' })",
+        'start.to(a)',
+        'a.to(b)',
+        'b.to(a)',
+      ].join('\n')
+    )
+    const hint = findings(result, 'E_EDGE_CYCLE')[0]?.hint ?? ''
+    const named = [...hint.matchAll(/([a-z]+(?:\.[a-zA-Z]+)?)\(\)/g)].map((match) => match[1])
+    expect(named).toContain('parallel')
+    for (const builder of named) {
+      const written = run(`const x = ${builder}('X', {}, () => {})`)
+      expect(findings(written, 'E_UNKNOWN_BUILDER'), builder).toEqual([])
+    }
+  })
 })
 
 describe("references into a start trigger's declared inputs", () => {
@@ -669,6 +689,25 @@ describe('unknown builders', () => {
     ["const f = javascript.run('F', {})", 'Did you mean fn?'],
   ])('%s', (body, hint) => {
     const [unknown] = findings(run(body), 'E_UNKNOWN_BUILDER')
+    expect(unknown?.hint).toBe(hint)
+  })
+
+  it.each([
+    ["const s = trigger.slack('S', {})", 'Did you mean trigger.slack.oauth?'],
+    ["const g = trigger.gmail('G', {})", 'Did you mean trigger.gmail.poller?'],
+    [
+      "const t1 = trigger('T', {})",
+      'trigger has: trigger.start, trigger.gmail.poller, trigger.slack.oauth.',
+    ],
+  ])('%s names the builders under the path', (body, hint) => {
+    const catalog: BlockCatalog = {
+      ...TEST_CATALOG,
+      builders: {
+        ...TEST_CATALOG.builders,
+        'trigger.slack.oauth': { type: 'slack', triggerMode: true },
+      },
+    }
+    const [unknown] = findings(run(body, undefined, catalog), 'E_UNKNOWN_BUILDER')
     expect(unknown?.hint).toBe(hint)
   })
 
