@@ -17,24 +17,37 @@ const logger = createLogger('CleanupSessionSandboxesAPI')
  * Retention sweep for sandboxes the provider keeps past their use. An idle workbench pauses
  * instead of dying and the provider keeps it indefinitely, so this run is what bounds how long its
  * files outlive the chat's last use. Providers that leave finished or orphaned sandboxes behind
- * (Kubernetes pods) are swept in the same run. Each half is a no-op where it does not apply.
+ * (Kubernetes pods) are swept in the same run. Each half is a no-op where it does not apply, and
+ * each settles on its own, so one failing neither stops nor hides the other.
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'session sandbox cleanup')
   if (authError) return authError
 
-  try {
-    const [result, expired] = await Promise.all([
-      reapPausedSessionSandboxes(),
-      reapExpiredSandboxes(),
-    ])
-    logger.info('Swept session sandboxes', { ...result, expired })
-    return NextResponse.json({ success: true, ...result, expired })
-  } catch (error) {
-    logger.error('Failed to sweep paused session sandboxes', { error })
+  const [paused, expired] = await Promise.allSettled([
+    reapPausedSessionSandboxes(),
+    reapExpiredSandboxes(),
+  ])
+  const summary = {
+    ...(paused.status === 'fulfilled' ? paused.value : {}),
+    ...(expired.status === 'fulfilled' ? { expired: expired.value } : {}),
+  }
+  const failures = [
+    ...(paused.status === 'rejected' ? [paused.reason] : []),
+    ...(expired.status === 'rejected' ? [expired.reason] : []),
+  ]
+  if (paused.status === 'rejected') {
+    logger.error('Failed to sweep paused session sandboxes', { error: paused.reason })
+  }
+  if (expired.status === 'rejected') {
+    logger.error('Failed to sweep expired sandboxes', { error: expired.reason })
+  }
+  if (failures.length > 0) {
     return NextResponse.json(
-      { error: getErrorMessage(error, 'Failed to sweep paused session sandboxes') },
+      { error: getErrorMessage(failures[0], 'Failed to sweep session sandboxes'), ...summary },
       { status: 500 }
     )
   }
+  logger.info('Swept paused and expired sandboxes', summary)
+  return NextResponse.json({ success: true, ...summary })
 })
