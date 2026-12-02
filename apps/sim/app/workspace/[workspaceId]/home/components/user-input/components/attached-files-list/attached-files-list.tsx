@@ -16,7 +16,7 @@ import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/
 import type { ChatQuoteContext } from '@/stores/panel'
 
 /**
- * Chrome shared by every chip shape. Not `chipFilledFillTokens` — its dark fill is
+ * Chrome shared by every chip shape. Not `chipFilledFillTokens`: its dark fill is
  * `--surface-4`, which is the composer's own background.
  */
 const CHIP_FRAME = 'relative rounded-lg border border-[var(--border)] bg-[var(--surface-5)]'
@@ -24,7 +24,7 @@ const CHIP_FRAME = 'relative rounded-lg border border-[var(--border)] bg-[var(--
 const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer transition-colors hover-hover:bg-[var(--surface-active)] dark:hover-hover:bg-[var(--surface-6)]`
 
 /**
- * Fill is constant — the chip's own hover is the only hover affordance. It sits a step
+ * Fill is constant; the chip's own hover is the only hover affordance. It sits a step
  * below `--surface-6` in light mode so the chip's hover fill (`--surface-active`) cannot
  * close on it.
  */

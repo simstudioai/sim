@@ -6,11 +6,18 @@ import {
   resolveQuoteSelection,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/quote-selection'
 
-/** The Reply chip's height: the 30px pill. */
+/** Matches the emcn `Chip` height on a fine pointer, where the chip can sit above the selection. */
 const REPLY_BUTTON_HEIGHT = 30
 const REPLY_BUTTON_GAP = 6
+/** Keeps a touch chip clear of the native selection handles hanging below the last line. */
+const REPLY_BUTTON_TOUCH_GAP = 24
 /** Keeps the centered chip from overhanging the transcript's edges. */
 const REPLY_BUTTON_HALF_WIDTH = 40
+/**
+ * How long a selection must hold still, with no pointer pressed, before the chip
+ * follows it: keyboard selection and dragged touch handles report no release.
+ */
+const SELECTION_SETTLE_MS = 150
 
 export interface PendingQuote {
   quote: QuoteSelection
@@ -33,12 +40,15 @@ function isSameQuote(a: QuoteSelection, b: QuoteSelection): boolean {
 
 /**
  * Tracks a finished text selection inside one transcript message and where to
- * offer the Reply chip for it: above the selection's first line, or below its
- * last when the first line sits too close to the top of the viewport.
+ * offer the Reply chip for it.
  *
- * The chip appears only once a selection settles (pointer or Shift key
- * released), so it never chases a drag, and disappears as soon as the
- * selection changes away from the quoted text.
+ * The chip appears once a selection settles (the pointer is released, or the
+ * selection holds still with no pointer pressed), so it never chases a drag,
+ * and disappears as soon as the selection changes away from the quoted text.
+ * With a fine pointer it sits above the selection's first line, or below its
+ * last when the first line is too close to the top of the viewport. With a
+ * coarse pointer it always sits below, since the platform's own selection
+ * menu takes the space above and the touch-sized chip is taller.
  */
 export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQuoteSelectionProps) {
   const pendingRef = useRef<PendingQuote | null>(null)
@@ -54,6 +64,8 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
   useEffect(() => {
     if (!enabled) return
     let frame = 0
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
+    let pointerHeld = false
 
     const measure = (): PendingQuote | null => {
       const sizer = sizerRef.current
@@ -66,11 +78,17 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       const bounds = range.getBoundingClientRect()
       const firstLine = range.getClientRects()[0] ?? bounds
       const sizerRect = sizer.getBoundingClientRect()
-      const roomAbove = firstLine.top - scroller.getBoundingClientRect().top
-      const top =
-        roomAbove >= REPLY_BUTTON_HEIGHT + REPLY_BUTTON_GAP
-          ? firstLine.top - sizerRect.top - REPLY_BUTTON_HEIGHT - REPLY_BUTTON_GAP
-          : bounds.bottom - sizerRect.top + REPLY_BUTTON_GAP
+      const below = bounds.bottom - sizerRect.top
+      let top: number
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        top = below + REPLY_BUTTON_TOUCH_GAP
+      } else {
+        const roomAbove = firstLine.top - scroller.getBoundingClientRect().top
+        top =
+          roomAbove >= REPLY_BUTTON_HEIGHT + REPLY_BUTTON_GAP
+            ? firstLine.top - sizerRect.top - REPLY_BUTTON_HEIGHT - REPLY_BUTTON_GAP
+            : below + REPLY_BUTTON_GAP
+      }
       const center = bounds.left + bounds.width / 2 - sizerRect.left
       const left = Math.min(
         Math.max(center, REPLY_BUTTON_HALF_WIDTH),
@@ -84,16 +102,26 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
       frame = requestAnimationFrame(() => commit(measure()))
     }
 
-    const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.key === 'Shift' || event.shiftKey) scheduleMeasure()
+    const handlePointerDown = () => {
+      pointerHeld = true
+      clearTimeout(settleTimer)
+    }
+
+    const handlePointerRelease = () => {
+      pointerHeld = false
+      scheduleMeasure()
     }
 
     const handleSelectionChange = () => {
       const current = pendingRef.current
       const sizer = sizerRef.current
-      if (!current) return
-      const quote = sizer ? resolveQuoteSelection(window.getSelection(), sizer) : null
-      if (!quote || !isSameQuote(quote, current.quote)) commit(null)
+      if (current) {
+        const quote = sizer ? resolveQuoteSelection(window.getSelection(), sizer) : null
+        if (!quote || !isSameQuote(quote, current.quote)) commit(null)
+      }
+      if (pointerHeld) return
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(scheduleMeasure, SELECTION_SETTLE_MS)
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -101,14 +129,17 @@ export function useQuoteSelection({ enabled, sizerRef, scrollElementRef }: UseQu
     })
     if (sizerRef.current) resizeObserver.observe(sizerRef.current)
 
-    document.addEventListener('pointerup', scheduleMeasure)
-    document.addEventListener('keyup', handleKeyUp)
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('pointerup', handlePointerRelease)
+    document.addEventListener('pointercancel', handlePointerRelease)
     document.addEventListener('selectionchange', handleSelectionChange)
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(settleTimer)
       resizeObserver.disconnect()
-      document.removeEventListener('pointerup', scheduleMeasure)
-      document.removeEventListener('keyup', handleKeyUp)
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('pointerup', handlePointerRelease)
+      document.removeEventListener('pointercancel', handlePointerRelease)
       document.removeEventListener('selectionchange', handleSelectionChange)
       commit(null)
     }

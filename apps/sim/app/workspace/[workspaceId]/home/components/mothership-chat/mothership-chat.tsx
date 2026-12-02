@@ -31,6 +31,7 @@ import {
 } from '@/components/assistant-actions'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
+import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
@@ -310,7 +311,7 @@ const UserMessageRow = memo(function UserMessageRow({
               attachmentWidthClassName
             )}
           >
-            <TextQuote className='mt-[2px] size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <TextQuote className='mt-[3px] size-[12px] shrink-0 text-[var(--text-icon)]' />
             <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
           </button>
         )
@@ -918,7 +919,7 @@ export function MothershipChat({
     sizerRef,
     scrollElementRef,
   })
-  const handleReplyToSelection = useCallback(() => {
+  const handleReplyToSelection = () => {
     if (!pendingQuote) return
     userInputRef.current?.attachQuote({
       kind: 'chat_quote',
@@ -927,7 +928,7 @@ export function MothershipChat({
     })
     window.getSelection()?.removeAllRanges()
     clearPendingQuote()
-  }, [clearPendingQuote, pendingQuote])
+  }
 
   /**
    * A drag-selection that overshoots a message's last line crosses the row
@@ -1061,9 +1062,12 @@ export function MothershipChat({
                 const index = virtualItem.index
                 const msg = messages[index]
                 const isLast = index === lastIndex
+                // A live reply's id is client-only until the refetch swaps in the
+                // persisted one, so a quote taken from it could never find its source.
                 const isQuotable =
-                  msg.role === 'assistant' ||
-                  (!msg.origin && !interactionPairing.hiddenUserByIndex[index])
+                  msg.role === 'assistant'
+                    ? !isLiveAssistantMessageId(msg.id)
+                    : !msg.origin && !interactionPairing.hiddenUserByIndex[index]
                 return (
                   <div
                     key={virtualItem.key}

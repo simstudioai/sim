@@ -306,6 +306,7 @@ describe('usePromptEditor context insertion', () => {
       act(() => result().attachQuote(quote))
       act(() => result().attachQuote(quote))
       act(() => result().attachQuote(otherQuote))
+      expect(result().getPlainValue()).toBe('')
       const attached = [quote, { ...otherQuote, label: 'Quote (2)' }]
       for (const value of ['Why', '']) {
         act(() => {
@@ -317,7 +318,6 @@ describe('usePromptEditor context insertion', () => {
         })
         expect(result().getActiveContexts()).toEqual(attached)
       }
-      expect(result().getPlainValue()).toBe('')
     } finally {
       unmount()
     }

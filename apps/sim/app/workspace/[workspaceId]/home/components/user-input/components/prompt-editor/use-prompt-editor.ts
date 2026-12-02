@@ -432,7 +432,7 @@ export function usePromptEditor({
    */
   const getPlainValue = useCallback(() => restoreSkillTriggerText(valueRef.current), [])
 
-  /** Contexts whose tokens still exist in the latest synchronous editor value. */
+  /** Contexts whose tokens are still in the latest synchronous value, plus attached quotes. */
   const getActiveContexts = useCallback(
     () =>
       contextsEnabledRef.current
@@ -1449,7 +1449,7 @@ export function usePromptEditor({
   return {
     /** Current text, reactive. Render-safe; for event handlers prefer `getValue()`. */
     value,
-    /** Mention contexts currently registered in the text, reactive. */
+    /** Mentions registered in the text plus attached quotes, reactive. */
     contexts: contextManagement.selectedContexts,
     /** Replaces the registered contexts (draft / queued-message restore). */
     setContexts: contextManagement.setSelectedContexts,
@@ -1462,7 +1462,6 @@ export function usePromptEditor({
     focusAtEnd,
     insertContext,
     attachQuote,
-    /** Drops one context, such as a quote whose card was dismissed. */
     removeContext: contextManagement.removeContext,
     insertResources,
     /** Inserts contexts as `@label` chips at the caret (highlight-to-chat). */

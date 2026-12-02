@@ -54,7 +54,10 @@ describe('resolveQuoteSelection', () => {
 
   it('keeps a selection that overshoots into the next message only by whitespace', () => {
     const root = renderTranscript()
-    const selection = select(textOf(root, 'ask'), 0, textOf(root, 'first'), 0)
+    const next = root.querySelector('[data-quote-source="assistant-1"]')
+    if (!next) throw new Error('Missing assistant-1 row')
+    next.prepend('\n')
+    const selection = select(textOf(root, 'ask'), 0, next.firstChild as Text, 1)
 
     expect(resolveQuoteSelection(selection, root)).toEqual({
       sourceMessageId: 'user-1',
@@ -73,7 +76,7 @@ describe('resolveQuoteSelection', () => {
     expect(resolveQuoteSelection(selection, root)).toBeNull()
   })
 
-  it('offers no quote for a collapsed caret, whitespace, or a selection outside the transcript', () => {
+  it('offers no quote for a collapsed caret, whitespace, or a selection that runs out of the transcript', () => {
     const root = renderTranscript()
     const outside = document.createElement('p')
     outside.textContent = 'Composer draft'
@@ -87,6 +90,6 @@ describe('resolveQuoteSelection', () => {
     const blank = whitespace.firstChild as Text
     expect(resolveQuoteSelection(select(blank, 0, blank, 3), root)).toBeNull()
     const draft = outside.firstChild as Text
-    expect(resolveQuoteSelection(select(draft, 0, draft, 8), root)).toBeNull()
+    expect(resolveQuoteSelection(select(textOf(root, 'later'), 0, draft, 8), root)).toBeNull()
   })
 })

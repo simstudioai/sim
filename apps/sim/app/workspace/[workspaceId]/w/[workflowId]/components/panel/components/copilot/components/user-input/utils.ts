@@ -51,9 +51,9 @@ export function extractContextTokens(contexts: ChatContext[]): string[] {
 
 /**
  * Returns only contexts whose exact inline token still exists in the current
- * message, plus every detached context. This is shared by the reactive cleanup
- * effect and the synchronous submit path so deleting a chip immediately
- * excludes its structured context.
+ * message, plus every detached context. This is shared by the render-time prune
+ * in `useContextManagement` and the synchronous submit path so deleting a chip
+ * immediately excludes its structured context.
  */
 export function filterContextsPresentInMessage(
   contexts: ChatContext[],
