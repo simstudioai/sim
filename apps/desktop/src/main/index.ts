@@ -33,6 +33,7 @@ import {
 import { newChatRoute, quickChatRoute, settingsRoute } from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
+  type ClearBrowserProfileOptions,
   cancelTool as cancelAgentBrowserTool,
   clearBrowserProfile as clearAgentBrowserProfile,
   closeBrowserSession as closeAgentBrowserSession,
@@ -117,6 +118,7 @@ import {
   readSessionUserId,
   resolveStartRoute,
 } from '@/main/session-lifecycle'
+import { offerSettingsRepair } from '@/main/settings-repair'
 import { setShellTheme } from '@/main/shell-theme'
 import { attachTelemetryPolicy } from '@/main/telemetry-policy'
 import { TerminalRegistry } from '@/main/terminal/registry'
@@ -282,11 +284,15 @@ function main(): void {
       desktopSettings.setFullFileAccess(true)
     }
   )
-  const clearLocalFileAccess = async () => {
+  const clearLocalFileAccess = async (
+    options: ClearBrowserProfileOptions = { settingsPersistence: 'required' }
+  ) => {
     config.set('fullFileAccess', false)
     const saved = config.flush()
     await localFilesystem.forgetAll()
-    if (!saved) throw new Error('Full file access could not be disabled')
+    if (!saved && options.settingsPersistence === 'required') {
+      throw new Error('Full file access could not be disabled')
+    }
   }
   const scopeEvents = new ScopedEventRouter()
   const terminal = new TerminalRegistry(
@@ -475,7 +481,7 @@ function main(): void {
           { label: 'task resource state', clear: clearDesktopChatSessions },
           // The quick chat page belongs to the signed-out account and holds its chat.
           { label: 'quick chat', clear: () => quickChat.close() },
-          { label: 'local filesystem grants', clear: clearLocalFileAccess },
+          { label: 'local filesystem grants', clear: () => clearLocalFileAccess() },
           { label: 'computer use', clear: () => computerUse.reset() },
         ]
         const outcomes = await Promise.allSettled(
@@ -884,8 +890,14 @@ function main(): void {
       // that would have cleared fine still holding the outgoing deployment's
       // access. Each failure is named so the picker can say what survived.
       const stores = [
-        { label: 'local file access', clear: clearLocalFileAccess },
-        { label: 'computer use', clear: () => computerUse.reset() },
+        {
+          label: 'local file access',
+          clear: () => clearLocalFileAccess({ settingsPersistence: 'server-repair' }),
+        },
+        {
+          label: 'computer use',
+          clear: () => computerUse.reset({ settingsPersistence: 'server-repair' }),
+        },
         {
           label: 'built-in browser sessions',
           clear: () => clearAgentBrowserProfile({ settingsPersistence: 'server-repair' }),
@@ -1073,7 +1085,7 @@ function main(): void {
       }
       const stores = [
         { label: 'built-in browser sessions', clear: () => clearAgentBrowserProfile() },
-        { label: 'local filesystem grants', clear: clearLocalFileAccess },
+        { label: 'local filesystem grants', clear: () => clearLocalFileAccess() },
         { label: 'computer use', clear: () => computerUse.reset() },
         {
           label: 'browser site history',
@@ -1286,6 +1298,16 @@ function main(): void {
           : 'minimized'
         : undefined
     )
+    offerSettingsRepair({
+      config,
+      getWindow: getMainWindow,
+      setOrigin: (origin) => serverWindow.setOrigin(origin),
+      defaultOrigin: DEFAULT_ORIGIN,
+    }).catch((error) => {
+      logger.error('Could not offer to repair desktop settings', {
+        error: getErrorMessage(error),
+      })
+    })
     installApplicationMenu({
       config,
       getMainWindow,
@@ -1318,6 +1340,13 @@ function main(): void {
       installStatePath: join(userDataPath, 'update-install.json'),
       appOrigin,
       autoDownload: () => config.get('autoDownloadUpdates') ?? true,
+      moveToApplicationsOffer: {
+        wasMade: () => config.get('moveToApplicationsOffered') === true,
+        record: () => {
+          config.set('moveToApplicationsOffered', true)
+          config.flush()
+        },
+      },
       setRelaunchPending: (pending) => {
         committedRelaunchPending = pending
         rememberWindowsForRelaunch(pending)
