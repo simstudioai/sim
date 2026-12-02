@@ -495,6 +495,7 @@ describe('buildCopilotRequestPayload', () => {
         contexts: [
           { type: 'workflow', content: 'ignored-context' },
           { type: 'browser_page', tag: '@Page', content: 'Quoted page snapshot' },
+          { type: 'chat_quote', tag: '@Quote', content: 'Quoted chat excerpt' },
         ],
         browser: true,
         terminalCapable: true,
@@ -503,6 +504,7 @@ describe('buildCopilotRequestPayload', () => {
       expect(ChatPayloadSchema.safeParse(payload).success).toBe(true)
       expect(payload.context).toEqual([
         { type: 'browser_page', tag: '@Page', content: 'Quoted page snapshot' },
+        { type: 'chat_quote', tag: '@Quote', content: 'Quoted chat excerpt' },
         {
           type: owner === 'organization' ? 'search_integrations' : 'connected_accounts',
           content: '{"credentials":[]}',

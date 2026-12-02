@@ -41,7 +41,7 @@ const POST_STOP_SETTLE_WINDOW = 800
  * current scroll position, so a user who scrolled up beforehand stays put.
  *
  * Yields scroll ownership while paused, including between streams.
- * Returns `ref`, the callback ref for the scroll container.
+ * Returns `ref`, the callback ref for the scroll container, and `release`.
  */
 export function useAutoScroll(isStreaming: boolean, paused = false) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -259,5 +259,14 @@ export function useAutoScroll(isStreaming: boolean, paused = false) {
     }
   }, [isStreaming, paused])
 
-  return { ref: callbackRef }
+  /**
+   * Stops following for a scroll the user asked for that no gesture announces, such as
+   * jumping to a quoted message. Following resumes once they scroll back to the bottom.
+   */
+  const release = useCallback(() => {
+    stickyRef.current = false
+    userDetachedRef.current = true
+  }, [])
+
+  return { ref: callbackRef, release }
 }
