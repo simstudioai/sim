@@ -101,17 +101,18 @@ export function typedForBuilder(
   )
 }
 
-/** Controls that always hold a value (first option, off, minimum), so never required. */
-const ALWAYS_VALUED_TYPES: ReadonlySet<string> = new Set(['dropdown', 'switch', 'slider'])
-
-/** Whether a param holds a value without source writing one: a default, or an always-valued control. */
+/**
+ * Whether a param holds a value without source writing one: a declared default. A dropdown,
+ * switch or slider with none holds nothing either: block creation stores `null` for it (only the
+ * open editor panel seeds a dropdown's first option), so the serializer and the compiler's
+ * `W_REQUIRED_MISSING` both treat an omitted required one as missing.
+ */
 export function hasDefaultValue(declarations: ReadonlyArray<CatalogSubBlock>): boolean {
   return declarations.some(
     (declaration) =>
       declaration.defaultValue !== undefined ||
       (declaration.valueDefault !== undefined && 'constant' in declaration.valueDefault) ||
-      subBlockEditorDefault(declaration) !== undefined ||
-      ALWAYS_VALUED_TYPES.has(declaration.type)
+      subBlockEditorDefault(declaration) !== undefined
   )
 }
 
