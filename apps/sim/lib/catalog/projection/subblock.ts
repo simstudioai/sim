@@ -1,5 +1,10 @@
 import type { ParamType, SubBlockConfig } from '@/blocks/types'
-import { DYNAMIC_MODEL_PROVIDERS, getHostedModels, PROVIDER_DEFINITIONS } from '@/providers/models'
+import {
+  DYNAMIC_MODEL_PROVIDERS,
+  getHostedModels,
+  PROVIDER_DEFINITIONS,
+  SIM_AUTO_MODEL_ID,
+} from '@/providers/models'
 import { useProvidersStore } from '@/stores/providers'
 
 /**
@@ -411,6 +416,10 @@ export function projectSubBlock(subBlock: SubBlockConfig): CatalogSubBlock {
   const resolved = resolveSubBlockOptions(subBlock)
   if (isModelPickerField(subBlock)) {
     projected.options = markHostedModels(resolved ?? staticModelOptions())
+    // Auto is offered only where the deployment runs it (`getModelFieldDefaults`), and new blocks there start on it.
+    if (projected.options.some((option) => option.id === SIM_AUTO_MODEL_ID)) {
+      projected.defaultValue = SIM_AUTO_MODEL_ID
+    }
   } else if (resolved) {
     projected.options = resolved
   }

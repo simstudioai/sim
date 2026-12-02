@@ -6,6 +6,7 @@ import {
   schemaMock,
   setEnvFlags,
 } from '@sim/testing'
+import { apiKeyByokMock } from '@sim/testing/mocks/api-key-byok.mock'
 import {
   llmBedrockCredentialMock,
   llmBedrockCredentialMockFns,
@@ -36,6 +37,7 @@ import {
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
+import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { getAllBlocks, getBlock } from '@/blocks'
 import { AGENT, BlockType } from '@/executor/constants'
@@ -97,6 +99,7 @@ vi.mock(
 )
 
 vi.mock('@/providers/utils', () => providersUtilsMock)
+vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 
 vi.mock('@/tools', () => toolsMock)
 
@@ -1387,6 +1390,26 @@ describe('AgentBlockHandler', () => {
           })
         }
       })
+    })
+
+    it("falls through to Auto's backup on another provider, still as Auto", async () => {
+      mockExecuteProviderRequest
+        .mockRejectedValueOnce(new Error('overloaded'))
+        .mockResolvedValueOnce(providerResponse('gpt-6-luna', 'from backup'))
+
+      const result = (await handler.execute(mockContext, mockBlock, {
+        model: SIM_AUTO_MODEL_ID,
+        systemPrompt: 'Be brief.',
+        userPrompt: 'Hello',
+      })) as { model: string; content: string }
+
+      const [[primaryProvider, primaryRequest], [backupProvider, backupRequest]] =
+        mockExecuteProviderRequest.mock.calls
+      expect([primaryProvider, primaryRequest.model]).toEqual(['anthropic', AGENT.DEFAULT_MODEL])
+      expect([backupProvider, backupRequest.model]).toEqual(['openai', 'gpt-6-luna'])
+      expect(JSON.stringify(backupRequest)).toContain(SIM_AUTO_SYSTEM_PREAMBLE)
+      expect(result.model).toBe(SIM_AUTO_MODEL_ID)
+      expect(result.content).toBe('from backup')
     })
 
     it('skips sim-auto, duplicates, the primary itself, and unusable providers', async () => {

@@ -227,9 +227,10 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     /**
      * Static Fireworks serverless entries: the sim-auto routing pool. These are
      * hosted-billable (platform FIREWORKS_API_KEY) and priced at the Fireworks
-     * serverless rate, which differs from the vendors' native rates. Text-only:
-     * the Fireworks serving endpoints reject image inputs. User-configured
-     * `fireworks/<anything-else>` ids remain dynamic/BYO-key as before.
+     * serverless rate, which differs from the vendors' native rates. The GLM
+     * models are text-only; the Kimi models also take images through
+     * `image_url` parts. User-configured `fireworks/<anything-else>` ids stay
+     * dynamic/BYO-key.
      */
     models: [
       {
@@ -246,6 +247,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1040000,
         releaseDate: '2026-08-18',
+        recommended: true,
       },
       {
         id: 'fireworks/glm-5.2',
@@ -261,6 +263,22 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-06-13',
+        sunset: { status: 'deprecated' },
+      },
+      {
+        id: 'fireworks/kimi-k3.1-pro',
+        pricing: {
+          input: 2.0,
+          cachedInput: 0.2,
+          output: 10.0,
+          updatedAt: '2026-12-01',
+        },
+        capabilities: {
+          toolUsageControl: true,
+          maxOutputTokens: 1048576,
+        },
+        contextWindow: 1048576,
+        releaseDate: '2026-11-14',
         recommended: true,
       },
       {
@@ -277,7 +295,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-07-16',
-        recommended: true,
+        sunset: { status: 'legacy' },
       },
     ],
   },
