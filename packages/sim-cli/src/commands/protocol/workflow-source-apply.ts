@@ -1,5 +1,10 @@
 import { toRecord } from '@sim/utils/object'
-import { SOURCE_ENTRY_FILE as ENTRY_FILE, sourceFileExcesses } from '@sim/workflow-code/limits'
+import { utf8ByteLength } from '@sim/utils/paste'
+import {
+  SOURCE_ENTRY_FILE as ENTRY_FILE,
+  SOURCE_REQUEST_MAX_BYTES,
+  sourceFileExcesses,
+} from '@sim/workflow-code/limits'
 import type { Command } from 'commander'
 import { publishSummary } from '#sim-cli/output/github-actions'
 import { printError } from '#sim-cli/output/io'
@@ -73,6 +78,7 @@ import {
 import { runSourceWrite } from './source-write'
 import { storedEdgesWrite } from './stored-edges'
 import {
+  codeFilePaths,
   createCommand,
   readBase,
   readLock,
@@ -203,7 +209,7 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
 }): Promise<void> {
   const { options, creating } = args
   assertSendableCodeFiles(args.body.files)
-  assertWithinFileLimits(args.body.files)
+  assertWithinFileLimits(args.body)
   /** Sends the write (or its dry run); a refusal prints its diagnostics and rethrows. */
   const send = async (dry: boolean): Promise<SourceApplyData> => {
     try {
@@ -370,14 +376,33 @@ async function writeWorkflowSource<Operation extends SourceWriteOperation>(args:
 
 /**
  * Refuses a source over the file-count or total-size limit before it is sent: the server would
- * refuse it as `E_LIMIT_EXCEEDED` only after the whole upload.
+ * refuse it as `E_LIMIT_EXCEEDED` only after the whole upload. The file count is of every file
+ * sent; the size, as the server measures it, is of the entry and the code files it references, so
+ * a code file only the lock still names never refuses a source the server would accept. Those
+ * files are still sent, so the whole JSON body is held to the route's `SOURCE_REQUEST_MAX_BYTES`.
  */
-function assertWithinFileLimits(files: Record<string, string>): void {
-  const excesses = sourceFileExcesses(files).map(({ limit, actual, max }) =>
+function assertWithinFileLimits(body: { files: Record<string, string> }): void {
+  const { files } = body
+  const entry = files[ENTRY_FILE] ?? null
+  const measured = Object.fromEntries(
+    [ENTRY_FILE, ...codeFilePaths(entry, null)].flatMap((path) =>
+      files[path] === undefined ? [] : [[path, files[path]]]
+    )
+  )
+  const excesses = [
+    ...sourceFileExcesses(files).filter(({ limit }) => limit === 'maxFiles'),
+    ...sourceFileExcesses(measured).filter(({ limit }) => limit === 'maxTotalBytes'),
+  ].map(({ limit, actual, max }) =>
     limit === 'maxFiles'
       ? `it has ${actual} files, over the ${max}-file limit`
       : `its files total ${actual} bytes, over the ${max}-byte limit`
   )
+  const requestBytes = utf8ByteLength(JSON.stringify(body))
+  if (requestBytes > SOURCE_REQUEST_MAX_BYTES) {
+    excesses.push(
+      `the request would carry ${requestBytes} bytes, over the ${SOURCE_REQUEST_MAX_BYTES}-byte limit`
+    )
+  }
   if (excesses.length === 0) return
   throw new SourceDirError(
     `This source is too large to send: ${excesses.join('; ')}, so nothing was sent. Share one code file between blocks, or shorten the code.`,

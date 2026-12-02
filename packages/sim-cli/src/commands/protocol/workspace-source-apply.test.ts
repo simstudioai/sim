@@ -2715,6 +2715,51 @@ describe('workspaces source apply', () => {
         )
       })
 
+      it("keeps the input a --run typed for a trigger over a bare run's retry through it", async () => {
+        serveApplies()
+        contextMockFns.mockRequestRaw
+          .mockRejectedValueOnce(
+            new SimApiError(
+              'This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: b-api (Api In), b-hook (Hook In).',
+              400,
+              'BAD_REQUEST'
+            )
+          )
+          .mockResolvedValueOnce(runAnswer({ status: 'completed', output: {} }))
+
+        await expect(
+          apply('--yes', '--run', 'ingest={"a":1}', '--run', 'ingest.apiIn={"b":2}')
+        ).rejects.toThrow(/more than one trigger/)
+
+        const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+        expect(printed.next).toEqual({
+          command: `sim workspaces source apply --dir ${dir} --run 'ingest.apiIn={"b":2}' --yes`,
+          reason: 'applies again and tests each workflow through the trigger its --run names',
+        })
+      })
+
+      it('retries a bare run once beside a --run naming its trigger by block key, so the next command is not refused', async () => {
+        serveApplies()
+        contextMockFns.mockRequestRaw
+          .mockRejectedValueOnce(
+            new SimApiError(
+              'This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: b-api (Api In), b-hook (Hook In).',
+              400,
+              'BAD_REQUEST'
+            )
+          )
+          .mockResolvedValueOnce(runAnswer({ status: 'completed', output: {} }))
+
+        await expect(
+          apply('--yes', '--run', 'ingest={"a":1}', '--run', 'ingest.apiin={"b":2}')
+        ).rejects.toThrow(/more than one trigger/)
+
+        const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
+        expect(printed.next.command).toBe(
+          `sim workspaces source apply --dir ${dir} --run 'ingest.apiin={"b":2}' --yes`
+        )
+      })
+
       it('refuses the same workflow and trigger twice before sending anything', async () => {
         await expect(
           apply('--yes', '--run', 'ingest.hook={}', '--run', 'ingest.hook={"y":2}')
