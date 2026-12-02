@@ -51,8 +51,11 @@ runs:
           "https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/x86_64/gvisor.tar.bz2" \
           -o "${workdir}/gvisor.tar.bz2"
         echo "${GVISOR_SHA512}  ${workdir}/gvisor.tar.bz2" | sha512sum -c -
-        tar -xjf "${workdir}/gvisor.tar.bz2" -C "$workdir" runsc containerd-shim-runsc-v1
+        tar -xjf "${workdir}/gvisor.tar.bz2" -C "$workdir"
         sudo install -m 0755 "${workdir}/runsc" "${workdir}/containerd-shim-runsc-v1" /usr/local/bin/
+        # runsc runs its sentry and helpers from gvisor-bin/ beside its own binary.
+        sudo install -d -m 0755 /usr/local/bin/gvisor-bin
+        sudo install -m 0755 "${workdir}"/gvisor-bin/* /usr/local/bin/gvisor-bin/
         runsc --version
 
     - name: Install and start k3s
