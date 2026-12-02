@@ -84,11 +84,11 @@ const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
 }
 
 /**
- * Concrete models sim-auto falls back to, in order, when the router cannot pick
- * a pool model or a run cannot use any pool model (a self-hosted deployment, a
- * free payer with only their own provider keys). Each one accepts text, images
- * and files, so it can stand in for any media kind; the first one this run can
- * use wins, and the caller's fallback model is the last resort.
+ * Concrete models hosted sim-auto falls back to, in order, when the router cannot
+ * pick a pool model or a run cannot use any pool model (a free payer with only
+ * their own provider keys). Each one accepts text, images and files, so it can
+ * stand in for any media kind; the first one this run can use wins, and the
+ * caller's fallback model is the last resort.
  */
 const FALLBACK_CHAIN: readonly string[] = [
   DEFAULT_BLOCK_MODEL,
@@ -196,10 +196,10 @@ function writeDecisionCache(key: string, tier: AutoTierId): void {
  * Whether this run can actually serve `model`: its provider resolves and is not
  * blacklisted by the deployment, the workspace's model permissions allow it,
  * and a key for it exists — asked of the same resolver the provider call uses,
- * so a free payer with no BYOK key for the provider, or a self-hosted deployment
- * with no key configured, rules the model out here instead of failing the block
- * after routing. A run without a workspace resolves its key at the provider and
- * skips the key check.
+ * so a free payer with no BYOK key for the provider rules the model out here
+ * instead of failing the block after routing. An Auto block carries no key of
+ * its own on hosted Sim, so none is passed. A run without a workspace resolves
+ * its key at the provider and skips the key check.
  */
 async function canServeModel(model: string, ctx: ExecutionContext): Promise<boolean> {
   try {
@@ -354,8 +354,9 @@ async function callModelRouter(
  * model check it throws when the workspace's permission group denies sim-auto itself or its
  * permission config cannot be loaded. Otherwise it never fails the workflow: any error,
  * timeout, or column with nothing this run can serve falls back down {@link FALLBACK_CHAIN}
- * to `fallbackModel` (the block's standard default). A self-hosted deployment has no router
- * and no Fireworks pool, so it takes the first fallback model it has a key for. Callers must
+ * to `fallbackModel` (the block's standard default). A self-hosted deployment has no router,
+ * no Fireworks pool and no saved provider keys: its only key is the one the block's API Key
+ * field asks for, which is the default model's provider, so it runs `fallbackModel`. Callers must
  * supply the same already-projected model-facing signals they pass to their provider
  * boundary; this router never rescans them.
  */
@@ -396,7 +397,15 @@ export async function resolveAutoModel(args: {
     }
   }
 
-  if (!isHosted) return fallback()
+  if (!isHosted) {
+    return {
+      model: fallbackModel,
+      tier: null,
+      decidedBy: 'fallback',
+      backups: [],
+      billableRoutingCost: 0,
+    }
+  }
 
   let decision: {
     tier: AutoTierId

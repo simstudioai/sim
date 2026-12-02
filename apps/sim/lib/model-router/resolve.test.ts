@@ -351,19 +351,19 @@ describe('resolveAutoModel', () => {
     expect(result.tier).toBe('3')
   })
 
-  it('on a self-hosted deployment runs the first fallback model it has a key for, without routing', async () => {
+  it("on a self-hosted deployment runs the caller's fallback model, without routing or backups", async () => {
     setEnvFlags({ isHosted: false })
     try {
-      keysFor('google')
       const result = await resolveAutoModel({
         ctx,
         blockId: 'b1',
         signals: makeSignals(),
-        fallbackModel: 'claude-sonnet-5',
+        fallbackModel: 'caller-fallback',
       })
+      // The block's only key is the one its API Key field asks for: the default model's.
       expect(mockFetchWorker).not.toHaveBeenCalled()
-      expect(result.model).toBe('gemini-3.8-flash')
-      expect(result.decidedBy).toBe('fallback')
+      expect(mockGetApiKeyWithBYOK).not.toHaveBeenCalled()
+      expect(result).toMatchObject({ model: 'caller-fallback', decidedBy: 'fallback', backups: [] })
     } finally {
       setEnvFlags({ isHosted: true })
     }

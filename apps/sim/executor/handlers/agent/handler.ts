@@ -684,7 +684,7 @@ export class AgentBlockHandler implements BlockHandler {
        * the auto label.
        */
       if (autoRouting && (servedModel === model || autoBackups.includes(servedModel))) {
-        this.applyAutoModelLabel(result, model)
+        this.applyAutoModelLabel(result, servedModel)
       }
 
       if (this.isStreamingExecution(result)) {

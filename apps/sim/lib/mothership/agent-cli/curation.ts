@@ -15,10 +15,14 @@ import { withModelHints } from '@/lib/mothership/agent-cli/model-hints'
 import { withToolBindingHints } from '@/lib/mothership/agent-cli/tool-binding-hints'
 import { agentCliFail } from '@/lib/mothership/agent-cli/types'
 import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
+import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { createModelAccessGate } from '@/lib/permission-groups/model-access'
+import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 
 export interface CurationViewer {
   workspaceId: string
@@ -38,11 +42,10 @@ function parseBlockDetail(stdout: string): V2BlockDetail | null {
 
 async function curatePermittedBlockDetail(
   result: AgentCliRawResult,
-  viewer: CurationViewer
+  config: PermissionGroupConfig | null
 ): Promise<AgentCliRawResult> {
   const detail = parseBlockDetail(result.stdout)
   if (!detail) return result
-  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId)
   const deniedTools = config?.deniedTools
   if (!deniedTools?.length) return result
   const isToolAllowed = createToolAccessGate(deniedTools)
@@ -73,15 +76,41 @@ async function curatePermittedBlockDetail(
   }
 }
 
+/**
+ * The model a new block of this viewer's actually starts on, as block creation decides it
+ * (`createBlockFromParams`): the group's Agent default, then the published default unless
+ * the group denies it, which leaves the field to the declared default.
+ */
+function withViewerModelDefault(
+  detail: V2BlockDetail,
+  config: PermissionGroupConfig | null
+): V2BlockDetail {
+  const field = detail.inputSchema.find((candidate) => candidate.id === 'model')
+  if (typeof field?.defaultValue !== 'string') return detail
+  const groupDefault = detail.id === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
+  const viewerDefault =
+    groupDefault ??
+    (createModelAccessGate(config)(field.defaultValue) ? field.defaultValue : DEFAULT_BLOCK_MODEL)
+  if (viewerDefault === field.defaultValue) return detail
+  return {
+    ...detail,
+    inputSchema: detail.inputSchema.map((candidate) =>
+      candidate === field ? { ...candidate, defaultValue: viewerDefault } : candidate
+    ),
+  }
+}
+
 /** Static hints follow the existing authorized read and per-viewer operation projection. */
 export async function curateBlockDetail(
   result: AgentCliRawResult,
   viewer: CurationViewer
 ): Promise<AgentCliRawResult> {
-  const permitted = await curatePermittedBlockDetail(result, viewer)
+  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId)
+  const permitted = await curatePermittedBlockDetail(result, config)
   if (permitted.exitCode !== 0) return permitted
-  const detail = parseBlockDetail(permitted.stdout)
-  if (!detail) return permitted
+  const parsed = parseBlockDetail(permitted.stdout)
+  if (!parsed) return permitted
+  const detail = withViewerModelDefault(parsed, config)
   const hasInputFormat = detail.inputSchema.some((field) => field.type === 'input-format')
   let enriched = withModelHints(
     hasInputFormat
@@ -95,6 +124,6 @@ export async function curateBlockDetail(
       : detail
   )
   enriched = withToolBindingHints(enriched)
-  if (enriched === detail) return permitted
+  if (enriched === parsed) return permitted
   return { ...permitted, stdout: JSON.stringify(mothershipBlockDetailSchema.parse(enriched)) }
 }

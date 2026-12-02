@@ -1393,6 +1393,7 @@ describe('AgentBlockHandler', () => {
     })
 
     it("falls through to Auto's backup on another provider, still as Auto", async () => {
+      setEnvFlags({ isHosted: true })
       mockExecuteProviderRequest
         .mockRejectedValueOnce(new Error('overloaded'))
         .mockResolvedValueOnce(providerResponse('gpt-6-luna', 'from backup'))
