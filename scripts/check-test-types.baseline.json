@@ -220,16 +220,10 @@
     "TS2352": 1,
     "TS2554": 2
   },
-  "apps/sim/app/api/providers/baseten/models/route.test.ts": {
-    "TS2554": 2
-  },
   "apps/sim/app/api/providers/ollama-cloud/models/route.test.ts": {
     "TS2554": 2
   },
   "apps/sim/app/api/providers/ollama/models/route.test.ts": {
-    "TS2554": 2
-  },
-  "apps/sim/app/api/providers/together/models/route.test.ts": {
     "TS2554": 2
   },
   "apps/sim/app/api/providers/vllm/models/route.test.ts": {

@@ -202,7 +202,9 @@ describe('Alibaba Cloud Model Studio live acceptance', () => {
       })) as StreamingExecution
       await readEvents(result)
       const { output } = await result.execution
-      expect(output.toolCalls?.list.some((call) => call.success)).toBe(true)
+      expect(
+        output.toolCalls?.list.some((call) => call.name === 'http_request' && !call.error)
+      ).toBe(true)
       expect(output.content).toContain('200')
     })
   }, 120_000)

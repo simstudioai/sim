@@ -63,7 +63,8 @@ describe('GET /api/providers/baseten/models', () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: [{ id: 'model-a' }] }))
 
     const res = await GET(
-      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1')
+      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1'),
+      { params: Promise.resolve({}) }
     )
 
     expect(res.status).toBe(200)
@@ -80,7 +81,8 @@ describe('GET /api/providers/baseten/models', () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: [{ id: 'model-a' }] }))
 
     const res = await GET(
-      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1')
+      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1'),
+      { params: Promise.resolve({}) }
     )
 
     expect(res.status).toBe(200)
@@ -97,7 +99,8 @@ describe('GET /api/providers/baseten/models', () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: [{ id: 'model-a' }] }))
 
     const res = await GET(
-      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1')
+      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1'),
+      { params: Promise.resolve({}) }
     )
 
     expect(res.status).toBe(200)

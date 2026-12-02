@@ -72,7 +72,7 @@ describe('GET /api/providers/together/models', () => {
     mockGetBYOKKey.mockResolvedValue({ apiKey: 'byok-together-key' })
     mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
@@ -89,7 +89,7 @@ describe('GET /api/providers/together/models', () => {
     mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
     mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
@@ -106,7 +106,7 @@ describe('GET /api/providers/together/models', () => {
     mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
     mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
 
-    const res = await GET(requestWithWorkspace('ws-1'))
+    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ models: STATIC_MODELS })
@@ -117,7 +117,7 @@ describe('GET /api/providers/together/models', () => {
     setEnv({ TOGETHER_API_KEY: 'env-together-key' })
     mockFetch.mockResolvedValue(jsonResponse([{ id: 'zai-org/glm-5.3' }]))
 
-    const res = await GET(requestWithWorkspace())
+    const res = await GET(requestWithWorkspace(), { params: Promise.resolve({}) })
 
     expect(await res.json()).toEqual({ models: STATIC_MODELS })
   })
