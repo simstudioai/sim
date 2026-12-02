@@ -90,6 +90,7 @@ export function FileCommentsPanel() {
     open: comments.threads.length - resolvedCount,
     resolved: resolvedCount,
   }
+  /** Keyed by its passage below, so starting a comment elsewhere never carries this text over. */
   const draft = comments.draft
 
   const chooseTab = (tab: ThreadFilter) => {
@@ -156,6 +157,7 @@ export function FileCommentsPanel() {
           <div className='flex flex-col gap-2 rounded-lg bg-[var(--surface-4)] p-2.5'>
             <p className='truncate text-[var(--text-muted)] text-caption'>{draft.exact}</p>
             <CommentComposer
+              key={`${draft.prefix}\u0000${draft.exact}\u0000${draft.suffix}`}
               members={comments.members}
               placeholder='Add a comment'
               submitLabel='Comment'

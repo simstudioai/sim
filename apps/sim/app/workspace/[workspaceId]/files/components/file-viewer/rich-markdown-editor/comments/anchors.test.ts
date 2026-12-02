@@ -112,6 +112,25 @@ describe('comment anchors', () => {
     expect(reanchor(doc, from, to, corrected)).toBe('run them in small batches')
   })
 
+  it('follows a corrected word in a passage that opens or closes the file', () => {
+    const body = 'Launch moves to March. Marketing needs the copy reviewed before then.'
+    const source = docFor(body)
+    const opening = rangeOf(source, 'Launch moves')
+    const closing = rangeOf(source, 'before then.')
+
+    expect(
+      reanchor(source, opening.from, opening.to, docFor(body.replace('Launch', 'Lanuch')))
+    ).toBe('Lanuch moves')
+    expect(
+      reanchor(
+        source,
+        closing.from,
+        closing.to,
+        docFor(body.replace('before then.', 'befor then.'))
+      )
+    ).toBe('befor then.')
+  })
+
   it('finds the right repeat even past hundreds of earlier occurrences', () => {
     const filler = Array.from({ length: 260 }, (_, index) => `the step ${index}.`).join(' ')
     const doc = docFor(`${filler} Finally the target sentence.`)

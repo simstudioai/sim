@@ -158,31 +158,32 @@ function findExactOccurrence(flat: FlattenedDocument, anchor: FileCommentAnchor)
 /**
  * Where the passage sits once its own text was edited: between its unchanged surrounding context,
  * provided what now lies between is still about the passage's length and is more than whitespace
- * (a passage deleted outright leaves only the gap). `null` when the context is too short to trust
- * or no longer appears.
+ * (a passage deleted outright leaves only the gap). A passage that opens or closes the file has
+ * context on one side only, and the file's start or end stands in for the other. `null` when the
+ * context is too short to trust or no longer appears.
  */
 function findEditedPassage(
   flat: FlattenedDocument,
   anchor: FileCommentAnchor
 ): { start: number; end: number } | null {
-  if (
-    !anchor.prefix ||
-    !anchor.suffix ||
-    anchor.prefix.length + anchor.suffix.length < MIN_CONTEXT_CHARS
+  const { text } = flat
+  const { prefix, suffix } = anchor
+  if (prefix.length + suffix.length < MIN_CONTEXT_CHARS) return null
+  const starts: number[] = []
+  if (!prefix) starts.push(0)
+  for (
+    let found = prefix ? text.indexOf(prefix) : -1;
+    found !== -1;
+    found = text.indexOf(prefix, found + 1)
   ) {
-    return null
+    starts.push(found + prefix.length)
   }
   const longest = anchor.exact.length * 2 + EDITED_PASSAGE_SLACK_CHARS
   let best: { start: number; end: number } | null = null
-  for (
-    let found = flat.text.indexOf(anchor.prefix);
-    found !== -1;
-    found = flat.text.indexOf(anchor.prefix, found + 1)
-  ) {
-    const start = found + anchor.prefix.length
-    const end = flat.text.indexOf(anchor.suffix, start)
+  for (const start of starts) {
+    const end = suffix ? text.indexOf(suffix, start) : text.length
     if (end <= start || end - start > longest) continue
-    if (!flat.text.slice(start, end).trim()) continue
+    if (!text.slice(start, end).trim()) continue
     const drift = Math.abs(end - start - anchor.exact.length)
     if (!best || drift < Math.abs(best.end - best.start - anchor.exact.length))
       best = { start, end }
