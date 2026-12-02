@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { truncateAtCodePoint } from '@sim/utils/string'
 import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
 import { resolveBillingAttribution, toBillingContext } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
@@ -37,6 +38,8 @@ import { getTool } from '@/tools/utils'
 const logger = createLogger('ExecuteToolUseCase')
 
 const DEFAULT_TIMEOUT_SECONDS = 120
+/** Keeps a provider's error text in the audit entry short enough to read in the viewer. */
+const MAX_AUDIT_ERROR_CHARS = 500
 
 export interface ExecuteToolInput {
   workspaceId: string
@@ -300,9 +303,11 @@ function assertRequiredCallerInputsPresent(
  * one, applies the `deniedTools` denylist against the resolved id, and projects
  * secrets out of the result.
  *
- * A call that dispatched to a tool which changes something outside Sim is
- * audited as `tool.executed`, whether the provider succeeded or not: the send,
- * post or delete may have reached the third party either way. Reads are left to
+ * A call that dispatched to a tool not marked read-only is audited as
+ * `tool.executed`, whether it succeeded or not. A failure is kept with its error,
+ * which tells a write the provider rejected (and may have partly applied) from
+ * one Sim refused inside the run, such as a tool the admin denied: both are
+ * attempts an admin needs to see. Reads are left to
  * the credential's own `credential.accessed` trail, which keeps the audit log at
  * human scale when a coding agent lists or searches in a loop. Inputs and outputs
  * are never copied into the entry; they can hold message bodies and secrets.
@@ -524,6 +529,9 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         toolId: result.toolId,
         status: result.status,
         ...(input.credentialId ? { credentialId: input.credentialId } : {}),
+        ...(result.error
+          ? { error: truncateAtCodePoint(result.error.message, MAX_AUDIT_ERROR_CHARS) }
+          : {}),
       },
     }
   },

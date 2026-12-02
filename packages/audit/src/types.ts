@@ -78,7 +78,7 @@ export const AuditAction = {
 
   /**
    * A built-in integration tool run directly for a person, through the v2 API or Sim's MCP
-   * server, outside any workflow or chat. Recorded for tools that change something outside Sim.
+   * server, outside any workflow or chat. Recorded for every tool not marked read-only.
    */
   TOOL_EXECUTED: 'tool.executed',
 
