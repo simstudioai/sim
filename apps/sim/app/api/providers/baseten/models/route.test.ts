@@ -1,6 +1,7 @@
 import { authMockFns, createMockRequest, resetEnvMock, setEnv } from '@sim/testing'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
@@ -42,11 +43,13 @@ describe('GET /api/providers/baseten/models', () => {
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)
     mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+    setEnvFlags({ isHosted: false })
     setEnvKey(undefined)
   })
 
   afterAll(() => {
     resetEnvMock()
+    resetEnvFlagsMock()
   })
 
   it('uses the BYOK key when workspaceId, session, and permission are present', async () => {
@@ -81,5 +84,21 @@ describe('GET /api/providers/baseten/models', () => {
     expect(await res.json()).toEqual({ models: ['baseten/model-a'] })
     expect(mockGetBYOKKey).not.toHaveBeenCalled()
     expect(authHeaderFromLastFetch(mockFetch)).toBe('Bearer env-key')
+  })
+
+  it("never lists the catalog with Sim's env key on hosted", async () => {
+    setEnvFlags({ isHosted: true })
+    setEnvKey('env-key')
+    mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
+    mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: [{ id: 'model-a' }] }))
+
+    const res = await GET(
+      createMockRequest('GET', undefined, {}, 'http://localhost:3000/api/test?workspaceId=ws-1')
+    )
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ models: [] })
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

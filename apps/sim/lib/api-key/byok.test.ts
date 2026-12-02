@@ -474,6 +474,37 @@ describe('getApiKeyWithBYOK for Fireworks', () => {
   })
 })
 
+describe.each([
+  { provider: 'together', envVar: 'TOGETHER_API_KEY', model: 'together/moonshotai/Kimi-K3' },
+  { provider: 'baseten', envVar: 'BASETEN_API_KEY', model: 'baseten/moonshotai/Kimi-K3' },
+])('getApiKeyWithBYOK for $provider', ({ provider, envVar, model }) => {
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true })
+    setEnv({ [envVar]: 'platform-env-key' })
+  })
+
+  afterEach(() => {
+    setEnvFlags({ isHosted: true })
+    setEnv({ [envVar]: undefined })
+  })
+
+  it("never serves Sim's env key on hosted, where no model of the provider is billed", async () => {
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).rejects.toThrow(
+      'API key is required'
+    )
+  })
+
+  it("falls back to the operator's env key when self-hosted", async () => {
+    setEnvFlags({ isHosted: false })
+
+    await expect(getApiKeyWithBYOK(provider, model, uniqueWorkspaceId())).resolves.toEqual({
+      apiKey: 'platform-env-key',
+      isBYOK: false,
+    })
+  })
+})
+
 describe('getApiKeyWithBYOK for Nebius', () => {
   beforeEach(() => {
     resetDbChainMock()

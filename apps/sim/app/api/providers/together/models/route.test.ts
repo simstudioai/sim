@@ -1,6 +1,7 @@
 import { authMockFns, createMockRequest, resetEnvMock, setEnv } from '@sim/testing'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
@@ -53,10 +54,12 @@ describe('GET /api/providers/together/models', () => {
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)
     mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+    setEnvFlags({ isHosted: false })
   })
 
   afterAll(() => {
     resetEnvMock()
+    resetEnvFlagsMock()
   })
 
   it('uses the BYOK key when a workspace, session, and permission are present', async () => {
@@ -87,5 +90,19 @@ describe('GET /api/providers/together/models', () => {
     expect(await res.json()).toEqual({ models: ['together/moonshotai/Kimi-K2-Instruct'] })
     expect(mockGetBYOKKey).not.toHaveBeenCalled()
     expect(fetchAuthHeader()).toBe('Bearer env-together-key')
+  })
+
+  it("never lists the catalog with Sim's env key on hosted", async () => {
+    setEnvFlags({ isHosted: true })
+    setEnv({ TOGETHER_API_KEY: 'env-together-key' })
+    mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
+    mockResolveEffectiveWorkspacePermission.mockResolvedValue(null)
+    mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
+
+    const res = await GET(requestWithWorkspace('ws-1'))
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ models: [] })
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

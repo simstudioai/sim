@@ -62,6 +62,12 @@ const THINKING_TOGGLE_MODELS = new Set(
   )
 )
 
+/**
+ * The K3 series, which accepts `tool_choice: "required"` (Kimi's Model Parameter Reference), so a
+ * named tool is forced by offering only that tool.
+ */
+const REQUIRED_TOOL_CHOICE_MODELS = new Set(['kimi-k3', 'kimi-k3.1-pro'])
+
 function buildRequiredToolPayload(
   tools: OpenAI.Chat.Completions.ChatCompletionTool[],
   name: string
@@ -94,7 +100,7 @@ function buildResponseFormatPayload(
  *   rejected), so the adapter never sends `temperature` and no model declares the capability.
  * - Output length is capped via `max_completion_tokens` (Kimi's documented parameter).
  * - `thinking: { type }` maps from `request.thinkingLevel` on the models whose definition
- *   declares the toggle (currently kimi-k2.6); always-reasoning models (kimi-k3,
+ *   declares the toggle (currently kimi-k2.6); always-reasoning models (the K3 series,
  *   kimi-k2.7-code) take no toggle, so the parameter is never sent for them.
  * - `response_format: json_schema` structured output is supported natively (`name`/`strict`/
  *   `schema` nesting per Kimi's API reference).
@@ -102,7 +108,7 @@ function buildResponseFormatPayload(
  *   rejects the object form whenever thinking is enabled ("tool_choice 'specified' is
  *   incompatible with thinking enabled", verified live). On models with a thinking toggle the
  *   adapter therefore sends `thinking: { type: "disabled" }` for the duration of a forced-tool
- *   request. K3 supports `required`, so it forces a named tool by offering only that tool;
+ *   request. The K3 series supports `required`, so it forces a named tool by offering only that tool;
  *   K2.7 Code falls back to `auto` because it supports neither forcing mechanism.
  */
 export const kimiProvider: ProviderConfig = {
@@ -190,7 +196,7 @@ export const kimiProvider: ProviderConfig = {
           hasActiveTools = true
 
           if (typeof toolChoice === 'object') {
-            if (request.model === 'kimi-k3' && toolChoice.type === 'function') {
+            if (REQUIRED_TOOL_CHOICE_MODELS.has(request.model) && toolChoice.type === 'function') {
               Object.assign(
                 payload,
                 buildRequiredToolPayload(filteredTools, toolChoice.function.name)
@@ -266,8 +272,9 @@ export const kimiProvider: ProviderConfig = {
       }
 
       const initialCallTime = Date.now()
-      const originalToolChoice =
-        request.model === 'kimi-k3' ? preparedTools?.toolChoice : payload.tool_choice
+      const originalToolChoice = REQUIRED_TOOL_CHOICE_MODELS.has(request.model)
+        ? preparedTools?.toolChoice
+        : payload.tool_choice
       const forcedTools = preparedTools?.forcedTools || []
       let usedForcedTools: string[] = []
 
@@ -512,7 +519,7 @@ export const kimiProvider: ProviderConfig = {
 
           if (
             typeof originalToolChoice === 'object' &&
-            (hasUsedForcedTool || request.model === 'kimi-k3') &&
+            (hasUsedForcedTool || REQUIRED_TOOL_CHOICE_MODELS.has(request.model)) &&
             forcedTools.length > 0
           ) {
             const remainingTools = forcedTools.filter((tool) => !usedForcedTools.includes(tool))
@@ -522,7 +529,7 @@ export const kimiProvider: ProviderConfig = {
                 type: 'function',
                 function: { name: remainingTools[0] },
               }
-              if (request.model === 'kimi-k3') {
+              if (REQUIRED_TOOL_CHOICE_MODELS.has(request.model)) {
                 Object.assign(
                   nextPayload,
                   buildRequiredToolPayload(preparedTools?.tools || [], remainingTools[0])
