@@ -1,5 +1,10 @@
 import { db } from '@sim/db'
-import { organization, peopleDirectoryEntry, peopleDirectorySync } from '@sim/db/schema'
+import {
+  organization,
+  peopleDirectoryEntry,
+  peopleDirectoryIssue,
+  peopleDirectorySync,
+} from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -17,7 +22,9 @@ let run: StageRun
 const person = (id: string, managerExternalId: string | null = null): DirectoryPerson => ({
   externalId: id,
   email: `${id}@example.test`,
+  login: `${id}@example.test`,
   name: id,
+  clearedFields: [],
   managerExternalId,
   title: null,
   location: null,
@@ -81,25 +88,50 @@ it('atomically publishes a complete generation, preserving existing IDs and remo
   ])
   expect((await published()).find((p) => p.externalId === 'lead')?.id).toBe(lead?.id)
 })
-it('rejects repeated cursors, IDs, and emails across pages without publishing a partial directory', async () => {
+it('rejects a repeated cursor, keeps the first copy of a repeated ID, and leaves a shared email to publication', async () => {
   await writeUsers(null, [person('stable')])
   await db.transaction(publish)
   await writeUsers('page-2', [person('next')])
   await expect(writeUsers('page-2', [person('intruder')])).rejects.toThrow(/page|cursor/i)
-  await expect(
-    writeUsers('page-3', [{ ...person('stable'), email: 'other@example.test' }])
-  ).rejects.toThrow(/unique|repeated|duplicate/i)
-  await expect(
-    writeUsers('page-3', [{ ...person('case-variant'), email: ' STABLE@EXAMPLE.TEST ' }])
-  ).rejects.toThrow(/unique|repeated|duplicate/i)
+  await writeUsers('page-3', [
+    { ...person('stable'), email: 'other@example.test' },
+    { ...person('case-variant'), email: ' NEXT@EXAMPLE.TEST ', login: 'variant@example.test' },
+  ])
   expect((await published()).map((p) => p.externalId)).toEqual(['stable'])
-})
-it('refuses cyclic components, including cycles outside otherwise publishable trees', async () => {
-  await writeUsers(null, [person('root')])
   await db.transaction(publish)
-  await writeUsers('next', [person('one', 'two'), person('two', 'one')])
-  await expect(db.transaction(publish)).rejects.toThrow(/loop|cycle/i)
-  expect((await published()).map((p) => p.externalId)).toEqual(['root'])
+  expect(Object.fromEntries((await published()).map((p) => [p.externalId, p.email]))).toEqual({
+    next: 'next@example.test',
+    stable: 'stable@example.test',
+  })
+})
+it('clears the links of everyone on a reporting loop or managing themselves, and keeps the rest of the tree', async () => {
+  await writeUsers(null, [
+    person('root'),
+    person('one', 'two'),
+    person('two', 'three'),
+    person('three', 'one'),
+    person('below', 'one'),
+    person('self', 'self'),
+    person('report', 'root'),
+  ])
+  await db.transaction(publish)
+  expect(
+    Object.fromEntries((await published()).map((p) => [p.externalId, p.managerExternalId]))
+  ).toEqual({
+    root: null,
+    one: null,
+    two: null,
+    three: null,
+    below: 'one',
+    self: null,
+    report: 'root',
+  })
+  const recorded = await db
+    .select({ id: peopleDirectoryIssue.externalId, kind: peopleDirectoryIssue.kind })
+    .from(peopleDirectoryIssue)
+    .where(eq(peopleDirectoryIssue.organizationId, run.organizationId))
+  expect(recorded.map((row) => row.id).sort()).toEqual(['one', 'self', 'three', 'two'])
+  expect(new Set(recorded.map((row) => row.kind))).toEqual(new Set(['manager_cleared']))
 })
 it('resumes relationship pages from stored continuations, refuses incomplete Graph data, and keeps the latest manager read', async () => {
   await db

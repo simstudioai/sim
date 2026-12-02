@@ -225,12 +225,33 @@ async function run() {
         [{ ...outsider, orgId }, 404],
       ] as const) {
         await api(subject, '/sync', { expected: denial })
+        await api(subject, '/sync/issues', { expected: denial })
+        await api(subject, '/sync/issues/export', { expected: denial })
         await api(subject, '/sync', { method: 'PUT', body: credentials, expected: denial })
         await api(subject, '/sync/run', { method: 'POST', expected: denial })
         await api(subject, '/sync', { method: 'DELETE', expected: denial })
       }
       await api(owner, '/sync', { method: 'PUT', body: credentials, expected: 400 })
       assert.equal((await api(owner, '/sync', {})).sync, null)
+      assert.deepEqual(await api(owner, '/sync/issues', {}), { kept: [], skipped: [] })
+      const exported = await fetch(
+        new URL(`/api/organizations/${owner.orgId}/people/sync/issues/export`, baseUrl),
+        {
+          headers: {
+            'User-Agent': 'Sim-local-people-E2E',
+            Origin: baseUrl.origin,
+            Cookie: `better-auth.session_token=${owner.cookie}`,
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(120_000),
+        }
+      )
+      requestCount++
+      assert.equal(exported.status, 200)
+      assert.match(exported.headers.get('content-type') ?? '', /^text\/csv/)
+      assert.match(exported.headers.get('content-disposition') ?? '', /^attachment; filename="/)
+      assert.equal(exported.headers.get('x-export-truncated'), '0')
+      assert.equal((await exported.text()).split('\n')[0].split(',')[0], 'Category')
     }
   )
 

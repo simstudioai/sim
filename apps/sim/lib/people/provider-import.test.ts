@@ -142,6 +142,54 @@ describe('directory imports', () => {
     }
   )
 
+  it('imports the rest of an Okta page when an email is missing or unreadable', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'okta-readable',
+          status: 'ACTIVE',
+          profile: { email: 'readable@example.test', department: 'Ops' },
+        },
+        { id: 'okta-no-email', status: 'ACTIVE', profile: { firstName: 'Nobody' } },
+        {
+          id: 'okta-unreadable-email',
+          status: 'ACTIVE',
+          profile: { email: `${'x'.repeat(2100)}@example.test`, login: 'login@example.test' },
+        },
+      ])
+    )
+    const { rows } = await readProviderProfiles(okta)
+    expect(rows).toEqual([
+      { email: '' },
+      { email: '' },
+      { email: 'readable@example.test', department: 'Ops' },
+    ])
+  })
+
+  it('imports an Entra account whose mail is unreadable without its sign-in name, clearing a non-text title', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse({
+        value: [
+          {
+            id: 'entra-readable',
+            accountEnabled: true,
+            mail: 'readable@example.test',
+            jobTitle: 42,
+            department: 'Ops',
+          },
+          {
+            id: 'entra-unreadable-mail',
+            accountEnabled: true,
+            mail: ['not text'],
+            userPrincipalName: 'upn@example.test',
+          },
+        ],
+      })
+    )
+    const { rows } = await readProviderProfiles(entra)
+    expect(rows).toEqual([{ email: '' }, { email: 'readable@example.test', department: 'Ops' }])
+  })
+
   it('falls back to the Okta hire date when the start date attribute is not a date', async () => {
     fetchPage.mockResolvedValueOnce(
       jsonResponse([
@@ -154,5 +202,19 @@ describe('directory imports', () => {
     )
     const { people } = await externalDirectoryUsers(okta).users(null)
     expect(people[0]?.startDate).toBe('2021-05-06')
+  })
+
+  it('keeps an Okta name built from first and last names within the display limit', async () => {
+    fetchPage.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 'okta-long-name',
+          status: 'ACTIVE',
+          profile: { email: 'long@example.test', firstName: 'a'.repeat(2048), lastName: 'b' },
+        },
+      ])
+    )
+    const { people } = await externalDirectoryUsers(okta).users(null)
+    expect(people[0]?.name).toBe('a'.repeat(2048))
   })
 })

@@ -40,6 +40,25 @@ Okta and Entra can include colleagues who have never signed in to Sim. Directory
 
 The directory controls the name, title, department, and reporting line of the people it supplies. Okta and Entra also supply location. SCIM uses an address marked as a work address when one is available. Correct these fields in the source. Removing a manager upstream clears the source reporting line. An active person whose manager is absent from the directory appears without that manager. When an entry leaves the source, its directory-only profile disappears. An active Sim member can still appear with their manually recorded profile.
 
+### Review sync warnings [#review-sync-warnings]
+
+A sync publishes every account it can read. An account with a problem gets a warning instead of failing the sync, and Sim never changes your directory. Many warnings, such as service accounts, need no action. Fix an account at the source and its warning clears after the next sync.
+
+Organization owners and admins can select the summary in **Directory sync** to see the first three skipped and frozen accounts. **Export CSV** downloads every warning, up to 100,000, with each account's name, username, email, source ID, what Sim did, when the warning began, and a link to the Okta or Entra admin console. SCIM connections and Okta custom domains have no console link.
+
+A shared email is claimed when one of the accounts sharing it uses it as its username.
+
+| Warning | Cause | What Sim does | Fix it at the source |
+| --- | --- | --- | --- |
+| **Resolved automatically** | Several accounts share a claimed email. | Publishes the claiming account and leaves the others out. | Nothing. To include the others, give each its own email. |
+| **Frozen since last sync** | An account in the chart has a missing or invalid email, or an unclaimed shared email. | Keeps its last published details, including its manager, until fixed. | Give it a valid, unique email of up to 320 characters, or claim the shared email with its username. |
+| **Skipped** | A new account has a missing, invalid, or unclaimed shared email, or another account took its previous email. | Leaves it out. | Nothing, if it doesn't belong in the chart. Otherwise give it a valid, unique email. |
+| **Changed** | A title, department, location, or manager isn't text, or managers form a loop, including someone managing themselves. | Publishes the account. The field keeps its last value, or stays empty for someone new. Everyone in a loop loses their manager. | Correct the field or break the loop. |
+
+The username is the Okta `login`, the Entra user principal name, or the SCIM `userName`. Emails and usernames match regardless of letter case and surrounding spaces. An empty Okta `email` or Entra `mail` falls back to the username. Names, titles, departments, and locations over 2,048 characters are shortened without a warning.
+
+A manager who isn't in the chart is dropped without a warning, and their reports appear at the top until the manager is published.
+
 ### Check a sync or recover from a failure
 
 **Directory sync** shows when the last refresh succeeded and when the next one is due. Okta and Entra refresh hourly. A large directory can take several scheduler passes. The status shows the number of users read and whether Sim is reading people, resolving reporting lines, or publishing. **Sync now** starts a refresh. **Continue sync** processes more of an unfinished refresh. The scheduler checks every five minutes.
@@ -50,7 +69,7 @@ SCIM user changes queue a refresh for the next scheduler pass, including changes
 
 Disabling the SCIM provisioning connection pauses People updates and keeps the last published chart. Re-enable provisioning in organization settings to resume syncing. The sync action shows **Sync paused** while provisioning is disabled.
 
-After a failure, check the status for the cause. Correct invalid or duplicate email addresses and reporting loops in the source. Check credentials and directory permissions for an access failure. The status shows when Sim will retry automatically. After correcting a source error you can select **Retry sync** immediately. For a provider cooldown, the button becomes available when the cooldown ends.
+After a failure, check the status for the cause. Check credentials and directory permissions for an access failure. Account-level problems such as shared or invalid emails don't fail a sync; they appear as [sync warnings](#review-sync-warnings). The status shows when Sim will retry automatically. After correcting a source error you can select **Retry sync** immediately. For a provider cooldown, the button becomes available when the cooldown ends.
 
 To stop syncing, select **Disconnect**. This removes directory-only profiles and source-managed details. Existing Sim members and their manual profile data remain. Disconnect the current source before changing providers or tenants.
 

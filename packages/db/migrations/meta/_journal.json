@@ -3375,6 +3375,13 @@
       "when": 1796146234563,
       "tag": "0482_copilot_messages_chat_user_seq_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1796185278105,
+      "tag": "0483_people_directory_issues",
+      "breakpoints": true
     }
   ]
 }

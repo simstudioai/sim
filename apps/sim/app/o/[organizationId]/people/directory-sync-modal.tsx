@@ -13,7 +13,9 @@ import {
 } from '@sim/emcn'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/app/o/[organizationId]/people/count-label'
 import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-sync-form'
+import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory-sync-warnings'
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
@@ -50,10 +52,32 @@ interface DirectorySyncModalProps {
   onClose: () => void
 }
 
+/** "Synced 1,204 people", then what the last publish kept from before or skipped, as the warnings list them. */
+function syncSummary({ peopleCount, issueCounts }: PeopleSyncStatus) {
+  const issues = [
+    issueCounts.kept > 0 &&
+      countLabel(
+        issueCounts.kept,
+        'account frozen since last sync',
+        'accounts frozen since last sync'
+      ),
+    issueCounts.skipped > 0 &&
+      countLabel(issueCounts.skipped, 'account skipped', 'accounts skipped'),
+  ].filter((part): part is string => Boolean(part))
+  return {
+    title: `Synced ${countLabel(peopleCount, 'person', 'people')}`,
+    issues:
+      issues.length || !(issueCounts.resolved || issueCounts.changed)
+        ? issues
+        : ['Other warnings in the CSV export'],
+  }
+}
+
 interface SyncStatusProps {
   sync: PeopleSyncStatus
+  onOpenWarnings: () => void
 }
-function SyncStatus({ sync }: SyncStatusProps) {
+function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
   const paused = sync.state === 'paused'
   const { label, variant } =
     !paused && sync.retryBlocked && sync.state !== 'syncing'
@@ -70,6 +94,7 @@ function SyncStatus({ sync }: SyncStatusProps) {
       ? [sync.retryAt ? ['Next retry', sync.retryAt] : ['Next scheduled sync', sync.nextSyncAt]]
       : []),
   ] as const
+  const summary = syncSummary(sync)
   return (
     <>
       <ChipModalField type='custom' title='Connection'>
@@ -87,6 +112,23 @@ function SyncStatus({ sync }: SyncStatusProps) {
           </div>
         )}
       </ChipModalField>
+      {sync.lastSuccessAt && (
+        <ChipModalField type='custom' title='Last sync'>
+          {() =>
+            summary.issues.length ? (
+              <SettingsResourceRow
+                title={summary.title}
+                description={summary.issues.join(' · ')}
+                onClick={onOpenWarnings}
+                clickLabel='Review sync warnings'
+                navigable
+              />
+            ) : (
+              <p className='text-[var(--text-body)] text-small'>{summary.title}</p>
+            )
+          }
+        </ChipModalField>
+      )}
       {progress && !paused && (
         <ChipModalField type='custom' title='Current refresh'>
           {() => (
@@ -131,7 +173,9 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
   const canProvision = features.scim && (!hosted || settingsFeatures.hasEnterprisePlan)
   const query = usePeopleSyncStatus(organizationId)
   const actions = usePeopleSyncActions(organizationId)
-  const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | null>(null)
+  const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | 'warnings' | null>(
+    null
+  )
   const status = isDirectorySyncAccessError(query.error) ? undefined : query.data
   const sync = status?.sync ?? null
   const activeMode = status ? mode : null
@@ -156,7 +200,16 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
         <ChipModalError>{actions.error?.message}</ChipModalError>
       </ChipConfirmModal>
     )
-  if (activeMode)
+  if (activeMode === 'warnings' && sync)
+    return (
+      <DirectorySyncWarnings
+        organizationId={organizationId}
+        sync={sync}
+        onBack={goBack}
+        onClose={onClose}
+      />
+    )
+  if (activeMode && activeMode !== 'warnings')
     return (
       <DirectorySyncForm
         key={activeMode}
@@ -195,7 +248,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
                 ? 'SCIM provisioning is disabled. Re-enable it in organization settings to resume updates. Your last published chart remains available.'
                 : 'People updates from this directory automatically. You can also start a sync now.'}
             </ChipModalDescription>
-            <SyncStatus sync={sync} />
+            <SyncStatus sync={sync} onOpenWarnings={() => setMode('warnings')} />
             <div className='flex flex-wrap gap-1 px-2'>
               {sync.source !== 'scim' && (
                 <Chip

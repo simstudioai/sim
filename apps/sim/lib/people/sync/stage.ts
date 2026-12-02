@@ -1,6 +1,5 @@
 import { peopleDirectoryPage, peopleDirectoryStage as stage } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
-import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, sql } from 'drizzle-orm'
@@ -23,7 +22,8 @@ interface RelationshipPage {
 }
 
 const MAX_USERS_PER_PAGE = 1000
-const emailSchema = z.email().max(320)
+const MAX_EMAIL_LENGTH = 320
+const emailSchema = z.email().max(MAX_EMAIL_LENGTH)
 
 function runPredicate(run: StageRun) {
   return and(eq(stage.organizationId, run.organizationId), eq(stage.runId, run.runId))
@@ -44,7 +44,11 @@ async function rememberPages(tx: DbTransaction, run: StageRun, hashes: string[])
     )
 }
 
-/** Inserts one fetched page in the same fenced transaction that advances its checkpoint. */
+/**
+ * Inserts one fetched page in the same fenced transaction that advances its checkpoint. An account
+ * without a usable email is staged with its issue so publication can skip it or keep its last
+ * published version; an account ID the run already staged keeps its first copy.
+ */
 export async function stageUsers(
   tx: DbTransaction,
   run: StageRun,
@@ -57,38 +61,42 @@ export async function stageUsers(
       'The directory returned too many people in a single page.'
     )
   const rows = people.map((person) => {
-    const email = normalizeEmail(person.email)
-    if (!emailSchema.safeParse(email).success)
-      throw new OrchestrationError(
-        'validation',
-        'Each directory user needs a valid email address. Correct the source and sync again.'
-      )
     if (!person.externalId.trim() || person.externalId.length > 512)
       throw new OrchestrationError(
         'validation',
         'The directory returned an invalid user ID. Correct the source and sync again.'
       )
+    const email = normalizeEmail(person.email)
+    const usable = emailSchema.safeParse(email).success
+    const cleared = [...person.clearedFields].sort()
     return {
-      ...person,
       organizationId: run.organizationId,
       runId: run.runId,
+      externalId: person.externalId,
       proposedId: generateId(),
-      email,
-      name: person.name.trim() || email,
+      email: usable ? email : email.slice(0, MAX_EMAIL_LENGTH) || null,
+      login: person.login?.trim() || null,
+      issue: !usable
+        ? ('invalid_email' as const)
+        : cleared.length
+          ? ('field_cleared' as const)
+          : null,
+      issueFields: usable && cleared.length ? cleared : null,
+      name: person.name.trim() || email || person.externalId,
+      title: person.title,
+      department: person.department,
+      location: person.location,
+      startDate: person.startDate,
+      timezone: person.timezone,
+      managerExternalId: person.managerExternalId,
     }
   })
   await rememberPages(tx, run, [sha256Hex(JSON.stringify(['users', cursor]))])
   if (!rows.length) return
-  try {
-    await tx.insert(stage).values(rows)
-  } catch (error) {
-    if (getPostgresErrorCode(error) === '23505')
-      throw new OrchestrationError(
-        'validation',
-        'The directory returned a repeated user ID or email address. Each directory account must have a unique ID and email.'
-      )
-    throw error
-  }
+  await tx
+    .insert(stage)
+    .values(rows)
+    .onConflictDoNothing({ target: [stage.organizationId, stage.runId, stage.externalId] })
 }
 
 /** At most one Graph batch, ordered across retries, including each manager's unfinished page. */
@@ -104,8 +112,8 @@ export async function pendingManagers(executor: DbOrTx, run: StageRun) {
 /**
  * Commits only completed subrequests and rejects a cursor replay. Graph gives a person one
  * manager, so a person claimed again was moved during a read that spans many slices: a later
- * batch overwrites an earlier one, and publication's cycle check still guards the finished
- * graph. Reads inside one batch are concurrent, so a claim repeated there resolves to the
+ * batch overwrites an earlier one, and publication clears any reporting loop left in the
+ * finished graph. Reads inside one batch are concurrent, so a claim repeated there resolves to the
  * lowest manager ID, independent of response order.
  */
 export async function stageRelationships(

@@ -184,6 +184,7 @@ export const AuditAction = {
   ORG_PEOPLE_SYNC_CONFIGURED: 'org_people.sync_configured',
   ORG_PEOPLE_SYNC_REQUESTED: 'org_people.sync_requested',
   ORG_PEOPLE_SYNC_DISCONNECTED: 'org_people.sync_disconnected',
+  ORG_PEOPLE_SYNC_ISSUES_EXPORTED: 'org_people.sync_issues_exported',
   ORG_INVITATION_CREATED: 'org_invitation.created',
   ORG_INVITATION_UPDATED: 'org_invitation.updated',
   ORG_INVITATION_ACCEPTED: 'org_invitation.accepted',
