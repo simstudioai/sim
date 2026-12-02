@@ -1,6 +1,6 @@
 import { TaplioIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
+import { blockFieldOrToolArg, mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
 
 const DRAFT_ID_OPERATIONS = [
   'taplio_get_post_draft',
@@ -506,9 +506,10 @@ export const TaplioBlock: BlockConfig = {
           ...params,
           status:
             operation === 'taplio_list_posts'
-              ? params.postStatus || undefined
+              ? blockFieldOrToolArg(context, params.postStatus, params.status) || undefined
               : operation === 'taplio_list_comment_drafts'
-                ? params.commentDraftStatus || undefined
+                ? blockFieldOrToolArg(context, params.commentDraftStatus, params.status) ||
+                  undefined
                 : undefined,
           limit: isList
             ? parseOptionalNumberInput(params.limit, 'Max Results', {
