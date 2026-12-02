@@ -93,6 +93,15 @@ describe('lookupBuilder for a name the SDK spells differently', () => {
   it('still reports nothing for a name that is neither', () => {
     expect(hint('humanOutOfTheLoop')).not.toBe('Did you mean human?')
   })
+
+  it('looks a wrong path under a builder namespace up as a builder, not the core export of that name', () => {
+    for (const query of ['trigger.gmail_poller', 'trigger.gmailPoler', 'trigger.nope']) {
+      expect(lookupBuilder(CATALOG, query).kind, query).toBe('missing')
+    }
+    expect(hint('trigger.gmail_poller')).toBe('Did you mean trigger.gmail.poller?')
+    expect(lookupBuilder(CATALOG, 'loop.forEach').kind).toBe('core')
+    expect(lookupBuilder(CATALOG, 'env.CRM_KEY').kind).toBe('core')
+  })
 })
 
 /** The sibling fields a declaration's visibility and requirement read. */
