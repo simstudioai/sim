@@ -1,6 +1,7 @@
 /**
- * Enrollment links against real Postgres: issuing a link never invalidates another, expiry binds
- * only an unbound enrollment, and disconnect or revocation kills every link. Only the email
+ * Enrollment links against real Postgres: issuing a link never invalidates another, an emailed
+ * link's expiry binds only an unbound enrollment while self and connect links always expire, and
+ * disconnect or revocation (by this app or the released one) kills every link. Only the email
  * transport and the provider code exchange are faked; the emailed link is read from what would
  * have been sent.
  */
@@ -26,6 +27,7 @@ import {
   completeAuthorizedCredentialGroupEnrollment,
   getCredentialGroupOAuthContextForEnrollment,
   inviteCredentialGroupEnrollment,
+  issueCredentialGroupConnectLink,
   resendCredentialGroupEnrollment,
   revokeCredentialGroupEnrollment,
 } from '@/lib/credential-groups/enrollments'
@@ -40,6 +42,11 @@ const POLICY = { authorizationAppId: 'fixture-app', requiredScopes: ['read'], sc
 /** The last invitation link each recipient was emailed. */
 const emailedLinks = new Map<string, string>()
 
+type SendResult = { success: boolean; message: string }
+
+/** Per-recipient delivery outcomes, consumed in order; a recipient with none is delivered to. */
+const pendingDeliveries = new Map<string, Array<Promise<SendResult>>>()
+
 vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => true,
 }))
@@ -52,7 +59,8 @@ vi.mock('@/components/emails/credential-groups/render', () => ({
 vi.mock('@/lib/messaging/email/mailer', () => ({
   sendEmail: async (input: { to: string; html: string }) => {
     emailedLinks.set(input.to, input.html)
-    return { success: true, message: 'sent' }
+    const outcome = pendingDeliveries.get(input.to)?.shift()
+    return outcome ?? { success: true, message: 'sent' }
   },
 }))
 
@@ -262,21 +270,36 @@ describe('credential group enrollment links', () => {
     expect(await resolves(resent)).toBe(true)
   })
 
-  it('lets a bound, completed person reuse an expired link', async () => {
+  it('lets a bound, completed person reuse an expired emailed link', async () => {
     const person = await createPerson()
-    const self = await selfEnroll(person.userId)
-    const identity = await authenticatePublicCredentialGroupEnrollment(self.token)
+    const emailed = await adminInvite(person.email)
+    const identity = await authenticatePublicCredentialGroupEnrollment(emailed.token)
     if (!identity) throw new Error('Fresh link did not resolve')
+    await bindCredentialGroupEnrollmentUser(identity, person.userId)
     await expect(completeAuthorizedCredentialGroupEnrollment(identity)).resolves.toMatchObject({
       completed: true,
     })
 
-    await expire(self.enrollmentId)
+    await expire(emailed.enrollmentId)
 
-    const later = await authenticatePublicCredentialGroupEnrollment(self.token)
-    expect(later).toMatchObject({ enrollmentId: self.enrollmentId, userId: person.userId })
+    const later = await authenticatePublicCredentialGroupEnrollment(emailed.token)
+    expect(later).toMatchObject({ enrollmentId: emailed.enrollmentId, userId: person.userId })
     if (!later) throw new Error('Expired link of a bound person did not resolve')
     await expect(bindCredentialGroupEnrollmentUser(later, person.userId)).resolves.toBeUndefined()
+  })
+
+  it('expires self and connect links even once the enrollment is bound', async () => {
+    const person = await createPerson()
+    const self = await selfEnroll(person.userId)
+    const connectToken = await issueCredentialGroupConnectLink(self.enrollmentId, DRIVE.id)
+    if (!connectToken) throw new Error('Connect link was not minted')
+    expect(await resolves(self.token)).toBe(true)
+    expect(await resolves(connectToken)).toBe(true)
+
+    await expire(self.enrollmentId)
+
+    expect(await resolves(self.token)).toBe(false)
+    expect(await resolves(connectToken)).toBe(false)
   })
 
   it('rejects an expired link while the enrollment is unbound', async () => {
@@ -321,6 +344,73 @@ describe('credential group enrollment links', () => {
     expect(await resolves(reinvited.token)).toBe(true)
     expect(await resolves(emailed.token)).toBe(false)
     expect(await resolves(self.token)).toBe(false)
+  })
+
+  it('kills links into an enrollment the pre-link app revoked when it is reinvited', async () => {
+    const person = await createPerson()
+    const emailed = await adminInvite(person.email)
+    const self = await selfEnroll(person.userId)
+    /** The released app revokes the enrollment row only; its links stay unrevoked. */
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ status: 'revoked', revokedAt: new Date() })
+      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
+
+    const reinvited = await adminInvite(person.email)
+
+    expect(reinvited.enrollmentId).toBe(emailed.enrollmentId)
+    expect(await resolves(reinvited.token)).toBe(true)
+    expect(await resolves(emailed.token)).toBe(false)
+    expect(await resolves(self.token)).toBe(false)
+  })
+
+  it('keeps an invitation the pre-link app emailed during a deploy working after a resend', async () => {
+    const person = await createPerson()
+    const emailed = await adminInvite(person.email)
+    const legacyToken = generateId()
+    await db
+      .update(credentialGroupEnrollment)
+      .set({
+        invitationTokenHash: sha256Hex(legacyToken),
+        invitationExpiresAt: new Date(Date.now() + 60_000),
+      })
+      .where(eq(credentialGroupEnrollment.id, emailed.enrollmentId))
+
+    const resent = await resend(emailed.enrollmentId, person.email)
+
+    expect(await resolves(legacyToken)).toBe(true)
+    expect(await resolves(resent)).toBe(true)
+    expect(await resolves(emailed.token)).toBe(true)
+  })
+
+  it('never lets a slower, older send record its failure over a newer send', async () => {
+    const person = await createPerson()
+    const { enrollmentId } = await adminInvite(person.email)
+    let failOlderSend: (result: SendResult) => void = () => {}
+    pendingDeliveries.set(person.email, [
+      new Promise<SendResult>((resolve) => {
+        failOlderSend = resolve
+      }),
+    ])
+
+    const olderSend = resendCredentialGroupEnrollment(
+      scope,
+      groupId,
+      enrollmentId,
+      adminId,
+      'Admin'
+    )
+    await vi.waitFor(() => expect(pendingDeliveries.get(person.email)).toHaveLength(0))
+    await resendCredentialGroupEnrollment(scope, groupId, enrollmentId, adminId, 'Admin')
+    failOlderSend({ success: false, message: 'mailbox unavailable' })
+
+    await expect(olderSend).rejects.toMatchObject({ status: 409 })
+    const [row] = await db
+      .select()
+      .from(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.id, enrollmentId))
+    expect(row).toMatchObject({ status: 'invited', lastDeliveryError: null })
+    expect(row?.sentAt).not.toBeNull()
   })
 
   it('resolves an invitation the pre-link app wrote during a deploy', async () => {

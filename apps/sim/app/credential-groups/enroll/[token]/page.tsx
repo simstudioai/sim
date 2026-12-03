@@ -59,10 +59,10 @@ interface EnrollmentLinkProblemProps {
 function needsNewLinkCopy(
   outcome: Extract<CredentialGroupEnrollmentLinkOutcome, { kind: 'needs_new_link' }>
 ): string {
-  const asker = outcome.inviterName ?? (outcome.organizationName || 'an admin')
-  return outcome.reason === 'expired'
-    ? `This link expired. Ask ${asker} for a new one.`
-    : `This link is no longer active. Ask ${asker} for a new one.`
+  const asker =
+    outcome.inviterName ??
+    (outcome.organizationName ? `an admin at ${outcome.organizationName}` : 'an admin')
+  return `Ask ${asker} for a new link.`
 }
 
 /** Tells a signed-in person why their link did not open; unknown links stay generic. */
@@ -88,11 +88,7 @@ function EnrollmentLinkProblem({
       )
     case 'revoked':
       return (
-        <UnavailableInvitation
-          token={token}
-          title='Connection no longer needed'
-          message={`${organizationName} no longer needs this connection.`}
-        />
+        <UnavailableInvitation token={token} title='Connection no longer needed' message={null} />
       )
     case 'paused':
       return (
@@ -425,7 +421,7 @@ export default async function CredentialGroupEnrollmentPage({
           </div>
         ) : (
           <form
-            action={`/api/credential-groups/enroll/${token}/complete`}
+            action={`/api/credential-groups/enroll/${token}/complete${slackReturnUrl ? `?${new URLSearchParams({ return: slackReturnUrl })}` : ''}`}
             method='post'
             className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end au:gap-2'
           >

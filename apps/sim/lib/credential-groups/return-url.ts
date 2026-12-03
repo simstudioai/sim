@@ -1,53 +1,49 @@
 /**
  * The closed allowlist of places a connect flow may send someone back to once their account is
- * connected. Only Slack is allowed: `https://slack.com/app_redirect`, any `https://*.slack.com`
- * page, and the `slack://app|open|channel` deep links.
+ * connected. Only three Slack shapes are allowed:
+ * - `https://slack.com/app_redirect?…` with only `app`, `team` and `channel` query parameters
+ * - `slack://open` with no query
+ * - `slack://app?team=T…&id=A…` with exactly those two parameters
  *
  * The raw string is matched before it is parsed, so parser normalization (percent-decoding,
  * backslash folding, default-port stripping, IDNA) can never turn a rejected spelling into an
- * accepted host. The result is only ever rendered as a link the person clicks, never followed by
+ * accepted one. The result is only ever rendered as a link the person clicks, never followed by
  * an automatic redirect.
  */
 
-export const CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH = 2048
+const CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH = 2048
 
-/** Printable ASCII only: no whitespace, control characters, or non-ASCII lookalikes. */
-const PRINTABLE_ASCII = /^[\x21-\x7e]+$/
-const SLACK_WEB_URL =
-  /^https:\/\/((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*slack\.com)(?<rest>[/?#][^\\]*)?$/
-const SLACK_APP_URL = /^slack:\/\/(app|open|channel)(\?[^#\\]*)?$/
+/**
+ * The longest `return` query value a route accepts at all. Anything over
+ * {@link CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH} is then ignored rather than refused, so an
+ * oversized value never turns a connect link into an error page.
+ */
+export const CREDENTIAL_GROUP_RETURN_QUERY_MAX_LENGTH = 8192
+
+const SLACK_ID = '[A-Z0-9]{1,32}'
+const SLACK_APP_REDIRECT = /^https:\/\/slack\.com\/app_redirect\?(?<query>[A-Za-z0-9=&]+)$/
+const SLACK_APP_REDIRECT_PARAMS = new Set(['app', 'team', 'channel'])
+const SLACK_APP_REDIRECT_PARAM = new RegExp(`^(?<key>[a-z]+)=${SLACK_ID}$`)
+const SLACK_OPEN = 'slack://open'
+const SLACK_APP = new RegExp(`^slack://app\\?team=T${SLACK_ID}&id=A${SLACK_ID}$`)
+
+function isSlackAppRedirect(raw: string): boolean {
+  const query = SLACK_APP_REDIRECT.exec(raw)?.groups?.query
+  if (!query) return false
+  const seen = new Set<string>()
+  for (const pair of query.split('&')) {
+    const key = SLACK_APP_REDIRECT_PARAM.exec(pair)?.groups?.key
+    if (!key || !SLACK_APP_REDIRECT_PARAMS.has(key) || seen.has(key)) return false
+    seen.add(key)
+  }
+  return seen.has('app') || seen.has('channel')
+}
 
 /** Returns the parsed URL when `raw` is an allowed Slack destination, else `null`. */
 export function parseCredentialGroupReturnUrl(raw: string): URL | null {
   if (raw.length === 0 || raw.length > CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH) return null
-  if (!PRINTABLE_ASCII.test(raw) || raw.includes('\\')) return null
-
-  if (raw.startsWith('slack://')) {
-    const match = SLACK_APP_URL.exec(raw)
-    if (!match) return null
-    const url = URL.canParse(raw) ? new URL(raw) : null
-    return url && url.protocol === 'slack:' && url.host === match[1] && url.href === raw
-      ? url
-      : null
-  }
-
-  const match = SLACK_WEB_URL.exec(raw)
-  if (!match) return null
-  const host = match[1]
-  if (host === 'slack.com' && !/^\/app_redirect(?:\?|$)/.test(match.groups?.rest ?? '')) {
-    return null
-  }
+  if (raw !== SLACK_OPEN && !SLACK_APP.test(raw) && !isSlackAppRedirect(raw)) return null
   if (!URL.canParse(raw)) return null
   const url = new URL(raw)
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.port ||
-    url.hostname !== host ||
-    (host === 'slack.com' && url.pathname !== '/app_redirect')
-  ) {
-    return null
-  }
-  return url
+  return url.href === raw ? url : null
 }

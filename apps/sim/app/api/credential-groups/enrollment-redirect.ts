@@ -21,17 +21,21 @@ export function createCredentialGroupEnrollmentRedirect(
   })
 }
 
+/**
+ * Sends the person to the completion page. A Slack return travels only as `completionReturnId`,
+ * the opaque ID of a destination the server stored for them, never as a URL in the query.
+ */
 export function createCredentialGroupCompletionRedirect(
   oauth?: CredentialGroupOAuthFailure,
   completionId?: string,
   organizationId?: string,
-  returnUrl?: string
+  completionReturnId?: string
 ): NextResponse {
   const query = new URLSearchParams()
   if (oauth) query.set('oauth', oauth)
   if (completionId) query.set('completionId', completionId)
   if (organizationId) query.set('organizationId', organizationId)
-  if (returnUrl) query.set('return', returnUrl)
+  if (completionReturnId) query.set('returnId', completionReturnId)
   return new NextResponse(null, {
     status: 303,
     headers: {

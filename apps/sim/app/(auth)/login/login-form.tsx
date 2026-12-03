@@ -12,7 +12,11 @@ import { client } from '@/lib/auth/client'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
-import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
+import {
+  DEFAULT_POST_AUTH_ROUTE,
+  isCredentialGroupConnectCallback,
+  POST_AUTH_REDIRECT_STORAGE_KEY,
+} from '@/app/(auth)/auth-redirect'
 import {
   AuthDivider,
   AuthEmailInput,
@@ -106,7 +110,9 @@ export default function LoginPage({
   }
   const callbackUrl = isValidCallbackUrl ? callbackUrlParam! : DEFAULT_POST_AUTH_ROUTE
   /** Invitees connecting accounts mostly arrive from a link; Google and Microsoft come first. */
-  const connectFlow = isValidCallbackUrl && callbackUrl.startsWith('/credential-groups/')
+  const connectFlow =
+    isValidCallbackUrl &&
+    isCredentialGroupConnectCallback(callbackUrl, new URL(getBaseUrl()).origin)
 
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState('')
@@ -442,8 +448,10 @@ export default function LoginPage({
         )}
 
         {connectFlow && showBottomSection && socialButtons}
-        {connectFlow && emailPasswordEnabled && showBottomSection && (
-          <AuthDivider label='Or sign in with email' />
+        {connectFlow && showDivider && (
+          <AuthDivider
+            label={emailPasswordEnabled ? 'Or sign in with email' : 'Or continue with'}
+          />
         )}
 
         {showTopSSO && (

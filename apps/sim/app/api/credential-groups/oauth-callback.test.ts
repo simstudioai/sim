@@ -268,3 +268,41 @@ describe('Integrations OAuth completion', () => {
     }
   )
 })
+
+describe('Slack return destination', () => {
+  const forgedReturn = 'https://slack.com/app_redirect?app=AFORGED'
+
+  function callbackWithForgedReturn() {
+    return handleCredentialGroupOAuthCallback({
+      request: createMockRequest({
+        url: `https://sim.test/api/auth/oauth2/callback/github-repositories?state=cg_state&code=code-1&return=${encodeURIComponent(forgedReturn)}`,
+      }),
+      provider: 'github-repositories',
+      query: { state: 'cg_state', code: 'code-1' },
+      limited: null,
+    })
+  }
+
+  beforeEach(() => {
+    mocks.authenticate.mockResolvedValue({ kind: 'credential_group_enrollment' })
+    mocks.completeOAuth.mockResolvedValue({ connectedOptionId: attempt.optionId })
+  })
+
+  it.each([
+    { stored: undefined, expected: null },
+    { stored: 'slack://open', expected: 'slack://open' },
+  ])(
+    'returns to $expected from the stored attempt, ignoring the callback query',
+    async ({ stored, expected }) => {
+      mocks.consumeAttempt.mockResolvedValueOnce({
+        ...attempt,
+        returnTo: 'connect',
+        ...(stored ? { returnUrl: stored } : {}),
+      })
+      const response = await callbackWithForgedReturn()
+      const destination = new URL(response.headers.get('location') ?? '', 'https://sim.test')
+      expect(destination.pathname).toBe('/credential-groups/enroll/invitation-token')
+      expect(destination.searchParams.get('return')).toBe(expected)
+    }
+  )
+})

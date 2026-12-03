@@ -10,6 +10,7 @@ import {
   sameResourceScope,
 } from '@/lib/core/resource-scope'
 import { credentialGroupEnrollmentOperations } from '@/lib/credential-groups/application/enrollment-operations'
+import { createCredentialGroupCompletionReturn } from '@/lib/credential-groups/completion-return'
 import {
   bindCredentialGroupEnrollmentUser,
   completeAuthorizedCredentialGroupEnrollment,
@@ -187,14 +188,29 @@ export const readPublicCredentialGroupEnrollment = defineAuthorizedCredentialGro
   }
 )
 
+interface CompletePublicCredentialGroupEnrollmentInput {
+  /** Raw `return` query value; kept for the completion page only when it is an allowed Slack destination. */
+  returnUrl?: string
+}
+
 export const completePublicCredentialGroupEnrollment =
   defineAuthorizedCredentialGroupEnrollmentUseCase({
     operation: credentialGroupEnrollmentOperations.complete,
-    resolveContext: ({ principal }) => resolvePublicEnrollmentContext(principal),
-    async execute({ context }) {
-      return {
-        completed: await completeEnrollment(context, context.enrollment.credentialGroupName),
-      }
+    resolveContext: ({
+      principal,
+    }: {
+      principal: CredentialGroupEnrollmentPrincipal
+      input: CompletePublicCredentialGroupEnrollmentInput
+    }) => resolvePublicEnrollmentContext(principal),
+    async execute({ context, principal, input }) {
+      const completed = await completeEnrollment(context, context.enrollment.credentialGroupName)
+      const completionReturnId = completed
+        ? await createCredentialGroupCompletionReturn({
+            userId: principal.userId,
+            returnUrl: input.returnUrl,
+          })
+        : undefined
+      return { completed, ...(completionReturnId ? { completionReturnId } : {}) }
     },
   })
 

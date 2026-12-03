@@ -88,9 +88,6 @@ describe('managed MCP grant persistence', () => {
       connectionId: expect.stringMatching(/^mcp-cg-/),
     })
     expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.userId, 'person-1')
-    expect(credentialGroupsEnrollmentsMockFns.mockLiveEnrollmentLinkCondition).toHaveBeenCalledWith(
-      input.invitationTokenHash
-    )
     expect(eq).toHaveBeenCalledWith(schemaMock.mcpServers.oauthConfigVersion, 2)
     expect(dbChainMockFns.values).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -11,7 +11,7 @@ import {
   credentialGroupsSelfEnrollmentMock,
   credentialGroupsSelfEnrollmentMockFns,
 } from '@sim/testing/mocks/credential-groups-self-enrollment.mock'
-import { eq, inArray, isNull } from 'drizzle-orm'
+import { eq, isNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
@@ -82,12 +82,6 @@ function expectLiveBinding() {
   expect(eq).toHaveBeenCalledWith(schemaMock.user.id, 'owner')
   expect(eq).toHaveBeenCalledWith(schemaMock.user.emailVerified, true)
   expect(eq).toHaveBeenCalledWith(schemaMock.user.id, schemaMock.credentialGroupEnrollment.userId)
-  expect(inArray).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.status, [
-    'invited',
-    'delivery_failed',
-    'in_progress',
-    'completed',
-  ])
   expect(isNull).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.revokedAt)
 }
 

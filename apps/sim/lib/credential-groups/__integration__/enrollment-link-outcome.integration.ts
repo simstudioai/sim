@@ -227,12 +227,23 @@ describe('explainCredentialGroupEnrollmentLink', () => {
     })
   })
 
-  it('never calls an expired link of a bound person expired', async () => {
+  it('never calls an expired emailed link of a bound person expired', async () => {
     const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
     const token = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
     await expect(
       explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
     ).resolves.toEqual({ kind: 'unavailable' })
+  })
+
+  it('calls an expired connect link of a bound person expired', async () => {
+    const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
+    const token = await seedLink(enrollmentToken, {
+      purpose: 'connect',
+      expiresAt: new Date(Date.now() - DAY_MS),
+    })
+    await expect(
+      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
+    ).resolves.toMatchObject({ kind: 'needs_new_link', reason: 'expired' })
   })
 
   it('reports an unbound link expired by its own expiry, not the legacy column', async () => {

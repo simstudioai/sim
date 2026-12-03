@@ -122,12 +122,7 @@ export default async function CredentialGroupConnectPage({
       )
     }
     case 'revoked':
-      return (
-        <UnavailableInvitation
-          title='Connection no longer needed'
-          message={`${target.organizationName} no longer needs this connection.`}
-        />
-      )
+      return <UnavailableInvitation title='Connection no longer needed' message={null} />
     case 'choose_option': {
       const integration = getCredentialGroupProviderService(target.provider).name
       return (

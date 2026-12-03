@@ -23,7 +23,8 @@ interface UnavailableInvitationProps {
   token?: string
   title?: string
   rateLimited?: boolean
-  message?: string
+  /** The line under the title; `null` when the title says it all. */
+  message?: string | null
   recoveryHref?: string
   recoveryLabel?: string
 }
@@ -44,10 +45,12 @@ export function UnavailableInvitation({
         <AuthHeader
           title={title ?? (rateLimited ? 'Too many requests' : 'Invitation unavailable')}
           description={
-            message ??
-            (rateLimited
-              ? 'This link has been opened too many times. Wait a few minutes and try again.'
-              : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.')
+            message === null
+              ? undefined
+              : (message ??
+                (rateLimited
+                  ? 'This link has been opened too many times. Wait a few minutes and try again.'
+                  : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
           }
         />
         <div className='au:mt-6 au:flex au:justify-center'>

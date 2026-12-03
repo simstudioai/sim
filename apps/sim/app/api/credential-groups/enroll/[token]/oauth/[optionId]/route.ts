@@ -15,7 +15,6 @@ import {
   enforceCredentialGroupEnrollmentOAuthRateLimit,
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
 } from '@/lib/credential-groups/rate-limit'
-import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { createCredentialGroupEnrollmentRedirect } from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'
@@ -33,8 +32,8 @@ export const GET = withRouteHandler(
     const parsed = await parseRequest(startCredentialGroupOAuthContract, request, context)
     if (!parsed.success) return limited ?? parsed.response
     const { token, optionId } = parsed.data.params
-    const { returnTo, return: rawReturnUrl } = parsed.data.query
-    const returnUrl = rawReturnUrl ? parseCredentialGroupReturnUrl(rawReturnUrl)?.href : undefined
+    const { returnTo, return: returnUrl } = parsed.data.query
+    /** Passed through as given: the use case and the enrollment page each keep only an allowed one. */
     const focus: Record<string, string> = {
       ...(returnTo ? { optionId, returnTo } : {}),
       ...(returnUrl ? { return: returnUrl } : {}),

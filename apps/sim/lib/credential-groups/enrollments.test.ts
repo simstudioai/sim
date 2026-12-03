@@ -42,7 +42,6 @@ vi.mock('@/lib/credential-groups/provider-registry', () => credentialGroupsProvi
 import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import {
   bindCredentialGroupEnrollmentUser,
-  completeCredentialGroupEnrollment,
   createCredentialGroupSelfEnrollmentLink,
   deleteCredentialGroupEnrollment,
   getAuthorizedCredentialGroupOAuthContext,
@@ -502,100 +501,6 @@ describe('deleteCredentialGroupEnrollment', () => {
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).toHaveBeenCalledOnce()
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment)
-  })
-})
-
-describe('completeCredentialGroupEnrollment', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('returns unavailable when revocation wins before completion acquires the lifecycle lock', async () => {
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        enrollment: { ...ENROLLMENT, status: 'in_progress' },
-        groupId: 'group-1',
-        groupName: 'Group',
-        groupStatus: 'active',
-        options: [
-          {
-            id: 'option-1',
-            provider: 'gmail',
-            label: 'Gmail',
-            required: true,
-            status: 'active',
-          },
-        ],
-        workspaceId: 'workspace-1',
-        workspaceName: 'Workspace',
-        workspaceOwnerId: 'owner-1',
-        inviterName: 'Inviter',
-      },
-    ])
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        status: 'revoked',
-        invitationTokenHash: ENROLLMENT.invitationTokenHash,
-        invitationExpiresAt: ENROLLMENT.invitationExpiresAt,
-      },
-    ])
-
-    await expect(completeCredentialGroupEnrollment('invitation-token')).resolves.toBeNull()
-
-    expect(dbChainMockFns.execute).toHaveBeenCalledTimes(1)
-    expect(dbChainMockFns.update).not.toHaveBeenCalled()
-  })
-
-  it('completes when the recipient skips every optional account', async () => {
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        enrollment: { ...ENROLLMENT, status: 'invited' },
-        groupId: 'group-1',
-        groupName: 'Group',
-        groupStatus: 'active',
-        options: [
-          {
-            id: 'option-1',
-            provider: 'gmail',
-            label: 'Gmail',
-            required: true,
-            status: 'active',
-          },
-        ],
-        workspaceId: 'workspace-1',
-        workspaceName: 'Workspace',
-        workspaceOwnerId: 'owner-1',
-        inviterName: 'Inviter',
-      },
-    ])
-    queueTableRows(schemaMock.credentialGroupEnrollment, [
-      {
-        status: 'invited',
-        invitationTokenHash: ENROLLMENT.invitationTokenHash,
-        invitationExpiresAt: ENROLLMENT.invitationExpiresAt,
-      },
-    ])
-    queueTableRows(schemaMock.credentialGroup, [
-      {
-        status: 'active',
-        options: [
-          {
-            id: 'option-1',
-            provider: 'gmail',
-            label: 'Gmail',
-            required: true,
-            status: 'active',
-          },
-        ],
-      },
-    ])
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: ENROLLMENT.id }])
-
-    await expect(completeCredentialGroupEnrollment('invitation-token')).resolves.toBe(true)
-
-    expect(dbChainMockFns.update).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment)
-    expect(dbChainMockFns.from).not.toHaveBeenCalledWith(schemaMock.credential)
-    expect(adapter.getPolicy).not.toHaveBeenCalled()
   })
 })
 

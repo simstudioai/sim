@@ -7,6 +7,7 @@ import { internalSessionAuth } from '@/lib/api/server/routes'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { credentialGroupOAuthAttemptPrincipal } from '@/lib/credential-groups/application/enrollment-auth'
 import { completePublicCredentialGroupOAuth } from '@/lib/credential-groups/application/public-enrollment'
+import { createCredentialGroupCompletionReturn } from '@/lib/credential-groups/completion-return'
 import { CredentialGroupOAuthStateVersionError } from '@/lib/credential-groups/oauth-attempt-version'
 import type { CredentialGroupOAuthFailure } from '@/lib/credential-groups/oauth-completion'
 import { consumeCredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
@@ -88,16 +89,21 @@ export async function handleCredentialGroupOAuthCallback({
     attempt.returnTo === 'github-installation' && attempt.organizationId && attempt.completionId
   const returnOrganizationId =
     attempt.returnTo === 'integrations' ? attempt.organizationId : undefined
-  const failureRedirect = (oauth: CredentialGroupOAuthFailure) =>
+  const completionRedirect = async (oauth?: CredentialGroupOAuthFailure) =>
+    createCredentialGroupCompletionRedirect(
+      oauth,
+      attempt.completionId,
+      returnOrganizationId,
+      await createCredentialGroupCompletionReturn({
+        userId: attempt.userId,
+        returnUrl: attempt.returnUrl,
+      })
+    )
+  const failureRedirect = async (oauth: CredentialGroupOAuthFailure) =>
     installationSetup
       ? setupRedirect(oauth)
       : attempt.completionRedirect
-        ? createCredentialGroupCompletionRedirect(
-            oauth,
-            attempt.completionId,
-            returnOrganizationId,
-            attempt.returnUrl
-          )
+        ? completionRedirect(oauth)
         : createCredentialGroupEnrollmentRedirect(attempt.invitationToken, { ...focus, oauth })
   if (limited) {
     return failureRedirect('rate_limited')
@@ -126,12 +132,7 @@ export async function handleCredentialGroupOAuthCallback({
       request,
     })
     return attempt.completionRedirect
-      ? createCredentialGroupCompletionRedirect(
-          undefined,
-          attempt.completionId,
-          returnOrganizationId,
-          attempt.returnUrl
-        )
+      ? completionRedirect()
       : createCredentialGroupEnrollmentRedirect(attempt.invitationToken, {
           ...focus,
           connected: attempt.optionId,

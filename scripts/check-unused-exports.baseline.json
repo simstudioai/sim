@@ -4175,7 +4175,6 @@
   "apps/sim/lib/credential-groups/credentials.ts#ManagedOAuthCredentialStatus",
   "apps/sim/lib/credential-groups/credentials.ts#loadCredentialGroupEnrollmentAccess",
   "apps/sim/lib/credential-groups/enrollments.ts#CredentialGroupEnrollmentStatus",
-  "apps/sim/lib/credential-groups/enrollments.ts#getPublicCredentialGroupEnrollment",
   "apps/sim/lib/credential-groups/limits.ts#ORGANIZATION_ACCOUNT_INDEXING_SOURCE_LIMIT",
   "apps/sim/lib/credential-groups/managed-mcp-connector-icons.ts#MANAGED_MCP_CONNECTOR_ICONS",
   "apps/sim/lib/credential-groups/provider-adapter.ts#PreparedCredentialGroupAuthorization",

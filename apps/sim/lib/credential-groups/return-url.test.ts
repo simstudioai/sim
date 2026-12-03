@@ -5,12 +5,9 @@ describe('parseCredentialGroupReturnUrl', () => {
   it.each([
     'https://slack.com/app_redirect?app=A123&team=T123',
     'https://slack.com/app_redirect?channel=C123&team=T123',
-    'https://acme.slack.com/archives/C123/p1700000000000100',
-    'https://acme.enterprise.slack.com/',
-    'https://app.slack.com/client/T123/D456#thread',
+    'https://slack.com/app_redirect?app=A123',
     'slack://app?team=T123&id=A123',
-    'slack://open?team=T123',
-    'slack://channel?team=T123&id=C123',
+    'slack://open',
   ])('accepts the Slack destination %s', (raw) => {
     expect(parseCredentialGroupReturnUrl(raw)?.href).toBe(raw)
   })
@@ -52,6 +49,22 @@ describe('parseCredentialGroupReturnUrl', () => {
     ['a slack scheme with a port', 'slack://app:1?team=T1'],
     ['a slack scheme lookalike action', 'slack://application?team=T1'],
     ['a slack-like scheme', 'slacks://app?team=T1'],
+    ['a Slack workspace page', 'https://acme.slack.com/archives/C123/p1700000000000100'],
+    ['an enterprise Slack host', 'https://acme.enterprise.slack.com/'],
+    ['the Slack web client', 'https://app.slack.com/client/T123/D456'],
+    ['an app_redirect with no query', 'https://slack.com/app_redirect'],
+    ['an app_redirect with only a team', 'https://slack.com/app_redirect?team=T123'],
+    ['an app_redirect with another parameter', 'https://slack.com/app_redirect?app=A1&next=x'],
+    ['an app_redirect with a repeated parameter', 'https://slack.com/app_redirect?app=A1&app=A2'],
+    ['an app_redirect with an encoded value', 'https://slack.com/app_redirect?app=A%31'],
+    ['an app_redirect with a fragment', 'https://slack.com/app_redirect?app=A1#x'],
+    ['an app_redirect with an empty value', 'https://slack.com/app_redirect?app='],
+    ['a slack open link with a query', 'slack://open?team=T123'],
+    ['a slack channel link', 'slack://channel?team=T123&id=C123'],
+    ['a slack app link with its parameters swapped', 'slack://app?id=A123&team=T123'],
+    ['a slack app link with an extra parameter', 'slack://app?team=T123&id=A123&x=1'],
+    ['a slack app link with a lowercase ID', 'slack://app?team=t123&id=A123'],
+    ['a slack app link with a non-app ID', 'slack://app?team=T123&id=U123'],
     ['an overlong URL', `https://slack.com/app_redirect?app=${'A'.repeat(2048)}`],
     ['an empty string', ''],
   ])('rejects %s', (_label, raw) => {
