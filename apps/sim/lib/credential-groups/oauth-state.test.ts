@@ -85,7 +85,8 @@ describe('credential group OAuth state', () => {
       completionRedirect: true,
       completionId: '550e8400-e29b-41d4-a716-446655440000',
     })
-    expect(credentialGroupOAuthNonceMatches(created.nonce, consumed?.nonceHash ?? '')).toBe(true)
+    if (!consumed || 'expired' in consumed) throw new Error('Expected a live OAuth attempt')
+    expect(credentialGroupOAuthNonceMatches(created.nonce, consumed.nonceHash)).toBe(true)
     await expect(consumeCredentialGroupOAuthAttempt(created.state)).resolves.toBeNull()
   })
 
@@ -169,7 +170,8 @@ describe('organization enrollment OAuth state', () => {
       origin: 'search',
       optionId: 'option-1',
     })
-    expect(attempt?.workspaceId).toBeUndefined()
+    if (!attempt || 'expired' in attempt) throw new Error('Expected a live OAuth attempt')
+    expect(attempt.workspaceId).toBeUndefined()
     await expect(consumeCredentialGroupOAuthAttempt(state)).resolves.toBeNull()
   })
   it('rejects dual ownership before persisting an OAuth attempt', async () => {
