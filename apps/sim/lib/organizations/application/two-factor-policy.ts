@@ -42,7 +42,7 @@ async function loadPolicy(
     .limit(1)
   if (!org) throw new OrchestrationError('not_found', 'Organization not found')
 
-  const [[unenrolled], [viewer]] = await Promise.all([
+  const [[unenrolled], [viewer], isEntitled] = await Promise.all([
     viewerIsAdministrator
       ? db
           .select({ total: count() })
@@ -57,11 +57,16 @@ async function loadPolicy(
           .where(eq(user.id, viewerUserId))
           .limit(1)
       : Promise.resolve([]),
+    /** Read fresh rather than through the sign-in cache: an admin is waiting on this answer. */
+    isOrganizationFeatureEntitled(organizationId, true),
   ])
 
   return {
     organizationName: org.name,
     requireTwoFactor: org.requireTwoFactor,
+    isEntitled,
+    /** The same terms sign-in checks, so the surface reports what is actually enforced. */
+    isEnforced: org.requireTwoFactor && isEntitled,
     membersWithoutTwoFactor: viewerIsAdministrator ? (unenrolled?.total ?? 0) : null,
     viewerHasTwoFactor: viewer?.enabled === true,
   }

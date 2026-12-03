@@ -611,7 +611,11 @@ describe('two-factor authentication in PostgreSQL', () => {
       input: { organizationId, requireTwoFactor: true },
     })
 
-    expect(result).toMatchObject({ requireTwoFactor: true, membersWithoutTwoFactor: 1 })
+    expect(result).toMatchObject({
+      requireTwoFactor: true,
+      isEnforced: true,
+      membersWithoutTwoFactor: 1,
+    })
     expect(await sessionCount(teammate.id)).toBe(0)
     expect(await sessionCount(admin.id)).toBeGreaterThan(0)
   })

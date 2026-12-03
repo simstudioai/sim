@@ -51,7 +51,7 @@ export function TwoFactorSettings() {
   const organizationId = getActiveOrganizationId(session) ?? undefined
   const passwordAccount = useHasPasswordAccount(userId)
   const policy = useOrganizationTwoFactorPolicy(organizationId)
-  const requiredByOrganization = policy.data?.requireTwoFactor === true
+  const requiredByOrganization = policy.data?.isEnforced === true
   const hasPassword = passwordAccount.data === true
 
   const startSetup = useStartTwoFactorSetup()

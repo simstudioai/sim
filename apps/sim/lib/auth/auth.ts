@@ -2030,7 +2030,7 @@ async function getSessionImpl() {
 
   const hdrs = await headers()
   return recordSessionAuth(
-    await withoutUnenrolledSession(
+    await enforceTwoFactorRequirement(
       await auth.api.getSession({
         headers: hdrs,
       })
@@ -2046,9 +2046,12 @@ type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
  * requirement or the membership: someone who joined, or whose organization turned the requirement
  * on, while signed in. Revoking rather than only hiding it means the session also stops working on
  * Better Auth's own endpoints; the app's stale-session recovery then sends them to sign in, where
- * they are asked to enroll.
+ * they are asked to enroll. Every server read of the current session goes through this — `getSession`
+ * and the desktop pages that read the session directly to bypass the cookie cache.
  */
-async function withoutUnenrolledSession(session: ResolvedSession): Promise<ResolvedSession> {
+export async function enforceTwoFactorRequirement(
+  session: ResolvedSession
+): Promise<ResolvedSession> {
   if (!session?.user?.id) return session
   /** Better Auth's inferred session type omits plugin fields; read them untyped. */
   const user: Record<string, unknown> = session.user
@@ -2062,13 +2065,16 @@ async function withoutUnenrolledSession(session: ResolvedSession): Promise<Resol
     /** The cookie cache may predate an enrollment; only a fresh read can condemn the session. */
     if (!needsTwoFactorSetup(await getTwoFactorState(session.user.id))) return session
   } catch (error) {
-    /** Sign-in is the strict gate; a billing read failing here must not take every request down. */
+    /**
+     * Fails closed for this request only: a member whose requirement cannot be read is treated as
+     * signed out, without revoking a session that may well be compliant.
+     */
     logger.error('Could not check the organization two-factor requirement', {
       userId: session.user.id,
       organizationId,
       error,
     })
-    return session
+    return null
   }
 
   logger.warn('Revoking a session that does not meet its organization two-factor requirement', {

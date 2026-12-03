@@ -192,8 +192,12 @@ const updateOrganizationTwoFactorPolicyBodySchema = z.object({
 })
 
 const organizationTwoFactorPolicyDataSchema = z.object({
-  /** Whether members must use two-factor authentication. */
+  /** The stored setting. */
   requireTwoFactor: z.boolean(),
+  /** Whether the organization's plan includes the requirement (always true when self-hosted). */
+  isEntitled: z.boolean(),
+  /** Whether sign-in actually enforces it — false once the organization leaves Enterprise. */
+  isEnforced: z.boolean(),
   /**
    * Members who have not set up two-factor and would be asked to on their next sign-in. Shown to
    * owners and admins only; null for everyone else.

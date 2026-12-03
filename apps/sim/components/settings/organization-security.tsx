@@ -49,6 +49,11 @@ function membersPhrase(count: number): string {
 }
 
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
+  if (!policy.isEntitled) {
+    return policy.requireTwoFactor
+      ? 'Not enforced: requiring two-factor authentication is available on Enterprise plans.'
+      : 'Requiring two-factor authentication is available on Enterprise plans.'
+  }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
     return 'Set up two-factor authentication on your own account in General settings before requiring it.'
   }
@@ -136,7 +141,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
             disabled={
               !canManage ||
               updatePolicy.isPending ||
-              (!data.requireTwoFactor && !data.viewerHasTwoFactor)
+              (!data.requireTwoFactor && (!data.isEntitled || !data.viewerHasTwoFactor))
             }
           />
         </div>
