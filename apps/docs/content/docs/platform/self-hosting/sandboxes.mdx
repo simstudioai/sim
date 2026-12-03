@@ -202,7 +202,7 @@ With the provider enabled, the chart renders:
 - **A NetworkPolicy** that selects every pod in the sandbox namespace (see [Network access](#network-access)).
 - **A ResourceQuota and LimitRange** (see [Capacity and cost](#capacity-and-cost)).
 - **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It refuses any pod there that does not run under the configured RuntimeClass, uses the host network, PID, or IPC namespace, runs a privileged container, or omits `automountServiceAccountToken: false`. The app builds every sandbox pod this way already; the policy holds whoever else creates pods in the namespace to the same shape. It needs Kubernetes 1.30 or later. On an older cluster, set `sandbox.kubernetes.admissionPolicy.enabled: false`, or the install fails on the unknown kind.
-- **With `runtimeClass.create: true`, the handler you named** is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime whose handler Sim does not recognise is accepted. The chart still refuses `runc` and `crun`.
+- **With `runtimeClass.create: true`, or a `runtimeClass.handler` named for an existing class, that handler** is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime whose handler Sim does not recognise is accepted. The app still compares it with the RuntimeClass's real handler, and the chart refuses `runc` and `crun`.
 
 The app pod mounts its ServiceAccount token only when the provider is enabled; every other chart pod keeps it unmounted. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, and to the Kubernetes API on ports 443 and 6443. Narrow that to your API server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
 

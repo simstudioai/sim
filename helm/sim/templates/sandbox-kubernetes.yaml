@@ -69,7 +69,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ include "sim.serviceAccountName" . }}
-    namespace: {{ .Release.Namespace }}
+    namespace: {{ .Release.Namespace | quote }}
 {{- if $runtimeClassName }}
 ---
 {{- /* The app reads its RuntimeClass to refuse one whose handler shares the node kernel. */}}
@@ -98,14 +98,14 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ include "sim.serviceAccountName" . }}
-    namespace: {{ .Release.Namespace }}
+    namespace: {{ .Release.Namespace | quote }}
 {{- end }}
 {{- if $sbx.runtimeClass.create }}
 ---
 apiVersion: node.k8s.io/v1
 kind: RuntimeClass
 metadata:
-  name: {{ $runtimeClassName }}
+  name: {{ $runtimeClassName | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
 handler: {{ include "sim.sandbox.runtimeClassHandler" . }}
@@ -139,7 +139,7 @@ spec:
   - from:
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
       podSelector:
         matchLabels:
           {{- include "sim.app.selectorLabels" . | nindent 10 }}

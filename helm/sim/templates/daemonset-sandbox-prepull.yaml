@@ -16,7 +16,7 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: {{ include "sim.fullname" . }}-sandbox-prepull
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ .Release.Namespace | quote }}
   labels:
     {{- include "sim.labels" . | nindent 4 }}
     app.kubernetes.io/component: sandbox-prepull
@@ -40,7 +40,7 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       {{- with include "sim.sandbox.runtimeClassName" . }}
-      runtimeClassName: {{ . }}
+      runtimeClassName: {{ . | quote }}
       {{- end }}
       {{- with $sbx.prePull.priorityClassName }}
       priorityClassName: {{ . }}

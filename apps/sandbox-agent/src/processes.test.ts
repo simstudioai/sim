@@ -35,7 +35,9 @@ beforeAll(async () => {
     env: {
       IMAGE_DEFINED: 'from-image',
       APP_PORT: '8080',
+      KUBERNETES_VERSION: '1.33',
       KUBERNETES_SERVICE_HOST: '10.0.0.1',
+      KUBERNETES_SERVICE_PORT_HTTPS: '443',
       KUBERNETES_PORT: 'tcp://10.0.0.1:443',
       KUBERNETES_PORT_443_TCP_PORT: '443',
       REDIS_SERVICE_PORT: '6379',
@@ -77,10 +79,13 @@ describe('process launch', () => {
       HOME: '/override',
       IMAGE_DEFINED: 'from-image',
       APP_PORT: '8080',
+      KUBERNETES_VERSION: '1.33',
     })
     expect(
       Object.keys(environment).filter(
-        (name) => name.startsWith('SIM_SANDBOX_') || name.startsWith('KUBERNETES_')
+        (name) =>
+          name.startsWith('SIM_SANDBOX_') ||
+          (name.startsWith('KUBERNETES_') && name !== 'KUBERNETES_VERSION')
       )
     ).toEqual([])
     expect(Object.keys(environment).filter((name) => name.startsWith('REDIS_'))).toEqual([])

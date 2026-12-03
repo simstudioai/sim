@@ -12,15 +12,17 @@ name: sandbox-kubernetes-e2e
 #   suite  The provider driven through the app's own code paths by
 #          apps/sim/lib/execution/remote-sandbox/kubernetes.live.test.ts, from the
 #          runner, as the chart's least-privilege app service account.
+#   app-images The app and migrations images, built from this checkout as ci.yml
+#          builds them (runner class, image action, layer cache) and handed to the
+#          app job as artifacts. PR CI otherwise never builds the app image, so a
+#          dependency that breaks docker/app.Dockerfile's hoisted install fails here.
 #   app    The real app image installed by the chart, executing Function blocks
 #          through the public API (apps/sim/scripts/test-sandbox-kubernetes-app-e2e.ts),
-#          with the chart's admission policy active. It also builds the app image,
-#          which PR CI otherwise never does, so a dependency that breaks
-#          docker/app.Dockerfile's hoisted install fails here.
+#          with the chart's admission policy active.
 #
 # `changes` narrows each job: the suite runs for anything the provider's code paths
-# touch, the 8-core app job only for the provider, its agent, the chart objects it
-# installs, and the app image's inputs. Neither runs for an E2B- or Daytona-only
+# touch, the app image builds and the app job only for the provider, its agent, the
+# chart objects it installs, and the app image's inputs. Neither runs for an E2B- or Daytona-only
 # change; the exclusions below and in `changes` are the same list. Each job uploads
 # a JSON report.
 
@@ -226,6 +228,69 @@ jobs:
           retention-days: 1
           compression-level: 1
 
+  # A cold `next build` peaks near 51 GB (see checks.yml's `build` job), past what
+  # an 8-core GitHub VM has, let alone one also running k3s, where it was killed
+  # while collecting page data. So the app image builds where ci.yml builds it,
+  # with the same layer cache budget for the disk it shares, and the k3s job only
+  # imports it. Each leg uploads `app-image-<id>` in the sandbox images' layout.
+  app-images:
+    name: app image (${{ matrix.id }})
+    needs: [changes]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && matrix.bs_runner || matrix.gh_runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - id: app
+            dockerfile: ./docker/app.Dockerfile
+            tag: ghcr.io/simstudioai/simstudio:sandbox-e2e
+            cache_mb: '102400'
+            gh_runner: linux-x64-8-core
+            bs_runner: blacksmith-16vcpu-ubuntu-2404
+          - id: migrations
+            dockerfile: ./docker/db.Dockerfile
+            tag: ghcr.io/simstudioai/migrations:sandbox-e2e
+            gh_runner: ubuntu-latest
+            bs_runner: blacksmith-2vcpu-ubuntu-2404
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      # The references app-values.yaml points the chart at (global.imageRegistry
+      # ghcr.io + the chart's repositories + tag sandbox-e2e).
+      - name: Build image
+        uses: ./.github/actions/image
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          tags: ${{ matrix.tag }}
+          push: 'false'
+          load: 'true'
+          max-cache-size-mb: ${{ matrix.cache_mb }}
+
+      - name: Save image
+        env:
+          IMAGE: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app-image"
+          printf '%s' "$IMAGE" > "$RUNNER_TEMP/app-image/ref"
+          docker save --output "$RUNNER_TEMP/app-image/image.tar" "$IMAGE"
+
+      - name: Upload image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-image-${{ matrix.id }}
+          path: ${{ runner.temp }}/app-image/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
   suite:
     name: live suite (k3s + gVisor)
     needs: [changes, images]
@@ -370,28 +435,27 @@ jobs:
           chmod 0600 "$app_config"
           echo "APP_KUBECONFIG=${app_config}" >> "$GITHUB_ENV"
           # A SelfSubjectAccessReview, not `kubectl auth can-i`, which misreports
-          # subresources on some kubectl versions.
-          allowed() {
-            KUBECONFIG="$app_config" kubectl create -f - -o jsonpath='{.status.allowed}' <<EOF
-          apiVersion: authorization.k8s.io/v1
-          kind: SelfSubjectAccessReview
-          spec:
-            resourceAttributes:
-              namespace: ${SANDBOX_NAMESPACE}
-              verb: $1
-              resource: pods
-              subresource: "${2:-}"
-          EOF
-          }
-          if [ "$(allowed create)" != true ]; then
-            echo "::error::The app service account cannot create sandbox pods"
-            exit 1
-          fi
-          for verb in create get; do
-            if [ "$(allowed "$verb" exec)" != false ]; then
-              echo "::error::The app service account can exec into sandboxes (${verb} pods/exec)"
+          # subresources on some kubectl versions. Schema validation is off because
+          # kubectl's lists CRDs first, which this account rightly cannot do.
+          expect_access() {
+            local verb="$1" subresource="$2" expected="$3" status
+            status="$(jq -n --arg namespace "$SANDBOX_NAMESPACE" --arg verb "$verb" \
+              --arg subresource "$subresource" '{
+                apiVersion: "authorization.k8s.io/v1",
+                kind: "SelfSubjectAccessReview",
+                spec: {resourceAttributes: ({namespace: $namespace, verb: $verb, resource: "pods"}
+                  + if $subresource == "" then {} else {subresource: $subresource} end)}
+              }' \
+              | KUBECONFIG="$app_config" kubectl create --validate=false -f - -o json \
+              | jq -c '.status')"
+            if [ "$(jq -r '.allowed' <<< "$status")" != "$expected" ]; then
+              echo "::error::Expected allowed=${expected} for ${verb} pods${subresource:+/${subresource}} in ${SANDBOX_NAMESPACE}; the review returned ${status}"
               exit 1
             fi
+          }
+          expect_access create '' true
+          for verb in create get; do
+            expect_access "$verb" exec false
           done
 
       - name: Setup workspace
@@ -452,11 +516,10 @@ jobs:
 
   app:
     name: full stack (Helm app + Function blocks)
-    needs: [changes, images]
+    needs: [changes, images, app-images]
     if: needs.changes.outputs.app == 'true'
-    # The app image's `next build` needs the cores and memory ci.yml gives it;
-    # still a GitHub-hosted VM, which nested gVisor needs.
-    runs-on: linux-x64-8-core
+    # GitHub-hosted: nested gVisor needs a plain VM, not a microVM runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Checkout code
@@ -467,18 +530,16 @@ jobs:
       - name: Start k3s with gVisor
         uses: ./.github/actions/k3s-gvisor
 
-      # The references app-values.yaml points the chart at (global.imageRegistry
-      # ghcr.io + the chart's repositories + tag sandbox-e2e).
-      - name: Build app image
+      - name: Load app image
         uses: ./.github/actions/k3s-image
         with:
-          file: ./docker/app.Dockerfile
+          artifact: app-image-app
           tag: ghcr.io/simstudioai/simstudio:sandbox-e2e
 
-      - name: Build migrations image
+      - name: Load migrations image
         uses: ./.github/actions/k3s-image
         with:
-          file: ./docker/db.Dockerfile
+          artifact: app-image-migrations
           tag: ghcr.io/simstudioai/migrations:sandbox-e2e
 
       - name: Load agent image

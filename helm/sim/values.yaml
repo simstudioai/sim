@@ -1239,7 +1239,9 @@ sandbox:
       # Create the RuntimeClass object. Only for self-managed runtimes: EKS, GKE,
       # and AKS create theirs. The chart never creates a runc or crun RuntimeClass.
       create: false
-      # Handler for a created RuntimeClass (gvisor defaults to runsc).
+      # Handler for a created RuntimeClass (gvisor defaults to runsc). For an
+      # existing class whose isolating handler Sim does not recognise, name it here
+      # and the app accepts it (it still reads the class's real handler).
       handler: ""
       # Scheduling and overhead for a created RuntimeClass.
       scheduling: {}
@@ -1359,7 +1361,8 @@ sandbox:
 
     # Egress the app NetworkPolicy (networkPolicy.enabled=true) gains so the app
     # can reach the Kubernetes API. Narrow cidrs to your API server endpoints;
-    # empty means any address except networkPolicy.egressExceptCidrs.
+    # empty means any address except networkPolicy.egressExceptCidrs. ports needs
+    # at least one entry: NetworkPolicy reads an empty list as every port.
     apiServerEgress:
       cidrs: []
       ports:

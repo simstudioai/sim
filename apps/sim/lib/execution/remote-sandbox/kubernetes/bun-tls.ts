@@ -81,8 +81,10 @@ function kubeFetch(
 function assertSupportedProxy(config: KubeConfig): void {
   const proxyUrl = config.getCurrentCluster()?.proxyUrl
   if (proxyUrl && !/^https?:\/\//i.test(proxyUrl)) {
+    // Only the scheme is named: the URL may carry proxy credentials.
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(proxyUrl)?.[1]
     throw new KubernetesSandboxConfigError(
-      `The kubeconfig's cluster proxy-url "${proxyUrl}" is not an http:// or https:// proxy, which is all Sim supports when it runs under Bun (its app image). Use an HTTP(S) proxy or none.`
+      `The kubeconfig's cluster proxy-url ${scheme ? `uses the "${scheme}" scheme` : 'has no scheme'}, but Sim supports only http:// and https:// proxies when it runs under Bun (its app image). Use an HTTP(S) proxy or none.`
     )
   }
 }

@@ -351,6 +351,29 @@ tests:
           path: spec.template.spec.containers[0].env
           content: { name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS, value: cloud-hypervisor }
 
+  - it: vouches for the handler named for an existing RuntimeClass
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: microvm
+      sandbox.kubernetes.runtimeClass.handler: cloud-hypervisor
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS, value: cloud-hypervisor }
+
+  - it: refuses to vouch for a runc handler on an existing RuntimeClass
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: plain
+      sandbox.kubernetes.runtimeClass.handler: runc
+    asserts:
+      - failedTemplate:
+          errorPattern: "shares the node kernel"
+
   - it: vouches for no handler when the RuntimeClass comes from the cluster
     template: deployment-app.yaml
     set:
@@ -628,6 +651,36 @@ tests:
           path: metadata.name
           value: "123"
 
+  - it: renders an all-digit RuntimeClass name as a string
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: "123"
+      sandbox.kubernetes.runtimeClass.handler: runsc
+      sandbox.kubernetes.runtimeClass.create: true
+    documentSelector:
+      path: kind
+      value: RuntimeClass
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "123"
+
+  - it: binds the app ServiceAccount in an all-digit release namespace as a string
+    template: sandbox-kubernetes.yaml
+    release:
+      namespace: "123"
+    set:
+      <<: *enabled
+    documentSelector:
+      path: kind
+      value: RoleBinding
+    asserts:
+      - equal:
+          path: subjects[0].namespace
+          value: "123"
+
   - it: caps concurrent sandboxes and their resources with a quota
     template: sandbox-kubernetes.yaml
     set:
@@ -691,6 +744,16 @@ tests:
                 port: 443
               - protocol: TCP
                 port: 6443
+
+  - it: refuses an empty API server port list, which NetworkPolicy reads as every port
+    template: networkpolicy.yaml
+    set:
+      <<: *enabled
+      networkPolicy.enabled: true
+      sandbox.kubernetes.apiServerEgress.ports: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "apiServerEgress.ports"
 
   - it: refuses pre-pull without a pinned function image
     template: sandbox-kubernetes.yaml

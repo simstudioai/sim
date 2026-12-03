@@ -239,6 +239,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  vi.unstubAllEnvs()
   server.closeAllConnections()
   await new Promise<void>((resolve) => server.close(() => resolve()))
   rmSync(directory, { recursive: true, force: true })

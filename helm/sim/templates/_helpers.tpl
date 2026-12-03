@@ -942,13 +942,13 @@ refuse or that would weaken isolation.
 {{- if has $preset (list "isolated-sandbox" "kata") -}}
 {{- fail (printf "sandbox.kubernetes.runtimeClass.create must be false for preset %q: the cloud provider manages that RuntimeClass" $preset) -}}
 {{- end -}}
-{{- $handler := include "sim.sandbox.runtimeClassHandler" . -}}
-{{- if not $handler -}}
+{{- if not (include "sim.sandbox.runtimeClassHandler" .) -}}
 {{- fail "sandbox.kubernetes.runtimeClass.handler is required when runtimeClass.create=true" -}}
 {{- end -}}
-{{- if has $handler (list "runc" "crun") -}}
-{{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart does not create a runc or crun RuntimeClass" $handler) -}}
 {{- end -}}
+{{- $handler := include "sim.sandbox.runtimeClassHandler" . -}}
+{{- if has $handler (list "runc" "crun") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart neither creates nor vouches for a runc or crun RuntimeClass" $handler) -}}
 {{- end -}}
 {{- range $key, $_ := $sbx.namespace.labels -}}
 {{- if hasPrefix "pod-security.kubernetes.io/" $key -}}
@@ -1004,11 +1004,13 @@ Kubernetes sandbox provider: env entries for the app container.
   value: {{ . | quote }}
 {{- end }}
 {{- /*
-  The handler of a RuntimeClass the chart created. validate already refused runc
-  and crun, so the chart vouches for it; naming it even when the app's built-in
-  list covers it keeps that list in one place (isolation.ts).
+  The handler of a RuntimeClass the chart created, or the one the operator named
+  for an existing class. validate already refused runc and crun, so the chart
+  vouches for it; naming it even when the app's built-in list covers it keeps that
+  list in one place (isolation.ts). The app still compares it with the class's
+  real handler, so a wrong name only refuses sandboxes.
 */}}
-{{- if $sbx.runtimeClass.create }}
+{{- if or $sbx.runtimeClass.create $sbx.runtimeClass.handler }}
 - name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS
   value: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
 {{- end }}

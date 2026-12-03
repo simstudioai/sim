@@ -233,7 +233,7 @@ class StandInCluster implements SandboxCluster {
     return onUpdate(running) ? 'matched' : 'ended'
   }
 
-  async setExpiresAt(name: string, expiresAtMs: number): Promise<void> {
+  private async setExpiresAt(name: string, expiresAtMs: number): Promise<void> {
     const pod = this.pods.get(name)
     if (!pod) return
     pod.pod = {
@@ -245,10 +245,22 @@ class StandInCluster implements SandboxCluster {
     }
   }
 
-  async extendExpiresAt(name: string, expiresAtMs: number): Promise<void> {
-    const recorded = Number(this.pods.get(name)?.pod.metadata?.annotations?.['sim.ai/expires-at'])
-    if (recorded >= expiresAtMs) return
+  async retireExpiresAt(
+    name: string,
+    observedExpiresAtMs: number,
+    expiresAtMs: number
+  ): Promise<void> {
+    if (this.recordedExpiresAtMs(name) !== observedExpiresAtMs) return
     await this.setExpiresAt(name, expiresAtMs)
+  }
+
+  async extendExpiresAt(name: string, expiresAtMs: number): Promise<void> {
+    if (this.recordedExpiresAtMs(name) >= expiresAtMs) return
+    await this.setExpiresAt(name, expiresAtMs)
+  }
+
+  private recordedExpiresAtMs(name: string): number {
+    return Number(this.pods.get(name)?.pod.metadata?.annotations?.['sim.ai/expires-at'])
   }
 
   /** Deletes every pod a scenario left behind and forgets the history. */

@@ -4,7 +4,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { type AddressInfo, createServer, type Server, Socket } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SANDBOX_AGENT_EXPIRES_AT_ENV } from '@sim/sandbox-agent-protocol'
+import { SANDBOX_AGENT_EXPIRES_AT_ENV, SANDBOX_AGENT_USER } from '@sim/sandbox-agent-protocol'
 import { isAlive, startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -114,8 +114,10 @@ describe('runCode over the agent', () => {
     const sandbox = createAgentSandboxHandle(
       connection({ language: CodeLanguage.Python, sessionKey: 'session-a' })
     )
-    // The sandbox user's home: the agent's own HOME when unprivileged, the user's when root.
-    const home = (await sandbox.runCommand('printf %s "$HOME"', { timeoutMs: 10_000 })).stdout
+    // Relative paths resolve against the identity's home: the agent's own HOME when it runs
+    // unprivileged, the sandbox user's when it runs as root. Not a login shell's $HOME, which the
+    // host's profile may reset.
+    const home = process.getuid?.() === 0 ? SANDBOX_AGENT_USER.home : agent.root
     const result = await sandbox.runCode(
       'import json, os\nprint("__SIM_RESULT__=" + json.dumps({"cwd": os.getcwd(), "v": os.environ["MINE"]}))',
       { timeoutMs: 20_000, envs: { MINE: 'set' } }

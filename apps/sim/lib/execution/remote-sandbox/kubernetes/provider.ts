@@ -72,6 +72,11 @@ const CREATE_BACKOFF = { baseMs: 500, maxMs: 5_000 }
 const WATCH_BACKOFF = { baseMs: 250, maxMs: 5_000 }
 const HEALTH_BACKOFF = { baseMs: 100, maxMs: 1_000 }
 const HEALTH_REQUEST_TIMEOUT_MS = 2_000
+/**
+ * Longest a session lookup waits for a running pod's agent to answer: another replica's create
+ * can still be bringing it up. A pod whose agent stays silent fails the lookup.
+ */
+const SESSION_AGENT_TIMEOUT_MS = 15_000
 
 /** Pod names: a fixed prefix plus 20 random lowercase alphanumerics (~103 bits). */
 const POD_NAME_PREFIX = 'sim-sbx-'
@@ -544,15 +549,28 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       // A pod too close to its cap for this lease is retired rather than left eligible for
       // shorter leases, so the session's files never split across two pods. Its agent keeps
       // running until its own deadline; the reaper deletes it after the grace period. A pod that
-      // could not be retired fails the lookup, since a later, shorter lease would pick it again.
+      // could not be retired fails the lookup, since a later, shorter lease would pick it again;
+      // one whose deadline another handle extended after the listing keeps that extension.
       await Promise.all(
-        exhausted.flatMap((retired) =>
-          retired.metadata?.name ? [cluster.setExpiresAt(retired.metadata.name, nowMs)] : []
-        )
+        exhausted.flatMap((retired) => {
+          const name = retired.metadata?.name
+          const observedExpiresAtMs = podExpiresAtMs(retired)
+          return name && observedExpiresAtMs !== null
+            ? [cluster.retireExpiresAt(name, observedExpiresAtMs, nowMs)]
+            : []
+        })
       )
       const name = pod?.metadata?.name
       const baseUrl = pod ? agentBaseUrl(pod) : null
       if (!pod || !name || !baseUrl) return null
+      try {
+        await waitForAgent(baseUrl, AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS))
+      } catch (error) {
+        if (error instanceof KubernetesSandboxConfigError) throw error
+        throw new Error(`Session sandbox pod ${name} is running but its agent does not answer`, {
+          cause: error,
+        })
+      }
       const { token } = podAgentCredentials(settings.tokenSecret, name)
       return connect(
         cluster,

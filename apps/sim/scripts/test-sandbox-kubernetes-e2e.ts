@@ -50,27 +50,45 @@ async function kubectl(args: string[]): Promise<string> {
   return stdout.trim()
 }
 
+/** The verdict of a SelfSubjectAccessReview, as the API server returns it. */
+interface AccessReviewStatus {
+  allowed: boolean
+  denied?: boolean
+  reason?: string
+  evaluationError?: string
+}
+
 /**
  * Whether the current identity may `verb` pods (or their `subresource`) in `namespace`, from a
  * SelfSubjectAccessReview: `kubectl auth can-i` misreports subresources on some kubectl versions
- * (1.37 answered yes to `create pods/exec` for an identity the API server denies it to).
+ * (1.37 answered yes to `create pods/exec` for an identity the API server denies it to). Schema
+ * validation is off because kubectl's first lists CRDs, which the app's account cannot do.
  */
-async function accessAllowed(verb: string, namespace: string, subresource = ''): Promise<boolean> {
+async function reviewAccess(
+  verb: string,
+  namespace: string,
+  subresource?: string
+): Promise<AccessReviewStatus> {
   const review = JSON.stringify({
     apiVersion: 'authorization.k8s.io/v1',
     kind: 'SelfSubjectAccessReview',
-    spec: { resourceAttributes: { namespace, verb, resource: 'pods', subresource } },
+    spec: {
+      resourceAttributes: {
+        namespace,
+        verb,
+        resource: 'pods',
+        ...(subresource && { subresource }),
+      },
+    },
   })
-  const pending = execFileAsync('kubectl', [
-    'create',
-    '-f',
-    '-',
-    '-o',
-    'jsonpath={.status.allowed}',
-  ])
+  const pending = execFileAsync('kubectl', ['create', '--validate=false', '-f', '-', '-o', 'json'])
   pending.child.stdin?.end(review)
   const { stdout } = await pending
-  return stdout.trim() === 'true'
+  const status: Partial<AccessReviewStatus> | undefined = JSON.parse(stdout).status
+  if (typeof status?.allowed !== 'boolean') {
+    throw new Error(`The access review for ${verb} pods returned no verdict: ${stdout}`)
+  }
+  return { ...status, allowed: status.allowed }
 }
 
 function requestedContext(): string {
@@ -107,13 +125,17 @@ async function preflight(environment: NodeJS.ProcessEnv): Promise<void> {
     throw new Error(`RuntimeClass ${runtimeClass} uses handler "${handler}", a shared kernel`)
   }
 
-  if (!(await accessAllowed('create', namespace))) {
-    throw new Error(`The current identity cannot create pods in ${namespace}`)
+  const create = await reviewAccess('create', namespace)
+  if (!create.allowed) {
+    throw new Error(
+      `The current identity cannot create pods in ${namespace}: ${JSON.stringify(create)}`
+    )
   }
   for (const verb of ['create', 'get']) {
-    if (await accessAllowed(verb, namespace, 'exec')) {
+    const exec = await reviewAccess(verb, namespace, 'exec')
+    if (exec.allowed) {
       throw new Error(
-        `The current identity can exec into sandboxes in ${namespace} (${verb} pods/exec); run with the app service account, which cannot`
+        `The current identity can exec into sandboxes in ${namespace} (${verb} pods/exec: ${JSON.stringify(exec)}); run with the app service account, which cannot`
       )
     }
   }

@@ -145,6 +145,8 @@ class FakeKubernetes {
   maxPageSize = Number.POSITIVE_INFINITY
   /** Runs after a pod is stored, standing in for the scheduler and kubelet. */
   onCreate: (name: string) => void = () => {}
+  /** Runs once a pod listing is taken, before it is answered: a write racing the lister. */
+  onList: () => void = () => {}
   private log: StoredEvent[] = []
   private watchers = new Set<Watcher>()
   private resourceVersion = 1
@@ -189,6 +191,7 @@ class FakeKubernetes {
     this.log = []
     this.maxPageSize = Number.POSITIVE_INFINITY
     this.onCreate = () => {}
+    this.onList = () => {}
   }
 
   kubeconfig(): string {
@@ -350,6 +353,7 @@ class FakeKubernetes {
       )
       const items = matching.slice(offset, offset + pageSize)
       const next = offset + items.length
+      this.onList()
       return json(200, {
         apiVersion: 'v1',
         kind: 'PodList',
@@ -437,6 +441,8 @@ class FakeAgent {
   readonly lifetimeRequests: number[] = []
   /** When false, an event stream ends without a terminal event, so no stop can be confirmed. */
   confirmsStops = true
+  /** Until this time the agent answers health checks as one still starting. */
+  startingUntilMs = 0
   private server: Server
 
   constructor() {
@@ -446,6 +452,7 @@ class FakeAgent {
         response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
       }
       if (url.pathname === '/healthz') {
+        if (Date.now() < this.startingUntilMs) return reply(503, { ok: false })
         return reply(200, { ok: true, protocol: 1, agentVersion: 'fake' })
       }
       const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1] ?? ''
@@ -626,6 +633,7 @@ beforeEach(() => {
   agent.log.length = 0
   agent.lifetimeRequests.length = 0
   agent.confirmsStops = true
+  agent.startingUntilMs = 0
   agent.accepted.clear()
   timeline.length = 0
 })
@@ -1049,6 +1057,41 @@ describe('findSessionSandbox', () => {
     await expect(
       configure().findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
     ).rejects.toThrow(/patch refused/)
+  })
+
+  it("waits for a running session pod's agent to answer before reconnecting to it", async () => {
+    seedPod({ name: 'starting', createdAgoMs: 1_000, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    agent.startingUntilMs = Date.now() + 500
+    const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    expect(sandbox?.sandboxId).toBe('starting')
+    expect(Date.now()).toBeGreaterThanOrEqual(agent.startingUntilMs)
+  })
+
+  it('keeps an extension that lands between the listing and the retirement of a pod near its cap', async () => {
+    seedPod({
+      name: 'near-cap',
+      createdAgoMs: 23.9 * HOUR_MS,
+      expiresInMs: 60_000,
+      sessionKey: 'chat',
+    })
+    seedPod({ name: 'fresh', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    const extendedAtMs = Date.now() + 5 * 60_000
+    cluster.onList = () => {
+      cluster.onList = () => {}
+      const pod = cluster.pods.get('near-cap')
+      cluster.put({
+        ...pod,
+        metadata: {
+          ...pod?.metadata,
+          annotations: { ...pod?.metadata?.annotations, 'sim.ai/expires-at': String(extendedAtMs) },
+        },
+      })
+    }
+    const long = await configure().findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
+    expect(long?.sandboxId).toBe('fresh')
+    expect(cluster.pods.get('near-cap')?.metadata?.annotations?.['sim.ai/expires-at']).toBe(
+      String(extendedAtMs)
+    )
   })
 
   it('never lowers a deadline another handle on the same pod recorded', async () => {

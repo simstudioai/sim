@@ -188,7 +188,6 @@ interface PendingCall {
  */
 export class FileWorker {
   private child?: ChildProcess
-  private decoder = new FrameDecoder()
   private nextId = 1
   private readonly pending = new Map<number, PendingCall>()
 
@@ -294,11 +293,13 @@ export class FileWorker {
         : {}),
     })
     this.child = child
-    this.decoder = new FrameDecoder()
+    // Per child: output an exited worker still had buffered must never reach its replacement.
+    const decoder = new FrameDecoder()
     child.stdin?.on('error', () => {})
     child.stdout?.on('data', (chunk: Buffer) => {
+      if (this.child !== child) return
       try {
-        for (const frame of this.decoder.push(chunk)) this.receive(frame)
+        for (const frame of decoder.push(chunk)) this.receive(frame)
       } catch (error) {
         logger.error('File worker sent a malformed frame; restarting it', {
           error: getErrorMessage(error),

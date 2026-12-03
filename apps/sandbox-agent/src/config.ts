@@ -43,13 +43,15 @@ function parseUserDirectories(raw: string | undefined): string[] {
 const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 /**
- * Variables Kubernetes injects describing cluster services: `KUBERNETES_*` always, plus Docker
- * link-style service variables (`<NAME>_SERVICE_HOST`, `<NAME>_SERVICE_PORT[_<PORT>]`,
- * `<NAME>_PORT[_<N>_<PROTO>[_PROTO|_PORT|_ADDR]]`) unless `enableServiceLinks` is off. They name
- * orchestrator internals, not anything the image defined, so children never see them.
+ * Variables Kubernetes injects describing cluster services, in Docker link form:
+ * `<NAME>_SERVICE_HOST`, `<NAME>_SERVICE_PORT[_<PORT>]` and
+ * `<NAME>_PORT[_<N>_<PROTO>[_PROTO|_PORT|_ADDR]]`, for the `kubernetes` Service always and for
+ * every other Service unless `enableServiceLinks` is off. They name orchestrator internals, not
+ * anything the image defined, so children never see them; an image's own `KUBERNETES_VERSION`
+ * matches none of these forms and survives.
  */
 const ORCHESTRATOR_VARIABLE =
-  /^(KUBERNETES_\w*|[A-Z0-9_]+_SERVICE_(HOST|PORT(_\w+)?)|[A-Z0-9_]+_PORT(_\d+_(TCP|UDP|SCTP)(_(PROTO|PORT|ADDR))?)?)$/
+  /^([A-Z0-9_]+_SERVICE_(HOST|PORT(_\w+)?)|[A-Z0-9_]+_PORT(_\d+_(TCP|UDP|SCTP)(_(PROTO|PORT|ADDR))?)?)$/
 
 /**
  * The environment a child starts from: the agent's own startup environment (so variables an
@@ -63,7 +65,6 @@ function childBaseEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
     if (value === undefined || name.startsWith(SANDBOX_AGENT_ENV_PREFIX)) continue
     if (ORCHESTRATOR_VARIABLE.test(name)) {
       const isBarePort =
-        !name.startsWith('KUBERNETES_') &&
         /_PORT$/.test(name) &&
         !/_SERVICE_PORT$/.test(name) &&
         !/_PORT_\d+_(TCP|UDP|SCTP)_PORT$/.test(name)

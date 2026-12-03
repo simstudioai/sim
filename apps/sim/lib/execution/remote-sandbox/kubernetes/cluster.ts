@@ -106,8 +106,17 @@ export interface SandboxCluster {
     onUpdate: (pod: V1Pod) => boolean,
     signal: AbortSignal
   ): Promise<PodWatchEnd>
-  /** Overwrites the pod's `sim.ai/expires-at`, lowering it too (retiring a pod). */
-  setExpiresAt(name: string, expiresAtMs: number, options?: CallOptions): Promise<void>
+  /**
+   * Lowers the pod's `sim.ai/expires-at` to `expiresAtMs` (retiring the pod) only while it still
+   * holds `observedExpiresAtMs`, the deadline the caller decided on, so an extension another handle
+   * recorded since then is never undone.
+   */
+  retireExpiresAt(
+    name: string,
+    observedExpiresAtMs: number,
+    expiresAtMs: number,
+    options?: CallOptions
+  ): Promise<void>
   /**
    * Raises the pod's `sim.ai/expires-at` to `expiresAtMs` and never lowers it, so a handle holding
    * an older deadline cannot undo a later one that another handle on the same pod recorded.
@@ -343,36 +352,51 @@ class ClientSandboxCluster implements SandboxCluster {
     }
   }
 
-  async setExpiresAt(name: string, expiresAtMs: number, options: CallOptions = {}): Promise<void> {
-    await this.call(
-      'pod patch',
-      (request) =>
-        this.core.patchNamespacedPod(
-          {
-            name,
-            namespace: this.namespace,
-            body: { metadata: { annotations: { [EXPIRES_AT_ANNOTATION]: String(expiresAtMs) } } },
-          },
-          request
-        ),
-      { retry: true, contentType: MERGE_PATCH, ...options }
+  async retireExpiresAt(
+    name: string,
+    observedExpiresAtMs: number,
+    expiresAtMs: number,
+    options: CallOptions = {}
+  ): Promise<void> {
+    await this.compareAndSetExpiresAt(
+      name,
+      expiresAtMs,
+      (pod) => pod !== null && podExpiresAtMs(pod) === observedExpiresAtMs,
+      options
     )
   }
 
-  /**
-   * Reads the recorded deadline and patches only when it is earlier, preconditioned on the read's
-   * resourceVersion: a write that landed in between makes the API server answer 409, and the
-   * deadline is read again. A pod that no longer exists fails the patch with 404.
-   */
   async extendExpiresAt(
     name: string,
     expiresAtMs: number,
     options: CallOptions = {}
   ): Promise<void> {
+    await this.compareAndSetExpiresAt(
+      name,
+      expiresAtMs,
+      (pod) => {
+        const recordedAtMs = pod ? podExpiresAtMs(pod) : null
+        return recordedAtMs === null || recordedAtMs < expiresAtMs
+      },
+      options
+    )
+  }
+
+  /**
+   * Reads the pod and patches its deadline to `expiresAtMs` only when `shouldWrite` accepts what
+   * it read, preconditioned on the read's resourceVersion: a write that landed in between makes
+   * the API server answer 409, and the pod is read and judged again. Patching a pod that no longer
+   * exists fails with 404.
+   */
+  private async compareAndSetExpiresAt(
+    name: string,
+    expiresAtMs: number,
+    shouldWrite: (pod: V1Pod | null) => boolean,
+    options: CallOptions
+  ): Promise<void> {
     for (let attempt = 1; ; attempt++) {
       const pod = await this.readPod(name, options)
-      const recordedAtMs = pod ? podExpiresAtMs(pod) : null
-      if (recordedAtMs !== null && recordedAtMs >= expiresAtMs) return
+      if (!shouldWrite(pod)) return
       try {
         await this.call(
           'pod patch',
