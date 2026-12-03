@@ -5,6 +5,7 @@ import {
   Chip,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -55,11 +56,10 @@ export function TwoFactorSettings() {
 
   const startSetup = useStartTwoFactorSetup()
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [enrollment, setEnrollment] = useState<TwoFactorEnrollment | null>(null)
+  const enrollment = startSetup.data ?? null
 
   const closeDialog = () => {
     setDialog(null)
-    setEnrollment(null)
     startSetup.reset()
   }
 
@@ -71,10 +71,7 @@ export function TwoFactorSettings() {
     startSetup.mutate(
       {},
       {
-        onSuccess: (created) => {
-          setEnrollment(created)
-          setDialog('setup')
-        },
+        onSuccess: () => setDialog('setup'),
         onError: (error) =>
           toast.error(describeTwoFactorError(error, 'Could not start two-factor setup')),
       }
@@ -83,8 +80,8 @@ export function TwoFactorSettings() {
 
   /** Whether the account has a password decides what the modals ask for, so never guess it. */
   const passwordUnknown = passwordAccount.isPending || passwordAccount.isError
-  /** Wait for the policy before offering Turn off, so it never flashes and disappears. */
-  const policyPending = Boolean(organizationId) && policy.isPending
+  /** Wait for the policy before offering Turn off, so it never flashes and disappears or shows on a failed load. */
+  const policyPending = Boolean(organizationId) && !policy.data
 
   return (
     <>
@@ -100,7 +97,7 @@ export function TwoFactorSettings() {
                 Couldn’t load your sign-in methods
               </span>
               <Chip onClick={() => void passwordAccount.refetch()}>
-                {passwordAccount.isFetching ? 'Retrying...' : 'Retry'}
+                {passwordAccount.isFetching ? 'Retrying…' : 'Try again'}
               </Chip>
             </>
           ) : enabled ? (
@@ -130,12 +127,7 @@ export function TwoFactorSettings() {
       </div>
 
       {dialog === 'setup' && (
-        <SetupModal
-          enrollment={enrollment}
-          onEnrollment={setEnrollment}
-          startSetup={startSetup}
-          onClose={closeDialog}
-        />
+        <SetupModal enrollment={enrollment} startSetup={startSetup} onClose={closeDialog} />
       )}
       {(dialog === 'regenerate' || dialog === 'replace' || dialog === 'disable') && (
         <StepUpModal action={dialog} hasPassword={hasPassword} onClose={closeDialog} />
@@ -147,12 +139,11 @@ export function TwoFactorSettings() {
 interface SetupModalProps {
   /** Null until the password step (when the account has a password) creates one. */
   enrollment: TwoFactorEnrollment | null
-  onEnrollment: (enrollment: TwoFactorEnrollment) => void
   startSetup: ReturnType<typeof useStartTwoFactorSetup>
   onClose: () => void
 }
 
-function SetupModal({ enrollment, onEnrollment, startSetup, onClose }: SetupModalProps) {
+function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
   const confirmSetup = useConfirmTwoFactorSetup()
   const [password, setPassword] = useState('')
   const codeFieldRef = useRef<HTMLDivElement>(null)
@@ -163,10 +154,7 @@ function SetupModal({ enrollment, onEnrollment, startSetup, onClose }: SetupModa
     startSetup.mutate(
       { password },
       {
-        onSuccess: (created) => {
-          onEnrollment(created)
-          focusCodeField(codeFieldRef)
-        },
+        onSuccess: () => focusCodeField(codeFieldRef),
       }
     )
   }
@@ -314,10 +302,10 @@ function EnrollmentDetails({ enrollment }: { enrollment: TwoFactorEnrollment }) 
   const secret = readTotpSecret(enrollment.totpURI)
   return (
     <>
-      <div className='flex flex-col gap-3 px-2'>
-        <p className='text-[var(--text-secondary)] text-sm'>
+      <div className='flex flex-col gap-3'>
+        <ChipModalDescription>
           Scan this QR code with your authenticator app, then enter the 6-digit code it shows.
-        </p>
+        </ChipModalDescription>
         <TwoFactorQrCode
           uri={enrollment.totpURI}
           className='size-[176px] self-center rounded-lg border border-[var(--border)]'
@@ -397,8 +385,8 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
   const confirmSetup = useConfirmTwoFactorSetup()
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [newCodes, setNewCodes] = useState<string[] | null>(null)
-  const [replacement, setReplacement] = useState<TwoFactorEnrollment | null>(null)
+  const newCodes = regenerate.data
+  const replacement = replace.data
   const codeFieldRef = useRef<HTMLDivElement>(null)
 
   const mutation = action === 'disable' ? disable : action === 'replace' ? replace : regenerate
@@ -421,14 +409,11 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
     }
     if (action === 'replace') {
       replace.mutate(variables, {
-        onSuccess: (created) => {
-          setReplacement(created)
-          focusCodeField(codeFieldRef)
-        },
+        onSuccess: () => focusCodeField(codeFieldRef),
       })
       return
     }
-    regenerate.mutate(variables, { onSuccess: setNewCodes })
+    regenerate.mutate(variables)
   }
 
   return (
@@ -460,7 +445,7 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
         <>
           <ChipModalBody>
             {STEP_UP_NOTICES[action] && (
-              <p className='px-2 text-[var(--text-secondary)] text-sm'>{STEP_UP_NOTICES[action]}</p>
+              <ChipModalDescription>{STEP_UP_NOTICES[action]}</ChipModalDescription>
             )}
             {hasPassword && (
               <ChipModalField

@@ -5,7 +5,7 @@ import TwoFactorLoading from '@/app/(auth)/two-factor/loading'
 import { TwoFactorForm } from '@/app/(auth)/two-factor/two-factor-form'
 
 export const metadata: Metadata = {
-  title: 'Two-factor authentication',
+  title: 'Two-Factor Authentication',
 }
 
 export const dynamic = 'force-dynamic'

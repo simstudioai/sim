@@ -442,7 +442,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     expect(fresh.status).toBe(200)
   })
 
-  it('makes a replacement authenticator prove a code before it signs anyone in', async () => {
+  it('keeps a replacement authenticator unverified until it proves a code', async () => {
     const fixture = await createUser()
     const { totpURI, cookie } = await enroll(fixture.email)
 
@@ -516,16 +516,12 @@ describe('two-factor authentication in PostgreSQL', () => {
       request('/two-factor/verify-totp', { code: await currentCode(totpURI) }, cookie)
     )
     await expect
-      .poll(
-        async () =>
-          (await auditActions(fixture.id)).filter((row) => row.action === 'auth.login_succeeded')
-            .length
+      .poll(async () =>
+        (await auditActions(fixture.id))
+          .filter((row) => row.action === 'auth.login_succeeded')
+          .map((row) => (row.metadata as { authenticationMethod?: string }).authenticationMethod)
       )
-      .toBe(1)
-    const success = (await auditActions(fixture.id)).find(
-      (row) => row.action === 'auth.login_succeeded'
-    )
-    expect(success?.metadata).toMatchObject({ authenticationMethod: 'two_factor' })
+      .toEqual(['two_factor'])
   })
 
   it('shows how many members lack two-factor to owners and admins only', async () => {
@@ -535,19 +531,22 @@ describe('two-factor authentication in PostgreSQL', () => {
       { userId: owner.id, role: 'owner' },
       { userId: teammate.id, role: 'member' },
     ])
-    await signInWithPassword(teammate.email)
-    const [teammateSession] = await db
-      .select({ id: session.id })
-      .from(session)
-      .where(eq(session.userId, teammate.id))
-      .limit(1)
-    if (!teammateSession) throw new Error('teammate session missing')
+    async function readAs(userId: string, email: string) {
+      await signInWithPassword(email)
+      const [row] = await db
+        .select({ id: session.id })
+        .from(session)
+        .where(eq(session.userId, userId))
+        .limit(1)
+      if (!row) throw new Error('session missing')
+      return readOrganizationTwoFactorPolicy.execute({
+        principal: { kind: 'session', userId, sessionId: row.id },
+        input: { organizationId },
+      })
+    }
 
-    const asMember = await readOrganizationTwoFactorPolicy.execute({
-      principal: { kind: 'session', userId: teammate.id, sessionId: teammateSession.id },
-      input: { organizationId },
-    })
-    expect(asMember.membersWithoutTwoFactor).toBeNull()
+    expect((await readAs(teammate.id, teammate.email)).membersWithoutTwoFactor).toBeNull()
+    expect((await readAs(owner.id, owner.email)).membersWithoutTwoFactor).toBe(2)
   })
 
   it('lets only a platform administrator reset someone else’s two-factor', async () => {

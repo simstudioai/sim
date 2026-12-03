@@ -80,7 +80,7 @@ export function useConfirmTwoFactorSetup() {
   })
 }
 
-/** Turns two-factor off. Sim's guard requires a current code, which the typed body omits. */
+/** Turns two-factor off. */
 export function useDisableTwoFactor() {
   const queryClient = useQueryClient()
   return useMutation({
