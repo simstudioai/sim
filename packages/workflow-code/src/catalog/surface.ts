@@ -433,8 +433,8 @@ export function isModalPair(field: CatalogField): boolean {
  * `CredentialIdValue`); the printer writes a stored literal id as `raw()`.
  */
 export function isCredentialIdTwin(
-  subBlock: CatalogSubBlock,
-  siblings: ReadonlyArray<CatalogSubBlock>
+  subBlock: Pick<CatalogSubBlock, 'canonicalParamId' | 'resourceKind'>,
+  siblings: ReadonlyArray<Pick<CatalogSubBlock, 'canonicalParamId' | 'resourceKind'>>
 ): boolean {
   const param = subBlock.canonicalParamId
   if (param === undefined || subBlock.resourceKind === 'credential') return false
