@@ -32,6 +32,11 @@ const employeeNumber = sql<string | null>`(select value
 const managerReference = sql<string | null>`nullif(left(btrim(
   ${scimUser.attributes} #>> '{enterprise,manager,value}', ${WHITESPACE}), ${DIRECTORY_TEXT_MAX_LENGTH + 1}), '')`
 
+/** The username trimmed of whitespace, or null when longer than any reference it could answer. */
+const login = sql<string | null>`(select value
+  from btrim(${scimUser.userName}, ${WHITESPACE}) value
+  where char_length(value) <= ${DIRECTORY_TEXT_MAX_LENGTH})`
+
 /** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
 function extraAttribute(name: string, max: number) {
   return sql<string | null>`(select nullif(rtrim(left(trim(entry.value #>> '{}'),${max})),'')
@@ -75,7 +80,7 @@ function projectedPeople(
         string | null
       >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
       manager: managerReference,
-      login: sql<string>`left(btrim(${scimUser.userName}, ${WHITESPACE}),${DIRECTORY_TEXT_MAX_LENGTH})`,
+      login,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
       employeeNumber,
     })
@@ -105,7 +110,7 @@ async function managerCandidates(tx: DbTransaction, connectionId: string, refere
     .select({
       externalId: scimUser.id,
       email: foldedEmail(user.email),
-      login: sql<string>`btrim(${scimUser.userName}, ${WHITESPACE})`,
+      login,
       employeeNumber,
     })
     .from(scimUser)
@@ -116,7 +121,7 @@ async function managerCandidates(tx: DbTransaction, connectionId: string, refere
         eq(scimUser.active, true),
         isNull(user.suspendedAt),
         sql`(${scimUser.id} in ${named} or ${foldedEmail(user.email)} in ${folded}
-          or lower(btrim(${scimUser.userName}, ${WHITESPACE})) in ${folded} or lower(${employeeNumber}) in ${folded})`
+          or lower(${login}) in ${folded} or lower(${employeeNumber}) in ${folded})`
       )
     )
 }
@@ -221,7 +226,7 @@ export async function stageScimDirectory(
         issue,issue_fields,name,title,department,location,timezone,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
-             nullif(btrim(login),''),employee_number,
+             nullif(login,''),employee_number,
              CASE WHEN NOT usable THEN 'invalid_email' WHEN title_unreadable THEN 'field_cleared' END,
              CASE WHEN usable AND title_unreadable THEN ARRAY['title'] END,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
