@@ -75,24 +75,23 @@ export async function revokeAllUserSessions(
   options: { revokeOAuthGrants?: boolean } = {}
 ): Promise<RevokeSessionsResult> {
   const { organizationId, revoked } = await db.transaction(async (tx) => {
-    if (options.revokeOAuthGrants) await revokeUserOAuthGrants(userId, tx)
     const [membership] = await tx
       .select({ organizationId: member.organizationId })
       .from(member)
       .where(eq(member.userId, userId))
       .limit(1)
-    if (membership) {
-      const result = await revokeUserSessionsTx(tx, {
-        userId,
-        organizationId: membership.organizationId,
-      })
-      return { organizationId: membership.organizationId, revoked: result.revoked }
-    }
-    const deleted = await tx
-      .delete(sessionTable)
-      .where(and(eq(sessionTable.userId, userId), isNull(sessionTable.impersonatedBy)))
-      .returning({ id: sessionTable.id })
-    return { organizationId: null, revoked: deleted.length }
+    const revoked = membership
+      ? (await revokeUserSessionsTx(tx, { userId, organizationId: membership.organizationId }))
+          .revoked
+      : (
+          await tx
+            .delete(sessionTable)
+            .where(and(eq(sessionTable.userId, userId), isNull(sessionTable.impersonatedBy)))
+            .returning({ id: sessionTable.id })
+        ).length
+    /** After the sessions: a grant issued concurrently then fails its session reference. */
+    if (options.revokeOAuthGrants) await revokeUserOAuthGrants(userId, tx)
+    return { organizationId: membership?.organizationId ?? null, revoked }
   })
   if (organizationId) invalidateAfterSessionRevocation({ userId, organizationId })
   return { revoked }

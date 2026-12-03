@@ -46,10 +46,9 @@ interface AuthorizingSession {
  *
  * The desktop session keeps the authorizing session's sign-in time rather than
  * starting a new one. It is handed over, not earned by signing in again, so it
- * must not look like a fresh sign-in to the checks that ask for one (turning on
- * two-factor authentication without a password, Better Auth's fresh-session
- * endpoints) or restart an organization's maximum session lifetime, which is
- * measured from that time.
+ * must not look like a fresh sign-in to the check that asks for one (turning on
+ * two-factor authentication without a password) or restart an organization's
+ * maximum session lifetime, which is measured from that time.
  *
  * Better Auth's `generateOneTimeToken` binds the token to the *calling* session
  * row, and `/one-time-token/verify` then hands that same row's cookie to

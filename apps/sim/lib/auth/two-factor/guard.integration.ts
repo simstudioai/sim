@@ -615,7 +615,7 @@ describe('two-factor authentication in PostgreSQL', () => {
     expect(recipients).toEqual([fixture.email, fixture.email, fixture.email, fixture.email])
   })
 
-  it('ends an unenrolled member’s session and OAuth grants once their organization requires it', async () => {
+  it('ends an unenrolled member’s sessions and OAuth grants once their organization requires it', async () => {
     const fixture = await createUser()
     const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
     await signInWithPassword(fixture.email)
@@ -668,15 +668,7 @@ describe('two-factor authentication in PostgreSQL', () => {
   it('keeps a handed-over desktop session from counting as a fresh sign-in', async () => {
     const fixture = await createUser()
     await db.delete(account).where(eq(account.userId, fixture.id))
-    const otp = await auth.api.createVerificationOTP({
-      body: { email: fixture.email, type: 'sign-in' },
-    })
-    await auth.handler(request('/sign-in/email-otp', { email: fixture.email, otp }))
     const signedInLongAgo = new Date(Date.now() - 60 * 60 * 1000)
-    await db
-      .update(session)
-      .set({ createdAt: signedInLongAgo })
-      .where(eq(session.userId, fixture.id))
 
     const token = await createDesktopHandoffToken({
       userId: fixture.id,
@@ -707,6 +699,11 @@ describe('two-factor authentication in PostgreSQL', () => {
       }
     }
 
+    const { cookie } = await signInWithPassword(fixture.email)
+    const afterLock = await auth.handler(
+      request('/two-factor/verify-totp', { code: '000000' }, cookie)
+    )
+    expect(afterLock.status).toBe(429)
     await expect
       .poll(async () => (await auditActions(fixture.id)).map((row) => row.action))
       .toContain('auth.two_factor_locked')
