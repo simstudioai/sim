@@ -158,9 +158,9 @@ function missingRuntimeHandler(events: readonly CoreV1Event[]): CoreV1Event | un
 }
 
 /**
- * Milliseconds from the create request's acceptance to each startup step, as Sim observed it:
- * the pod scheduled to a node, its init container done, the sandbox container running, and its
- * agent answering. Pod timestamps have one-second resolution, too coarse for this.
+ * Milliseconds from the first create request to when Sim first saw each startup step: the pod
+ * scheduled to a node, its init container done, the sandbox container running, and its agent
+ * answering. Pod timestamps have one-second resolution, too coarse for this.
  */
 interface PodStartupTimings {
   scheduledMs?: number
@@ -258,19 +258,20 @@ export async function createPod(
  * A watch that ends without news is re-read and re-watched after a back-off, so an API server
  * that refuses or drops watches is never hammered. After each re-read of a scheduled pod, its
  * events are checked for a node that has no runtime for the RuntimeClass, which never clears.
+ * `startedAt` is the `performance.now()` of the first create request, which the timings count from.
  */
 export async function waitUntilReady(
   cluster: SandboxCluster,
   created: { pod: V1Pod; name: string; token: string },
   kind: SandboxKind,
   settings: KubernetesSandboxSettings,
-  signal: AbortSignal
+  signal: AbortSignal,
+  startedAt: number
 ): Promise<{ pod: V1Pod; baseUrl: string; timings: PodStartupTimings }> {
   const { name } = created
   let pod = created.pod
   let detail: string | undefined
   let pullError: string | undefined
-  const startedAt = performance.now()
   const timings: PodStartupTimings = {}
   const mark = (step: keyof PodStartupTimings) => {
     timings[step] ??= Math.round(performance.now() - startedAt)

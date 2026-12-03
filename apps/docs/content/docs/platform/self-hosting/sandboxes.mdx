@@ -371,7 +371,7 @@ A sandbox's start time is dominated by the first image pull on its node. `sandbo
 
 On VM runtimes the image is loaded into each pod's VM at start (an EKS Nitro Sandbox runs its own containerd inside the guest), so measure how much pre-pulling helps on your platform before relying on it.
 
-Each sandbox that starts logs one `Kubernetes sandbox pod ready` line with the milliseconds each step took: the create request (`acceptedMs`), then, from its acceptance, the pod scheduled to a node (`scheduledMs`), its agent copied in (`initializedMs`), the container running (`runningMs`), and the agent answering (`agentMs`). A sandbox that does not start logs `Kubernetes sandbox pod did not start` with the steps it reached. Use them to see where your start time goes before tuning anything.
+Each sandbox that starts logs one `Kubernetes sandbox pod ready` line with, in milliseconds from the create request, when each step was reached: the request accepted (`acceptedMs`), the pod scheduled to a node (`scheduledMs`), its agent copied in (`initializedMs`), the container running (`runningMs`), and the agent answering (`agentMs`). A sandbox that does not start logs `Kubernetes sandbox pod did not start` with the steps it reached. Use them to see where your start time goes before tuning anything.
 
 ### Warm capacity
 

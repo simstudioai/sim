@@ -194,7 +194,8 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           created,
           kind,
           settings,
-          deadline
+          deadline,
+          createStartedAt
         )
         logger.info('Kubernetes sandbox pod ready', {
           name: created.name,
