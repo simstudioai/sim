@@ -12,7 +12,7 @@ import {
 } from '../agent-tools'
 import { toolModeOverrides } from '../canonicalize/modes'
 import { builderPins, buildFieldIndex, paramAliases, typedForBuilder } from '../catalog/surface'
-import type { BlockCatalog, CatalogBlock, CatalogBuilder } from '../catalog/types'
+import type { BlockCatalog, CatalogBlock, CatalogBuilder, CatalogSubBlock } from '../catalog/types'
 import { catalogBlock, catalogBuildersOfType, declarationsOf } from '../catalog/view'
 import { diagnostic } from '../diagnostics/factory'
 import { isJson } from '../lock'
@@ -295,8 +295,8 @@ function toolParamsTyped(
 }
 
 /**
- * `raw(tool)`: the tool verbatim, except that a password param holding literal text prints as
- * `stored()`, as it does through a builder. A param spelled like an alias is a password when the
+ * `raw(tool)`: the tool verbatim, except that a param holding a secret prints as `stored()`, as it
+ * does through a builder. A param spelled like an alias is a password when the
  * param the alias names is one.
  */
 function rawToolCall(
@@ -306,15 +306,15 @@ function rawToolCall(
   declared: CatalogBlock | undefined,
   aliases: ReadonlyMap<string, string>
 ): Expr {
-  const passwordIds = new Set<string>()
+  const fields = new Map<string, CatalogSubBlock>()
   for (const subBlock of declared?.subBlocks ?? []) {
-    if (!subBlock.password) continue
-    passwordIds.add(subBlock.id)
-    const alias = aliases.get(subBlock.id)
-    if (alias !== undefined) passwordIds.add(alias)
+    for (const key of [subBlock.id, aliases.get(subBlock.id)]) {
+      // A password field keeps its name when another field shares it.
+      if (key !== undefined && !fields.get(key)?.password) fields.set(key, subBlock)
+    }
   }
   const secret = (id: string, value: Value) =>
-    passwordIds.has(id) ? isLiteralSecret(value) : holdsDetectedSecret(value)
+    fields.get(id)?.password ? isLiteralSecret(value) : holdsDetectedSecret(value)
   const json = asToolJson(tool, tool)
   if (!isPlainRecord(json) || !Object.entries(tool.params).some(([id, v]) => secret(id, v))) {
     return ctx.values.raw(json)
@@ -323,7 +323,10 @@ function rawToolCall(
     Object.entries(tool.params).map(([id, value]) => ({
       key: printKey(id),
       value: secret(id, value)
-        ? storedSecret(ctx, block, id, { password: passwordIds.has(id) })
+        ? storedSecret(ctx, block, id, {
+            password: fields.get(id)?.password === true,
+            valueKind: fields.get(id)?.valueKind,
+          })
         : ctx.values.json(asToolJson(tool, value)),
     }))
   )
