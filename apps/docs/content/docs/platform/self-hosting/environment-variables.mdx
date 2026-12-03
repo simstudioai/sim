@@ -193,6 +193,7 @@ Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`,
 | `SANDBOX_K8S_ALLOW_UNISOLATED` | `true` runs sandboxes on the node's shared kernel. Only for fully trusted workflow authors |
 | `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS` | Comma-separated RuntimeClass handlers to accept as isolating, for a VM or user-space-kernel runtime Sim does not recognise. The Helm chart sets it to `sandbox.kubernetes.runtimeClass.handler`, or to the handler of a RuntimeClass it creates |
 | `SANDBOX_K8S_AGENT_IMAGE` / `SANDBOX_K8S_FUNCTION_IMAGE` / `SANDBOX_K8S_PI_IMAGE` | Override the images published with the release (agent init container, Function and Shell, Pi) |
+| `SANDBOX_K8S_IMAGE_REGISTRY` | Registry, with an optional port and path, to pull the release's agent, Function, and Pi images from instead of `ghcr.io`, under their published paths (`<registry>/simstudioai/sandbox-agent:<tag>`). An image set by its own variable is used as given. The Helm chart sets it to `global.imageRegistry` |
 | `SANDBOX_K8S_MOTHERSHIP_IMAGE` / `SANDBOX_K8S_DOC_IMAGE` | Private images for chat code tools and document generation. No default; those kinds fail closed until set |
 | `SANDBOX_K8S_IMAGE_PULL_SECRET` | docker-registry Secret in the sandbox namespace for private images |
 | `SANDBOX_K8S_CPU` / `SANDBOX_K8S_MEMORY` / `SANDBOX_K8S_EPHEMERAL_STORAGE` | Per-sandbox limits (default `1` / `2Gi` / `4Gi`); requests are half |

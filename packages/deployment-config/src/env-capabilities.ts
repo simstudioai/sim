@@ -1272,6 +1272,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
         envField('SANDBOX_K8S_AGENT_IMAGE'),
         envField('SANDBOX_K8S_FUNCTION_IMAGE'),
         envField('SANDBOX_K8S_PI_IMAGE'),
+        envField('SANDBOX_K8S_IMAGE_REGISTRY'),
         envField('SANDBOX_K8S_CPU'),
         envField('SANDBOX_K8S_MEMORY'),
         envField('SANDBOX_K8S_EPHEMERAL_STORAGE'),

@@ -1256,8 +1256,10 @@ sandbox:
     # its release, so leave them empty unless you mirror or pin them. mothership
     # (chat code tools) and doc (document generation) are private images with no
     # default: set them to enable those kinds, along with imagePullSecret.
-    # global.imageRegistry rewrites these repositories as it does the app images,
-    # and each image also takes its own registry, as the app images do.
+    # global.imageRegistry applies to these as it does to the app images, to the
+    # release's defaults as well (mirror them under the same paths, e.g.
+    # <registry>/simstudioai/sandbox-agent:<tag>). An image's own registry and
+    # repository apply once it sets a tag or digest.
     images:
       agent:
         repository: simstudioai/sandbox-agent

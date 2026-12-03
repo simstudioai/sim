@@ -211,6 +211,18 @@ tests:
       - failedTemplate:
           errorPattern: "the cloud provider manages that RuntimeClass"
 
+  - it: refuses to create a RuntimeClass it has no name for
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: ""
+      sandbox.kubernetes.allowUnisolated: true
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.handler: runsc
+    asserts:
+      - failedTemplate:
+          errorPattern: "runtimeClass.name is required when runtimeClass.create=true"
+
   - it: refuses to enable without an isolation runtime or the explicit opt-in
     template: sandbox-kubernetes.yaml
     set:
@@ -337,6 +349,31 @@ tests:
           content:
             name: SANDBOX_K8S_AGENT_IMAGE
             value: registry.example.com/mirror/sandbox-agent:v1.2.3
+
+  - it: points the release's default sandbox images at global.imageRegistry
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      global.imageRegistry: mirror.example.com/sim
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_IMAGE_REGISTRY, value: mirror.example.com/sim }
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_AGENT_IMAGE }
+          any: true
+
+  - it: leaves the default sandbox images' registry alone without global.imageRegistry
+    template: deployment-app.yaml
+    set:
+      <<: *enabled
+      global.imageRegistry: ""
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SANDBOX_K8S_IMAGE_REGISTRY }
+          any: true
 
   - it: vouches for the handler of a RuntimeClass the chart creates
     template: deployment-app.yaml

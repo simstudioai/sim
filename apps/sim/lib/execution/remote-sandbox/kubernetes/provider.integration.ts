@@ -138,6 +138,8 @@ class FakeKubernetes {
   runtimeClassReadDelayMs = 0
   /** When set, every pod patch is refused as forbidden. */
   refusePatches = false
+  /** The bearer token every request must carry; the fixture kubeconfig holds it. */
+  readonly token = 'service-account-token'
   /** When set, every request is refused as unauthenticated, as for a revoked token. */
   rejectCredentials = false
   private hung: ServerResponse[] = []
@@ -194,14 +196,14 @@ class FakeKubernetes {
     this.onList = () => {}
   }
 
-  kubeconfig(): string {
+  kubeconfig(token = this.token): string {
     return [
       'apiVersion: v1',
       'kind: Config',
       'clusters:',
       `- name: fake\n  cluster:\n    server: http://127.0.0.1:${this.port}\n    insecure-skip-tls-verify: true`,
       'users:',
-      '- name: sim\n  user:\n    token: service-account-token',
+      `- name: sim\n  user:\n    token: ${token}`,
       'contexts:',
       '- name: fake\n  context:\n    cluster: fake\n    user: sim',
       'current-context: fake',
@@ -265,7 +267,9 @@ class FakeKubernetes {
     const json = (code: number, body: unknown) => {
       response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
     }
-    if (this.rejectCredentials) return json(401, statusBody(401, 'Unauthorized', 'Unauthorized'))
+    if (this.rejectCredentials || request.headers.authorization !== `Bearer ${this.token}`) {
+      return json(401, statusBody(401, 'Unauthorized', 'Unauthorized'))
+    }
 
     const runtimeClass = /^\/apis\/node\.k8s\.io\/v1\/runtimeclasses\/([^/]+)$/.exec(url.pathname)
     if (runtimeClass && method === 'GET') {
@@ -699,6 +703,18 @@ describe('create', () => {
       expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
       expect(String(error)).toMatch(/rejected Sim's credentials/)
     }
+  })
+
+  it('sends the kubeconfig token, and fails as configuration when the API server does not know it', async () => {
+    const wrongToken = path.join(kubeconfigDirectory, 'wrong-token')
+    writeFileSync(wrongToken, cluster.kubeconfig('revoked-token'))
+    vi.stubEnv('KUBECONFIG', wrongToken)
+    const error = await configure()
+      .create('code', { lifetimeMs: 60_000 })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+    expect(String(error)).toMatch(/rejected Sim's credentials/)
+    expect(cluster.pods.size).toBe(0)
   })
 
   it('adopts its own pod when the create it retries had already succeeded', async () => {

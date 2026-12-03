@@ -896,13 +896,27 @@ Kubernetes sandbox provider: the handler of a chart-created RuntimeClass.
 
 {{/*
 Kubernetes sandbox provider: one sandbox image reference, or empty when neither
-tag nor digest is set (the app then uses the image built for its release).
+tag nor digest is set (the app then uses the image built for its release, from
+the registry sim.sandbox.defaultImageRegistry names).
 Usage: {{ include "sim.sandbox.image" (dict "root" . "kind" "function") }}
 */}}
 {{- define "sim.sandbox.image" -}}
 {{- $image := index .root.Values.sandbox.kubernetes.images .kind -}}
 {{- if or $image.tag $image.digest -}}
 {{- include "sim.image" (dict "imageRoot" $image "global" .root.Values.global "chartAppVersion" "") -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the registry the release's default sandbox images
+are pulled from, or empty to keep the registry they were published to. Those
+images are simstudioai/* repositories, which sim.image prefixes with
+global.imageRegistry whether or not useRegistryForAllImages is set, so the
+global registry is the one that applies.
+*/}}
+{{- define "sim.sandbox.defaultImageRegistry" -}}
+{{- with .Values.global -}}
+{{- .imageRegistry | default "" -}}
 {{- end -}}
 {{- end }}
 
@@ -939,6 +953,9 @@ refuse or that would weaken isolation.
 {{- fail "sandbox.kubernetes.runtimeClass.preset (or runtimeClass.name) is required: sandboxes run untrusted code as root and need a VM or gVisor runtime. Set allowUnisolated=true only to accept running it on the shared node kernel. See https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party" -}}
 {{- end -}}
 {{- if $sbx.runtimeClass.create -}}
+{{- if not (include "sim.sandbox.runtimeClassName" .) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset or runtimeClass.name is required when runtimeClass.create=true: the chart has no name for the RuntimeClass it would create" -}}
+{{- end -}}
 {{- if has $preset (list "isolated-sandbox" "kata") -}}
 {{- fail (printf "sandbox.kubernetes.runtimeClass.create must be false for preset %q: the cloud provider manages that RuntimeClass" $preset) -}}
 {{- end -}}
@@ -1017,6 +1034,10 @@ Kubernetes sandbox provider: env entries for the app container.
 {{- if $sbx.allowUnisolated }}
 - name: SANDBOX_K8S_ALLOW_UNISOLATED
   value: "true"
+{{- end }}
+{{- with include "sim.sandbox.defaultImageRegistry" . }}
+- name: SANDBOX_K8S_IMAGE_REGISTRY
+  value: {{ . | quote }}
 {{- end }}
 {{- range $kind := list "agent" "function" "pi" "mothership" "doc" }}
 {{- with include "sim.sandbox.image" (dict "root" $ "kind" $kind) }}

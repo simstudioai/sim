@@ -254,7 +254,7 @@ Narrowing the resolvers stops direct DNS to outside servers, not DNS tunneling t
 
 ### Images
 
-Leave `sandbox.kubernetes.images.*` empty to use the images built for your Sim release. Set a `tag` or `digest` to mirror or pin one; `global.imageRegistry` rewrites these repositories as it does the app images, so an air-gapped install mirrors them along with the rest. Each image also takes its own `registry`, as the app images do.
+Leave `sandbox.kubernetes.images.*` empty to use the images built for your Sim release. `global.imageRegistry` applies to them as it does to the app images, so an air-gapped install mirrors them along with the rest under their published paths (`<registry>/simstudioai/sandbox-agent:<tag>`); the chart passes it to the app as `SANDBOX_K8S_IMAGE_REGISTRY`. Set a `tag` or `digest` to pin an image; an image's own `registry` and `repository` apply once it has one, as for the app images.
 
 | Kind | Values key | Variable | Default |
 |---|---|---|---|

@@ -22,9 +22,9 @@ name: sandbox-kubernetes-e2e
 #
 # `changes` narrows each job: the suite runs for anything the provider's code paths
 # touch, the app image builds and the app job only for the provider, its agent, the
-# chart objects it installs, and the app image's inputs. Neither runs for an E2B- or Daytona-only
-# change; the exclusions below and in `changes` are the same list. Each job uploads
-# a JSON report.
+# chart objects it installs, and the app and migrations images' inputs. Neither runs
+# for an E2B- or Daytona-only change; the exclusions below and in `changes` are the
+# same list. Each job uploads a JSON report.
 
 on:
   pull_request:
@@ -55,11 +55,14 @@ on:
       - 'helm/sim/templates/_helpers.tpl'
       - 'helm/sim/values.yaml'
       - 'helm/sim/values.schema.json'
+      - 'helm/sim/ci/default-values.yaml'
       - '.github/sandbox-kubernetes-e2e/**'
+      - '.github/actions/image/**'
       - '.github/actions/k3s-*/**'
       - '.github/workflows/sandbox-kubernetes-e2e.yml'
-      # The app image's inputs, for the app job alone.
+      # The app and migrations images' inputs, for the app job alone.
       - 'docker/app.Dockerfile'
+      - 'docker/db.Dockerfile'
       - 'bun.lock'
       - 'apps/sim/package.json'
   workflow_dispatch: {}
@@ -122,7 +125,9 @@ jobs:
               - 'helm/sim/templates/_helpers.tpl'
               - 'helm/sim/values.yaml'
               - 'helm/sim/values.schema.json'
+              - 'helm/sim/ci/default-values.yaml'
               - '.github/sandbox-kubernetes-e2e/**'
+              - '.github/actions/image/**'
               - '.github/actions/k3s-*/**'
               - '.github/workflows/sandbox-kubernetes-e2e.yml'
             app:
@@ -135,10 +140,13 @@ jobs:
               - 'helm/sim/templates/sandbox-admission-policy.yaml'
               - 'helm/sim/templates/networkpolicy.yaml'
               - 'helm/sim/templates/_helpers.tpl'
+              - 'helm/sim/ci/default-values.yaml'
               - '.github/sandbox-kubernetes-e2e/**'
+              - '.github/actions/image/**'
               - '.github/actions/k3s-*/**'
               - '.github/workflows/sandbox-kubernetes-e2e.yml'
               - 'docker/app.Dockerfile'
+              - 'docker/db.Dockerfile'
               - 'bun.lock'
               - 'apps/sim/package.json'
 

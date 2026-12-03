@@ -174,8 +174,10 @@ export async function runFileWorker(): Promise<void> {
 interface PendingCall {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
-  /** Present on a read once the worker has answered; fed by its `data` frames. */
+  /** Present on a read; fed by its `data` frames and closed by its `end`. */
   download?: InboundStream
+  /** Set once a read's result has arrived; only then may its stream end. */
+  answered?: boolean
   /** Present on a write; gates the upload's `data` frames. */
   upload?: CreditGate
 }
@@ -336,7 +338,8 @@ export class FileWorker {
         // Decoded before the call is unregistered: a malformed reply restarts the worker, whose
         // exit must still find this call to reject it.
         const value = decodeJson(frame.payload)
-        if (!pending.download) this.pending.delete(frame.id)
+        if (pending.download) pending.answered = true
+        else this.pending.delete(frame.id)
         pending.resolve(value)
         return
       }
@@ -361,8 +364,13 @@ export class FileWorker {
         }
         return
       case FRAME_KIND.end:
+        // Only an answered read has a stream to end. Thrown, not dropped: the worker restart
+        // that follows rejects the call, which would otherwise never settle.
+        if (!pending.download || !pending.answered) {
+          throw new Error('File worker ended a stream it had not opened')
+        }
         this.pending.delete(frame.id)
-        pending.download?.end()
+        pending.download.end()
         return
       case FRAME_KIND.credit:
         pending.upload?.grant(decodeCredit(frame.payload))

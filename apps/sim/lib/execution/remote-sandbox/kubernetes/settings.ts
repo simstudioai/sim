@@ -18,6 +18,7 @@ type KubernetesSandboxEnv = Pick<
   | 'SANDBOX_K8S_PI_IMAGE'
   | 'SANDBOX_K8S_MOTHERSHIP_IMAGE'
   | 'SANDBOX_K8S_DOC_IMAGE'
+  | 'SANDBOX_K8S_IMAGE_REGISTRY'
   | 'SANDBOX_K8S_CPU'
   | 'SANDBOX_K8S_MEMORY'
   | 'SANDBOX_K8S_EPHEMERAL_STORAGE'
@@ -130,6 +131,29 @@ function optional(value: string | undefined): string | undefined {
   return value?.trim() || undefined
 }
 
+/** A registry host with an optional port and path, as Helm's `global.imageRegistry` spells it. */
+const IMAGE_REGISTRY_PATTERN = /^[A-Za-z0-9.-]+(:[0-9]+)?(\/[a-z0-9._-]+)*$/
+
+function readImageRegistry(value: string | undefined): string | undefined {
+  const raw = optional(value)
+  if (raw === undefined) return undefined
+  const registry = raw.replace(/\/+$/, '')
+  if (!IMAGE_REGISTRY_PATTERN.test(registry)) {
+    throw new KubernetesSandboxConfigError(
+      `SANDBOX_K8S_IMAGE_REGISTRY must be a registry host with an optional port and path, such as registry.example.com/sim, not "${raw}".`
+    )
+  }
+  return registry
+}
+
+/**
+ * A published image reference (`ghcr.io/<repository>:<tag>`) moved to `registry`, keeping its
+ * repository and tag, so a mirror holds the release's images under their published paths.
+ */
+function publishedImage(reference: string, registry: string | undefined): string {
+  return registry ? `${registry}/${reference.slice(reference.indexOf('/') + 1)}` : reference
+}
+
 function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation {
   const runtimeClassName = optional(values.SANDBOX_K8S_RUNTIME_CLASS)
   if (isTruthy(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
@@ -152,6 +176,7 @@ export function readKubernetesSandboxSettings(
   values: KubernetesSandboxEnv
 ): KubernetesSandboxSettings {
   const isolation = readIsolation(values)
+  const registry = readImageRegistry(values.SANDBOX_K8S_IMAGE_REGISTRY)
   const mothership = optional(values.SANDBOX_K8S_MOTHERSHIP_IMAGE)
   const doc = optional(values.SANDBOX_K8S_DOC_IMAGE)
   const nodeSelector = readJson(
@@ -174,9 +199,12 @@ export function readKubernetesSandboxSettings(
     namespace: optional(values.SANDBOX_K8S_NAMESPACE) ?? DEFAULT_NAMESPACE,
     trustedRuntimeHandlers,
     images: {
-      agent: optional(values.SANDBOX_K8S_AGENT_IMAGE) ?? publishedImages.agent,
-      function: optional(values.SANDBOX_K8S_FUNCTION_IMAGE) ?? publishedImages.function,
-      pi: optional(values.SANDBOX_K8S_PI_IMAGE) ?? publishedImages.pi,
+      agent:
+        optional(values.SANDBOX_K8S_AGENT_IMAGE) ?? publishedImage(publishedImages.agent, registry),
+      function:
+        optional(values.SANDBOX_K8S_FUNCTION_IMAGE) ??
+        publishedImage(publishedImages.function, registry),
+      pi: optional(values.SANDBOX_K8S_PI_IMAGE) ?? publishedImage(publishedImages.pi, registry),
       ...(mothership ? { mothership } : {}),
       ...(doc ? { doc } : {}),
     },

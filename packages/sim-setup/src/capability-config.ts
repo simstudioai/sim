@@ -547,6 +547,12 @@ const KUBERNETES_OVERRIDE_PROMPTS = [
   { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
   {
     type: 'field',
+    key: 'SANDBOX_K8S_IMAGE_REGISTRY',
+    input: 'text',
+    hint: 'mirror the default agent, function, and pi images are pulled from',
+  },
+  {
+    type: 'field',
     key: 'SANDBOX_K8S_CPU',
     input: 'text',
     hint: 'CPU limit, default 1',

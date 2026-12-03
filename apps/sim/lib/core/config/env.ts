@@ -665,6 +665,7 @@ export const env = createEnv({
     SANDBOX_K8S_AGENT_IMAGE:               z.string().optional(),                  // sim-sandbox-agent carrier image (defaults to this release's published ref)
     SANDBOX_K8S_FUNCTION_IMAGE:            z.string().optional(),                  // Function code/shell image (defaults to this release's published ref)
     SANDBOX_K8S_PI_IMAGE:                  z.string().optional(),                  // Pi image (defaults to this release's published ref)
+    SANDBOX_K8S_IMAGE_REGISTRY:            z.string().optional(),                  // Registry (host[:port][/path]) the default agent, Function, and Pi refs are pulled from instead of ghcr.io
     SANDBOX_K8S_MOTHERSHIP_IMAGE:          z.string().optional(),                  // Mothership shell image; no default, the kind stays off until set
     SANDBOX_K8S_DOC_IMAGE:                 z.string().optional(),                  // Mothership document image; no default, the kind stays off until set
     SANDBOX_K8S_CPU:                       z.string().optional(),                  // CPU limit per sandbox pod (default 1); the request is half

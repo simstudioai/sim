@@ -223,6 +223,38 @@ describe('Kubernetes sandbox settings', () => {
     expect(imageFor('code', resolved, 'user/image:1')).toBe('user/image:1')
   })
 
+  it("pulls the release's default images from SANDBOX_K8S_IMAGE_REGISTRY, leaving set images alone", () => {
+    const { images } = readKubernetesSandboxSettings({
+      INTERNAL_API_SECRET: SECRET,
+      SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+      SANDBOX_K8S_IMAGE_REGISTRY: 'mirror.example.com:5000/sim/',
+      SANDBOX_K8S_FUNCTION_IMAGE: 'ghcr.io/acme/function:1',
+    })
+    expect(images.agent).toMatch(
+      /^mirror\.example\.com:5000\/sim\/simstudioai\/sandbox-agent:[0-9a-f]{16}$/
+    )
+    expect(images.pi).toMatch(
+      /^mirror\.example\.com:5000\/sim\/simstudioai\/sandbox-pi:[0-9a-f]{16}$/
+    )
+    expect(images.function).toBe('ghcr.io/acme/function:1')
+  })
+
+  it('rejects a SANDBOX_K8S_IMAGE_REGISTRY that is not a registry path', () => {
+    for (const registry of [
+      'https://mirror.example.com',
+      'mirror example',
+      'mirror.example.com/sim:1',
+    ]) {
+      expect(() =>
+        readKubernetesSandboxSettings({
+          INTERNAL_API_SECRET: SECRET,
+          SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+          SANDBOX_K8S_IMAGE_REGISTRY: registry,
+        })
+      ).toThrow(/SANDBOX_K8S_IMAGE_REGISTRY/)
+    }
+  })
+
   it('rejects a malformed resource quantity or node selector by name', () => {
     expect(() =>
       readKubernetesSandboxSettings({
