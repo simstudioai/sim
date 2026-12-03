@@ -16,7 +16,7 @@ vi.mock('@/lib/credential-groups/application/enrollment-auth', () => ({
   authenticateCredentialGroupEnrollment: mocks.authenticate,
 }))
 vi.mock('@/lib/credential-groups/application/enrollment-link-outcome', () => ({
-  explainCredentialGroupEnrollmentLink: async () => ({ kind: 'unknown' }),
+  explainCredentialGroupEnrollmentLink: { execute: async () => ({ kind: 'unknown' }) },
 }))
 vi.mock('@/lib/credential-groups/application/public-enrollment', () => ({
   readPublicCredentialGroupEnrollment: { execute: mocks.read },

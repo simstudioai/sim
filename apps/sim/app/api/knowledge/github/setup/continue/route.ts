@@ -45,6 +45,9 @@ export const GET = withRouteHandler(async (request) => {
       },
     })
   } catch {
-    return createCredentialGroupCompletionRedirect('unavailable', parsed.data.query.setupId)
+    return createCredentialGroupCompletionRedirect({
+      oauth: 'unavailable',
+      completionId: parsed.data.query.setupId,
+    })
   }
 })

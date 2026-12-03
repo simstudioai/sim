@@ -58,15 +58,15 @@ export async function handleCredentialGroupOAuthCallback({
     attempt = await consumeCredentialGroupOAuthAttempt(state)
   } catch (error) {
     if (error instanceof CredentialGroupOAuthStateVersionError) {
-      return createCredentialGroupCompletionRedirect('expired')
+      return createCredentialGroupCompletionRedirect({ oauth: 'expired' })
     }
     logger.error('Failed to consume credential group OAuth state', {
       error: getErrorMessage(error),
     })
-    return createCredentialGroupCompletionRedirect('unavailable')
+    return createCredentialGroupCompletionRedirect({ oauth: 'unavailable' })
   }
   if (!attempt || attempt.provider !== provider) {
-    return createCredentialGroupCompletionRedirect(limited ? 'rate_limited' : 'expired')
+    return createCredentialGroupCompletionRedirect({ oauth: limited ? 'rate_limited' : 'expired' })
   }
   /** The return destination comes only from server-held attempt state, never the callback query. */
   const focus: Record<string, string> = {
@@ -90,15 +90,15 @@ export async function handleCredentialGroupOAuthCallback({
   const returnOrganizationId =
     attempt.returnTo === 'integrations' ? attempt.organizationId : undefined
   const completionRedirect = async (oauth?: CredentialGroupOAuthFailure) =>
-    createCredentialGroupCompletionRedirect(
+    createCredentialGroupCompletionRedirect({
       oauth,
-      attempt.completionId,
-      returnOrganizationId,
-      await createCredentialGroupCompletionReturn({
+      completionId: attempt.completionId,
+      organizationId: returnOrganizationId,
+      completionReturnId: await createCredentialGroupCompletionReturn({
         userId: attempt.userId,
         returnUrl: attempt.returnUrl,
-      })
-    )
+      }),
+    })
   const failureRedirect = async (oauth: CredentialGroupOAuthFailure) =>
     installationSetup
       ? setupRedirect(oauth)

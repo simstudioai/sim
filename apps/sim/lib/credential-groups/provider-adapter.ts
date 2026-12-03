@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
 import type { CredentialGroupOptionConfig, ManagedOAuthProviderMetadata } from '@sim/db/schema'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { CredentialGroupOAuthContext } from '@/lib/credential-groups/enrollments'
 import type { CredentialGroupOAuthFailure } from '@/lib/credential-groups/oauth-completion'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
@@ -92,14 +91,6 @@ export class CredentialGroupOAuthError extends Error {
   ) {
     super(message)
     this.name = 'CredentialGroupOAuthError'
-  }
-}
-
-/** A link focused on one account option was used to connect a different one. */
-export class CredentialGroupLinkFocusError extends OrchestrationError {
-  constructor() {
-    super('forbidden', 'This link only connects the account it was sent for')
-    this.name = 'CredentialGroupLinkFocusError'
   }
 }
 

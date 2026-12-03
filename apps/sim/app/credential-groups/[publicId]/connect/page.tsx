@@ -3,7 +3,10 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
+import {
+  resolveCredentialGroupConnectTarget,
+  startCredentialGroupConnect,
+} from '@/lib/credential-groups/application/connect-target'
 import {
   buildCredentialGroupConnectHandoffPath,
   buildCredentialGroupConnectPath,
@@ -89,15 +92,22 @@ export default async function CredentialGroupConnectPage({
   if (await isCredentialGroupConnectUserRateLimited(session.user.id))
     return <UnavailableInvitation rateLimited />
 
-  const target = await resolveCredentialGroupConnectTarget.execute({
-    principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
-    input: {
-      publicId,
-      provider,
-      ...(optionId ? { optionId } : {}),
-      ...(returnValue ? { returnUrl: returnValue } : {}),
-    },
-  })
+  const principal = {
+    kind: 'session' as const,
+    userId: session.user.id,
+    sessionId: session.session.id,
+  }
+  const input = {
+    publicId,
+    provider,
+    ...(optionId ? { optionId } : {}),
+    ...(returnValue ? { returnUrl: returnValue } : {}),
+  }
+  const resolved = await resolveCredentialGroupConnectTarget.execute({ principal, input })
+  const target =
+    resolved.kind === 'connect'
+      ? await startCredentialGroupConnect.execute({ principal, input })
+      : resolved
 
   switch (target.kind) {
     case 'ready':

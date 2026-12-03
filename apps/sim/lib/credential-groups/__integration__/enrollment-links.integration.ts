@@ -1,7 +1,8 @@
 /**
  * Enrollment links against real Postgres: issuing a link never invalidates another, an emailed
  * link's expiry binds only an unbound enrollment while self and connect links always expire, and
- * disconnect or revocation (by this app or the released one) kills every link. Only the email
+ * disconnect or revocation (by this app or the released one) kills every link. A token is resolved
+ * through indexes, never a scan of every enrollment. Only the email
  * transport and the provider code exchange are faked; the emailed link is read from what would
  * have been sent.
  */
@@ -15,19 +16,20 @@ import {
   organization,
   user,
 } from '@sim/db/schema'
+import { explainCaptured } from '@sim/db/testing/explain'
 import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { disconnectPersonalOrganizationAccount } from '@/lib/credential-groups/application/personal-organization-accounts'
+import { issueCredentialGroupConnectLink } from '@/lib/credential-groups/connect-subject'
 import {
   authenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser,
   completeAuthorizedCredentialGroupEnrollment,
   getCredentialGroupOAuthContextForEnrollment,
   inviteCredentialGroupEnrollment,
-  issueCredentialGroupConnectLink,
   resendCredentialGroupEnrollment,
   revokeCredentialGroupEnrollment,
 } from '@/lib/credential-groups/enrollments'
@@ -234,6 +236,33 @@ afterAll(async () => {
 })
 
 describe('credential group enrollment links', () => {
+  it.each([
+    ['a link row', false],
+    ['an invitation in the legacy column', true],
+  ])(
+    'finds the enrollment %s names by an index lookup, never by scanning enrollments',
+    async (_label, legacy) => {
+      const person = await createPerson()
+      const emailed = await adminInvite(person.email)
+      if (legacy)
+        await db
+          .delete(credentialGroupEnrollmentLink)
+          .where(eq(credentialGroupEnrollmentLink.enrollmentId, emailed.enrollmentId))
+
+      const plan = await explainCaptured(
+        db,
+        async () => expect(await resolves(emailed.token)).toBe(true),
+        { gucs: { enable_seqscan: 'off' } }
+      )
+
+      const enrollmentScans = plan.filter(
+        (node) => node['Relation Name'] === 'credential_group_enrollment'
+      )
+      expect(enrollmentScans.length).toBeGreaterThan(0)
+      for (const scan of enrollmentScans) expect(scan['Index Cond']).toBeDefined()
+    }
+  )
+
   it('keeps an emailed link working after the person connects themselves', async () => {
     const person = await createPerson()
     const emailed = await adminInvite(person.email)
@@ -291,8 +320,14 @@ describe('credential group enrollment links', () => {
   it('expires self and connect links even once the enrollment is bound', async () => {
     const person = await createPerson()
     const self = await selfEnroll(person.userId)
-    const connectToken = await issueCredentialGroupConnectLink(self.enrollmentId, DRIVE.id)
-    if (!connectToken) throw new Error('Connect link was not minted')
+    const connect = await issueCredentialGroupConnectLink({
+      credentialGroupId: groupId,
+      userId: person.userId,
+      optionId: DRIVE.id,
+      target: { kind: 'enrollment', enrollmentId: self.enrollmentId },
+    })
+    if (!connect.issued) throw new Error('Connect link was not minted')
+    const connectToken = connect.token
     expect(await resolves(self.token)).toBe(true)
     expect(await resolves(connectToken)).toBe(true)
 

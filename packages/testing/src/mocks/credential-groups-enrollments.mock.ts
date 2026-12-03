@@ -17,12 +17,8 @@ export class MockCredentialGroupEnrollmentError extends Error {
 /**
  * Controllable mock functions for `@/lib/credential-groups/enrollments`.
  *
- * Every function is a bare `vi.fn()` except `mockLockCredentialGroupEnrollmentLifecycle` and
- * `mockRevokeCredentialGroupEnrollmentLinks`, which resolve `undefined`,
- * `mockGetCredentialGroupEnrollmentLinkOptionId`, which resolves `null` (an unfocused link), and
- * `mockLiveEnrollmentLinkCondition`, which returns a `{ type: 'liveEnrollmentLink', tokenHash }`
- * condition node a test can find in a WHERE tree, and `mockCreateUnissuedInvitationTokenHash`,
- * which returns a fixed unissued placeholder.
+ * Every function is a bare `vi.fn()` except `mockLockCredentialGroupEnrollmentLifecycle`, which
+ * resolves `undefined`. Link storage lives in `@/lib/credential-groups/links`.
  *
  * @example
  * ```ts
@@ -35,13 +31,6 @@ export class MockCredentialGroupEnrollmentError extends Error {
 export const credentialGroupsEnrollmentsMockFns = {
   mockLockCredentialGroupEnrollmentLifecycle: vi.fn(
     async (_executor: unknown, _enrollmentId: string): Promise<void> => {}
-  ),
-  mockLiveEnrollmentLinkCondition: vi.fn((tokenHash: string) => ({
-    type: 'liveEnrollmentLink',
-    tokenHash,
-  })),
-  mockRevokeCredentialGroupEnrollmentLinks: vi.fn(
-    async (_executor: unknown, _enrollmentId: string, _now?: Date): Promise<void> => {}
   ),
   mockAuthenticatePublicCredentialGroupEnrollment: vi.fn(),
   mockBindCredentialGroupEnrollmentUser: vi.fn(),
@@ -59,13 +48,6 @@ export const credentialGroupsEnrollmentsMockFns = {
   mockGetCredentialGroupOAuthContextForEnrollment: vi.fn(),
   mockGetAuthorizedCredentialGroupMcpOAuthContext: vi.fn(),
   mockGetCredentialGroupMcpOAuthContextForEnrollment: vi.fn(),
-  mockGetCredentialGroupEnrollmentLinkOptionId: vi.fn(
-    async (_invitationTokenHash: string): Promise<string | null> => null
-  ),
-  mockIssueCredentialGroupConnectLink: vi.fn(),
-  mockLoadCredentialGroupConnectSubject: vi.fn(),
-  mockFindCredentialGroupEnrollmentLinkRecord: vi.fn(),
-  mockCreateUnissuedInvitationTokenHash: vi.fn((): string => `unissued:${'0'.repeat(55)}`),
 }
 
 const fns = credentialGroupsEnrollmentsMockFns
@@ -81,8 +63,6 @@ const fns = credentialGroupsEnrollmentsMockFns
 export const credentialGroupsEnrollmentsMock = {
   CredentialGroupEnrollmentError: MockCredentialGroupEnrollmentError,
   lockCredentialGroupEnrollmentLifecycle: fns.mockLockCredentialGroupEnrollmentLifecycle,
-  liveEnrollmentLinkCondition: fns.mockLiveEnrollmentLinkCondition,
-  revokeCredentialGroupEnrollmentLinks: fns.mockRevokeCredentialGroupEnrollmentLinks,
   authenticatePublicCredentialGroupEnrollment: fns.mockAuthenticatePublicCredentialGroupEnrollment,
   bindCredentialGroupEnrollmentUser: fns.mockBindCredentialGroupEnrollmentUser,
   listCredentialGroupEnrollments: fns.mockListCredentialGroupEnrollments,
@@ -101,9 +81,4 @@ export const credentialGroupsEnrollmentsMock = {
   getAuthorizedCredentialGroupMcpOAuthContext: fns.mockGetAuthorizedCredentialGroupMcpOAuthContext,
   getCredentialGroupMcpOAuthContextForEnrollment:
     fns.mockGetCredentialGroupMcpOAuthContextForEnrollment,
-  getCredentialGroupEnrollmentLinkOptionId: fns.mockGetCredentialGroupEnrollmentLinkOptionId,
-  issueCredentialGroupConnectLink: fns.mockIssueCredentialGroupConnectLink,
-  loadCredentialGroupConnectSubject: fns.mockLoadCredentialGroupConnectSubject,
-  findCredentialGroupEnrollmentLinkRecord: fns.mockFindCredentialGroupEnrollmentLinkRecord,
-  createUnissuedInvitationTokenHash: fns.mockCreateUnissuedInvitationTokenHash,
 }

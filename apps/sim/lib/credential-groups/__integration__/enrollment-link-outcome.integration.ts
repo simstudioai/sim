@@ -3,8 +3,9 @@
  * the token lookup, the joins that name the organization and inviter, and the identity check run
  * on stored rows. Failure modes: an unknown token, a forwarded link opened by someone else (who
  * must learn nothing but a masked address, whatever state the enrollment is in), a revoked
- * enrollment, a disabled group, a failed delivery, an expired link, and a link revoked (by a
- * disconnect) while its enrollment stays live.
+ * enrollment, a disabled group, a failed delivery (which no longer stops a live link, so is never
+ * the explanation), an expired link, an expired connect-page link (sent back to start again), and
+ * a link revoked (by a disconnect) while its enrollment stays live.
  */
 import { db } from '@sim/db'
 import {
@@ -15,6 +16,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -27,11 +29,32 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
 const inviterId = generateId()
 const inviteeId = generateId()
 const strangerId = generateId()
+const shouterId = generateId()
 const inviteeEmail = `invitee-${inviteeId}@example.test`
 const strangerEmail = `stranger-${strangerId}@example.test`
-const invitee = { id: inviteeId, email: inviteeEmail }
-const stranger = { id: strangerId, email: strangerEmail }
+const shouterEmail = `SHOUTER-${shouterId}@EXAMPLE.TEST`
+const invitee = { id: inviteeId }
+const stranger = { id: strangerId }
 const DAY_MS = 24 * 60 * 60 * 1000
+
+const DRIVE_OPTION = {
+  id: 'option-google-drive',
+  provider: 'google-drive',
+  label: 'Google Drive',
+  authorizationAppId: 'fixture-app',
+  requiredScopes: ['read'],
+  scopeVersion: 1,
+  required: false,
+  status: 'active' as const,
+}
+
+/** Explains `invitationToken` to the signed-in `user`. */
+function explain(invitationToken: string, user: { id: string }) {
+  return explainCredentialGroupEnrollmentLink.execute({
+    principal: createSessionPrincipal({ userId: user.id }),
+    input: { invitationToken },
+  })
+}
 
 const organizationIds: string[] = []
 
@@ -41,7 +64,8 @@ const organizationIds: string[] = []
  */
 async function seedEnrollment(
   values: Partial<typeof credentialGroupEnrollment.$inferInsert> & { email: string },
-  groupStatus: 'active' | 'disabled' = 'active'
+  groupStatus: 'active' | 'disabled' = 'active',
+  group: { publicId?: string; options?: (typeof credentialGroup.$inferInsert)['options'] } = {}
 ): Promise<string> {
   const token = generateId()
   const organizationId = generateId()
@@ -56,9 +80,9 @@ async function seedEnrollment(
   await db.insert(credentialGroup).values({
     id: groupId,
     organizationId,
-    publicId: generateId(),
+    publicId: group.publicId ?? generateId(),
     name: 'Accounts',
-    options: [],
+    options: group.options ?? [],
     status: groupStatus,
   })
   await db.insert(credentialGroupEnrollment).values({
@@ -103,6 +127,7 @@ beforeAll(async () => {
       { id: inviterId, name: 'Ada Admin', email: `inviter-${inviterId}@example.test` },
       { id: inviteeId, name: 'Invitee', email: inviteeEmail },
       { id: strangerId, name: 'Stranger', email: strangerEmail },
+      { id: shouterId, name: 'Shouter', email: shouterEmail },
     ].map((row) => ({ ...row, emailVerified: true, createdAt: now, updatedAt: now }))
   )
 })
@@ -110,14 +135,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.delete(credentialGroup).where(inArray(credentialGroup.organizationId, organizationIds))
   await db.delete(organization).where(inArray(organization.id, organizationIds))
-  await db.delete(user).where(inArray(user.id, [inviterId, inviteeId, strangerId]))
+  await db.delete(user).where(inArray(user.id, [inviterId, inviteeId, strangerId, shouterId]))
 })
 
 describe('explainCredentialGroupEnrollmentLink', () => {
   it('keeps an unknown token generic', async () => {
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: generateId(), user: invitee })
-    ).resolves.toEqual({ kind: 'unknown' })
+    await expect(explain(generateId(), invitee)).resolves.toEqual({ kind: 'unknown' })
   })
 
   it('tells the invitee an expired unbound link needs reissuing by its inviter', async () => {
@@ -125,9 +148,7 @@ describe('explainCredentialGroupEnrollmentLink', () => {
       email: inviteeEmail,
       invitationExpiresAt: new Date(Date.now() - DAY_MS),
     })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({
+    await expect(explain(token, invitee)).resolves.toEqual({
       kind: 'needs_new_link',
       reason: 'expired',
       organizationName: 'Acme Corp',
@@ -137,16 +158,14 @@ describe('explainCredentialGroupEnrollmentLink', () => {
 
   it('matches the invited email case-insensitively for an unbound link', async () => {
     const token = await seedEnrollment({
-      email: inviteeEmail,
+      email: shouterEmail.toLowerCase(),
       status: 'revoked',
       revokedAt: new Date(),
     })
-    await expect(
-      explainCredentialGroupEnrollmentLink({
-        invitationToken: token,
-        user: { id: inviteeId, email: inviteeEmail.toUpperCase() },
-      })
-    ).resolves.toEqual({ kind: 'revoked', organizationName: 'Acme Corp' })
+    await expect(explain(token, { id: shouterId })).resolves.toEqual({
+      kind: 'revoked',
+      organizationName: 'Acme Corp',
+    })
   })
 
   it('tells the bound person a revoked enrollment is no longer needed', async () => {
@@ -156,27 +175,54 @@ describe('explainCredentialGroupEnrollmentLink', () => {
       status: 'completed',
       revokedAt: new Date(),
     })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({ kind: 'revoked', organizationName: 'Acme Corp' })
+    await expect(explain(token, invitee)).resolves.toEqual({
+      kind: 'revoked',
+      organizationName: 'Acme Corp',
+    })
   })
 
   it('names the paused group to its invitee', async () => {
     const token = await seedEnrollment({ email: inviteeEmail }, 'disabled')
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({ kind: 'paused', organizationName: 'Acme Corp' })
+    await expect(explain(token, invitee)).resolves.toEqual({
+      kind: 'paused',
+      organizationName: 'Acme Corp',
+    })
   })
 
-  it('tells the matching person a link whose delivery failed needs reissuing', async () => {
-    const token = await seedEnrollment({ email: inviteeEmail, status: 'delivery_failed' })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({
+  it('never blames a failed delivery, which no longer stops a live link', async () => {
+    const live = await seedEnrollment({ email: inviteeEmail, status: 'delivery_failed' })
+    await expect(explain(live, invitee)).resolves.toEqual({ kind: 'unavailable' })
+
+    const expired = await seedEnrollment({
+      email: inviteeEmail,
+      status: 'delivery_failed',
+      invitationExpiresAt: new Date(Date.now() - DAY_MS),
+    })
+    await expect(explain(expired, invitee)).resolves.toMatchObject({
       kind: 'needs_new_link',
-      reason: 'delivery_failed',
+      reason: 'expired',
+    })
+  })
+
+  it('sends an expired connect-page link back to the connect page to start again', async () => {
+    const publicId = generateId()
+    const enrollmentToken = await seedEnrollment(
+      { email: inviteeEmail, userId: inviteeId },
+      'active',
+      {
+        publicId,
+        options: [DRIVE_OPTION],
+      }
+    )
+    const token = await seedLink(enrollmentToken, {
+      purpose: 'connect',
+      optionId: DRIVE_OPTION.id,
+      expiresAt: new Date(Date.now() - DAY_MS),
+    })
+    await expect(explain(token, invitee)).resolves.toEqual({
+      kind: 'reopen',
       organizationName: 'Acme Corp',
-      inviterName: 'Ada Admin',
+      connect: { publicId, provider: 'google-drive', optionId: DRIVE_OPTION.id },
     })
   })
 
@@ -190,9 +236,10 @@ describe('explainCredentialGroupEnrollmentLink', () => {
     'shows someone else holding %s only a masked address',
     async (_label, values, groupStatus) => {
       const token = await seedEnrollment({ email: inviteeEmail, ...values }, groupStatus)
-      await expect(
-        explainCredentialGroupEnrollmentLink({ invitationToken: token, user: stranger })
-      ).resolves.toEqual({ kind: 'wrong_account', maskedEmail: 'i***@example.test' })
+      await expect(explain(token, stranger)).resolves.toEqual({
+        kind: 'wrong_account',
+        maskedEmail: 'i***@example.test',
+      })
     }
   )
 
@@ -202,24 +249,21 @@ describe('explainCredentialGroupEnrollmentLink', () => {
       userId: inviteeId,
       status: 'in_progress',
     })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: stranger })
-    ).resolves.toEqual({ kind: 'wrong_account', maskedEmail: 's***@example.test' })
+    await expect(explain(token, stranger)).resolves.toEqual({
+      kind: 'wrong_account',
+      maskedEmail: 's***@example.test',
+    })
   })
 
   it('stays generic for a live link that already belongs to the person', async () => {
     const token = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({ kind: 'unavailable' })
+    await expect(explain(token, invitee)).resolves.toEqual({ kind: 'unavailable' })
   })
 
   it('tells the person a link revoked by a disconnect needs reissuing while the enrollment lives', async () => {
     const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
     const token = await seedLink(enrollmentToken, { revokedAt: new Date() })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({
+    await expect(explain(token, invitee)).resolves.toEqual({
       kind: 'needs_new_link',
       reason: 'link_revoked',
       organizationName: 'Acme Corp',
@@ -230,9 +274,7 @@ describe('explainCredentialGroupEnrollmentLink', () => {
   it('never calls an expired emailed link of a bound person expired', async () => {
     const enrollmentToken = await seedEnrollment({ email: inviteeEmail, userId: inviteeId })
     const token = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toEqual({ kind: 'unavailable' })
+    await expect(explain(token, invitee)).resolves.toEqual({ kind: 'unavailable' })
   })
 
   it('calls an expired connect link of a bound person expired', async () => {
@@ -241,16 +283,18 @@ describe('explainCredentialGroupEnrollmentLink', () => {
       purpose: 'connect',
       expiresAt: new Date(Date.now() - DAY_MS),
     })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toMatchObject({ kind: 'needs_new_link', reason: 'expired' })
+    await expect(explain(token, invitee)).resolves.toMatchObject({
+      kind: 'needs_new_link',
+      reason: 'expired',
+    })
   })
 
   it('reports an unbound link expired by its own expiry, not the legacy column', async () => {
     const enrollmentToken = await seedEnrollment({ email: inviteeEmail })
     const token = await seedLink(enrollmentToken, { expiresAt: new Date(Date.now() - DAY_MS) })
-    await expect(
-      explainCredentialGroupEnrollmentLink({ invitationToken: token, user: invitee })
-    ).resolves.toMatchObject({ kind: 'needs_new_link', reason: 'expired' })
+    await expect(explain(token, invitee)).resolves.toMatchObject({
+      kind: 'needs_new_link',
+      reason: 'expired',
+    })
   })
 })

@@ -3,8 +3,9 @@ import { NextResponse } from 'next/server'
 import { confirmCredentialGroupConnectContract } from '@/lib/api/contracts/credential-groups'
 import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
+import { isSameOrigin } from '@/lib/core/utils/validation'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
+import { startCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
   buildCredentialGroupConnectHandoffPath,
   buildCredentialGroupConnectPath,
@@ -25,13 +26,30 @@ function seeOther(location: string): NextResponse {
 }
 
 /**
+ * Whether the POST came from a page on this origin. The browser sets `Sec-Fetch-Site` and
+ * `Origin` and page script cannot forge either, so a cross-site form or a `same-site` sibling
+ * subdomain cannot enroll the signed-in person. A client that sends neither is refused.
+ */
+function isSameOriginPost(request: NextRequest): boolean {
+  const fetchSite = request.headers.get('sec-fetch-site')
+  if (fetchSite) return fetchSite === 'same-origin'
+  const origin = request.headers.get('origin')
+  return origin !== null && isSameOrigin(origin)
+}
+
+/**
  * The connect page's "Connect" button for an organization member with no enrollment: enrolls
  * them and continues to the focused enrollment page. Any other outcome goes back to the connect
  * page, which explains it, so this route never renders a state of its own.
  */
 export const POST = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ publicId: string }> }) => {
-    const limited = await enforcePublicCredentialGroupIpRateLimit(request, 'metadata')
+    if (!isSameOriginPost(request))
+      return NextResponse.json(
+        { error: 'Cross-site request refused' },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } }
+      )
+    const limited = await enforcePublicCredentialGroupIpRateLimit(request, 'connect-confirm')
     if (limited) return limited
 
     const parsed = await parseRequest(confirmCredentialGroupConnectContract, request, context)
@@ -49,7 +67,7 @@ export const POST = withRouteHandler(
     if (!session?.user?.emailVerified) return seeOther(connectPath)
     if (await isCredentialGroupConnectUserRateLimited(session.user.id)) return seeOther(connectPath)
 
-    const target = await resolveCredentialGroupConnectTarget.execute({
+    const target = await startCredentialGroupConnect.execute({
       principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
       input: {
         publicId,

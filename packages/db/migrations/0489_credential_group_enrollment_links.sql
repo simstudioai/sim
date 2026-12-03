@@ -3,6 +3,9 @@
 -- writing it (mirroring the newest link), so the released app and a rollback keep resolving
 -- invitations through it. Every statement is idempotent: a replay after an earlier migration's
 -- embedded COMMIT re-runs this file in autocommit.
+-- Contract, in two later migrations: first make invitation_token_hash nullable and stop writing
+-- it (enrollments created without an emailed link then store null instead of an 'unissued:'
+-- placeholder), then drop it with its unique index and length check.
 DO $$ BEGIN
   CREATE TYPE "public"."credential_group_enrollment_link_purpose" AS ENUM('email', 'self', 'connect');
 EXCEPTION WHEN duplicate_object THEN NULL;

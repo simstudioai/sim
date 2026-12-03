@@ -15,10 +15,10 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { resolveAccountWrite } from '@/lib/credential-groups/account-rules'
 import {
   type CredentialGroupOAuthContext,
-  liveEnrollmentLinkCondition,
   lockCredentialGroupEnrollmentLifecycle,
 } from '@/lib/credential-groups/enrollments'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
+import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import {
   type CredentialGroupOAuthAttempt,

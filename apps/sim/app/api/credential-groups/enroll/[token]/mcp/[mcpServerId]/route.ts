@@ -7,7 +7,7 @@ import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { authenticateCredentialGroupEnrollment } from '@/lib/credential-groups/application/enrollment-auth'
 import { startPublicCredentialGroupMcpOAuth } from '@/lib/credential-groups/application/public-enrollment'
-import { CredentialGroupLinkFocusError } from '@/lib/credential-groups/provider-adapter'
+import { isCredentialGroupLinkFocusError } from '@/lib/credential-groups/links'
 import {
   enforceCredentialGroupEnrollmentOAuthRateLimit,
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
@@ -64,7 +64,7 @@ export const GET = withRouteHandler(
       response.headers.set('Referrer-Policy', 'no-referrer')
       return response
     } catch (error) {
-      if (error instanceof CredentialGroupLinkFocusError) return backToEnrollment('other_option')
+      if (isCredentialGroupLinkFocusError(error)) return backToEnrollment('other_option')
       logger.error('Failed to start managed MCP OAuth authorization', {
         error: getErrorMessage(error),
       })

@@ -18,6 +18,7 @@ import {
   explainCredentialGroupEnrollmentLink,
 } from '@/lib/credential-groups/application/enrollment-link-outcome'
 import { readPublicCredentialGroupEnrollment } from '@/lib/credential-groups/application/public-enrollment'
+import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect-url'
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups/oauth-completion'
@@ -53,6 +54,8 @@ interface EnrollmentLinkProblemProps {
   outcome: CredentialGroupEnrollmentLinkOutcome
   signedInEmail: string
   callbackUrl: string
+  /** An allowed Slack destination the link carried, offered beside a way to start over. */
+  slackReturnUrl?: string
   fallbackMessage?: string
 }
 
@@ -71,6 +74,7 @@ function EnrollmentLinkProblem({
   outcome,
   signedInEmail,
   callbackUrl,
+  slackReturnUrl,
   fallbackMessage,
 }: EnrollmentLinkProblemProps) {
   const organizationName =
@@ -97,6 +101,27 @@ function EnrollmentLinkProblem({
           title='Connections paused'
           message={`${organizationName} isn’t collecting account connections right now.`}
         />
+      )
+    case 'reopen':
+      return (
+        <PageShell>
+          <SourceCompletion kind='enrollment' id={token} error='unavailable' />
+          <div className='au:my-auto au:py-16 au:text-center'>
+            <AuthHeader title='Link expired' />
+            <div className='au:mt-6 au:flex au:justify-center au:gap-2'>
+              {slackReturnUrl && <ChipLink href={slackReturnUrl}>Return to Slack</ChipLink>}
+              <ChipLink
+                href={buildCredentialGroupConnectPath({
+                  ...outcome.connect,
+                  returnValue: slackReturnUrl ? 'slack' : undefined,
+                })}
+                variant='primary'
+              >
+                Start again
+              </ChipLink>
+            </div>
+          </div>
+        </PageShell>
       )
     case 'needs_new_link':
       return (
@@ -194,18 +219,18 @@ export default async function CredentialGroupEnrollmentPage({
         recoveryLabel='Verify email'
       />
     )
-  const signedInUser = { id: session.user.id, email: session.user.email }
   const explainLinkProblem = async (fallbackMessage?: string) => (
     <EnrollmentLinkProblem
       token={token}
       outcome={
-        await explainCredentialGroupEnrollmentLink({
-          invitationToken: token,
-          user: signedInUser,
+        await explainCredentialGroupEnrollmentLink.execute({
+          principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
+          input: { invitationToken: token },
         })
       }
-      signedInEmail={signedInUser.email}
+      signedInEmail={session.user.email}
       callbackUrl={callbackUrl}
+      slackReturnUrl={slackReturnUrl}
       fallbackMessage={fallbackMessage}
     />
   )

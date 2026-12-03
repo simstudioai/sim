@@ -5,7 +5,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { authenticateCredentialGroupEnrollment } from '@/lib/credential-groups/application/enrollment-auth'
 import { completePublicCredentialGroupEnrollment } from '@/lib/credential-groups/application/public-enrollment'
-import { CredentialGroupLinkFocusError } from '@/lib/credential-groups/provider-adapter'
+import { isCredentialGroupLinkFocusError } from '@/lib/credential-groups/links'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import {
   createCredentialGroupCompletionRedirect,
@@ -34,17 +34,14 @@ export const POST = withRouteHandler(
     const completion = await completePublicCredentialGroupEnrollment
       .execute({ principal, input: returnUrl ? { returnUrl } : {}, request })
       .catch((error: unknown) => {
-        if (error instanceof CredentialGroupLinkFocusError) return 'focused' as const
+        if (isCredentialGroupLinkFocusError(error)) return 'focused' as const
         if (asOrchestrationError(error)?.code === 'not_found') return null
         throw error
       })
     if (completion === 'focused') return backToEnrollment('other_option')
     if (!completion || completion.completed === null) return backToEnrollment('unavailable')
-    return createCredentialGroupCompletionRedirect(
-      undefined,
-      undefined,
-      undefined,
-      completion.completionReturnId
-    )
+    return createCredentialGroupCompletionRedirect({
+      completionReturnId: completion.completionReturnId,
+    })
   }
 )

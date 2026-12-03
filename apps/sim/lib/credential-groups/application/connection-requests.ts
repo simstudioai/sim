@@ -21,8 +21,11 @@ import {
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import {
+  CONNECTION_REQUESTS_OFF,
+  connectionRequestRefusal,
+} from '@/lib/credential-groups/connection-request-policy'
+import {
   ConnectionRequestDailyLimitError,
-  loadConnectionRequestGroup,
   loadConnectionRequestPolicy,
   loadOrganizationAccountConnectionStatus,
   type OrganizationAccountConnectionStatus,
@@ -38,6 +41,11 @@ export interface OrganizationAccountConnectionInput {
   email: string
   /** Credential provider ID, as Find Organization Account takes it. */
   providerId: string
+  /**
+   * Where the connect page offers to send the person once connected. Only `slack`, the Slack
+   * app's generic deep link, can be asked for; a workflow never supplies a URL.
+   */
+  returnTo?: 'slack'
 }
 
 export interface OrganizationAccountConnectionStatusResult {
@@ -145,23 +153,21 @@ export const getOrganizationAccountConnectionStatus = defineAuthorizedWorkspaceU
       requireWorkspacePolicy(context),
       input.providerId
     )
-    const [{ status, credentialId }, group] = await Promise.all([
-      loadOrganizationAccountConnectionStatus({
-        organizationId: context.organizationId,
-        credentialGroupId: context.credentialGroupId,
-        credentialGroupOptionIds: options.map((option) => option.id),
-        email,
-        providerId: input.providerId,
-      }),
-      loadConnectionRequestGroup(context.credentialGroupId),
-    ])
+    const { status, credentialId } = await loadOrganizationAccountConnectionStatus({
+      organizationId: context.organizationId,
+      credentialGroupId: context.credentialGroupId,
+      credentialGroupOptionIds: options.map((option) => option.id),
+      email,
+      providerId: input.providerId,
+    })
     return {
       status,
       connected: status === 'connected',
       credentialId,
       connectUrl: buildCredentialGroupConnectUrl({
-        publicId: group.publicId,
+        publicId: context.publicId,
         provider: input.providerId,
+        returnKey: input.returnTo,
       }),
     }
   },
@@ -182,8 +188,11 @@ interface RecordedRequest extends OrganizationAccountConnectionRequestResult {
  */
 export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUseCase({
   operation: credentialGroupOperations.requestConnection,
-  resolveContext: ({ input }: { input: OrganizationAccountConnectionInput }) =>
-    resolveOrganizationAccountsWorkspaceContext(input.workspaceId),
+  resolveContext: async ({ input }: { input: OrganizationAccountConnectionInput }) => {
+    const context = await resolveOrganizationAccountsWorkspaceContext(input.workspaceId)
+    const { policy } = await loadConnectionRequestPolicy(context.credentialGroupId)
+    return { ...context, connectionRequestPolicy: policy ?? CONNECTION_REQUESTS_OFF }
+  },
   authorizationOptions: { delegation: credentialGroupDelegationPolicy },
   async authorizeResource({ principal, context }) {
     requireCredentialGroupWorkflowActor(principal)
@@ -193,37 +202,19 @@ export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUse
     const { workflowId } = requireCurrentWorkflow(principal)
     const email = requireRequestableEmail(input.email)
     const accessPolicy = requireWorkspacePolicy(context)
-    const { policy: requests } = await loadConnectionRequestPolicy(context.credentialGroupId)
-    if (!requests?.enabled)
-      throw new OrchestrationError(
-        'forbidden',
-        'Workflow connection requests are turned off for this organization'
-      )
-    if (
-      requests.workspaces.mode === 'selected' &&
-      !requests.workspaces.workspaceIds.includes(context.workspaceId)
-    )
-      throw new OrchestrationError(
-        'forbidden',
-        'This workspace is not allowed to request connections'
-      )
-    const domain = email.slice(email.lastIndexOf('@') + 1)
-    if (!requests.emailDomains.includes(domain))
-      throw new OrchestrationError(
-        'forbidden',
-        `Connection requests are not allowed for ${domain} addresses`
-      )
-    if (!requests.providers.includes(input.providerId))
-      throw new OrchestrationError(
-        'forbidden',
-        `Connection requests are not allowed for ${input.providerId}`
-      )
+    const policy = context.connectionRequestPolicy
+    const refusal = connectionRequestRefusal(policy, {
+      workspaceId: context.workspaceId,
+      email,
+      providerId: input.providerId,
+    })
+    if (refusal) throw new OrchestrationError('forbidden', refusal)
     const { label } = requireAllowedProviderOptions(context, accessPolicy, input.providerId)
 
-    const group = await loadConnectionRequestGroup(context.credentialGroupId)
     const connectUrl = buildCredentialGroupConnectUrl({
-      publicId: group.publicId,
+      publicId: context.publicId,
       provider: input.providerId,
+      returnKey: input.returnTo,
     })
     let recorded
     try {
@@ -234,8 +225,8 @@ export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUse
         workflowId,
         providerName: label,
         connectUrl,
-        dailyLimit: requests.dailyLimit,
-        sendEmail: requests.sendEmail,
+        dailyLimit: policy.dailyLimit,
+        sendEmail: policy.sendEmail,
       })
     } catch (error) {
       if (error instanceof ConnectionRequestDailyLimitError)

@@ -37,6 +37,7 @@ type PublicCredentialGroupRateLimitScope =
   | 'oauth-start'
   | 'oauth-callback'
   | 'complete'
+  | 'connect-confirm'
 
 function rateLimitResponse(retryAfterMs: number | undefined, fallbackMs: number): NextResponse {
   const retryAfterSeconds = Math.ceil((retryAfterMs ?? fallbackMs) / 1000)
@@ -54,7 +55,8 @@ function rateLimitResponse(retryAfterMs: number | undefined, fallbackMs: number)
 
 function configForPublicScope(scope: PublicCredentialGroupRateLimitScope): TokenBucketConfig {
   if (scope === 'metadata') return PUBLIC_ENROLLMENT_METADATA_RATE_LIMIT
-  if (scope === 'oauth-start' || scope === 'complete') return PUBLIC_OAUTH_START_RATE_LIMIT
+  if (scope === 'oauth-start' || scope === 'complete' || scope === 'connect-confirm')
+    return PUBLIC_OAUTH_START_RATE_LIMIT
   return PUBLIC_OAUTH_CALLBACK_RATE_LIMIT
 }
 

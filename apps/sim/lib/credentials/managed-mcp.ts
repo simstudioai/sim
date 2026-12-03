@@ -22,10 +22,8 @@ import {
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { resolveAccountWrite } from '@/lib/credential-groups/account-rules'
 import type { OrganizationCredentialType } from '@/lib/credential-groups/credential-types'
-import {
-  liveEnrollmentLinkCondition,
-  lockCredentialGroupEnrollmentLifecycle,
-} from '@/lib/credential-groups/enrollments'
+import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
+import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import {
   getManagedMcpConnector,
   managedMcpAccountLimit,

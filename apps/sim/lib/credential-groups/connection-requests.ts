@@ -1,7 +1,6 @@
 import { db } from '@sim/db'
 import {
   credential,
-  credentialGroup,
   credentialGroupConnectionRequest,
   credentialGroupConnectionRequestPolicy,
   credentialGroupEnrollment,
@@ -23,15 +22,11 @@ import {
   LIVE_ENROLLMENT_STATUSES,
   listCredentialGroupCredentialReferences,
 } from '@/lib/credential-groups/credentials'
-import {
-  createUnissuedInvitationTokenHash,
-  lockCredentialGroupInvitationTarget,
-} from '@/lib/credential-groups/enrollments'
+import { lockCredentialGroupInvitationTarget } from '@/lib/credential-groups/enrollments'
+import { DAY_MS } from '@/lib/credential-groups/limits'
+import { createUnissuedInvitationTokenHash, INVITATION_TTL_MS } from '@/lib/credential-groups/links'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 
-const DAY_MS = 24 * 60 * 60 * 1000
-/** Matches the admin invitation lifetime, so an unbound requested enrollment ages out alike. */
-const REQUESTED_ENROLLMENT_TTL_MS = 7 * DAY_MS
 /** Reminders a workflow-requested enrollment may receive after its first email. */
 const CONNECTION_REQUEST_MAX_REMINDERS = 3
 /** No reminder goes out for an enrollment requested longer ago than this. */
@@ -102,17 +97,6 @@ export async function loadOrganizationAccountConnectionStatus(input: {
   return stale
     ? { status: 'needs_reconnect', credentialId: null }
     : { status: 'not_connected', credentialId: null }
-}
-
-/** The group's public identity, for the connect link. */
-export async function loadConnectionRequestGroup(credentialGroupId: string) {
-  const [row] = await db
-    .select({ publicId: credentialGroup.publicId })
-    .from(credentialGroup)
-    .where(eq(credentialGroup.id, credentialGroupId))
-    .limit(1)
-  if (!row) throw new Error('Credential group not found')
-  return row
 }
 
 /**
@@ -206,14 +190,14 @@ interface RecordedConnectionRequest {
  * Only an absent enrollment is created. An existing one keeps its status and attribution: a
  * revoked person stays revoked, an admin's invitation stays the admin's, and a connected person
  * stays connected. The only write to an existing row is a reminder on an unbound, still-invited
- * enrollment a workflow created: when nobody asked for this address in the last day, the
+ * enrollment a workflow created (including one whose last email failed): when nobody asked for this address in the last day, the
  * enrollment was requested within the last 30 days, and it has had fewer than
  * {@link CONNECTION_REQUEST_MAX_REMINDERS} reminders. That update re-checks the row's state, so a
  * revocation committed meanwhile sends nothing.
  *
  * Emails are enqueued on the outbox in the same transaction, so nothing here waits on rendering
  * or delivery. Log rows are only read inside the cap's one-day window and are pruned after two
- * days by {@link pruneCredentialGroupConnectHistory}.
+ * days by the hourly `cleanup-credential-group-links` job.
  */
 export async function recordCredentialGroupConnectionRequest(input: {
   credentialGroupId: string
@@ -307,7 +291,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
         .where(
           and(
             eq(credentialGroupEnrollment.id, existing.id),
-            eq(credentialGroupEnrollment.status, 'invited'),
+            inArray(credentialGroupEnrollment.status, ['invited', 'delivery_failed']),
             isNull(credentialGroupEnrollment.userId),
             isNotNull(credentialGroupEnrollment.requestedByWorkflowId),
             lt(
@@ -336,7 +320,8 @@ export async function recordCredentialGroupConnectionRequest(input: {
       status: 'invited',
       /** No invitation link is issued: the person signs in on the connect page instead. */
       invitationTokenHash: createUnissuedInvitationTokenHash(),
-      invitationExpiresAt: new Date(now.getTime() + REQUESTED_ENROLLMENT_TTL_MS),
+      /** The admin invitation lifetime, so an unbound requested enrollment ages out alike. */
+      invitationExpiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
       invitedAt: now,
       sentAt: input.sendEmail ? now : null,
       createdBy: null,

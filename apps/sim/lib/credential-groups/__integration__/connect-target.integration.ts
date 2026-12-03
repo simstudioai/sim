@@ -1,6 +1,7 @@
 /**
- * The secret-free connect URL against real Postgres: who it opens for, what it mints, and how the
- * focused link it mints is held to its one account option. Failure modes: an invited person
+ * The secret-free connect URL against real Postgres: who it opens for, what it mints (resolving
+ * alone mints and binds nothing), and how the focused link it mints is held to its one account
+ * option. Failure modes: an invited person
  * (minted link scoped to the option, one hour, enrollment fields untouched), an enrollment bound
  * to someone else, an unverified session, a revoked enrollment, a stranger, an organization member
  * with no enrollment (enrolled only on the confirmation, never on the page load), a member the
@@ -33,7 +34,10 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
-import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
+import {
+  resolveCredentialGroupConnectTarget,
+  startCredentialGroupConnect,
+} from '@/lib/credential-groups/application/connect-target'
 import {
   completePublicCredentialGroupEnrollment,
   completePublicCredentialGroupOAuth,
@@ -46,8 +50,8 @@ import {
   lockCredentialGroupInvitationTarget,
   revokeCredentialGroupEnrollment,
 } from '@/lib/credential-groups/enrollments'
+import { CredentialGroupLinkFocusError } from '@/lib/credential-groups/links'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
-import { CredentialGroupLinkFocusError } from '@/lib/credential-groups/provider-adapter'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
 import { ensureWorkspaceAccountsGroup } from '@/lib/credential-groups/service'
 
@@ -194,7 +198,7 @@ function resolveTarget(
     confirmSelfEnrollment?: boolean
   }
 ) {
-  return resolveCredentialGroupConnectTarget.execute({
+  return startCredentialGroupConnect.execute({
     principal: createSessionPrincipal({ userId }),
     input: { provider: DRIVE_PROVIDER_ID, ...input },
   })
@@ -278,7 +282,7 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, userIds))
 })
 
-describe('resolveCredentialGroupConnectTarget', () => {
+describe('startCredentialGroupConnect', () => {
   it('mints a one-hour connect link scoped to the option and binds the invited person', async () => {
     const fixture = await createOrganization()
     const person = await createPerson()
@@ -314,6 +318,36 @@ describe('resolveCredentialGroupConnectTarget', () => {
       invitedAt: before.invitedAt,
       invitationTokenHash: before.invitationTokenHash,
     })
+  })
+
+  it('resolves without binding the person or minting a link', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    const enrollment = await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+
+    await expect(
+      resolveCredentialGroupConnectTarget.execute({
+        principal: createSessionPrincipal({ userId: person.userId }),
+        input: { publicId: fixture.publicId, provider: DRIVE_PROVIDER_ID },
+      })
+    ).resolves.toEqual({
+      kind: 'connect',
+      organizationName: 'Acme',
+      provider: 'google-drive',
+      optionId: DRIVE.id,
+    })
+    expect((await enrollmentOf(fixture.groupId, person.email)).userId).toBeNull()
+    const links = await db
+      .select()
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollment.id))
+    expect(links.every((link) => link.purpose !== 'connect')).toBe(true)
   })
 
   it('refuses an enrollment bound to another user as the wrong account', async () => {

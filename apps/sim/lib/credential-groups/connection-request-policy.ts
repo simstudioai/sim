@@ -82,4 +82,35 @@ export const connectionRequestPolicySchema = storedConnectionRequestPolicySchema
 )
 
 export type ConnectionRequestPolicy = z.output<typeof storedConnectionRequestPolicySchema>
-export type ConnectionRequestPolicyInput = z.input<typeof connectionRequestPolicySchema>
+
+/** The policy of an organization whose admin never saved one: requests are off. */
+export const CONNECTION_REQUESTS_OFF: ConnectionRequestPolicy = {
+  enabled: false,
+  workspaces: { mode: 'all' },
+  emailDomains: [],
+  providers: [],
+  dailyLimit: CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
+  sendEmail: false,
+}
+
+/**
+ * Why the admin's policy refuses a workflow's connection request, or null when it allows it. The
+ * reasons describe the workflow author's configuration, never the person asked.
+ */
+export function connectionRequestRefusal(
+  policy: ConnectionRequestPolicy,
+  request: { workspaceId: string; email: string; providerId: string }
+): string | null {
+  if (!policy.enabled) return 'Workflow connection requests are turned off for this organization'
+  if (
+    policy.workspaces.mode === 'selected' &&
+    !policy.workspaces.workspaceIds.includes(request.workspaceId)
+  )
+    return 'This workspace is not allowed to request connections'
+  const domain = request.email.slice(request.email.lastIndexOf('@') + 1)
+  if (!policy.emailDomains.includes(domain))
+    return `Connection requests are not allowed for ${domain} addresses`
+  if (!policy.providers.includes(request.providerId))
+    return `Connection requests are not allowed for ${request.providerId}`
+  return null
+}

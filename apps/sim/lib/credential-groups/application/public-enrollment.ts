@@ -17,11 +17,14 @@ import {
   getAuthorizedCredentialGroupMcpOAuthContext,
   getAuthorizedCredentialGroupOAuthContext,
   getAuthorizedPublicCredentialGroupEnrollment,
-  getCredentialGroupEnrollmentLinkOptionId,
   getCredentialGroupMcpOAuthContextForEnrollment,
   getCredentialGroupOAuthContextForEnrollment,
   type PublicCredentialGroupEnrollmentIdentity,
 } from '@/lib/credential-groups/enrollments'
+import {
+  CredentialGroupLinkFocusError,
+  getCredentialGroupEnrollmentLinkOptionId,
+} from '@/lib/credential-groups/links'
 import {
   completeCredentialGroupMcpOAuth,
   startCredentialGroupMcpOAuth,
@@ -32,10 +35,7 @@ import {
   startCredentialGroupOAuth,
 } from '@/lib/credential-groups/oauth'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
-import {
-  CredentialGroupInvitationUnavailableError,
-  CredentialGroupLinkFocusError,
-} from '@/lib/credential-groups/provider-adapter'
+import { CredentialGroupInvitationUnavailableError } from '@/lib/credential-groups/provider-adapter'
 import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { fireCredentialGroupTrigger } from '@/lib/credential-groups/trigger'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
