@@ -818,6 +818,11 @@ describe('sandbox kind availability', () => {
       expected: { function: false, mothership: false, doc: false, pi: false },
     },
     {
+      name: 'Kubernetes with a memory limit too large to represent',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_MEMORY: '1e9999' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
       name: 'Kubernetes with quantities in every grammar form',
       values: {
         ...KUBERNETES_FULL,

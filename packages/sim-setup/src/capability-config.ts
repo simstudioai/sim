@@ -668,7 +668,16 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
               id: 'runtime-class',
               label: 'Isolating RuntimeClass',
               hint: 'gVisor, Kata, or a microVM runtime installed in the cluster',
-              currentWhen: { kind: 'present', key: 'SANDBOX_K8S_RUNTIME_CLASS' },
+              currentWhen: {
+                kind: 'all',
+                conditions: [
+                  { kind: 'present', key: 'SANDBOX_K8S_RUNTIME_CLASS' },
+                  {
+                    kind: 'not',
+                    condition: { kind: 'truthy', key: 'SANDBOX_K8S_ALLOW_UNISOLATED' },
+                  },
+                ],
+              },
               prompts: [
                 {
                   type: 'field',

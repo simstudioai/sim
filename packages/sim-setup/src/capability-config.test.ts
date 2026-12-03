@@ -79,4 +79,16 @@ describe('capability setup configuration', () => {
     expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_IMAGE_PULL_SECRET: 'ghcr' })).toBe(true)
     expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_RUNTIME_CLASS: 'gvisor' })).toBe(false)
   })
+
+  it('keeps the shared-kernel opt-in as the current isolation choice when a runtime class is also set', () => {
+    const isolation = SANDBOX_SETUP.providers.kubernetes.prompts.find(
+      (prompt) => prompt.type === 'choice' && prompt.id === 'kubernetes-isolation'
+    )
+    const options = isolation?.type === 'choice' ? isolation.options : []
+    const values = { SANDBOX_K8S_RUNTIME_CLASS: 'gvisor', SANDBOX_K8S_ALLOW_UNISOLATED: 'true' }
+    const current = options.filter(
+      (option) => option.currentWhen && matchesSetupCondition(option.currentWhen, values)
+    )
+    expect(current.map((option) => option.id)).toEqual(['unisolated'])
+  })
 })

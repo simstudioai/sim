@@ -1113,7 +1113,9 @@ export function kubernetesQuantityValue(quantity: string): number | null {
   const match = KUBERNETES_QUANTITY_PATTERN.exec(quantity)
   if (!match) return null
   const [, mantissa, exponent = '', suffix] = match
-  return Number(`${mantissa}${exponent}`) * (suffix ? KUBERNETES_QUANTITY_SUFFIXES[suffix] : 1)
+  const value =
+    Number(`${mantissa}${exponent}`) * (suffix ? KUBERNETES_QUANTITY_SUFFIXES[suffix] : 1)
+  return Number.isFinite(value) ? value : null
 }
 
 const KUBERNETES_QUANTITY_KEYS = [
