@@ -196,11 +196,7 @@ export class McpConnectionManager {
                 throw new McpOauthAuthorizationRequiredError(config.id, config.name)
               }
               const preregistered = await loadPreregisteredClient(config.id)
-              return new SimMcpOauthProvider({
-                row: current,
-                serverUrl,
-                preregistered,
-              })
+              return new SimMcpOauthProvider({ row: current, serverUrl, preregistered })
             },
           }
         }

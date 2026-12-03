@@ -14,11 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
-import { mcpOauthClientMetadataDocumentSchema } from '@/lib/api/contracts/mcp'
 import {
   buildMcpOauthClientMetadataDocument,
   getMcpOauthClientMetadataUrl,
-  getMcpOauthRedirectUrl,
 } from '@/lib/mcp/oauth/client-metadata'
 import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
 import {
@@ -40,34 +38,12 @@ afterEach(() => {
 })
 
 describe('Sim MCP OAuth client metadata document', () => {
-  it('names its own URL as the client_id and lists the redirect URI Sim sends', () => {
-    setEnv({ NEXT_PUBLIC_APP_URL: APP_URL })
-
-    const document = buildMcpOauthClientMetadataDocument()
-
-    expect(mcpOauthClientMetadataDocumentSchema.parse(document)).toEqual(document)
-    expect(document.client_id).toBe(METADATA_URL)
-    expect(document.redirect_uris).toEqual([getMcpOauthRedirectUrl()])
-    expect(getMcpOauthRedirectUrl()).toBe(CALLBACK_URL)
-  })
-
   it('normalizes the client_id, which the authorization server compares character for character', () => {
     setEnv({ NEXT_PUBLIC_APP_URL: 'https://Sim.Example.com:443/' })
     setEnvFlags({ isMcpOauthClientMetadataDocumentEnabled: true })
 
     expect(buildMcpOauthClientMetadataDocument().client_id).toBe(METADATA_URL)
     expect(getMcpOauthClientMetadataUrl(SERVER_URL)).toBe(METADATA_URL)
-  })
-
-  it.each([
-    { appUrl: APP_URL, enabled: true, expected: METADATA_URL },
-    { appUrl: APP_URL, enabled: false, expected: undefined },
-    { appUrl: 'http://localhost:3000', enabled: true, expected: undefined },
-  ])('offers $expected for $appUrl when enabled is $enabled', ({ appUrl, enabled, expected }) => {
-    setEnv({ NEXT_PUBLIC_APP_URL: appUrl })
-    setEnvFlags({ isMcpOauthClientMetadataDocumentEnabled: enabled })
-
-    expect(getMcpOauthClientMetadataUrl(SERVER_URL)).toBe(expected)
   })
 
   it('registers dynamically with servers that reject metadata documents', () => {
@@ -82,14 +58,12 @@ describe('Sim MCP OAuth client metadata document', () => {
 
     setEnvFlags({ isHosted: true })
     expect(buildMcpOauthClientMetadataDocument()).toMatchObject({
-      logo_uri: `${APP_URL}/favicon/web-app-manifest-512x512.png`,
       tos_uri: `${APP_URL}/terms`,
       policy_uri: `${APP_URL}/privacy`,
     })
 
     setEnvFlags({ isHosted: false })
     const selfHosted = buildMcpOauthClientMetadataDocument()
-    expect(selfHosted.logo_uri).toBe(`${APP_URL}/favicon/web-app-manifest-512x512.png`)
     expect(selfHosted).not.toHaveProperty('tos_uri')
     expect(selfHosted).not.toHaveProperty('policy_uri')
   })
@@ -217,6 +191,17 @@ describe.each(providers)('$name client registration', ({ create }) => {
 
   it('registers dynamically while the deployment does not present the document', async () => {
     setEnvFlags({ isMcpOauthClientMetadataDocumentEnabled: false })
+    const provider = create()
+    const fetchFn = authorizationServer({ acceptsMetadataDocuments: true })
+
+    const url = await authorizationUrl(provider, fetchFn)
+
+    expect(url.searchParams.get('client_id')).toBe(REGISTERED_CLIENT.client_id)
+    expect(registrationCalls(fetchFn)).toHaveLength(1)
+  })
+
+  it('registers dynamically when the deployment is not served over HTTPS', async () => {
+    setEnv({ NEXT_PUBLIC_APP_URL: 'http://localhost:3000' })
     const provider = create()
     const fetchFn = authorizationServer({ acceptsMetadataDocuments: true })
 

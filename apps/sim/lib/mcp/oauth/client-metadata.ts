@@ -1,15 +1,10 @@
-import type { McpOauthClientMetadataDocument } from '@/lib/api/contracts/mcp'
+import {
+  getMcpOauthClientMetadataDocumentContract,
+  type McpOauthClientMetadataDocument,
+  mcpOauthCallbackContract,
+} from '@/lib/api/contracts/mcp'
 import { isHosted, isMcpOauthClientMetadataDocumentEnabled } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-
-const MCP_OAUTH_CALLBACK_PATH = '/api/mcp/oauth/callback'
-
-/**
- * Where Sim serves its Client ID Metadata Document. The URL is Sim's `client_id` at every
- * authorization server that accepted it, so changing the path makes Sim a different client there
- * and strands the grants issued to the old one.
- */
-const MCP_OAUTH_CLIENT_METADATA_PATH = '/api/mcp/oauth/client-metadata'
 
 /** Square app icon, which consent screens show beside the client name. */
 const MCP_OAUTH_CLIENT_LOGO_PATH = '/favicon/web-app-manifest-512x512.png'
@@ -21,45 +16,41 @@ const MCP_OAUTH_CLIENT_LOGO_PATH = '/favicon/web-app-manifest-512x512.png'
  */
 const CLIENT_METADATA_DOCUMENT_EXCLUDED_HOSTS: ReadonlySet<string> = new Set(['mcp.canva.com'])
 
-function hostOf(serverUrl: string): string {
-  return URL.canParse(serverUrl) ? new URL(serverUrl).hostname : ''
-}
-
 /**
  * The redirect URI Sim sends in every MCP authorization request. Clients registered dynamically
  * recorded this exact string, and the metadata document lists it, so it must not change shape.
  */
 export function getMcpOauthRedirectUrl(): string {
-  return `${getBaseUrl()}${MCP_OAUTH_CALLBACK_PATH}`
+  return `${getBaseUrl()}${mcpOauthCallbackContract.path}`
 }
 
 /**
- * The metadata document's URL, in the normalized form the draft asks a client to use: the
- * authorization server compares it to the document's `client_id` character for character.
+ * The metadata document's URL, normalized because the authorization server compares it to the
+ * document's `client_id` character for character. It is Sim's `client_id` at every server that
+ * accepted it, so changing the route's path makes Sim a different client and strands its grants.
  */
 function getMcpOauthClientMetadataDocumentUrl(): string {
-  return new URL(`${getBaseUrl()}${MCP_OAUTH_CLIENT_METADATA_PATH}`).href
+  return new URL(`${getBaseUrl()}${getMcpOauthClientMetadataDocumentContract.path}`).href
 }
 
 /**
  * The `client_id` Sim offers to authorization servers that accept Client ID Metadata Documents, or
  * undefined to register dynamically instead. A non-HTTPS URL is never offered: the MCP SDK rejects
- * one before it checks whether the server supports the documents, which would fail every OAuth
- * connection rather than only the ones that use them. Nor is it offered to an MCP server whose
- * authorization server advertises the documents but turns Sim away when presented with one.
+ * one before checking server support, which would fail every OAuth connection, not just these.
  */
 export function getMcpOauthClientMetadataUrl(serverUrl: string): string | undefined {
   if (!isMcpOauthClientMetadataDocumentEnabled) return undefined
-  if (CLIENT_METADATA_DOCUMENT_EXCLUDED_HOSTS.has(hostOf(serverUrl))) return undefined
+  const host = URL.canParse(serverUrl) ? new URL(serverUrl).hostname : ''
+  if (CLIENT_METADATA_DOCUMENT_EXCLUDED_HOSTS.has(host)) return undefined
   const url = getMcpOauthClientMetadataDocumentUrl()
   return url.startsWith('https://') ? url : undefined
 }
 
 /**
- * Sim's Client ID Metadata Document. Every value comes from this deployment's configuration and
- * none from the request that fetches it, as the draft requires: a document shaped by its caller
- * would let anyone mint a client identity under Sim's URL. The terms and privacy links are Sim
- * Cloud's own, so a self-hosted deployment, whose operator sets its own terms, leaves them out.
+ * Sim's Client ID Metadata Document. Every value comes from this deployment's configuration, never
+ * from the fetching request, as the draft requires: a caller-shaped document would let anyone mint
+ * a client identity under Sim's URL. Terms and privacy links are Sim Cloud's, so self-hosted
+ * deployments omit them.
  */
 export function buildMcpOauthClientMetadataDocument(): McpOauthClientMetadataDocument {
   return {

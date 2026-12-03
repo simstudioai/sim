@@ -121,14 +121,10 @@ export const isCopilotToolPermissionsEnabled = isTruthy(env.COPILOT_TOOL_PERMISS
 export const isMothershipBenchmarkEnabled = isTruthy(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
- * Does Sim present its Client ID Metadata Document URL as its `client_id` to MCP authorization
- * servers that support it, instead of registering a client dynamically.
- *
- * The authorization server fetches that document from this deployment, so a server that supports
- * it but cannot reach the deployment fails the sign-in outright: the client never learns, and
- * registration it would have accepted is never tried. Sim Cloud is always reachable, so it is on
- * there by default. A self-hosted deployment may sit on an internal hostname, so the operator turns
- * it on with `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` once the app URL is publicly reachable.
+ * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers
+ * that support it, instead of registering dynamically. A server that cannot fetch the document
+ * fails sign-in outright, with no fallback to registration, so this defaults on only for Sim Cloud;
+ * self-hosted operators opt in once the app URL is publicly reachable.
  */
 export const isMcpOauthClientMetadataDocumentEnabled =
   envBoolean(env.MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED) ?? isHosted

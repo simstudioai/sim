@@ -494,11 +494,9 @@ export const mcpOauthCallbackContract = defineRouteContract({
 })
 
 /**
- * Sim's OAuth Client ID Metadata Document: the client details an MCP authorization server fetches
- * when Sim presents this document's URL as its `client_id`. Sim is a public PKCE client, so the
- * document carries no secret or key material, and `strict` keeps one from being added unnoticed.
- * Both authentication-method fields are present: the singular one is what MCP's profile and older
- * servers read, the plural one is what the current draft prefers.
+ * Sim's OAuth Client ID Metadata Document. Sim is a public PKCE client, so it carries no secret or
+ * key material, and `strict` keeps one from being added unnoticed. Both auth-method fields are sent:
+ * MCP's profile and older servers read the singular, the current draft prefers the plural.
  */
 export const mcpOauthClientMetadataDocumentSchema = z
   .object({
