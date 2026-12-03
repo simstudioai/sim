@@ -1,5 +1,13 @@
 import { isRecordLike } from '@sim/utils/object'
-import { TWO_FACTOR_PAGE_PATH } from '@/lib/auth/constants'
+import {
+  TWO_FACTOR_PAGE_PATH,
+  TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE,
+  TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE,
+  TWO_FACTOR_REQUIRED_ERROR_CODE,
+  TWO_FACTOR_REQUIRED_MESSAGE,
+  TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE,
+  TWO_FACTOR_SETUP_REQUIRED_MESSAGE,
+} from '@/lib/auth/constants'
 
 /** Digits in an authenticator app code. */
 export const TOTP_CODE_LENGTH = 6
@@ -75,7 +83,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   TWO_FACTOR_SETUP_INCOMPLETE: 'Finish setting up your authenticator app to continue.',
   TWO_FACTOR_ALREADY_VERIFIED: 'Two-factor authentication is already set up.',
   TWO_FACTOR_ALREADY_ENABLED: 'Two-factor authentication is already set up. Enter a code.',
-  TWO_FACTOR_REQUIRED: 'Your organization requires two-factor authentication.',
+  [TWO_FACTOR_REQUIRED_ERROR_CODE]: TWO_FACTOR_REQUIRED_MESSAGE,
+  [TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE]: TWO_FACTOR_SETUP_REQUIRED_MESSAGE,
+  [TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE]: TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE,
   INVALID_PASSWORD: 'Incorrect password.',
   SESSION_NOT_FRESH: 'For your security, sign out and sign back in, then try again.',
 }

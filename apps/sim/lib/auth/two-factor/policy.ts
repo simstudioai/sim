@@ -6,7 +6,7 @@ import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import type { DbOrTx } from '@/lib/db/types'
 
 /** How long an organization's two-factor requirement is served from process memory. */
-export const TWO_FACTOR_POLICY_CACHE_TTL_MS = 60 * 1000
+const TWO_FACTOR_POLICY_CACHE_TTL_MS = 60 * 1000
 
 /**
  * Read on every session read, so it is cached per organization. The ceiling is a memory backstop:

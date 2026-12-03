@@ -116,6 +116,18 @@ export const TWO_FACTOR_REQUIRED_ERROR_CODE = 'TWO_FACTOR_REQUIRED'
 export const TWO_FACTOR_REQUIRED_MESSAGE =
   'This account uses two-factor authentication. Sign in again to enter your code.'
 
+/** A session refused because the member's organization requires two-factor they have not set up. */
+export const TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE = 'TWO_FACTOR_SETUP_REQUIRED'
+
+export const TWO_FACTOR_SETUP_REQUIRED_MESSAGE =
+  'Your organization requires two-factor authentication. Sign in again to set it up.'
+
+/** Turning two-factor off, refused because the member's organization requires it. */
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_ERROR_CODE = 'TWO_FACTOR_REQUIRED_BY_ORGANIZATION'
+
+export const TWO_FACTOR_REQUIRED_BY_ORGANIZATION_MESSAGE =
+  'Your organization requires two-factor authentication.'
+
 /** A backup code offered before a required enrollment proved the authenticator app. */
 export const TWO_FACTOR_SETUP_INCOMPLETE_ERROR_CODE = 'TWO_FACTOR_SETUP_INCOMPLETE'
 
