@@ -15,15 +15,22 @@ import { managerFinder } from '@/lib/people/manager-reference'
 import { DIRECTORY_TEXT_MAX_LENGTH, PROFILE_TEXT_MAX_LENGTH } from '@/lib/people/validation'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 
+const WHITESPACE = sql.raw(`' ' || chr(9) || chr(10) || chr(13)`)
+
 /**
- * An identifier at `path`, trimmed of whitespace, or null when empty or longer than any key it could
- * match. It is never shortened, since a shortened identifier could match someone else.
+ * An employee number trimmed of whitespace, or null when empty or longer than any reference it could
+ * answer. It is never shortened, since a shortened number could match someone else's reference.
  */
-function identifier(path: string) {
-  return sql<string | null>`(select value
-    from btrim(${scimUser.attributes} #>> ${sql.raw(`'${path}'`)}, ' ' || chr(9) || chr(10) || chr(13)) value
-    where char_length(value) between 1 and ${DIRECTORY_TEXT_MAX_LENGTH})`
-}
+const employeeNumber = sql<string | null>`(select value
+  from btrim(${scimUser.attributes} #>> '{enterprise,employeeNumber}', ${WHITESPACE}) value
+  where char_length(value) between 1 and ${DIRECTORY_TEXT_MAX_LENGTH})`
+
+/**
+ * A manager reference trimmed of whitespace, cut one character beyond the longest key so an oversized
+ * one still counts as matching nobody without ever matching someone.
+ */
+const managerReference = sql<string | null>`nullif(left(btrim(
+  ${scimUser.attributes} #>> '{enterprise,manager,value}', ${WHITESPACE}), ${DIRECTORY_TEXT_MAX_LENGTH + 1}), '')`
 
 /** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
 function extraAttribute(name: string, max: number) {
@@ -67,10 +74,10 @@ function projectedPeople(
       department: sql<
         string | null
       >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
-      manager: identifier('{enterprise,manager,value}'),
+      manager: managerReference,
       login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
-      employeeNumber: identifier('{enterprise,employeeNumber}'),
+      employeeNumber,
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -123,7 +130,7 @@ export async function readProvisionedProfiles(
     if (profile.manager) {
       const manager = findManager(profile.manager)
       if (manager?.id !== profile.id)
-        row.managerEmail = manager?.email ?? '(unavailable in this directory)'
+        row.managerEmail = manager?.email || '(unavailable in this directory)'
     }
     return row
   })

@@ -325,10 +325,11 @@ it('warns about a manager reference several accounts share, counts one that name
     { id: 'twin-b', email: email('twin-b'), employeeNumber: 'E7' },
     { id: 'shared', email: email('shared'), managerId: 'E7' },
     { id: 'departed', email: email('departed'), managerId: 'someone-deactivated' },
+    { id: 'departed-2', email: email('departed-2'), managerId: 'someone-deactivated' },
     { id: 'solo', email: email('solo'), employeeNumber: 'S1', managerId: 'S1' },
   ])
   const published = await chart()
-  for (const id of ['shared', 'departed', 'solo'])
+  for (const id of ['shared', 'departed', 'departed-2', 'solo'])
     expect(published.get(id)?.managerExternalId).toBeNull()
   expect(status.unmatchedManagers).toBe(1)
   expect(await issues()).toEqual([

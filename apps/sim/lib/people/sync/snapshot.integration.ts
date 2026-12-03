@@ -14,7 +14,7 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { getChartBranch, getPerson } from '@/lib/people/repository'
 import { DirectoryRetryError } from '@/lib/people/sync/provider-request'
@@ -508,6 +508,22 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
   expect(
     (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
   ).toBe(manager.id)
+
+  // An oversized manager value matches nobody but still counts as a manager not found.
+  const managerValue = (value: SQL) =>
+    db
+      .update(scimUser)
+      .set({
+        attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', ${value})`,
+      })
+      .where(eq(scimUser.id, worker.id))
+  await managerValue(sql`to_jsonb(repeat('x', 3000))`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({
+    lastError: null,
+    unmatchedManagers: 1,
+  })
+  await managerValue(sql`'"E-7"'`)
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
 
   const locked = createDeferred<void>()
   const release = createDeferred<void>()

@@ -2392,7 +2392,7 @@ export const peopleDirectorySync = pgTable(
     phase: text('phase').$type<'users' | 'relationships' | 'publish'>(),
     cursor: text('cursor'),
     usersRead: integer('users_read').notNull().default(0),
-    /** Manager references the last publish matched to nobody, such as departed managers. */
+    /** Distinct manager references the last publish matched to nobody, such as departed managers. */
     unmatchedManagers: integer('unmatched_managers').notNull().default(0),
     retryCount: integer('retry_count').notNull().default(0),
     nextSyncAt: timestamp('next_sync_at').notNull().defaultNow(),

@@ -56,7 +56,7 @@ const status = z.object({
   retryBlocked: z.boolean(),
   /** People the chart shows from this directory. */
   peopleCount: z.number().int().nonnegative(),
-  /** Manager references the last publish matched to nobody, such as departed managers. */
+  /** Distinct manager references the last publish matched to nobody, such as departed managers. */
   unmatchedManagers: z.number().int().nonnegative(),
   /** What the last publish could not take as the source gave it. */
   issueCounts: z.object({

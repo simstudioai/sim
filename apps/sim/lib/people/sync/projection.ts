@@ -187,7 +187,7 @@ export async function publishStagedSnapshot(
         JOIN ${stage} other ON ${inRun('other')} AND lower(other.employee_number) = u.folded
       UNION ALL
       SELECT u.child, 2, other.external_id FROM unlinked u
-        JOIN ${stage} other ON ${inRun('other')} AND other.email = u.folded
+        JOIN ${stage} other ON ${inRun('other')} AND lower(other.email) = u.folded
       UNION ALL
       SELECT u.child, 3, other.external_id FROM unlinked u
         JOIN ${stage} other ON ${inRun('other')} AND lower(other.login) = u.folded
@@ -215,7 +215,7 @@ export async function publishStagedSnapshot(
       count(*) FILTER (WHERE step = 1 AND matches = 1)::int AS "byEmployeeNumber",
       count(*) FILTER (WHERE step = 2 AND matches = 1)::int AS "byEmail",
       count(*) FILTER (WHERE step = 3 AND matches = 1)::int AS "byLogin",
-      count(*) FILTER (WHERE NOT direct AND matches = 0)::int AS unmatched
+      count(DISTINCT reference) FILTER (WHERE NOT direct AND matches = 0)::int AS unmatched
     FROM resolved
   `)
   const { ambiguous, ...managerCounts } = managers
