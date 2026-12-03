@@ -10,7 +10,7 @@ import {
   type LocalFileAccess,
   type LocalFilesystemService,
 } from '@/main/local-filesystem'
-import { openNativeFile } from '@/main/native-directory'
+import { openNativeFile, readVolumeId } from '@/main/native-directory'
 
 const MAX_PENDING_REQUESTS = 32
 
@@ -188,6 +188,7 @@ export class LocalFilePermissions {
     if (this.fullFileAccess() || (await this.filesystem.nativeAccess(folder))) return
     const root = await lstat(folder, { bigint: true })
     if (!root.isDirectory()) throw new Error('The folder is no longer available.')
+    const identity = { dev: root.dev, ino: root.ino, volume: await readVolumeId(folder) }
     signal.throwIfAborted()
     const parent = await context.parent()
     await this.currentContext(contexts, signal)
@@ -228,7 +229,7 @@ export class LocalFilePermissions {
       }
       if (result.response !== 0) throw new Error('The user did not allow this local file access.')
       const current = await this.currentContext(contexts, signal)
-      await this.filesystem.grantDirectory({ path: folder }, current.generation, root)
+      await this.filesystem.grantDirectory({ path: folder }, current.generation, identity)
       return
     }
   }

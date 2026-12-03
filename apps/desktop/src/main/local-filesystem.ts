@@ -38,7 +38,7 @@ import type {
   LocalFilesystemGrantStore,
   PersistedLocalFilesystemGrant,
 } from '@/main/local-filesystem-grant-store'
-import { openNativeFile } from '@/main/native-directory'
+import { openNativeFile, readVolumeId } from '@/main/native-directory'
 
 const MAX_URI_LENGTH = 4096
 const MAX_LIST_ENTRIES = 500
@@ -129,38 +129,58 @@ export function displayPath(path: string): string {
   })
 }
 
+/** Where a granted folder lives: its device, inode, and volume UUID (null if the volume has none). */
+interface FolderIdentity {
+  dev: bigint
+  ino: bigint
+  volume: string | null
+}
+
 /**
  * Checks that a remembered folder path still names the folder the user granted.
  *
- * Identity is the canonical path plus its device and inode numbers:
- * - same device and inode: the granted folder, restored without asking.
- * - same device, different inode or no longer a directory: the folder was replaced, so the grant
- *   is dropped.
- * - a different device, or a grant saved before identities were recorded: unconfirmed. Inode
- *   numbers are not unique across volumes (FAT and exFAT derive them from a file's position, so a
- *   different drive with the same name and layout matches), and a remounted drive or share can
- *   get a new device number. The grant is kept but stays inactive until the user allows the
- *   folder again, which records its new identity.
+ * Identity is the canonical path plus its device, inode, and volume UUID:
+ * - same device, volume, and inode: the granted folder, restored without asking. A grant saved
+ *   before volumes were recorded is matched on device and inode alone, as it always was, and its
+ *   current volume is recorded so every later check compares it.
+ * - same device and volume, different inode or no longer a directory: the folder was replaced, so
+ *   the grant is dropped.
+ * - a different device or volume, or a grant saved before device and inode were recorded:
+ *   unconfirmed. Device and inode numbers alone cannot tell drives apart: FAT and exFAT derive
+ *   inodes from a file's position, and macOS hands the next drive the same device number, so a
+ *   different drive with the same name and layout matches both. Its volume UUID (from the
+ *   FAT/exFAT serial number) does not. A remounted drive or share can also get a new device
+ *   number. The grant is kept but stays inactive until the user allows the folder again, which
+ *   records its new identity. A volume with no UUID (and every Linux volume) falls back to the
+ *   device and inode alone.
  * - missing, unreadable, or now reached through a link: unavailable. The grant is kept and
  *   retried on use.
  */
 async function confirmGrantIdentity(
   rootPath: string,
-  expected: { dev: bigint; ino: bigint } | undefined
-): Promise<BigIntStats | 'replaced' | 'unconfirmed' | 'unavailable'> {
+  expected: { dev: bigint; ino: bigint; volume?: string | null } | undefined
+): Promise<FolderIdentity | 'replaced' | 'unconfirmed' | 'unavailable'> {
   let resolved: string
   let metadata: BigIntStats
+  let volume: string | null
   try {
     resolved = await realpath(rootPath)
     metadata = await stat(resolved, { bigint: true })
+    volume = await readVolumeId(resolved)
   } catch {
     return 'unavailable'
   }
   if (resolved !== rootPath) return 'unavailable'
-  if (!expected || metadata.dev !== expected.dev) {
+  if (
+    !expected ||
+    metadata.dev !== expected.dev ||
+    (expected.volume !== undefined && volume !== expected.volume)
+  ) {
     return metadata.isDirectory() ? 'unconfirmed' : 'unavailable'
   }
-  return metadata.isDirectory() && metadata.ino === expected.ino ? metadata : 'replaced'
+  return metadata.isDirectory() && metadata.ino === expected.ino
+    ? { dev: metadata.dev, ino: metadata.ino, volume }
+    : 'replaced'
 }
 
 /** Operations that read inside one granted folder, named by the request's `uri`. */
@@ -172,10 +192,8 @@ const GRANT_SCOPED_OPERATIONS: ReadonlySet<string> = new Set([
   'stat',
 ])
 
-interface GrantedMount extends LocalFilesystemMount {
+interface GrantedMount extends LocalFilesystemMount, FolderIdentity {
   rootPath: string
-  dev: bigint
-  ino: bigint
   bookmark?: string
   stopAccessing?: () => void
 }
@@ -785,7 +803,7 @@ export class LocalFilesystemService {
   async grantDirectory(
     selected: SelectedDirectory,
     generation: number,
-    expected?: { dev: bigint; ino: bigint }
+    expected?: FolderIdentity
   ): Promise<LocalFilesystemData> {
     const stopAccessing = selected.bookmark
       ? this.startAccessingBookmark(selected.bookmark)
@@ -802,6 +820,7 @@ export class LocalFilesystemService {
     try {
       const rootPath = await realpath(selected.path)
       const rootStat = await stat(rootPath, { bigint: true })
+      const volume = await readVolumeId(rootPath)
       if (!isAccountDataGenerationCurrent(generation)) {
         throw new LocalFilesystemError('CANCELLED', 'The folder request expired during sign-out.')
       }
@@ -813,7 +832,8 @@ export class LocalFilesystemService {
         expected &&
         (rootPath !== selected.path ||
           rootStat.dev !== expected.dev ||
-          rootStat.ino !== expected.ino)
+          rootStat.ino !== expected.ino ||
+          volume !== expected.volume)
       ) {
         throw new LocalFilesystemError(
           'ACCESS_DENIED',
@@ -846,6 +866,7 @@ export class LocalFilesystemService {
         rootPath,
         dev: rootStat.dev,
         ino: rootStat.ino,
+        volume,
         remembered: existing?.remembered ?? false,
         ...(bookmark ? { bookmark } : {}),
         ...(nextStopAccessing ? { stopAccessing: nextStopAccessing } : {}),
@@ -931,14 +952,20 @@ export class LocalFilesystemService {
    */
   private async assertMountCurrent(mount: GrantedMount): Promise<void> {
     let root: BigIntStats
+    let volume: string | null
     try {
       root = await lstat(mount.rootPath, { bigint: true })
+      volume = await readVolumeId(mount.rootPath)
     } catch (error) {
       throw accessDeniedMessage(error) ? error : folderUnavailable()
     }
     const current = this.mounts.get(mount.id)
     if (!current || current.rootPath !== mount.rootPath) throw mountNotFound()
-    if (current === mount && root.isDirectory() && root.dev !== mount.dev) {
+    if (
+      current === mount &&
+      root.isDirectory() &&
+      (root.dev !== mount.dev || volume !== mount.volume)
+    ) {
       mount.stopAccessing?.()
       this.mounts.delete(mount.id)
       this.unavailable.set(mount.id, this.persistedGrant(mount))
@@ -948,9 +975,11 @@ export class LocalFilesystemService {
     if (
       current.dev !== mount.dev ||
       current.ino !== mount.ino ||
+      current.volume !== mount.volume ||
       !root.isDirectory() ||
       root.dev !== mount.dev ||
-      root.ino !== mount.ino
+      root.ino !== mount.ino ||
+      volume !== mount.volume
     ) {
       throw new LocalFilesystemError(
         'ACCESS_DENIED',
@@ -1104,7 +1133,7 @@ export class LocalFilesystemService {
     await earlier
   }
 
-  /** Activates, keeps, or drops one waiting grant; returns whether the stored grant set changed. */
+  /** Activates, keeps, or drops one waiting grant; returns whether the stored grants changed. */
   private async reviveGrant(
     grant: PersistedLocalFilesystemGrant,
     generation: number
@@ -1113,7 +1142,7 @@ export class LocalFilesystemService {
     const expected =
       grant.dev === undefined || grant.ino === undefined
         ? undefined
-        : { dev: BigInt(grant.dev), ino: BigInt(grant.ino) }
+        : { dev: BigInt(grant.dev), ino: BigInt(grant.ino), volume: grant.volume }
     const identity = await confirmGrantIdentity(grant.rootPath, expected)
     if (!isAccountDataGenerationCurrent(generation) || this.unavailable.get(grant.id) !== grant) {
       stopAccessing?.()
@@ -1136,13 +1165,12 @@ export class LocalFilesystemService {
       name: basename(grant.rootPath) || grant.name || 'Local files',
       uri: localUri(grant.id),
       rootPath: grant.rootPath,
-      dev: identity.dev,
-      ino: identity.ino,
+      ...identity,
       remembered: true,
       ...(grant.bookmark ? { bookmark: grant.bookmark } : {}),
       ...(stopAccessing ? { stopAccessing } : {}),
     })
-    return false
+    return grant.volume === undefined
   }
 
   private persistedGrant(mount: GrantedMount): PersistedLocalFilesystemGrant {
@@ -1152,6 +1180,7 @@ export class LocalFilesystemService {
       rootPath: mount.rootPath,
       dev: mount.dev.toString(),
       ino: mount.ino.toString(),
+      volume: mount.volume,
       ...(mount.bookmark ? { bookmark: mount.bookmark } : {}),
     }
   }

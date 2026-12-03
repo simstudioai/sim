@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
@@ -8,6 +9,7 @@ vi.mock('@/main/dialogs', () => ({
   showShellDialog: vi.fn(async () => ({ response: 1 })),
 }))
 
+import { app } from 'electron'
 import { captureAccountDataGeneration } from '@/main/account-data-generation'
 import { showShellDialog } from '@/main/dialogs'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
@@ -30,6 +32,7 @@ function permissionContext() {
 
 let root: string
 beforeEach(async () => {
+  vi.mocked(app.getAppPath).mockReturnValue(fileURLToPath(new URL('../..', import.meta.url)))
   root = await realpath(await mkdtemp(join(tmpdir(), 'sim-folder-consent-')))
 })
 afterEach(async () => {
