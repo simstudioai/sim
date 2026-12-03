@@ -28,6 +28,7 @@ import {
   requestDirectorySync,
 } from '@/lib/people/sync/service'
 import { openDirectoryReader } from '@/lib/people/sync/snapshot'
+import { readProvisionedProfiles } from '@/ee/scim/lib/repository/people-profiles'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -524,6 +525,20 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
   })
   await managerValue(sql`'"E-7"'`)
   expect(await requestDirectorySync(organizationId)).toMatchObject({ unmatchedManagers: 0 })
+
+  // A one-time import of the members finds the same manager, though they are not a member.
+  const workerMember = generateId()
+  await db
+    .insert(member)
+    .values({ id: workerMember, organizationId, userId: worker.userId, role: 'member' })
+  const imported = await db.transaction((tx) => readProvisionedProfiles(tx, organizationId, false))
+  expect(imported.rows).toEqual([
+    expect.objectContaining({
+      email: worker.email.toLowerCase(),
+      managerEmail: manager.email.toLowerCase(),
+    }),
+  ])
+  await db.delete(member).where(eq(member.id, workerMember))
 
   const locked = createDeferred<void>()
   const release = createDeferred<void>()

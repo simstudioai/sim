@@ -93,6 +93,34 @@ function projectedPeople(
     )
 }
 
+/**
+ * Every active account on the connection a manager reference could name, members or not, so a one-time
+ * import judges a match and an ambiguous one against the same accounts a directory sync does.
+ */
+async function managerCandidates(tx: DbTransaction, connectionId: string, references: string[]) {
+  if (!references.length) return []
+  const named = sql`(select jsonb_array_elements_text(${JSON.stringify(references)}::text::jsonb))`
+  const folded = sql`(select lower(value) from jsonb_array_elements_text(${JSON.stringify(references)}::text::jsonb) value)`
+  return tx
+    .select({
+      externalId: scimUser.id,
+      email: foldedEmail(user.email),
+      login: scimUser.userName,
+      employeeNumber,
+    })
+    .from(scimUser)
+    .innerJoin(user, eq(user.id, scimUser.userId))
+    .where(
+      and(
+        eq(scimUser.connectionId, connectionId),
+        eq(scimUser.active, true),
+        isNull(user.suspendedAt),
+        sql`(${scimUser.id} in ${named} or ${foldedEmail(user.email)} in ${folded}
+          or lower(btrim(${scimUser.userName})) in ${folded} or lower(${employeeNumber}) in ${folded})`
+      )
+    )
+}
+
 export async function readProvisionedProfiles(
   tx: DbTransaction,
   organizationId: string,
@@ -121,7 +149,11 @@ export async function readProvisionedProfiles(
       'One-time imports support up to 10,000 people. Use Directory sync for a larger directory.'
     )
   const findManager = managerFinder(
-    profiles.map((profile) => ({ ...profile, externalId: profile.id }))
+    await managerCandidates(
+      tx,
+      connection.id,
+      profiles.flatMap((profile) => (profile.manager ? [profile.manager] : []))
+    )
   )
   const rows = profiles.map((profile) => {
     const row: Record<string, string> = { email: profile.email }
@@ -129,7 +161,7 @@ export async function readProvisionedProfiles(
     if (profile.department?.trim()) row.department = profile.department
     if (profile.manager) {
       const manager = findManager(profile.manager)
-      if (manager?.id !== profile.id)
+      if (manager?.externalId !== profile.id)
         row.managerEmail = manager?.email || '(unavailable in this directory)'
     }
     return row
