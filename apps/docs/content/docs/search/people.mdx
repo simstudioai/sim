@@ -28,7 +28,7 @@ An organization admin can open **People → Directory sync** and connect one aut
 
 | Source | How to connect |
 | --- | --- |
-| **SCIM provisioning** | Enable your organization's [SCIM provisioning connection](/platform/enterprise/scim), then select **SCIM provisioning** in People. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by SCIM resource ID or any key in [Finding managers](#finding-managers). |
+| **SCIM provisioning** | Enable your organization's [SCIM provisioning connection](/platform/enterprise/scim), then select **SCIM provisioning** in People. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
 | **Okta** | Enter your Okta organization domain and an [API token](https://developer.okta.com/docs/guides/create-an-api-token/main/) that can read all intended users. Sim reads active users and finds each manager from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) in your Microsoft commercial-cloud tenant, grant the Microsoft Graph **application** permission `User.Read.All`, and obtain admin consent. Enter the tenant ID, application (client) ID, and client secret **value**. Sim obtains an access token when a sync needs to read Microsoft Graph and uses direct reports to build the chart. |
 
@@ -42,14 +42,14 @@ The directory controls the name, title, department, and reporting line of the pe
 
 ### Finding managers [#finding-managers]
 
-A person's manager value can name the manager in any of four ways. Sim tries them in this order and uses the first that matches:
+An Okta or SCIM manager value can name the manager in any of four ways. Sim tries them in this order and uses the first that matches:
 
-1. The manager's account ID in the source: the Okta user ID, Entra object ID, or SCIM resource ID.
-2. Their employee number: Okta `employeeNumber`, Entra `employeeId`, or SCIM enterprise `employeeNumber`. HR systems such as Workday often fill `managerId` this way.
+1. The manager's account ID in the source: the Okta user ID or SCIM resource ID.
+2. Their employee number: Okta `employeeNumber` or SCIM enterprise `employeeNumber`. HR systems such as Workday often fill `managerId` this way.
 3. Their email.
 4. Their username.
 
-Emails and usernames match regardless of letter case. If the first matching key belongs to more than one person, such as two people with one employee number, Sim links no manager and shows a warning.
+Entra always names a manager by object ID. Spaces around a manager value are ignored. Employee numbers, emails, and usernames match regardless of letter case; account IDs must match exactly. If the first matching key belongs to more than one person, such as two people with one employee number, Sim links no manager and shows a warning.
 
 ### Review sync warnings [#review-sync-warnings]
 
@@ -64,11 +64,11 @@ A shared email is claimed when one of the accounts sharing it uses it as its use
 | **Resolved automatically** | Several accounts share a claimed email. | Publishes the claiming account and leaves the others out. | Nothing. To include the others, give each its own email. |
 | **Frozen since last sync** | An account in the chart has a missing or invalid email, or an unclaimed shared email. | Keeps its last published details, including its manager, until fixed. | Give it a valid, unique email of up to 320 characters, or claim the shared email with its username. |
 | **Skipped** | A new account has a missing, invalid, or unclaimed shared email, or another account took its previous email. | Leaves it out. | Nothing, if it doesn't belong in the chart. Otherwise give it a valid, unique email. |
-| **Changed** | A title, department, location, or manager isn't text, a manager value matches more than one person, or managers form a loop, including someone managing themselves. | Publishes the account. The field keeps its last value, or stays empty for someone new. An account whose manager matches several people, and everyone in a loop, has no manager. | Correct the field, make the manager value unique, or break the loop. |
+| **Changed** | A title, department, location, or manager isn't text, a manager value matches more than one person, or managers form a loop. | Publishes the account. The field keeps its last value, or stays empty for someone new. An account whose manager matches several people, and everyone in a loop, has no manager. | Correct the field, make the manager value unique, or break the loop. |
 
 The username is the Okta `login`, the Entra user principal name, or the SCIM `userName`. Emails and usernames match regardless of letter case and surrounding spaces. An empty Okta `email` or Entra `mail` falls back to the username. Names, titles, departments, and locations over 2,048 characters are shortened without a warning.
 
-A manager value that matches nobody in the chart, such as a departed manager, is dropped without a warning, and their reports appear at the top until the manager is published.
+A manager value that matches nobody in the chart, such as a departed manager, is dropped without a warning, and their reports appear at the top until the manager is published. Someone named as their own manager, as directories often record a CEO, appears at the top without a warning.
 
 ### Check a sync or recover from a failure
 

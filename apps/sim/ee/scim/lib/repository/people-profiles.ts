@@ -14,9 +14,6 @@ import type { DbTransaction } from '@/lib/db/types'
 import { DIRECTORY_TEXT_MAX_LENGTH, PROFILE_TEXT_MAX_LENGTH } from '@/lib/people/validation'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 
-/** One character beyond a valid SCIM resource ID keeps oversized PATCH values unresolved. */
-const UNRESOLVED_MANAGER_LENGTH = 257
-
 /** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
 function extraAttribute(name: string, max: number) {
   return sql<string | null>`(select nullif(rtrim(left(trim(entry.value #>> '{}'),${max})),'')
@@ -59,9 +56,11 @@ function projectedPeople(
       department: sql<
         string | null
       >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
+      // A manager reference longer than any key it could name is left out, never shortened.
       manager: sql<
         string | null
-      >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
+      >`(select value from (values (${scimUser.attributes} #>> '{enterprise,manager,value}')) v(value)
+        where char_length(value) <= ${DIRECTORY_TEXT_MAX_LENGTH})`,
       login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
       // An identifier is never shortened: one over the limit cannot match anyone, so it is left out.

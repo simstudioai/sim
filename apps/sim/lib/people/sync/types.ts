@@ -9,7 +9,10 @@ export interface DirectoryPerson {
   email: string
   /** The source's sign-in name: Okta `login`, Entra `userPrincipalName`, SCIM `userName`. */
   login: string | null
-  /** The source's employee or worker ID: Okta `employeeNumber`, Entra `employeeId`. */
+  /**
+   * The source's employee or worker ID, which a manager reference may name: Okta `employeeNumber`.
+   * Entra names every manager by object ID, so it supplies none.
+   */
   employeeNumber: string | null
   title: string | null
   department: string | null

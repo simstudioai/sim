@@ -62,17 +62,22 @@ export function describeIssue(
         outcome: category === 'kept' ? 'Kept with details from the last sync' : 'Left out',
       }
     case 'changed':
-      if (issue.kind === 'manager_ambiguous')
-        return {
-          problem: `Manager ${issue.reference ?? ''} matches more than one account`,
-          outcome: 'No manager linked',
-        }
-      return issue.kind === 'manager_cleared'
-        ? { problem: 'Manager is part of a reporting loop', outcome: 'Manager removed' }
-        : {
+      switch (issue.kind) {
+        case 'manager_ambiguous':
+          return {
+            problem: issue.reference
+              ? `Manager ${issue.reference} matches more than one account`
+              : 'Manager matches more than one account',
+            outcome: 'No manager linked',
+          }
+        case 'manager_cleared':
+          return { problem: 'Manager is part of a reporting loop', outcome: 'Manager removed' }
+        default:
+          return {
             problem: `${listFormat.format(issue.fields.map((field) => FIELD_LABELS[field]))} not text`,
             outcome: issue.keptPrevious ? 'Kept from the last sync' : 'Left empty',
           }
+      }
   }
 }
 

@@ -285,13 +285,13 @@ it('publishes an account whose field is not text, keeping the last good value fo
 it('links a manager the directory names by employee number, email or login, in any case', async () => {
   await sync([
     { id: 'boss', email: email('boss'), login: 'Boss.Admin', employeeNumber: 'W100' },
-    { id: 'by-id', email: email('by-id'), managerId: 'boss' },
     { id: 'by-number', email: email('by-number'), managerId: 'W100' },
     { id: 'by-email', email: email('by-email'), managerId: ' BOSS@example.test ' },
     { id: 'by-login', email: email('by-login'), managerId: 'boss.admin' },
+    { id: 'by-number-case', email: email('by-number-case'), managerId: 'w100' },
   ])
   const published = await chart()
-  for (const id of ['by-id', 'by-number', 'by-email', 'by-login'])
+  for (const id of ['by-number', 'by-email', 'by-login', 'by-number-case'])
     expect(published.get(id)?.managerExternalId).toBe('boss')
   expect(await issues()).toEqual([])
 })
@@ -307,24 +307,29 @@ it('links a manager reference by the first key that matches: Okta ID, then emplo
     { id: 'mailed', email: email('head') },
     { id: 'logged', email: email('logged'), login: email('head') },
     { id: 'crew', email: email('crew'), managerId: email('head') },
+    { id: 'badged', email: email('badged'), employeeNumber: email('desk') },
+    { id: 'desk', email: email('desk') },
+    { id: 'clerk', email: email('clerk'), managerId: email('desk') },
   ])
   const published = await chart()
   expect(published.get('report')?.managerExternalId).toBe('lead')
   expect(published.get('staff')?.managerExternalId).toBe('numbered')
   expect(published.get('crew')?.managerExternalId).toBe('mailed')
+  expect(published.get('clerk')?.managerExternalId).toBe('badged')
   expect(await issues()).toEqual([])
 })
 
-it('warns about a manager reference several accounts share, and silently drops one that names nobody', async () => {
+it('warns about a manager reference several accounts share, and silently drops one that names nobody or its own account', async () => {
   await sync([
     { id: 'twin-a', email: email('twin-a'), employeeNumber: 'E7' },
     { id: 'twin-b', email: email('twin-b'), employeeNumber: 'E7' },
     { id: 'shared', email: email('shared'), managerId: 'E7' },
     { id: 'departed', email: email('departed'), managerId: 'someone-deactivated' },
+    { id: 'solo', email: email('solo'), employeeNumber: 'S1', managerId: 'S1' },
   ])
   const published = await chart()
-  expect(published.get('shared')?.managerExternalId).toBeNull()
-  expect(published.get('departed')?.managerExternalId).toBeNull()
+  for (const id of ['shared', 'departed', 'solo'])
+    expect(published.get(id)?.managerExternalId).toBeNull()
   expect(await issues()).toEqual([
     expect.objectContaining({
       kind: 'manager_ambiguous',

@@ -1,5 +1,6 @@
 import {
   peopleDirectoryEntry as entry,
+  foldedEmail,
   peopleDirectoryIssue as issue,
   peopleDirectoryStage as stage,
   peopleDirectorySync as sync,
@@ -33,8 +34,8 @@ type IssueRow = IssueDetails & { keptPrevious: boolean }
  * Publishes one finished generation atomically. Existing external identities retain their public
  * People IDs. An account the source returned unusable is skipped, or keeps its last published
  * version when it is already in the chart; a shared email is settled by the account whose login is
- * that email, or held for review; a manager reference is matched to one account, by ID, employee
- * number, email or login; reporting loops lose their links. The organization's issue list
+ * that email, or held for review; a manager reference is matched to one account by ID, employee
+ * number, email or login, tried in that order; reporting loops lose their links. The organization's issue list
  * is replaced with what this publish skipped, kept or changed.
  */
 export async function publishStagedSnapshot(
@@ -161,8 +162,8 @@ export async function publishStagedSnapshot(
     sql`DELETE FROM ${stage} WHERE ${inRun()} AND issue IN ('invalid_email', 'duplicate_email')`
   )
 
-  // A manager reference names one account: by its ID, else by its employee number, email or
-  // login, whichever finds a match first. A reference several accounts share at that step is left
+  // A manager reference names one account: by its exact ID, else its employee number, email or
+  // login in any case, tried in that order. A reference several accounts share at the first step that matches is left
   // unlinked with a warning; one that names nobody, such as a departed manager, is left unlinked.
   const [managers] = await tx.execute<{
     ambiguous: IssueDetails[]
@@ -174,36 +175,36 @@ export async function publishStagedSnapshot(
     unmatched: number
   }>(sql`
     WITH refs AS (
-      SELECT ctid AS child, manager_external_id AS reference FROM ${stage}
-      WHERE ${inRun()} AND manager_external_id IS NOT NULL
+      SELECT s.ctid AS child, s.manager_external_id AS reference,
+        other.external_id IS NOT NULL AS direct, btrim(s.manager_external_id) AS exact,
+        ${foldedEmail(sql`s.manager_external_id`)} AS folded
+      FROM ${stage} s LEFT JOIN ${stage} other
+        ON ${inRun('other')} AND other.external_id = s.manager_external_id
+      WHERE ${inRun('s')} AND s.manager_external_id IS NOT NULL
     ), unlinked AS (
-      SELECT r.child, r.reference, btrim(r.reference) AS exact, lower(btrim(r.reference)) AS folded
-      FROM refs r WHERE NOT EXISTS (
-        SELECT 1 FROM ${stage} other WHERE ${inRun('other')} AND other.external_id = r.reference)
-    ), keys AS (
-      SELECT 1 AS step, external_id AS key, external_id AS id FROM ${stage} WHERE ${inRun()}
-      UNION ALL
-      SELECT 2, employee_number, external_id FROM ${stage} WHERE ${inRun()} AND employee_number IS NOT NULL
-      UNION ALL
-      SELECT 3, lower(email), external_id FROM ${stage} WHERE ${inRun()} AND email IS NOT NULL
-      UNION ALL
-      SELECT 4, lower(login), external_id FROM ${stage} WHERE ${inRun()} AND login IS NOT NULL
+      SELECT * FROM refs WHERE NOT direct
     ), matched AS (
-      SELECT u.child, k.step, k.id FROM unlinked u JOIN keys k ON k.key = u.exact WHERE k.step < 3
+      SELECT u.child, 1 AS step, other.external_id AS id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND other.external_id = u.exact
       UNION ALL
-      SELECT u.child, k.step, k.id FROM unlinked u JOIN keys k ON k.key = u.folded WHERE k.step >= 3
-    ), candidates AS (
-      SELECT child, step, id, min(step) OVER (PARTITION BY child) AS first FROM matched
+      SELECT u.child, 2, other.external_id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND lower(other.employee_number) = u.folded
+      UNION ALL
+      SELECT u.child, 3, other.external_id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND other.email = u.folded
+      UNION ALL
+      SELECT u.child, 4, other.external_id FROM unlinked u
+        JOIN ${stage} other ON ${inRun('other')} AND lower(other.login) = u.folded
     ), decided AS (
-      SELECT child, min(step) AS step, count(DISTINCT id) AS matches, min(id) AS id
-      FROM candidates WHERE step = first GROUP BY child
+      SELECT DISTINCT ON (child) child, step, count(DISTINCT id) AS matches, min(id) AS id
+      FROM matched GROUP BY child, step ORDER BY child, step
     ), resolved AS (
-      SELECT u.child, u.reference, d.step, coalesce(d.matches, 0) AS matches,
+      SELECT r.child, r.reference, r.direct, d.step, coalesce(d.matches, 0) AS matches,
         CASE WHEN d.matches = 1 THEN d.id END AS manager
-      FROM unlinked u LEFT JOIN decided d USING (child)
+      FROM refs r LEFT JOIN decided d USING (child)
     ), updated AS (
       UPDATE ${stage} s SET manager_external_id = r.manager FROM resolved r
-      WHERE s.ctid = r.child AND s.manager_external_id IS DISTINCT FROM r.manager
+      WHERE ${inRun('s')} AND s.ctid = r.child AND NOT r.direct
       RETURNING s.external_id, s.email, s.login, s.name, s.title, r.reference, r.matches
     )
     SELECT
@@ -213,12 +214,12 @@ export async function publishStagedSnapshot(
           'resolution', NULL, 'reference', reference) ORDER BY external_id)
         FROM updated WHERE matches > 1
       ), '[]'::jsonb) AS ambiguous,
-      (SELECT count(*) FROM refs)::int AS "references",
-      ((SELECT count(*) FROM refs) - count(*) + count(*) FILTER (WHERE step = 1 AND matches = 1))::int AS "byId",
+      count(*)::int AS "references",
+      count(*) FILTER (WHERE direct OR (step = 1 AND matches = 1))::int AS "byId",
       count(*) FILTER (WHERE step = 2 AND matches = 1)::int AS "byEmployeeNumber",
       count(*) FILTER (WHERE step = 3 AND matches = 1)::int AS "byEmail",
       count(*) FILTER (WHERE step = 4 AND matches = 1)::int AS "byLogin",
-      count(*) FILTER (WHERE matches = 0)::int AS unmatched
+      count(*) FILTER (WHERE NOT direct AND matches = 0)::int AS unmatched
     FROM resolved
   `)
   const { ambiguous, ...managerCounts } = managers
@@ -229,6 +230,11 @@ export async function publishStagedSnapshot(
     ambiguous: ambiguous.length,
   })
 
+  // Someone named as their own manager heads their chart, as Okta models its CEO, so no warning.
+  await tx.execute(sql`
+    UPDATE ${stage} SET manager_external_id = NULL
+    WHERE ${inRun()} AND manager_external_id = external_id
+  `)
   const links = await tx.execute<{ id: string; manager: string }>(sql`
     SELECT external_id AS id, manager_external_id AS manager FROM ${stage}
     WHERE ${inRun()} AND manager_external_id IS NOT NULL
