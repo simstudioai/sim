@@ -2045,9 +2045,17 @@ type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
  * up. Sign-in already refuses such a session, so this catches the ones that predate the
  * requirement or the membership: someone who joined, or whose organization turned the requirement
  * on, while signed in. Revoking rather than only hiding it means the session also stops working on
- * Better Auth's own endpoints; the app's stale-session recovery then sends them to sign in, where
- * they are asked to enroll. Every server read of the current session goes through this — `getSession`
- * and the desktop pages that read the session directly to bypass the cookie cache.
+ * Better Auth's own endpoints, and the member's OAuth grants go with it so an MCP client
+ * authorized from the session does not outlive it; the app's stale-session recovery then sends
+ * them to sign in, where they are asked to enroll. Every server read of the current session
+ * goes through this — `getSession` and the desktop pages that read the session directly to bypass
+ * the cookie cache.
+ *
+ * A requirement that cannot be read leaves the session as it is. This is a sweep behind the
+ * controls that fail closed — sign-in refuses an unenrolled member, and turning the requirement on
+ * revokes their sessions and grants at once — while treating a session as signed out here starts
+ * the app's stale-session recovery, which signs the person out: a database blip would end sessions
+ * that comply. The next request that can read the requirement sweeps the session.
  */
 export async function enforceTwoFactorRequirement(
   session: ResolvedSession
@@ -2059,29 +2067,30 @@ export async function enforceTwoFactorRequirement(
   if (user.twoFactorEnabled === true) return session
   /** Platform-admin impersonation stays available for supporting a member who cannot enroll. */
   if (current.impersonatedBy) return session
+  /** Swallows a failed read as "no organization", the same leave-it-be answer the catch gives. */
   const organizationId = await getMemberOrganizationId(session.user.id)
   try {
     if (!(await isTwoFactorRequiredForOrganization(organizationId))) return session
     /** The cookie cache may predate an enrollment; only a fresh read can condemn the session. */
     if (!needsTwoFactorSetup(await getTwoFactorState(session.user.id))) return session
   } catch (error) {
-    /**
-     * Fails closed for this request only: a member whose requirement cannot be read is treated as
-     * signed out, without revoking a session that may well be compliant.
-     */
     logger.error('Could not check the organization two-factor requirement', {
       userId: session.user.id,
       organizationId,
       error,
     })
-    return null
+    return session
   }
 
   logger.warn('Revoking a session that does not meet its organization two-factor requirement', {
     userId: session.user.id,
     organizationId,
   })
-  await db.delete(schema.session).where(eq(schema.session.id, session.session.id))
+  /** Together, so a failed grant revocation cannot leave the grants behind a deleted session. */
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.session).where(eq(schema.session.id, session.session.id))
+    await revokeUserOAuthGrants(session.user.id, tx)
+  })
   return null
 }
 
