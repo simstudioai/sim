@@ -14,7 +14,6 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { setEnv } from '@sim/testing/mocks/env.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -44,6 +43,7 @@ vi.mock('@/lib/core/security/input-validation.server', async (original) => {
   }
 })
 
+import { env } from '@/lib/core/config/env'
 import { OutboundAdmissionError } from '@/lib/core/network/admission'
 import {
   currentOutboundOrganization,
@@ -404,7 +404,8 @@ describe('GitLab group Search permission boundary', () => {
   })
 
   it('uses canonical workspace ownership for admission without requiring an egress gateway', async () => {
-    setEnv({
+    const previousLimits = env.OUTBOUND_REQUEST_LIMITS
+    Object.assign(env, {
       OUTBOUND_REQUEST_LIMITS: JSON.stringify([
         {
           organizationId: ids.organizationId,
@@ -428,7 +429,7 @@ describe('GitLab group Search permission boundary', () => {
         ).rejects.toMatchObject({ code: 'MISSING_SCOPE' })
       })
     } finally {
-      setEnv({ OUTBOUND_REQUEST_LIMITS: undefined })
+      Object.assign(env, { OUTBOUND_REQUEST_LIMITS: previousLimits })
     }
     checks.push('Admission uses canonical workspace ownership even without a gateway')
   })
@@ -805,6 +806,7 @@ describe('GitLab group Search permission boundary', () => {
         checks.push(`Renamed group refresh preserves permissions for configured scope ${group}`)
       } finally {
         providerState = 'healthy'
+        await db.delete(knowledgeConnector).where(eq(knowledgeConnector.id, connector.id))
       }
     }
   )
