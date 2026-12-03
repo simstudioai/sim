@@ -708,6 +708,7 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
           key: 'SANDBOX_K8S_NAMESPACE',
           input: 'text',
           defaultValue: 'sim-sandboxes',
+          validate: true,
           hint: 'namespace the sandbox pods run in',
         },
         {

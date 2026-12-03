@@ -3,7 +3,7 @@
   sandbox pod this way (apps/sim/lib/execution/remote-sandbox/kubernetes/pod.ts);
   this refuses a pod without that shape whoever creates it. It does not lean on
   Pod Security: it enforces the baseline controls a sandbox pod could abuse
-  (host namespaces, privileged, added capabilities, hostPort, procMount, seccomp,
+  (host namespaces, privileged, retained or added capabilities, hostPort, procMount, seccomp,
   sysctls, hostPath) itself, and narrows them to exactly what the app's pod uses,
   so it still holds in a namespace the chart did not create and nobody labeled.
   Needs admissionregistration.k8s.io/v1 (Kubernetes 1.30+).
@@ -51,6 +51,8 @@ spec:
     message: "Sandbox pods must not run privileged containers."
   - expression: "variables.allContainers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)"
     message: "Every sandbox container must set allowPrivilegeEscalation: false."
+  - expression: "variables.allContainers.all(c, 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]))"
+    message: "Every sandbox container must drop ALL capabilities."
   - expression: "variables.allContainers.all(c, c.?securityContext.?capabilities.?add.orValue([]).all(cap, cap in ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL']))"
     message: "Sandbox containers may add only the CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, and KILL capabilities."
   - expression: "variables.allContainers.all(c, c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))"

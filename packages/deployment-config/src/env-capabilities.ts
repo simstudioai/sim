@@ -1115,6 +1115,9 @@ export function kubernetesQuantityValue(quantity: string): number | null {
   return Number.isFinite(value) ? value : null
 }
 
+/** A namespace name as Kubernetes accepts it: a DNS-1123 label of at most 63 characters. */
+export const KUBERNETES_NAMESPACE_PATTERN = /^(?=.{1,63}$)[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
+
 const KUBERNETES_QUANTITY_KEYS = [
   'SANDBOX_K8S_CPU',
   'SANDBOX_K8S_MEMORY',
@@ -1268,7 +1271,14 @@ export const SANDBOX_CAPABILITY = defineCapability({
         })
       ),
       optionalFields: [
-        envField('SANDBOX_K8S_NAMESPACE'),
+        envField('SANDBOX_K8S_NAMESPACE', {
+          validation: {
+            kind: 'pattern',
+            pattern: KUBERNETES_NAMESPACE_PATTERN,
+            message:
+              'must be a DNS-1123 label: at most 63 lowercase letters, digits, or hyphens, starting and ending with a letter or digit',
+          },
+        }),
         envField('SANDBOX_K8S_AGENT_IMAGE'),
         envField('SANDBOX_K8S_FUNCTION_IMAGE'),
         envField('SANDBOX_K8S_PI_IMAGE'),

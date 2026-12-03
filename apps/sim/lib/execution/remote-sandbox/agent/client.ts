@@ -77,13 +77,25 @@ interface AgentRequestOptions {
  * Reads an agent's JSON reply, refusing one over `maxBytes`: the transport is the pod network, so
  * a reply is never trusted to be as small as the protocol makes it.
  */
-function readAgentJson(response: Response, maxBytes: number): Promise<unknown> {
-  return readResponseJsonWithLimit(response, { maxBytes, label: 'Sandbox agent response' })
+function readAgentJson(
+  response: Response,
+  maxBytes: number,
+  signal?: AbortSignal
+): Promise<unknown> {
+  return readResponseJsonWithLimit(response, { maxBytes, label: 'Sandbox agent response', signal })
 }
 
-async function toRequestError(response: Response): Promise<SandboxAgentRequestError> {
+/**
+ * Reads an error reply within `signal`. A streaming request has no total timeout and its header
+ * timer has already stopped, so this deadline is all that keeps a half-sent error body from
+ * stalling the caller.
+ */
+async function toRequestError(
+  response: Response,
+  signal: AbortSignal
+): Promise<SandboxAgentRequestError> {
   const parsed = sandboxAgentErrorBodySchema.safeParse(
-    await readAgentJson(response, MAX_AGENT_JSON_BYTES).catch(() => null)
+    await readAgentJson(response, MAX_AGENT_JSON_BYTES, signal).catch(() => null)
   )
   if (!parsed.success) {
     return new SandboxAgentRequestError(
@@ -167,7 +179,11 @@ export class SandboxAgentClient {
         clearTimeout(headersTimer)
       }
       if (response.ok) return response
-      const requestError = await toRequestError(response)
+      const errorBodyDeadline = AbortSignal.timeout(options.headersTimeoutMs ?? REQUEST_TIMEOUT_MS)
+      const requestError = await toRequestError(
+        response,
+        options.signal ? AbortSignal.any([options.signal, errorBodyDeadline]) : errorBodyDeadline
+      )
       // Reading the error body swallows a cancellation, which must still surface as one.
       options.signal?.throwIfAborted()
       throw requestError
@@ -210,13 +226,15 @@ export class SandboxAgentClient {
 
   /**
    * The milliseconds left on the agent's deadline, by its own clock. Asks for a 1 ms lease, which
-   * never shortens a deadline and so changes nothing on a live agent.
+   * never shortens a deadline and so changes nothing on a live agent. `signal` bounds every
+   * attempt and the backoff between them.
    */
-  async remainingLifetimeMs(): Promise<number> {
+  async remainingLifetimeMs(signal?: AbortSignal): Promise<number> {
     const { remainingMs } = lifetimeResponseSchema.parse(
       await this.requestJson(SANDBOX_AGENT_ROUTES.lifetime, {
         method: 'POST',
         json: { ttlMs: 1 },
+        signal,
         retry: true,
       })
     )

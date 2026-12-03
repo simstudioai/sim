@@ -90,6 +90,7 @@ on:
       - 'helm/sim/ci/default-values.yaml'
       - '.github/sandbox-kubernetes-e2e/**'
       - '.github/actions/image/**'
+      - '.github/actions/sandbox-image/**'
       - '.github/actions/attest-image/**'
       - '.github/actions/k3s-*/**'
       - '.github/actions/setup/**'
@@ -230,6 +231,7 @@ jobs:
             verification:
               - '.github/workflows/sandbox.yml'
               - '.github/actions/image/**'
+              - '.github/actions/sandbox-image/**'
               - 'apps/sim/scripts/verify-sandbox-image.ts'
               - 'apps/sim/scripts/function-sandbox-parity-manifest.ts'
 
@@ -407,29 +409,25 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           cat /tmp/legs.jsonl
 
-  # One leg per image and architecture, each on a native runner. The image is built
-  # into the local daemon and verified before anything is pushed; the pushed
-  # `<tag>-<arch>` is then signed and attested in the same leg, so a later failure
-  # never leaves a published digest unsigned.
+  # One leg per image and architecture, each on a native runner, built into the
+  # local daemon and verified. Every run that does not publish (pull requests, a
+  # dry-run or e2e dispatch) builds here, with a read-only token: a pull request's
+  # checkout controls this job's code, and GitHub grants a same-repository pull
+  # request's token whatever write permissions its job asks for. amd64 builds an
+  # e2e job needs upload their archive.
   image:
     name: image (${{ matrix.kind }}, ${{ matrix.arch }})
     needs: [plan]
-    if: needs.plan.outputs.legs != '[]'
+    if: needs.plan.outputs.legs != '[]' && needs.plan.outputs.publish != 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.arch == 'arm64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404') || (matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     timeout-minutes: 45
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.legs) }}
     env:
-      # Belt and braces with the plan: nothing but a main or staging run pushes.
-      PUBLISH: ${{ needs.plan.outputs.publish == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') }}
       ARCHIVE: ${{ matrix.arch == 'amd64' && contains(fromJSON(needs.plan.outputs.archives), matrix.kind) }}
       ARCH_REF: ${{ matrix.ref }}-${{ matrix.arch }}
     steps:
@@ -438,41 +436,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Login to Docker Hub
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Login to GHCR
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build image
-        uses: ./.github/actions/image
+      - name: Build and verify image
+        uses: ./.github/actions/sandbox-image
         with:
           provider: ${{ vars.CI_PROVIDER }}
-          file: ./docker/sandbox-${{ matrix.kind }}.Dockerfile
-          platforms: linux/${{ matrix.arch }}
-          tags: ${{ env.ARCH_REF }}
-          push: 'false'
-          load: 'true'
-
-      - name: Setup workspace
-        if: matrix.kind != 'agent'
-        uses: ./.github/actions/setup
-        with:
-          provider: ${{ vars.CI_PROVIDER }}
-          node-version: ''
-
-      - name: Verify image contract
-        if: matrix.kind != 'agent'
-        run: bun run apps/sim/scripts/verify-sandbox-image.ts --kind ${{ matrix.kind }} --image "$ARCH_REF"
+          kind: ${{ matrix.kind }}
+          arch: ${{ matrix.arch }}
+          tag: ${{ env.ARCH_REF }}
 
       # Under the reference the app defaults to, which is what pods name in k3s.
       - name: Save image
@@ -496,9 +466,62 @@ jobs:
           retention-days: 1
           compression-level: 1
 
+  # The publishing legs: the same build and verification, then the pushed
+  # `<tag>-<arch>` is signed and attested in the same leg, so a later failure never
+  # leaves a published digest unsigned. The only job holding registry-write and
+  # signing permissions besides `publish`, and it never runs for a pull request:
+  # only for a push to, or a dispatch on, main or staging.
+  image-publish:
+    name: image-publish (${{ matrix.kind }}, ${{ matrix.arch }})
+    needs: [plan]
+    if: >-
+      needs.plan.outputs.legs != '[]' &&
+      needs.plan.outputs.publish == 'true' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.arch == 'arm64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404') || (matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
+    env:
+      ARCH_REF: ${{ matrix.ref }}-${{ matrix.arch }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and verify image
+        uses: ./.github/actions/sandbox-image
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          kind: ${{ matrix.kind }}
+          arch: ${{ matrix.arch }}
+          tag: ${{ env.ARCH_REF }}
+
       - name: Push image
         id: push
-        if: env.PUBLISH == 'true'
         run: |
           set -euo pipefail
           docker push "$ARCH_REF"
@@ -511,7 +534,6 @@ jobs:
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Attest and sign image
-        if: env.PUBLISH == 'true'
         uses: ./.github/actions/attest-image
         with:
           image: ${{ steps.push.outputs.image }}
@@ -519,17 +541,18 @@ jobs:
           sbom-image: ${{ env.ARCH_REF }}
 
   # Joins the two architectures under the content tag the app references, then signs
-  # and attests that index. Runs after a failed image leg too, so the other kinds and
-  # the index-only retry still publish; a kind joins only when both architectures are
-  # published and signed by this workflow, so a leg that pushed but failed to attest
-  # or sign is never exposed, and the next run rebuilds it.
+  # and attests that index. Runs after a failed image-publish leg too, so the other
+  # kinds and the index-only retry still publish; a kind joins only when both
+  # architectures are published and signed by this workflow, so a leg that pushed but
+  # failed to attest or sign is never exposed, and the next run rebuilds it.
   publish:
     name: publish (${{ matrix.kind }})
-    needs: [plan, image]
+    needs: [plan, image-publish]
     if: >-
       !cancelled() &&
       needs.plan.outputs.publish == 'true' &&
       needs.plan.outputs.kinds != '[]' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -571,7 +594,7 @@ jobs:
               echo "::error::${REF}-${arch} is not published; not publishing ${REF}"
               exit 1
             fi
-            # The image leg signs last, after both attestations, so a signature means
+            # The image-publish leg signs last, after both attestations, so a signature means
             # the leg finished.
             if ! cosign verify \
               --certificate-identity-regexp "$SIGNER_IDENTITY_REGEXP" \

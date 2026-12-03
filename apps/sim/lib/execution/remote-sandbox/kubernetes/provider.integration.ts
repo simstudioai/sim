@@ -450,6 +450,8 @@ class FakeAgent {
   confirmsStops = true
   /** Until this time the agent answers health checks as one still starting. */
   startingUntilMs = 0
+  /** When true, a lifetime request is accepted and never answered. */
+  hangsLifetime = false
   private server: Server
 
   constructor() {
@@ -470,6 +472,7 @@ class FakeAgent {
       this.log.push(`${request.method} ${url.pathname}`)
       timeline.push(`agent ${request.method} ${url.pathname}`)
       if (url.pathname === '/v1/lifetime') {
+        if (this.hangsLifetime) return
         const { ttlMs } = body as { ttlMs: number }
         this.lifetimeRequests.push(ttlMs)
         const digest = sandboxAgentTokenDigest(token)
@@ -651,6 +654,7 @@ beforeEach(() => {
   agent.deadlines.clear()
   agent.confirmsStops = true
   agent.startingUntilMs = 0
+  agent.hangsLifetime = false
   agent.accepted.clear()
   timeline.length = 0
 })
@@ -840,6 +844,17 @@ describe('create', () => {
     await expect(configure().create('code', { lifetimeMs: 60_000 })).rejects.toThrow(
       /TRIGGER_DEV_ENABLED/
     )
+    expect(timeline).toEqual([])
+  })
+
+  it('refuses a namespace that is not a DNS-1123 label before calling the API server', async () => {
+    const sandboxes = configure()
+    setEnv({ SANDBOX_K8S_NAMESPACE: 'Sim_Sandboxes' })
+    const error = await sandboxes
+      .create('code', { lifetimeMs: 60_000 })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+    expect(String(error)).toMatch(/SANDBOX_K8S_NAMESPACE/)
     expect(timeline).toEqual([])
   })
 
@@ -1175,6 +1190,16 @@ describe('findSessionSandbox', () => {
       /"runc"/
     )
   })
+
+  it('gives up on a session pod whose agent never answers its lifetime within the lookup deadline', async () => {
+    seedPod({ name: 'live', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    agent.hangsLifetime = true
+    const startedAtMs = Date.now()
+    await expect(configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })).rejects.toThrow(
+      /agent does not answer/
+    )
+    expect(Date.now() - startedAtMs).toBeLessThan(20_000)
+  }, 40_000)
 
   it('resolves null when the session has no live pod', async () => {
     seedPod({ name: 'expired', createdAgoMs: HOUR_MS, expiresInMs: -1_000, sessionKey: 'chat' })

@@ -2,6 +2,8 @@ import {
   defineCapability,
   ENV_CAPABILITIES,
   envField,
+  SANDBOX_CAPABILITY,
+  validateCapabilityFieldInput,
 } from '@sim/deployment-config/env-capabilities'
 import { describe, expect, it } from 'vitest'
 import {
@@ -78,6 +80,21 @@ describe('capability setup configuration', () => {
     expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_MEMORY: '4Gi' })).toBe(true)
     expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_IMAGE_PULL_SECRET: 'ghcr' })).toBe(true)
     expect(matchesSetupCondition(currentWhen, { SANDBOX_K8S_RUNTIME_CLASS: 'gvisor' })).toBe(false)
+  })
+
+  it('rejects a sandbox namespace Kubernetes would refuse, and validates it as the wizard asks', () => {
+    const accepts = (value: string) =>
+      validateCapabilityFieldInput(SANDBOX_CAPABILITY, 'SANDBOX_K8S_NAMESPACE', value, 'kubernetes')
+    expect(accepts('sim-sandboxes')).toBeUndefined()
+    expect(accepts('a'.repeat(63))).toBeUndefined()
+    for (const invalid of ['Sim-Sandboxes', 'sim_sandboxes', '-sim', 'sim-', 'sim.sandboxes']) {
+      expect(accepts(invalid)).toMatch(/DNS-1123 label/)
+    }
+    expect(accepts('a'.repeat(64))).toMatch(/DNS-1123 label/)
+    const prompt = SANDBOX_SETUP.providers.kubernetes.prompts.find(
+      (candidate) => candidate.type === 'field' && candidate.key === 'SANDBOX_K8S_NAMESPACE'
+    )
+    expect(prompt?.type === 'field' && prompt.validate).toBe(true)
   })
 
   it('keeps the shared-kernel opt-in as the current isolation choice when a runtime class is also set', () => {

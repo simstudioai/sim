@@ -369,6 +369,27 @@ describe('files over the agent', () => {
     }
   })
 
+  it.each([
+    ['absent', ''],
+    ['blank', '$1: \r\n'],
+    ['hexadecimal', '$1: 0x5\r\n'],
+    ['fractional', '$1: 5.0\r\n'],
+  ])('refuses a read whose declared size is %s', async (_label, replacement) => {
+    const proxy = await startProxy((chunk) =>
+      chunk.replace(/(X-Sim-File-Size|x-sim-file-size): 5\r\n/, replacement)
+    )
+    try {
+      const target = path.join(agent.root, `undeclared-${generateId()}`)
+      const sandbox = createAgentSandboxHandle(connection({ baseUrl: proxy.baseUrl }))
+      await sandbox.writeFile(target, 'hello')
+      await expect(
+        sandbox.readFileStream(target, { signal: AbortSignal.timeout(10_000) })
+      ).rejects.toThrow('missing its size')
+    } finally {
+      await proxy.close()
+    }
+  })
+
   it('aborts a streamed upload without leaving a partial file', async () => {
     const sandbox = createAgentSandboxHandle(connection())
     const target = path.join(agent.root, `aborted-${generateId()}`)
@@ -660,6 +681,23 @@ describe('agent streams', () => {
       await server.close()
     }
   })
+
+  it('bounds reading the error body of a streaming request', async () => {
+    const server = await startFakeAgent((_request, response) => {
+      response.writeHead(500, { 'Content-Type': 'application/json' })
+      response.write('{"error":')
+    })
+    try {
+      const client = new SandboxAgentClient(server.baseUrl, 'token')
+      const startedAtMs = Date.now()
+      await expect(
+        client.request('/stalled-error', { timeout: false, headersTimeoutMs: 200 })
+      ).rejects.toMatchObject({ status: 500, code: 'unknown' })
+      expect(Date.now() - startedAtMs).toBeLessThan(5_000)
+    } finally {
+      await server.close()
+    }
+  }, 15_000)
 
   it('releases an event stream that ends the command without a terminal event', async () => {
     let streamClosed: () => void = () => {}

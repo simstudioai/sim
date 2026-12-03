@@ -1,5 +1,8 @@
 import type { V1Toleration } from '@kubernetes/client-node'
-import { kubernetesQuantityValue } from '@sim/deployment-config/env-capabilities'
+import {
+  KUBERNETES_NAMESPACE_PATTERN,
+  kubernetesQuantityValue,
+} from '@sim/deployment-config/env-capabilities'
 import { z } from 'zod'
 import { type env, isTruthy } from '@/lib/core/config/env'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
@@ -133,6 +136,16 @@ function optional(value: string | undefined): string | undefined {
   return value?.trim() || undefined
 }
 
+function readNamespace(value: string | undefined): string {
+  const namespace = optional(value) ?? DEFAULT_NAMESPACE
+  if (!KUBERNETES_NAMESPACE_PATTERN.test(namespace)) {
+    throw new KubernetesSandboxConfigError(
+      `SANDBOX_K8S_NAMESPACE must be a DNS-1123 label (at most 63 lowercase letters, digits, or hyphens, starting and ending with a letter or digit), not "${namespace}".`
+    )
+  }
+  return namespace
+}
+
 /** A registry host with an optional port and path, as Helm's `global.imageRegistry` spells it. */
 const IMAGE_REGISTRY_PATTERN = /^[A-Za-z0-9.-]+(:[0-9]+)?(\/[a-z0-9._-]+)*$/
 
@@ -198,7 +211,7 @@ export function readKubernetesSandboxSettings(
     .filter(Boolean)
   return {
     ...isolation,
-    namespace: optional(values.SANDBOX_K8S_NAMESPACE) ?? DEFAULT_NAMESPACE,
+    namespace: readNamespace(values.SANDBOX_K8S_NAMESPACE),
     trustedRuntimeHandlers,
     images: {
       agent:

@@ -215,6 +215,22 @@ tests:
           path: handler
           value: runsc
 
+  - it: renders a numeric-looking RuntimeClass handler as a string
+    template: sandbox-kubernetes.yaml
+    set:
+      <<: *enabled
+      sandbox.kubernetes.runtimeClass.preset: custom
+      sandbox.kubernetes.runtimeClass.name: microvm
+      sandbox.kubernetes.runtimeClass.create: true
+      sandbox.kubernetes.runtimeClass.handler: "123"
+    documentSelector:
+      path: kind
+      value: RuntimeClass
+    asserts:
+      - equal:
+          path: handler
+          value: "123"
+
   - it: refuses to create a runc RuntimeClass
     template: sandbox-kubernetes.yaml
     set:
@@ -964,6 +980,8 @@ tests:
               message: "Sandbox pods must not run privileged containers."
             - expression: "variables.allContainers.all(c, c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)"
               message: "Every sandbox container must set allowPrivilegeEscalation: false."
+            - expression: "variables.allContainers.all(c, 'ALL' in c.?securityContext.?capabilities.?drop.orValue([]))"
+              message: "Every sandbox container must drop ALL capabilities."
             - expression: "variables.allContainers.all(c, c.?securityContext.?capabilities.?add.orValue([]).all(cap, cap in ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL']))"
               message: "Sandbox containers may add only the CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, and KILL capabilities."
             - expression: "variables.allContainers.all(c, c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))"
@@ -985,7 +1003,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.validations
-          count: 11
+          count: 12
       - equal:
           path: spec.validations[0].message
           value: "Sandbox pods must not use the host network, PID, or IPC namespace."

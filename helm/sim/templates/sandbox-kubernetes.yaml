@@ -108,7 +108,7 @@ metadata:
   name: {{ $runtimeClassName | quote }}
   labels:
     {{- include "sim.sandbox.labels" . | nindent 4 }}
-handler: {{ include "sim.sandbox.runtimeClassHandler" . }}
+handler: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
 {{- with $sbx.runtimeClass.overhead }}
 overhead:
   {{- toYaml . | nindent 2 }}

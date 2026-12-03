@@ -226,8 +226,11 @@ class AgentSandboxHandle implements SandboxHandle {
       }
       throw error
     }
-    const declared = Number(response.headers.get(SANDBOX_AGENT_FILE_SIZE_HEADER))
-    if (!response.body || !Number.isSafeInteger(declared) || declared < 0) {
+    const declaredHeader = response.headers.get(SANDBOX_AGENT_FILE_SIZE_HEADER)
+    // A bare `Number()` reads an absent or blank header as 0 and accepts `0x5` or `5.0`.
+    const declared =
+      declaredHeader !== null && /^\d+$/.test(declaredHeader) ? Number(declaredHeader) : Number.NaN
+    if (!response.body || !Number.isSafeInteger(declared)) {
       await response.body?.cancel()
       throw new Error('Sandbox agent file read is missing its size')
     }

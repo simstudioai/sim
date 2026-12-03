@@ -231,8 +231,17 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       if (!pod || !name || !baseUrl) return null
       const { token } = podAgentCredentials(settings.tokenSecret, name)
       const client = new SandboxAgentClient(baseUrl, token)
+      // One deadline covers the health check and the lifetime read, so an agent that answers the
+      // first but hangs on the second still fails the lookup in time.
+      const lookupDeadline = AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS)
+      let agentDeadlineMs: number
       try {
-        await waitForAgent(client, AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS))
+        await waitForAgent(client, lookupDeadline)
+        // The annotation is raised before the agent hears of an extension, so an extension whose
+        // agent request failed leaves it ahead of the agent's real deadline. Taking the earlier of
+        // the two keeps `outlives` honest, and a too-short deadline is simply extended again.
+        const sentAtMs = Date.now()
+        agentDeadlineMs = sentAtMs + (await client.remainingLifetimeMs(lookupDeadline))
       } catch (error) {
         if (error instanceof KubernetesSandboxConfigError) throw error
         throw new Error(
@@ -240,11 +249,6 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           { cause: error }
         )
       }
-      // The annotation is raised before the agent hears of an extension, so an extension whose
-      // agent request failed leaves it ahead of the agent's real deadline. Taking the earlier of
-      // the two keeps `outlives` honest, and a too-short deadline is simply extended again.
-      const sentAtMs = Date.now()
-      const agentDeadlineMs = sentAtMs + (await client.remainingLifetimeMs())
       return connect(
         cluster,
         { pod, name, baseUrl, token },
