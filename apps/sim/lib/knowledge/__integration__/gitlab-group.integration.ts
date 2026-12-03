@@ -14,6 +14,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { setEnv } from '@sim/testing/mocks/env.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -22,6 +23,7 @@ const transport = vi.hoisted(() => ({
   origin: '',
   paths: [] as string[],
   admissionFailure: undefined as Error | undefined,
+  admissionFailurePath: undefined as string | undefined,
 }))
 vi.mock('@/lib/core/security/input-validation.server', async (original) => {
   const module = await original<typeof import('@/lib/core/security/input-validation.server')>()
@@ -31,7 +33,11 @@ vi.mock('@/lib/core/security/input-validation.server', async (original) => {
       const target = new URL(url)
       if (target.hostname !== 'gitlab.fixture.test')
         throw new Error('Unexpected fixture destination')
-      if (transport.admissionFailure) throw transport.admissionFailure
+      if (
+        transport.admissionFailure &&
+        (!transport.admissionFailurePath || target.pathname === transport.admissionFailurePath)
+      )
+        throw transport.admissionFailure
       transport.paths.push(target.pathname)
       return fetch(`${transport.origin}${target.pathname}${target.search}`, options)
     },
@@ -39,6 +45,11 @@ vi.mock('@/lib/core/security/input-validation.server', async (original) => {
 })
 
 import { OutboundAdmissionError } from '@/lib/core/network/admission'
+import {
+  currentOutboundOrganization,
+  runWithOutboundOrganization,
+} from '@/lib/core/network/context.server'
+import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { seedKnowledgeAclFixture } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
 import { updateKnowledgeConnectorAccess } from '@/lib/knowledge/application/connector-access'
 import { createKnowledgeConnector } from '@/lib/knowledge/application/connectors'
@@ -202,6 +213,13 @@ describe('GitLab group Search permission boundary', () => {
         'x-next-page': '',
       })
     }
+    if (path === '/api/v4/projects/team/a')
+      return reply(200, {
+        id: 11,
+        path_with_namespace: 'team/a',
+        default_branch: 'main',
+        web_url: 'https://gitlab.fixture.test/team/a',
+      })
     const match = path.match(/^\/api\/v4\/projects\/(11|12|13)(.*)$/)
     if (!match) return reply(404, {})
     const id = Number(match[1])
@@ -383,6 +401,36 @@ describe('GitLab group Search permission boundary', () => {
       await db.delete(user).where(inArray(user.id, [ids.aliceId, ids.bobId]))
     }
     await db.$client.end()
+  })
+
+  it('uses canonical workspace ownership for admission without requiring an egress gateway', async () => {
+    setEnv({
+      OUTBOUND_REQUEST_LIMITS: JSON.stringify([
+        {
+          organizationId: ids.organizationId,
+          origin: 'https://gitlab.fixture.test',
+          requestsPerMinute: 60,
+        },
+      ]),
+    })
+    try {
+      await runWithOutboundOrganization('different-caller', async () => {
+        expect(
+          await withResourceOutboundScope({ workspaceId: ids.workspaceId }, async () =>
+            currentOutboundOrganization()
+          )
+        ).toBe(ids.organizationId)
+        expect(currentOutboundOrganization()).toBe('different-caller')
+        await expect(
+          withResourceOutboundScope({ workspaceId: generateId() }, async () =>
+            currentOutboundOrganization()
+          )
+        ).rejects.toMatchObject({ code: 'MISSING_SCOPE' })
+      })
+    } finally {
+      setEnv({ OUTBOUND_REQUEST_LIMITS: undefined })
+    }
+    checks.push('Admission uses canonical workspace ownership even without a gateway')
   })
 
   it('keeps connection settings usable without scheduling ingestion or bypassing permission scope', async () => {
@@ -884,6 +932,41 @@ describe('GitLab group Search permission boundary', () => {
       checks.push('One live identity read across independently verified project grants')
     } finally {
       nativeGroup = false
+    }
+  })
+
+  it('keeps GitLab link reads retryable when project lookup admission is unavailable', async () => {
+    const { connector } = await createKnowledgeConnector.execute({
+      principal: principal(ids.aliceId),
+      input: {
+        knowledgeBaseId: ids.knowledgeBaseId,
+        assertedOrganizationId: ids.organizationId,
+        connectorType: 'gitlab',
+        accessMode: 'admin',
+        apiKey: token,
+        sourceConfig: { ...config, contentTypes: 'repo' },
+        permissionConfig: { ...permissions(), mode: 'csv' },
+        syncIntervalMinutes: 60,
+      },
+    })
+    const url = 'https://gitlab.fixture.test/team/a/-/blob/main/atlas.md'
+    try {
+      expect(JSON.stringify(await read(ids.aliceId, url))).toContain('Atlas code content')
+      transport.admissionFailurePath = '/api/v4/projects/team%2Fa'
+      for (const status of [429, 503] as const) {
+        transport.admissionFailure = new OutboundAdmissionError(1000, status)
+        await expect(read(ids.aliceId, url)).rejects.toMatchObject({
+          name: 'LiveReadError',
+          retryable: true,
+        })
+      }
+      transport.admissionFailure = undefined
+      expect(JSON.stringify(await read(ids.aliceId, url))).toContain('Atlas code content')
+      checks.push('Admission outages during project lookup do not become missing GitLab links')
+    } finally {
+      transport.admissionFailure = undefined
+      transport.admissionFailurePath = undefined
+      await db.delete(knowledgeConnector).where(eq(knowledgeConnector.id, connector.id))
     }
   })
 
