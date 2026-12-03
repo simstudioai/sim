@@ -575,6 +575,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'phase',
     'cursor',
     'usersRead',
+    'unmatchedManagers',
     'retryCount',
     'nextSyncAt',
     'lastAttemptAt',

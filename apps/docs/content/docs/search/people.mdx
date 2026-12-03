@@ -29,7 +29,7 @@ An organization admin can open **People → Directory sync** and connect one aut
 | Source | How to connect |
 | --- | --- |
 | **SCIM provisioning** | Enable your organization's [SCIM provisioning connection](/platform/enterprise/scim), then select **SCIM provisioning** in People. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
-| **Okta** | Enter your Okta organization domain and an [API token](https://developer.okta.com/docs/guides/create-an-api-token/main/) that can read all intended users. Sim reads active users and finds each manager from `profile.managerId`, as described in [Finding managers](#finding-managers). |
+| **Okta** | Enter your Okta organization domain and an [API token](https://developer.okta.com/docs/guides/create-an-api-token/main/) that can read all intended users. Sim reads people who still work there: active, awaiting activation, or locked out of sign-in. It finds each manager from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) in your Microsoft commercial-cloud tenant, grant the Microsoft Graph **application** permission `User.Read.All`, and obtain admin consent. Enter the tenant ID, application (client) ID, and client secret **value**. Sim obtains an access token when a sync needs to read Microsoft Graph and uses direct reports to build the chart. |
 
 Select **Connect and sync** to start the first refresh. Sim stores the Okta token or Entra client secret encrypted. Use **Update credentials** and **Save and sync** to rotate them for the same directory.
@@ -42,14 +42,14 @@ The directory controls the name, title, department, and reporting line of the pe
 
 ### Finding managers [#finding-managers]
 
-An Okta or SCIM manager value can name the manager in any of four ways. Sim tries them in this order and uses the first that matches:
+An Okta or SCIM manager value can name the manager in any of four ways, in a sync or a one-time import. Sim tries them in this order and uses the first that matches:
 
 1. The manager's account ID in the source: the Okta user ID or SCIM resource ID.
 2. Their employee number: Okta `employeeNumber` or SCIM enterprise `employeeNumber`. HR systems such as Workday often fill `managerId` this way.
 3. Their email.
 4. Their username.
 
-Entra always names a manager by object ID. Spaces around a manager value are ignored. Employee numbers, emails, and usernames match regardless of letter case; account IDs must match exactly. If the first matching key belongs to more than one person, such as two people with one employee number, Sim links no manager and shows a warning.
+Entra always names a manager by object ID. Spaces, tabs, and line breaks around a manager value are ignored. Employee numbers, emails, and usernames match regardless of letter case; account IDs must match exactly. If the first matching key belongs to more than one person, such as two people with one employee number, Sim links no manager and shows a warning. The sync status counts manager values that match nobody as managers not found, so a manager field in a format Sim can't read shows up there.
 
 ### Review sync warnings [#review-sync-warnings]
 
@@ -92,9 +92,9 @@ Open **People → Import** and choose a source. Sim matches people to existing a
 
 | Source | What you need |
 | --- | --- |
-| **Okta** | Your Okta organization domain, such as `example.okta.com`, and an API token with permission to read users. Sim reads active users and resolves managers from `profile.managerId`. |
+| **Okta** | Your Okta organization domain, such as `example.okta.com`, and an API token with permission to read users. Sim reads the same people as Directory sync and finds managers from `profile.managerId`, as described in [Finding managers](#finding-managers). |
 | **Microsoft Entra ID** | A Microsoft Graph access token for a work or school account in the Microsoft commercial cloud, with delegated `User.Read.All` permission. Sim reads enabled users and their managers. |
-| **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, and enterprise `manager.value`. The manager value must be the manager’s SCIM User resource ID in the same connection. |
+| **SCIM provisioning** | An active [provisioning connection](/platform/enterprise/scim) with accounts already provisioned to Sim. Map core `title`, enterprise `department`, `employeeNumber`, and `manager.value`. The manager value can name the manager by any key in [Finding managers](#finding-managers). |
 | **Spreadsheet** | A CSV, TSV, or Excel file with an email column and at least one profile field. Use **Template** for the supported column names. |
 
 Select **Preview import**, or choose a spreadsheet to preview it. Review the counts and warnings before selecting **Import**. Skipped rows make no changes. If a provider supplies the same email for two accounts, Sim skips both. Sim also skips a row that assigns someone as their own manager. If another manager cannot be matched or a proposed reporting line would create a loop, Sim keeps the current manager and can still update other fields.

@@ -319,8 +319,8 @@ it('links a manager reference by the first key that matches: Okta ID, then emplo
   expect(await issues()).toEqual([])
 })
 
-it('warns about a manager reference several accounts share, and silently drops one that names nobody or its own account', async () => {
-  await sync([
+it('warns about a manager reference several accounts share, counts one that names nobody, and silently drops one naming its own account', async () => {
+  const status = await sync([
     { id: 'twin-a', email: email('twin-a'), employeeNumber: 'E7' },
     { id: 'twin-b', email: email('twin-b'), employeeNumber: 'E7' },
     { id: 'shared', email: email('shared'), managerId: 'E7' },
@@ -330,6 +330,7 @@ it('warns about a manager reference several accounts share, and silently drops o
   const published = await chart()
   for (const id of ['shared', 'departed', 'solo'])
     expect(published.get(id)?.managerExternalId).toBeNull()
+  expect(status.unmatchedManagers).toBe(1)
   expect(await issues()).toEqual([
     expect.objectContaining({
       kind: 'manager_ambiguous',

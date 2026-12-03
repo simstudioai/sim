@@ -491,7 +491,7 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
     })
   )
 
-  // An identity provider that sends the manager's employee number, spaces included, still links the report.
+  // An identity provider that sends the manager's employee number, whitespace included, still links the report.
   await db
     .update(scimUser)
     .set({
@@ -501,7 +501,7 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
   await db
     .update(scimUser)
     .set({
-      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', '" E-7 "')`,
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', '"\\tE-7 "')`,
     })
     .where(eq(scimUser.id, worker.id))
   expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })

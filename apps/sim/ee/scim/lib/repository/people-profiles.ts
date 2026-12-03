@@ -11,8 +11,19 @@ import { z } from 'zod'
 import { PEOPLE_IMPORT_MAX_ROWS } from '@/lib/api/contracts/people'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { managerFinder } from '@/lib/people/manager-reference'
 import { DIRECTORY_TEXT_MAX_LENGTH, PROFILE_TEXT_MAX_LENGTH } from '@/lib/people/validation'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+
+/**
+ * An identifier at `path`, trimmed of whitespace, or null when empty or longer than any key it could
+ * match. It is never shortened, since a shortened identifier could match someone else.
+ */
+function identifier(path: string) {
+  return sql<string | null>`(select value
+    from btrim(${scimUser.attributes} #>> ${sql.raw(`'${path}'`)}, ' ' || chr(9) || chr(10) || chr(13)) value
+    where char_length(value) between 1 and ${DIRECTORY_TEXT_MAX_LENGTH})`
+}
 
 /** A string core attribute SCIM keeps in `extra`, matched by name ignoring case, trimmed and cut to `max`. */
 function extraAttribute(name: string, max: number) {
@@ -56,20 +67,10 @@ function projectedPeople(
       department: sql<
         string | null
       >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
-      // A manager reference longer than any key it could name is left out, never shortened.
-      manager: sql<
-        string | null
-      >`(select value from (values (${scimUser.attributes} #>> '{enterprise,manager,value}')) v(value)
-        where char_length(value) <= ${DIRECTORY_TEXT_MAX_LENGTH})`,
+      manager: identifier('{enterprise,manager,value}'),
       login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
-      // An identifier is never shortened: one over the limit cannot match anyone, so it is left out.
-      employeeNumber: memberOnly
-        ? sql<null>`null`
-        : sql<
-            string | null
-          >`(select value from btrim(${scimUser.attributes} #>> '{enterprise,employeeNumber}') value
-          where char_length(value) between 1 and ${DIRECTORY_TEXT_MAX_LENGTH})`,
+      employeeNumber: identifier('{enterprise,employeeNumber}'),
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -112,13 +113,18 @@ export async function readProvisionedProfiles(
       'validation',
       'One-time imports support up to 10,000 people. Use Directory sync for a larger directory.'
     )
-  const emails = new Map(profiles.map((profile) => [profile.id, profile.email]))
+  const findManager = managerFinder(
+    profiles.map((profile) => ({ ...profile, externalId: profile.id }))
+  )
   const rows = profiles.map((profile) => {
     const row: Record<string, string> = { email: profile.email }
     if (profile.title?.trim()) row.title = profile.title
     if (profile.department?.trim()) row.department = profile.department
-    if (profile.manager)
-      row.managerEmail = emails.get(profile.manager) ?? '(unavailable in this directory)'
+    if (profile.manager) {
+      const manager = findManager(profile.manager)
+      if (manager?.id !== profile.id)
+        row.managerEmail = manager?.email ?? '(unavailable in this directory)'
+    }
     return row
   })
   return {

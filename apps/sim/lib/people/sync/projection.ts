@@ -1,6 +1,5 @@
 import {
   peopleDirectoryEntry as entry,
-  foldedEmail,
   peopleDirectoryIssue as issue,
   peopleDirectoryStage as stage,
   peopleDirectorySync as sync,
@@ -163,8 +162,9 @@ export async function publishStagedSnapshot(
   )
 
   // A manager reference names one account: by its exact ID, else its employee number, email or
-  // login in any case, tried in that order. A reference several accounts share at the first step that matches is left
-  // unlinked with a warning; one that names nobody, such as a departed manager, is left unlinked.
+  // login in any case, tried in that order. Every source stages references trimmed. A reference
+  // several accounts share at the first step that matches is left unlinked with a warning; one that
+  // names nobody, such as a departed manager, is left unlinked and counted.
   const [managers] = await tx.execute<{
     ambiguous: IssueDetails[]
     references: number
@@ -176,8 +176,7 @@ export async function publishStagedSnapshot(
   }>(sql`
     WITH refs AS (
       SELECT s.ctid AS child, s.manager_external_id AS reference,
-        other.external_id IS NOT NULL AS direct, btrim(s.manager_external_id) AS exact,
-        ${foldedEmail(sql`s.manager_external_id`)} AS folded
+        other.external_id IS NOT NULL AS direct, lower(s.manager_external_id) AS folded
       FROM ${stage} s LEFT JOIN ${stage} other
         ON ${inRun('other')} AND other.external_id = s.manager_external_id
       WHERE ${inRun('s')} AND s.manager_external_id IS NOT NULL
@@ -185,15 +184,12 @@ export async function publishStagedSnapshot(
       SELECT * FROM refs WHERE NOT direct
     ), matched AS (
       SELECT u.child, 1 AS step, other.external_id AS id FROM unlinked u
-        JOIN ${stage} other ON ${inRun('other')} AND other.external_id = u.exact
-      UNION ALL
-      SELECT u.child, 2, other.external_id FROM unlinked u
         JOIN ${stage} other ON ${inRun('other')} AND lower(other.employee_number) = u.folded
       UNION ALL
-      SELECT u.child, 3, other.external_id FROM unlinked u
+      SELECT u.child, 2, other.external_id FROM unlinked u
         JOIN ${stage} other ON ${inRun('other')} AND other.email = u.folded
       UNION ALL
-      SELECT u.child, 4, other.external_id FROM unlinked u
+      SELECT u.child, 3, other.external_id FROM unlinked u
         JOIN ${stage} other ON ${inRun('other')} AND lower(other.login) = u.folded
     ), decided AS (
       SELECT DISTINCT ON (child) child, step, count(DISTINCT id) AS matches, min(id) AS id
@@ -215,15 +211,19 @@ export async function publishStagedSnapshot(
         FROM updated WHERE matches > 1
       ), '[]'::jsonb) AS ambiguous,
       count(*)::int AS "references",
-      count(*) FILTER (WHERE direct OR (step = 1 AND matches = 1))::int AS "byId",
-      count(*) FILTER (WHERE step = 2 AND matches = 1)::int AS "byEmployeeNumber",
-      count(*) FILTER (WHERE step = 3 AND matches = 1)::int AS "byEmail",
-      count(*) FILTER (WHERE step = 4 AND matches = 1)::int AS "byLogin",
+      count(*) FILTER (WHERE direct)::int AS "byId",
+      count(*) FILTER (WHERE step = 1 AND matches = 1)::int AS "byEmployeeNumber",
+      count(*) FILTER (WHERE step = 2 AND matches = 1)::int AS "byEmail",
+      count(*) FILTER (WHERE step = 3 AND matches = 1)::int AS "byLogin",
       count(*) FILTER (WHERE NOT direct AND matches = 0)::int AS unmatched
     FROM resolved
   `)
   const { ambiguous, ...managerCounts } = managers
   record(ambiguous)
+  await tx
+    .update(sync)
+    .set({ unmatchedManagers: managerCounts.unmatched })
+    .where(eq(sync.organizationId, run.organizationId))
   logger.info('Matched directory manager references', {
     organizationId: run.organizationId,
     ...managerCounts,

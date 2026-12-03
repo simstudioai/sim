@@ -1,5 +1,5 @@
 {
-  "id": "8aadef44-b98d-40f8-a862-71bd8d5b4ef3",
+  "id": "71fe2561-72db-41f3-a89e-d44b1520cbce",
   "prevId": "69787fc5-90d5-4b46-92f4-1a0ceed89f50",
   "version": "7",
   "dialect": "postgresql",
@@ -19159,6 +19159,13 @@
         },
         "users_read": {
           "name": "users_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "unmatched_managers": {
+          "name": "unmatched_managers",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
