@@ -838,6 +838,22 @@ describe('GitLab group Search permission boundary', () => {
     }
   })
 
+  it('shares the live token identity check across distinct permitted projects', async () => {
+    nativeGroup = true
+    const before = transport.paths.length
+    try {
+      const result = await search(ids.aliceId, undefined, undefined, 20)
+      expect(new Set(result.results.map((row) => decodeLiveReference(row.documentId).container)))
+        .toEqual(new Set(['11', '13']))
+      const requests = transport.paths.slice(before)
+      expect(requests.filter((path) => path === '/api/v4/user')).toHaveLength(1)
+      expect(requests.filter((path) => /^\/api\/v4\/projects\/(11|13)$/.test(path))).toHaveLength(2)
+      checks.push('One live identity read across independently verified project grants')
+    } finally {
+      nativeGroup = false
+    }
+  })
+
   it('continues supported group searches when code and wiki require project search', async () => {
     const { connector } = await createKnowledgeConnector.execute({
       principal: principal(ids.aliceId),
