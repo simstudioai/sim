@@ -364,7 +364,7 @@ it('ignores a completed provider read after its source has been disconnected', a
   expect(await publishedDirectory()).toEqual([])
 })
 
-it('projects SCIM resource IDs and preferred names even when the linked account has no local membership', async () => {
+it('projects SCIM resource IDs, preferred names and employee-number managers even when the linked account has no local membership', async () => {
   const connectionId = generateId()
   const users = ['manager', 'worker', 'deprovisioned', 'suspended'].map((label) => ({
     label,

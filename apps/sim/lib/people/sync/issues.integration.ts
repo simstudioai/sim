@@ -296,7 +296,7 @@ it('links a manager the directory names by employee number, email or login, in a
   expect(await issues()).toEqual([])
 })
 
-it('links a manager reference by the first key that matches: Okta ID, then employee number, then email or login', async () => {
+it('links a manager reference by the first key that matches: Okta ID, then employee number, then email, then login', async () => {
   await sync([
     { id: 'lead', email: email('lead') },
     { id: 'other', email: email('other'), employeeNumber: 'lead' },
@@ -304,10 +304,14 @@ it('links a manager reference by the first key that matches: Okta ID, then emplo
     { id: 'numbered', email: email('numbered'), employeeNumber: 'chief' },
     { id: 'named', email: email('named'), login: 'chief' },
     { id: 'staff', email: email('staff'), managerId: 'chief' },
+    { id: 'mailed', email: email('head') },
+    { id: 'logged', email: email('logged'), login: email('head') },
+    { id: 'crew', email: email('crew'), managerId: email('head') },
   ])
   const published = await chart()
   expect(published.get('report')?.managerExternalId).toBe('lead')
   expect(published.get('staff')?.managerExternalId).toBe('numbered')
+  expect(published.get('crew')?.managerExternalId).toBe('mailed')
   expect(await issues()).toEqual([])
 })
 
