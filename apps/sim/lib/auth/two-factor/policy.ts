@@ -21,7 +21,7 @@ const requirementCache = new LRUCache<string, boolean>({
  * Whether a stored requirement enforces. On Sim Cloud it does only while the organization is on
  * Enterprise, the plan that shows the setting: an organization that downgrades stops enforcing
  * rather than being held to a setting its administrators can no longer see or turn off.
- * Self-hosted deployments always enforce it. The plan is read only when the setting is on.
+ * Self-hosted deployments always enforce it.
  *
  * A failed entitlement read throws rather than answering "not required": a permissive answer
  * would let a sign-in skip enrollment.

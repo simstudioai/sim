@@ -374,12 +374,12 @@ describe('two-factor authentication in PostgreSQL', () => {
       .update(organization)
       .set({ requireTwoFactor: true })
       .where(eq(organization.id, organizationId))
+    expect(await isTwoFactorRequiredForOrganization(organizationId)).toBe(false)
 
     const { response } = await signInWithPassword(fixture.email)
 
     expect(await response.json()).toMatchObject({ twoFactorSetupRequired: true })
     expect(await sessionCount(fixture.id)).toBe(0)
-    invalidateTwoFactorPolicyCache(organizationId)
   })
 
   it('never lets a first factor alone replace an existing enrollment', async () => {
@@ -661,12 +661,9 @@ describe('two-factor authentication in PostgreSQL', () => {
   it('signs an administrator-reset member out of cached sessions as well', async () => {
     const fixture = await createUser()
     const operator = await createUser()
-    const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
-    await enroll(fixture.email)
-    const [before] = await db
-      .select({ version: organization.securityPolicyVersion })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
+    await createOrganization([{ userId: fixture.id, role: 'member' }])
+    const { cookie } = await enroll(fixture.email)
+    expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).not.toBeNull()
     await db.update(user).set({ role: 'admin' }).where(eq(user.id, operator.id))
     const { cookie: adminCookie } = await signInWithPassword(operator.email)
 
@@ -676,11 +673,7 @@ describe('two-factor authentication in PostgreSQL', () => {
 
     expect(reset.status).toBe(200)
     expect(await sessionCount(fixture.id)).toBe(0)
-    const [after] = await db
-      .select({ version: organization.securityPolicyVersion })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-    expect(after?.version).toBe((before?.version ?? 0) + 1)
+    expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).toBeNull()
   })
 
   it('lets only a platform administrator reset someone else’s two-factor', async () => {
