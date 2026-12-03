@@ -74,6 +74,17 @@ describe('import', () => {
       )
       expect(columns.map((c) => c.type)).toEqual(['string', 'number'])
     })
+
+    it('keeps integers past the safe range as text so no digit is rounded away', () => {
+      const { columns } = inferSchemaFromCsv(
+        ['discord_id', 'quantity'],
+        [
+          { discord_id: '1234567890123456789', quantity: '9007199254740991' },
+          { discord_id: '987654321098765432', quantity: '-12' },
+        ]
+      )
+      expect(columns.map((c) => c.type)).toEqual(['string', 'number'])
+    })
   })
 
   describe('coerceValue', () => {
