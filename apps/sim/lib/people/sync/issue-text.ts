@@ -62,6 +62,11 @@ export function describeIssue(
         outcome: category === 'kept' ? 'Kept with details from the last sync' : 'Left out',
       }
     case 'changed':
+      if (issue.kind === 'manager_ambiguous')
+        return {
+          problem: `Manager ${issue.reference ?? ''} matches more than one account`,
+          outcome: 'No manager linked',
+        }
       return issue.kind === 'manager_cleared'
         ? { problem: 'Manager is part of a reporting loop', outcome: 'Manager removed' }
         : {

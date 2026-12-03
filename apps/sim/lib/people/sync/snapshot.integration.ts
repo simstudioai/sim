@@ -491,6 +491,24 @@ it('projects SCIM resource IDs and preferred names even when the linked account 
     })
   )
 
+  // An identity provider that sends the manager's employee number still links the report.
+  await db
+    .update(scimUser)
+    .set({
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,employeeNumber}', '"E-7"')`,
+    })
+    .where(eq(scimUser.id, manager.id))
+  await db
+    .update(scimUser)
+    .set({
+      attributes: sql`jsonb_set(${scimUser.attributes}, '{enterprise,manager,value}', '"E-7"')`,
+    })
+    .where(eq(scimUser.id, worker.id))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ lastError: null })
+  expect(
+    (await publishedDirectory()).find((entry) => entry.id === report.id)?.managerExternalId
+  ).toBe(manager.id)
+
   const locked = createDeferred<void>()
   const release = createDeferred<void>()
   const publisher = db.transaction(async (tx) => {

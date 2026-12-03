@@ -49,6 +49,7 @@ const oktaPage = z
         state: z.unknown(),
         countryCode: z.unknown(),
         managerId: z.unknown(),
+        employeeNumber: optionalText.catch(null),
         timezone: optionalText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
         startDate: optionalText.catch(null),
@@ -70,6 +71,7 @@ const entraPage = z.object({
         department: z.unknown(),
         officeLocation: z.unknown(),
         employeeHireDate: optionalText.catch(null),
+        employeeId: optionalText.catch(null),
         manager: z.unknown(),
       })
     )
@@ -111,7 +113,7 @@ function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
     const url = new URL('https://graph.microsoft.com/v1.0/users')
     url.searchParams.set(
       '$select',
-      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate'
+      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate,employeeId'
     )
     if (appOnly) url.searchParams.set('$filter', 'accountEnabled eq true')
     else url.searchParams.set('$expand', 'manager($select=id)')
@@ -184,6 +186,7 @@ function parseDirectoryPage(
           name: person.displayName || mail || person.userPrincipalName || person.id,
           email: accountEmail(person.mail, person.userPrincipalName),
           login: person.userPrincipalName || null,
+          employeeNumber: person.employeeId || null,
           title: read(person.jobTitle, displayText, 'title') || null,
           department: read(person.department, displayText, 'department') || null,
           location: read(person.officeLocation, displayText, 'location') || null,
@@ -217,6 +220,7 @@ function parseDirectoryPage(
           id,
         email: accountEmail(profile.email, profile.login),
         login: profile.login || null,
+        employeeNumber: profile.employeeNumber || null,
         title: read(profile.title, displayText, 'title') || null,
         department: read(profile.department, displayText, 'department') || null,
         location: cleared.includes('location')

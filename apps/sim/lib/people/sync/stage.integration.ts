@@ -23,6 +23,7 @@ const person = (id: string, managerExternalId: string | null = null): DirectoryP
   externalId: id,
   email: `${id}@example.test`,
   login: `${id}@example.test`,
+  employeeNumber: null,
   name: id,
   clearedFields: [],
   managerExternalId,

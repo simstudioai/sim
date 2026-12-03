@@ -3410,6 +3410,13 @@
       "when": 1796250373250,
       "tag": "0487_search_integration_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1796262182015,
+      "tag": "0488_people_manager_matching",
+      "breakpoints": true
     }
   ]
 }

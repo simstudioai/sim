@@ -64,6 +64,13 @@ function projectedPeople(
       >`left(${scimUser.attributes} #>> '{enterprise,manager,value}',${UNRESOLVED_MANAGER_LENGTH})`,
       login: sql<string>`left(${scimUser.userName},${DIRECTORY_TEXT_MAX_LENGTH})`,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
+      // An identifier is never shortened: one over the limit cannot match anyone, so it is left out.
+      employeeNumber: memberOnly
+        ? sql<null>`null`
+        : sql<
+            string | null
+          >`(select value from btrim(${scimUser.attributes} #>> '{enterprise,employeeNumber}') value
+          where char_length(value) between 1 and ${DIRECTORY_TEXT_MAX_LENGTH})`,
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -158,7 +165,7 @@ export async function stageScimDirectory(
     )
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
   const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
-    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable) AS (${source}),
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable,employee_number) AS (${source}),
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
     checked AS (
       SELECT source.*,
@@ -166,11 +173,11 @@ export async function stageScimDirectory(
       FROM source
     ),
     staged AS (
-      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,issue,issue_fields,
-        name,title,department,location,timezone,manager_external_id,reports_complete)
+      INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,employee_number,
+        issue,issue_fields,name,title,department,location,timezone,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
-             nullif(btrim(login),''),
+             nullif(btrim(login),''),employee_number,
              CASE WHEN NOT usable THEN 'invalid_email' WHEN title_unreadable THEN 'field_cleared' END,
              CASE WHEN usable AND title_unreadable THEN ARRAY['title'] END,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),

@@ -38,6 +38,7 @@ interface OktaAccount {
   title?: unknown
   department?: string
   managerId?: string
+  employeeNumber?: string
 }
 
 beforeAll(async () => {
@@ -279,6 +280,55 @@ it('publishes an account whose field is not text, keeping the last good value fo
     }),
   ])
   expect(status.issueCounts.changed).toBe(2)
+})
+
+it('links a manager the directory names by employee number, email or login, in any case', async () => {
+  await sync([
+    { id: 'boss', email: email('boss'), login: 'Boss.Admin', employeeNumber: 'W100' },
+    { id: 'by-id', email: email('by-id'), managerId: 'boss' },
+    { id: 'by-number', email: email('by-number'), managerId: 'W100' },
+    { id: 'by-email', email: email('by-email'), managerId: ' BOSS@example.test ' },
+    { id: 'by-login', email: email('by-login'), managerId: 'boss.admin' },
+  ])
+  const published = await chart()
+  for (const id of ['by-id', 'by-number', 'by-email', 'by-login'])
+    expect(published.get(id)?.managerExternalId).toBe('boss')
+  expect(await issues()).toEqual([])
+})
+
+it('links a manager reference by the first key that matches: Okta ID, then employee number, then email or login', async () => {
+  await sync([
+    { id: 'lead', email: email('lead') },
+    { id: 'other', email: email('other'), employeeNumber: 'lead' },
+    { id: 'report', email: email('report'), managerId: 'lead' },
+    { id: 'numbered', email: email('numbered'), employeeNumber: 'chief' },
+    { id: 'named', email: email('named'), login: 'chief' },
+    { id: 'staff', email: email('staff'), managerId: 'chief' },
+  ])
+  const published = await chart()
+  expect(published.get('report')?.managerExternalId).toBe('lead')
+  expect(published.get('staff')?.managerExternalId).toBe('numbered')
+  expect(await issues()).toEqual([])
+})
+
+it('warns about a manager reference several accounts share, and silently drops one that names nobody', async () => {
+  await sync([
+    { id: 'twin-a', email: email('twin-a'), employeeNumber: 'E7' },
+    { id: 'twin-b', email: email('twin-b'), employeeNumber: 'E7' },
+    { id: 'shared', email: email('shared'), managerId: 'E7' },
+    { id: 'departed', email: email('departed'), managerId: 'someone-deactivated' },
+  ])
+  const published = await chart()
+  expect(published.get('shared')?.managerExternalId).toBeNull()
+  expect(published.get('departed')?.managerExternalId).toBeNull()
+  expect(await issues()).toEqual([
+    expect.objectContaining({
+      kind: 'manager_ambiguous',
+      externalId: 'shared',
+      reference: 'E7',
+      category: 'changed',
+    }),
+  ])
 })
 
 it('leaves an unchanged issue row unwritten on the next publish', async () => {

@@ -82,7 +82,13 @@ export const PEOPLE_SYNC_ISSUE_PREVIEW_SIZE = 3
 
 /** One account the last publish skipped, kept or changed, and why. */
 const syncIssue = z.object({
-  kind: z.enum(['duplicate_email', 'invalid_email', 'field_cleared', 'manager_cleared']),
+  kind: z.enum([
+    'duplicate_email',
+    'invalid_email',
+    'field_cleared',
+    'manager_cleared',
+    'manager_ambiguous',
+  ]),
   externalId: z.string(),
   /** The address as the source gave it; missing or malformed for `invalid_email`. */
   email: z.string().nullable(),
@@ -93,6 +99,8 @@ const syncIssue = z.object({
   fields: z.array(directoryIssueFieldSchema),
   /** How a shared email was settled; null for every other kind. */
   resolution: z.enum(['auto', 'needs_review']).nullable(),
+  /** The manager reference several accounts match, for `manager_ambiguous`; null for every other kind. */
+  reference: z.string().nullable(),
   /** The chart still shows this account's last published details. */
   keptPrevious: z.boolean(),
   /** The first publish that recorded this issue for the account. */
