@@ -222,7 +222,10 @@ export function printTools(
         return {
           key: printKey(aliases.get(id) ?? id),
           value: holdsSecret(sb, value)
-            ? storedSecret(ctx, block, aliases.get(id) ?? id, { password: sb?.password === true })
+            ? storedSecret(ctx, block, aliases.get(id) ?? id, {
+                password: sb?.password === true,
+                valueKind: sb?.valueKind,
+              })
             : sb
               ? ctx.values.field(value, { ...nested, subBlock: sb })
               : ctx.values.value(value, nested),
