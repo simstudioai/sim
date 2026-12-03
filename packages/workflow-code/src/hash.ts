@@ -39,12 +39,12 @@ function serialize(value: unknown, ancestors: Set<object>): string {
   ancestors.add(value)
   let text: string
   if (Array.isArray(value)) {
-    const items = new Array<string>(value.length)
+    const items: string[] = []
     // Indexed, not `map`: `map` skips a hole, which would hash `[,]` as `[]`.
     for (let index = 0; index < value.length; index++) {
       const item: unknown = value[index]
       if (item === undefined) throw new TypeError('Cannot hash undefined inside an array')
-      items[index] = serialize(item, ancestors)
+      items.push(serialize(item, ancestors))
     }
     text = `[${items.join(',')}]`
   } else {
