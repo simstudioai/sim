@@ -5,6 +5,8 @@ import {
   account,
   auditLog,
   member,
+  oauthClient,
+  oauthTokenFamily,
   organization,
   session,
   twoFactor,
@@ -32,7 +34,9 @@ vi.mock('@/lib/posthog/server', () => posthogServerMock)
 describe('two-factor authentication in PostgreSQL', () => {
   let auth: typeof import('@/lib/auth/auth').auth
   let prepareSessionForCreation: typeof import('@/lib/auth/session-hooks').prepareSessionForCreation
+  let enforceTwoFactorRequirement: typeof import('@/lib/auth/auth').enforceTwoFactorRequirement
   let invalidateTwoFactorPolicyCache: typeof import('@/lib/auth/two-factor/policy').invalidateTwoFactorPolicyCache
+  let isTwoFactorRequiredForOrganization: typeof import('@/lib/auth/two-factor/policy').isTwoFactorRequiredForOrganization
   let readOrganizationTwoFactorPolicy: typeof import('@/lib/organizations/application/two-factor-policy').readOrganizationTwoFactorPolicy
   let setOrganizationTwoFactorPolicy: typeof import('@/lib/organizations/application/two-factor-policy').setOrganizationTwoFactorPolicy
   let passwordHash: string
@@ -41,9 +45,11 @@ describe('two-factor authentication in PostgreSQL', () => {
   const password = 'Two-factor-fixture-password-only-41!'
 
   beforeAll(async () => {
-    ;({ auth } = await import('@/lib/auth/auth'))
+    ;({ auth, enforceTwoFactorRequirement } = await import('@/lib/auth/auth'))
     ;({ prepareSessionForCreation } = await import('@/lib/auth/session-hooks'))
-    ;({ invalidateTwoFactorPolicyCache } = await import('@/lib/auth/two-factor/policy'))
+    ;({ invalidateTwoFactorPolicyCache, isTwoFactorRequiredForOrganization } = await import(
+      '@/lib/auth/two-factor/policy'
+    ))
     ;({ readOrganizationTwoFactorPolicy, setOrganizationTwoFactorPolicy } = await import(
       '@/lib/organizations/application/two-factor-policy'
     ))
@@ -359,6 +365,23 @@ describe('two-factor authentication in PostgreSQL', () => {
     expect(row?.enabled).toBe(true)
   })
 
+  it('challenges enrollment at sign-in even while this instance caches the requirement as off', async () => {
+    const fixture = await createUser()
+    const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
+    /** Another instance turned it on: this process still caches "not required" for the TTL. */
+    expect(await isTwoFactorRequiredForOrganization(organizationId)).toBe(false)
+    await db
+      .update(organization)
+      .set({ requireTwoFactor: true })
+      .where(eq(organization.id, organizationId))
+
+    const { response } = await signInWithPassword(fixture.email)
+
+    expect(await response.json()).toMatchObject({ twoFactorSetupRequired: true })
+    expect(await sessionCount(fixture.id)).toBe(0)
+    invalidateTwoFactorPolicyCache(organizationId)
+  })
+
   it('never lets a first factor alone replace an existing enrollment', async () => {
     const fixture = await createUser()
     await enroll(fixture.email)
@@ -585,6 +608,79 @@ describe('two-factor authentication in PostgreSQL', () => {
       (call) => (call[0] as { to: string }).to
     )
     expect(recipients).toEqual([fixture.email, fixture.email, fixture.email, fixture.email])
+  })
+
+  it('ends an unenrolled member’s session and OAuth grants once their organization requires it', async () => {
+    const fixture = await createUser()
+    const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
+    const { cookie } = await signInWithPassword(fixture.email)
+    const [current] = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, fixture.id))
+      .limit(1)
+    if (!current) throw new Error('session missing')
+    const clientId = generateId()
+    const now = new Date()
+    await db.insert(oauthClient).values({
+      id: clientId,
+      clientId,
+      name: 'Two-factor sweep fixture',
+      public: true,
+      tokenEndpointAuthMethod: 'none',
+      grantTypes: ['authorization_code', 'refresh_token'],
+      redirectUris: ['http://127.0.0.1/callback'],
+    })
+    try {
+      await db.insert(oauthTokenFamily).values({
+        id: generateId(),
+        clientId,
+        userId: fixture.id,
+        sessionId: current.id,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + 86_400_000),
+      })
+      await setRequirement(organizationId, true)
+
+      const swept = await enforceTwoFactorRequirement(
+        await auth.api.getSession({ headers: new Headers({ cookie }) })
+      )
+
+      expect(swept).toBeNull()
+      expect(await sessionCount(fixture.id)).toBe(0)
+      const [grants] = await db
+        .select({ total: count() })
+        .from(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.userId, fixture.id))
+      expect(grants?.total).toBe(0)
+    } finally {
+      await db.delete(oauthClient).where(eq(oauthClient.id, clientId))
+    }
+  })
+
+  it('signs an administrator-reset member out of cached sessions as well', async () => {
+    const fixture = await createUser()
+    const operator = await createUser()
+    const organizationId = await createOrganization([{ userId: fixture.id, role: 'member' }])
+    await enroll(fixture.email)
+    const [before] = await db
+      .select({ version: organization.securityPolicyVersion })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    await db.update(user).set({ role: 'admin' }).where(eq(user.id, operator.id))
+    const { cookie: adminCookie } = await signInWithPassword(operator.email)
+
+    const reset = await auth.handler(
+      request('/admin/reset-two-factor', { userId: fixture.id }, adminCookie)
+    )
+
+    expect(reset.status).toBe(200)
+    expect(await sessionCount(fixture.id)).toBe(0)
+    const [after] = await db
+      .select({ version: organization.securityPolicyVersion })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    expect(after?.version).toBe((before?.version ?? 0) + 1)
   })
 
   it('lets only a platform administrator reset someone else’s two-factor', async () => {
