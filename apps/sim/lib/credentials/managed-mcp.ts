@@ -66,6 +66,7 @@ export interface ManagedMcpRuntimeCredential {
   credentialId: string
   mcpServerId: string
   mcpServerName: string
+  mcpServerUrl: string
   workspaceId: string
   tokenVersion: string
   tokens: OAuthTokens
@@ -307,6 +308,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
     scope,
     mcpServerId: row.mcpServerId,
     mcpServerName: row.mcpServerName,
+    mcpServerUrl: row.serverUrl,
     tokenVersion: row.encryptedTokens,
     grantedAt: row.grantedAt,
     tokens: envelope.tokens,

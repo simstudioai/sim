@@ -3,8 +3,8 @@ import {
   inspectConfiguredOAuthClient,
   requireConfiguredOAuthClient,
 } from '@/lib/core/config/env-capabilities.server'
-import { getBaseUrl } from '@/lib/core/utils/urls'
 import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
+import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/client-metadata'
 
 /** Deployment-owned registration; access tokens remain personal managed grants. */
 export function getSharedHubSpotMcpClient() {
@@ -20,7 +20,7 @@ export function getSharedHubSpotMcpClient() {
       JSON.stringify([
         'shared-hubspot-mcp',
         MANAGED_MCP_CONNECTORS.hubspot.url,
-        `${getBaseUrl().replace(/\/$/, '')}/api/mcp/oauth/callback`,
+        getMcpOauthRedirectUrl(),
         clientId,
         clientSecret,
       ])
@@ -46,7 +46,7 @@ export function getSharedZoomMcpClient() {
       JSON.stringify([
         'shared-zoom-mcp',
         MANAGED_MCP_CONNECTORS.zoom.url,
-        `${getBaseUrl().replace(/\/$/, '')}/api/mcp/oauth/callback`,
+        getMcpOauthRedirectUrl(),
         clientId,
         clientSecret,
         scope,
