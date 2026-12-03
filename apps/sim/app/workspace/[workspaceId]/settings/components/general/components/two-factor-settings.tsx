@@ -229,6 +229,8 @@ interface ConfirmNewSecretProps {
   notice?: string
   confirmLabel: string
   successMessage: string
+  /** False once the old factor is gone, so the only way out is finishing the step. */
+  cancellable?: boolean
   onClose: () => void
 }
 
@@ -243,6 +245,7 @@ function ConfirmNewSecret({
   notice,
   confirmLabel,
   successMessage,
+  cancellable = true,
   onClose,
 }: ConfirmNewSecretProps) {
   const [code, setCode] = useState('')
@@ -290,8 +293,9 @@ function ConfirmNewSecret({
         </div>
       </ChipModalBody>
       <ChipModalFooter
-        onCancel={onClose}
-        cancelDisabled={busy}
+        {...(cancellable
+          ? { onCancel: onClose, cancelDisabled: busy }
+          : { hideCancel: true as const })}
         primaryAction={{
           label: busy ? 'Verifying...' : confirmLabel,
           onClick: handleConfirm,
@@ -420,14 +424,22 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
     regenerate.mutate(variables)
   }
 
+  /**
+   * Once a replacement secret or new backup codes exist, the old factor no longer works and these
+   * codes are shown nowhere else, so the dialog only closes through Finish or Done.
+   */
+  const holdsOneTimeCodes = Boolean(replacement || newCodes)
+
   return (
     <ChipModal
       open
       onOpenChange={(open) => !open && onClose()}
       srTitle={title}
-      dismissDisabled={busy}
+      dismissDisabled={busy || holdsOneTimeCodes}
     >
-      <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
+      <ChipModalHeader onClose={onClose} closeDisabled={holdsOneTimeCodes}>
+        {title}
+      </ChipModalHeader>
       {replacement ? (
         <ConfirmNewSecret
           enrollment={replacement}
@@ -436,6 +448,7 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
           notice='Your old authenticator stops working now. Finish this step to use the new one. Until then, only the backup codes below sign you in.'
           confirmLabel='Finish'
           successMessage='Your new authenticator app is set up'
+          cancellable={false}
           onClose={onClose}
         />
       ) : newCodes ? (
