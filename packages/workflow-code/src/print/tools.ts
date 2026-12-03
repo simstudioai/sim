@@ -32,6 +32,7 @@ import {
   isLiteralSecret,
   literalSecretFinding,
   type SecretField,
+  secretFieldOf,
 } from '../secrets'
 import type { PrintContext } from './context'
 import { printKey } from './strings'
@@ -222,10 +223,7 @@ export function printTools(
         return {
           key: printKey(aliases.get(id) ?? id),
           value: holdsSecret(sb, value)
-            ? storedSecret(ctx, block, aliases.get(id) ?? id, {
-                password: sb?.password === true,
-                valueKind: sb?.valueKind,
-              })
+            ? storedSecret(ctx, block, aliases.get(id) ?? id, secretFieldOf(sb, declared.subBlocks))
             : sb
               ? ctx.values.field(value, { ...nested, subBlock: sb })
               : ctx.values.value(value, nested),
@@ -323,10 +321,7 @@ function rawToolCall(
     Object.entries(tool.params).map(([id, value]) => ({
       key: printKey(id),
       value: secret(id, value)
-        ? storedSecret(ctx, block, id, {
-            password: fields.get(id)?.password === true,
-            valueKind: fields.get(id)?.valueKind,
-          })
+        ? storedSecret(ctx, block, id, secretFieldOf(fields.get(id), declared?.subBlocks ?? []))
         : ctx.values.json(asToolJson(tool, value)),
     }))
   )

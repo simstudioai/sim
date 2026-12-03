@@ -118,6 +118,39 @@ describe('a Function whose code holds a detected credential', () => {
   })
 })
 
+describe("a credential pair's manual member holding a literal token", () => {
+  it('gives print and compile the same finding, naming credential(), and keeps the token out', () => {
+    const token = ['xoxb', '1234567890', 'abcdefghijklmnop'].join('-')
+    const text =
+      "// @sim-sdk 1\nimport { mail, workflow } from '@sim/workflow-sdk'\n\n" +
+      `export default workflow('Test', {}, () => {\n  const m = mail.send('M', { credential: '${token}', to: 'a@b.co' })\n})\n`
+    const written = compile(text)
+    const workflow = written.workflow
+    if (!workflow) throw new Error('expected a workflow')
+    const finding = (
+      diagnostics: ReadonlyArray<{ code: string; param?: string; message: string; hint?: string }>
+    ) => {
+      const found = diagnostics.find((d) => d.code === 'W_LITERAL_SECRET')
+      return found && { param: found.param, message: found.message, hint: found.hint }
+    }
+    const compiledFinding = finding(written.diagnostics)
+    expect(compiledFinding?.param).toBe('credential')
+    expect(compiledFinding?.hint).toContain("credential: credential('<key>')")
+    const output = printed(workflow)
+    expect(JSON.stringify(output)).not.toContain(token)
+    expect(output.files[0]?.text).toContain('credential: stored()')
+    expect(finding(output.diagnostics)).toEqual(compiledFinding)
+    const again = compileWorkflow({
+      entry: { path: 'workflow.ts', text: output.files[0]?.text ?? '' },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+      stored: workflow,
+    })
+    expect(finding(again.diagnostics)).toEqual(compiledFinding)
+  })
+})
+
 describe('a container param holding a detected credential', () => {
   it('prints as stored() under meta.extra and compiles back to the stored value', () => {
     const token = ['Bearer', 'abcdef0123456789abcdef'].join(' ')

@@ -12,7 +12,8 @@
  */
 import { isRecordLike } from '@sim/utils/object'
 import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
-import type { CatalogValueKind } from './catalog/types'
+import { isCredentialIdTwin } from './catalog/surface'
+import type { CatalogSubBlock, CatalogValueKind } from './catalog/types'
 import type { ResourceKind, Value } from './model'
 
 /** `text` with every reference and `{{ENV}}` token blanked to one space. */
@@ -211,6 +212,28 @@ export interface SecretField {
   resourceKind?: ResourceKind
   /** `code` on a code body (a Function's code, among others), which `stored()` hides whole. */
   valueKind?: CatalogValueKind
+}
+
+/** What {@link secretFieldOf} reads of a subBlock. */
+type SecretFieldSource = Partial<
+  Pick<CatalogSubBlock, 'password' | 'valueKind' | 'canonicalParamId' | 'resourceKind'>
+>
+
+/**
+ * The traits a `W_LITERAL_SECRET` finding reads for a value stored in `sub`, one of `siblings` (its
+ * block's subBlocks, or at least the members of its pair). Print and compile both derive them
+ * here, so one field gets one finding: a member of a pair whose picker takes a saved credential is
+ * a credential (`credential: 'xoxb-…'` lands in `manualCredential`, but the fix is
+ * `credential('<key>')`).
+ */
+export function secretFieldOf(
+  sub: SecretFieldSource | undefined,
+  siblings: ReadonlyArray<SecretFieldSource>
+): SecretField {
+  if (!sub) return {}
+  if (isCredentialIdTwin(sub, siblings))
+    return { password: sub.password, resourceKind: 'credential' }
+  return { password: sub.password, resourceKind: sub.resourceKind, valueKind: sub.valueKind }
 }
 
 /**
