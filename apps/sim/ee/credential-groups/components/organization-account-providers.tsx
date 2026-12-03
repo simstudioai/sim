@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import {
   Chip,
+  ChipConfirmModal,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -55,7 +56,6 @@ interface OrganizationAccountProvidersProps {
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   availableProviders: CredentialGroupProvider[]
   availableMcpConnectors?: readonly ManagedMcpConnectorId[]
-  visibleProviders?: readonly CredentialGroupProvider[]
 }
 
 export function OrganizationAccountProviders({
@@ -63,7 +63,6 @@ export function OrganizationAccountProviders({
   group,
   availableProviders,
   availableMcpConnectors,
-  visibleProviders,
 }: OrganizationAccountProvidersProps) {
   const [searchTerm, setSearchParam] = useQueryState(credentialGroupProviderSearchParam.key, {
     ...credentialGroupProviderSearchParam.parser,
@@ -74,18 +73,21 @@ export function OrganizationAccountProviders({
   const [removing, setRemoving] = useState<OrganizationAccountProviderChoice | null>(null)
   const [slackOpen, setSlackOpen] = useState(false)
   const [databricksOpen, setDatabricksOpen] = useState(false)
+  const [reapplyOpen, setReapplyOpen] = useState(false)
   const update = useUpdateOrganizationAccounts()
   const addMcp = useAddOrganizationAccountMcpProvider()
   const removeMcp = useRemoveOrganizationAccountMcpProvider()
   const pending = update.isPending || addMcp.isPending || removeMcp.isPending
   const options = getOrganizationAccountUpdateOptions(group)
-  const updateConfigurations = () => {
+  const reapplyConfiguration = () => {
     if (pending) return
     update.mutate(
       { organizationId, groupId: group.id, update: { options } },
       {
-        onSuccess: () => toast.success('Provider configurations updated'),
-        onError: (error) => toast.error(error.message),
+        onSuccess: () => {
+          setReapplyOpen(false)
+          toast.success('App configuration re-applied')
+        },
       }
     )
   }
@@ -132,7 +134,7 @@ export function OrganizationAccountProviders({
     if (!removing || pending) return
     const onSuccess = () => {
       setRemoving(null)
-      toast.success('Provider removed')
+      toast.success('Integration removed')
     }
     if (removing.kind === 'mcp') {
       removeMcp.mutate({ organizationId, connectorId: removing.connectorId }, { onSuccess })
@@ -148,18 +150,16 @@ export function OrganizationAccountProviders({
     }
   }
   const rows = [
-    ...group.options
-      .filter((option) => !visibleProviders || visibleProviders.includes(option.provider))
-      .map((option) => {
-        const service = getCredentialGroupProviderService(option.provider)
-        return {
-          id: option.id,
-          name: service.name,
-          icon: service.icon,
-          configure: option.provider === 'slack' ? () => setSlackOpen(true) : undefined,
-          choice: { kind: 'oauth', provider: option.provider } as const,
-        }
-      }),
+    ...group.options.map((option) => {
+      const service = getCredentialGroupProviderService(option.provider)
+      return {
+        id: option.id,
+        name: service.name,
+        icon: service.icon,
+        configure: option.provider === 'slack' ? () => setSlackOpen(true) : undefined,
+        choice: { kind: 'oauth', provider: option.provider } as const,
+      }
+    }),
     ...group.mcpServers
       .filter((server) => server.managedConnectorId !== 'databricks' || server.enabled)
       .map((server) => ({
@@ -190,12 +190,7 @@ export function OrganizationAccountProviders({
       <SettingsSection
         label='Integrations'
         action={
-          <div className='flex flex-wrap gap-2'>
-            {options.length > 0 && (
-              <Chip disabled={pending} onClick={updateConfigurations}>
-                Update configurations
-              </Chip>
-            )}
+          <div className='flex flex-wrap items-center gap-2'>
             <Chip
               leftAdornment={<Plus className='size-[14px]' />}
               disabled={pending}
@@ -208,15 +203,24 @@ export function OrganizationAccountProviders({
             >
               Add integration
             </Chip>
+            {options.length > 0 && (
+              <RowActionsMenu
+                label='Integration actions'
+                actions={[
+                  {
+                    label: 'Re-apply app configuration',
+                    disabled: pending,
+                    onSelect: () => {
+                      update.reset()
+                      setReapplyOpen(true)
+                    },
+                  },
+                ]}
+              />
+            )}
           </div>
         }
       >
-        {options.length > 0 && (
-          <p className='mb-3 text-[var(--text-muted)] text-small'>
-            Apply the current app configuration. Accounts whose app configuration changed will need
-            to reconnect.
-          </p>
-        )}
         <div className={RESOURCE_LIST_STACK}>
           {visibleRows.map(({ id, name, icon: Icon, configure, choice }) => (
             <SettingsResourceRow
@@ -301,6 +305,25 @@ export function OrganizationAccountProviders({
           }
         />
       )}
+      {reapplyOpen && (
+        <ChipConfirmModal
+          open
+          onOpenChange={(open) => {
+            if (!open && !update.isPending) setReapplyOpen(false)
+          }}
+          title='Re-apply app configuration'
+          text='Apply the current app configuration to every integration. Accounts whose app configuration changed will need to reconnect.'
+          confirm={{
+            label: 'Re-apply',
+            pendingLabel: 'Re-applying…',
+            pending: update.isPending,
+            variant: 'primary',
+            onClick: reapplyConfiguration,
+          }}
+        >
+          <ChipModalError>{update.error ? getErrorMessage(update.error) : null}</ChipModalError>
+        </ChipConfirmModal>
+      )}
       {removing && (
         <ChipModal
           open
@@ -316,7 +339,7 @@ export function OrganizationAccountProviders({
           </ChipModalHeader>
           <ChipModalBody>
             <p className='px-2 text-[var(--text-body)] text-sm'>
-              Remove this provider and its connected accounts from the organization?
+              Remove this integration and its connected accounts from the organization?
             </p>
             <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
           </ChipModalBody>

@@ -1,10 +1,10 @@
 # Organization connected accounts
 
-An organization has at most one account pool. Owners and admins manage it in **Organization settings → Credential Groups**, with Providers, People, and Workspace access tabs. The initial workspace allowlist is empty. Personal account settings show the signed-in person’s own contributions, including contributions to organizations they have not joined.
+An organization has at most one account pool. Owners and admins manage it in **Organization settings → Credential Groups**, with Integrations, People, and Access tabs. The initial workspace allowlist is empty. Personal account settings show the signed-in person’s own contributions, including contributions to organizations they have not joined.
 
 Credential Groups remains available whenever its organization feature is enabled, independently of Search. Search administrators use **Settings → Sources**; members use **Integrations**. The live Sources page has no credential-pool setup or People tabs. These surfaces reuse current grants without changing credential-group API access or stored workspace policies.
 
-**Credential Groups → People → Request connections** retains manual email invitations, Resend, and Revoke actions. If no org credential group exists, People directs the admin to provider setup first. Search source creation does not replace required provider app configuration.
+**Credential Groups → People → Request connections** sends manual email invitations. Each person shows one status (Invited, Expired, Email failed, Connected, Needs reconnect, or Revoked) and has **Send reminder** (until their enrollment is completed) and **Revoke** in their actions menu. If no org credential group exists, the page offers **Set up Credential Groups** first. Search source creation does not replace required provider app configuration.
 
 ## Permissions
 
@@ -29,9 +29,9 @@ MCP `credentialId` identifies the person’s connection (`mcp-cg-…`) and is us
 
 Credential trigger mode supports `credential_added`, `credential_reconnected`, and `form_submitted`. Events go to opted-in, currently deployed Credential triggers in allowed workspaces. Legacy Credential Group blocks are hidden and fail with an explicit replacement instruction; they are not automatically rebound.
 
-## Providers
+## Integrations
 
-The Providers tab lists only added providers. **Add provider** opens a searchable catalog with the remaining providers. Required configuration is completed before adding a provider; **Configure** reopens Slack or Databricks settings directly. Providers without required setup are added directly. Providers have **Remove** in their actions menu. Individual account connections remain in People. Connected accounts does not display indexing status, load Search sources, or open indexing setup.
+The Integrations tab lists only added integrations. **Add integration** opens a searchable catalog with the remaining ones. Required configuration is completed before adding an integration; **Configure** reopens Slack or Databricks settings directly. Integrations without required setup are added directly. Each has **Remove** in its actions menu. The header actions menu has **Re-apply app configuration**, which rewrites every integration's current app configuration after a confirmation; accounts whose app configuration changed must reconnect. Individual account connections remain in People. Connected accounts does not display indexing status, load Search sources, or open indexing setup.
 
 - Fireflies and Granola: an admin adds the provider; Sim supplies the fixed hosted MCP endpoint and dynamic client registration. Each person completes their own OAuth authorization.
 - Databricks: **Add** collects and validates the organization's tenant MCP URL and registered OAuth client before creating an enabled provider in one transaction. Cancelling leaves nothing added. Organization owners and admins create it through `POST /api/organizations/[id]/connected-accounts/mcp-providers` and read or edit settings through `GET` / `PUT /api/organizations/[id]/connected-accounts/databricks`; no workspace configuration is used. Unfinished entries from the earlier flow appear in the Add catalog until their configuration is saved. The form never reads stored client secrets, and leaving the secret blank when editing preserves it. Endpoint/client identity changes invalidate affected grants and pending attempts, requiring people to reconnect.

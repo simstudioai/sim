@@ -5,6 +5,7 @@ export async function renderCredentialGroupInvitationEmail(params: {
   recipientEmail: string
   inviterName?: string
   workspaceName: string
+  ownerKind: 'organization' | 'workspace'
   credentialGroupName: string
   invitationLink: string
   searchProviderName?: string

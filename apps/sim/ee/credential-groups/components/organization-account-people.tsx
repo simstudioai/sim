@@ -1,9 +1,9 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
-import { Avatar, Chip, ChipConfirmModal, ChipModalError, toast } from '@sim/emcn'
+import { useState } from 'react'
+import { Avatar, Badge, Chip, ChipConfirmModal, ChipModalError, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
+import type { CredentialGroupEnrollmentDetail } from '@/lib/api/contracts/credential-groups'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -27,185 +27,184 @@ import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-acc
 
 interface OrganizationAccountPeopleProps {
   organizationId: string
-  searchConnection?: { optionId: string; providerName: string }
-  panel?: {
-    back: SettingsBackAction
-    title: string
-    description?: string
-    docsLink?: string
-    actions?: SettingsAction[]
-  }
-  enabled?: boolean
-  requestDisabled?: boolean
-  filters?: ReactNode
-  setupFallback?: ReactNode
 }
-export function OrganizationAccountPeople({
-  organizationId,
-  searchConnection,
-  panel,
-  enabled = true,
-  setupFallback,
-  filters,
-  requestDisabled = false,
-}: OrganizationAccountPeopleProps) {
+
+const PERSON_STATUS_BADGES = {
+  revoked: { label: 'Revoked', variant: 'gray' },
+  delivery_failed: { label: 'Email failed', variant: 'red' },
+  needs_reconnect: { label: 'Needs reconnect', variant: 'amber' },
+  connected: { label: 'Connected', variant: 'green' },
+  expired: { label: 'Expired', variant: 'orange' },
+  invited: { label: 'Invited', variant: 'blue' },
+} as const
+
+/**
+ * Collapses an enrollment and its connections into the one status an admin
+ * acts on. A broken connection outranks a working one so it is never hidden,
+ * and an expired invitation only matters while no account is connected.
+ */
+function getPersonStatus(
+  person: CredentialGroupEnrollmentDetail
+): keyof typeof PERSON_STATUS_BADGES {
+  if (person.status === 'revoked') return 'revoked'
+  if (person.status === 'delivery_failed') return 'delivery_failed'
+  const connections = [...person.connections, ...person.mcpConnections]
+  if (connections.some((connection) => connection.status === 'needs_reauth')) {
+    return 'needs_reconnect'
+  }
+  if (connections.some((connection) => connection.status === 'active')) return 'connected'
+  if (person.expired && person.status === 'invited') return 'expired'
+  return 'invited'
+}
+
+export function OrganizationAccountPeople({ organizationId }: OrganizationAccountPeopleProps) {
   const resend = useResendOrganizationAccountInvitation()
   const revoke = useRevokeOrganizationAccountEnrollment()
   const [peopleSearch, setPeopleSearch] = useOrganizationAccountPeopleSearch()
   const search = useDebounce(peopleSearch.trim(), SEARCH_DEBOUNCE_MS)
-  const people = useOrganizationAccountPeople(organizationId, search, {
-    enabled,
-    ...(searchConnection ? { optionId: searchConnection.optionId } : {}),
-  })
+  const people = useOrganizationAccountPeople(organizationId, search)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [revokingPerson, setRevokingPerson] = useState<{ id: string; email: string } | null>(null)
   const error = resend.error ?? revoke.error
   const pending = resend.isPending || revoke.isPending
   const enrollments = people.data?.pages.flatMap((page) => page.enrollments) ?? []
-  const awaitingSetup = setupFallback !== undefined
   return (
     <SettingsPanel
-      {...(panel ?? { back: undefined })}
       search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people...' }}
       actions={[
         {
           text: 'Request connections',
           icon: Plus,
           variant: 'primary',
-          disabled: pending || awaitingSetup || requestDisabled,
+          disabled: pending,
           onSelect: () => setInviteOpen(true),
         },
-        ...(panel?.actions ?? []),
       ]}
     >
-      {filters}
-      {awaitingSetup ? (
-        setupFallback
-      ) : (
+      {people.isPending && (
+        <SettingsEmptyState variant='inline'>Loading people…</SettingsEmptyState>
+      )}
+      {people.error && !people.isFetchNextPageError && (
+        <SettingsQueryErrorState
+          error={people.error}
+          fallback='Could not load people'
+          isRetrying={people.isFetching}
+          onRetry={() => void people.refetch()}
+          variant='inline'
+        />
+      )}
+      {error && (
+        <p role='alert' className='text-[var(--text-error)] text-caption'>
+          {error.message}
+        </p>
+      )}
+      {!people.isPending && (!people.error || people.isFetchNextPageError) && (
         <>
-          {people.isPending && (
-            <SettingsEmptyState variant='inline'>Loading people…</SettingsEmptyState>
-          )}
-          {people.error && !people.isFetchNextPageError && (
-            <SettingsQueryErrorState
-              error={people.error}
-              fallback='Could not load people'
-              isRetrying={people.isFetching}
-              onRetry={() => void people.refetch()}
-              variant='inline'
-            />
-          )}
-          {error && (
-            <p role='alert' className='text-[var(--text-error)] text-caption'>
-              {error.message}
-            </p>
-          )}
-          {!people.isPending && (!people.error || people.isFetchNextPageError) && (
-            <>
-              {enrollments.length === 0 ? (
-                <SettingsEmptyState variant='inline'>
-                  {search ? 'No people match your search' : 'No people invited yet'}
-                </SettingsEmptyState>
-              ) : (
-                <div className={RESOURCE_LIST_STACK}>
-                  {enrollments.map((person) => (
-                    <SettingsResourceRow
-                      key={person.id}
-                      icon={<Avatar size='xs' name={person.email} aria-hidden />}
-                      iconVariant='custom'
-                      title={person.email}
-                      description={<OrganizationPersonConnections person={person} />}
-                      trailing={
-                        <RowActionsMenu
-                          label={`${person.email} actions`}
-                          actions={[
-                            {
-                              label: 'Resend',
-                              disabled: pending || requestDisabled || person.status === 'revoked',
-                              onSelect: () =>
-                                resend.mutate(
-                                  {
-                                    organizationId,
-                                    enrollmentId: person.id,
-                                    ...(searchConnection
-                                      ? { optionId: searchConnection.optionId }
-                                      : {}),
-                                  },
-                                  { onSuccess: () => toast.success('Invitation sent') }
-                                ),
-                            },
-                            {
-                              label: searchConnection ? 'Revoke all account access' : 'Revoke',
-                              destructive: true,
-                              disabled: pending || person.status === 'revoked',
-                              onSelect: () => {
-                                revoke.reset()
-                                setRevokingPerson({ id: person.id, email: person.email })
-                              },
-                            },
-                          ]}
-                        />
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-              {people.hasNextPage && !people.isFetchNextPageError && (
-                <Chip
-                  disabled={people.isFetchingNextPage}
-                  onClick={() => void people.fetchNextPage()}
-                >
-                  {people.isFetchingNextPage ? 'Loading...' : 'Load more'}
-                </Chip>
-              )}
-            </>
-          )}
-          {people.isFetchNextPageError && (
-            <SettingsQueryErrorState
-              error={people.error}
-              fallback='Could not load more people'
-              isRetrying={people.isFetchingNextPage}
-              onRetry={() => void people.fetchNextPage()}
-              variant='inline'
-            />
-          )}
-          {inviteOpen && (
-            <OrganizationAccountInviteModal
-              organizationId={organizationId}
-              searchConnection={searchConnection}
-              onClose={() => setInviteOpen(false)}
-            />
-          )}
-          {revokingPerson && (
-            <ChipConfirmModal
-              open
-              onOpenChange={(open) => {
-                if (!open && !revoke.isPending) setRevokingPerson(null)
-              }}
-              title={`Revoke ${revokingPerson.email}`}
-              text='This removes all accounts contributed by this person from organization workflows and Search. It does not remove their organization membership.'
-              defaultAction='none'
-              confirm={{
-                label: searchConnection ? 'Revoke all account access' : 'Revoke',
-                pendingLabel: 'Revoking…',
-                pending: revoke.isPending,
-                variant: 'destructive',
-                onClick: () =>
-                  revoke.mutate(
-                    { organizationId, enrollmentId: revokingPerson.id },
-                    {
-                      onSuccess: () => {
-                        setRevokingPerson(null)
-                        toast.success('Access revoked')
-                      },
+          {enrollments.length === 0 ? (
+            <SettingsEmptyState variant='inline'>
+              {search ? 'No people match your search' : 'No people invited yet'}
+            </SettingsEmptyState>
+          ) : (
+            <div className={RESOURCE_LIST_STACK}>
+              {enrollments.map((person) => {
+                const status = PERSON_STATUS_BADGES[getPersonStatus(person)]
+                const revoked = person.status === 'revoked'
+                return (
+                  <SettingsResourceRow
+                    key={person.id}
+                    icon={<Avatar size='xs' name={person.email} aria-hidden />}
+                    iconVariant='custom'
+                    title={person.email}
+                    description={<OrganizationPersonConnections person={person} />}
+                    badge={
+                      <Badge variant={status.variant} size='sm' dot>
+                        {status.label}
+                      </Badge>
                     }
-                  ),
-              }}
-            >
-              <ChipModalError>{revoke.error?.message}</ChipModalError>
-            </ChipConfirmModal>
+                    trailing={
+                      <RowActionsMenu
+                        label={`${person.email} actions`}
+                        actions={[
+                          ...(revoked || person.status === 'completed'
+                            ? []
+                            : [
+                                {
+                                  label: 'Send reminder',
+                                  disabled: pending,
+                                  onSelect: () =>
+                                    resend.mutate(
+                                      { organizationId, enrollmentId: person.id },
+                                      { onSuccess: () => toast.success('Reminder sent') }
+                                    ),
+                                },
+                              ]),
+                          {
+                            label: 'Revoke',
+                            destructive: true,
+                            disabled: pending || revoked,
+                            onSelect: () => {
+                              revoke.reset()
+                              setRevokingPerson({ id: person.id, email: person.email })
+                            },
+                          },
+                        ]}
+                      />
+                    }
+                  />
+                )
+              })}
+            </div>
+          )}
+          {people.hasNextPage && !people.isFetchNextPageError && (
+            <Chip disabled={people.isFetchingNextPage} onClick={() => void people.fetchNextPage()}>
+              {people.isFetchingNextPage ? 'Loading...' : 'Load more'}
+            </Chip>
           )}
         </>
+      )}
+      {people.isFetchNextPageError && (
+        <SettingsQueryErrorState
+          error={people.error}
+          fallback='Could not load more people'
+          isRetrying={people.isFetchingNextPage}
+          onRetry={() => void people.fetchNextPage()}
+          variant='inline'
+        />
+      )}
+      {inviteOpen && (
+        <OrganizationAccountInviteModal
+          organizationId={organizationId}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
+      {revokingPerson && (
+        <ChipConfirmModal
+          open
+          onOpenChange={(open) => {
+            if (!open && !revoke.isPending) setRevokingPerson(null)
+          }}
+          title={`Revoke ${revokingPerson.email}`}
+          text='This removes all accounts contributed by this person from organization workflows and Search. It does not remove their organization membership.'
+          defaultAction='none'
+          confirm={{
+            label: 'Revoke',
+            pendingLabel: 'Revoking…',
+            pending: revoke.isPending,
+            variant: 'destructive',
+            onClick: () =>
+              revoke.mutate(
+                { organizationId, enrollmentId: revokingPerson.id },
+                {
+                  onSuccess: () => {
+                    setRevokingPerson(null)
+                    toast.success('Access revoked')
+                  },
+                }
+              ),
+          }}
+        >
+          <ChipModalError>{revoke.error?.message}</ChipModalError>
+        </ChipConfirmModal>
       )}
     </SettingsPanel>
   )

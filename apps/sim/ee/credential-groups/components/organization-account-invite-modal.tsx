@@ -16,7 +16,6 @@ import { useInviteOrganizationAccountPeople } from '@/hooks/queries/organization
 
 interface OrganizationAccountInviteModalProps {
   organizationId: string
-  searchConnection?: { optionId: string; providerName: string }
   onClose: () => void
 }
 
@@ -27,7 +26,6 @@ function validateEmail(email: string): string | null {
 
 export function OrganizationAccountInviteModal({
   organizationId,
-  searchConnection,
   onClose,
 }: OrganizationAccountInviteModalProps) {
   const invite = useInviteOrganizationAccountPeople()
@@ -57,7 +55,6 @@ export function OrganizationAccountInviteModal({
       const result = await invite.mutateAsync({
         organizationId,
         emails,
-        ...(searchConnection ? { optionId: searchConnection.optionId } : {}),
       })
       const failures = result.results.filter((item) => !item.success)
       if (failures.length === 0) {
@@ -85,17 +82,11 @@ export function OrganizationAccountInviteModal({
     <ChipModal
       open
       onOpenChange={handleOpenChange}
-      srTitle={
-        searchConnection
-          ? `Request ${searchConnection.providerName} connections`
-          : 'Request account connections'
-      }
+      srTitle='Request account connections'
       dismissDisabled={invite.isPending}
     >
       <ChipModalHeader onClose={() => handleOpenChange(false)}>
-        {searchConnection
-          ? `Request ${searchConnection.providerName} connections`
-          : 'Request account connections'}
+        Request account connections
       </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField

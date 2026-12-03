@@ -707,6 +707,7 @@ async function sendInvitation(
     recipientEmail: email,
     inviterName,
     workspaceName: context.workspaceName,
+    ownerKind: context.organizationId ? 'organization' : 'workspace',
     credentialGroupName: context.groupName,
     invitationLink: focusedLink.toString(),
     ...(options.searchConnection

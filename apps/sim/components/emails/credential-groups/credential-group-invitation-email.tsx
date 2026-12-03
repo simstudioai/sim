@@ -6,7 +6,10 @@ interface CredentialGroupInvitationEmailProps {
   recipientEmail: string
   /** Absent when a workflow issued the invitation: there is no person to name. */
   inviterName?: string
+  /** The organization or workspace name, per {@link ownerKind}. */
   workspaceName: string
+  /** Whether the Credential Group belongs to an organization or a single workspace. */
+  ownerKind: 'organization' | 'workspace'
   credentialGroupName: string
   invitationLink: string
   searchProviderName?: string
@@ -16,6 +19,7 @@ export function CredentialGroupInvitationEmail({
   recipientEmail,
   inviterName,
   workspaceName,
+  ownerKind,
   credentialGroupName,
   invitationLink,
   searchProviderName,
@@ -47,8 +51,15 @@ export function CredentialGroupInvitationEmail({
           </>
         ) : (
           <>
-            to connect accounts for <strong>{credentialGroupName}</strong> in the{' '}
-            <strong>{workspaceName}</strong> workspace on Sim.
+            to connect accounts for <strong>{credentialGroupName}</strong> in{' '}
+            {ownerKind === 'workspace' ? (
+              <>
+                the <strong>{workspaceName}</strong> workspace
+              </>
+            ) : (
+              <strong>{workspaceName}</strong>
+            )}{' '}
+            on Sim.
           </>
         )}
       </Text>
