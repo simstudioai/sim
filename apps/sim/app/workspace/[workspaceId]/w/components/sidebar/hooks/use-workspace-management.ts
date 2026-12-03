@@ -204,22 +204,22 @@ export function useWorkspaceManagement({
 
       logger.info('Leaving workspace:', workspaceToLeave.id)
 
+      const isLeavingCurrentWorkspace =
+        workspaceIdRef.current === workspaceToLeave.id ||
+        activeWorkspaceRef.current?.id === workspaceToLeave.id
+      const nextWorkspace = isLeavingCurrentWorkspace
+        ? workspacesRef.current.find((w) => w.id !== workspaceToLeave.id)
+        : undefined
+
       try {
-        await leaveWorkspaceMutation.mutateAsync({
+        const leave = leaveWorkspaceMutation.mutateAsync({
           userId: sessionUserId,
           workspaceId: workspaceToLeave.id,
         })
+        if (nextWorkspace) await switchWorkspace(nextWorkspace)
+        await leave
 
         logger.info('Left workspace successfully:', workspaceToLeave.id)
-
-        const isLeavingCurrentWorkspace =
-          workspaceIdRef.current === workspaceToLeave.id ||
-          activeWorkspaceRef.current?.id === workspaceToLeave.id
-
-        if (isLeavingCurrentWorkspace) {
-          const nextWorkspace = workspacesRef.current.find((w) => w.id !== workspaceToLeave.id)
-          if (nextWorkspace) await switchWorkspace(nextWorkspace)
-        }
       } catch (error) {
         logger.error('Error leaving workspace:', error)
         throw error
@@ -237,7 +237,6 @@ export function useWorkspaceManagement({
     isWorkspacesLoading,
     isCreatingWorkspace: createWorkspaceMutation.isPending,
     isDeletingWorkspace: deleteWorkspaceMutation.isPending,
-    isLeavingWorkspace: leaveWorkspaceMutation.isPending,
     updateWorkspace,
     switchWorkspace,
     handleCreateWorkspace,
