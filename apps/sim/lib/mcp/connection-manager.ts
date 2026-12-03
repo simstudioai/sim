@@ -165,6 +165,8 @@ export class McpConnectionManager {
 
         let oauthCredentials: McpClientOptions['oauthCredentials']
         if (config.authType === 'oauth') {
+          const serverUrl = config.url
+          if (!serverUrl) throw new Error('OAuth MCP server requires a URL')
           const row = await getOrCreateOauthRow({
             mcpServerId: config.id,
             userId,
@@ -181,6 +183,7 @@ export class McpConnectionManager {
             credentialId: config.id,
             initialProvider: new SimMcpOauthProvider({
               row,
+              serverUrl,
               preregistered: await loadPreregisteredClient(config.id),
             }),
             loadProvider: async () => {
@@ -193,7 +196,11 @@ export class McpConnectionManager {
                 throw new McpOauthAuthorizationRequiredError(config.id, config.name)
               }
               const preregistered = await loadPreregisteredClient(config.id)
-              return new SimMcpOauthProvider({ row: current, preregistered })
+              return new SimMcpOauthProvider({
+                row: current,
+                serverUrl,
+                preregistered,
+              })
             },
           }
         }

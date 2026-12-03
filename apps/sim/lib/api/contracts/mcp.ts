@@ -493,6 +493,39 @@ export const mcpOauthCallbackContract = defineRouteContract({
   response: { mode: 'text' },
 })
 
+/**
+ * Sim's OAuth Client ID Metadata Document: the client details an MCP authorization server fetches
+ * when Sim presents this document's URL as its `client_id`. Sim is a public PKCE client, so the
+ * document carries no secret or key material, and `strict` keeps one from being added unnoticed.
+ * Both authentication-method fields are present: the singular one is what MCP's profile and older
+ * servers read, the plural one is what the current draft prefers.
+ */
+export const mcpOauthClientMetadataDocumentSchema = z
+  .object({
+    client_id: z.string().url(),
+    client_name: z.string().min(1),
+    client_uri: z.string().url(),
+    logo_uri: z.string().url(),
+    tos_uri: z.string().url().optional(),
+    policy_uri: z.string().url().optional(),
+    redirect_uris: z.array(z.string().url()).min(1),
+    grant_types: z.array(z.enum(['authorization_code', 'refresh_token'])).min(1),
+    response_types: z.array(z.literal('code')).min(1),
+    token_endpoint_auth_method: z.literal('none'),
+    token_endpoint_auth_methods_supported: z.array(z.literal('none')).min(1),
+  })
+  .strict()
+export type McpOauthClientMetadataDocument = z.output<typeof mcpOauthClientMetadataDocumentSchema>
+
+export const getMcpOauthClientMetadataDocumentContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/mcp/oauth/client-metadata',
+  response: {
+    mode: 'json',
+    schema: mcpOauthClientMetadataDocumentSchema,
+  },
+})
+
 export const getAllowedMcpDomainsContract = defineRouteContract({
   method: 'GET',
   path: '/api/settings/allowed-mcp-domains',

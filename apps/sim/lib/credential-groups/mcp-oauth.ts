@@ -54,6 +54,7 @@ export async function startCredentialGroupMcpOAuth(
     const preregistered = await loadPreregisteredClient(context.server.id)
     const provider = new ManagedMcpOauthProvider({
       clientRow,
+      serverUrl: context.server.url,
       preregistered,
       async onSaveTokens() {
         throw new Error('Managed MCP OAuth start cannot persist grant tokens')
@@ -160,6 +161,7 @@ export async function completeCredentialGroupMcpOAuth(
   let grantedTokens: OAuthTokens | undefined
   const provider = new ManagedMcpOauthProvider({
     clientRow,
+    serverUrl: context.server.url,
     preregistered,
     codeVerifier,
     async onSaveTokens(tokens) {

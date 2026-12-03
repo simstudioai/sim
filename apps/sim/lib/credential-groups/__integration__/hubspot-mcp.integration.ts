@@ -339,6 +339,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
         const loadProvider = async () =>
           new SimMcpOauthProvider({
             row: await getOrCreateOauthRow({ mcpServerId: mcpServer.id, organizationId: org }),
+            serverUrl: connector.url,
             preregistered: await loadPreregisteredClient(mcpServer.id),
           })
         const provider = await loadProvider()
@@ -406,6 +407,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       const substitute = 'https://oauth.substitute.test'
       const provider = new SimMcpOauthProvider({
         row: await getOrCreateOauthRow({ mcpServerId: mcpServer.id, organizationId: org }),
+        serverUrl: connector.url,
         preregistered: await loadPreregisteredClient(mcpServer.id),
       })
       if (phase === 'code exchange') await provider.saveCodeVerifier('fixture-verifier')

@@ -61,7 +61,11 @@ describe('SimMcpOauthProvider preserving the shared grant', () => {
   })
 
   it('writes nothing to the OAuth row when a refresh is rejected', async () => {
-    const provider = new SimMcpOauthProvider({ row: grantRow(), preserveGrant: true })
+    const provider = new SimMcpOauthProvider({
+      row: grantRow(),
+      serverUrl: 'https://mcp.example.com/mcp',
+      preserveGrant: true,
+    })
 
     await expect(
       auth(provider, {
@@ -76,7 +80,11 @@ describe('SimMcpOauthProvider preserving the shared grant', () => {
   })
 
   it('persists a successful refresh, which keeps the grant valid for everyone', async () => {
-    const provider = new SimMcpOauthProvider({ row: grantRow(), preserveGrant: true })
+    const provider = new SimMcpOauthProvider({
+      row: grantRow(),
+      serverUrl: 'https://mcp.example.com/mcp',
+      preserveGrant: true,
+    })
 
     await expect(
       auth(provider, {

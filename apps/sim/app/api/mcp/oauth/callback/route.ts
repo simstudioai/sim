@@ -283,7 +283,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     const preregistered = await timedStep('loadPreregisteredClient', 15_000, () =>
       loadPreregisteredClient(server.id)
     )
-    const provider = new SimMcpOauthProvider({ row, preregistered })
+    const provider = new SimMcpOauthProvider({ row, serverUrl, preregistered })
     let result: Awaited<ReturnType<typeof mcpAuthGuarded>>
     try {
       // An egress refusal of a URL the server named is the server's configuration, not a
