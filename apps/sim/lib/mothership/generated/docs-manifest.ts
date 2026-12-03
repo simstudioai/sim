@@ -449,6 +449,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'platform/self-hosting/troubleshooting.mdx',
   'platform/self-hosting/upgrades.mdx',
   'platform/self-hosting/verify.mdx',
+  'platform/two-factor-authentication.mdx',
   'platform/workspaces.mdx',
   'quick-reference.mdx',
   'search.mdx',

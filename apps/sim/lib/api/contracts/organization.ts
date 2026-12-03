@@ -187,6 +187,33 @@ export const organizationSsoPolicyResponseSchema = z.object({
   data: organizationSsoPolicyDataSchema,
 })
 
+const updateOrganizationTwoFactorPolicyBodySchema = z.object({
+  requireTwoFactor: z.boolean(),
+})
+
+const organizationTwoFactorPolicyDataSchema = z.object({
+  /** The stored setting. */
+  requireTwoFactor: z.boolean(),
+  /** Whether the organization's plan includes the requirement (always true when self-hosted). */
+  isEntitled: z.boolean(),
+  /** Whether sign-in actually enforces it — false once the organization leaves Enterprise. */
+  isEnforced: z.boolean(),
+  /**
+   * Members who have not set up two-factor and would be asked to on their next sign-in. Shown to
+   * owners and admins only; null for everyone else.
+   */
+  membersWithoutTwoFactor: z.number().int().nonnegative().nullable(),
+  /** Whether the caller has two-factor set up, which turning the requirement on needs. */
+  viewerHasTwoFactor: z.boolean(),
+})
+
+export type OrganizationTwoFactorPolicy = z.output<typeof organizationTwoFactorPolicyDataSchema>
+
+const organizationTwoFactorPolicyResponseSchema = z.object({
+  success: z.boolean(),
+  data: organizationTwoFactorPolicyDataSchema,
+})
+
 export { MAX_ORGANIZATION_DOMAINS } from '@/lib/organizations/domain-validation'
 
 export const organizationDomainParamsSchema = z.object({
@@ -563,6 +590,27 @@ export const updateOrganizationSsoPolicyContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: organizationSsoPolicyResponseSchema,
+  },
+})
+
+export const getOrganizationTwoFactorPolicyContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/two-factor-policy',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: organizationTwoFactorPolicyResponseSchema,
+  },
+})
+
+export const updateOrganizationTwoFactorPolicyContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/two-factor-policy',
+  params: organizationParamsSchema,
+  body: updateOrganizationTwoFactorPolicyBodySchema,
+  response: {
+    mode: 'json',
+    schema: organizationTwoFactorPolicyResponseSchema,
   },
 })
 

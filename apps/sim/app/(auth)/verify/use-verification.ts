@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { normalizeEmail } from '@sim/utils/string'
 import { useSearchParams } from 'next/navigation'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor/utils'
 import { client, useSession } from '@/lib/auth/client'
 import { SSO_REQUIRED_ERROR_CODE } from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
@@ -103,6 +104,16 @@ export function useVerification({
         email: normalizedEmail,
         otp,
       })
+
+      const twoFactorChallenge = response?.error ? null : readTwoFactorChallenge(response?.data)
+      if (twoFactorChallenge) {
+        const destination =
+          resolveRedirectUrl(searchParams.get('redirectAfter')) ?? DEFAULT_POST_AUTH_ROUTE
+        sessionStorage.removeItem('verificationEmail')
+        sessionStorage.removeItem(POST_AUTH_REDIRECT_STORAGE_KEY)
+        window.location.href = buildTwoFactorPagePath(destination, twoFactorChallenge)
+        return
+      }
 
       if (response && !response.error) {
         setStatus('verified')

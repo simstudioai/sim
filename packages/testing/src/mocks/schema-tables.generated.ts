@@ -21,6 +21,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'banExpires',
     'suspendedAt',
     'suspensionSource',
+    'twoFactorEnabled',
   ],
   session: [
     'id',
@@ -54,6 +55,16 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
   ],
   verification: ['id', 'identifier', 'value', 'expiresAt', 'createdAt', 'updatedAt'],
+  twoFactor: [
+    'id',
+    'secret',
+    'backupCodes',
+    'userId',
+    'verified',
+    'failedVerificationCount',
+    'lockedUntil',
+    'createdAt',
+  ],
   folder: [
     'id',
     'projectId',
@@ -490,6 +501,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'sessionPolicySettings',
     'securityPolicyVersion',
     'requireSso',
+    'requireTwoFactor',
     'dataRetentionSettings',
     'orgUsageLimit',
     'selfServeUsageLimit',

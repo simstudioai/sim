@@ -141,6 +141,11 @@ export const user = pgTable(
      * undone by a directory sync.
      */
     suspensionSource: text('suspension_source'),
+    /**
+     * Whether sign-in asks this user for a second factor. Written by Better Auth's two-factor
+     * plugin, and true only once the user has proven a code from their authenticator app.
+     */
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   },
   (table) => ({
     /**
@@ -240,6 +245,32 @@ export const verification = pgTable(
   (table) => ({
     identifierIdx: index('verification_identifier_idx').on(table.identifier),
     expiresAtIdx: index('verification_expires_at_idx').on(table.expiresAt),
+  })
+)
+
+/**
+ * A user's authenticator-app secret and backup codes, owned by Better Auth's two-factor plugin.
+ * Both are encrypted with the Better Auth secret. One row per user: enrolling again replaces it.
+ * `verified` is false between starting enrollment and proving the first code, so a half-finished
+ * enrollment never gates sign-in.
+ */
+export const twoFactor = pgTable(
+  'two_factor',
+  {
+    id: text('id').primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').notNull().default(true),
+    /** Consecutive failed sign-in codes, across challenges; reaching the cap sets `lockedUntil`. */
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdIdx: uniqueIndex('two_factor_user_id_idx').on(table.userId),
   })
 )
 
@@ -2111,6 +2142,13 @@ export const organization = pgTable('organization', {
    * keep password sign-in as a break-glass path for a broken identity provider.
    */
   requireSso: boolean('require_sso').notNull().default(false),
+  /**
+   * Whether members must use two-factor authentication. A member without it is sent to enroll
+   * after their first factor and gets no session until they do; turning it on signs out every
+   * member who has not enrolled. Unlike `requireSso` there is no owner exemption: enrolling is
+   * always possible, so nobody can be locked out by it.
+   */
+  requireTwoFactor: boolean('require_two_factor').notNull().default(false),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
   /**
