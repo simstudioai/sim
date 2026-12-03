@@ -2086,8 +2086,11 @@ export async function enforceTwoFactorRequirement(
     userId: session.user.id,
     organizationId,
   })
-  await db.delete(schema.session).where(eq(schema.session.id, session.session.id))
-  await revokeUserOAuthGrants(session.user.id)
+  /** Together, so a failed grant revocation cannot leave the grants behind a deleted session. */
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.session).where(eq(schema.session.id, session.session.id))
+    await revokeUserOAuthGrants(session.user.id, tx)
+  })
   return null
 }
 
