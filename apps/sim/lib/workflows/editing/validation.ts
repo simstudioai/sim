@@ -160,6 +160,11 @@ function withCanonicalNamesResolved(
   return resolved
 }
 
+/** Why a `hideFromCopilot` field refuses a write: it is server-managed lifecycle configuration. */
+export function serverManagedFieldError(field: string, blockType: string): string {
+  return `Field "${field}" on block type "${blockType}" is server-managed and cannot be set by Copilot`
+}
+
 /**
  * Validates and filters inputs against a block's subBlock configuration
  * Returns valid inputs and any validation errors encountered. `triggerSurface` is whether the
@@ -292,7 +297,7 @@ export function validateInputsForBlock(
         blockType,
         field: key,
         value,
-        error: `Field "${key}" on block type "${blockType}" is server-managed and cannot be set by Copilot`,
+        error: serverManagedFieldError(key, blockType),
       })
       continue
     }
