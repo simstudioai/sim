@@ -9,11 +9,7 @@ import {
   listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
 } from '@/lib/credential-groups/application/workspace-access-policy'
-import {
-  type ConnectionRequestPolicy,
-  type ConnectionRequestPolicyInput,
-  connectionRequestPolicySchema,
-} from '@/lib/credential-groups/connection-request-policy'
+import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import {
   ConnectionRequestPolicyConflictError,
   loadConnectionRequestPolicy,
@@ -129,7 +125,8 @@ export const getOrganizationConnectionRequestPolicy = defineOrganizationAccounts
 })
 
 /**
- * Saves the admin's policy. Turning requests on requires every chosen workspace to be on the
+ * Saves the admin's policy, as the route contract parsed it (`connectionRequestPolicySchema`:
+ * normalized lists, and non-empty ones when turned on). Turning requests on requires every chosen workspace to be on the
  * Access tab and every integration to be active; turning them off never fails on choices that
  * went stale, which are pruned instead.
  */
@@ -139,21 +136,15 @@ export const updateOrganizationConnectionRequestPolicy = defineOrganizationAccou
     input,
     context,
   }: {
-    input: { organizationId: string; revision: number; policy: ConnectionRequestPolicyInput }
+    input: { organizationId: string; revision: number; policy: ConnectionRequestPolicy }
     context: OrganizationMembershipContext
   }) {
-    const parsed = connectionRequestPolicySchema.safeParse(input.policy)
-    if (!parsed.success)
-      throw new OrchestrationError(
-        'validation',
-        parsed.error.issues[0]?.message ?? 'Connection request settings are invalid'
-      )
     const { group, workspaces, providers } = await loadConnectionRequestState(
       context.organizationId
     )
     const workspaceIds = new Set(workspaces.map((entry) => entry.id))
     const providerIds = new Set(providers.map((provider) => provider.id))
-    const next = parsed.data
+    const next = input.policy
     if (next.enabled) {
       if (next.providers.some((provider) => !providerIds.has(provider)))
         throw new OrchestrationError(

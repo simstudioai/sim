@@ -164,6 +164,17 @@ export const CredentialBlock: BlockConfig = {
       },
     },
     {
+      id: 'connectReturnTo',
+      title: 'Return to',
+      type: 'dropdown',
+      options: [
+        { label: 'Nowhere', id: 'none' },
+        { label: 'Slack', id: 'slack' },
+      ],
+      value: () => 'none',
+      condition: { field: 'operation', value: CONNECTION_OPERATIONS },
+    },
+    {
       id: 'limit',
       title: 'Limit',
       type: 'short-input',
@@ -197,6 +208,11 @@ export const CredentialBlock: BlockConfig = {
     organizationProviders: {
       type: 'json',
       description: 'Optional organization OAuth provider IDs',
+    },
+    connectReturnTo: {
+      type: 'string',
+      description:
+        'Where connectUrl offers to send the person once connected: none, or slack to open the Slack app',
     },
     mcpProvider: { type: 'string', description: 'Managed MCP provider ID' },
     limit: { type: 'number', description: 'Page size from 1 to 100' },

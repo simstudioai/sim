@@ -56,6 +56,14 @@ function parseOptionalString(value: unknown, label: string): string | undefined 
   return value.trim()
 }
 
+/** The connect link's return destination: `slack`, or none when blank or `none`. */
+function parseConnectReturnTo(value: unknown): { returnTo?: 'slack' } {
+  const returnTo = parseOptionalString(value, 'Return to')
+  if (returnTo === undefined || returnTo === 'none') return {}
+  if (returnTo === 'slack') return { returnTo }
+  throw new Error('Return to must be none or slack')
+}
+
 function requireString(value: unknown, label: string): string {
   const parsed = parseOptionalString(value, label)
   if (!parsed) throw new Error(`${label} is required`)
@@ -136,6 +144,7 @@ export class CredentialBlockHandler implements BlockHandler {
             workspaceId: ctx.workspaceId,
             email: requireString(inputs.email, 'Email'),
             providerId: requireString(inputs.organizationProvider, 'Provider'),
+            ...parseConnectReturnTo(inputs.connectReturnTo),
           },
         })
       case 'request_connection': {
@@ -145,6 +154,7 @@ export class CredentialBlockHandler implements BlockHandler {
             workspaceId: ctx.workspaceId,
             email: requireString(inputs.email, 'Email'),
             providerId: requireString(inputs.organizationProvider, 'Provider'),
+            ...parseConnectReturnTo(inputs.connectReturnTo),
           },
         })
         return { requested, connectUrl }

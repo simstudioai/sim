@@ -11,8 +11,11 @@
  * error differing by target; a `+` alias slipping in; reminders beyond the per-enrollment cap or
  * after 30 days; a revocation racing a reminder still emailing; an admin unable to turn requests
  * off after their choices went stale; saving either the request policy or Access changing the
- * other; a request's placeholder invitation being adopted as a link by a later admin invite; the
- * emailed link not opening the requested enrollment on the connect page.
+ * other; a request's placeholder invitation being adopted as a link by a later admin invite; an
+ * admin's reinvitation leaving the workflow's reminders running; the emailed link not opening the
+ * requested enrollment on the connect page; the requesting workflow's name reaching the email
+ * subject, or reaching the body uncleaned; a failed delivery not showing as Email failed; and an
+ * email still going out, or its outcome overwriting the enrollment, after an admin reinvited.
  */
 import type { WorkflowExecutionDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -28,6 +31,7 @@ import {
   outboxEvent,
   resourcePolicy,
   user,
+  workflow,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -36,10 +40,11 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueOutboxEvent, processOutboxEventById } from '@/lib/core/outbox/service'
 import { CREDENTIAL_GROUP_DELEGATION_AUDIENCE } from '@/lib/credential-groups/application/authorization'
-import { resolveCredentialGroupConnectTarget } from '@/lib/credential-groups/application/connect-target'
+import { startCredentialGroupConnect } from '@/lib/credential-groups/application/connect-target'
 import {
   getOrganizationAccountConnectionStatus,
   requestOrganizationAccountConnection,
@@ -51,7 +56,11 @@ import {
 } from '@/lib/credential-groups/application/organization-connection-requests'
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
-import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
+import { credentialGroupConnectionRequestOutboxHandlers } from '@/lib/credential-groups/connection-request-email'
+import {
+  CONNECTION_REQUEST_EMAIL_EVENT,
+  type ConnectionRequestEmailPayload,
+} from '@/lib/credential-groups/connection-request-event'
 import type { ConnectionRequestPolicy } from '@/lib/credential-groups/connection-request-policy'
 import {
   authenticatePublicCredentialGroupEnrollment,
@@ -69,14 +78,34 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => true,
 }))
 
-/** Delivery is outside this suite: the enqueued outbox event is what a request controls. */
+/**
+ * The mail transport and template renderer are faked: requests are judged by the outbox events
+ * they enqueue, and the email handler by what it would have sent and how it records the outcome.
+ */
+const mail = vi.hoisted(() => ({
+  sent: [] as Array<{ to: string; subject: string }>,
+  rendered: [] as Array<{ recipientEmail: string; workflowRequest?: { workflowName: string } }>,
+  failWith: null as string | null,
+}))
+
 vi.mock('@/lib/messaging/email/mailer', () => ({
-  sendEmail: async () => ({ success: true, message: 'sent' }),
+  sendEmail: async (input: { to: string; subject: string }) => {
+    mail.sent.push({ to: input.to, subject: input.subject })
+    return mail.failWith
+      ? { success: false, message: mail.failWith }
+      : { success: true, message: 'sent' }
+  },
 }))
 
 vi.mock('@/components/emails/credential-groups/render', () => ({
-  renderCredentialGroupInvitationEmail: async (input: { invitationLink: string }) =>
-    input.invitationLink,
+  renderCredentialGroupInvitationEmail: async (input: {
+    invitationLink: string
+    recipientEmail: string
+    workflowRequest?: { workflowName: string }
+  }) => {
+    mail.rendered.push(input)
+    return input.invitationLink
+  },
 }))
 
 vi.mock('@/lib/credential-groups/provider-registry', async (importOriginal) => {
@@ -680,6 +709,34 @@ describe('connection request emails', () => {
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
   })
 
+  it("hands a requested enrollment to the admin who invites it, ending the workflow's reminders", async () => {
+    const email = address('reminded-then-invited')
+    await request(orgA, email)
+    await ageRequests(orgA, email)
+    await request(orgA, email)
+    const [requested] = await enrollmentsFor(orgA, email)
+    if (!requested) throw new Error('Request created no enrollment')
+    expect(requested.connectionRequestReminders).toBe(1)
+
+    await inviteCredentialGroupEnrollment(
+      { kind: 'organization', organizationId: orgA.organizationId },
+      orgA.groupId,
+      orgA.adminId,
+      'Admin',
+      email
+    )
+    const [invited] = await enrollmentsFor(orgA, email)
+    expect(invited).toMatchObject({
+      requestedByWorkflowId: null,
+      connectionRequestReminders: 0,
+      createdBy: orgA.adminId,
+    })
+
+    await ageRequests(orgA, email)
+    await request(orgA, email)
+    expect(await emailEvents(requested.id)).toHaveLength(2)
+  })
+
   it('sends nothing when a revocation commits while the reminder is being claimed', async () => {
     const email = address('revoke-race')
     await request(orgA, email)
@@ -710,6 +767,123 @@ describe('connection request emails', () => {
     await revocation
     expect(await reminder).toMatchObject({ requested: true })
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
+  })
+})
+
+describe('connection request email delivery', () => {
+  const namedWorkflowId = generateId()
+
+  beforeAll(async () => {
+    const now = new Date()
+    await db.insert(workflow).values({
+      id: namedWorkflowId,
+      userId: ownerId,
+      workspaceId: orgA.workspaceId,
+      name: `\u202Eexe.pdf\u0007  Payroll\n\n bot ${'x'.repeat(80)}`,
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+  })
+
+  beforeEach(async () => {
+    await setRequestPolicy(orgA, OPEN_POLICY)
+    mail.sent.length = 0
+    mail.rendered.length = 0
+    mail.failWith = null
+  })
+
+  afterEach(() => {
+    mail.failWith = null
+  })
+
+  /** A request that enqueued no email, so the test delivers it explicitly. */
+  async function requestedEnrollment(label: string) {
+    const email = address(label)
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    return { email, enrollmentId: enrollment.id }
+  }
+
+  async function deliver(enrollmentId: string) {
+    const eventId = await enqueueOutboxEvent<ConnectionRequestEmailPayload>(
+      db,
+      CONNECTION_REQUEST_EMAIL_EVENT,
+      {
+        enrollmentId,
+        workspaceId: orgA.workspaceId,
+        workflowId: namedWorkflowId,
+        providerName: DRIVE.label,
+        connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
+      },
+      { maxAttempts: 3 }
+    )
+    await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
+  }
+
+  const enrollmentRow = async (enrollmentId: string) => {
+    const [row] = await db
+      .select()
+      .from(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.id, enrollmentId))
+    if (!row) throw new Error('Enrollment is missing')
+    return row
+  }
+
+  it('keeps the workflow name out of the subject and shows it cleaned and shortened', async () => {
+    const { email, enrollmentId } = await requestedEnrollment('named-request')
+
+    await deliver(enrollmentId)
+
+    expect(mail.sent).toEqual([
+      { to: email, subject: 'Connection requests fixture asked you to connect Google Drive' },
+    ])
+    const workflowName = mail.rendered.at(-1)?.workflowRequest?.workflowName ?? ''
+    expect(workflowName.startsWith('exe.pdf Payroll bot xxx')).toBe(true)
+    expect(workflowName).not.toMatch(/[\u202E\u0007\n]/)
+    expect(workflowName.length).toBeLessThanOrEqual(61)
+  })
+
+  it('records a failed delivery as Email failed, and a later successful one clears it', async () => {
+    const { enrollmentId } = await requestedEnrollment('bounced-request')
+
+    mail.failWith = 'Mailbox unavailable'
+    await deliver(enrollmentId)
+    expect(await enrollmentRow(enrollmentId)).toMatchObject({
+      status: 'delivery_failed',
+      lastDeliveryError: 'Mailbox unavailable',
+    })
+
+    mail.failWith = null
+    await deliver(enrollmentId)
+    expect(await enrollmentRow(enrollmentId)).toMatchObject({
+      status: 'invited',
+      lastDeliveryError: null,
+    })
+  })
+
+  it('sends nothing, and records nothing, once an admin has reinvited the person', async () => {
+    const { email, enrollmentId } = await requestedEnrollment('reinvited-request')
+    await inviteCredentialGroupEnrollment(
+      { kind: 'organization', organizationId: orgA.organizationId },
+      orgA.groupId,
+      orgA.adminId,
+      'Admin',
+      email
+    )
+    const invited = await enrollmentRow(enrollmentId)
+    mail.sent.length = 0
+
+    mail.failWith = 'Mailbox unavailable'
+    await deliver(enrollmentId)
+
+    expect(mail.sent).toEqual([])
+    expect(await enrollmentRow(enrollmentId)).toMatchObject({
+      status: invited.status,
+      lastDeliveryError: invited.lastDeliveryError,
+      sentAt: invited.sentAt,
+    })
   })
 })
 
@@ -746,7 +920,7 @@ describe('a requested enrollment on the connect page', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     })
-    const target = await resolveCredentialGroupConnectTarget.execute({
+    const target = await startCredentialGroupConnect.execute({
       principal: createSessionPrincipal({ userId }),
       input: { publicId: orgA.publicId, provider: DRIVE_ID },
     })
