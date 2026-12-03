@@ -162,7 +162,7 @@
     "engine.io": "6.6.13",
     "fast-copy": "4.2.0",
     "fast-uri": "3.1.9",
-    "fast-xml-parser": "5.12.0",
+    "fast-xml-parser": "5.12.1",
     "follow-redirects": "1.16.2",
     "hono": "4.13.18",
     "image-size": "2.0.4",
@@ -180,6 +180,7 @@
     "socket.io-parser": "4.2.7",
     "source-map-js": "1.2.2",
     "systeminformation": "5.33.16",
+    "tar": "7.5.24",
     "ws": "8.23.0"
   },
   "optionalDependencies": {
