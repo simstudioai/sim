@@ -5,6 +5,8 @@ import {
   OnboardingFollowupEmail,
   OTPVerificationEmail,
   ResetPasswordEmail,
+  type TwoFactorChange,
+  TwoFactorChangedEmail,
   WelcomeEmail,
 } from '@/components/emails/auth'
 import {
@@ -62,6 +64,13 @@ export async function renderOTPEmail(
 
 export async function renderExistingAccountEmail(username: string): Promise<string> {
   return await render(ExistingAccountEmail({ username }))
+}
+
+export async function renderTwoFactorChangedEmail(
+  username: string,
+  change: TwoFactorChange
+): Promise<string> {
+  return await render(TwoFactorChangedEmail({ username, change }))
 }
 
 export async function renderPasswordResetEmail(

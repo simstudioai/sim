@@ -8,6 +8,10 @@ export type EmailSubjectType =
   | 'forget-password'
   | 'reset-password'
   | 'existing-account'
+  | 'two-factor-enabled'
+  | 'two-factor-changed'
+  | 'two-factor-disabled'
+  | 'two-factor-reset'
   | 'invitation'
   | 'enterprise-owner-invitation'
   | 'batch-invitation'
@@ -49,6 +53,14 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `Reset your Sim password`
     case 'existing-account':
       return `Sign-up attempt with your Sim email`
+    case 'two-factor-enabled':
+      return `Two-factor authentication turned on for your Sim account`
+    case 'two-factor-changed':
+      return `Your Sim authenticator app was changed`
+    case 'two-factor-disabled':
+      return `Two-factor authentication turned off for your Sim account`
+    case 'two-factor-reset':
+      return `Two-factor authentication reset on your Sim account`
     case 'invitation':
       return `You've been invited to join a team on Sim`
     case 'enterprise-owner-invitation':

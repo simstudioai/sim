@@ -10,6 +10,7 @@ export const AuditAction = {
   AUTH_IMPERSONATION_ENDED: 'auth.impersonation_ended',
   AUTH_SESSIONS_REVOKED: 'auth.sessions_revoked',
   AUTH_TWO_FACTOR_ENABLED: 'auth.two_factor_enabled',
+  AUTH_TWO_FACTOR_CHANGED: 'auth.two_factor_changed',
   AUTH_TWO_FACTOR_DISABLED: 'auth.two_factor_disabled',
   AUTH_TWO_FACTOR_BACKUP_CODES_REGENERATED: 'auth.two_factor_backup_codes_regenerated',
   AUTH_TWO_FACTOR_RESET: 'auth.two_factor_reset',
