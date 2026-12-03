@@ -43,6 +43,11 @@ class GitLabFixture(BaseHTTPRequestHandler):
         if scenario == "denied":
             self.reply(403, {"message": TOKEN})
             return
+        attempts = sum(1 for case, called, _, _ in self.calls if case == scenario and called == endpoint)
+        if scenario in ("retry-429", "retry-503", "retry-exhausted") and endpoint.endswith("/members/all"):
+            if attempts == 1 or scenario == "retry-exhausted":
+                self.reply(503 if scenario == "retry-503" else 429, {"message": TOKEN}, {"Retry-After": "1"})
+                return
         if scenario.startswith("group"):
             if endpoint in ("groups/engineering", "groups/7"):
                 self.reply(200, {"id": 7, "full_path": "engineering"})
@@ -59,7 +64,9 @@ class GitLabFixture(BaseHTTPRequestHandler):
                         self.reply(200, [{"id": index, "path_with_namespace": f"engineering/project-{index}"}
                                         for index in range(10000 + (page - 1) * 100, min(11200, 10000 + page * 100))])
                     return
-                projects = [{"id": 91, "path_with_namespace": "engineering/platform"}]
+                changed = scenario == "group-changed" and sum(
+                    1 for case, called, _, _ in self.calls if case == scenario and called == "groups/engineering") > 1
+                projects = [{"id": 91, "path_with_namespace": "engineering/renamed" if changed else "engineering/platform"}]
                 if query.get("page", ["1"]) == ["1"]:
                     self.reply(200, projects, {"X-Next-Page": "2", "X-Total": "2"})
                 elif scenario == "group-failure":
@@ -177,6 +184,7 @@ def run():
                 for scenario, expected_error in [
                     ("success", None), ("numeric-project", None), ("missing-pagination", None),
                     ("issues-only", None), ("paced", None),
+                    ("retry-429", None), ("retry-503", None), ("retry-exhausted", "429"),
                     ("unconfirmed-email", None), ("missing-confirmation", None),
                     ("invalid-confirmation", None),
                     ("truncated-membership", "total"), ("changing-total", "changed"),
@@ -244,8 +252,12 @@ process.stdout.write(JSON.stringify({
                             report["pacing"] = {"requests": len(arrivals), "requestsPerMinute": 120,
                                                 "observedSeconds": arrivals[-1] - arrivals[0],
                                                 "minimumSeconds": minimum_span}
+                        if scenario in ("retry-429", "retry-503"):
+                            arrivals = [arrived for case, endpoint, _, arrived in GitLabFixture.calls
+                                        if case == scenario and endpoint.endswith("/members/all")]
+                            assert arrivals[1] - arrivals[0] >= 1, "Ignored provider Retry-After"
                     report["checks"].append({"name": scenario, "passed": True})
-                for scenario in ("group", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email"):
+                for scenario in ("group", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
                     output = root / scenario
                     command = [sys.executable, str(SCRIPT), "--gitlab-url",
                                f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
@@ -255,9 +267,9 @@ process.stdout.write(JSON.stringify({
                     result = subprocess.run(command, capture_output=True, text=True, timeout=20,
                         env={**os.environ, "GITLAB_EXPORT_TOKEN": TOKEN, "SSL_CERT_FILE": str(cert)})
                     assert TOKEN not in result.stdout + result.stderr
-                    if scenario in ("group-outside", "group-failure", "group-member-failure", "group-duplicate-email"):
+                    if scenario in ("group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
                         assert result.returncode != 0 and not output.exists(), (scenario, result.stderr)
-                        error = {"group-outside": "outside", "group-failure": "503", "group-member-failure": "403", "group-duplicate-email": "email"}[scenario]
+                        error = {"group-outside": "outside", "group-failure": "503", "group-member-failure": "403", "group-duplicate-email": "email", "group-changed": "changed"}[scenario]
                         assert error in result.stderr.lower(), (scenario, result.stderr)
                     else:
                         assert result.returncode == 0, (scenario, result.stderr)
@@ -276,6 +288,9 @@ process.stdout.write(JSON.stringify({
                         profiles = [endpoint for case, endpoint, _, _ in GitLabFixture.calls
                                     if case == scenario and endpoint.startswith("users/")]
                         assert len(profiles) == len(set(profiles)), "Fetched a shared user profile more than once"
+                        identity_reads = [endpoint for case, endpoint, _, _ in GitLabFixture.calls
+                                          if case == scenario and endpoint in ("projects/91", "projects/92")]
+                        assert not identity_reads, "Repeated project identities already present in the group listing"
                     report["checks"].append({"name": scenario, "passed": True})
                 for index, group in enumerate((".", "..", "%2e", "%2e%2e", ".%2e", "%2e.")):
                     output = root / f"invalid-group-{index}"
