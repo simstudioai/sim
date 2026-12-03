@@ -36,9 +36,11 @@ import {
 } from '@/lib/workflows/code/corpus/blocks'
 import { createSeededRandom, type SeededRandom } from '@/lib/workflows/code/corpus/random'
 import {
+  CORPUS_DELETED_UPLOAD,
   CORPUS_START_NAME,
   CORPUS_TEXT,
   CORPUS_VARIABLE_NAME,
+  CORPUS_WORKSPACE_UPLOAD,
   resolveOptions,
 } from '@/lib/workflows/code/corpus/values'
 import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
@@ -63,6 +65,7 @@ type CorpusCaseKind =
   | 'agent-tools'
   | 'legacy-scalars'
   | 'stored-shapes'
+  | 'stored-uploads'
 
 export interface CorpusCase {
   /** Stable and unique: `<kind>:<block type>:<detail>`. */
@@ -84,6 +87,8 @@ export interface CorpusCase {
    * value the editor no longer writes in that shape but stored workflows hold (`storedShapeCases`).
    */
   storedQuirk?: 'implicit-branch-handle' | 'legacy-scalar-text' | 'legacy-stored-value'
+  /** Set on `stored-uploads` cases: the upload field holding the picked workspace file. */
+  upload?: { blockId: string; subBlockId: string }
 }
 
 interface CorpusOptions {
@@ -1272,6 +1277,39 @@ export function generateReapplyCorpus(options: CorpusOptions = {}): CorpusCase[]
     })
     return builder.build('trigger', {}, { withVariable: false })
   })
+}
+
+/**
+ * The registry corpus's file-upload fields holding workspace files instead of files uploaded in
+ * place: for each block type and upload field, the first registry case that fills it, with a
+ * single upload holding {@link CORPUS_WORKSPACE_UPLOAD} and a multiple one also holding
+ * {@link CORPUS_DELETED_UPLOAD}, which stays verbatim beside it.
+ */
+export function generateStoredUploadCorpus(cases: CorpusCase[]): CorpusCase[] {
+  const seen = new Set<string>()
+  const uploads: CorpusCase[] = []
+  for (const corpusCase of cases) {
+    for (const block of Object.values(corpusCase.state.blocks)) {
+      for (const [subBlockId, subBlock] of Object.entries(block.subBlocks ?? {})) {
+        const id = `stored-uploads:${block.type}:${subBlockId}`
+        if (subBlock?.type !== 'file-upload' || subBlock.value == null || seen.has(id)) continue
+        seen.add(id)
+        const state = structuredClone(corpusCase.state)
+        const value: unknown = Array.isArray(subBlock.value)
+          ? [CORPUS_WORKSPACE_UPLOAD, CORPUS_DELETED_UPLOAD]
+          : CORPUS_WORKSPACE_UPLOAD
+        state.blocks[block.id].subBlocks[subBlockId].value = value as typeof subBlock.value
+        uploads.push({
+          ...corpusCase,
+          id,
+          kind: 'stored-uploads',
+          state,
+          upload: { blockId: block.id, subBlockId },
+        })
+      }
+    }
+  }
+  return uploads
 }
 
 /** A stored edge every save drops (`validateEdges`), which source must leave out. */
