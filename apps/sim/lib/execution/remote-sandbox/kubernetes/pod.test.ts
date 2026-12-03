@@ -5,6 +5,7 @@ import type { V1Container, V1Pod } from '@kubernetes/client-node'
 import {
   SANDBOX_AGENT_EXPIRES_AT_ENV,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
+  SANDBOX_AGENT_USER_DIRS_ENV,
 } from '@sim/sandbox-agent-protocol'
 import { describe, expect, it } from 'vitest'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
@@ -138,6 +139,13 @@ describe('sandbox pod isolation', () => {
       '1800000000000'
     )
     expect(JSON.stringify(pod)).not.toContain(token)
+  })
+
+  it('has the agent hand the mount input and output directories to the sandbox user', () => {
+    const env = sandboxContainer(build()).env ?? []
+    expect(env.find((entry) => entry.name === SANDBOX_AGENT_USER_DIRS_ENV)?.value).toBe(
+      '/tmp/sim/inputs,/tmp/sim/outputs'
+    )
   })
 })
 

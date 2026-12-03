@@ -10,7 +10,13 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ensureSandboxUserEntry, prepareSandboxHome, RootSandboxUserError } from '@/accounts'
+import {
+  ensureSandboxUserEntry,
+  planUserDirectories,
+  prepareSandboxHome,
+  prepareUserDirectories,
+  RootSandboxUserError,
+} from '@/accounts'
 
 let root: string
 
@@ -86,4 +92,57 @@ describe('prepareSandboxHome', () => {
     prepareSandboxHome({ uid, gid, home }, root)
     expect(existsSync(home)).toBe(false)
   })
+})
+
+describe('planUserDirectories', () => {
+  const existing = (...paths: string[]) => {
+    const present = new Set(paths)
+    return (directory: string) => present.has(directory)
+  }
+
+  it('creates missing ancestors before their descendants, each once', () => {
+    expect(planUserDirectories(['/tmp/sim/inputs', '/tmp/sim/outputs'], existing('/tmp'))).toEqual([
+      '/tmp/sim',
+      '/tmp/sim/inputs',
+      '/tmp/sim/outputs',
+    ])
+  })
+
+  it('plans nothing for directories that already exist, so their owners are never changed', () => {
+    expect(
+      planUserDirectories(['/tmp/sim/inputs'], existing('/tmp', '/tmp/sim', '/tmp/sim/inputs'))
+    ).toEqual([])
+  })
+
+  it('stops at the first existing ancestor instead of claiming it', () => {
+    expect(planUserDirectories(['/srv/a/b'], existing('/srv'))).toEqual(['/srv/a', '/srv/a/b'])
+  })
+
+  it('never plans the filesystem root', () => {
+    expect(planUserDirectories(['/', '/x'], existing())).toEqual(['/x'])
+  })
+})
+
+describe('prepareUserDirectories', () => {
+  const uid = process.getuid?.()
+  const isRoot = uid === 0
+  const sandboxUser = { uid: 1000, gid: 1000, home: '/home/user' }
+
+  it.skipIf(!isRoot)(
+    `hands only the directories it creates to the sandbox user${isRoot ? '' : ` [skipped: needs root to chown to uid 1000; this run is uid ${uid}]`}`,
+    () => {
+      const existing = path.join(root, 'existing')
+      mkdirSync(existing, { mode: 0o755 })
+      const inputs = path.join(root, 'sim', 'inputs')
+      const outputs = path.join(root, 'sim', 'outputs')
+
+      prepareUserDirectories(sandboxUser, [inputs, outputs, existing])
+
+      for (const created of [path.join(root, 'sim'), inputs, outputs]) {
+        expect(statSync(created)).toMatchObject({ uid: 1000, gid: 1000 })
+      }
+      expect(statSync(existing)).toMatchObject({ uid: 0, gid: 0 })
+      expect(statSync(root).uid).toBe(0)
+    }
+  )
 })

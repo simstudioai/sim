@@ -537,6 +537,7 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
       )
     } else {
       skipped('url mount', 'SANDBOX_K8S_E2E_HOST_ADDRESS is unset')
+      skipped('url and inline mounts in one directory', 'SANDBOX_K8S_E2E_HOST_ADDRESS is unset')
     }
   }, HOOK_TIMEOUT_MS)
 
@@ -804,6 +805,39 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
       expect(result.error).toBeUndefined()
       expect(result.result).toBe(sha256(URL_FIXTURE))
       expect(hostHits.allowed).toBeGreaterThan(hitsBefore)
+    },
+    CASE_TIMEOUT_MS
+  )
+
+  it.skipIf(!HOST_ADDRESS)(
+    'writes an inline mount into the directory a URL mount fetch created',
+    async () => {
+      // A one-shot shell fetches URL mounts with a root `mkdir -p`; the inline mount after it is
+      // written by the agent's uid-1000 file worker, which needs the agent to have handed the
+      // input directory to the sandbox user at startup or it fails with EACCES.
+      const result = await check('url and inline mounts in one directory', () =>
+        executeShellInSandbox({
+          code: [
+            `remote=$(sha256sum ${SANDBOX_INPUT_DIR}/remote.bin | cut -d' ' -f1)`,
+            `inline=$(cat ${SANDBOX_INPUT_DIR}/inline.txt)`,
+            `echo "${SIM_RESULT_PREFIX}\\"$remote:$inline\\""`,
+          ].join('\n'),
+          envs: {},
+          timeoutMs: RUN_TIMEOUT_MS,
+          sandboxFiles: [
+            {
+              type: 'url',
+              path: `${SANDBOX_INPUT_DIR}/remote.bin`,
+              url: `http://${HOST_ADDRESS}:${ALLOWED_PORT}/fixture.bin?signature=${generateShortId(12)}`,
+            },
+            { path: `${SANDBOX_INPUT_DIR}/inline.txt`, content: 'inline mount' },
+          ],
+          outputSandboxDir: SANDBOX_OUTPUT_DIR,
+        })
+      )
+
+      expect(result.error).toBeUndefined()
+      expect(result.result).toBe(`${sha256(URL_FIXTURE)}:inline mount`)
     },
     CASE_TIMEOUT_MS
   )

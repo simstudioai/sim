@@ -19,6 +19,18 @@ export const SANDBOX_AGENT_PORT_ENV = 'SIM_SANDBOX_AGENT_PORT'
 /** Listen address override; the default binds every interface, as a pod IP requires. */
 export const SANDBOX_AGENT_HOST_ENV = 'SIM_SANDBOX_AGENT_HOST'
 
+/**
+ * Comma-separated absolute directories the agent creates, owned by the sandbox user, before it
+ * serves a request. Optional.
+ *
+ * E2B's `envd` runs as root and creates a missing parent directory owned by the user a file is
+ * written for, so a root shell's `mkdir -p` and a later user-owned write into the same directory
+ * both succeed there. The agent's user file writes run as uid 1000 and cannot create into a
+ * directory a root command made first, so a provider names here the directories both kinds of
+ * write share (mount inputs, harvested outputs) and the agent hands them to the user up front.
+ */
+export const SANDBOX_AGENT_USER_DIRS_ENV = 'SIM_SANDBOX_AGENT_USER_DIRS'
+
 /** Every agent-owned variable starts with this, so the agent can delete them all at startup. */
 export const SANDBOX_AGENT_ENV_PREFIX = 'SIM_SANDBOX_'
 

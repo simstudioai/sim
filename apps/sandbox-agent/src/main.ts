@@ -16,7 +16,7 @@ const SHUTDOWN_FLUSH_MS = 1_000
 
 async function serve(): Promise<void> {
   const config = readAgentConfig(process.env)
-  const accounts = resolveAccounts()
+  const accounts = resolveAccounts(config.userDirectories)
   const fileWorker = new FileWorker(accounts.identityFor('user'), config.baseEnvironment)
   const processes = new ProcessTable(accounts, config.baseEnvironment, fileWorker)
   let stopping = false

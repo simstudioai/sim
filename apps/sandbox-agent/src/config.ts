@@ -5,6 +5,8 @@ import {
   SANDBOX_AGENT_PORT,
   SANDBOX_AGENT_PORT_ENV,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
+  SANDBOX_AGENT_USER_DIRS_ENV,
+  sandboxAgentPathError,
 } from '@sim/sandbox-agent-protocol'
 
 /** Everything the agent reads from its environment, captured once at startup. */
@@ -15,6 +17,27 @@ export interface AgentConfig {
   port: number
   /** Environment every child starts from, before the request's own `envs`. */
   baseEnvironment: Record<string, string>
+  /** Directories to create owned by the sandbox user at startup; see `prepareUserDirectories`. */
+  userDirectories: string[]
+}
+
+/**
+ * Parses {@link SANDBOX_AGENT_USER_DIRS_ENV}: unset or blank is no directories; otherwise every
+ * comma-separated entry must be an absolute path with no NUL or `..` segment, or startup fails.
+ * Trailing slashes are dropped and duplicates collapsed.
+ */
+function parseUserDirectories(raw: string | undefined): string[] {
+  if (!raw?.trim()) return []
+  const directories = new Set<string>()
+  for (const entry of raw.split(',')) {
+    const directory = entry.trim()
+    const error = directory ? sandboxAgentPathError(directory) : 'Path cannot be empty'
+    if (error) {
+      throw new Error(`${SANDBOX_AGENT_USER_DIRS_ENV} entry ${JSON.stringify(entry)}: ${error}`)
+    }
+    directories.add(directory.replace(/\/+$/, '') || '/')
+  }
+  return [...directories]
 }
 
 const DEFAULT_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
@@ -76,6 +99,7 @@ export function readAgentConfig(env: NodeJS.ProcessEnv): AgentConfig {
     throw new Error(`${SANDBOX_AGENT_PORT_ENV} must be a TCP port`)
   }
 
+  const userDirectories = parseUserDirectories(env[SANDBOX_AGENT_USER_DIRS_ENV])
   const baseEnvironment = childBaseEnvironment(env)
 
   const config: AgentConfig = {
@@ -84,6 +108,7 @@ export function readAgentConfig(env: NodeJS.ProcessEnv): AgentConfig {
     host: env[SANDBOX_AGENT_HOST_ENV]?.trim() || '0.0.0.0',
     port,
     baseEnvironment,
+    userDirectories,
   }
 
   for (const name of Object.keys(env)) {

@@ -4,11 +4,13 @@ import {
   SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_PORT,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
+  SANDBOX_AGENT_USER_DIRS_ENV,
 } from '@sim/sandbox-agent-protocol'
 import {
   halfQuantity,
   type KubernetesSandboxSettings,
 } from '@/lib/execution/remote-sandbox/kubernetes/settings'
+import { SANDBOX_INPUT_DIR, SANDBOX_OUTPUT_DIR } from '@/lib/execution/remote-sandbox/paths'
 import type { SandboxKind } from '@/lib/execution/remote-sandbox/types'
 
 /** Marks every pod this provider creates; the reaper and session lookup select on it. */
@@ -59,6 +61,15 @@ const SCRATCH_MOUNTS = [
  * and identity, reading and writing across users' files, and signalling process groups.
  */
 const SANDBOX_CAPABILITIES = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL']
+
+/**
+ * Directories the agent creates owned by uid 1000 before serving. A one-shot run fetches URL
+ * mounts with a root shell whose `mkdir -p` would otherwise leave the input directory root-owned,
+ * so a later inline mount through the agent's uid-1000 file worker fails with EACCES. E2B never
+ * hits this because `envd` (root) creates missing parents owned by the target user; handing these
+ * directories to the user up front gives the same result without touching the shared mount code.
+ */
+const SANDBOX_USER_DIRECTORIES = [SANDBOX_INPUT_DIR, SANDBOX_OUTPUT_DIR].join(',')
 
 /** Everything a sandbox pod is built from. */
 interface SandboxPodInput {
@@ -153,6 +164,7 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
           env: [
             { name: SANDBOX_AGENT_TOKEN_SHA256_ENV, value: input.tokenDigest },
             { name: SANDBOX_AGENT_EXPIRES_AT_ENV, value: String(input.expiresAtMs) },
+            { name: SANDBOX_AGENT_USER_DIRS_ENV, value: SANDBOX_USER_DIRECTORIES },
           ],
           ports: [{ name: AGENT_PORT_NAME, containerPort: SANDBOX_AGENT_PORT, protocol: 'TCP' }],
           resources: {

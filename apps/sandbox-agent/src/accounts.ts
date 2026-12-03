@@ -74,6 +74,52 @@ export function prepareSandboxHome(entry: SandboxUserEntry, homeRoot = '/home'):
   chownSync(entry.home, entry.uid, entry.gid)
 }
 
+/**
+ * The directories to create, ancestors before descendants and each once, so that every one in
+ * `directories` exists afterwards: each missing directory plus each of its missing ancestors.
+ * Paths are absolute and already validated by the config.
+ */
+export function planUserDirectories(
+  directories: readonly string[],
+  exists: (directory: string) => boolean
+): string[] {
+  const planned = new Set<string>()
+  for (const directory of directories) {
+    const missing: string[] = []
+    for (let current = directory; current !== '/' && !planned.has(current); ) {
+      if (exists(current)) break
+      missing.push(current)
+      current = path.dirname(current)
+    }
+    for (const created of missing.reverse()) planned.add(created)
+  }
+  return [...planned]
+}
+
+/**
+ * Creates each missing directory in `directories` (and its missing ancestors) and hands only the
+ * directories it created to the sandbox user, matching how E2B's `envd` creates a missing parent
+ * owned by the user it writes for. A directory that already exists is left as the image made it,
+ * as {@link prepareSandboxHome} leaves an existing home: chowning a path that predates the agent
+ * could give the user a system directory. Runs before the agent serves any request, so nothing
+ * user-controlled can race it.
+ */
+export function prepareUserDirectories(
+  entry: SandboxUserEntry,
+  directories: readonly string[]
+): void {
+  for (const directory of planUserDirectories(directories, existsSync)) {
+    try {
+      mkdirSync(directory, { mode: 0o755 })
+    } catch (error) {
+      // Created by someone else in the meantime: not ours to hand over.
+      if (error instanceof Error && 'code' in error && error.code === 'EEXIST') continue
+      throw error
+    }
+    chownSync(directory, entry.uid, entry.gid)
+  }
+}
+
 function hasEntry(contents: string, name: string): boolean {
   return contents.split('\n').some((line) => line.split(':')[0] === name)
 }
@@ -121,17 +167,25 @@ export function ensureSandboxUserEntry(rootDir: string): SandboxUserEntry {
  * true whatever the runtime does. A read-only `/etc` is tolerated: the switch is by numeric id
  * and `HOME` is set explicitly, so the entry is a convenience for tools like `whoami`.
  *
+ * `userDirectories` are then created owned by the sandbox user ({@link prepareUserDirectories}).
+ *
  * Unprivileged, the agent cannot switch identity, so both `root` and `user` run as the agent
  * itself with its own home. That is never more privilege than requested: it is how the agent runs
- * on a developer machine or in CI.
+ * on a developer machine or in CI. `userDirectories` are skipped there: root and user writes
+ * already share one identity, so neither can lock the other out.
  */
-export function resolveAccounts(): Accounts {
+export function resolveAccounts(userDirectories: readonly string[] = []): Accounts {
   if (process.getuid?.() !== 0) {
     const self: ProcessIdentity = {
       name: userInfo().username,
       home: process.env.HOME || homedir(),
     }
     logger.warn('Sandbox agent is unprivileged; every process runs as the agent user')
+    if (userDirectories.length > 0) {
+      logger.debug('Not preparing sandbox user directories while unprivileged', {
+        userDirectories,
+      })
+    }
     return { privileged: false, identityFor: () => self }
   }
 
@@ -147,6 +201,7 @@ export function resolveAccounts(): Accounts {
     logger.warn('Could not record the sandbox user in /etc', { error: getErrorMessage(error) })
   }
   prepareSandboxHome(entry)
+  prepareUserDirectories(entry, userDirectories)
   if (!process.setgroups) throw new Error('Cannot drop the agent supplementary groups')
   process.setgroups([])
 
