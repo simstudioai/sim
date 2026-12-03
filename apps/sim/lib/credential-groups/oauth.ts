@@ -22,6 +22,7 @@ import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-g
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import {
   type CredentialGroupOAuthAttempt,
+  type CredentialGroupOAuthReturnTo,
   createCredentialGroupOAuthAttempt,
 } from '@/lib/credential-groups/oauth-state'
 import type {
@@ -122,7 +123,8 @@ export async function startCredentialGroupOAuth(
     completionRedirect?: boolean
     connectionIntent?: CredentialGroupConnectionIntent
     completionId?: string
-    returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+    returnTo?: CredentialGroupOAuthReturnTo
+    returnUrl?: string
   } = {}
 ): Promise<string> {
   if (!context.credentialOwnerId) throw new CredentialGroupInvitationUnavailableError()
@@ -146,6 +148,7 @@ export async function startCredentialGroupOAuth(
     completionId: options.completionId,
     connectionIntent: options.connectionIntent,
     returnTo: options.returnTo,
+    returnUrl: options.returnUrl,
     invitationToken,
   })
   return await prepared.buildAuthorizationUrl({ state, nonce })

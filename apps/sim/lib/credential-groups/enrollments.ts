@@ -1573,3 +1573,57 @@ function credentialGroupOAuthContextFromRow(
     options: row.options,
   }
 }
+
+export interface CredentialGroupEnrollmentLinkRecord {
+  email: string
+  userId: string | null
+  status: CredentialGroupEnrollmentStatus
+  expiresAt: Date
+  revoked: boolean
+  groupActive: boolean
+  organizationName: string
+  inviterName: string | null
+}
+
+/**
+ * Reads the enrollment an invitation token names in any state, so the person holding it can be
+ * told why it stopped working. Grants no authority: live-link callers use
+ * {@link authenticatePublicCredentialGroupEnrollment}.
+ */
+export async function findCredentialGroupEnrollmentLinkRecord(
+  token: string
+): Promise<CredentialGroupEnrollmentLinkRecord | null> {
+  if (!token.trim() || token.length > 128) return null
+  const [row] = await db
+    .select({
+      email: credentialGroupEnrollment.email,
+      userId: credentialGroupEnrollment.userId,
+      status: credentialGroupEnrollment.status,
+      expiresAt: credentialGroupEnrollment.invitationExpiresAt,
+      revokedAt: credentialGroupEnrollment.revokedAt,
+      groupStatus: credentialGroup.status,
+      workspaceId: credentialGroup.workspaceId,
+      organizationId: credentialGroup.organizationId,
+      organizationName: organization.name,
+      workspaceName: workspace.name,
+      inviterName: user.name,
+    })
+    .from(credentialGroupEnrollment)
+    .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
+    .leftJoin(workspace, eq(workspace.id, credentialGroup.workspaceId))
+    .leftJoin(organization, eq(organization.id, credentialGroup.organizationId))
+    .leftJoin(user, eq(user.id, credentialGroupEnrollment.createdBy))
+    .where(eq(credentialGroupEnrollment.invitationTokenHash, hashInvitationToken(token)))
+    .limit(1)
+  if (!row || !(await isScopedCredentialGroupsAvailable(resourceScopeFromOwner(row)))) return null
+  return {
+    email: row.email,
+    userId: row.userId,
+    status: row.status,
+    expiresAt: row.expiresAt,
+    revoked: row.status === 'revoked' || row.revokedAt !== null,
+    groupActive: row.groupStatus === 'active',
+    organizationName: row.organizationName ?? row.workspaceName ?? '',
+    inviterName: row.inviterName,
+  }
+}
