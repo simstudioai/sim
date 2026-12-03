@@ -225,6 +225,14 @@ describe('importChromeCookies', () => {
       error: 'profile-unreadable',
     })
   })
+  it('reports cookies the built-in browser refused as nothing usable, not as an empty profile', async () => {
+    const deps = createDeps({ writeCookies: async () => ({ imported: 0, failed: 1 }) })
+    await expect(importChromeCookies(undefined, deps)).resolves.toEqual({
+      cookiesImported: 0,
+      cookiesSkipped: 1,
+      error: 'nothing-imported',
+    })
+  })
 })
 
 describe('importChromePasswords', () => {

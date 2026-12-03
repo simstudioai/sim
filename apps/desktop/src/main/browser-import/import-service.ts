@@ -349,6 +349,8 @@ async function writeCookieRead(
   const result: BrowserImportResult = {
     cookiesImported: written.imported,
     cookiesSkipped: skippedReading + written.failed,
+    // Cookies that decrypted but that the built-in browser refused are no more usable.
+    ...(written.imported === 0 ? { error: 'nothing-imported' as const } : {}),
   }
   // Counts only: cookie names, values, domains, and the profile path are
   // deliberately absent from local diagnostics.
