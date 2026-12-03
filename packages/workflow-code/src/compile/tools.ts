@@ -31,7 +31,7 @@ import {
 } from '../model'
 import { deepEqual, getOwn, setOwn } from '../records'
 import { CUSTOM_TOOL_TYPE, hasToolForm } from '../sdk'
-import { holdsSecret, literalSecretFinding } from '../secrets'
+import { holdsSecret, literalSecretFinding, secretFieldOf } from '../secrets'
 import {
   type CompileContext,
   isStoredCall,
@@ -310,10 +310,10 @@ function compileToolCall(
     if (value === undefined) return null
     const declared = declarationsOf(block, param)[0]
     if (holdsSecret(declared, value)) {
-      const { message, hint } = literalSecretFinding(key, {
-        password: declared?.password === true,
-        valueKind: declared?.valueKind,
-      })
+      const { message, hint } = literalSecretFinding(
+        key,
+        secretFieldOf(declared, block.subBlocks, param)
+      )
       ctx.reporter.report('W_LITERAL_SECRET', message, rangeOf(ctx, property), {
         hint,
         blockKey: site.decl.key,

@@ -34,6 +34,7 @@ import {
 import { notifyTwoFactorChange } from '@/lib/auth/two-factor/notify'
 import { getTwoFactorState, needsTwoFactorSetup } from '@/lib/auth/two-factor/policy'
 import type { DbOrTx } from '@/lib/db/types'
+import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 
 const logger = createLogger('TwoFactorGuard')
 
@@ -428,7 +429,7 @@ export function twoFactorGuardPlugin() {
             where: [{ field: 'userId', value: target.id }],
           })
           await ctx.context.internalAdapter.updateUser(target.id, { twoFactorEnabled: false })
-          await ctx.context.internalAdapter.deleteUserSessions(target.id)
+          await revokeAllUserSessions(target.id)
           await revokeUserOAuthGrants(target.id)
           await forgetTrustedDevices(target.id)
           logger.warn('Platform administrator reset two-factor authentication', {

@@ -79,27 +79,27 @@ As of November 2026, all four platforms document ways to read from and write to 
 
 ## AI agent platforms with Notion integration
 
-The following options fit different Notion agent and automation requirements. Their order is not a ranking.
+The following options fit different Notion agent and automation requirements. Sim publishes this guide and is one of the four options covered; their order is not a ranking.
 
-### 1. Sim
+### Sim
 
 Sim fits teams building a Notion agent that reads knowledge, generates structured outputs, and writes approved results back to a database.
 
 The visual builder can place [Notion operations](https://docs.sim.ai/integrations/notion) before and after a model step. A [Condition](https://docs.sim.ai/workflows/blocks/condition) can route records according to confidence, status, or another structured field. For sensitive writes, [Human in the Loop](https://docs.sim.ai/workflows/blocks/human-in-the-loop) pauses the run and collects review fields, while a downstream Condition decides whether the workflow proceeds.
 
-### 2. n8n
+### n8n
 
 n8n fits teams that want node-based Notion automation and a choice of [hosted or self-hosted editions](https://docs.n8n.io/deploy/host-n8n/community-edition-features).
 
 As of November 2026, n8n documents [Notion operations for pages and databases](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.notion/) as well as an [MCP Client Tool](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolmcp/). It suits deterministic data processing and application nodes, with AI nodes added where needed.
 
-### 3. Zapier
+### Zapier
 
 Zapier fits teams that want to connect common Notion triggers and actions to a managed catalog of cloud applications.
 
 As of November 2026, Zapier documents a [Notion app with triggers and actions](https://zapier.com/apps/notion/integrations) for page and database tasks. [Zapier MCP](https://docs.zapier.com/mcp/home) makes Zapier app actions available to compatible AI clients, which differs from connecting an agent directly to Notion's hosted MCP server.
 
-### 4. Make
+### Make
 
 Make fits teams that want to map Notion data through detailed multistep scenarios.
 

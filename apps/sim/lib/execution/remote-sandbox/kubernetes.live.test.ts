@@ -1415,7 +1415,8 @@ describe.skipIf(!enabled)('kubernetes sandbox provider on a real cluster', () =>
     it(
       'refuses a RuntimeClass that does not exist',
       async () => {
-        const missing = `sim-e2e-missing-${generateShortId(6).toLowerCase()}`
+        // A valid DNS-1123 name, so the cluster lookup (not name validation) refuses it.
+        const missing = `sim-e2e-missing-${generateShortId(6, 'abcdefghijklmnopqrstuvwxyz0123456789')}`
         const outcome = await check('guard refuses a missing class', () =>
           freshProviderCreate({
             SANDBOX_K8S_RUNTIME_CLASS: missing,

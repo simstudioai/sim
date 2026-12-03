@@ -4,7 +4,7 @@ title: 'Sim for Enterprise'
 description: 'Access control, BYOK, self-hosted deployments, on-prem Copilot, SSO & SAML, Admin API, and flexible data retention—enterprise features for teams with strict security and compliance requirements.'
 seoDescription: 'Sim for Enterprise: access control, BYOK, self-hosted deployments, SSO and SAML, an Admin API, and flexible data retention.'
 date: 2026-02-11
-updated: 2026-09-19
+updated: 2026-12-03
 authors:
   - vik
 readingTime: 6
@@ -33,7 +33,7 @@ faq:
   - q: "Does using our own LLM API keys (BYOK) keep our data from passing through Sim's servers?"
     a: "BYOK makes Sim use your credentials for providers such as OpenAI, Anthropic, Google, Azure OpenAI, or AWS Bedrock. In Sim's hosted service, confirm the request path and processing boundaries during your security review. In a self-hosted deployment, Sim runs in your infrastructure and sends requests to the model provider you configure. BYOK is available to everyone, not just enterprise plans, and is the default with no Sim-managed keys involved in self-hosted deployments."
   - q: "Can Copilot be used without sending workflow data to an external AI service?"
-    a: "Yes, if Copilot uses a model endpoint hosted within your network. Customer-owned API keys alone do not keep data on-premises when the selected provider runs externally. Copilot requests may include workflow context, execution logs, and workspace configuration."
+    a: "Not by default. Self-hosted Sim sends Chat (formerly Copilot) requests to the Sim-hosted Chat service unless you run that service in your own infrastructure with a runtime license from Sim. A self-run Chat service sends prompts only to the model providers you configure, so workflow data stays in your network only when those model endpoints are hosted there. It still contacts Sim's license server over HTTPS at startup and every hour. Copilot requests may include workflow context, execution logs, and workspace configuration."
   - q: "What identity providers does Sim support for SSO, and what happens when an employee is deprovisioned?"
     a: "Sim integrates with Okta, Microsoft Entra ID (formerly Azure AD), Google Workspace, OneLogin, Auth0, JumpCloud, Ping Identity, ADFS, and other identity providers that support SAML 2.0 or OIDC. With SSO alone, IdP deprovisioning blocks future SSO authentication but does not remove Sim membership or revoke active Sim sessions, so offboarding must also remove or suspend access in Sim."
 ---
@@ -99,19 +99,19 @@ Run Sim entirely on your infrastructure. Deploy with [Docker Compose](https://do
 
 **High availability** — Multi-replica Kubernetes deployments with horizontal pod autoscaling.
 
-**Air-gapped** — No external network access required. Pair with [Ollama](https://docs.sim.ai/platform/self-hosting/docker#ollama) or [vLLM](https://docs.sim.ai/platform/self-hosting/environment-variables#self-hosted-openai-compatible-endpoints) for local model inference.
+**Air-gapped** — The core app needs no external network access. Chat is not air-gapped: it needs a Chat service, and a self-run one still checks its license with Sim over HTTPS. Set `NEXT_PUBLIC_CHAT_DISABLED=true` to turn Chat off. Pair the core app with [Ollama](https://docs.sim.ai/platform/self-hosting/docker#ollama) or [vLLM](https://docs.sim.ai/platform/self-hosting/environment-variables#self-hosted-openai-compatible-endpoints) for local model inference.
 
-Enterprise features like access control, SSO, and organization management are enabled through environment variables—no connection to our billing infrastructure required.
+Enterprise features like access control, SSO, and organization management are enabled through environment variables—no connection to our billing infrastructure required. Production use of these features requires a Sim Enterprise subscription under the Sim Enterprise License.
 
 ---
 
 ## On-Prem Copilot
 
-Copilot—our context-aware AI assistant for building and debugging workflows—can run entirely within your self-hosted deployment using your own LLM keys.
+Chat in Sim (formerly Copilot) builds and debugs workflows from natural language. It runs on a separate Chat service. By default, a self-hosted Sim connects to the Sim-hosted Chat service at `https://www.copilot.sim.ai` with a customer API key issued by Sim. In that setup, Chat requests leave your network and Sim's model providers run inference.
 
-When you configure Copilot with your API credentials, all assistant interactions route directly to your chosen provider. The prompts Copilot generates—which include context from your workflows, execution logs, and workspace configuration—never leave your network. You get the same capabilities as the hosted version: natural language workflow generation, error diagnosis, documentation lookup, and iterative editing through diffs.
+To keep Chat inside your infrastructure, run the Chat service yourself beside Sim. You need a runtime license, a registry token for the private image, and the release bundle from Sim, plus a PostgreSQL database, Redis, and your own model provider accounts, such as Amazon Bedrock in your AWS account. Sim then sends Chat requests to your Chat service, which calls only the providers you configure. The [Chat service guide](https://docs.sim.ai/platform/self-hosting/chat) covers the Helm and Docker setup.
 
-This is particularly relevant for organizations where the context Copilot needs to be helpful is also the context that can't leave the building. Your workflow definitions, block configurations, and execution traces stay within your infrastructure even when you're asking Copilot for help debugging a failure or generating a new integration.
+A self-run Chat service is not offline. It validates its runtime license with `www.license.copilot.sim.ai` over HTTPS at startup and every hour, and stops if the license is invalid. Prompts include context from your workflows, execution logs, and workspace configuration, and they go to the model providers you configure. That context stays in your network only when those model endpoints are hosted inside it.
 
 ---
 

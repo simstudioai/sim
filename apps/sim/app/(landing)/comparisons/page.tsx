@@ -22,7 +22,7 @@ const faqItems = [
   {
     question: 'Is Sim open source?',
     answer:
-      'Yes. Sim is released under the Apache License 2.0 and can be self-hosted via Docker or Kubernetes, or used as a managed cloud-hosted service.',
+      'Yes. Sim is released under the Apache License 2.0 and can be self-hosted via Docker or Kubernetes, or used as a managed cloud-hosted service. Enterprise features in apps/sim/ee, such as SSO and access control, are under the separate Sim Enterprise License and need a license for production use.',
   },
   {
     question: 'Which AI agent platform should I choose?',

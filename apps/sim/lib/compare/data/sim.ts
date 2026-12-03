@@ -233,10 +233,10 @@ export const simProfile: CompetitorProfile = {
       },
       environmentPromotion: {
         value:
-          'Yes: fork a whole workspace into a dev/qa/prod-style child, diff it, and promote or roll back changes in either direction. Credential and env-var remapping is required before every promote, so secrets are never silently copied across environments',
+          'Yes (Enterprise plan on Sim Cloud; self-hosted deployments enable it with a feature flag): fork a whole workspace into a dev/qa/prod-style child, diff it, and promote or roll back changes in either direction. Credential and env-var remapping is required before every promote, so secrets are never silently copied across environments',
         detail:
           'Gated to Enterprise plan on hosted Sim, or a FORKING_ENABLED flag on self-hosted deployments.',
-        shortValue: 'Fork, diff, and promote environments with forced credential remap',
+        shortValue: 'Fork, diff, and promote environments (Enterprise on Sim Cloud)',
         confidence: 'verified',
         sources: [
           {
@@ -348,10 +348,10 @@ export const simProfile: CompetitorProfile = {
       },
       customBlocks: {
         value:
-          "Yes: a user with admin access on a workflow's workspace can publish its deployed version as a named, iconed custom block that appears in the block toolbar for the whole organization. Inputs are read live from the source workflow's Start block; the publisher picks which outputs to expose. The block always runs the source workflow's latest deployed version, and its internal steps and intermediate values are never exposed to consumers",
+          "Yes (Enterprise plan on Sim Cloud; self-hosted deployments enable it with a feature flag): a user with admin access on a workflow's workspace can publish its deployed version as a named, iconed custom block that appears in the block toolbar for the whole organization. Inputs are read live from the source workflow's Start block; the publisher picks which outputs to expose. The block always runs the source workflow's latest deployed version, and its internal steps and intermediate values are never exposed to consumers",
         detail:
           'Enterprise-gated on Sim Cloud; self-hosted deployments can opt in via a feature flag. Distinct from the Workflow (sub-workflow) block, which composes a workflow the same author controls, and from custom code/tool blocks, which run inline code rather than a full deployed workflow.',
-        shortValue: 'Publish a deployed workflow as an org-wide reusable block',
+        shortValue: 'Publish a deployed workflow as an org-wide block (Enterprise on Sim Cloud)',
         confidence: 'verified',
         sources: [
           {

@@ -4,7 +4,8 @@
  * every tool the editor's picker writes (the corpus `agent-tools` cases) is printed as source and
  * written into the same workflow without its tools, as Mothership adds a tool, then gated as
  * Copilot and as a user. A finding only Copilot gets is source the SDK itself prints that
- * Mothership cannot apply.
+ * Mothership cannot apply. A server-managed (`hideFromCopilot`) value a user stored likewise
+ * round-trips through the print, so Copilot is refused only for changing it.
  */
 import { billingSubscriptionMock } from '@sim/testing/mocks/billing-subscription.mock'
 import { integrationsAvailabilityMock } from '@sim/testing/mocks/integrations-availability.mock'
@@ -46,10 +47,8 @@ function withoutTools(state: WorkflowState): WorkflowState {
   return stripped
 }
 
-/** The printed source of `state`, applied over the same workflow without its tools. */
-function addPrintedTools(state: WorkflowState): ToolAddition {
-  const before = withoutTools(state)
-  const { files } = getSource(state, catalog)
+/** Source `files` applied over the stored `before`. */
+function applyOver(before: WorkflowState, files: Record<string, string>): ToolAddition {
   const applied = applySource(before, getSource(before, catalog), files, catalog)
   if (!applied.materialized) {
     const errors = applied.compiled.diagnostics.filter((d) => d.severity === 'error')
@@ -61,6 +60,11 @@ function addPrintedTools(state: WorkflowState): ToolAddition {
     base: { blocks: before.blocks, edges: before.edges },
     target: { blocks, edges },
   }
+}
+
+/** The printed source of `state`, applied over the same workflow without its tools. */
+function addPrintedTools(state: WorkflowState): ToolAddition {
+  return applyOver(withoutTools(state), getSource(state, catalog).files)
 }
 
 function gate({ base, target }: ToolAddition, isCopilot: boolean) {
@@ -99,6 +103,70 @@ describe('tools the picker writes, printed and added as Copilot', () => {
       (finding) => !asUser.some((userFinding) => userFinding.message === finding.message)
     )
     expect(copilotOnly).toEqual([])
+  })
+})
+
+const START_ONLY: WorkflowState = {
+  blocks: {
+    'start-1': {
+      id: 'start-1',
+      type: 'start_trigger',
+      name: 'Start',
+      position: { x: 0, y: 0 },
+      subBlocks: {},
+      outputs: {},
+      enabled: true,
+    },
+  },
+  edges: [],
+  loops: {},
+  parallels: {},
+}
+
+/** {@link START_ONLY} with a Sim Chat block storing `values`. */
+function chatWorkflow(values: Record<string, unknown>): WorkflowState {
+  const chat = getBlock('mothership')
+  const subBlocks: WorkflowState['blocks'][string]['subBlocks'] = {}
+  for (const [id, value] of Object.entries(values)) {
+    const type = chat?.subBlocks.find((subBlock) => subBlock.id === id)?.type ?? 'short-input'
+    subBlocks[id] = { id, type, value } as WorkflowState['blocks'][string]['subBlocks'][string]
+  }
+  const block = {
+    id: 'chat-1',
+    type: 'mothership',
+    name: 'Chat',
+    position: { x: 200, y: 0 },
+    subBlocks,
+    outputs: {},
+    enabled: true,
+  }
+  return { ...START_ONLY, blocks: { ...START_ONLY.blocks, [block.id]: block } }
+}
+
+describe('server-managed fields a user set, in source Copilot applies', () => {
+  const stored = chatWorkflow({ prompt: 'hi', secretScope: 'selected', mountedSecrets: ['FOO'] })
+  const { files } = getSource(stored, catalog)
+  const printed = files[SOURCE_ENTRY_FILE]
+  const applyEdit = (from: string, to: string) => {
+    const edited = printed.replace(from, to)
+    expect(edited).not.toBe(printed)
+    return gate(applyOver(stored, { ...files, [SOURCE_ENTRY_FILE]: edited }), true)
+  }
+
+  it('refuses nothing when Copilot edits another field of the block', async () => {
+    expect(await applyEdit("prompt: 'hi'", "prompt: 'bye'")).toEqual([])
+  })
+
+  it('refuses Copilot changing a stored server-managed value', async () => {
+    const findings = await applyEdit("mountedSecrets: ['FOO']", "mountedSecrets: ['BAR']")
+    expect(findings.map((finding) => [finding.code, finding.param])).toEqual([
+      ['E_APPLY_INVALID_SUBBLOCK_FIELD', 'mountedSecrets'],
+    ])
+  })
+
+  it('refuses nothing when Copilot adds a block that sets no server-managed field', async () => {
+    const added = getSource(chatWorkflow({ prompt: 'hi' }), catalog).files
+    expect(await gate(applyOver(START_ONLY, added), true)).toEqual([])
   })
 })
 

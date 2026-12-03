@@ -112,7 +112,9 @@ describe('markWebhookSuccess', () => {
 
     await markWebhookSuccess(id, logger)
 
-    expect(await readWebhook(id)).toMatchObject({ failedCount: 0, providerConfig: CONFIG })
+    const row = await readWebhook(id)
+    expect(row.failedCount).toBe(0)
+    expect(row.providerConfig).toEqual(CONFIG)
   })
 
   it('resets the count of a webhook with no config without touching it', async () => {
