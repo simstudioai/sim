@@ -28,7 +28,9 @@ if ! bunx --no-install playwright install-deps --dry-run "${browsers[@]}"; then
     fi
     echo "Browser system package install attempt $attempt failed or stalled; retrying." >&2
     # An attempt cut off while dpkg was unpacking leaves it interrupted, which blocks the retry.
-    sudo dpkg --configure -a
+    if ! timeout --kill-after=15 "$DEPS_ATTEMPT_SECONDS" sudo dpkg --configure -a; then
+      echo "Browser system package recovery failed or stalled; retrying anyway." >&2
+    fi
   done
 fi
 exec bunx --no-install playwright install "$@"
