@@ -233,30 +233,25 @@ class StandInCluster implements SandboxCluster {
     return onUpdate(running) ? 'matched' : 'ended'
   }
 
-  private async setExpiresAt(name: string, expiresAtMs: number): Promise<void> {
+  private async annotate(name: string, annotations: Record<string, string>): Promise<void> {
     const pod = this.pods.get(name)
     if (!pod) return
     pod.pod = {
       ...pod.pod,
       metadata: {
         ...pod.pod.metadata,
-        annotations: { ...pod.pod.metadata?.annotations, 'sim.ai/expires-at': String(expiresAtMs) },
+        annotations: { ...pod.pod.metadata?.annotations, ...annotations },
       },
     }
   }
 
-  async retireExpiresAt(
-    name: string,
-    observedExpiresAtMs: number,
-    expiresAtMs: number
-  ): Promise<void> {
-    if (this.recordedExpiresAtMs(name) !== observedExpiresAtMs) return
-    await this.setExpiresAt(name, expiresAtMs)
+  async retirePod(name: string): Promise<void> {
+    await this.annotate(name, { 'sim.ai/retired': 'true' })
   }
 
   async extendExpiresAt(name: string, expiresAtMs: number): Promise<void> {
     if (this.recordedExpiresAtMs(name) >= expiresAtMs) return
-    await this.setExpiresAt(name, expiresAtMs)
+    await this.annotate(name, { 'sim.ai/expires-at': String(expiresAtMs) })
   }
 
   private recordedExpiresAtMs(name: string): number {

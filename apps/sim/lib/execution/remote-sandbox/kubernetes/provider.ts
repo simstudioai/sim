@@ -1,6 +1,5 @@
 import type { CoreV1Event, V1Pod } from '@kubernetes/client-node'
 import { createLogger } from '@sim/logger'
-import { healthzResponseSchema, SANDBOX_AGENT_ROUTES } from '@sim/sandbox-agent-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
@@ -27,6 +26,7 @@ import { IsolationGuard } from '@/lib/execution/remote-sandbox/kubernetes/isolat
 import {
   agentBaseUrl,
   buildSandboxPod,
+  isRetiredPod,
   isSimManagedPod,
   MANAGED_SELECTOR,
   podExpiresAtMs,
@@ -77,6 +77,17 @@ const HEALTH_REQUEST_TIMEOUT_MS = 2_000
  * can still be bringing it up. A pod whose agent stays silent fails the lookup.
  */
 const SESSION_AGENT_TIMEOUT_MS = 15_000
+
+/**
+ * Least time a session pod must have left before its 24-hour cap to be reused: the session's idle
+ * lease (`SESSION_SANDBOX_IDLE_MS`). A longer lease is served by the same pod until the cap ends
+ * the run, as on E2B, rather than by a new pod that would lose the workbench's files.
+ */
+const SESSION_REUSE_FLOOR_MS = 5 * 60_000
+
+/** Names what could stand between Sim and a pod's agent, for errors about an unreachable one. */
+const AGENT_PATH_HINT =
+  "Check that a NetworkPolicy lets Sim's pods reach the sandbox namespace on the agent port, and that no proxy or service mesh intercepts Sim's traffic to pod IPs."
 
 /** Pod names: a fixed prefix plus 20 random lowercase alphanumerics (~103 bits). */
 const POD_NAME_PREFIX = 'sim-sbx-'
@@ -194,23 +205,14 @@ function missingRuntimeHandler(events: readonly CoreV1Event[]): CoreV1Event | un
 }
 
 /** Polls the agent's `/healthz` until it answers as a compatible agent or `signal` aborts. */
-async function waitForAgent(baseUrl: string, signal: AbortSignal): Promise<void> {
+async function waitForAgent(client: SandboxAgentClient, signal: AbortSignal): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     signal.throwIfAborted()
-    let response: Response | undefined
-    try {
-      // egress-direct: the sandbox agent is an operator-local pod endpoint, not workspace egress
-      response = await fetch(`${baseUrl}${SANDBOX_AGENT_ROUTES.healthz}`, {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(HEALTH_REQUEST_TIMEOUT_MS)]),
-      })
-    } catch {
-      signal.throwIfAborted()
-    }
-    if (response?.ok) {
-      const health = healthzResponseSchema.safeParse(await response.json().catch(() => null))
-      if (health.success) return
+    const healthy = await client.checkHealth(signal, HEALTH_REQUEST_TIMEOUT_MS)
+    if (healthy) return
+    if (healthy === false) {
       throw new KubernetesSandboxConfigError(
-        "The sandbox agent does not speak this Sim release's protocol. Set SANDBOX_K8S_AGENT_IMAGE to the agent image of this release (or unset it to use the default)."
+        "The sandbox agent does not speak this Sim release's protocol, or something else (such as a proxy) answered in its place. Set SANDBOX_K8S_AGENT_IMAGE to the agent image of this release (or unset it to use the default)."
       )
     }
     await interruptibleSleep(backoffWithJitter(attempt, null, HEALTH_BACKOFF), signal)
@@ -226,19 +228,22 @@ interface ClusterAccess {
 
 /** The live, unexpired session pods a lookup may consider, before the lease is applied. */
 interface SessionCandidates {
-  /** Oldest pod that can serve the requested lease, if any. */
+  /** Oldest pod with enough time left before its cap, if any. */
   pod: V1Pod | null
-  /** Live pods that cannot serve the lease before their hard deadline. */
+  /** Live pods too close to their hard deadline to be reused; the lookup retires them. */
   exhausted: V1Pod[]
 }
 
 /**
  * Sorts a session's pods into the one to reconnect to and the ones near their 24-hour cap. A pod
- * qualifies when it is running, reachable, before its `sim.ai/expires-at`, started with the
- * token this deployment derives for it (a pod from before a secret rotation can never
+ * qualifies when it is running, reachable, not retired, before its `sim.ai/expires-at`, started
+ * with the token this deployment derives for it (a pod from before a secret rotation can never
  * authenticate), and running under the configured RuntimeClass (unless the operator accepted a
- * shared kernel), so a pod from an older, weaker configuration is never reused. Of the pods that
- * can also serve the lease, the oldest wins, so concurrent creates that raced converge on one.
+ * shared kernel), so a pod from an older, weaker configuration is never reused.
+ *
+ * A qualifying pod is reused while its cap leaves at least the lease, or
+ * {@link SESSION_REUSE_FLOOR_MS} when the lease is longer: the cap, not a new pod, ends a run that
+ * outlasts it. Of those, the oldest wins, so concurrent creates that raced converge on one.
  */
 function selectSessionPods(
   pods: readonly V1Pod[],
@@ -251,6 +256,7 @@ function selectSessionPods(
   const live = pods.filter((pod) => {
     const name = pod.metadata?.name
     if (!name || pod.metadata?.deletionTimestamp || pod.status?.phase !== 'Running') return false
+    if (isRetiredPod(pod)) return false
     if (!agentBaseUrl(pod)) return false
     const expiresAtMs = podExpiresAtMs(pod)
     if (expiresAtMs === null || expiresAtMs <= options.nowMs) return false
@@ -262,9 +268,10 @@ function selectSessionPods(
     }
     return podTokenDigest(pod) === podAgentCredentials(options.settings.tokenSecret, name).digest
   })
+  const neededMs = Math.min(options.leaseMs, SESSION_REUSE_FLOOR_MS)
   const servesLease = (pod: V1Pod) => {
     const hardDeadlineMs = podHardDeadlineMs(pod)
-    return hardDeadlineMs !== null && hardDeadlineMs >= options.nowMs + options.leaseMs
+    return hardDeadlineMs !== null && hardDeadlineMs >= options.nowMs + neededMs
   }
   const usable = live.filter(servesLease)
   usable.sort(
@@ -391,7 +398,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
    */
   async function waitUntilReady(
     cluster: SandboxCluster,
-    created: { pod: V1Pod; name: string },
+    created: { pod: V1Pod; name: string; token: string },
     kind: SandboxKind,
     settings: KubernetesSandboxSettings,
     signal: AbortSignal
@@ -414,7 +421,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
         const progress = observe(pod)
         if (progress.state === 'failed') throw progress.error
         if (progress.state === 'ready') {
-          await waitForAgent(progress.baseUrl, signal)
+          await waitForAgent(new SandboxAgentClient(progress.baseUrl, created.token), signal)
           return { pod, baseUrl: progress.baseUrl }
         }
         const end = await cluster.watchPod(
@@ -451,7 +458,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       const reached = agentBaseUrl(pod)
       throw new KubernetesSandboxCapacityError(
         reached
-          ? `Sandbox pod ${name} is running but Sim could not reach its agent at ${reached}. Check that a NetworkPolicy lets Sim's pods reach the sandbox namespace on the agent port.`
+          ? `Sandbox pod ${name} is running but Sim could not reach its agent at ${reached}. ${AGENT_PATH_HINT}`
           : pullError
             ? `Sandbox pod ${name} could not pull its image before its create deadline (${pullError}). Check the registry is reachable from the nodes.`
             : `Sandbox pod ${name} did not start before its create deadline${detail ? ` (${detail})` : ''}. The cluster may be out of capacity for sandboxes.`,
@@ -463,14 +470,14 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
   function connect(
     cluster: SandboxCluster,
     target: { pod: V1Pod; name: string; baseUrl: string; token: string },
-    options: { language?: CodeLanguage; sessionKey?: string; fallbackExpiresAtMs: number }
+    options: { language?: CodeLanguage; sessionKey?: string; expiresAtMs: number }
   ): SandboxHandle {
     const { pod, name, baseUrl, token } = target
     return createAgentSandboxHandle({
       sandboxId: name,
       baseUrl,
       token,
-      expiresAtMs: podExpiresAtMs(pod) ?? options.fallbackExpiresAtMs,
+      expiresAtMs: options.expiresAtMs,
       maxExpiresAtMs: podHardDeadlineMs(pod) ?? Date.now() + SANDBOX_POD_MAX_LIFETIME_MS,
       // Recorded on the pod before the agent hears of it, so the reaper, which reads only the
       // annotation, never deletes a pod whose agent was told to stay up. Only ever raised: another
@@ -524,7 +531,7 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
           {
             ...(options?.language ? { language: options.language } : {}),
             ...(options?.sessionKey ? { sessionKey: options.sessionKey } : {}),
-            fallbackExpiresAtMs: expiresAtMs,
+            expiresAtMs: podExpiresAtMs(ready.pod) ?? expiresAtMs,
           }
         )
       } catch (error) {
@@ -541,44 +548,46 @@ export function createKubernetesSandboxProvider(): SandboxProvider {
       // A pod started while the operator accepted a shared kernel names the same RuntimeClass, so
       // a session is reused only while new pods could be created too.
       await guard.assertIsolated()
-      const nowMs = Date.now()
       const { pod, exhausted } = selectSessionPods(
         await cluster.listPods(`${MANAGED_SELECTOR},${SESSION_LABEL}=${sessionLabelValue(key)}`),
-        { nowMs, leaseMs: options.lifetimeMs ?? 0, settings }
+        { nowMs: Date.now(), leaseMs: options.lifetimeMs ?? 0, settings }
       )
-      // A pod too close to its cap for this lease is retired rather than left eligible for
-      // shorter leases, so the session's files never split across two pods. Its agent keeps
-      // running until its own deadline; the reaper deletes it after the grace period. A pod that
-      // could not be retired fails the lookup, since a later, shorter lease would pick it again;
-      // one whose deadline another handle extended after the listing keeps that extension.
+      // A pod too close to its cap is retired rather than left eligible for shorter leases, so
+      // the session's files never split across two pods. Retiring only marks it: commands still
+      // running there keep its deadline, and the reaper deletes it once that passes. A pod that
+      // could not be retired fails the lookup, since a later, shorter lease would pick it again.
       await Promise.all(
         exhausted.flatMap((retired) => {
           const name = retired.metadata?.name
-          const observedExpiresAtMs = podExpiresAtMs(retired)
-          return name && observedExpiresAtMs !== null
-            ? [cluster.retireExpiresAt(name, observedExpiresAtMs, nowMs)]
-            : []
+          return name ? [cluster.retirePod(name)] : []
         })
       )
       const name = pod?.metadata?.name
       const baseUrl = pod ? agentBaseUrl(pod) : null
       if (!pod || !name || !baseUrl) return null
+      const { token } = podAgentCredentials(settings.tokenSecret, name)
+      const client = new SandboxAgentClient(baseUrl, token)
       try {
-        await waitForAgent(baseUrl, AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS))
+        await waitForAgent(client, AbortSignal.timeout(SESSION_AGENT_TIMEOUT_MS))
       } catch (error) {
         if (error instanceof KubernetesSandboxConfigError) throw error
-        throw new Error(`Session sandbox pod ${name} is running but its agent does not answer`, {
-          cause: error,
-        })
+        throw new Error(
+          `Session sandbox pod ${name} is running but its agent does not answer. ${AGENT_PATH_HINT}`,
+          { cause: error }
+        )
       }
-      const { token } = podAgentCredentials(settings.tokenSecret, name)
+      // The annotation is raised before the agent hears of an extension, so an extension whose
+      // agent request failed leaves it ahead of the agent's real deadline. Taking the earlier of
+      // the two keeps `outlives` honest, and a too-short deadline is simply extended again.
+      const sentAtMs = Date.now()
+      const agentDeadlineMs = sentAtMs + (await client.remainingLifetimeMs())
       return connect(
         cluster,
         { pod, name, baseUrl, token },
         {
           ...(options.language ? { language: options.language } : {}),
           sessionKey: key,
-          fallbackExpiresAtMs: nowMs,
+          expiresAtMs: Math.min(podExpiresAtMs(pod) ?? agentDeadlineMs, agentDeadlineMs),
         }
       )
     },

@@ -434,8 +434,9 @@ class FakeKubernetes {
 }
 
 /**
- * Stand-in agent on the agent port: health checks, lifetime extensions, signals, and the event
- * stream a stop waits on, which ends with the `rejected` tombstone of a key no start named.
+ * Stand-in agent on the agent port: health checks, lifetime extensions (each pod's deadline only
+ * moves later, as the real agent's does), signals, and the event stream a stop waits on, which
+ * ends with the `rejected` tombstone of a key no start named.
  */
 class FakeAgent {
   readonly log: string[] = []
@@ -443,6 +444,8 @@ class FakeAgent {
   readonly accepted = new Set<string>()
   /** The `ttlMs` of every lifetime request, in arrival order. */
   readonly lifetimeRequests: number[] = []
+  /** Each pod's self-termination deadline by its token digest, as its agent holds it. */
+  readonly deadlines = new Map<string, number>()
   /** When false, an event stream ends without a terminal event, so no stop can be confirmed. */
   confirmsStops = true
   /** Until this time the agent answers health checks as one still starting. */
@@ -469,7 +472,10 @@ class FakeAgent {
       if (url.pathname === '/v1/lifetime') {
         const { ttlMs } = body as { ttlMs: number }
         this.lifetimeRequests.push(ttlMs)
-        return reply(200, { remainingMs: ttlMs })
+        const digest = sandboxAgentTokenDigest(token)
+        const deadline = Math.max(this.deadlines.get(digest) ?? 0, Date.now() + ttlMs)
+        this.deadlines.set(digest, deadline)
+        return reply(200, { remainingMs: deadline - Date.now() })
       }
       if (url.pathname.endsWith('/events')) {
         response.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
@@ -548,6 +554,8 @@ function startPod(name: string): void {
       ({ name: variable }) => variable === SANDBOX_AGENT_TOKEN_SHA256_ENV
     )?.value
   if (digest) agent.accepted.add(digest)
+  const expiresAt = Number(cluster.pods.get(name)?.metadata?.annotations?.['sim.ai/expires-at'])
+  if (digest && expiresAt) agent.deadlines.set(digest, expiresAt)
   cluster.setStatus(name, runningStatus())
 }
 
@@ -577,6 +585,8 @@ function seedPod(options: {
   secret?: string
   managed?: boolean
   runtimeClassName?: string
+  /** The agent's own deadline, when it differs from the annotation (a half-failed extension). */
+  agentExpiresInMs?: number
 }): void {
   const now = Date.now()
   const created = new Date(now - options.createdAgoMs)
@@ -616,6 +626,8 @@ function seedPod(options: {
     'ADDED'
   )
   agent.accepted.add(digest)
+  const agentExpiresInMs = options.agentExpiresInMs ?? options.expiresInMs
+  if (agentExpiresInMs !== undefined) agent.deadlines.set(digest, now + agentExpiresInMs)
 }
 
 beforeAll(async () => {
@@ -636,6 +648,7 @@ beforeEach(() => {
   cluster.runtimeClasses.set('gvisor', 'runsc')
   agent.log.length = 0
   agent.lifetimeRequests.length = 0
+  agent.deadlines.clear()
   agent.confirmsStops = true
   agent.startingUntilMs = 0
   agent.accepted.clear()
@@ -1025,7 +1038,9 @@ describe('findSessionSandbox', () => {
     const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
     expect(sandbox?.sandboxId).toBe('oldest-live')
     await sandbox?.extendLifetime?.(2 * HOUR_MS)
-    expect(agent.log).toEqual(['POST /v1/lifetime'])
+    // The lookup reads the agent's deadline with a 1 ms lease; the extension asks for the rest.
+    expect(agent.log).toEqual(['POST /v1/lifetime', 'POST /v1/lifetime'])
+    expect(agent.lifetimeRequests[0]).toBe(1)
   })
 
   it("never extends a session past its pod's 24-hour cap", async () => {
@@ -1033,7 +1048,7 @@ describe('findSessionSandbox', () => {
     const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
     await sandbox?.extendLifetime?.(2 * HOUR_MS)
 
-    const [ttlMs = 0] = agent.lifetimeRequests
+    const ttlMs = agent.lifetimeRequests.at(-1) ?? 0
     expect(ttlMs).toBeLessThanOrEqual(HOUR_MS)
     expect(ttlMs).toBeGreaterThan(HOUR_MS - 60_000)
     const annotated = Number(cluster.pods.get('old')?.metadata?.annotations?.['sim.ai/expires-at'])
@@ -1041,21 +1056,37 @@ describe('findSessionSandbox', () => {
     expect(sandbox?.outlives?.(2 * HOUR_MS, Date.now())).toBe(false)
   })
 
-  it('retires a pod too close to its 24-hour cap, so later lookups cannot split the session', async () => {
+  it('reuses a session pod for a lease longer than its cap allows, letting the cap end the run', async () => {
     seedPod({
-      name: 'near-cap',
-      createdAgoMs: 23.9 * HOUR_MS,
-      expiresInMs: HOUR_MS,
+      name: 'workbench',
+      createdAgoMs: 2 * HOUR_MS,
+      expiresInMs: 60_000,
       sessionKey: 'chat',
     })
+    const week = 7 * 24 * HOUR_MS
+    const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: week })
+    expect(sandbox?.sandboxId).toBe('workbench')
+    expect(cluster.pods.get('workbench')?.metadata?.annotations?.['sim.ai/retired']).toBeUndefined()
+    await sandbox?.extendLifetime?.(week)
+    expect(agent.lifetimeRequests.at(-1)).toBeLessThanOrEqual(22 * HOUR_MS)
+    expect(agent.lifetimeRequests.at(-1)).toBeGreaterThan(22 * HOUR_MS - 60_000)
+  })
+
+  it('retires a pod too close to its 24-hour cap, so later lookups cannot split the session', async () => {
+    const expiresInMs = 2 * 60_000
+    seedPod({ name: 'near-cap', createdAgoMs: 23.95 * HOUR_MS, expiresInMs, sessionKey: 'chat' })
     seedPod({ name: 'fresh', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    const recordedExpiresAt =
+      cluster.pods.get('near-cap')?.metadata?.annotations?.['sim.ai/expires-at']
     const sandboxes = configure()
     const long = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 30 * 60_000 })
     expect(long?.sandboxId).toBe('fresh')
-    const retiredAt = Number(
-      cluster.pods.get('near-cap')?.metadata?.annotations?.['sim.ai/expires-at']
-    )
-    expect(retiredAt).toBeLessThanOrEqual(Date.now())
+    const retired = cluster.pods.get('near-cap')?.metadata?.annotations
+    expect(retired?.['sim.ai/retired']).toBe('true')
+    // Retiring leaves its deadline alone, so the reaper spares commands still running there.
+    expect(retired?.['sim.ai/expires-at']).toBe(recordedExpiresAt)
+    await sandboxes.reapExpiredSandboxes?.(AbortSignal.timeout(10_000))
+    expect(cluster.pods.has('near-cap')).toBe(true)
     // A shorter lease no longer brings the retired pod back.
     const short = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
     expect(short?.sandboxId).toBe('fresh')
@@ -1064,7 +1095,7 @@ describe('findSessionSandbox', () => {
   it('fails the lookup when a pod near its cap cannot be retired', async () => {
     seedPod({
       name: 'near-cap',
-      createdAgoMs: 23.9 * HOUR_MS,
+      createdAgoMs: 23.95 * HOUR_MS,
       expiresInMs: HOUR_MS,
       sessionKey: 'chat',
     })
@@ -1086,7 +1117,7 @@ describe('findSessionSandbox', () => {
   it('keeps an extension that lands between the listing and the retirement of a pod near its cap', async () => {
     seedPod({
       name: 'near-cap',
-      createdAgoMs: 23.9 * HOUR_MS,
+      createdAgoMs: 23.95 * HOUR_MS,
       expiresInMs: 60_000,
       sessionKey: 'chat',
     })
@@ -1123,6 +1154,20 @@ describe('findSessionSandbox', () => {
     expect(recorded()).toBe(longDeadline)
   })
 
+  it("takes a reused pod's deadline from its agent when an extension never reached it", async () => {
+    // The annotation was raised for an extension whose agent request then failed.
+    seedPod({
+      name: 'half-extended',
+      createdAgoMs: HOUR_MS,
+      expiresInMs: HOUR_MS,
+      agentExpiresInMs: 10 * 60_000,
+      sessionKey: 'chat',
+    })
+    const sandbox = await configure().findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    expect(sandbox?.outlives?.(30 * 60_000, Date.now())).toBe(false)
+    expect(sandbox?.outlives?.(5 * 60_000, Date.now())).toBe(true)
+  })
+
   it('refuses to reuse a session pod while its RuntimeClass is not isolating', async () => {
     seedPod({ name: 'live', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
     cluster.runtimeClasses.set('gvisor', 'runc')
@@ -1134,6 +1179,45 @@ describe('findSessionSandbox', () => {
   it('resolves null when the session has no live pod', async () => {
     seedPod({ name: 'expired', createdAgoMs: HOUR_MS, expiresInMs: -1_000, sessionKey: 'chat' })
     await expect(configure().findSessionSandbox?.('chat', {})).resolves.toBeNull()
+  })
+})
+
+describe('rejected credentials', () => {
+  it('fails as configuration on every API call, not only a create', async () => {
+    seedPod({ name: 'workbench', createdAgoMs: HOUR_MS, expiresInMs: HOUR_MS, sessionKey: 'chat' })
+    const sandboxes = configure({ runtimeClass: '', allowUnisolated: true })
+    const sandbox = await sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 60_000 })
+    cluster.rejectCredentials = true
+    const attempts: (() => Promise<unknown> | undefined)[] = [
+      () => sandboxes.findSessionSandbox?.('chat', { lifetimeMs: 60_000 }),
+      () =>
+        sandboxes.stopSessionProcess?.(
+          { id: 'process-1', sandboxId: 'workbench', sessionKey: 'chat' },
+          AbortSignal.timeout(5_000)
+        ),
+      () => sandbox?.extendLifetime?.(2 * HOUR_MS),
+      () => sandboxes.reapExpiredSandboxes?.(AbortSignal.timeout(5_000)),
+    ]
+    for (const attempt of attempts) {
+      const error = await Promise.resolve()
+        .then(attempt)
+        .catch((caught: unknown) => caught)
+      expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+      expect(String(error)).toMatch(/rejected Sim's credentials/)
+    }
+  })
+
+  it('fails as configuration when a watch is refused for credentials revoked mid-create', async () => {
+    cluster.onCreate = () => {
+      cluster.rejectCredentials = true
+    }
+    const error = await configure()
+      .create('code', { lifetimeMs: 60_000 })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(KubernetesSandboxConfigError)
+    expect(String(error)).toMatch(/rejected Sim's credentials/)
+    // Refused at the watch itself, not after backing off and re-reading the pod.
+    expect(timeline.filter((entry) => /^api GET .*\/pods\/sim-sbx-/.test(entry))).toEqual([])
   })
 })
 

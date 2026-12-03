@@ -98,7 +98,6 @@ export function isRetryableKubernetesFailure(failure: KubernetesApiFailure): boo
  * keeps the API server's own message.
  */
 export function toPodCreateError(failure: KubernetesApiFailure, namespace: string): Error {
-  if (failure.status === 401) return credentialsRejectedError()
   if (failure.status === 403 && /exceeded quota/i.test(failure.message)) {
     return new KubernetesSandboxCapacityError(
       `The Kubernetes sandbox namespace "${namespace}" has reached its ResourceQuota, so no new sandbox can start until running ones finish. Raise the quota or lower concurrent sandbox use. Cluster detail: ${failure.message}`

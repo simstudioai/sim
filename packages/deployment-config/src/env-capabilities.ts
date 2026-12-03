@@ -1080,19 +1080,16 @@ export const STORAGE_CAPABILITY = defineCapability({
 } as const)
 
 /**
- * Kubernetes sandboxes run only in the Sim app: Trigger.dev workers cannot reach sandbox pods or
- * the cluster API. The provider also refuses at runtime inside a worker; this reports the
- * conflict before any sandbox is requested.
- */
-/**
  * A Kubernetes resource quantity (`resource.Quantity`): a signed decimal (`1`, `0.5`, `.5`, `5.`)
- * with an optional binary suffix (`Ki` to `Ei`), decimal SI suffix (`m` to `E`), or decimal
+ * with an optional binary suffix (`Ki` to `Ei`), decimal SI suffix (`n` to `E`), or decimal
  * exponent (`1e3`).
  */
 const KUBERNETES_QUANTITY_PATTERN =
-  /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:([eE][+-]?\d+)|(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E))?$/
+  /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:([eE][+-]?\d+)|(Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E))?$/
 
 const KUBERNETES_QUANTITY_SUFFIXES: Readonly<Record<string, number>> = {
+  n: 1e-9,
+  u: 1e-6,
   m: 1e-3,
   k: 1e3,
   M: 1e6,
@@ -1149,8 +1146,9 @@ function isValidToleration(entry: unknown): boolean {
 
 /**
  * The Kubernetes settings the provider would refuse at its first sandbox request, reported up
- * front: a Trigger.dev deployment, a non-positive or malformed resource quantity, and a node
- * selector or toleration of the wrong shape.
+ * front: a Trigger.dev deployment (its workers cannot reach sandbox pods or the cluster API), a
+ * non-positive or malformed resource quantity, and a node selector or toleration of the wrong
+ * shape.
  */
 function kubernetesSandboxIssues(
   values: EnvCapabilityValues
@@ -1361,12 +1359,26 @@ const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
   SandboxProviderListsMatch
 
 /**
+ * Each provider's settings that only the Function image reads. An invalid one
+ * leaves the provider's dedicated images usable; any other invalid setting (a
+ * Kubernetes resource quantity, node selector, or isolation choice, which every
+ * pod uses) makes the provider unusable for every kind.
+ */
+const SANDBOX_FUNCTION_IMAGE_FIELDS = {
+  e2b: ['E2B_FUNCTION_TEMPLATE_ID', 'E2B_FUNCTION_TEMPLATE_GENERATION'],
+  daytona: ['DAYTONA_FUNCTION_SNAPSHOT_ID'],
+  kubernetes: [],
+} as const satisfies Record<DeclaredProviderId<typeof SANDBOX_CAPABILITY>, readonly string[]>
+
+/**
  * Whether the selected sandbox provider can serve `kind` with this environment.
  *
  * `function` is the selected provider being fully configured, credential and
- * immutable Function base included. A dedicated image kind needs only the
- * selected provider to be active plus that kind's own requirements, because the
- * Function and dedicated images have separate release and rollout lifecycles.
+ * immutable Function base included. A dedicated image kind needs the selected
+ * provider to be active with no invalid setting beyond its Function-image ones
+ * ({@link SANDBOX_FUNCTION_IMAGE_FIELDS}), plus that kind's own requirements,
+ * because the Function and dedicated images have separate release and rollout
+ * lifecycles.
  */
 export function isSandboxKindAvailable(
   values: EnvCapabilityValues,
@@ -1377,7 +1389,9 @@ export function isSandboxKindAvailable(
   if (kind === 'function') return selected.state === 'ready'
   return (
     selected.active &&
-    (selected.id !== 'kubernetes' || selected.invalidFields.length === 0) &&
+    selected.invalidFields.every((field) =>
+      (SANDBOX_FUNCTION_IMAGE_FIELDS[selected.id] as readonly string[]).includes(field)
+    ) &&
     inspectRequirement(SANDBOX_IMAGE_KIND_REQUIREMENTS[selected.id][kind], values).ready
   )
 }

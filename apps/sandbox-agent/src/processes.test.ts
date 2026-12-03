@@ -123,7 +123,8 @@ describe('process budgets', () => {
     expect(events.at(-1)).toMatchObject({ type: 'exit', outputLimitExceeded: true })
   })
 
-  it('coalesces a byte-at-a-time writer into a handful of events', async () => {
+  it('coalesces a byte-at-a-time writer into at most one event per flush window', async () => {
+    const startedAtMs = performance.now()
     const events = await readEvents(
       await agent.startProcess({
         argv: [
@@ -133,8 +134,13 @@ describe('process budgets', () => {
         ],
       })
     )
+    const elapsedMs = performance.now() - startedAtMs
     expect(stdoutOf(events)).toBe('x'.repeat(20_000))
-    expect(events.filter((event) => event.type === 'stdout').length).toBeLessThan(200)
+    // A batch opens with its first byte and is sent 50 ms later, so however slowly the writer
+    // runs, the process's lifetime (within the elapsed time) bounds the event count; one more
+    // for the final flush at exit, and one for timer slack.
+    const outputEvents = events.filter((event) => event.type === 'stdout').length
+    expect(outputEvents).toBeLessThanOrEqual(Math.ceil(elapsedMs / 50) + 2)
   })
 
   it('charges each output event against the budget, not only its bytes', async () => {
@@ -167,8 +173,10 @@ describe('process budgets', () => {
   })
 
   it('reports an exit that beat the timeout even while a background holder drains the pipe', async () => {
+    // A plain (not login) shell exits at once, well inside the timeout; the background sleep keeps
+    // stdout open past it, until the 2-second pipe drain grace ends the wait.
     const events = await readEvents(
-      await agent.startProcess({ shell: 'sleep 3 & exit 0', timeoutMs: 500 })
+      await agent.startProcess({ argv: ['/bin/bash', '-c', 'sleep 5 & exit 0'], timeoutMs: 1_500 })
     )
     expect(events.at(-1)).toEqual(expect.objectContaining({ type: 'exit', exitCode: 0 }))
     expect(events.at(-1)).not.toHaveProperty('timedOut')

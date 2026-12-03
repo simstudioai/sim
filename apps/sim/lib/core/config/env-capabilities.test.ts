@@ -834,6 +834,15 @@ describe('sandbox kind availability', () => {
       expected: { function: true, mothership: true, doc: true, pi: true },
     },
     {
+      name: 'Kubernetes with nano- and micro-unit quantities',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_CPU: '500000000n',
+        SANDBOX_K8S_MEMORY: '2000000000000u',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
       name: 'Kubernetes with an array of tolerations',
       values: {
         ...KUBERNETES_FULL,

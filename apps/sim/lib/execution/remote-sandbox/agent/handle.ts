@@ -76,6 +76,12 @@ const STREAM_IDLE_MS = 3 * SANDBOX_AGENT_HEARTBEAT_MS
 /** A file body stalled this long fails, as E2B's `streamIdleTimeoutMs` does. */
 const FILE_STREAM_IDLE_MS = 120_000
 
+/**
+ * Most bytes read from a directory listing: its entry cap at generous path lengths, plus the
+ * JSON envelope around them.
+ */
+const MAX_LISTING_BYTES = 16 * 1024 * 1024 + 64 * 1024
+
 /** How long a cancelled command may take to confirm its exit. */
 const CANCEL_SETTLE_MS = 5_000
 
@@ -245,8 +251,11 @@ class AgentSandboxHandle implements SandboxHandle {
   /**
    * Asks for `lifetimeMs` more, clamped to {@link AgentSandboxConnection.maxExpiresAtMs}. The
    * control plane hears the resulting deadline by this process's clock first; the agent is asked
-   * by duration, never by instant, so the pod's clock need not agree with this one. The deadline
-   * recorded here counts from before the request was sent, which can only underestimate it.
+   * by duration and answers with what remains by its own clock, so an extension does not depend
+   * on the pod's clock agreeing with this one. (The deadline a pod starts with is an instant by
+   * this process's clock; a provider seeds a reused sandbox's deadline from the agent for that
+   * reason.) The deadline recorded here counts from before the request was sent, which can only
+   * underestimate it.
    */
   private async extendDeadline(lifetimeMs: number): Promise<void> {
     const sentAtMs = Date.now()
@@ -257,7 +266,12 @@ class AgentSandboxHandle implements SandboxHandle {
     const granted = lifetimeResponseSchema.parse(
       await this.client.requestJson(SANDBOX_AGENT_ROUTES.lifetime, {
         method: 'POST',
-        json: { ttlMs: Math.max(1, Math.ceil(requestedAtMs - sentAtMs)) },
+        json: {
+          ttlMs: Math.max(
+            1,
+            Math.min(Math.ceil(requestedAtMs - sentAtMs), SANDBOX_AGENT_MAX_TIMEOUT_MS)
+          ),
+        },
         retry: true,
       })
     )
@@ -402,10 +416,7 @@ class AgentSandboxHandle implements SandboxHandle {
       try {
         for await (const event of readProcessEvents(chunks)) {
           const terminal = apply(event)
-          if (terminal) {
-            await reader.cancel().catch(() => {})
-            return terminal
-          }
+          if (terminal) return terminal
         }
       } catch (error) {
         if (
@@ -418,6 +429,9 @@ class AgentSandboxHandle implements SandboxHandle {
           throw error
         }
         throw new StreamInterruptedError(error)
+      } finally {
+        // However the follow ends, its stream is released, so no response outlives it.
+        await reader.cancel().catch(() => {})
       }
       throw new StreamInterruptedError()
     }
@@ -434,6 +448,7 @@ class AgentSandboxHandle implements SandboxHandle {
           json: request,
           signal: streamAbort.signal,
           timeout: false,
+          headersTimeoutMs: STREAM_IDLE_MS,
           retry: true,
         })
       } catch (error) {
@@ -476,6 +491,7 @@ class AgentSandboxHandle implements SandboxHandle {
               query: { from: String(lastSeq + 1) },
               signal: streamAbort.signal,
               timeout: false,
+              headersTimeoutMs: STREAM_IDLE_MS,
               retry: true,
             })
           } catch (reattachError) {
@@ -663,6 +679,7 @@ class AgentSandboxHandle implements SandboxHandle {
           ...(options?.depth !== undefined ? { depth: String(options.depth) } : {}),
         },
         retry: true,
+        maxBytes: MAX_LISTING_BYTES,
       })
     )
     const entries: SandboxDirectoryEntry[] = []

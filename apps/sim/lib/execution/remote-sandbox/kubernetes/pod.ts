@@ -21,6 +21,11 @@ const SANDBOX_KIND_LABEL = 'sim.ai/sandbox-kind'
 export const SESSION_LABEL = 'sim.ai/session'
 /** Epoch milliseconds after which the reaper may delete the pod. */
 export const EXPIRES_AT_ANNOTATION = 'sim.ai/expires-at'
+/**
+ * Present (`true`) on a session pod too close to its 24-hour cap to serve the session's next
+ * lease. Session lookups skip it; its deadline and the reaper treat it like any other pod.
+ */
+export const RETIRED_ANNOTATION = 'sim.ai/retired'
 
 /** Pod label selector for every sandbox pod Sim manages. */
 export const MANAGED_SELECTOR = `${MANAGED_BY_LABEL}=${MANAGED_BY_VALUE}`
@@ -221,6 +226,11 @@ export function podExpiresAtMs(pod: V1Pod): number | null {
   const raw = pod.metadata?.annotations?.[EXPIRES_AT_ANNOTATION]
   const value = raw === undefined ? Number.NaN : Number(raw)
   return Number.isSafeInteger(value) && value > 0 ? value : null
+}
+
+/** True for a session pod a lookup retired; see {@link RETIRED_ANNOTATION}. */
+export function isRetiredPod(pod: V1Pod): boolean {
+  return pod.metadata?.annotations?.[RETIRED_ANNOTATION] === 'true'
 }
 
 /** The token digest the pod's agent was started with. */

@@ -1,6 +1,9 @@
 import { createLogger } from '@sim/logger'
 import {
+  healthzResponseSchema,
+  lifetimeResponseSchema,
   readProcessEvents,
+  SANDBOX_AGENT_ROUTES,
   type SandboxAgentErrorCode,
   sandboxAgentErrorBodySchema,
   sandboxAgentProcessEventsPath,
@@ -9,6 +12,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
+import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 
 const logger = createLogger('SandboxAgentClient')
 
@@ -16,6 +20,21 @@ const logger = createLogger('SandboxAgentClient')
 const REQUEST_TIMEOUT_MS = 30_000
 const MAX_ATTEMPTS = 3
 const RETRY_BACKOFF = { baseMs: 200, maxMs: 2_000 }
+
+/**
+ * Most bytes read from an agent's JSON reply: errors, health, stat, and lifetime replies are a few
+ * hundred bytes, so anything near this is not an agent speaking the protocol.
+ */
+const MAX_AGENT_JSON_BYTES = 1024 * 1024
+
+/**
+ * Bun's additions to fetch's `RequestInit`. `proxy: false` connects directly whatever
+ * `HTTP(S)_PROXY` says (Bun applies those variables to every fetch, and `proxy: ''` does not opt
+ * out); Node's fetch ignores the field and never reads those variables unless
+ * `NODE_USE_ENV_PROXY` is set. A streamed upload must declare half-duplex, which the DOM type
+ * omits too.
+ */
+type AgentFetchInit = RequestInit & { duplex?: 'half'; proxy?: false }
 
 /** The agent answered with an error status: the request was refused or failed there. */
 export class SandboxAgentRequestError extends Error {
@@ -43,14 +62,29 @@ interface AgentRequestOptions {
   /** Applies {@link REQUEST_TIMEOUT_MS}; streaming reads and uploads opt out. */
   timeout?: boolean
   /**
+   * Bounds only the wait for response headers, for a stream whose body may rightly last for
+   * hours: an agent that accepts the connection but never answers fails instead of hanging.
+   */
+  headersTimeoutMs?: number
+  /**
    * Retries a request that failed before any response arrived. Only for requests that are safe
    * to repeat: reads, deletes, lifetime extensions, signals, and starts carrying a processKey.
    */
   retry?: boolean
 }
 
+/**
+ * Reads an agent's JSON reply, refusing one over `maxBytes`: the transport is the pod network, so
+ * a reply is never trusted to be as small as the protocol makes it.
+ */
+function readAgentJson(response: Response, maxBytes: number): Promise<unknown> {
+  return readResponseJsonWithLimit(response, { maxBytes, label: 'Sandbox agent response' })
+}
+
 async function toRequestError(response: Response): Promise<SandboxAgentRequestError> {
-  const parsed = sandboxAgentErrorBodySchema.safeParse(await response.json().catch(() => null))
+  const parsed = sandboxAgentErrorBodySchema.safeParse(
+    await readAgentJson(response, MAX_AGENT_JSON_BYTES).catch(() => null)
+  )
   if (!parsed.success) {
     return new SandboxAgentRequestError(
       response.status,
@@ -62,6 +96,17 @@ async function toRequestError(response: Response): Promise<SandboxAgentRequestEr
   return new SandboxAgentRequestError(response.status, code, message, observedBytes)
 }
 
+/**
+ * One fetch to an agent. Always direct, never through an operator's `HTTP(S)_PROXY`: the agent is
+ * a pod IP on the cluster network, and a proxy would carry the bearer token in plain HTTP. A
+ * redirect is refused rather than followed, so a reply can never send the token elsewhere.
+ */
+function fetchAgent(url: string, init: AgentFetchInit): Promise<Response> {
+  const direct: AgentFetchInit = { ...init, redirect: 'error', proxy: false }
+  // egress-direct: the sandbox agent is an operator-local pod endpoint, not workspace egress
+  return fetch(url, direct)
+}
+
 /** Authenticated requests to one sandbox's agent. */
 export class SandboxAgentClient {
   constructor(
@@ -69,18 +114,24 @@ export class SandboxAgentClient {
     private readonly token: string
   ) {}
 
+  private url(route: string, query?: Record<string, string>): string {
+    const search = query ? `?${new URLSearchParams(query).toString()}` : ''
+    return `${this.baseUrl.replace(/\/$/, '')}${route}${search}`
+  }
+
   /** Returns a 2xx response, or throws {@link SandboxAgentRequestError} for an error status. */
   async request(route: string, options: AgentRequestOptions = {}): Promise<Response> {
-    const query = options.query ? `?${new URLSearchParams(options.query).toString()}` : ''
-    const url = `${this.baseUrl.replace(/\/$/, '')}${route}${query}`
+    const url = this.url(route, options.query)
     const attempts = options.retry ? MAX_ATTEMPTS : 1
     for (let attempt = 1; ; attempt++) {
+      const headersDeadline =
+        options.headersTimeoutMs === undefined ? undefined : new AbortController()
       const signals = [
         ...(options.signal ? [options.signal] : []),
         ...(options.timeout === false ? [] : [AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+        ...(headersDeadline ? [headersDeadline.signal] : []),
       ]
-      /** A streamed upload must declare half-duplex, which the DOM `RequestInit` type omits. */
-      const init: RequestInit & { duplex?: 'half' } = {
+      const init: AgentFetchInit = {
         method: options.method ?? 'GET',
         headers: {
           Authorization: `Bearer ${this.token}`,
@@ -90,10 +141,18 @@ export class SandboxAgentClient {
         signal: signals.length > 0 ? AbortSignal.any(signals) : undefined,
         ...(options.body instanceof ReadableStream ? { duplex: 'half' } : {}),
       }
+      const headersTimer =
+        headersDeadline &&
+        setTimeout(
+          () =>
+            headersDeadline.abort(
+              new DOMException('The sandbox agent sent no response headers', 'TimeoutError')
+            ),
+          options.headersTimeoutMs
+        )
       let response: Response
       try {
-        // egress-direct: the sandbox agent is an operator-local pod endpoint, not workspace egress
-        response = await fetch(url, init)
+        response = await fetchAgent(url, init)
       } catch (error) {
         options.signal?.throwIfAborted()
         if (attempt >= attempts) throw error
@@ -104,6 +163,8 @@ export class SandboxAgentClient {
         await interruptibleSleep(backoffWithJitter(attempt, null, RETRY_BACKOFF), options.signal)
         options.signal?.throwIfAborted()
         continue
+      } finally {
+        clearTimeout(headersTimer)
       }
       if (response.ok) return response
       const requestError = await toRequestError(response)
@@ -113,9 +174,53 @@ export class SandboxAgentClient {
     }
   }
 
-  async requestJson(route: string, options: AgentRequestOptions = {}): Promise<unknown> {
+  /** A JSON reply, refused when it exceeds `maxBytes` (default {@link MAX_AGENT_JSON_BYTES}). */
+  async requestJson(
+    route: string,
+    options: AgentRequestOptions & { maxBytes?: number } = {}
+  ): Promise<unknown> {
     const response = await this.request(route, options)
-    return response.json()
+    return readAgentJson(response, options.maxBytes ?? MAX_AGENT_JSON_BYTES)
+  }
+
+  /**
+   * Asks the agent's `/healthz` once, bounded by `timeoutMs` and `signal`. Resolves null while no
+   * agent answers (no connection, or an error status, as from one still starting), true for a
+   * compatible agent, and false for an answer that is not one (another protocol version, or
+   * something else answering in its place).
+   */
+  async checkHealth(signal: AbortSignal, timeoutMs: number): Promise<boolean | null> {
+    let response: Response
+    try {
+      response = await fetchAgent(this.url(SANDBOX_AGENT_ROUTES.healthz), {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+      })
+    } catch {
+      signal.throwIfAborted()
+      return null
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      return null
+    }
+    const health = await readAgentJson(response, MAX_AGENT_JSON_BYTES).catch(() => null)
+    signal.throwIfAborted()
+    return healthzResponseSchema.safeParse(health).success
+  }
+
+  /**
+   * The milliseconds left on the agent's deadline, by its own clock. Asks for a 1 ms lease, which
+   * never shortens a deadline and so changes nothing on a live agent.
+   */
+  async remainingLifetimeMs(): Promise<number> {
+    const { remainingMs } = lifetimeResponseSchema.parse(
+      await this.requestJson(SANDBOX_AGENT_ROUTES.lifetime, {
+        method: 'POST',
+        json: { ttlMs: 1 },
+        retry: true,
+      })
+    )
+    return remainingMs
   }
 
   /**
@@ -139,6 +244,7 @@ export class SandboxAgentClient {
         timeout: false,
       })
       if (!events.body) return false
+      // Leaving the loop early cancels the body, so no stream outlives the stop.
       for await (const event of readProcessEvents(events.body)) {
         if (event.type === 'exit' || event.type === 'rejected') return true
       }

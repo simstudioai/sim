@@ -1,5 +1,5 @@
 {
   "function": "ghcr.io/simstudioai/sandbox-function:6d7f249fa417b147",
   "pi": "ghcr.io/simstudioai/sandbox-pi:01cb06a1b2c01cad",
-  "agent": "ghcr.io/simstudioai/sandbox-agent:b55313f9b9e0274e"
+  "agent": "ghcr.io/simstudioai/sandbox-agent:ae6373c7e5925ba7"
 }

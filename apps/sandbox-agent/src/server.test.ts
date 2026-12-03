@@ -5,6 +5,7 @@ import path from 'node:path'
 import {
   healthzResponseSchema,
   SANDBOX_AGENT_EXPIRES_AT_ENV,
+  SANDBOX_AGENT_MAX_TIMEOUT_MS,
   SANDBOX_AGENT_ROUTES,
 } from '@sim/sandbox-agent-protocol'
 import { isAlive, readEvents, startTestAgent } from '@sim/sandbox-agent-protocol/testing'
@@ -149,6 +150,20 @@ describe('lifetime', () => {
       expect(first).toBeGreaterThan(3_590_000)
       expect(first).toBeLessThanOrEqual(3_600_000)
       expect(await extend(60_000)).toBeGreaterThan(3_500_000)
+    } finally {
+      await agent.stop()
+    }
+  })
+
+  it('refuses a renewal past the 24-hour ceiling instead of granting it', async () => {
+    const agent = await startTestAgent(AGENT_ENTRY)
+    try {
+      const response = await agent.request(SANDBOX_AGENT_ROUTES.lifetime, {
+        method: 'POST',
+        body: JSON.stringify({ ttlMs: SANDBOX_AGENT_MAX_TIMEOUT_MS + 1 }),
+      })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ error: { code: 'invalid_request' } })
     } finally {
       await agent.stop()
     }

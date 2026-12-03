@@ -1,11 +1,18 @@
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs'
-import { createServer as createHttpServer } from 'node:http'
+import {
+  createServer as createHttpServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http'
 import { type AddressInfo, createServer, type Server, Socket } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { SANDBOX_AGENT_EXPIRES_AT_ENV, SANDBOX_AGENT_USER } from '@sim/sandbox-agent-protocol'
 import { isAlive, startTestAgent, type TestAgent } from '@sim/sandbox-agent-protocol/testing'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
@@ -547,6 +554,184 @@ describe('agent client', () => {
     } finally {
       server.closeAllConnections()
       await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+})
+
+/** A loopback HTTP server standing in for a broken or hostile agent; `close` drops its sockets. */
+async function startFakeAgent(
+  handle: (request: IncomingMessage, response: ServerResponse) => void
+) {
+  const server = createHttpServer(handle)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    close: async () => {
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    },
+  }
+}
+
+describe('agent responses are not trusted', () => {
+  it('refuses a redirect instead of following it with the bearer token', async () => {
+    const authorizations: (string | undefined)[] = []
+    const elsewhere = await startFakeAgent((request, response) => {
+      authorizations.push(request.headers.authorization)
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end('{"remainingMs":1}')
+    })
+    const redirecting = await startFakeAgent((_request, response) => {
+      response.writeHead(307, { Location: `${elsewhere.baseUrl}/v1/lifetime` }).end()
+    })
+    try {
+      const client = new SandboxAgentClient(redirecting.baseUrl, 'secret-token')
+      await expect(client.remainingLifetimeMs()).rejects.toThrow()
+      expect(authorizations).toEqual([])
+    } finally {
+      await Promise.all([redirecting.close(), elsewhere.close()])
+    }
+  })
+
+  it('refuses an error body past its cap rather than reading it whole', async () => {
+    // A well-formed protocol error, padded past the 1 MiB cap on error bodies.
+    const body = JSON.stringify({
+      error: { code: 'not_found', message: 'x'.repeat(2 * 1024 * 1024) },
+    })
+    const server = await startFakeAgent((_request, response) => {
+      response.writeHead(404, { 'Content-Type': 'application/json' }).end(body)
+    })
+    try {
+      const client = new SandboxAgentClient(server.baseUrl, 'token')
+      const error = await client.request('/v1/files/stat').catch((caught: unknown) => caught)
+      expect(error).toMatchObject({ status: 404, code: 'unknown' })
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('refuses a listing past its cap', async () => {
+    const entry = { path: `/home/user/${'a'.repeat(1000)}`, kind: 'file', size: 1 }
+    const body = JSON.stringify({ entries: Array.from({ length: 17_000 }, () => entry) })
+    const server = await startFakeAgent((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(body)
+    })
+    try {
+      const sandbox = createAgentSandboxHandle(connection({ baseUrl: server.baseUrl }))
+      await expect(sandbox.listFiles('/home/user')).rejects.toThrow(/exceeds|limit/i)
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('refuses a health answer past its cap as not an agent', async () => {
+    const server = await startFakeAgent((_request, response) => {
+      response
+        .writeHead(200, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ ok: true, protocol: 1, agentVersion: 'x'.repeat(2 * 1024 * 1024) }))
+    })
+    try {
+      const client = new SandboxAgentClient(server.baseUrl, 'token')
+      await expect(client.checkHealth(AbortSignal.timeout(5_000), 5_000)).resolves.toBe(false)
+    } finally {
+      await server.close()
+    }
+  })
+})
+
+describe('agent streams', () => {
+  it('bounds only the wait for response headers, never a slow stream body', async () => {
+    const server = await startFakeAgent((request, response) => {
+      if (request.url === '/silent') return
+      response.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
+      response.write('{"type":"heartbeat"}\n')
+      setTimeout(() => response.end('{"type":"heartbeat"}\n'), 600)
+    })
+    try {
+      const client = new SandboxAgentClient(server.baseUrl, 'token')
+      const startedAtMs = Date.now()
+      await expect(
+        client.request('/silent', { timeout: false, headersTimeoutMs: 200 })
+      ).rejects.toThrow()
+      expect(Date.now() - startedAtMs).toBeLessThan(5_000)
+      const slow = await client.request('/slow', { timeout: false, headersTimeoutMs: 200 })
+      expect(await slow.text()).toBe('{"type":"heartbeat"}\n{"type":"heartbeat"}\n')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('releases an event stream that ends the command without a terminal event', async () => {
+    let streamClosed: () => void = () => {}
+    const closed = new Promise<void>((resolve) => {
+      streamClosed = resolve
+    })
+    const server = await startFakeAgent((request, response) => {
+      response.on('close', streamClosed)
+      void request.resume()
+      response.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
+      // A line that is not a protocol event fails the command at once; the socket stays open.
+      response.write('{"type":"started","seq":0,"pid":1}\n{"type":"bogus","seq":1}\n')
+    })
+    try {
+      const sandbox = createAgentSandboxHandle(connection({ baseUrl: server.baseUrl }))
+      await expect(sandbox.runCommand('true', { timeoutMs: 10_000 })).rejects.toThrow(
+        /Lost the sandbox command/
+      )
+      await expect(
+        Promise.race([closed.then(() => 'closed'), sleep(2_000).then(() => 'open')])
+      ).resolves.toBe('closed')
+    } finally {
+      await server.close()
+    }
+  })
+})
+
+describe('agent requests under Bun', () => {
+  /**
+   * Sim's app image runs under Bun, whose fetch sends every request through `HTTP(S)_PROXY`
+   * unless told otherwise, so an operator's proxy would carry the agent's bearer token in plain
+   * HTTP. Vitest runs on Node, whose fetch ignores those variables, so the client runs in a `bun`
+   * child here, with a proxy configured that must never see a request.
+   */
+  it('reaches the agent directly whatever HTTP_PROXY says', async () => {
+    let proxied = 0
+    const proxy = await startFakeAgent((_request, response) => {
+      proxied++
+      response.writeHead(502).end()
+    })
+    const target = await startFakeAgent((request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(
+        request.url === '/healthz'
+          ? JSON.stringify({ ok: true, protocol: 1, agentVersion: 'fake' })
+          : JSON.stringify({ remainingMs: 1 })
+      )
+    })
+    try {
+      const script = `
+        const { SandboxAgentClient } = await import('@/lib/execution/remote-sandbox/agent/client')
+        const client = new SandboxAgentClient(${JSON.stringify(target.baseUrl)}, 'token')
+        const result = {
+          healthy: await client.checkHealth(AbortSignal.timeout(5000), 5000),
+          remainingMs: await client.remainingLifetimeMs(),
+        }
+        process.stdout.write('\\nRESULT ' + JSON.stringify(result) + '\\n')
+        process.exit(0)
+      `
+      const { stdout } = await promisify(execFile)('bun', ['-e', script], {
+        cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../'),
+        env: { ...process.env, HTTP_PROXY: proxy.baseUrl, http_proxy: proxy.baseUrl, NO_PROXY: '' },
+        timeout: 30_000,
+      })
+      const line = stdout.split('\n').find((entry) => entry.startsWith('RESULT '))
+      expect(line && JSON.parse(line.slice('RESULT '.length))).toEqual({
+        healthy: true,
+        remainingMs: 1,
+      })
+      expect(proxied).toBe(0)
+    } finally {
+      await Promise.all([proxy.close(), target.close()])
     }
   })
 })

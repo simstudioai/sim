@@ -23,6 +23,7 @@ import {
   type PodWatcher,
 } from '@/lib/execution/remote-sandbox/kubernetes/bun-tls'
 import {
+  credentialsRejectedError,
   describeKubernetesApiFailure,
   isRetryableKubernetesFailure,
   type KubernetesApiFailure,
@@ -31,6 +32,7 @@ import {
 import {
   EXPIRES_AT_ANNOTATION,
   podExpiresAtMs,
+  RETIRED_ANNOTATION,
 } from '@/lib/execution/remote-sandbox/kubernetes/pod'
 
 const logger = createLogger('KubernetesSandboxCluster')
@@ -82,7 +84,8 @@ interface CallOptions {
  * The cluster operations the sandbox provider performs, scoped to one namespace. Every method
  * maps to one API verb the sandbox Role grants: pods create/get/list/watch/delete/patch, events
  * list, and runtimeclasses get. Every request other than a watch is bounded by
- * {@link REQUEST_TIMEOUT_MS} and by the caller's signal.
+ * {@link REQUEST_TIMEOUT_MS} and by the caller's signal. A 401 on any of them (a watch included)
+ * fails as {@link credentialsRejectedError}: no retry or fallback gets past refused credentials.
  */
 export interface SandboxCluster {
   readonly namespace: string
@@ -107,16 +110,11 @@ export interface SandboxCluster {
     signal: AbortSignal
   ): Promise<PodWatchEnd>
   /**
-   * Lowers the pod's `sim.ai/expires-at` to `expiresAtMs` (retiring the pod) only while it still
-   * holds `observedExpiresAtMs`, the deadline the caller decided on, so an extension another handle
-   * recorded since then is never undone.
+   * Marks the pod retired (`sim.ai/retired`), so session lookups never pick it again. Its
+   * `sim.ai/expires-at` is left alone: commands already running on it keep their deadline, and
+   * the reaper deletes it only once that passes.
    */
-  retireExpiresAt(
-    name: string,
-    observedExpiresAtMs: number,
-    expiresAtMs: number,
-    options?: CallOptions
-  ): Promise<void>
+  retirePod(name: string, options?: CallOptions): Promise<void>
   /**
    * Raises the pod's `sim.ai/expires-at` to `expiresAtMs` and never lowers it, so a handle holding
    * an older deadline cannot undo a later one that another handle on the same pod recorded.
@@ -192,6 +190,11 @@ class ClientSandboxCluster implements SandboxCluster {
       } catch (error) {
         settings.signal?.throwIfAborted()
         const failure = describeKubernetesApiFailure(error)
+        if (failure.status === 401) {
+          throw credentialsRejectedError({
+            cause: new KubernetesApiError(operation, failure, { cause: error }),
+          })
+        }
         if (!settings.retry || attempt >= MAX_ATTEMPTS || !isRetryableKubernetesFailure(failure)) {
           throw new KubernetesApiError(operation, failure, { cause: error })
         }
@@ -329,6 +332,7 @@ class ClientSandboxCluster implements SandboxCluster {
       (error: unknown) => {
         if (!error) return finish('ended')
         const status = watchStatus(error)
+        if (status === 401) return fail(credentialsRejectedError({ cause: error }))
         if (status === 403) {
           return fail(
             new KubernetesSandboxConfigError(
@@ -352,17 +356,19 @@ class ClientSandboxCluster implements SandboxCluster {
     }
   }
 
-  async retireExpiresAt(
-    name: string,
-    observedExpiresAtMs: number,
-    expiresAtMs: number,
-    options: CallOptions = {}
-  ): Promise<void> {
-    await this.compareAndSetExpiresAt(
-      name,
-      expiresAtMs,
-      (pod) => pod !== null && podExpiresAtMs(pod) === observedExpiresAtMs,
-      options
+  async retirePod(name: string, options: CallOptions = {}): Promise<void> {
+    await this.call(
+      'pod patch',
+      (request) =>
+        this.core.patchNamespacedPod(
+          {
+            name,
+            namespace: this.namespace,
+            body: { metadata: { annotations: { [RETIRED_ANNOTATION]: 'true' } } },
+          },
+          request
+        ),
+      { retry: true, contentType: MERGE_PATCH, ...options }
     )
   }
 

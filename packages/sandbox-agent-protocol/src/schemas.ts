@@ -167,10 +167,10 @@ export const signalProcessRequestSchema = z.object({
 /**
  * `POST /v1/lifetime`: keep the sandbox alive at least `ttlMs` from when the agent receives it.
  * Relative, so the caller's and the pod's clocks never have to agree. A request never shortens
- * an existing deadline.
+ * an existing deadline, and none reaches past the sandbox's 24-hour ceiling.
  */
 export const lifetimeRequestSchema = z.object({
-  ttlMs: z.number().int().positive(),
+  ttlMs: z.number().int().positive().max(SANDBOX_AGENT_MAX_TIMEOUT_MS),
 })
 
 /** Milliseconds left on the deadline in force after the request, by the agent's clock. */

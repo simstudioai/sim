@@ -166,6 +166,13 @@ describe('sandbox pod resources', () => {
     expect(halfQuantity('2.', 'cpu')).toBe('1000m')
     expect(halfQuantity('1e3', 'bytes')).toBe('500')
     expect(halfQuantity('1E', 'bytes')).toBe('500000000000000000')
+    expect(halfQuantity('500000000n', 'cpu')).toBe('250m')
+    expect(halfQuantity('3000u', 'cpu')).toBe('2m')
+  })
+
+  it('never requests zero, for a limit finer than the request unit', () => {
+    expect(halfQuantity('100u', 'cpu')).toBe('1m')
+    expect(halfQuantity('1m', 'bytes')).toBe('1')
   })
 
   it('gives the agent installer explicit requests and limits, so quota never sizes it by default', () => {

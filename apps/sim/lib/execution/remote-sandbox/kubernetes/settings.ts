@@ -87,15 +87,17 @@ const nodeSelectorSchema = z.record(z.string(), z.string())
 
 /**
  * Half of a resource limit, for the request that pairs with it: CPU in whole milli-cores, bytes
- * rounded up to a whole byte, so the request is always a valid quantity and never rounds to zero.
+ * rounded up to a whole byte, and never below one of either, so the request is always a valid,
+ * non-zero quantity. The API server rounds a limit finer than that up to the same unit, so the
+ * floor never makes a request exceed its limit.
  */
 export function halfQuantity(quantity: string, unit: 'cpu' | 'bytes'): string {
   const value = kubernetesQuantityValue(quantity)
   if (value === null) throw new Error(`Invalid Kubernetes quantity: ${quantity}`)
   // Rounded to whole units before halving, so binary-fraction noise (0.3 * 1000) cannot add one.
-  return unit === 'cpu'
-    ? `${Math.ceil(Math.round(value * 1000) / 2)}m`
-    : String(Math.ceil(Math.round(value) / 2))
+  const units = unit === 'cpu' ? Math.round(value * 1000) : Math.round(value)
+  const half = Math.max(1, Math.ceil(units / 2))
+  return unit === 'cpu' ? `${half}m` : String(half)
 }
 
 function readQuantity(name: string, value: string | undefined, fallback: string): string {

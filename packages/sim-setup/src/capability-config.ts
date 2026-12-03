@@ -539,7 +539,6 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
   optionOrder: ['local', 's3', 'azure', 'gcs'],
 })
 
-/** Sandboxes are disabled while no provider's activation keys switch it on. */
 /** Every override the Kubernetes Customize choice prompts for; any one set makes it current. */
 const KUBERNETES_OVERRIDE_PROMPTS = [
   { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
@@ -591,6 +590,7 @@ const KUBERNETES_OVERRIDE_PROMPTS = [
   },
 ] as const satisfies readonly SetupFieldPrompt[]
 
+/** Sandboxes are disabled while no provider's activation keys switch it on. */
 const NO_SANDBOX_PROVIDER_ACTIVE: SetupCondition = {
   kind: 'all',
   conditions: SANDBOX_CAPABILITY.providers.flatMap((provider): SetupCondition[] =>

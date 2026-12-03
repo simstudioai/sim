@@ -3,8 +3,9 @@
  */
 import { execFile, execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http'
 import { createServer, type Server } from 'node:https'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TLSSocket } from 'node:tls'
@@ -27,7 +28,9 @@ import {
  * Failure modes:
  * - an API call (RuntimeClass read) does not trust the kubeconfig CA or present its certificate;
  * - a pod watch, which client-node issues through its own fetch, does not either;
- * - the client trusts a server the kubeconfig CA did not sign (verification switched off).
+ * - the client trusts a server the kubeconfig CA did not sign (verification switched off);
+ * - under Bun, an operator's `HTTPS_PROXY` carries API calls that client-node sends directly;
+ * - under Bun, `NO_PROXY` skips the kubeconfig's `proxy-url`, which client-node always uses.
  *
  * Real loopback TLS, a real child runtime, and real timers, so this is an integration suite. It
  * reads neither PostgreSQL nor Redis, which the integration setup still requires to be configured.
@@ -69,7 +72,10 @@ async function probe(): Promise<ClusterProbe> {
 }
 
 /** The same probe, run by `bun` from the app root so `@/` resolves as in the app image. */
-async function probeUnderBun(kubeconfig: string): Promise<ClusterProbe> {
+async function probeUnderBun(
+  kubeconfig: string,
+  extraEnv: Record<string, string> = {}
+): Promise<ClusterProbe> {
   const script = `
     const { loadDefaultKubeConfig, openSandboxCluster } = await import('@/lib/execution/remote-sandbox/kubernetes/cluster')
     const cluster = await openSandboxCluster(await loadDefaultKubeConfig(), ${JSON.stringify(NAMESPACE)})
@@ -84,7 +90,7 @@ async function probeUnderBun(kubeconfig: string): Promise<ClusterProbe> {
   const { NODE_EXTRA_CA_CERTS: _extraCa, ...inherited } = process.env
   const { stdout } = await execFileAsync('bun', ['-e', script], {
     cwd: APP_ROOT,
-    env: { ...inherited, KUBECONFIG: kubeconfig },
+    env: { ...inherited, KUBECONFIG: kubeconfig, ...extraEnv },
     timeout: 30_000,
   })
   const line = stdout.split('\n').find((entry) => entry.startsWith(RESULT_PREFIX))
@@ -96,6 +102,14 @@ let directory = ''
 let server: Server
 let trustedConfig = ''
 let foreignCaConfig = ''
+let proxiedConfig = ''
+/**
+ * A forward proxy that tunnels CONNECT to the API server when `tunnels` is set and refuses it
+ * otherwise; `connects` counts every CONNECT it saw.
+ */
+let proxy: HttpServer
+const proxyState = { tunnels: true, connects: 0 }
+const proxySockets = new Set<Socket>()
 /** Client certificate subjects the server saw, one per request. */
 const clientSubjects: string[] = []
 
@@ -153,7 +167,7 @@ function base64(name: string): string {
   return Buffer.from(pem(name)).toString('base64')
 }
 
-function writeKubeconfig(file: string, port: number, caFile: string): string {
+function writeKubeconfig(file: string, port: number, caFile: string, proxyUrl?: string): string {
   const target = path.join(directory, file)
   writeFileSync(
     target,
@@ -161,7 +175,7 @@ function writeKubeconfig(file: string, port: number, caFile: string): string {
       'apiVersion: v1',
       'kind: Config',
       'clusters:',
-      `- name: tls\n  cluster:\n    server: https://127.0.0.1:${port}\n    certificate-authority-data: ${base64(caFile)}`,
+      `- name: tls\n  cluster:\n    server: https://127.0.0.1:${port}\n    certificate-authority-data: ${base64(caFile)}${proxyUrl ? `\n    proxy-url: ${proxyUrl}` : ''}`,
       'users:',
       `- name: sim\n  user:\n    client-certificate-data: ${base64('client.crt')}\n    client-key-data: ${base64('client.key')}`,
       'contexts:',
@@ -236,12 +250,38 @@ beforeAll(async () => {
   const { port } = server.address() as AddressInfo
   trustedConfig = writeKubeconfig('trusted', port, 'cluster-ca.crt')
   foreignCaConfig = writeKubeconfig('foreign', port, 'foreign-ca.crt')
+
+  proxy = createHttpServer((_request, response) => response.writeHead(502).end())
+  proxy.on('connect', (request, client: Socket) => {
+    proxyState.connects++
+    proxySockets.add(client)
+    if (!proxyState.tunnels) return void client.end('HTTP/1.1 403 Forbidden\r\n\r\n')
+    const [host, targetPort] = (request.url ?? '').split(':')
+    const upstream = connect(Number(targetPort), host, () => {
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      upstream.pipe(client)
+      client.pipe(upstream)
+    })
+    proxySockets.add(upstream)
+    upstream.on('error', () => client.destroy())
+    client.on('error', () => upstream.destroy())
+  })
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+  const proxyPort = (proxy.address() as AddressInfo).port
+  proxiedConfig = writeKubeconfig(
+    'proxied',
+    port,
+    'cluster-ca.crt',
+    `http://127.0.0.1:${proxyPort}`
+  )
 })
 
 afterAll(async () => {
   vi.unstubAllEnvs()
   server.closeAllConnections()
+  for (const socket of proxySockets) socket.destroy()
   await new Promise<void>((resolve) => server.close(() => resolve()))
+  await new Promise<void>((resolve) => proxy.close(() => resolve()))
   rmSync(directory, { recursive: true, force: true })
 })
 
@@ -266,5 +306,30 @@ describe('cluster client over TLS with the kubeconfig CA and client certificate'
     expect(result.handlerError).toMatch(/RuntimeClass read failed/)
     expect(result.watch).toBe('ended')
     expect(clientSubjects).toEqual([])
+  })
+
+  it('reaches the API server directly under Bun, whatever HTTPS_PROXY says', async () => {
+    clientSubjects.length = 0
+    proxyState.tunnels = false
+    proxyState.connects = 0
+    const proxyUrl = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`
+    const result = await probeUnderBun(trustedConfig, {
+      HTTPS_PROXY: proxyUrl,
+      https_proxy: proxyUrl,
+      NO_PROXY: '',
+      no_proxy: '',
+    })
+    expect(result).toEqual({ handler: 'runsc', watch: 'matched' })
+    expect(proxyState.connects).toBe(0)
+  })
+
+  it("tunnels through the kubeconfig's proxy-url under Bun, even for a host NO_PROXY names", async () => {
+    clientSubjects.length = 0
+    proxyState.tunnels = true
+    proxyState.connects = 0
+    const result = await probeUnderBun(proxiedConfig, { NO_PROXY: '127.0.0.1' })
+    expect(result).toEqual({ handler: 'runsc', watch: 'matched' })
+    expect(proxyState.connects).toBeGreaterThan(0)
+    expect(clientSubjects).toEqual(['sim-sandbox-client', 'sim-sandbox-client'])
   })
 })

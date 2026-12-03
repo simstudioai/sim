@@ -25,7 +25,11 @@ export interface BunKubernetesTransport {
   watcher: PodWatcher
 }
 
-/** Bun's additions to fetch's `RequestInit`: TLS material and an HTTP(S) proxy. */
+/**
+ * Bun's additions to fetch's `RequestInit`: TLS material and the proxy. `false` connects directly
+ * whatever `HTTP(S)_PROXY` says; `respectNoProxy: false` keeps an explicit proxy from being
+ * skipped for a host `NO_PROXY` names.
+ */
 interface BunFetchInit extends RequestInit {
   tls?: {
     ca?: Buffer
@@ -34,7 +38,7 @@ interface BunFetchInit extends RequestInit {
     rejectUnauthorized?: boolean
     serverName?: string
   }
-  proxy?: string
+  proxy?: false | { url: string; respectNoProxy: boolean }
 }
 
 /** No bytes on a watch for this long ends it, as client-node's own `Watch` does. */
@@ -49,6 +53,11 @@ export function isBunRuntime(): boolean {
  * Fetches with the kubeconfig's TLS settings for its current cluster and user, read on every
  * request as client-node reads them (an in-cluster CA file can be rotated in place). Request
  * authentication (bearer token, exec plugin) is applied by the caller, through client-node.
+ *
+ * The route is client-node's under Node: through the cluster's `proxy-url` when it has one (which
+ * client-node's undici `ProxyAgent` uses for every request, `NO_PROXY` or not), otherwise direct.
+ * client-node's dispatchers never read an operator's `HTTP(S)_PROXY`, but Bun's fetch would, so
+ * it is told not to.
  */
 function kubeFetch(
   config: KubeConfig,
@@ -72,7 +81,7 @@ function kubeFetch(
   const request: BunFetchInit = {
     ...init,
     tls,
-    ...(cluster?.proxyUrl ? { proxy: cluster.proxyUrl } : {}),
+    proxy: cluster?.proxyUrl ? { url: cluster.proxyUrl, respectNoProxy: false } : false,
   }
   return fetch(url, request)
 }
