@@ -4,7 +4,7 @@ title: 'How Do I Give an LLM Access to Our Internal Tools and APIs Safely?'
 description: 'How to give an LLM safe access to internal tools and APIs: scoped credentials, tool allowlists, validation, approvals, egress limits, and audit logs.'
 seoTitle: 'How to Give an LLM Safe Access to Internal APIs'
 date: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 12
@@ -13,7 +13,7 @@ ogImage: /library/give-llm-safe-access-internal-tools-apis/cover.jpg
 draft: false
 faq:
   - q: "Can I just give an LLM our API key and the API documentation?"
-    a: "You should not give an LLM a raw API key or a generic HTTP tool. Put a tool layer between the model and the API: each tool exposes one narrow operation with a strict input schema, and your runtime holds the credential, checks the arguments, and makes the call. The model only ever sees the tool name, its description, its inputs, and the trimmed result."
+    a: "You should not give an LLM a raw API key or a generic HTTP tool. Put a tool layer between the model and the API: each tool exposes one narrow operation with a strict input schema, and your runtime holds the credential, checks the arguments, and makes the call. The model only ever sees the tool name, its description, its inputs, and the trimmed result. In Sim, that tool layer is the Agent block's tool list: attach only narrow custom tools or MCP operations, and keep the key in an encrypted secret referenced as {{KEY}}."
   - q: "Is it safe to connect an internal API to an LLM through MCP?"
     a: "MCP (the Model Context Protocol, a standard way for AI apps to discover and call tools) is a transport, not a security control. It is as safe as the credential behind the server and the operations you allow. Use OAuth with the smallest scopes the server offers, allow only the exact operations the agent needs, and keep generic operations such as execute_sql or run_command away from agents that read untrusted content."
   - q: "Should the agent use my account or its own service account?"
@@ -27,12 +27,12 @@ faq:
   - q: "How do I stop an agent from running up API or model costs?"
     a: "Set limits at several layers: a maximum number of tool calls per run, per-tool rate limits in your tool layer, timeouts on every call, provider-side spend limits, and a usage ceiling on the platform that runs the agent. Alert on unusual call volume before you hit the hard caps."
   - q: "How does Sim give LLMs access to internal APIs?"
-    a: "In Sim, an Agent block calls only the tools you attach to it: custom tools with a JSON schema and JavaScript code, integration operations, or operations from a registered MCP server, which you can limit to an exact allowlist. Credentials are stored as encrypted secrets referenced by name, a Human block (human in the loop) can pause a run for approval, and run logs record every tool call. Permission groups and audit logs add organization-wide controls and require Enterprise on Sim Cloud."
+    a: "In Sim, save a dedicated, least-privilege API key as a workspace secret, build narrow custom tools (a JSON schema plus JavaScript code) or register an MCP server under Settings → MCP tools and choose Only selected operations, then attach just those tools to an Agent block, and put a Human block followed by a Condition in front of any write so a reviewer approves it. An Agent block calls only the tools you attach to it, credentials are stored as encrypted secrets referenced by name, and run logs record every tool call. Permission groups and audit logs add organization-wide controls and require Enterprise on Sim Cloud."
   - q: "Can an LLM reach an API on our private network through Sim?"
     a: "On Sim Cloud, private, loopback, and cloud metadata addresses are blocked, so an internal API must be exposed through a publicly routable, authenticated endpoint. A self-hosted Sim deployment can reach private services that the operator names in the EGRESS_ALLOWED_HOSTS or EGRESS_ALLOWED_IP_RANGES settings, and can restrict MCP servers to approved domains with ALLOWED_MCP_DOMAINS."
 ---
 
-To give an LLM safe access to internal tools and APIs, never hand the model a credential or a raw API. Put a tool layer in between: expose a small set of narrow, typed operations; run them under a dedicated, least-privilege credential; validate every argument in code; start read-only; require a person to approve writes; restrict where requests can go; and log every call. The model chooses which tool to request. Your runtime decides whether the call happens. Sim, the open-source AI workspace where teams build, deploy, and manage AI agents, is one way to set this up: an Agent block can call only the tools you attach, operations from MCP (Model Context Protocol) servers can be limited to an exact allowlist, credentials stay in encrypted secrets, the Human block (human in the loop) pauses runs for approval, and logs record each tool call.
+To give an LLM safe access to internal tools and APIs, never hand the model a credential or a raw API. Put a tool layer in between: expose a small set of narrow, typed operations; run them under a dedicated, least-privilege credential; validate every argument in code; start read-only; require a person to approve writes; restrict where requests can go; and log every call. The model chooses which tool to request. Your runtime decides whether the call happens. In Sim, the open-source AI workspace where teams build, deploy, and manage AI agents, you set this up by saving the agent's own API key as an encrypted workspace secret, attaching only narrow custom tools or MCP (Model Context Protocol) operations limited to **Only selected** to an Agent block, putting a Human block (human in the loop) and a Condition in front of every write, and reading each tool call in Logs. The same practices work in any stack, and this guide covers them first.
 
 This guide is the implementation checklist. For the risk model behind it, read [What Are the Main Security Risks of AI Agents and How Do You Control Them?](https://www.sim.ai/library/agentic-ai-security-risks-controls). For how tool calling works in general, read [How Do AI Agents Use Tools and APIs?](https://www.sim.ai/library/how-ai-agents-use-tools-and-apis).
 

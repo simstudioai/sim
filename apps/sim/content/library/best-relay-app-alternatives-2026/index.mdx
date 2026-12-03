@@ -4,7 +4,7 @@ title: 'Best Relay.app Alternatives in 2026'
 description: Relay.app shut down in September 2026. Compare the best Relay.app alternatives - Sim, n8n, Zapier, Make, and Gumloop - with license, self-host, and migration-effort breakdowns for rebuilding your workflows.
 seoDescription: 'Relay.app shut down in September 2026. Compare Sim, n8n, Zapier, Make, and Gumloop on license, self-hosting, and migration effort to rebuild your workflows.'
 date: 2026-07-17
-updated: 2026-11-02
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 12
@@ -17,7 +17,7 @@ faq:
   - q: "Can I still export my Relay.app workflows?"
     a: "No. Relay.app says all accounts, workflows, and run history have been permanently deleted, so there is nothing left to export. If you saved an export during the wind-down, use it as the spec for your rebuild. Otherwise, reconstruct each workflow from the apps it connected and the records it created."
   - q: "Is Sim really free?"
-    a: "Yes. Sim's free tier is not feature-limited, so you get the full builder rather than a stripped demo. Paid plans exist for enterprise needs like SSO and higher limits, but the core product costs nothing to run."
+    a: "Sim has a free plan: $0 with 1,000 one-time credits, one workspace, and all 280+ integrations, with models and tools running on your own provider keys. Sim-hosted models, Chat with Sim, teammates, and higher limits come with paid plans starting at Pro ($25 per user per month). You can also self-host Sim's Apache 2.0 core with no Sim plan charge, paying only for your own infrastructure and model providers; enterprise features such as SSO and access control need a license."
   - q: "Is Sim open source?"
     a: "Yes. Sim's core ships under the Apache 2.0 license, which lets you inspect, modify, and self-host the code without a vendor license fee. You can run it in your own infrastructure, including air-gapped environments with no outbound connection. Enterprise features in apps/sim/ee use the separate Sim Enterprise License, which requires an Enterprise subscription for production use."
   - q: "Do I need to code to self-host Sim?"
@@ -28,7 +28,7 @@ faq:
 
 [Relay.app shut down](https://www.relay.app/) in September 2026, which is why this list exists. It announced the shutdown on July 16, 2026, ended free accounts on August 15, and ended paid access after September 14. All accounts, workflows, and run history have since been permanently deleted.
 
-- **Top pick: Sim.** Built AI-native, with an Apache 2.0 licensed core, self-hostable, with a free tier that isn't feature-limited.
+- **Sim** fits Relay users who want an AI-native workflow model, with an Apache 2.0 licensed core you can self-host.
 - **n8n** wins for complex multi-step integrations with deep branching and a large node ecosystem.
 - **Zapier** wins for non-technical teams that want zero self-hosting and the widest app catalog.
 - **Make** wins for teams that debug and build visually on a scenario canvas.
@@ -44,19 +44,19 @@ The service is now gone. [Relay's site](https://www.relay.app/) says it shut dow
 
 ## What is the closest alternative to Relay.app?
 
-Sim is the closest match to Relay.app on both architecture and workflow model. Both were built AI-native from the start rather than adding LLM steps onto an older automation engine, so the way you chain triggers, AI actions, and data feels familiar coming from Relay.
+Sim and Gumloop were both built AI-native rather than adding LLM steps onto an older automation engine, so chaining triggers, AI actions, and data will feel familiar coming from Relay.
 
-That closeness matters for migration effort, not just feature checkboxes. When the underlying model resembles what you already know, you spend your time rebuilding logic instead of relearning how a tool thinks. Sim also runs a free tier that isn't feature-limited and can self-host its Apache 2.0 core, which removes the licensing and cost surprises that push some Relay users to shop around.
+A familiar model matters for migration effort, not just feature checkboxes. When the underlying model resembles what you already know, you spend your time rebuilding logic instead of relearning how a tool thinks. Sim also has a free plan and a self-hostable Apache 2.0 core, which removes the licensing and cost surprises that push some Relay users to shop around.
 
-Closest is not the same as best for every job. If your workflows lean on hundreds of pre-built integrations, a marketing team needs zero setup, or you live inside a visual debugging canvas all day, another tool will serve you better than the nearest architectural cousin. The sections below match each real use case to the tool that wins it, so you can pick on what your workflows actually do rather than on which product looks most like Relay on paper.
+A familiar model is not the right fit for every job. If your workflows lean on hundreds of pre-built integrations, a marketing team needs zero setup, or you live inside a visual debugging canvas all day, another tool will serve you better. The sections below match each real use case to the tool that wins it, so you can pick on what your workflows actually do rather than on which product looks most like Relay on paper.
 
-## Best Relay.app alternative overall: Sim
+## Sim: AI-native workflows with a self-hostable core
 
-Sim is the closest working replacement for most Relay users, because it was built AI-native from the start rather than bolted onto an older automation engine. If you liked how Relay treated AI steps as first-class parts of a workflow instead of add-ons, that same model carries over directly, which is what makes the migration fast.
+Sim fits Relay users who want an AI-native replacement, because it was built AI-native from the start rather than bolted onto an older automation engine. If you liked how Relay treated AI steps as first-class parts of a workflow instead of add-ons, that same model carries over directly, which is what makes the migration fast.
 
 Sim's core runs under the Apache 2.0 license, so you can self-host it, fork it, or run it fully air-gapped with no vendor lock-in. Features in `apps/sim/ee`, such as SSO, SCIM, access control, and audit logs, use a [separate Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), which is free for development, testing, and internal non-production use, requires an Enterprise subscription for production use, and does not permit modification or redistribution. That matters if the reason you're leaving Relay is that a hosted-only tool can disappear on 30 days notice. When you own the deployment, no shutdown announcement forces your hand again. You can run Sim on your own infrastructure and keep every workflow under your control.
 
-The free tier is genuinely free, not a trial that strips out the features you need. You get the full builder, real AI steps, and no artificial cap on which blocks you can use. For a former Relay user, that means you can rebuild without paying to evaluate whether the tool fits.
+The free plan lets you start without a credit card. It includes 1,000 one-time credits, one workspace, and all 280+ integrations, with models running on your own provider keys. Credits do not refresh, and Free has lower rate limits, 30-day log retention, and no Sim-hosted models or Chat with Sim, but it is enough to rebuild and test a workflow before you decide. Self-hosting the Apache 2.0 core has no Sim plan charge.
 
 Data lives inside Sim rather than in a separate service you have to wire up. Native Tables, Files, and Knowledge Bases give your workflows structured storage, document handling, and retrieval that agents can query, all in one place. You aren't stitching a database and a vector store to your automation layer. That single detail cuts a lot of the plumbing that made other platforms slow to set up.
 
@@ -66,7 +66,7 @@ For larger deployments, Sim offers SSO and SAML, bring-your-own-key so you use y
 
 Here is the honest tradeoff. Sim's library of pre-built, third-party integrations is smaller than what n8n or Zapier ship today. If your Relay workflows lean on a long tail of niche SaaS connectors, you'll hit some that Sim doesn't have out of the box yet, and you'll cover the gap with a generic HTTP or API block instead of a one-click node. For workflows built on common services and AI steps, you won't notice. For a handful of obscure apps, you will, and it's worth checking your connector list before you commit.
 
-Migrating in practice means rebuilding your workflows in Sim's editor rather than importing a file, since there's no direct Relay import. That sounds heavier than it is. Because both tools share the AI-native workflow model, most Relay flows map onto Sim blocks one to one, and the free tier lets you rebuild and test the whole thing before you commit. Start with your highest-traffic workflow, confirm it runs, then move the rest.
+Migrating in practice means rebuilding your workflows in Sim's editor rather than importing a file, since there's no direct Relay import. That sounds heavier than it is. Because both tools share the AI-native workflow model, most Relay flows map onto Sim blocks one to one, and the free plan's credits let you rebuild and test a workflow before you commit. Start with your highest-traffic workflow, confirm it runs, then move the rest.
 
 ## Best Relay.app alternative for complex multi-step integrations: n8n
 
@@ -94,7 +94,7 @@ If you spent most of your Relay time staring at the canvas, tracing how data mov
 
 Make also handles iterators, aggregators, and routers well, so a workflow that fans out over an array and merges results back stays legible on the canvas instead of collapsing into nested logic you can't follow.
 
-The reason Make isn't the top pick for a Relay migrator is architecture. Make was built for app-to-app integration, and its AI features arrived later as modules you drop into an existing scenario rather than as the foundation the platform runs on. If your Relay workflows leaned on AI steps, prompts, and agent-style decisions, you will feel that retrofit. You end up wiring an OpenAI or Anthropic module into a flow that treats the model as one more connector, not as the thing driving the logic. Make is also closed-source with no self-host option, so if you left Relay partly to own your stack, Make won't give you that.
+The reason Make is a weaker match for a Relay migrator is architecture. Make was built for app-to-app integration, and its AI features arrived later as modules you drop into an existing scenario rather than as the foundation the platform runs on. If your Relay workflows leaned on AI steps, prompts, and agent-style decisions, you will feel that retrofit. You end up wiring an OpenAI or Anthropic module into a flow that treats the model as one more connector, not as the thing driving the logic. Make is also closed-source with no self-host option, so if you left Relay partly to own your stack, Make won't give you that.
 
 ## Best Relay.app alternative for AI agent building: Gumloop
 
@@ -104,24 +104,24 @@ Gumloop's AI tooling is genuinely strong for prompt-driven flows. You can wire a
 
 The tradeoff is maturity and reach. Gumloop's integration catalog is narrower than n8n's or Zapier's, so if your automation touches a long tail of niche apps, you will hit gaps. It is also closed-source with no self-hosting path, which rules it out if you need to run workflows air-gapped or keep data on your own infrastructure.
 
-For a Relay migrator, Sim still wins on those exact points. Sim was built AI-native like Gumloop, but its core ships under Apache 2.0, self-hosts including air-gapped, and gives you native Tables, Files, and Knowledge Bases for the data your agents read and write. You get Gumloop's AI-first model without giving up ownership or deployment control.
+For a Relay migrator who needs ownership, Sim fits on those exact points. Sim was built AI-native like Gumloop, but its core ships under Apache 2.0, self-hosts including air-gapped, and gives you native Tables, Files, and Knowledge Bases for the data your agents read and write. You get Gumloop's AI-first model without giving up ownership or deployment control.
 
 ## Comparing Relay.app alternatives side by side
 
-Here is how the five tools compare on the factors that decide how fast you can rebuild.
+Here is how the five tools compare on the factors that decide how fast you can rebuild. Sim publishes this guide and is one of the tools compared, so check each vendor's own pages before you decide.
 
 | Tool | Pricing model | License | Self-host | AI-native architecture | Migration effort |
 | --- | --- | --- | --- | --- | --- |
-| **Sim** | Free tier (full builder, usage limits apply), paid enterprise | Apache 2.0 (core) | Yes, including air-gapped | Built AI-native | Low |
+| **Sim** | Free plan with 1,000 one-time credits; Pro from $25/user/month; Max; Enterprise | Apache 2.0 (core) | Yes, including air-gapped | Built AI-native | Low |
 | **n8n** | Per-execution paid tiers, free self-host | Sustainable Use (source-available) | Yes | Retrofitted | Medium |
 | **Zapier** | Per-task subscription | Proprietary | No | Retrofitted | Low |
-| **Make** | Per-operation subscription | Proprietary | No | Retrofitted | Medium |
+| **Make** | Per-credit subscription | Proprietary | No | Retrofitted | Medium |
 | **Gumloop** | Per-credit subscription | Proprietary | No | Built AI-native | Low |
 
 Read the license and self-host columns together if you handle regulated or private data. Only Sim and n8n let you run workflows on your own infrastructure, and only Sim carries a permissive Apache 2.0 core license with an air-gapped option. If AI steps sit at the center of your workflows, the architecture column narrows your real choices to Sim and Gumloop, since the other three added AI to an engine designed before it.
 
 ## How we evaluated these Relay.app alternatives
 
-We ranked these five tools against the criteria that decide how fast a Relay user can actually switch: license, self-host capability, AI-native design, migration effort, and pricing model. Speed to migrate carried the most weight because your Relay workflows stay offline until you rebuild them. A tool that requires rebuilding every workflow from scratch fails you no matter how strong its feature list looks. License and self-host mattered next, since anyone burned by a hosted shutdown has a real reason to want code they control and data they can keep.
+We compared these five tools against the criteria that decide how fast a Relay user can actually switch: license, self-host capability, AI-native design, migration effort, and pricing model. Speed to migrate mattered most because your Relay workflows stay offline until you rebuild them. A tool that requires rebuilding every workflow from scratch fails you no matter how strong its feature list looks. License and self-host mattered next, since anyone burned by a hosted shutdown has a real reason to want code they control and data they can keep.
 
 If your shortlist crosses over into general automation, [best Zapier alternatives](/library/best-zapier-alternatives) and [10 best n8n alternatives](/library/n8n-alternatives) cover that field. [The best AI agent platforms in 2026](/library/best-ai-agent-platforms-2026) is the right list if agent capability matters more to you than human-in-the-loop approvals.

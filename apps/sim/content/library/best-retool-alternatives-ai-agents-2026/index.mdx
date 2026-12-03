@@ -4,7 +4,7 @@ title: 'Best Retool Alternatives in 2026 for Building AI Agents'
 seoTitle: 'Best Retool Alternatives for AI Agents (2026)'
 description: 'Compare Retool alternatives for building AI agents instead of internal apps: Sim, n8n, Dify, Gumloop, and Relevance AI on agents, hosting, and pricing.'
 date: 2026-10-19
-updated: 2026-10-20
+updated: 2026-12-03
 authors:
   - andrew
 readingTime: 8
@@ -24,7 +24,7 @@ faq:
 
 ## TL;DR
 
-- **Sim** is an open-source AI workspace where teams build, deploy, and manage AI agents across 28 LLM providers. Retool describes itself as a [development platform for building internal software](https://retool.com/llms.txt), while [Sim's Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE) lets anyone self-host agent workflows, subject to the [enterprise-feature exception](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
+- **Sim** is an open-source AI workspace where teams build, deploy, and manage AI agents across 31 model providers. Retool describes itself as a [development platform for building internal software](https://retool.com/llms.txt), while [Sim's Apache 2.0 core](https://github.com/simstudioai/sim/blob/main/LICENSE) lets anyone self-host agent workflows, subject to the [enterprise-feature exception](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE).
 - **n8n** fits automations where an [AI Agent node](https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.agent/) sits inside a larger, mostly fixed workflow.
 - **Dify** fits retrieval-heavy chatbots and prompt-based LLM apps.
 - **Gumloop** fits teams that want a hosted agent builder with company-wide admin controls.
@@ -40,16 +40,16 @@ For an agent-first project, compare what each alternative lets the agent do, whi
 
 ## Comparison table
 
-As of October 2026, Retool appears last as the baseline. The other tools are ranked for building agent workflows. Integration figures are each vendor's own description, and vendors define integrations, executions, and credits differently. MCP (Model Context Protocol) is a protocol that lets AI apps call external tools, and a VPC (virtual private cloud) is a private network in your own cloud account.
+As of October 2026, Retool appears last as the baseline. Sim publishes this comparison and is one of the tools listed, so the order is not a ranking. Integration figures are each vendor's own description, and vendors define integrations, executions, and credits differently. MCP (Model Context Protocol) is a protocol that lets AI apps call external tools, and a VPC (virtual private cloud) is a private network in your own cloud account.
 
-| Rank | Tool | Agent capabilities | Integrations | Self-hosting | Pricing |
-|---|---|---|---|---|---|
-| 1 | Sim | Agent, Evaluator, Guardrails, and Human in the Loop blocks | [280+](https://www.sim.ai/integrations) | Apache 2.0 core, free for anyone; Enterprise features need a subscription for production use | Free with 1,000 one-time credits; Pro $25/seat/month |
-| 2 | n8n | [AI Agent node with tool sub-nodes](https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.agent/) | [Over 500](https://n8n.io/) | [Free Community edition](https://docs.n8n.io/deploy/host-n8n/community-edition-features) under the Sustainable Use License | [Cloud from €20/month billed annually](https://n8n.io/pricing/) |
-| 3 | Dify | Workflows, knowledge retrieval, and agents | Marketplace tools, MCP servers, and APIs | [Free Community edition](https://dify.ai/pricing/dify-enterprise), single workspace, modified Apache 2.0 | [Free Sandbox; Professional $590/workspace/year; Team $1,590/workspace/year](https://dify.ai/pricing) |
-| 4 | Gumloop | Agents with triggers and skills | [100+ MCP integrations](https://www.gumloop.com/llms.txt) | No self-hosted plan listed; optional VPC on Enterprise | [Pro from $37/month after a 14-day free trial](https://www.gumloop.com/pricing) |
-| 5 | Relevance AI | Agents and multi-agent workforces with evaluations | [2,000+ integrations](https://relevanceai.com/pricing) | No self-hosted plan listed; data residency on Enterprise | [Enterprise, custom](https://relevanceai.com/pricing); [pricing docs](https://relevanceai.com/docs/get-started/pricing) list Pro from $19/month and Team from $234/month billed annually |
-| 6 | Retool | Agents, Workflows, and internal apps | [Native connectors, REST APIs, and GraphQL](https://retool.com/integrations) | [Self-hosted on any plan; air-gapped on Enterprise](https://retool.com/md/pricing); [Retool license key required](https://docs.retool.com/self-hosted/self-managed/tutorials/kubernetes/kubernetes-helm) | [Team $10/builder/month billed annually](https://retool.com/pricing); Agents $50 free usage/month, then hourly |
+| Tool | Agent capabilities | Integrations | Self-hosting | Pricing |
+|---|---|---|---|---|
+| Sim | Agent, Evaluator, Guardrails, and Human in the Loop blocks | [280+](https://www.sim.ai/integrations) | Apache 2.0 core, free for anyone; Enterprise features need a subscription for production use | Free with 1,000 one-time credits; Pro $25/seat/month |
+| n8n | [AI Agent node with tool sub-nodes](https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.agent/) | [Over 500](https://n8n.io/) | [Free Community edition](https://docs.n8n.io/deploy/host-n8n/community-edition-features) under the Sustainable Use License | [Cloud from €20/month billed annually](https://n8n.io/pricing/) |
+| Dify | Workflows, knowledge retrieval, and agents | Marketplace tools, MCP servers, and APIs | [Free Community edition](https://dify.ai/pricing/dify-enterprise), single workspace, modified Apache 2.0 | [Free Sandbox; Professional $590/workspace/year; Team $1,590/workspace/year](https://dify.ai/pricing) |
+| Gumloop | Agents with triggers and skills | [100+ MCP integrations](https://www.gumloop.com/llms.txt) | No self-hosted plan listed; optional VPC on Enterprise | [Pro from $37/month after a 14-day free trial](https://www.gumloop.com/pricing) |
+| Relevance AI | Agents and multi-agent workforces with evaluations | [2,000+ integrations](https://relevanceai.com/pricing) | No self-hosted plan listed; data residency on Enterprise | [Enterprise, custom](https://relevanceai.com/pricing); [pricing docs](https://relevanceai.com/docs/get-started/pricing) list Pro from $19/month and Team from $234/month billed annually |
+| Retool | Agents, Workflows, and internal apps | [Native connectors, REST APIs, and GraphQL](https://retool.com/integrations) | [Self-hosted on any plan; air-gapped on Enterprise](https://retool.com/md/pricing); [Retool license key required](https://docs.retool.com/self-hosted/self-managed/tutorials/kubernetes/kubernetes-helm) | [Team $10/builder/month billed annually](https://retool.com/pricing); Agents $50 free usage/month, then hourly |
 
 ### Sim
 
@@ -57,7 +57,7 @@ As of October 2026, Retool appears last as the baseline. The other tools are ran
 
 **What it is:** Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. You can assemble Workflows in the visual builder, ask Sim in Chat to build and edit them in plain language, and add JavaScript or Python functions when you need code. For agents that need source material, Sim's Knowledge Base combines vector and full-text search and can sync connected sources such as Google Drive and Slack on a schedule.
 
-**Pros:** Sim's Agent blocks support 28 LLM providers, and the workspace connects to [280+ integrations](https://www.sim.ai/integrations). A self-hosted Sim deployment can also point Agent blocks at local or self-hosted endpoints such as Ollama, vLLM, LM Studio, or LiteLLM. Workspace bring-your-own-key (BYOK) credentials, meaning your own model provider API keys, work on every Sim Cloud plan.
+**Pros:** Sim's Agent blocks support 31 model providers, and the workspace connects to [280+ integrations](https://www.sim.ai/integrations). A self-hosted Sim deployment can also point Agent blocks at local or self-hosted endpoints such as Ollama, vLLM, LM Studio, or LiteLLM. Workspace bring-your-own-key (BYOK) credentials, meaning your own model provider API keys, work on every Sim Cloud plan.
 
 You can deploy a workflow as an API, a chat interface, or a tool on an MCP server. [MCP deployment](https://docs.sim.ai/workflows/deployment/mcp) makes a workflow available to external clients with API-key-protected or public access. [Sim's self-hosting documentation](https://docs.sim.ai/platform/self-hosting) covers Docker Compose and Kubernetes. The core is available under Apache 2.0 without a license fee, whatever plan you use, and Sim's pricing table lists Self-Hosted Enterprise Features on the Enterprise plan. Code in `apps/sim/ee`, including single sign-on (SSO) and audit logs, is covered by the [Sim Enterprise License](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE), which requires an active Enterprise subscription for production use.
 
@@ -123,4 +123,4 @@ Start with what you need to ship. If staff need an app to view and update databa
 
 Set hosting and model requirements before comparing prices. Anyone can self-host Sim's Apache 2.0 core without a license fee, subject to the [enterprise-feature exception](https://github.com/simstudioai/sim/blob/main/apps/sim/ee/LICENSE). If you need to switch model providers or use your own API key, check those options alongside hosting terms. The [open-source AI agent platform comparison](https://www.sim.ai/library/open-source-ai-agent-platforms) goes deeper on licenses and deployment tradeoffs.
 
-For building AI agents rather than internal apps, **Sim ranks first in this comparison** because its core is openly licensed, its workspace is designed around agents, and it supports cloud or self-hosted deployment without locking the workflow to one model provider.
+For building AI agents rather than internal apps, choose **Sim** when you want an openly licensed core, a workspace designed around agents, and cloud or self-hosted deployment without locking the workflow to one model provider. Choose n8n, Dify, Gumloop, or Relevance AI when their fit above matches your project better.
