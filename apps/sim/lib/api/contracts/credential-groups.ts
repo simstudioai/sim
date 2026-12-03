@@ -16,6 +16,7 @@ import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
 } from '@/lib/credential-groups/providers'
+import { CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH } from '@/lib/credential-groups/return-url'
 
 export const credentialGroupProviderSchema = z.enum(CREDENTIAL_GROUP_PROVIDER_IDS)
 export const credentialGroupStatusSchema = z.enum(['active', 'disabled'])
@@ -571,7 +572,9 @@ export const slackCredentialGroupConfigurationCallbackContract = defineRouteCont
 })
 
 export const startCredentialGroupOAuthQuerySchema = z.object({
-  returnTo: z.enum(['search', 'accounts']).optional(),
+  returnTo: z.enum(['search', 'accounts', 'connect']).optional(),
+  /** A Slack destination; the server keeps it only when it passes the return allowlist. */
+  return: z.string().max(CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH).optional(),
 })
 export type StartCredentialGroupOAuthQuery = z.output<typeof startCredentialGroupOAuthQuerySchema>
 

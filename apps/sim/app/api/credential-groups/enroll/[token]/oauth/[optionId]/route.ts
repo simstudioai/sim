@@ -12,6 +12,7 @@ import {
   enforceCredentialGroupEnrollmentOAuthRateLimit,
   enforcePublicCredentialGroupOAuthStartIpRateLimit,
 } from '@/lib/credential-groups/rate-limit'
+import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { createCredentialGroupEnrollmentRedirect } from '@/app/api/credential-groups/enrollment-redirect'
 
 export const dynamic = 'force-dynamic'
@@ -29,8 +30,12 @@ export const GET = withRouteHandler(
     const parsed = await parseRequest(startCredentialGroupOAuthContract, request, context)
     if (!parsed.success) return limited ?? parsed.response
     const { token, optionId } = parsed.data.params
-    const { returnTo } = parsed.data.query
-    const focus: Record<string, string> = returnTo ? { optionId, returnTo } : {}
+    const { returnTo, return: rawReturnUrl } = parsed.data.query
+    const returnUrl = rawReturnUrl ? parseCredentialGroupReturnUrl(rawReturnUrl)?.href : undefined
+    const focus: Record<string, string> = {
+      ...(returnTo ? { optionId, returnTo } : {}),
+      ...(returnUrl ? { return: returnUrl } : {}),
+    }
     if (limited) {
       return createCredentialGroupEnrollmentRedirect(token, { ...focus, oauth: 'rate_limited' })
     }
@@ -49,7 +54,12 @@ export const GET = withRouteHandler(
     try {
       const { authorizationUrl } = await startPublicCredentialGroupOAuth.execute({
         principal,
-        input: { invitationToken: token, optionId, ...(returnTo ? { returnTo } : {}) },
+        input: {
+          invitationToken: token,
+          optionId,
+          ...(returnTo ? { returnTo } : {}),
+          ...(returnUrl ? { returnUrl } : {}),
+        },
         request,
       })
       const response = NextResponse.redirect(authorizationUrl)

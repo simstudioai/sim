@@ -13,6 +13,15 @@ import {
   type CredentialGroupProvider,
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
+import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
+
+/** Where a managed-enrollment OAuth attempt lands once the provider sends the person back. */
+export type CredentialGroupOAuthReturnTo =
+  | 'search'
+  | 'accounts'
+  | 'connect'
+  | 'integrations'
+  | 'github-installation'
 
 const OAUTH_ATTEMPT_TTL_MS = 10 * 60 * 1000
 const OAUTH_ATTEMPT_VERSION = 5 as const
@@ -44,7 +53,8 @@ interface StoredCredentialGroupOAuthAttempt {
   completionRedirect?: boolean
   connectionIntent?: CredentialGroupConnectionIntent
   completionId?: string
-  returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+  returnTo?: CredentialGroupOAuthReturnTo
+  returnUrl?: string
   nonceHash: string
   encryptedCodeVerifier?: string
   encryptedInvitationToken: string
@@ -69,7 +79,8 @@ export interface CredentialGroupOAuthAttempt {
   completionRedirect?: boolean
   connectionIntent?: CredentialGroupConnectionIntent
   completionId?: string
-  returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+  returnTo?: CredentialGroupOAuthReturnTo
+  returnUrl?: string
   codeVerifier?: string
   invitationToken: string
   createdAt: number
@@ -91,7 +102,8 @@ interface CreateCredentialGroupOAuthAttemptParams {
   completionRedirect?: boolean
   connectionIntent?: CredentialGroupConnectionIntent
   completionId?: string
-  returnTo?: 'search' | 'accounts' | 'integrations' | 'github-installation'
+  returnTo?: CredentialGroupOAuthReturnTo
+  returnUrl?: string
   codeVerifier?: string
   invitationToken: string
 }
@@ -140,11 +152,15 @@ function isStoredAttempt(value: unknown): value is StoredCredentialGroupOAuthAtt
     (candidate.returnTo === undefined ||
       candidate.returnTo === 'search' ||
       candidate.returnTo === 'accounts' ||
+      candidate.returnTo === 'connect' ||
       candidate.returnTo === 'integrations' ||
       (candidate.returnTo === 'github-installation' &&
         candidate.provider === 'github-repositories' &&
         typeof candidate.organizationId === 'string' &&
         typeof candidate.completionId === 'string')) &&
+    (candidate.returnUrl === undefined ||
+      (typeof candidate.returnUrl === 'string' &&
+        parseCredentialGroupReturnUrl(candidate.returnUrl) !== null)) &&
     typeof candidate.nonceHash === 'string' &&
     (candidate.encryptedCodeVerifier === undefined ||
       typeof candidate.encryptedCodeVerifier === 'string') &&
@@ -170,6 +186,13 @@ export async function createCredentialGroupOAuthAttempt(
     throw new Error('GitHub installation OAuth requires an organization-bound setup attempt')
   }
   if (params.connectionIntent) credentialGroupConnectionIntentSchema.parse(params.connectionIntent)
+  const returnUrl =
+    params.returnUrl === undefined
+      ? undefined
+      : parseCredentialGroupReturnUrl(params.returnUrl)?.href
+  if (params.returnUrl !== undefined && !returnUrl) {
+    throw new Error('Credential group OAuth return URL is not an allowed destination')
+  }
   const redis = getRedisClient()
   const state = `${OAUTH_ATTEMPT_STATE_PREFIX}${generateId()}`
   const nonce = generateId()
@@ -194,6 +217,7 @@ export async function createCredentialGroupOAuthAttempt(
     ...(params.connectionIntent ? { connectionIntent: params.connectionIntent } : {}),
     ...(params.completionId ? { completionId: params.completionId } : {}),
     ...(params.returnTo ? { returnTo: params.returnTo } : {}),
+    ...(returnUrl ? { returnUrl } : {}),
     nonceHash: sha256Hex(nonce),
     ...(encryptedCodeVerifier ? { encryptedCodeVerifier: encryptedCodeVerifier.encrypted } : {}),
     encryptedInvitationToken: encryptedInvitationToken.encrypted,
@@ -251,6 +275,7 @@ export async function consumeCredentialGroupOAuthAttempt(
     ...(parsed.connectionIntent ? { connectionIntent: parsed.connectionIntent } : {}),
     ...(parsed.completionId ? { completionId: parsed.completionId } : {}),
     ...(parsed.returnTo ? { returnTo: parsed.returnTo } : {}),
+    ...(parsed.returnUrl ? { returnUrl: parsed.returnUrl } : {}),
     ...(codeVerifier ? { codeVerifier: codeVerifier.decrypted } : {}),
     invitationToken: invitationToken.decrypted,
     createdAt: parsed.createdAt,

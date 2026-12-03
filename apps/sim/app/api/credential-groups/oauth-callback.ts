@@ -67,9 +67,11 @@ export async function handleCredentialGroupOAuthCallback({
   if (!attempt || attempt.provider !== provider) {
     return createCredentialGroupCompletionRedirect(limited ? 'rate_limited' : 'expired')
   }
-  const focus: Record<string, string> = attempt.returnTo
-    ? { optionId: attempt.optionId, returnTo: attempt.returnTo }
-    : {}
+  /** The return destination comes only from server-held attempt state, never the callback query. */
+  const focus: Record<string, string> = {
+    ...(attempt.returnTo ? { optionId: attempt.optionId, returnTo: attempt.returnTo } : {}),
+    ...(attempt.returnUrl ? { return: attempt.returnUrl } : {}),
+  }
   const setupRedirect = (oauth?: CredentialGroupOAuthFailure) =>
     new NextResponse(null, {
       status: 303,
@@ -90,7 +92,12 @@ export async function handleCredentialGroupOAuthCallback({
     installationSetup
       ? setupRedirect(oauth)
       : attempt.completionRedirect
-        ? createCredentialGroupCompletionRedirect(oauth, attempt.completionId, returnOrganizationId)
+        ? createCredentialGroupCompletionRedirect(
+            oauth,
+            attempt.completionId,
+            returnOrganizationId,
+            attempt.returnUrl
+          )
         : createCredentialGroupEnrollmentRedirect(attempt.invitationToken, { ...focus, oauth })
   if (limited) {
     return failureRedirect('rate_limited')
@@ -122,7 +129,8 @@ export async function handleCredentialGroupOAuthCallback({
       ? createCredentialGroupCompletionRedirect(
           undefined,
           attempt.completionId,
-          returnOrganizationId
+          returnOrganizationId,
+          attempt.returnUrl
         )
       : createCredentialGroupEnrollmentRedirect(attempt.invitationToken, {
           ...focus,

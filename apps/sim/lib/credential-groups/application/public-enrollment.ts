@@ -31,6 +31,7 @@ import {
 } from '@/lib/credential-groups/oauth'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
 import { CredentialGroupInvitationUnavailableError } from '@/lib/credential-groups/provider-adapter'
+import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { fireCredentialGroupTrigger } from '@/lib/credential-groups/trigger'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
@@ -180,7 +181,9 @@ export const completePublicCredentialGroupEnrollment =
 interface PublicCredentialGroupOAuthInput {
   invitationToken: string
   optionId: string
-  returnTo?: 'search' | 'accounts'
+  returnTo?: 'search' | 'accounts' | 'connect'
+  /** Raw `return` query value; kept only when it is an allowed Slack destination. */
+  returnUrl?: string
 }
 
 interface PublicCredentialGroupOAuthContext extends PublicCredentialGroupEnrollmentIdentity {
@@ -211,6 +214,9 @@ export const startPublicCredentialGroupOAuth = defineAuthorizedCredentialGroupEn
     return {
       authorizationUrl: await startCredentialGroupOAuth(context.oauth, input.invitationToken, {
         returnTo: input.returnTo,
+        returnUrl: input.returnUrl
+          ? parseCredentialGroupReturnUrl(input.returnUrl)?.href
+          : undefined,
       }),
     }
   },

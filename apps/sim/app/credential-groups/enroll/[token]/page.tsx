@@ -13,6 +13,10 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { authenticateCredentialGroupEnrollment } from '@/lib/credential-groups/application/enrollment-auth'
+import {
+  type CredentialGroupEnrollmentLinkOutcome,
+  explainCredentialGroupEnrollmentLink,
+} from '@/lib/credential-groups/application/enrollment-link-outcome'
 import { readPublicCredentialGroupEnrollment } from '@/lib/credential-groups/application/public-enrollment'
 import { CredentialGroupEnrollmentError } from '@/lib/credential-groups/enrollments'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -20,11 +24,13 @@ import { CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES } from '@/lib/credential-groups
 import { CredentialGroupProviderConfigurationError } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
+import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
+import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
 export const metadata: Metadata = {
   title: 'Connect accounts',
@@ -52,6 +58,7 @@ function PageShell({ children }: PageShellProps) {
 
 interface UnavailableInvitationProps {
   token?: string
+  title?: string
   rateLimited?: boolean
   message?: string
   recoveryHref?: string
@@ -60,6 +67,7 @@ interface UnavailableInvitationProps {
 
 function UnavailableInvitation({
   token,
+  title,
   rateLimited = false,
   message,
   recoveryHref = APP_ENTRY_PATH,
@@ -70,7 +78,7 @@ function UnavailableInvitation({
       {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
       <div className='au:my-auto au:py-16 au:text-center'>
         <AuthHeader
-          title={rateLimited ? 'Too many requests' : 'Invitation unavailable'}
+          title={title ?? (rateLimited ? 'Too many requests' : 'Invitation unavailable')}
           description={
             message ??
             (rateLimited
@@ -84,6 +92,82 @@ function UnavailableInvitation({
       </div>
     </PageShell>
   )
+}
+
+interface EnrollmentLinkProblemProps {
+  token: string
+  outcome: CredentialGroupEnrollmentLinkOutcome
+  signedInEmail: string
+  callbackUrl: string
+  fallbackMessage?: string
+}
+
+function needsNewLinkCopy(
+  outcome: Extract<CredentialGroupEnrollmentLinkOutcome, { kind: 'needs_new_link' }>
+): string {
+  const asker = outcome.inviterName ?? (outcome.organizationName || 'an admin')
+  return outcome.reason === 'expired'
+    ? `This link expired. Ask ${asker} for a new one.`
+    : `This link is no longer active. Ask ${asker} for a new one.`
+}
+
+/** Tells a signed-in person why their link did not open; unknown links stay generic. */
+function EnrollmentLinkProblem({
+  token,
+  outcome,
+  signedInEmail,
+  callbackUrl,
+  fallbackMessage,
+}: EnrollmentLinkProblemProps) {
+  const organizationName =
+    'organizationName' in outcome && outcome.organizationName
+      ? outcome.organizationName
+      : 'Your organization'
+  switch (outcome.kind) {
+    case 'wrong_account':
+      return (
+        <PageShell>
+          <SourceCompletion kind='enrollment' id={token} error='unavailable' />
+          <div className='au:my-auto au:py-16 au:text-center'>
+            <AuthHeader
+              title='Wrong account'
+              description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
+            />
+            <div className='au:mt-6 au:flex au:justify-center'>
+              <SwitchAccount returnTo={callbackUrl} />
+            </div>
+          </div>
+        </PageShell>
+      )
+    case 'revoked':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title='Connection no longer needed'
+          message={`${organizationName} no longer needs this connection.`}
+        />
+      )
+    case 'paused':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title='Connections paused'
+          message={`${organizationName} isn’t collecting account connections right now.`}
+        />
+      )
+    case 'needs_new_link':
+      return (
+        <UnavailableInvitation
+          token={token}
+          title={outcome.reason === 'expired' ? 'Link expired' : 'Link no longer active'}
+          message={needsNewLinkCopy(outcome)}
+        />
+      )
+    case 'unavailable':
+      return <UnavailableInvitation token={token} message={fallbackMessage} />
+    case 'unknown':
+      return <UnavailableInvitation token={token} />
+  }
 }
 
 interface UnavailableSearchConnectionProps {
@@ -142,11 +226,16 @@ export default async function CredentialGroupEnrollmentPage({
 
   if (!token || token.length > 128) return <UnavailableInvitation token={token} />
   const resolvedSearchParams = await searchParams
+  const rawReturnUrl = getSearchParam(resolvedSearchParams, 'return')
+  const slackReturnUrl = rawReturnUrl
+    ? parseCredentialGroupReturnUrl(rawReturnUrl)?.href
+    : undefined
   const callback = new URLSearchParams()
   for (const key of ['returnTo', 'optionId']) {
     const value = getSearchParam(resolvedSearchParams, key)
     if (value) callback.set(key, value)
   }
+  if (slackReturnUrl) callback.set('return', slackReturnUrl)
   const callbackUrl = `/credential-groups/enroll/${encodeURIComponent(token)}${callback.size ? `?${callback}` : ''}`
   const session = await getSession()
   if (!session?.user) {
@@ -161,11 +250,30 @@ export default async function CredentialGroupEnrollmentPage({
         recoveryLabel='Verify email'
       />
     )
+  const signedInUser = { id: session.user.id, email: session.user.email }
+  const explainLinkProblem = async (fallbackMessage?: string) => (
+    <EnrollmentLinkProblem
+      token={token}
+      outcome={
+        await explainCredentialGroupEnrollmentLink({
+          invitationToken: token,
+          user: signedInUser,
+        })
+      }
+      signedInEmail={signedInUser.email}
+      callbackUrl={callbackUrl}
+      fallbackMessage={fallbackMessage}
+    />
+  )
   const principal = await authenticateCredentialGroupEnrollment(token)
-  if (!principal) return <UnavailableInvitation token={token} />
-  const returnToSearch = resolvedSearchParams.returnTo === 'search'
-  const returnToAccounts = resolvedSearchParams.returnTo === 'accounts'
-  const focused = returnToSearch || returnToAccounts
+  if (!principal) return explainLinkProblem()
+  const returnTo = getSearchParam(resolvedSearchParams, 'returnTo')
+  const returnToSearch = returnTo === 'search'
+  const focusedReturnTo =
+    returnTo === 'search' || returnTo === 'accounts' || returnTo === 'connect'
+      ? returnTo
+      : undefined
+  const focused = focusedReturnTo !== undefined
   const requestedOptionId = resolvedSearchParams.optionId
   const focusedOptionId =
     typeof requestedOptionId === 'string' && requestedOptionId.length <= 128
@@ -181,19 +289,26 @@ export default async function CredentialGroupEnrollmentPage({
         return { enrollment: null }
       throw error
     })
-  if (!enrollmentResult) return <UnavailableInvitation token={token} />
+  if (!enrollmentResult) return explainLinkProblem()
   if ('enrollmentError' in enrollmentResult)
-    return <UnavailableInvitation token={token} message={enrollmentResult.enrollmentError} />
+    return explainLinkProblem(enrollmentResult.enrollmentError)
   const { enrollment } = enrollmentResult
   const canReturnToSearch =
     returnToSearch &&
     ('canSearch' in enrollmentResult ? enrollmentResult.canSearch : !principal.organizationId)
-  const returnHref = canReturnToSearch ? sourceReturnPath(principal) : APP_ENTRY_PATH
-  const returnLabel = canReturnToSearch
-    ? principal.organizationId
-      ? 'Return to Search'
-      : 'Open knowledge bases'
-    : 'Open Sim'
+  const returnHref =
+    slackReturnUrl ?? (canReturnToSearch ? sourceReturnPath(principal) : APP_ENTRY_PATH)
+  const returnLabel = slackReturnUrl
+    ? 'Return to Slack'
+    : canReturnToSearch
+      ? principal.organizationId
+        ? 'Return to Search'
+        : 'Open knowledge bases'
+      : 'Open Sim'
+  const oauthStartQuery = new URLSearchParams()
+  if (focusedReturnTo) oauthStartQuery.set('returnTo', focusedReturnTo)
+  if (slackReturnUrl) oauthStartQuery.set('return', slackReturnUrl)
+  const oauthStartSuffix = oauthStartQuery.size ? `?${oauthStartQuery}` : ''
   if (!enrollment)
     return (
       <UnavailableSearchConnection
@@ -312,7 +427,7 @@ export default async function CredentialGroupEnrollmentPage({
                       (account) => account.status === 'connected'
                     ) ? undefined : (
                       <OAuthConnectLink
-                        href={`/api/credential-groups/enroll/${encodeURIComponent(token)}/oauth/${encodeURIComponent(option.id)}${focused ? `?returnTo=${returnToSearch ? 'search' : 'accounts'}` : ''}`}
+                        href={`/api/credential-groups/enroll/${encodeURIComponent(token)}/oauth/${encodeURIComponent(option.id)}${oauthStartSuffix}`}
                         reconnect={visibleConnections.length > 0}
                         variant={focused ? 'primary' : undefined}
                       />
@@ -357,8 +472,9 @@ export default async function CredentialGroupEnrollmentPage({
           <form
             action={`/api/credential-groups/enroll/${token}/complete`}
             method='post'
-            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end'
+            className='au:mt-[var(--auth-group-gap)] au:flex au:justify-end au:gap-2'
           >
+            {slackReturnUrl && <ChipLink href={slackReturnUrl}>Return to Slack</ChipLink>}
             <Chip type='submit' variant='primary' disabled={enrollment.status === 'completed'}>
               {enrollment.status === 'completed' ? 'Submitted' : 'Submit'}
             </Chip>
