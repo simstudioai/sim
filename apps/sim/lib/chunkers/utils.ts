@@ -129,7 +129,9 @@ export function* iterateWordBoundaryChunkSpans(
     }
 
     if (stepChars !== undefined) {
-      const nextPos = pos + Math.max(1, stepChars)
+      // A window that snapped back to a space ends before `pos + stepChars`; stepping
+      // past its end would skip the text between them, so never start beyond it.
+      const nextPos = Math.min(pos + Math.max(1, stepChars), end)
       if (nextPos >= text.length) break
       pos = nextPos
     } else {

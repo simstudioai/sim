@@ -54,5 +54,18 @@ describe('TokenChunker', () => {
         expect(combined).toContain(word)
       }
     })
+
+    it.concurrent('keeps all text when a chunk ends at a space before the overlap', async () => {
+      const chunker = new TokenChunker({
+        chunkSize: 20,
+        chunkOverlap: 5,
+        minCharactersPerChunk: 1,
+      })
+      const unbroken = Array.from({ length: 200 }, (_, i) => String.fromCodePoint(0x4e00 + i))
+      const chunks = await chunker.chunk(`API ${unbroken.join('')}`)
+
+      const combined = chunks.map((c) => c.text).join('')
+      expect(unbroken.filter((character) => !combined.includes(character))).toEqual([])
+    })
   })
 })
