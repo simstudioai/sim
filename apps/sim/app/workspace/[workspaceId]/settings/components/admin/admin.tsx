@@ -39,6 +39,7 @@ import {
   useAdminUsersByEmails,
   useBanUser,
   useImpersonateUser,
+  useResetUserTwoFactor,
   useSendPasswordReset,
   useSetUserRole,
   useUnbanUser,
@@ -89,6 +90,7 @@ export function Admin() {
   const unbanUser = useUnbanUser()
   const impersonateUser = useImpersonateUser()
   const sendPasswordReset = useSendPasswordReset()
+  const resetTwoFactor = useResetUserTwoFactor()
   const { recentEmails, recordImpersonation } = useRecentImpersonations()
   const { data: recentUsers } = useAdminUsersByEmails(recentEmails)
 
@@ -227,7 +229,14 @@ export function Admin() {
   }
 
   const pendingUserIds = new Set<string>()
-  for (const mutation of [setUserRole, banUser, unbanUser, impersonateUser, sendPasswordReset]) {
+  for (const mutation of [
+    setUserRole,
+    banUser,
+    unbanUser,
+    impersonateUser,
+    sendPasswordReset,
+    resetTwoFactor,
+  ]) {
     if (mutation.isPending && mutation.variables?.userId)
       pendingUserIds.add(mutation.variables.userId)
   }
@@ -274,6 +283,22 @@ export function Admin() {
                       }
                     )
                   },
+                  disabled: pendingUserIds.has(u.id),
+                },
+                {
+                  label: 'Reset two-factor',
+                  onSelect: () =>
+                    resetTwoFactor.mutate(
+                      { userId: u.id, email: u.email },
+                      {
+                        onSuccess: () =>
+                          toast.success(`Two-factor reset for ${u.email}. They were signed out.`),
+                        onError: (error) =>
+                          toast.error(
+                            getErrorMessage(error, `Could not reset two-factor for ${u.email}`)
+                          ),
+                      }
+                    ),
                   disabled: pendingUserIds.has(u.id),
                 },
                 {

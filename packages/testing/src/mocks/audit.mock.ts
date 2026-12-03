@@ -133,6 +133,7 @@ const AuditAction = {
   ORGANIZATION_DELETED: 'organization.deleted',
   ORGANIZATION_SESSION_POLICY_UPDATED: 'organization.session_policy.updated',
   ORGANIZATION_SSO_POLICY_UPDATED: 'organization.sso_policy.updated',
+  ORGANIZATION_TWO_FACTOR_POLICY_UPDATED: 'organization.two_factor_policy.updated',
   ORGANIZATION_SSO_PROVIDER_CREATED: 'organization.sso_provider.created',
   ORGANIZATION_SSO_PROVIDER_UPDATED: 'organization.sso_provider.updated',
   ORGANIZATION_SSO_PROVIDER_DELETED: 'organization.sso_provider.deleted',

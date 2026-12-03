@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
@@ -265,6 +266,12 @@ export default function LoginPage({
 
       // Clear reset success message on successful login
       setResetSuccessMessage(null)
+
+      const twoFactorChallenge = readTwoFactorChallenge(result.data)
+      if (twoFactorChallenge) {
+        router.push(buildTwoFactorPagePath(safeCallbackUrl, twoFactorChallenge))
+        return
+      }
 
       /** Fallback when better-auth does not redirect: a document navigation, like signup's, so the workspace shell initializes its own theme store. */
       window.location.href = safeCallbackUrl

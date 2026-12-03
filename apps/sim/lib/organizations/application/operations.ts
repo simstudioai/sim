@@ -196,4 +196,23 @@ export const organizationSecurityOperations = {
     /** permission-group-exempt: session revocation requires current administrator session and Enterprise entitlement. */
     capability: 'none',
   }),
+  readTwoFactorPolicy: defineOrganizationOperation({
+    id: 'organizations.two_factor_policy.read',
+    oauthScope: 'api:read',
+    minimumRole: 'member',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    /** permission-group-exempt: reading the organization's sign-in policy is governed by membership. */
+    capability: 'none',
+  }),
+  /**
+   * A browser session only: turning the requirement on signs members out, and the caller must
+   * prove they have two-factor themselves so they cannot lock their own sign-in out.
+   */
+  setTwoFactorPolicy: defineOrganizationOperation({
+    id: 'organizations.two_factor_policy.set',
+    minimumRole: 'admin',
+    principalKinds: ['session'],
+    /** permission-group-exempt: the sign-in policy requires a current administrator session. */
+    capability: 'none',
+  }),
 } as const
