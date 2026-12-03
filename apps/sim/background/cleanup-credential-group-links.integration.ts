@@ -3,7 +3,9 @@
  * request log row the daily cap still reads being deleted; an expired session link a day past
  * expiry being kept; an emailed link, which outlives its expiry once bound, being deleted; a
  * session link the enrollment's legacy invitation column still names being deleted, which would
- * let its token resolve through the column with no expiry.
+ * let its token resolve through the column with no expiry; a row exactly at a cutoff being
+ * deleted early; a row another run has locked stalling this run; one run draining an unbounded
+ * backlog instead of capping its batches.
  */
 import { db } from '@sim/db'
 import {
@@ -14,8 +16,9 @@ import {
   organization,
 } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { runCleanupCredentialGroupLinks } from '@/background/cleanup-credential-group-links'
 
@@ -113,5 +116,91 @@ describe('runCleanupCredentialGroupLinks', () => {
     expect(links.map((row) => row.id).sort()).toEqual(
       [recentlyExpired, live, oldEmail, namedByLegacyColumn].sort()
     )
+  })
+
+  it('keeps rows exactly at their cutoff and deletes those a millisecond older', async () => {
+    const { groupId, enrollmentId } = await createEnrollment(sha256Hex(generateId()))
+    const now = Date.now()
+    const atRequestCutoff = await insertRequest(groupId, new Date(now - 2 * DAY_MS))
+    await insertRequest(groupId, new Date(now - 2 * DAY_MS - 1))
+    const atLinkCutoff = await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS))
+    await insertLink(enrollmentId, 'connect', new Date(now - DAY_MS - 1))
+
+    await runCleanupCredentialGroupLinks(new Date(now))
+
+    const requests = await db
+      .select({ id: credentialGroupConnectionRequest.id })
+      .from(credentialGroupConnectionRequest)
+      .where(eq(credentialGroupConnectionRequest.credentialGroupId, groupId))
+    expect(requests.map((row) => row.id)).toEqual([atRequestCutoff])
+    const links = await db
+      .select({ id: credentialGroupEnrollmentLink.id })
+      .from(credentialGroupEnrollmentLink)
+      .where(eq(credentialGroupEnrollmentLink.enrollmentId, enrollmentId))
+    expect(links.map((row) => row.id)).toEqual([atLinkCutoff])
+  })
+
+  it('skips a row another run holds instead of waiting for it', async () => {
+    const { groupId } = await createEnrollment(sha256Hex(generateId()))
+    const old = new Date(Date.now() - 3 * DAY_MS)
+    const held = await insertRequest(groupId, old)
+    const free = await insertRequest(groupId, old)
+
+    let release = () => {}
+    const releaseHeld = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let markLocked = () => {}
+    const locked = new Promise<void>((resolve) => {
+      markLocked = resolve
+    })
+    const holder = db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT id FROM ${credentialGroupConnectionRequest} WHERE id = ${held} FOR UPDATE`
+      )
+      markLocked()
+      await releaseHeld
+    })
+    await locked
+    const outcome = await Promise.race([
+      runCleanupCredentialGroupLinks().then(() => 'finished' as const),
+      sleep(5_000).then(() => 'blocked' as const),
+    ])
+    release()
+    await holder
+
+    expect(outcome).toBe('finished')
+    const remaining = await db
+      .select({ id: credentialGroupConnectionRequest.id })
+      .from(credentialGroupConnectionRequest)
+      .where(inArray(credentialGroupConnectionRequest.id, [held, free]))
+    expect(remaining.map((row) => row.id)).toEqual([held])
+  })
+
+  it('deletes at most five batches per run, oldest first, leaving the rest for the next run', async () => {
+    const { groupId } = await createEnrollment(sha256Hex(generateId()))
+    const now = Date.now()
+    const rows = Array.from({ length: 5_001 }, (_, index) => ({
+      id: generateId(),
+      credentialGroupId: groupId,
+      email: `backlog-${index}@retention.test`,
+      workspaceId: generateId(),
+      workflowId: generateId(),
+      createdAt: new Date(now - 10 * DAY_MS + index * 1_000),
+    }))
+    await db.insert(credentialGroupConnectionRequest).values(rows)
+    const newest = rows.at(-1)?.id
+    const ours = () =>
+      db
+        .select({ id: credentialGroupConnectionRequest.id })
+        .from(credentialGroupConnectionRequest)
+        .where(eq(credentialGroupConnectionRequest.credentialGroupId, groupId))
+
+    const first = await runCleanupCredentialGroupLinks(new Date(now))
+    expect(first.connectionRequests).toBe(5_000)
+    expect((await ours()).map((row) => row.id)).toEqual([newest])
+
+    await runCleanupCredentialGroupLinks(new Date(now))
+    expect(await ours()).toEqual([])
   })
 })

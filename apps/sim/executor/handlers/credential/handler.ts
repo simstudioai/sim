@@ -147,8 +147,8 @@ export class CredentialBlockHandler implements BlockHandler {
             ...parseConnectReturnTo(inputs.connectReturnTo),
           },
         })
-      case 'request_connection': {
-        const { requested, connectUrl } = await requestOrganizationAccountConnection.execute({
+      case 'request_connection':
+        return requestOrganizationAccountConnection.execute({
           principal,
           input: {
             workspaceId: ctx.workspaceId,
@@ -157,8 +157,6 @@ export class CredentialBlockHandler implements BlockHandler {
             ...parseConnectReturnTo(inputs.connectReturnTo),
           },
         })
-        return { requested, connectUrl }
-      }
       case 'find_organization_mcp_connection':
       case 'list_organization_mcp_connections': {
         const find = operation === 'find_organization_mcp_connection'

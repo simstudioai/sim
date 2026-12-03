@@ -54,10 +54,11 @@ interface EnrollmentLinkProblemProps {
   outcome: CredentialGroupEnrollmentLinkOutcome
   signedInEmail: string
   callbackUrl: string
-  /** An allowed Slack destination the link carried, offered beside a way to start over. */
-  slackReturnUrl?: string
   fallbackMessage?: string
-  /** An allowlisted Slack destination, offered as the way out of a dead end. */
+  /**
+   * An allowlisted Slack destination the link carried: the way out of a dead end, and offered
+   * beside Start again on an expired connect link.
+   */
   slackReturnUrl?: string
 }
 
@@ -76,7 +77,6 @@ function EnrollmentLinkProblem({
   outcome,
   signedInEmail,
   callbackUrl,
-  slackReturnUrl,
   fallbackMessage,
   slackReturnUrl,
 }: EnrollmentLinkProblemProps) {
@@ -243,7 +243,6 @@ export default async function CredentialGroupEnrollmentPage({
       }
       signedInEmail={session.user.email}
       callbackUrl={callbackUrl}
-      slackReturnUrl={slackReturnUrl}
       fallbackMessage={fallbackMessage}
       slackReturnUrl={slackReturnUrl}
     />

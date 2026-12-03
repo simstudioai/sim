@@ -168,7 +168,7 @@ export const CredentialBlock: BlockConfig = {
       title: 'Return to',
       type: 'dropdown',
       options: [
-        { label: 'Nowhere', id: 'none' },
+        { label: 'None', id: 'none' },
         { label: 'Slack', id: 'slack' },
       ],
       value: () => 'none',

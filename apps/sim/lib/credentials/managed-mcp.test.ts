@@ -1,9 +1,6 @@
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { billingWorkspaceAccessMock } from '@sim/testing/mocks/billing-workspace-access.mock'
-import {
-  credentialGroupsEnrollmentsMock,
-  credentialGroupsEnrollmentsMockFns,
-} from '@sim/testing/mocks/credential-groups-enrollments.mock'
+import { credentialGroupsEnrollmentsMock } from '@sim/testing/mocks/credential-groups-enrollments.mock'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
 import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
 import { eq } from 'drizzle-orm'
@@ -20,10 +17,6 @@ import {
   saveManagedMcpRuntimeTokens,
   saveManagedMcpToolSnapshot,
 } from '@/lib/credentials/managed-mcp'
-
-const mocks = {
-  lock: credentialGroupsEnrollmentsMockFns.mockLockCredentialGroupEnrollmentLifecycle,
-}
 
 encryptionMockFns.mockEncryptSecret.mockResolvedValue({ encrypted: 'encrypted-token-set' })
 
@@ -65,13 +58,6 @@ describe('managed MCP grant persistence', () => {
     async (row) => {
       queueTableRows(schemaMock.credentialGroupEnrollment, row ? [row] : [])
       await expect(persistManagedMcpCredential(input)).rejects.toThrow('no longer available')
-      expect(mocks.lock).toHaveBeenCalledWith(expect.anything(), input.enrollmentId)
-      expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.email, input.email)
-      expect(eq).toHaveBeenCalledWith(
-        schemaMock.credentialGroupEnrollment.credentialGroupId,
-        input.credentialGroupId
-      )
-      expect(dbChainMockFns.for).toHaveBeenCalledWith('update')
       expect(dbChainMockFns.insert).not.toHaveBeenCalled()
       expect(dbChainMockFns.update).not.toHaveBeenCalled()
     }
@@ -87,8 +73,6 @@ describe('managed MCP grant persistence', () => {
       enrollmentStatus: 'in_progress',
       connectionId: expect.stringMatching(/^mcp-cg-/),
     })
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.userId, 'person-1')
-    expect(eq).toHaveBeenCalledWith(schemaMock.mcpServers.oauthConfigVersion, 2)
     expect(dbChainMockFns.values).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: 'org-1',

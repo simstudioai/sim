@@ -8,4 +8,6 @@ export interface ConnectionRequestEmailPayload {
   workflowId: string
   providerName: string
   connectUrl: string
+  /** A repeat request for an enrollment already asked for; its subject reads as a reminder. */
+  reminder?: boolean
 }

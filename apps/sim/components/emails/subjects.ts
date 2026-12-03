@@ -140,8 +140,11 @@ export function getOtpSubject(resourceLabel: string): string {
 export function getCredentialGroupConnectionRequestSubject(input: {
   organizationName: string
   providerName: string
+  /** A repeat request for a connection the person was already asked for. */
+  reminder?: boolean
 }): string {
-  return `${input.organizationName} asked you to connect ${input.providerName}`
+  const subject = `${input.organizationName} asked you to connect ${input.providerName}`
+  return input.reminder ? `Reminder: ${subject}` : subject
 }
 
 /**

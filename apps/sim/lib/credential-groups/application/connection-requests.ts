@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import { type AuthorizingUseCase, defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { runDetached } from '@/lib/core/utils/background'
@@ -180,13 +180,8 @@ interface RecordedRequest extends OrganizationAccountConnectionRequestResult {
   providerId: string
 }
 
-/**
- * Asks a person to connect one integration on a workflow's behalf. Authority is the
- * organization admin's connection request policy, checked here rather than through the
- * operation's role: an actorless deployed run has no role to check. Policy refusals are the
- * workflow author's configuration problem and say so; per-person outcomes all look the same.
- */
-export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUseCase({
+/** Records the request; its result carries the enrollment only for the audit row. */
+const recordOrganizationAccountConnectionRequest = defineAuthorizedWorkspaceUseCase({
   operation: credentialGroupOperations.requestConnection,
   resolveContext: async ({ input }: { input: OrganizationAccountConnectionInput }) => {
     const context = await resolveOrganizationAccountsWorkspaceContext(input.workspaceId)
@@ -257,3 +252,23 @@ export const requestOrganizationAccountConnection = defineAuthorizedWorkspaceUse
     },
   }),
 })
+
+/**
+ * Asks a person to connect one integration on a workflow's behalf. Authority is the
+ * organization admin's connection request policy, checked here rather than through the
+ * operation's role: an actorless deployed run has no role to check. Policy refusals are the
+ * workflow author's configuration problem and say so; per-person outcomes all look the same,
+ * so the result is only the public shape: which enrollment was used, or whether one was
+ * created, never leaves this module.
+ */
+export const requestOrganizationAccountConnection: AuthorizingUseCase<
+  typeof credentialGroupOperations.requestConnection,
+  OrganizationAccountConnectionInput,
+  OrganizationAccountConnectionRequestResult
+> = {
+  ...recordOrganizationAccountConnectionRequest,
+  async execute(args) {
+    const { requested, connectUrl } = await recordOrganizationAccountConnectionRequest.execute(args)
+    return { requested, connectUrl }
+  },
+}

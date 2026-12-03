@@ -264,7 +264,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
       createdAt: now,
     })
 
-    const enqueueEmail = (enrollmentId: string) =>
+    const enqueueEmail = (enrollmentId: string, reminder: boolean) =>
       enqueueOutboxEvent<ConnectionRequestEmailPayload>(
         tx,
         CONNECTION_REQUEST_EMAIL_EVENT,
@@ -274,6 +274,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
           workflowId: input.workflowId,
           providerName: input.providerName,
           connectUrl: input.connectUrl,
+          ...(reminder ? { reminder } : {}),
         },
         { maxAttempts: 3 }
       )
@@ -308,7 +309,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
       return {
         enrollmentId: existing.id,
         created: false,
-        emailEventId: reminded ? await enqueueEmail(existing.id) : null,
+        emailEventId: reminded ? await enqueueEmail(existing.id, true) : null,
       }
     }
 
@@ -332,7 +333,7 @@ export async function recordCredentialGroupConnectionRequest(input: {
     return {
       enrollmentId,
       created: true,
-      emailEventId: input.sendEmail ? await enqueueEmail(enrollmentId) : null,
+      emailEventId: input.sendEmail ? await enqueueEmail(enrollmentId, false) : null,
     }
   })
 }

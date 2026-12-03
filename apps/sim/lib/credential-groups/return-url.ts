@@ -39,6 +39,21 @@ function isSlackAppRedirect(raw: string): boolean {
   return seen.has('app') || seen.has('channel')
 }
 
+/** The keyword a stable connect URL's `return` query may carry, set by the Credential block. */
+export const CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD = 'slack'
+
+/**
+ * Where a stable connect URL's `return` query sends the person back to. Workflows hold no Slack
+ * team or app ID, so only the keyword `slack` is honoured, as the Slack app's generic deep link;
+ * any URL in that query is ignored, so a crafted connect link cannot name a destination. URLs
+ * the server itself put on an enrollment link go through {@link parseCredentialGroupReturnUrl}.
+ */
+export function resolveCredentialGroupConnectReturnUrl(
+  raw: string | undefined
+): string | undefined {
+  return raw === CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD ? SLACK_OPEN : undefined
+}
+
 /** Returns the parsed URL when `raw` is an allowed Slack destination, else `null`. */
 export function parseCredentialGroupReturnUrl(raw: string): URL | null {
   if (raw.length === 0 || raw.length > CREDENTIAL_GROUP_RETURN_URL_MAX_LENGTH) return null

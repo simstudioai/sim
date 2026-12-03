@@ -375,7 +375,7 @@ async function connectPerson(fixture: OrgFixture, email: string) {
 
 const emailEvents = (enrollmentId: string) =>
   db
-    .select({ id: outboxEvent.id })
+    .select({ reminder: sql<boolean | null>`(${outboxEvent.payload} ->> 'reminder')::boolean` })
     .from(outboxEvent)
     .where(
       and(
@@ -401,16 +401,26 @@ const clearRequestLog = (fixture: OrgFixture) =>
     .delete(credentialGroupConnectionRequest)
     .where(eq(credentialGroupConnectionRequest.credentialGroupId, fixture.groupId))
 
-/** Resolves once some query waits on a row lock, so a test can commit the holder mid-request. */
-async function waitForLockedQuery() {
+/**
+ * Resolves once a backend in this database waits on the transaction holding `blockerPid`, so a
+ * test can commit the holder mid-request. Scoped to that holder, so another suite's lock waits
+ * on a shared server never satisfy it.
+ */
+async function waitForBlockedBy(blockerPid: number) {
   for (let attempt = 0; attempt < 200; attempt++) {
     const waiting = await db.execute(
-      sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%credential_group_enrollment%'`
+      sql`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))`
     )
     if (waiting.length) return
     await sleep(25)
   }
-  throw new Error('The request never waited on the revocation')
+  throw new Error('The request never waited on the held transaction')
+}
+
+async function backendPid(executor: Pick<typeof db, 'execute'>): Promise<number> {
+  const [row] = await executor.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+  if (!row) throw new Error('No backend pid')
+  return row.pid
 }
 
 const enrollmentsFor = (fixture: OrgFixture, email: string) =>
@@ -562,7 +572,7 @@ describe('request_connection', () => {
 
   it('creates one unattributed invited enrollment that names the requesting workflow', async () => {
     const result = await request(orgA, address('new'))
-    expect({ requested: result.requested, connectUrl: result.connectUrl }).toEqual({
+    expect(result).toEqual({
       requested: true,
       connectUrl: `http://localhost:3000/credential-groups/${orgA.publicId}/connect?provider=${DRIVE_ID}`,
     })
@@ -584,10 +594,10 @@ describe('request_connection', () => {
     const [before] = await enrollmentsFor(orgA, address('revoked-request'))
     const revoked = await request(orgA, address('revoked-request'))
     const fresh = await request(orgA, address('fresh-request'))
-    expect({ requested: revoked.requested, connectUrl: revoked.connectUrl }).toEqual({
-      requested: fresh.requested,
-      connectUrl: fresh.connectUrl,
-    })
+    await enroll(orgA, address('known-request'))
+    const known = await request(orgA, address('known-request'))
+    expect(revoked).toEqual(fresh)
+    expect(known).toEqual(fresh)
     const [after] = await enrollmentsFor(orgA, address('revoked-request'))
     expect(after).toEqual(before)
     expect(after?.id).toBe(revokedId)
@@ -660,12 +670,30 @@ describe('request_connection input and daily limit', () => {
     expect(await enrollmentsFor(orgC, address('limit-new'))).toEqual([])
   })
 
+  it('counts only requests from the last day toward the limit', async () => {
+    await request(orgC, address('window-1'))
+    await request(orgC, address('window-2'))
+    expect((await refusal(request(orgC, address('window-3')))).code).toBe('conflict')
+
+    const ageAll = (ms: number) =>
+      db
+        .update(credentialGroupConnectionRequest)
+        .set({ createdAt: new Date(Date.now() - ms) })
+        .where(eq(credentialGroupConnectionRequest.credentialGroupId, orgC.groupId))
+    await ageAll(DAY_MS - 60_000)
+    expect((await refusal(request(orgC, address('window-3')))).code).toBe('conflict')
+    await ageAll(DAY_MS + 60_000)
+    await expect(request(orgC, address('window-3'))).resolves.toMatchObject({ requested: true })
+    expect(await enrollmentsFor(orgC, address('window-3'))).toHaveLength(1)
+  })
+
   it('fails the same way at the limit whatever the target', async () => {
     await enroll(orgC, address('limit-known'))
+    await enroll(orgC, address('limit-revoked'), { status: 'revoked', revokedAt: new Date() })
     await request(orgC, address('limit-filler-1'))
     await request(orgC, address('limit-filler-2'))
     const known = await refusal(request(orgC, address('limit-known')))
-    const revoked = await refusal(request(orgC, address('revoked-request')))
+    const revoked = await refusal(request(orgC, address('limit-revoked')))
     const unknown = await refusal(request(orgC, address('limit-unknown')))
     for (const error of [known, revoked])
       expect({ code: error.code, message: error.message }).toEqual({
@@ -685,7 +713,7 @@ describe('connection request emails', () => {
     await request(orgA, email)
     const [enrollment] = await enrollmentsFor(orgA, email)
     if (!enrollment) throw new Error('Request created no enrollment')
-    expect(await emailEvents(enrollment.id)).toHaveLength(1)
+    expect(await emailEvents(enrollment.id)).toEqual([{ reminder: null }])
     await request(orgA, email)
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
     for (const expected of [2, 3, 4, 4]) {
@@ -693,6 +721,7 @@ describe('connection request emails', () => {
       await request(orgA, email)
       expect(await emailEvents(enrollment.id)).toHaveLength(expected)
     }
+    expect((await emailEvents(enrollment.id)).filter((event) => event.reminder)).toHaveLength(3)
   })
 
   it('sends no reminder once the enrollment was requested more than 30 days ago', async () => {
@@ -737,6 +766,21 @@ describe('connection request emails', () => {
     expect(await emailEvents(requested.id)).toHaveLength(2)
   })
 
+  it('sends one reminder when a workflow asks again several times at once', async () => {
+    const email = address('reminded-at-once')
+    await request(orgA, email)
+    const [enrollment] = await enrollmentsFor(orgA, email)
+    if (!enrollment) throw new Error('Request created no enrollment')
+    await ageRequests(orgA, email)
+
+    const results = await Promise.allSettled(Array.from({ length: 4 }, () => request(orgA, email)))
+
+    expect(results.every((result) => result.status === 'fulfilled')).toBe(true)
+    expect(await emailEvents(enrollment.id)).toHaveLength(2)
+    const [after] = await enrollmentsFor(orgA, email)
+    expect(after?.connectionRequestReminders).toBe(1)
+  })
+
   it('sends nothing when a revocation commits while the reminder is being claimed', async () => {
     const email = address('revoke-race')
     await request(orgA, email)
@@ -748,8 +792,8 @@ describe('connection request emails', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve
     })
-    let markLocked = () => {}
-    const locked = new Promise<void>((resolve) => {
+    let markLocked = (_pid: number) => {}
+    const locked = new Promise<number>((resolve) => {
       markLocked = resolve
     })
     const revocation = db.transaction(async (tx) => {
@@ -757,12 +801,12 @@ describe('connection request emails', () => {
         .update(credentialGroupEnrollment)
         .set({ status: 'revoked', revokedAt: new Date() })
         .where(eq(credentialGroupEnrollment.id, enrollment.id))
-      markLocked()
+      markLocked(await backendPid(tx))
       await held
     })
-    await locked
+    const holderPid = await locked
     const reminder = request(orgA, email)
-    await waitForLockedQuery()
+    await waitForBlockedBy(holderPid)
     release()
     await revocation
     expect(await reminder).toMatchObject({ requested: true })
@@ -806,7 +850,7 @@ describe('connection request email delivery', () => {
     return { email, enrollmentId: enrollment.id }
   }
 
-  async function deliver(enrollmentId: string) {
+  async function deliver(enrollmentId: string, reminder?: boolean) {
     const eventId = await enqueueOutboxEvent<ConnectionRequestEmailPayload>(
       db,
       CONNECTION_REQUEST_EMAIL_EVENT,
@@ -816,6 +860,7 @@ describe('connection request email delivery', () => {
         workflowId: namedWorkflowId,
         providerName: DRIVE.label,
         connectUrl: buildCredentialGroupConnectUrl({ publicId: orgA.publicId, provider: DRIVE_ID }),
+        ...(reminder ? { reminder } : {}),
       },
       { maxAttempts: 3 }
     )
@@ -843,6 +888,19 @@ describe('connection request email delivery', () => {
     expect(workflowName.startsWith('exe.pdf Payroll bot xxx')).toBe(true)
     expect(workflowName).not.toMatch(/[\u202E\u0007\n]/)
     expect(workflowName.length).toBeLessThanOrEqual(61)
+  })
+
+  it('marks a reminder as one in the subject, still naming only the organization and integration', async () => {
+    const { email, enrollmentId } = await requestedEnrollment('reminder-subject')
+
+    await deliver(enrollmentId, true)
+
+    expect(mail.sent).toEqual([
+      {
+        to: email,
+        subject: 'Reminder: Connection requests fixture asked you to connect Google Drive',
+      },
+    ])
   })
 
   it('records a failed delivery as Email failed, and a later successful one clears it', async () => {
@@ -1016,6 +1074,50 @@ describe('admin connection request settings', () => {
       workspaces: { mode: 'selected', workspaceIds: [] },
     })
     expect((await refusal(save(orgC, off.revision, selected(orgC)))).code).toBe('validation')
+  })
+
+  it('refuses a member who is not an admin, and an admin of another organization, changing nothing', async () => {
+    const memberId = generateId()
+    await db.insert(user).values({
+      id: memberId,
+      name: 'Member',
+      email: `member-${memberId}@${domain}`,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    people.set(memberId, memberId)
+    await db.insert(member).values({
+      id: generateId(),
+      organizationId: orgC.organizationId,
+      userId: memberId,
+      role: 'member',
+      createdAt: new Date(),
+    })
+    const as = (userId: string) => createSessionPrincipal({ userId, sessionId: generateId() })
+    const input = { organizationId: orgC.organizationId, revision: 0, policy: selected(orgC) }
+
+    for (const userId of [memberId, orgA.adminId]) {
+      await expect(
+        updateOrganizationConnectionRequestPolicy.execute({ principal: as(userId), input })
+      ).rejects.toBeInstanceOf(OrchestrationError)
+      await expect(
+        getOrganizationConnectionRequestPolicy.execute({
+          principal: as(userId),
+          input: { organizationId: orgC.organizationId },
+        })
+      ).rejects.toBeInstanceOf(OrchestrationError)
+    }
+    expect(await requestPolicyRow(orgC)).toEqual([])
+  })
+
+  it('refuses a save from a stale revision, keeping the newer policy', async () => {
+    const first = await save(orgC, 0, selected(orgC))
+    await save(orgC, first.revision, { ...selected(orgC), dailyLimit: 7 })
+
+    const stale = await refusal(save(orgC, first.revision, { ...selected(orgC), dailyLimit: 9 }))
+    expect(stale.code).toBe('conflict')
+    expect((await read(orgC)).policy).toMatchObject({ dailyLimit: 7 })
   })
 
   it('leaves the Access document untouched, and Access saves leave the request policy alone', async () => {

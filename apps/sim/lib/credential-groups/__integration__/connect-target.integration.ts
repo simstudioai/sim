@@ -40,7 +40,9 @@ import {
 } from '@/lib/credential-groups/application/connect-target'
 import {
   completePublicCredentialGroupEnrollment,
+  completePublicCredentialGroupMcpOAuth,
   completePublicCredentialGroupOAuth,
+  readPublicCredentialGroupEnrollment,
   startPublicCredentialGroupMcpOAuth,
   startPublicCredentialGroupOAuth,
 } from '@/lib/credential-groups/application/public-enrollment'
@@ -264,16 +266,20 @@ async function enrollmentOf(groupId: string, email: string) {
   return row
 }
 
-/** Resolves once a query waits on an advisory lock, so a test can commit the holder mid-request. */
-async function waitForAdvisoryLockWaiter() {
+/**
+ * Resolves once a backend in this database waits on the transaction holding `blockerPid`, so a
+ * test can commit the holder mid-request. Scoped to that holder, so another suite's lock waits
+ * on a shared server never satisfy it.
+ */
+async function waitForBlockedBy(blockerPid: number) {
   for (let attempt = 0; attempt < 200; attempt++) {
     const waiting = await db.execute(
-      sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND wait_event = 'advisory'`
+      sql`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))`
     )
     if (waiting.length) return
     await sleep(25)
   }
-  throw new Error('The self-enrollment never waited on the invitation lock')
+  throw new Error('The request never waited on the held transaction')
 }
 
 afterAll(async () => {
@@ -318,6 +324,24 @@ describe('startCredentialGroupConnect', () => {
       invitedAt: before.invitedAt,
       invitationTokenHash: before.invitationTokenHash,
     })
+  })
+
+  it('ignores a return URL in the connect link, even an allowlisted Slack one', async () => {
+    const fixture = await createOrganization()
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+
+    for (const returnUrl of ['slack://open', 'https://slack.com/app_redirect?app=A123']) {
+      const target = await resolveTarget(person.userId, { publicId: fixture.publicId, returnUrl })
+      expect(target.kind).toBe('ready')
+      expect(target).not.toHaveProperty('returnUrl')
+    }
   })
 
   it('resolves without binding the person or minting a link', async () => {
@@ -514,10 +538,12 @@ describe('startCredentialGroupConnect', () => {
         invitationExpiresAt: new Date(Date.now() + HOUR_MS),
         invitedAt: new Date(),
       })
+      const [holder] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      if (!holder) throw new Error('No backend pid')
       const pending = runOutsideTransactionContext(() =>
         resolveTarget(teammate.userId, { publicId: fixture.publicId, confirmSelfEnrollment: true })
       )
-      await runOutsideTransactionContext(waitForAdvisoryLockWaiter)
+      await runOutsideTransactionContext(() => waitForBlockedBy(holder.pid))
       return { pending }
     })
 
@@ -613,7 +639,7 @@ describe('startCredentialGroupConnect', () => {
 })
 
 describe('a focused connect link', () => {
-  it('refuses to start or complete OAuth for another option, or start an MCP server', async () => {
+  it('refuses to start or complete OAuth for another option, or start or complete an MCP grant', async () => {
     const fixture = await createOrganization([
       driveOption('drive-work', 'Work Drive'),
       driveOption('drive-shared', 'Shared Drive'),
@@ -653,6 +679,57 @@ describe('a focused connect link', () => {
         },
       })
     ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+    await expect(
+      completePublicCredentialGroupMcpOAuth.execute({
+        principal,
+        input: {
+          attempt: {
+            userId: person.userId,
+            state: generateId(),
+            organizationId: fixture.organizationId,
+            email: principal.email,
+            enrollmentId: principal.enrollmentId,
+            credentialGroupId: fixture.groupId,
+            mcpServerId: generateId(),
+            oauthConfigVersion: 1,
+            codeVerifier: 'verifier',
+            invitationToken: token,
+            createdAt: Date.now(),
+          },
+          code: 'code',
+        },
+      })
+    ).rejects.toBeInstanceOf(CredentialGroupLinkFocusError)
+    expect((await enrollmentOf(fixture.groupId, person.email)).status).toBe('invited')
+  })
+
+  it('shows only its one option, whichever option the page asks for', async () => {
+    const fixture = await createOrganization([
+      driveOption('drive-work', 'Work Drive'),
+      driveOption('drive-shared', 'Shared Drive'),
+    ])
+    const person = await createPerson()
+    await inviteCredentialGroupEnrollment(
+      fixture.scope,
+      fixture.groupId,
+      fixture.adminId,
+      'Admin',
+      person.email
+    )
+    const token = await readyToken(person.userId, {
+      publicId: fixture.publicId,
+      optionId: 'drive-work',
+    })
+    const principal = await principalFor(token, person.userId)
+
+    for (const optionId of [undefined, 'drive-shared']) {
+      const read = await readPublicCredentialGroupEnrollment.execute({
+        principal,
+        input: optionId ? { optionId } : {},
+      })
+      expect(read.focusOptionId).toBe('drive-work')
+      expect(read.enrollment.options.map((option) => option.id)).toEqual(['drive-work'])
+    }
   })
 
   it('refuses Submit, which a focused link never shows, leaving the enrollment open', async () => {
@@ -674,7 +751,7 @@ describe('a focused connect link', () => {
     expect((await enrollmentOf(fixture.groupId, person.email)).status).toBe('invited')
   })
 
-  it('completes the enrollment when its connection is saved, firing form_submitted once', async () => {
+  it('completes the enrollment when its connection is saved, firing form_submitted once even when saves race', async () => {
     const fixture = await createOrganization()
     const person = await createPerson()
     await inviteCredentialGroupEnrollment(
@@ -687,12 +764,14 @@ describe('a focused connect link', () => {
     const token = await readyToken(person.userId, { publicId: fixture.publicId })
     const principal = await principalFor(token, person.userId)
 
-    for (const code of ['same@drive.test', 'same@drive.test']) {
-      await completePublicCredentialGroupOAuth.execute({
-        principal,
-        input: { attempt: attemptFor(fixture, principal, token, DRIVE.id), code },
-      })
-    }
+    await Promise.allSettled(
+      ['same@drive.test', 'same@drive.test', 'same@drive.test'].map((code) =>
+        completePublicCredentialGroupOAuth.execute({
+          principal,
+          input: { attempt: attemptFor(fixture, principal, token, DRIVE.id), code },
+        })
+      )
+    )
 
     const enrollment = await enrollmentOf(fixture.groupId, person.email)
     expect(enrollment.status).toBe('completed')

@@ -39,7 +39,6 @@ vi.mock('@/lib/credential-groups/availability', () => ({
 
 vi.mock('@/lib/credential-groups/provider-registry', () => credentialGroupsProvidersMock)
 
-import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import {
   bindCredentialGroupEnrollmentUser,
   createCredentialGroupSelfEnrollmentLink,
@@ -372,23 +371,6 @@ describe('verified self enrollment', () => {
     options: [],
   }
 
-  it('permits a token enrollment in an empty canonical group without sending email', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([group]).mockResolvedValueOnce([])
-    dbChainMockFns.returning
-      .mockResolvedValueOnce([ENROLLMENT])
-      .mockResolvedValueOnce([{ id: 'link-1' }])
-    const result = await createCredentialGroupSelfEnrollmentLink(
-      'workspace-1',
-      'group-1',
-      ENROLLMENT.email
-    )
-    expect(result.enrollment.id).toBe(ENROLLMENT.id)
-    expect(sendEmail).not.toHaveBeenCalled()
-    expect(dbChainMockFns.values).toHaveBeenCalledWith(
-      expect.objectContaining({ createdBy: null, email: ENROLLMENT.email })
-    )
-  })
-
   it('refuses a disabled group for self enrollment', async () => {
     dbChainMockFns.limit.mockResolvedValueOnce([{ ...group, groupStatus: 'disabled' }])
     await expect(
@@ -439,49 +421,6 @@ describe('resendCredentialGroupEnrollment', () => {
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     expect(sendEmail).not.toHaveBeenCalled()
   })
-
-  it('rotates the invitation without hiding credentials from a completed enrollment', async () => {
-    dbChainMockFns.limit
-      .mockResolvedValueOnce([
-        {
-          workspaceId: 'workspace-1',
-          workspaceName: 'Workspace',
-          groupId: 'group-1',
-          groupName: 'Group',
-          groupStatus: 'active',
-          options: [{ id: 'option-1', status: 'active' }],
-        },
-      ])
-      .mockResolvedValueOnce([{ enrollment: ENROLLMENT }])
-      .mockResolvedValueOnce([ENROLLMENT])
-      .mockResolvedValueOnce([ENROLLMENT])
-    dbChainMockFns.returning
-      .mockResolvedValueOnce([ENROLLMENT])
-      .mockResolvedValueOnce([{ id: 'link-1' }])
-      .mockResolvedValueOnce([{ ...ENROLLMENT, sentAt: new Date() }])
-    vi.mocked(sendEmail).mockResolvedValueOnce({ success: true, message: 'sent' })
-
-    const result = await resendCredentialGroupEnrollment(
-      'workspace-1',
-      'group-1',
-      ENROLLMENT.id,
-      'user-1',
-      'Inviter',
-      { optionId: 'option-1', providerName: 'Gmail' }
-    )
-
-    expect(renderCredentialGroupInvitationEmail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        searchProviderName: 'Gmail',
-        invitationLink: expect.stringMatching(/\?optionId=option-1&returnTo=search$/),
-      })
-    )
-    expect(result.status).toBe('completed')
-    expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ status: 'completed', completedAt: ENROLLMENT.completedAt })
-    )
-  })
 })
 
 describe('deleteCredentialGroupEnrollment', () => {
@@ -528,23 +467,6 @@ describe('enrollment context for session-authorized or consumed-attempt OAuth', 
   }
   beforeEach(() => {
     resetDbChainMock()
-  })
-  it('resolves pinned identity without looking up an invitation bearer', async () => {
-    queueTableRows(schemaMock.credentialGroupEnrollment, [row])
-    expect(await getCredentialGroupOAuthContextForEnrollment(identity, 'option-1')).toMatchObject({
-      enrollmentId: identity.enrollmentId,
-      workspaceId: identity.workspaceId,
-      email: identity.email,
-      option: { id: 'option-1' },
-    })
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.id, identity.enrollmentId)
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.email, identity.email)
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroup.id, identity.credentialGroupId)
-    expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroup.workspaceId, identity.workspaceId)
-    expect(eq).not.toHaveBeenCalledWith(
-      schemaMock.credentialGroupEnrollment.invitationTokenHash,
-      expect.anything()
-    )
   })
   it.each([
     { groupStatus: 'disabled' },

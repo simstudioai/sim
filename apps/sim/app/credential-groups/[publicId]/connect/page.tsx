@@ -16,7 +16,7 @@ import {
   enforcePublicCredentialGroupIpRateLimit,
   isCredentialGroupConnectUserRateLimited,
 } from '@/lib/credential-groups/rate-limit'
-import { parseCredentialGroupReturnUrl } from '@/lib/credential-groups/return-url'
+import { resolveCredentialGroupConnectReturnUrl } from '@/lib/credential-groups/return-url'
 import { AuthHeader } from '@/app/(auth)/components'
 import {
   CredentialGroupPageShell,
@@ -53,15 +53,6 @@ const UNAVAILABLE_MESSAGE =
   'This link isn’t available. Ask whoever sent it to check it’s still set up.'
 
 /**
- * Where a dead end sends the person back to: `return=slack` is the Slack app, and any other value
- * must pass the Slack allowlist. Rendered only as a link the person clicks.
- */
-function resolveSlackReturnHref(returnValue: string | undefined): string | undefined {
-  if (!returnValue) return undefined
-  return parseCredentialGroupReturnUrl(returnValue === 'slack' ? 'slack://open' : returnValue)?.href
-}
-
-/**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the
  * person in, resolves their own enrollment, and hands off to the enrollment page with a
  * short-lived link focused on the one account asked for. Link unfurlers and prefetchers are never
@@ -77,7 +68,7 @@ export default async function CredentialGroupConnectPage({
   const provider = getSearchParam(query, 'provider')
   const optionId = getSearchParam(query, 'optionId')
   const returnValue = getSearchParam(query, 'return')
-  const slackReturnHref = resolveSlackReturnHref(returnValue)
+  const slackReturnHref = resolveCredentialGroupConnectReturnUrl(returnValue)
   const recovery = slackReturnHref
     ? { recoveryHref: slackReturnHref, recoveryLabel: 'Return to Slack' }
     : {}

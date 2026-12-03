@@ -15,7 +15,8 @@ interface CredentialGroupInvitationEmailProps {
   searchProviderName?: string
   /**
    * Set when a workflow asked for one integration. The link is then the stable connect
-   * page, which signs the person in instead of expiring, so the footer says so.
+   * page, which signs the person in instead of expiring, so the footer says so. The workflow
+   * name, chosen by its builder, appears only in the body, never in the inbox preview.
    */
   workflowRequest?: { workflowName: string; providerName: string }
 }
@@ -35,7 +36,7 @@ export function CredentialGroupInvitationEmail({
     <EmailLayout
       preview={
         workflowRequest
-          ? `${workflowRequest.workflowName} in ${workspaceName} asked you to connect ${workflowRequest.providerName}`
+          ? `${workspaceName} asked you to connect ${workflowRequest.providerName}`
           : inviterName
             ? `${inviterName} invited you to connect accounts for ${workspaceName}`
             : `You have been invited to connect accounts for ${workspaceName}`

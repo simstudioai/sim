@@ -24,6 +24,7 @@ import {
   type CredentialGroupProvider,
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
+import { resolveCredentialGroupConnectReturnUrl } from '@/lib/credential-groups/return-url'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 
@@ -47,18 +48,6 @@ const credentialGroupConnectOperations = {
     capability: 'none',
   }),
 } as const
-
-/**
- * The keyword a connect URL's `return` query may carry. Workflows hold no Slack team or app ID,
- * so `slack` opens the Slack app through its generic deep link; nothing else read from the URL is
- * a return destination, so a crafted link cannot name one.
- */
-const SLACK_RETURN_KEYWORD = 'slack'
-const SLACK_APP_RETURN_URL = 'slack://open'
-
-function resolveReturnUrl(raw: string | undefined): string | undefined {
-  return raw === SLACK_RETURN_KEYWORD ? SLACK_APP_RETURN_URL : undefined
-}
 
 interface CredentialGroupConnectInput {
   publicId: string
@@ -316,7 +305,7 @@ export const startCredentialGroupConnect = defineAuthorizedCredentialUserUseCase
             provider: decision.provider,
           }
         : UNAVAILABLE
-    const returnUrl = resolveReturnUrl(input.returnUrl)
+    const returnUrl = resolveCredentialGroupConnectReturnUrl(input.returnUrl)
     return {
       kind: 'ready',
       invitationToken: issued.token,

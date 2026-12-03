@@ -35,6 +35,7 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
     workflowId: payload.workflowId,
     providerName: payload.providerName,
     connectUrl: payload.connectUrl,
+    reminder: payload.reminder === true,
   }
 }
 
@@ -120,6 +121,7 @@ const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
     subject: getCredentialGroupConnectionRequestSubject({
       organizationName: target.organizationName,
       providerName: payload.providerName,
+      reminder: payload.reminder,
     }),
     html,
     from: getFromEmailAddress(),

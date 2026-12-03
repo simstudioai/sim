@@ -19,8 +19,9 @@ import {
 import { explainCaptured } from '@sim/db/testing/explain'
 import { sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { disconnectPersonalOrganizationAccount } from '@/lib/credential-groups/application/personal-organization-accounts'
 import { issueCredentialGroupConnectLink } from '@/lib/credential-groups/connect-subject'
@@ -30,6 +31,7 @@ import {
   completeAuthorizedCredentialGroupEnrollment,
   getCredentialGroupOAuthContextForEnrollment,
   inviteCredentialGroupEnrollment,
+  lockCredentialGroupEnrollmentLifecycle,
   resendCredentialGroupEnrollment,
   revokeCredentialGroupEnrollment,
 } from '@/lib/credential-groups/enrollments'
@@ -150,6 +152,33 @@ async function resend(enrollmentId: string, email: string): Promise<string> {
 
 async function resolves(token: string): Promise<boolean> {
   return (await authenticatePublicCredentialGroupEnrollment(token)) !== null
+}
+
+async function identityOf(token: string) {
+  const identity = await authenticatePublicCredentialGroupEnrollment(token)
+  if (!identity) throw new Error('Link did not resolve')
+  return identity
+}
+
+async function enrollmentRow(enrollmentId: string) {
+  const [row] = await db
+    .select()
+    .from(credentialGroupEnrollment)
+    .where(eq(credentialGroupEnrollment.id, enrollmentId))
+  if (!row) throw new Error('Enrollment is missing')
+  return row
+}
+
+/** Resolves once a backend in this database waits on the transaction holding `blockerPid`. */
+async function waitForBlockedBy(blockerPid: number) {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const waiting = await db.execute(
+      sql`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))`
+    )
+    if (waiting.length) return
+    await sleep(25)
+  }
+  throw new Error('The request never waited on the held transaction')
 }
 
 /** Ages every link of an enrollment, and the legacy column, past its expiry. */
@@ -480,5 +509,68 @@ describe('credential group enrollment links', () => {
     expect(await resolves(emailed.token)).toBe(true)
     expect(await resolves(resent)).toBe(true)
     expect(await resolves(self.token)).toBe(true)
+  })
+
+  it('binds a person whose emailed invitation bounced, but never a revoked one', async () => {
+    const bounced = await createPerson()
+    const bouncedInvite = await adminInvite(bounced.email)
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ status: 'delivery_failed', lastDeliveryError: 'mailbox unavailable' })
+      .where(eq(credentialGroupEnrollment.id, bouncedInvite.enrollmentId))
+
+    await bindCredentialGroupEnrollmentUser(await identityOf(bouncedInvite.token), bounced.userId)
+    expect((await enrollmentRow(bouncedInvite.enrollmentId)).userId).toBe(bounced.userId)
+
+    const revoked = await createPerson()
+    const revokedInvite = await adminInvite(revoked.email)
+    const identity = await identityOf(revokedInvite.token)
+    /** Revoked by status alone, as the released app does, so its link is still unrevoked. */
+    await db
+      .update(credentialGroupEnrollment)
+      .set({ status: 'revoked' })
+      .where(eq(credentialGroupEnrollment.id, revokedInvite.enrollmentId))
+
+    expect(await resolves(revokedInvite.token)).toBe(false)
+    await expect(bindCredentialGroupEnrollmentUser(identity, revoked.userId)).rejects.toMatchObject(
+      { status: 404 }
+    )
+    expect((await enrollmentRow(revokedInvite.enrollmentId)).userId).toBeNull()
+  })
+
+  it('refuses to complete an enrollment revoked while the completion waits for its lock', async () => {
+    const person = await createPerson()
+    const self = await selfEnroll(person.userId)
+    const identity = await identityOf(self.token)
+
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let markLocked = (_pid: number) => {}
+    const locked = new Promise<number>((resolve) => {
+      markLocked = resolve
+    })
+    const revocation = db.transaction(async (tx) => {
+      await lockCredentialGroupEnrollmentLifecycle(tx, self.enrollmentId)
+      await tx
+        .update(credentialGroupEnrollment)
+        .set({ status: 'revoked', revokedAt: new Date() })
+        .where(eq(credentialGroupEnrollment.id, self.enrollmentId))
+      const [holder] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      markLocked(holder?.pid ?? -1)
+      await held
+    })
+    const holderPid = await locked
+    const completion = completeAuthorizedCredentialGroupEnrollment(identity)
+    await waitForBlockedBy(holderPid)
+    release()
+    await revocation
+
+    await expect(completion).resolves.toBeNull()
+    expect(await enrollmentRow(self.enrollmentId)).toMatchObject({
+      status: 'revoked',
+      completedAt: null,
+    })
   })
 })

@@ -1,10 +1,11 @@
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import type { CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD } from '@/lib/credential-groups/return-url'
 
 interface CredentialGroupConnectPathInput {
   publicId: string
   provider: string
   optionId?: string
-  /** The raw `return` query value: the keyword `slack` or an allowlisted Slack URL. */
+  /** The raw `return` query value; the connect page honours only the keyword `slack`. */
   returnValue?: string
 }
 
@@ -32,7 +33,7 @@ export function buildCredentialGroupConnectUrl({
 }: {
   publicId: string
   provider: string
-  returnKey?: 'slack'
+  returnKey?: typeof CREDENTIAL_GROUP_SLACK_RETURN_KEYWORD
 }): string {
   return `${getBaseUrl()}${buildCredentialGroupConnectPath({ publicId, provider, returnValue: returnKey })}`
 }
