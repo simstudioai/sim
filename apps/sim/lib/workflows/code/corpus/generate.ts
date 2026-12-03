@@ -26,6 +26,7 @@
 
 import { isTriggerTarget } from '@sim/workflow-code/catalog/view'
 import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
+import { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import {
   type BlockFixture,
   buildBlockFixture,
@@ -45,6 +46,7 @@ import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getBlockRegistry } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
 import type { BlockState, Loop, Parallel, WorkflowState } from '@/stores/workflows/workflow/types'
+import { getToolIdForOperation } from '@/tools/params'
 
 type CorpusCaseKind =
   | 'operation'
@@ -892,17 +894,23 @@ function crlfCases(registry: Registry, seed: number): CorpusCase[] {
 
 /**
  * Agent tool entries the editor's tool picker writes (tool-input.tsx): an MCP server tool with its
- * input schema snapshot, a deployed workflow as a tool (`workflow_input`), a block operation as a
- * tool (Slack send to a picked channel), one whose params repeat its operation, and a workspace
- * custom tool by id.
+ * input schema snapshot, a whole MCP server with an operation policy, a deployed workflow as a tool
+ * (`workflow_input`), a block operation as a tool (Slack send to a picked channel), one whose
+ * params repeat its operation, a workspace custom tool by id, and an inline custom tool. A Sim Chat
+ * block takes the MCP bindings.
  */
 function agentToolCases(registry: Registry, seed: number): CorpusCase[] {
   const agent = registry.byType.get('agent')
   if (!agent) return []
-  const toolCase = (detail: string, makeTools: (b: CaseBuilder) => unknown[]) => {
-    const builder = new CaseBuilder(seed, `agent-tools:agent:${detail}`)
+  const mothership = registry.byType.get('mothership')
+  const toolCase = (
+    detail: string,
+    makeTools: (b: CaseBuilder) => unknown[],
+    host: BlockConfig = agent
+  ) => {
+    const builder = new CaseBuilder(seed, `agent-tools:${host.type}:${detail}`)
     const start = startBlock(builder, registry)
-    const { block } = subject(builder, registry, agent, { name: 'Agent' })
+    const { block } = subject(builder, registry, host, { name: host.name })
     const tools = block.subBlocks.tools
     if (tools) tools.value = makeTools(builder) as typeof tools.value
     builder.connect(start, block.id)
@@ -940,9 +948,17 @@ function agentToolCases(registry: Registry, seed: number): CorpusCase[] {
     isExpanded: false,
     usageControl: 'auto',
   })
+  const mcpServerTool = (serverId: string) => ({
+    type: MCP_SERVER_ADVANCED_TOOL_TYPE,
+    operationPolicy: { mode: 'allow', operations: [] },
+    params: { serverId },
+    isExpanded: false,
+    usageControl: 'auto',
+  })
   const builderTool = () => ({
     type: 'slack_v2',
     title: 'Slack',
+    toolId: getToolIdForOperation('slack_v2', 'send', registry.byType.get('slack_v2')),
     operation: 'send',
     params: { channel: 'corpus-pick-1', text: CORPUS_TEXT },
     isExpanded: false,
@@ -969,18 +985,51 @@ function agentToolCases(registry: Registry, seed: number): CorpusCase[] {
     customToolId: 'corpus-custom-tool',
     usageControl: 'auto',
   })
+  const inlineCustomTool = () => ({
+    type: 'custom-tool',
+    title: 'lookup_order',
+    toolId: 'custom-lookup_order',
+    params: {},
+    isExpanded: false,
+    schema: {
+      type: 'function',
+      function: {
+        name: 'lookup_order',
+        description: 'Look up an order',
+        parameters: {
+          type: 'object',
+          properties: { orderId: { type: 'string', description: 'The order id' } },
+          required: ['orderId'],
+        },
+      },
+    },
+    code: 'return { orderId }',
+    usageControl: 'auto',
+  })
   return [
     toolCase('mcp', (b) => [mcpTool(b)]),
     toolCase('workflow-input', (b) => [workflowTool(b)]),
     toolCase('mcp-and-workflow-input', (b) => [mcpTool(b), workflowTool(b)]),
     toolCase('builder-and-custom', () => [builderTool(), customTool()]),
     toolCase('params-repeat-operation', () => [operationInParamsTool()]),
+    toolCase('custom', () => [customTool()]),
+    toolCase('inline-custom', () => [inlineCustomTool()]),
+    toolCase('mcp-server', (b) => [mcpServerTool(b.newId())]),
     toolCase('every-kind', (b) => [
       builderTool(),
       customTool(),
       mcpTool(b, 'corpus-mcp-server'),
       workflowTool(b, 'corpus-workflow'),
     ]),
+    ...(mothership
+      ? [
+          toolCase(
+            'mcp-and-server',
+            (b) => [mcpTool(b, 'corpus-mcp-server'), mcpServerTool('corpus-mcp-server-all')],
+            mothership
+          ),
+        ]
+      : []),
   ]
 }
 

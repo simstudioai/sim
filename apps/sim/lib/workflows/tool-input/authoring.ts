@@ -9,6 +9,8 @@ import {
   v2AgentMcpToolSchema,
 } from '@/lib/api/contracts/v2/workflows'
 import { createMcpToolId } from '@/lib/mcp/shared'
+import { getBlock } from '@/blocks/registry'
+import { getToolIdForOperation } from '@/tools/params'
 
 /** Attachment identity comes from its definition, never an author-supplied alias. */
 const identityFields = ['title', 'name', 'toolId', 'functionName'] as const
@@ -44,9 +46,10 @@ const mothershipTools = z
       mcp.extend({
         params: v2AgentMcpToolSchema.shape.params.def.left
           .pick({ serverId: true, toolName: true })
+          .extend({ serverName: z.string().optional(), serverUrl: z.string().optional() })
           .strict()
           .describe(
-            'MCP identity only. Sim Chat discovers arguments at call time; fixed arguments are not supported.'
+            'MCP identity, plus the server name and URL the tool picker records. Sim Chat discovers arguments at call time; fixed arguments are not supported.'
           ),
       }),
       mcpServer,
@@ -65,17 +68,29 @@ type IdentityField = (typeof identityFields)[number]
 
 /**
  * The labels the editor's tool picker derives from a binding's own definition (tool-input.tsx): a
- * child workflow tool's fixed title and tool id, and an MCP tool's name and the id built from it.
- * They name nothing the binding does not, so writing them is not an override.
+ * child workflow tool's fixed title and tool id, an MCP tool's name and the id built from it, an
+ * inline custom tool's id built from its function name, and a block tool's block name and the tool
+ * its operation selects. They name nothing the binding does not, so writing them is not an
+ * override.
  */
 function definitionLabels(tool: Record<string, unknown>): Partial<Record<IdentityField, string>> {
   if (tool.type === 'workflow_input') return { title: 'Workflow', toolId: 'workflow_executor' }
   const params = isPlainRecord(tool.params) ? tool.params : {}
   const { serverId, toolName } = params
-  if (tool.type === 'mcp' && typeof serverId === 'string' && typeof toolName === 'string') {
-    return { title: toolName, toolId: createMcpToolId(serverId, toolName) }
+  if (tool.type === 'mcp') {
+    return typeof serverId === 'string' && typeof toolName === 'string'
+      ? { title: toolName, toolId: createMcpToolId(serverId, toolName) }
+      : {}
   }
-  return {}
+  if (tool.type === 'custom-tool') {
+    const fn = isPlainRecord(tool.schema) ? tool.schema.function : undefined
+    const name = isPlainRecord(fn) ? fn.name : undefined
+    return { toolId: `custom-${typeof name === 'string' && name ? name : 'unknown'}` }
+  }
+  const block = typeof tool.type === 'string' ? getBlock(tool.type) : undefined
+  if (!block) return {}
+  const operation = typeof tool.operation === 'string' ? tool.operation : undefined
+  return { title: block.name, toolId: getToolIdForOperation(block.type, operation, block) }
 }
 
 function bindingIdentity(tool: Record<string, unknown>): unknown[] {
