@@ -10,7 +10,7 @@ const SITE_JSON_LD = {
       '@id': `${SITE_URL}#organization`,
       name: 'Sim',
       alternateName: 'Sim Studio',
-      legalName: 'Sim, Inc',
+      legalName: 'Sim Studio, Inc.',
       description: `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM to create agents that automate real work.`,
       url: SITE_URL,
       foundingDate: '2025',
