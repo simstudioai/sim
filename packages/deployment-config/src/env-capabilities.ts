@@ -1156,10 +1156,31 @@ function isValidToleration(entry: unknown): boolean {
  * non-positive or malformed resource quantity, and a node selector or toleration of the wrong
  * shape.
  */
+/**
+ * The RuntimeClass, one way to satisfy the provider's isolation requirement. It is also checked
+ * on its own in {@link kubernetesSandboxIssues}: with `SANDBOX_K8S_ALLOW_UNISOLATED` the other
+ * branch satisfies the requirement, yet the provider still puts a set RuntimeClass on its pods.
+ */
+const KUBERNETES_RUNTIME_CLASS_FIELD = envField('SANDBOX_K8S_RUNTIME_CLASS', {
+  validation: {
+    kind: 'pattern',
+    pattern: KUBERNETES_RUNTIME_CLASS_PATTERN,
+    message:
+      'must be a DNS-1123 subdomain: at most 253 lowercase letters, digits, hyphens, or dots, starting and ending with a letter or digit',
+  },
+})
+
 function kubernetesSandboxIssues(
   values: EnvCapabilityValues
 ): readonly EnvProviderValidationIssue[] {
-  const issues: EnvProviderValidationIssue[] = []
+  const issues: EnvProviderValidationIssue[] = inspectField(
+    KUBERNETES_RUNTIME_CLASS_FIELD,
+    values
+  ).invalidDetails.map((message) => ({
+    kind: 'invalid',
+    fields: [KUBERNETES_RUNTIME_CLASS_FIELD.key],
+    message,
+  }))
   if (isTruthyValue(values, 'TRIGGER_DEV_ENABLED')) {
     issues.push({
       kind: 'invalid',
@@ -1263,14 +1284,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
       // a microVM) unless the operator explicitly accepts sharing the node kernel. Every image
       // the Function and Pi kinds need defaults to the release's published refs.
       requires: anyOf(
-        envField('SANDBOX_K8S_RUNTIME_CLASS', {
-          validation: {
-            kind: 'pattern',
-            pattern: KUBERNETES_RUNTIME_CLASS_PATTERN,
-            message:
-              'must be a DNS-1123 subdomain: at most 253 lowercase letters, digits, hyphens, or dots, starting and ending with a letter or digit',
-          },
-        }),
+        KUBERNETES_RUNTIME_CLASS_FIELD,
         envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
           validation: {
             kind: 'pattern',
